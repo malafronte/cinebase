@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Diagnostics.EntityFrameworkCore;
 using FilmAPI.Data;
 using FilmAPI.Endpoints;
+using FilmAPI.Services;
 
 Env.Load();
 
@@ -29,6 +30,11 @@ builder.Services.AddDbContext<FilmDbContext>(
         .EnableSensitiveDataLogging()
         .EnableDetailedErrors()
 );
+
+builder.Services.AddScoped<IRegistaService, RegistaService>();
+builder.Services.AddScoped<IFilmService, FilmService>();
+builder.Services.AddScoped<ICinemaService, CinemaService>();
+builder.Services.AddScoped<IProiezioneService, ProiezioneService>();
 
 builder.Services.AddOpenApi();
 builder.Services.AddEndpointsApiExplorer();

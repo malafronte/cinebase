@@ -1,141 +1,83 @@
 using FilmAPI.Data;
 using FilmAPI.DTO;
-using FilmAPI.Model;
+using FilmAPI.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace FilmAPI.Endpoints;
 
 public static class RegistiEndpoints
 {
-    private static readonly string DefaultCoverPath = Environment.GetEnvironmentVariable("DEFAULT_COVER_IMAGE_PATH") ?? "/media/defaults/cover-default.jpg";
-
     public static void MapRegistiEndpoints(this WebApplication app)
     {
         var group = app.MapGroup("/registi");
 
-        group.MapGet("/", async (FilmDbContext db) =>
-            await db.Registi.Select(r => new RegistaDTO
-            {
-                Id = r.Id,
-                Nome = r.Nome,
-                Cognome = r.Cognome,
-                Nazionalita = r.Nazionalita
-            }).ToListAsync());
+        group.MapGet("/", async (IRegistaService service) =>
+            await service.GetAllAsync());
 
-        group.MapGet("/{id}", async (int id, FilmDbContext db) =>
+        group.MapGet("/{id}", async (int id, IRegistaService service) =>
         {
-            var regista = await db.Registi.FindAsync(id);
-            if (regista is null)
-                return Results.NotFound();
-            return Results.Ok(new RegistaDTO
-            {
-                Id = regista.Id,
-                Nome = regista.Nome,
-                Cognome = regista.Cognome,
-                Nazionalita = regista.Nazionalita
-            });
+            var result = await service.GetByIdAsync(id);
+            return result is null ? Results.NotFound() : Results.Ok(result);
         });
 
-        group.MapPost("/", async (RegistaCreateDTO dto, FilmDbContext db) =>
+        group.MapPost("/", async (RegistaCreateDTO dto, IRegistaService service) =>
         {
-            if (string.IsNullOrWhiteSpace(dto.Nome) ||
-                string.IsNullOrWhiteSpace(dto.Cognome) ||
-                string.IsNullOrWhiteSpace(dto.Nazionalita))
+            try
             {
-                return Results.BadRequest("Nome, Cognome e Nazionalita sono obbligatori");
+                var result = await service.CreateAsync(dto);
+                return Results.Created($"/registi/{result.Id}", result);
             }
-
-            var regista = new Regista
+            catch (ArgumentException ex)
             {
-                Nome = dto.Nome,
-                Cognome = dto.Cognome,
-                Nazionalita = dto.Nazionalita
-            };
-            db.Registi.Add(regista);
-            await db.SaveChangesAsync();
-            return Results.Created($"/registi/{regista.Id}", new RegistaDTO
-            {
-                Id = regista.Id,
-                Nome = regista.Nome,
-                Cognome = regista.Cognome,
-                Nazionalita = regista.Nazionalita
-            });
+                return Results.BadRequest(ex.Message);
+            }
         });
 
-        group.MapPut("/{id}", async (int id, RegistaUpdateDTO dto, FilmDbContext db) =>
+        group.MapPut("/{id}", async (int id, RegistaUpdateDTO dto, IRegistaService service) =>
         {
-            var regista = await db.Registi.FindAsync(id);
-            if (regista is null)
-                return Results.NotFound();
-            regista.Nome = dto.Nome;
-            regista.Cognome = dto.Cognome;
-            regista.Nazionalita = dto.Nazionalita;
-            await db.SaveChangesAsync();
-            return Results.Ok(new RegistaDTO
+            try
             {
-                Id = regista.Id,
-                Nome = regista.Nome,
-                Cognome = regista.Cognome,
-                Nazionalita = regista.Nazionalita
-            });
+                var result = await service.UpdateAsync(id, dto);
+                return result is null ? Results.NotFound() : Results.Ok(result);
+            }
+            catch (ArgumentException ex)
+            {
+                return Results.BadRequest(ex.Message);
+            }
         });
 
-        group.MapDelete("/{id}", async (int id, FilmDbContext db) =>
+        group.MapDelete("/{id}", async (int id, IRegistaService service) =>
         {
-            var regista = await db.Registi.FindAsync(id);
-            if (regista is null)
-                return Results.NotFound();
-            db.Registi.Remove(regista);
-            await db.SaveChangesAsync();
-            return Results.NoContent();
+            var result = await service.DeleteAsync(id);
+            return result ? Results.NoContent() : Results.NotFound();
         });
 
-        group.MapGet("/{id}/films", async (int id, FilmDbContext db) =>
+        group.MapGet("/{id}/films", async (int id, IRegistaService service) =>
         {
-            var regista = await db.Registi
-                .Include(r => r.Films)
-                .FirstOrDefaultAsync(r => r.Id == id);
-            if (regista is null)
-                return Results.NotFound();
-            return Results.Ok(regista.Films.Select(f => new FilmDTO
-            {
-                Id = f.Id,
-                Titolo = f.Titolo,
-                DataProduzione = f.DataProduzione,
-                RegistaId = f.RegistaId,
-                Durata = f.Durata,
-                CopertinaPath = f.CopertinaPath ?? DefaultCoverPath,
-                FilmatoPath = f.FilmatoPath
-            }).ToList());
+            var result = await service.GetFilmsByRegistaIdAsync(id);
+            return Results.Ok(result);
         });
 
-        group.MapPost("/{id}/films", async (int id, FilmCreateDTO dto, FilmDbContext db) =>
+        group.MapPost("/{id}/films", async (int id, FilmCreateDTO dto, IFilmService filmService) =>
         {
-            var regista = await db.Registi.FindAsync(id);
-            if (regista is null)
-                return Results.NotFound("Regista non trovato");
-
-            var film = new Film
+            try
             {
-                Titolo = dto.Titolo,
-                DataProduzione = dto.DataProduzione,
-                RegistaId = id,
-                Durata = dto.Durata,
-                CopertinaPath = string.IsNullOrEmpty(dto.CopertinaPath) ? DefaultCoverPath : dto.CopertinaPath,
-                FilmatoPath = dto.FilmatoPath
-            };
-            db.Films.Add(film);
-            await db.SaveChangesAsync();
-            return Results.Created($"/films/{film.Id}", new FilmDTO
+                var filmDto = new FilmCreateDTO
+                {
+                    Titolo = dto.Titolo,
+                    DataProduzione = dto.DataProduzione,
+                    RegistaId = id,
+                    Durata = dto.Durata,
+                    CopertinaPath = dto.CopertinaPath,
+                    FilmatoPath = dto.FilmatoPath
+                };
+                var result = await filmService.CreateAsync(filmDto);
+                return Results.Created($"/films/{result.Id}", result);
+            }
+            catch (ArgumentException ex)
             {
-                Id = film.Id,
-                Titolo = film.Titolo,
-                DataProduzione = film.DataProduzione,
-                RegistaId = film.RegistaId,
-                Durata = film.Durata,
-                CopertinaPath = film.CopertinaPath,
-                FilmatoPath = film.FilmatoPath
-            });
+                return Results.BadRequest(ex.Message);
+            }
         });
     }
 }
