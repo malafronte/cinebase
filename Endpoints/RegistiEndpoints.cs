@@ -38,6 +38,13 @@ public static class RegistiEndpoints
 
         group.MapPost("/", async (RegistaCreateDTO dto, FilmDbContext db) =>
         {
+            if (string.IsNullOrWhiteSpace(dto.Nome) ||
+                string.IsNullOrWhiteSpace(dto.Cognome) ||
+                string.IsNullOrWhiteSpace(dto.Nazionalita))
+            {
+                return Results.BadRequest("Nome, Cognome e Nazionalita sono obbligatori");
+            }
+
             var regista = new Regista
             {
                 Nome = dto.Nome,
