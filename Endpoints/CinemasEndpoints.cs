@@ -1,6 +1,6 @@
 using FilmAPI.Data;
 using FilmAPI.DTO;
-using FilmAPI.Model;
+using FilmAPI.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace FilmAPI.Endpoints;
@@ -11,74 +11,31 @@ public static class CinemasEndpoints
     {
         var group = app.MapGroup("/cinemas");
 
-        group.MapGet("/", async (FilmDbContext db) =>
-            await db.Cinemas.Select(c => new CinemaDTO
-            {
-                Id = c.Id,
-                Nome = c.Nome,
-                Indirizzo = c.Indirizzo,
-                Citta = c.Citta
-            }).ToListAsync());
+        group.MapGet("/", async (ICinemaService service) =>
+            await service.GetAllAsync());
 
-        group.MapGet("/{id}", async (int id, FilmDbContext db) =>
+        group.MapGet("/{id}", async (int id, ICinemaService service) =>
         {
-            var cinema = await db.Cinemas.FindAsync(id);
-            if (cinema is null)
-                return Results.NotFound();
-            return Results.Ok(new CinemaDTO
-            {
-                Id = cinema.Id,
-                Nome = cinema.Nome,
-                Indirizzo = cinema.Indirizzo,
-                Citta = cinema.Citta
-            });
+            var result = await service.GetByIdAsync(id);
+            return result is null ? Results.NotFound() : Results.Ok(result);
         });
 
-        group.MapPost("/", async (CinemaCreateDTO dto, FilmDbContext db) =>
+        group.MapPost("/", async (CinemaCreateDTO dto, ICinemaService service) =>
         {
-            var cinema = new Cinema
-            {
-                Nome = dto.Nome,
-                Indirizzo = dto.Indirizzo,
-                Citta = dto.Citta
-            };
-            db.Cinemas.Add(cinema);
-            await db.SaveChangesAsync();
-            return Results.Created($"/cinemas/{cinema.Id}", new CinemaDTO
-            {
-                Id = cinema.Id,
-                Nome = cinema.Nome,
-                Indirizzo = cinema.Indirizzo,
-                Citta = cinema.Citta
-            });
+            var result = await service.CreateAsync(dto);
+            return Results.Created($"/cinemas/{result.Id}", result);
         });
 
-        group.MapPut("/{id}", async (int id, CinemaUpdateDTO dto, FilmDbContext db) =>
+        group.MapPut("/{id}", async (int id, CinemaUpdateDTO dto, ICinemaService service) =>
         {
-            var cinema = await db.Cinemas.FindAsync(id);
-            if (cinema is null)
-                return Results.NotFound();
-            cinema.Nome = dto.Nome;
-            cinema.Indirizzo = dto.Indirizzo;
-            cinema.Citta = dto.Citta;
-            await db.SaveChangesAsync();
-            return Results.Ok(new CinemaDTO
-            {
-                Id = cinema.Id,
-                Nome = cinema.Nome,
-                Indirizzo = cinema.Indirizzo,
-                Citta = cinema.Citta
-            });
+            var result = await service.UpdateAsync(id, dto);
+            return result is null ? Results.NotFound() : Results.Ok(result);
         });
 
-        group.MapDelete("/{id}", async (int id, FilmDbContext db) =>
+        group.MapDelete("/{id}", async (int id, ICinemaService service) =>
         {
-            var cinema = await db.Cinemas.FindAsync(id);
-            if (cinema is null)
-                return Results.NotFound();
-            db.Cinemas.Remove(cinema);
-            await db.SaveChangesAsync();
-            return Results.NoContent();
+            var result = await service.DeleteAsync(id);
+            return result ? Results.NoContent() : Results.NotFound();
         });
     }
 }

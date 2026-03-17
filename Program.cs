@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Diagnostics.EntityFrameworkCore;
 using FilmAPI.Data;
 using FilmAPI.Endpoints;
+using FilmAPI.Services;
 
 Env.Load();
 
@@ -13,9 +14,14 @@ var dbPort = Environment.GetEnvironmentVariable("DB_PORT") ?? "3306";
 var dbName = Environment.GetEnvironmentVariable("DB_NAME") ?? "film-api-db";
 var dbUser = Environment.GetEnvironmentVariable("DB_USER") ?? "root";
 var dbPassword = Environment.GetEnvironmentVariable("DB_PASSWORD") ?? "root";
+var dbUseAutoDetect = (Environment.GetEnvironmentVariable("DB_USE_AUTODETECT") ?? "true")
+    .Equals("true", StringComparison.OrdinalIgnoreCase);
+var dbServerVersion = Environment.GetEnvironmentVariable("DB_SERVER_VERSION") ?? "10.11.0-mariadb";
 
 var connectionString = $"Server={dbHost};Port={dbPort};Database={dbName};User Id={dbUser};Password={dbPassword};";
-var serverVersion = ServerVersion.AutoDetect(connectionString);
+var serverVersion = dbUseAutoDetect
+    ? ServerVersion.AutoDetect(connectionString)
+    : ServerVersion.Parse(dbServerVersion);
 
 builder.Services.AddDbContext<FilmDbContext>(
     dbContextOptions => dbContextOptions
@@ -24,6 +30,11 @@ builder.Services.AddDbContext<FilmDbContext>(
         .EnableSensitiveDataLogging()
         .EnableDetailedErrors()
 );
+
+builder.Services.AddScoped<IRegistaService, RegistaService>();
+builder.Services.AddScoped<IFilmService, FilmService>();
+builder.Services.AddScoped<ICinemaService, CinemaService>();
+builder.Services.AddScoped<IProiezioneService, ProiezioneService>();
 
 builder.Services.AddOpenApi();
 builder.Services.AddEndpointsApiExplorer();
@@ -55,3 +66,5 @@ app.MapCinemasEndpoints();
 app.MapProiezioniEndpoints();
 
 app.Run();
+
+public partial class Program;

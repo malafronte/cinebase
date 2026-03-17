@@ -1,6 +1,6 @@
 using FilmAPI.Data;
 using FilmAPI.DTO;
-using FilmAPI.Model;
+using FilmAPI.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace FilmAPI.Endpoints;
@@ -11,111 +11,53 @@ public static class ProiezioniEndpoints
     {
         var group = app.MapGroup("/proiezioni");
 
-        group.MapGet("/", async (FilmDbContext db) =>
-            await db.Proiezioni.Select(p => new ProiezioneDTO
-            {
-                Id = p.Id,
-                CinemaId = p.CinemaId,
-                FilmId = p.FilmId,
-                Data = p.Data,
-                Ora = p.Ora
-            }).ToListAsync());
+        group.MapGet("/", async (IProiezioneService service) =>
+            await service.GetAllAsync());
 
-        group.MapGet("/{id}", async (int id, FilmDbContext db) =>
+        group.MapGet("/{id}", async (int id, IProiezioneService service) =>
         {
-            var proiezione = await db.Proiezioni.FindAsync(id);
-            if (proiezione is null)
-                return Results.NotFound();
-            return Results.Ok(new ProiezioneDTO
-            {
-                Id = proiezione.Id,
-                CinemaId = proiezione.CinemaId,
-                FilmId = proiezione.FilmId,
-                Data = proiezione.Data,
-                Ora = proiezione.Ora
-            });
+            var result = await service.GetByIdAsync(id);
+            return result is null ? Results.NotFound() : Results.Ok(result);
         });
 
-        group.MapPost("/", async (ProiezioneCreateDTO dto, FilmDbContext db) =>
+        group.MapPost("/", async (ProiezioneCreateDTO dto, IProiezioneService service) =>
         {
-            var film = await db.Films.FindAsync(dto.FilmId);
-            if (film is null)
-                return Results.BadRequest("Film non trovato");
-
-            var cinema = await db.Cinemas.FindAsync(dto.CinemaId);
-            if (cinema is null)
-                return Results.BadRequest("Cinema non trovato");
-
-            var proiezione = new Proiezione
-            {
-                CinemaId = dto.CinemaId,
-                FilmId = dto.FilmId,
-                Data = dto.Data,
-                Ora = dto.Ora
-            };
-            db.Proiezioni.Add(proiezione);
             try
             {
-                await db.SaveChangesAsync();
+                var result = await service.CreateAsync(dto);
+                return Results.Created($"/proiezioni/{result.Id}", result);
             }
-            catch (DbUpdateException)
+            catch (ArgumentException ex)
             {
-                return Results.Conflict("Esiste già una proiezione per questo cinema, film, data e ora");
+                return Results.BadRequest(ex.Message);
             }
-            return Results.Created($"/proiezioni/{proiezione.Id}", new ProiezioneDTO
+            catch (InvalidOperationException ex)
             {
-                Id = proiezione.Id,
-                CinemaId = proiezione.CinemaId,
-                FilmId = proiezione.FilmId,
-                Data = proiezione.Data,
-                Ora = proiezione.Ora
-            });
+                return Results.Conflict(ex.Message);
+            }
         });
 
-        group.MapPut("/{id}", async (int id, ProiezioneUpdateDTO dto, FilmDbContext db) =>
+        group.MapPut("/{id}", async (int id, ProiezioneUpdateDTO dto, IProiezioneService service) =>
         {
-            var proiezione = await db.Proiezioni.FindAsync(id);
-            if (proiezione is null)
-                return Results.NotFound();
-
-            var film = await db.Films.FindAsync(dto.FilmId);
-            if (film is null)
-                return Results.BadRequest("Film non trovato");
-
-            var cinema = await db.Cinemas.FindAsync(dto.CinemaId);
-            if (cinema is null)
-                return Results.BadRequest("Cinema non trovato");
-
-            proiezione.CinemaId = dto.CinemaId;
-            proiezione.FilmId = dto.FilmId;
-            proiezione.Data = dto.Data;
-            proiezione.Ora = dto.Ora;
             try
             {
-                await db.SaveChangesAsync();
+                var result = await service.UpdateAsync(id, dto);
+                return result is null ? Results.NotFound() : Results.Ok(result);
             }
-            catch (DbUpdateException)
+            catch (ArgumentException ex)
             {
-                return Results.Conflict("Esiste già una proiezione per questo cinema, film, data e ora");
+                return Results.BadRequest(ex.Message);
             }
-            return Results.Ok(new ProiezioneDTO
+            catch (InvalidOperationException ex)
             {
-                Id = proiezione.Id,
-                CinemaId = proiezione.CinemaId,
-                FilmId = proiezione.FilmId,
-                Data = proiezione.Data,
-                Ora = proiezione.Ora
-            });
+                return Results.Conflict(ex.Message);
+            }
         });
 
-        group.MapDelete("/{id}", async (int id, FilmDbContext db) =>
+        group.MapDelete("/{id}", async (int id, IProiezioneService service) =>
         {
-            var proiezione = await db.Proiezioni.FindAsync(id);
-            if (proiezione is null)
-                return Results.NotFound();
-            db.Proiezioni.Remove(proiezione);
-            await db.SaveChangesAsync();
-            return Results.NoContent();
+            var result = await service.DeleteAsync(id);
+            return result ? Results.NoContent() : Results.NotFound();
         });
     }
 }
