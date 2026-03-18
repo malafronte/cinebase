@@ -36,12 +36,12 @@
     <!-- Page Header -->
     <div class="flex flex-col md:flex-row md:items-center md:justify-between mb-8">
       <div>
-        <h1 class="text-2xl font-bold text-slate-900">Screenings Management</h1>
+        <h1 class="text-2xl font-bold text-slate-900">Gestione Proiezioni</h1>
         <p class="text-sm text-slate-500 mt-1">Gestisci le proiezioni</p>
       </div>
       <div class="mt-4 md:mt-0">
         <button onclick="openModal('proiezione-modal', 'Aggiungi Proiezione')" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium">
-          <i class="fa-solid fa-plus mr-2"></i>Add Screening
+          <i class="fa-solid fa-plus mr-2"></i>Aggiungi Proiezione
         </button>
       </div>
     </div>
@@ -55,7 +55,7 @@
           </div>
           <div class="ml-5 w-0 flex-1">
             <dl>
-              <dt class="text-sm font-medium text-gray-500 truncate">Total Screenings</dt>
+              <dt class="text-sm font-medium text-gray-500 truncate">Proiezioni Totali</dt>
               <dd class="text-2xl font-semibold text-gray-900" id="total-proiezioni">0</dd>
             </dl>
           </div>
@@ -122,10 +122,6 @@
               <div>
                 <label class="block text-sm font-medium text-gray-700 mb-1">Ora</label>
                 <input type="time" name="ora" required class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-indigo-500 focus:border-indigo-500">
-              </div>
-              <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">Posti Totali</label>
-                <input type="number" name="postiTotali" value="100" disabled class="w-full border border-gray-300 rounded-lg px-4 py-2 bg-gray-100 text-gray-400" placeholder="Non gestito dal backend">
               </div>
             </form>
           </div>

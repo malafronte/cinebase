@@ -49,19 +49,19 @@
         </a>
         <a href="/films.html" class="flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-slate-800 hover:text-white">
           <i class="fa-solid fa-film"></i>
-          Movies
+          Film
         </a>
         <a href="/registi.html" class="flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-slate-800 hover:text-white">
           <i class="fa-solid fa-user"></i>
-          Directors
+          Registi
         </a>
         <a href="/cinemas.html" class="flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-slate-800 hover:text-white">
           <i class="fa-solid fa-building"></i>
-          Cinemas
+          Cinema
         </a>
         <a href="/proiezioni.html" class="flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-slate-800 hover:text-white">
           <i class="fa-solid fa-clock"></i>
-          Screenings
+          Proiezioni
         </a>
       </nav>
       
@@ -83,7 +83,7 @@
           </div>
           <div class="flex items-center gap-4">
             <button class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium">
-              <i class="fa-solid fa-plus mr-2"></i>Add Screening
+              <i class="fa-solid fa-plus mr-2"></i>Aggiungi Proiezione
             </button>
           </div>
         </div>
@@ -99,7 +99,7 @@
               </div>
               <div class="ml-5 w-0 flex-1">
                 <dl>
-                  <dt class="text-sm font-medium text-gray-500 truncate">Movies</dt>
+                  <dt class="text-sm font-medium text-gray-500 truncate">Film</dt>
                   <dd class="text-2xl font-semibold text-gray-900" id="stat-movies">-</dd>
                 </dl>
               </div>
@@ -112,7 +112,7 @@
               </div>
               <div class="ml-5 w-0 flex-1">
                 <dl>
-                  <dt class="text-sm font-medium text-gray-500 truncate">Directors</dt>
+                  <dt class="text-sm font-medium text-gray-500 truncate">Registi</dt>
                   <dd class="text-2xl font-semibold text-gray-900" id="stat-directors">-</dd>
                 </dl>
               </div>
@@ -125,7 +125,7 @@
               </div>
               <div class="ml-5 w-0 flex-1">
                 <dl>
-                  <dt class="text-sm font-medium text-gray-500 truncate">Cinemas</dt>
+                  <dt class="text-sm font-medium text-gray-500 truncate">Cinema</dt>
                   <dd class="text-2xl font-semibold text-gray-900" id="stat-cinemas">-</dd>
                 </dl>
               </div>
@@ -138,7 +138,7 @@
               </div>
               <div class="ml-5 w-0 flex-1">
                 <dl>
-                  <dt class="text-sm font-medium text-gray-500 truncate">Screenings</dt>
+                  <dt class="text-sm font-medium text-gray-500 truncate">Proiezioni</dt>
                   <dd class="text-2xl font-semibold text-gray-900" id="stat-screenings">-</dd>
                 </dl>
               </div>
@@ -146,10 +146,10 @@
           </div>
         </div>
         
-        <!-- Upcoming Screenings -->
+        <!-- Proiezioni in Programma -->
         <div class="bg-white shadow rounded-lg border border-gray-200 overflow-hidden mb-8">
           <div class="px-6 py-4 border-b border-gray-200">
-            <h2 class="text-lg font-semibold text-slate-900">Upcoming Screenings</h2>
+            <h2 class="text-lg font-semibold text-slate-900">Proiezioni in Programma</h2>
           </div>
           <table class="min-w-full divide-y divide-gray-200">
             <thead class="bg-gray-50">
@@ -166,11 +166,11 @@
           </table>
         </div>
         
-        <!-- Trending Directors & Cinema Insights -->
+        <!-- Registi in Evidenza & Analisi Cinema -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div class="bg-white shadow rounded-lg border border-gray-200 overflow-hidden">
             <div class="px-6 py-4 border-b border-gray-200">
-              <h2 class="text-lg font-semibold text-slate-900">Trending Directors</h2>
+              <h2 class="text-lg font-semibold text-slate-900">Registi in Evidenza</h2>
             </div>
             <div class="p-6">
               <p class="text-gray-500 text-sm">Caricamento in corso...</p>
@@ -178,7 +178,7 @@
           </div>
           <div class="bg-white shadow rounded-lg border border-gray-200 overflow-hidden">
             <div class="px-6 py-4 border-b border-gray-200">
-              <h2 class="text-lg font-semibold text-slate-900">Cinema Insights</h2>
+              <h2 class="text-lg font-semibold text-slate-900">Analisi Cinema</h2>
             </div>
             <div class="p-6">
               <p class="text-gray-500 text-sm">Caricamento in corso...</p>
@@ -239,7 +239,7 @@
           <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${p.cinema?.nome || '-'}</td>
           <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${formatDate(p.data)} ${formatTime(p.ora)}</td>
           <td class="px-6 py-4 whitespace-nowrap">
-            <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">Upcoming</span>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">In programma</span>
           </td>
         </tr>
       `).join('');

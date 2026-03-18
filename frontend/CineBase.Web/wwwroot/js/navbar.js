@@ -1,16 +1,32 @@
 // Gestione stato attivo navbar
 function setActiveNavLink() {
   const currentPath = window.location.pathname;
-  const navLinks = document.querySelectorAll('nav a');
-  
-  navLinks.forEach(link => {
+
+  const desktopLinks = document.querySelectorAll('nav .nav-link');
+  desktopLinks.forEach(link => {
     const href = link.getAttribute('href');
-    if (href === currentPath || (currentPath === '/' && href === '/index.html')) {
-      link.classList.add('bg-slate-800', 'text-white');
-      link.classList.remove('text-slate-500', 'hover:bg-slate-800', 'hover:text-white');
+    const isActive = href === currentPath || (currentPath === '/' && href === '/index.html');
+
+    if (isActive) {
+      link.classList.add('text-indigo-600', 'border-b-2', 'border-indigo-600');
+      link.classList.remove('text-slate-500', 'hover:text-indigo-600');
     } else {
-      link.classList.remove('bg-slate-800', 'text-white');
-      link.classList.add('text-slate-500', 'hover:bg-slate-800', 'hover:text-white');
+      link.classList.remove('text-indigo-600', 'border-b-2', 'border-indigo-600');
+      link.classList.add('text-slate-500', 'hover:text-indigo-600');
+    }
+  });
+
+  const mobileLinks = document.querySelectorAll('#mobile-menu a');
+  mobileLinks.forEach(link => {
+    const href = link.getAttribute('href');
+    const isActive = href === currentPath || (currentPath === '/' && href === '/index.html');
+
+    if (isActive) {
+      link.classList.add('text-indigo-600', 'bg-indigo-50');
+      link.classList.remove('text-slate-700', 'hover:bg-slate-50');
+    } else {
+      link.classList.remove('text-indigo-600', 'bg-indigo-50');
+      link.classList.add('text-slate-700', 'hover:bg-slate-50');
     }
   });
 }
@@ -58,3 +74,17 @@ function mockLogout() {
   sessionStorage.removeItem('user');
   window.location.href = '/index.html';
 }
+
+function initializeNavbar() {
+  setActiveNavLink();
+  setupMobileMenu();
+  updateAuthUI();
+}
+
+document.addEventListener('components:loaded', initializeNavbar);
+
+document.addEventListener('DOMContentLoaded', () => {
+  if (document.querySelector('nav')) {
+    initializeNavbar();
+  }
+});

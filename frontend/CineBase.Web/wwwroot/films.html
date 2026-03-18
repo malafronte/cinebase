@@ -36,7 +36,7 @@
     <!-- Page Header -->
     <div class="flex flex-col md:flex-row md:items-center md:justify-between mb-8">
       <div>
-        <h1 class="text-2xl font-bold text-slate-900">Movies Management</h1>
+        <h1 class="text-2xl font-bold text-slate-900">Gestione Film</h1>
         <p class="text-sm text-slate-500 mt-1">Gestisci il catalogo film</p>
       </div>
       <div class="mt-4 md:mt-0 flex gap-3">
@@ -44,7 +44,7 @@
           <i class="fa-solid fa-download mr-2"></i>Export
         </button>
         <button onclick="openModal('film-modal', 'Aggiungi Film')" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium">
-          <i class="fa-solid fa-plus mr-2"></i>Add Movie
+          <i class="fa-solid fa-plus mr-2"></i>Aggiungi Film
         </button>
       </div>
     </div>
@@ -58,7 +58,7 @@
           </div>
           <div class="ml-5 w-0 flex-1">
             <dl>
-              <dt class="text-sm font-medium text-gray-500 truncate">Total Movies</dt>
+              <dt class="text-sm font-medium text-gray-500 truncate">Film Totali</dt>
               <dd class="text-2xl font-semibold text-gray-900" id="total-films">0</dd>
             </dl>
           </div>
@@ -71,7 +71,7 @@
           </div>
           <div class="ml-5 w-0 flex-1">
             <dl>
-              <dt class="text-sm font-medium text-gray-500 truncate">New Releases</dt>
+              <dt class="text-sm font-medium text-gray-500 truncate">Nuove Uscite</dt>
               <dd class="text-2xl font-semibold text-gray-900" id="new-releases">0</dd>
             </dl>
           </div>
@@ -84,7 +84,7 @@
           </div>
           <div class="ml-5 w-0 flex-1">
             <dl>
-              <dt class="text-sm font-medium text-gray-500 truncate">Avg Rating</dt>
+              <dt class="text-sm font-medium text-gray-500 truncate">Valutazione Media</dt>
               <dd class="text-2xl font-semibold text-gray-900">-</dd>
             </dl>
           </div>
@@ -109,11 +109,11 @@
     <div class="bg-white shadow rounded-lg border border-gray-200 mb-6 p-4">
       <div class="flex flex-col md:flex-row gap-4">
         <div class="flex-1 relative">
-          <input type="text" id="search-input" placeholder="Search movies..." class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500">
+          <input type="text" id="search-input" placeholder="Cerca film..." class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500">
           <i class="fa-solid fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
         </div>
         <select id="genre-filter" class="border border-gray-300 rounded-lg px-4 py-2 focus:ring-indigo-500 focus:border-indigo-500">
-          <option value="all">All Genres</option>
+          <option value="all">Tutti i Generi</option>
           <option value="azione">Azione</option>
           <option value="commedia">Commedia</option>
           <option value="dramma">Dramma</option>

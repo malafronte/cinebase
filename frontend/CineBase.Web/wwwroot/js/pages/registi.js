@@ -130,7 +130,6 @@ async function editRegista(id) {
     form.querySelector('[name="nome"]').value = regista.nome || '';
     form.querySelector('[name="cognome"]').value = regista.cognome || '';
     form.querySelector('[name="nazionalita"]').value = regista.nazionalita || '';
-    form.querySelector('[name="dataDiMorte"]').value = formatDateForInput(regista.dataDiMorte);
   } catch (error) {
     handleApiError(error);
   }

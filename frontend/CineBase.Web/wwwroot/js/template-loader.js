@@ -28,7 +28,11 @@ async function loadComponent(elementId, componentPath) {
 }
 
 // Carica navbar e footer all'avvio
-document.addEventListener('DOMContentLoaded', () => {
-  loadComponent('navbar-container', '/components/navbar-admin.html');
-  loadComponent('footer-container', '/components/footer-admin.html');
+document.addEventListener('DOMContentLoaded', async () => {
+  await Promise.all([
+    loadComponent('navbar-container', '/components/navbar-admin.html'),
+    loadComponent('footer-container', '/components/footer-admin.html')
+  ]);
+
+  document.dispatchEvent(new Event('components:loaded'));
 });
