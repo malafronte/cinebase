@@ -7,9 +7,12 @@
 - Pagine frontend: `index.html`, `dashboard.html`, `registi.html`, `films.html`, `cinemas.html`, `proiezioni.html`.
 - Componenti riusabili: navbar/footer admin e landing.
 - Moduli JS base: `api.js`, `utils.js`, `template-loader.js`, `form-handlers.js`, `navbar.js`.
+- File environment frontend: `frontend/CineBase.Web/.env` e `frontend/CineBase.Web/.env.example`.
 
 ### Changed
-- Backend forzato su porta `5000` e frontend su `5001`.
+- Repository riorganizzato in cartelle top-level `frontend/`, `backend/`, `tests/`, con `docs/` mantenuta top-level.
+- Progetto test backend spostato in `tests/backend/`.
+- Configurazione porte rimossa dal codice (`Program.cs`) e gestita via environment (`ASPNETCORE_URLS`) + launch settings.
 - Aggiornata configurazione CORS in backend per richieste da `http://localhost:5001`.
 - Corretto `FilmAPI.csproj` per evitare inclusione dei file C# del progetto frontend annidato.
 - Uniformato routing endpoint Minimal API su route di gruppo (`MapGet("")`, `MapPost("")`).
@@ -25,4 +28,4 @@
 
 ### Verified
 - Smoke test API CRUD backend: OK (create/delete su cinema/film/proiezione).
-- Test suite backend: `66` test passati su `66` (`tests/FilmAPI.Tests.csproj`).
+- Test suite backend: `66` test passati su `66` (`tests/backend/FilmAPI.Tests.csproj`).

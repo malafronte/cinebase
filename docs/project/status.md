@@ -23,14 +23,24 @@ Data aggiornamento: 2026-03-18
   - `cinemas`: escluso dal payload il campo `telefono` (non supportato dal backend)
   - `proiezioni`: payload coerente con `cinemaId`, `filmId`, `data`, `ora`
 - Migliorata gestione errori lato frontend (`api.js`, `utils.js`).
+- Refactor struttura repository:
+  - `frontend/CineBase.Web` per la web app
+  - `backend/` per API, configurazioni e variabili ambiente
+  - `tests/backend/` per il progetto test backend
+  - `docs/` mantenuta top-level
+- Rimossa configurazione hardcoded delle porte in codice (`Program.cs`) per frontend e backend.
+- Configurazione porta via environment:
+  - Backend: `backend/.env` (`ASPNETCORE_URLS=http://localhost:5000`)
+  - Frontend: `frontend/CineBase.Web/.env` (`ASPNETCORE_URLS=http://localhost:5001`)
+- Aggiornata solution con i nuovi path dei progetti (`backend`, `frontend`, `tests/backend`).
 
 ## Verifiche eseguite
 - Smoke test API backend CRUD: **OK** (create/delete cinema, film, proiezione).
-- Test backend (`tests/FilmAPI.Tests.csproj`): **66/66 PASS**.
+- Test backend (`tests/backend/FilmAPI.Tests.csproj`): **66/66 PASS**.
 - Verifica manuale frontend:
   - `registi.html`: caricamento elenco registi ripristinato.
   - `films.html`: errore JS bloccante risolto.
 
 ## Prossimi passi suggeriti
 - Eseguire un giro manuale completo CRUD su tutte le pagine (`films`, `cinemas`, `proiezioni`).
-- Creare commit unico con le modifiche frontend/backend/docs.
+- Verificare che gli script/README usino i nuovi path (`backend`, `frontend`, `tests/backend`).
