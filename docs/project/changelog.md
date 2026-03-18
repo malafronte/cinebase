@@ -9,6 +9,7 @@
 - Moduli JS base: `api.js`, `utils.js`, `template-loader.js`, `form-handlers.js`, `navbar.js`.
 - File environment frontend: `frontend/CineBase.Web/.env` e `frontend/CineBase.Web/.env.example`.
 - File environment backend: `backend/FilmAPI/.env` e `backend/FilmAPI/.env.example`.
+- Piano Iterazione 2.1: `docs/project/dev_iteration/2.1/PianoLavoro.md` con specifiche complete per media upload copertine + trailer URL.
 
 ### Changed
 - Repository riorganizzato in cartelle top-level `frontend/`, `backend/`, `tests/`, con `docs/` mantenuta top-level.
@@ -27,6 +28,9 @@
 - Risolti errori JavaScript bloccanti (`Invalid left-hand side in assignment`) nelle pagine CRUD.
 - Ripristinato caricamento elenco registi in `registi.html`.
 - Migliorata gestione errori API nel frontend con messaggi espliciti in caso di backend non raggiungibile o risposta non valida.
+- Corretto stato attivo navbar nelle pagine admin con componenti caricati async.
+- Uniformata UI frontend in italiano nelle pagine admin e footer.
+- Rimossi dai modali frontend i campi non supportati dal backend (`telefono`, `postiTotali`, `dataDiMorte`).
 
 ### Verified
 - Smoke test API CRUD backend: OK (create/delete su cinema/film/proiezione).

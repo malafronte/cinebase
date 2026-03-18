@@ -8,6 +8,7 @@ Data aggiornamento: 2026-03-18
 ## Stato generale
 - Iterazione 2 frontend: **in avanzamento, stabile per test manuale**
 - Backend API: **stabile**, endpoint allineati e test automatici verdi
+- Iterazione 2.1 media upload: **pianificata** (documento pronto per implementazione AI-guidata)
 
 ## Completato in questa sessione
 - Creato progetto `CineBase.Web` (ASP.NET Core) con pagine statiche e moduli JS.
@@ -33,6 +34,15 @@ Data aggiornamento: 2026-03-18
   - Backend: `backend/FilmAPI/.env` (`ASPNETCORE_URLS=http://localhost:5000`)
   - Frontend: `frontend/CineBase.Web/.env` (`ASPNETCORE_URLS=http://localhost:5001`)
 - Aggiornata solution con i nuovi path dei progetti (`backend/FilmAPI`, `frontend/CineBase.Web`, `tests/backend`).
+- Sistemata navbar frontend con stato attivo corretto per pagina corrente (films/registi/cinemas/proiezioni) anche con componenti caricati async.
+- Uniformata terminologia UI in italiano nelle pagine admin (dashboard, films, registi, cinemas, proiezioni, footer).
+- Rimossi dai modali frontend i campi non supportati dal backend:
+  - `Telefono` (cinema)
+  - `Posti Totali` (proiezioni)
+  - `Data di Morte` (registi)
+- Creato piano dettagliato Iterazione 2.1:
+  - `docs/project/dev_iteration/2.1/PianoLavoro.md`
+  - include upload copertina backend + trailer URL esterno + checklist test/accettazione.
 
 ## Verifiche eseguite
 - Smoke test API backend CRUD: **OK** (create/delete cinema, film, proiezione).
@@ -40,7 +50,10 @@ Data aggiornamento: 2026-03-18
 - Verifica manuale frontend:
   - `registi.html`: caricamento elenco registi ripristinato.
   - `films.html`: errore JS bloccante risolto.
+  - stato attivo navbar: corretto su tutte le pagine admin.
+  - testi UI: coerenza lingua italiana verificata.
 
 ## Prossimi passi suggeriti
-- Eseguire un giro manuale completo CRUD su tutte le pagine (`films`, `cinemas`, `proiezioni`).
-- Verificare che gli script/README usino i nuovi path (`backend`, `frontend`, `tests/backend`).
+- Avviare Iterazione 2.1 implementando upload copertine immagini su backend (`POST /media/covers`).
+- Mantenere trailer come URL esterno in `filmatoPath` con validazione URL lato backend.
+- Aggiungere test integration backend dedicati all'upload media e ai nuovi vincoli.
