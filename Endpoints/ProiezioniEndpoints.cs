@@ -11,7 +11,7 @@ public static class ProiezioniEndpoints
     {
         var group = app.MapGroup("/proiezioni");
 
-        group.MapGet("/", async (IProiezioneService service) =>
+        group.MapGet("", async (IProiezioneService service) =>
             await service.GetAllAsync());
 
         group.MapGet("/{id}", async (int id, IProiezioneService service) =>
@@ -20,7 +20,7 @@ public static class ProiezioniEndpoints
             return result is null ? Results.NotFound() : Results.Ok(result);
         });
 
-        group.MapPost("/", async (ProiezioneCreateDTO dto, IProiezioneService service) =>
+        group.MapPost("", async (ProiezioneCreateDTO dto, IProiezioneService service) =>
         {
             try
             {

@@ -1,0 +1,36 @@
+# Stato Progetto
+
+Data aggiornamento: 2026-03-18
+
+## Branch di lavoro
+- `dev_iteration_2_frontend`
+
+## Stato generale
+- Iterazione 2 frontend: **in avanzamento, stabile per test manuale**
+- Backend API: **stabile**, endpoint allineati e test automatici verdi
+
+## Completato in questa sessione
+- Creato progetto `CineBase.Web` (ASP.NET Core) con pagine statiche e moduli JS.
+- Definite porte fisse:
+  - Backend `FilmAPI` su `http://localhost:5000`
+  - Frontend `CineBase.Web` su `http://localhost:5001`
+- Configurato CORS backend per il frontend locale.
+- Risolto conflitto di compilazione multi-progetto escludendo i sorgenti `CineBase.Web` dal `FilmAPI.csproj`.
+- Corretto mapping endpoint per gruppi Minimal API (`""` al posto di `"/"` nei route builder di gruppo).
+- Risolti errori JS bloccanti nelle pagine CRUD (`Invalid left-hand side in assignment`).
+- Allineato il frontend ai DTO backend per CRUD:
+  - `films`: campi `dataProduzione`, `copertinaPath`, `filmatoPath`, `registaId`
+  - `cinemas`: escluso dal payload il campo `telefono` (non supportato dal backend)
+  - `proiezioni`: payload coerente con `cinemaId`, `filmId`, `data`, `ora`
+- Migliorata gestione errori lato frontend (`api.js`, `utils.js`).
+
+## Verifiche eseguite
+- Smoke test API backend CRUD: **OK** (create/delete cinema, film, proiezione).
+- Test backend (`tests/FilmAPI.Tests.csproj`): **66/66 PASS**.
+- Verifica manuale frontend:
+  - `registi.html`: caricamento elenco registi ripristinato.
+  - `films.html`: errore JS bloccante risolto.
+
+## Prossimi passi suggeriti
+- Eseguire un giro manuale completo CRUD su tutte le pagine (`films`, `cinemas`, `proiezioni`).
+- Creare commit unico con le modifiche frontend/backend/docs.

@@ -9,6 +9,11 @@ Env.Load();
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.ListenAnyIP(5000);
+});
+
 var dbHost = Environment.GetEnvironmentVariable("DB_HOST") ?? "localhost";
 var dbPort = Environment.GetEnvironmentVariable("DB_PORT") ?? "3306";
 var dbName = Environment.GetEnvironmentVariable("DB_NAME") ?? "film-api-db";
@@ -39,6 +44,16 @@ builder.Services.AddScoped<IProiezioneService, ProiezioneService>();
 builder.Services.AddOpenApi();
 builder.Services.AddEndpointsApiExplorer();
 
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("AllowCineBaseFrontend", policy =>
+    {
+        policy.WithOrigins("http://localhost:5001", "http://127.0.0.1:5001")
+              .AllowAnyHeader()
+              .AllowAnyMethod();
+    });
+});
+
 builder.Services.AddOpenApiDocument(config =>
 {
     config.DocumentName = "FilmAPI";
@@ -47,6 +62,8 @@ builder.Services.AddOpenApiDocument(config =>
 });
 
 var app = builder.Build();
+
+app.UseCors("AllowCineBaseFrontend");
 
 if (app.Environment.IsDevelopment())
 {

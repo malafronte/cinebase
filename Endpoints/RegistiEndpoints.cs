@@ -11,7 +11,7 @@ public static class RegistiEndpoints
     {
         var group = app.MapGroup("/registi");
 
-        group.MapGet("/", async (IRegistaService service) =>
+        group.MapGet("", async (IRegistaService service) =>
             await service.GetAllAsync());
 
         group.MapGet("/{id}", async (int id, IRegistaService service) =>
@@ -20,7 +20,7 @@ public static class RegistiEndpoints
             return result is null ? Results.NotFound() : Results.Ok(result);
         });
 
-        group.MapPost("/", async (RegistaCreateDTO dto, IRegistaService service) =>
+        group.MapPost("", async (RegistaCreateDTO dto, IRegistaService service) =>
         {
             try
             {

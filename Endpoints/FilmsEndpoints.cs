@@ -11,7 +11,7 @@ public static class FilmsEndpoints
     {
         var group = app.MapGroup("/films");
 
-        group.MapGet("/", async (IFilmService service) =>
+        group.MapGet("", async (IFilmService service) =>
             await service.GetAllAsync());
 
         group.MapGet("/{id}", async (int id, IFilmService service) =>
@@ -20,7 +20,7 @@ public static class FilmsEndpoints
             return result is null ? Results.NotFound() : Results.Ok(result);
         });
 
-        group.MapPost("/", async (FilmCreateDTO dto, IFilmService service) =>
+        group.MapPost("", async (FilmCreateDTO dto, IFilmService service) =>
         {
             try
             {

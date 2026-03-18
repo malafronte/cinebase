@@ -11,7 +11,7 @@ public static class CinemasEndpoints
     {
         var group = app.MapGroup("/cinemas");
 
-        group.MapGet("/", async (ICinemaService service) =>
+        group.MapGet("", async (ICinemaService service) =>
             await service.GetAllAsync());
 
         group.MapGet("/{id}", async (int id, ICinemaService service) =>
@@ -20,7 +20,7 @@ public static class CinemasEndpoints
             return result is null ? Results.NotFound() : Results.Ok(result);
         });
 
-        group.MapPost("/", async (CinemaCreateDTO dto, ICinemaService service) =>
+        group.MapPost("", async (CinemaCreateDTO dto, ICinemaService service) =>
         {
             var result = await service.CreateAsync(dto);
             return Results.Created($"/cinemas/{result.Id}", result);

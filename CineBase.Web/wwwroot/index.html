@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CineBase - La Tua Rete Cinematografica</title>
+  
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              orange: '#FF8C00',
+              'orange-dark': '#E67E00',
+              dark: '#121212',
+              'dark-lighter': '#1E1E1E',
+              'dark-card': '#2A2A2A'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <link href="/css/styles.css" rel="stylesheet">
+</head>
+<body class="bg-brand-dark text-white font-sans">
+  <div id="navbar-container"></div>
+  
+  <!-- Hero Section -->
+  <section class="relative h-[80vh] min-h-[600px] flex items-center overflow-hidden">
+    <div class="hero-overlay absolute inset-0 bg-gradient-to-r from-brand-dark/90 to-brand-dark/60 z-10"></div>
+    <div class="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=1920')] bg-cover bg-center"></div>
+    
+    <div class="relative z-20 container mx-auto px-4">
+      <div class="max-w-3xl">
+        <h1 class="text-4xl md:text-5xl lg:text-6xl font-bold mb-6 leading-tight">
+          La Tua Rete Cinematografica, <span class="text-brand-orange">Gestita in un Click</span>
+        </h1>
+        <p class="text-xl text-gray-300 mb-8 leading-relaxed">
+          Piattaforma completa per la gestione di cinema, film, registi e proiezioni. 
+          Semplifica le operazioni quotidiane della tua rete di sale cinematografiche.
+        </p>
+        <div class="flex flex-wrap gap-4">
+          <a href="/dashboard.html" class="bg-brand-orange hover:bg-brand-orange-dark px-8 py-3 rounded-lg font-semibold text-white transition-all shadow-lg shadow-brand-orange/20">
+            <i class="fa-solid fa-gauge-high mr-2"></i>Area Admin
+          </a>
+          <a href="#programmazione" class="bg-white/10 hover:bg-white/20 border border-white/20 px-8 py-3 rounded-lg font-semibold text-white transition-all">
+            <i class="fa-solid fa-film mr-2"></i>Programmazione
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+  
+  <!-- Film in Programmazione -->
+  <section id="programmazione" class="py-16 bg-brand-dark-lighter">
+    <div class="container mx-auto px-4">
+      <div class="flex items-center gap-4 mb-8">
+        <h2 class="text-3xl font-bold text-white">Film in Programmazione</h2>
+        <div class="h-1 flex-1 bg-brand-orange rounded"></div>
+      </div>
+      
+      <!-- Filtri -->
+      <div class="flex flex-wrap gap-4 mb-8">
+        <select class="bg-brand-dark-card border border-white/10 rounded-lg text-white px-4 py-2 focus:ring-brand-orange focus:border-brand-orange">
+          <option value="">Tutte le città</option>
+          <option value="roma">Roma</option>
+          <option value="milano">Milano</option>
+          <option value="napoli">Napoli</option>
+        </select>
+        <select class="bg-brand-dark-card border border-white/10 rounded-lg text-white px-4 py-2 focus:ring-brand-orange focus:border-brand-orange">
+          <option value="">Tutte le date</option>
+          <option value="oggi">Oggi</option>
+          <option value="domani">Domani</option>
+          <option value="settimana">Questa settimana</option>
+        </select>
+        <select class="bg-brand-dark-card border border-white/10 rounded-lg text-white px-4 py-2 focus:ring-brand-orange focus:border-brand-orange">
+          <option value="">Tutti gli orari</option>
+          <option value="mattina">Mattina</option>
+          <option value="pomeriggio">Pomeriggio</option>
+          <option value="sera">Sera</option>
+        </select>
+      </div>
+      
+      <!-- Films Grid -->
+      <div id="films-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div class="col-span-full text-center py-12 text-gray-400">
+          <i class="fa-solid fa-film text-4xl mb-4"></i>
+          <p>Caricamento film in corso...</p>
+        </div>
+      </div>
+    </div>
+  </section>
+  
+  <div id="footer-container"></div>
+  
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50"></div>
+  
+  <script src="/js/utils.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/template-loader.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      await loadComponent('navbar-container', '/components/navbar-landing.html');
+      await loadComponent('footer-container', '/components/footer-landing.html');
+      await loadFilms();
+    });
+  </script>
+  <script src="/js/pages/home.js"></script>
+</body>
+</html>
