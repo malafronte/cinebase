@@ -22,45 +22,69 @@ I mock UI sono disponibili in `docs/project/dev_iteration/2/stitch_cinebase/`:
 - Configurare middleware per file statici (`UseStaticFiles`, `UseDefaultFiles`)
 - Configurare `.NET 9`
 
-### 2.2 Struttura Cartelle
+### 2.2 Struttura Cartelle (Refactor Consigliato)
 
 ```
-CineBase.Web/
-├── Properties/
-│   └── launchSettings.json
-├── wwwroot/                          # Radice file statici
-│   ├── assets/                       # Immagini, favicon, media
-│   │   ├── images/
-│   │   │   ├── covers/               # Copertine film
-│   │   │   └── defaults/
-│   │   │       └── cover-default.jpg # Immagine default
-│   │   └── favicon.ico
-│   ├── components/                   # Componenti HTML riutilizzabili
-│   │   ├── navbar.html
-│   │   └── footer.html
-│   ├── css/                          # Fogli di stile custom
-│   │   └── styles.css                # Override e customizzazioni
-│   ├── js/                           # Script JavaScript
-│   │   ├── navbar.js                 # Logica navbar e navigazione
-│   │   ├── template-loader.js        # Caricamento componenti HTML
-│   │   ├── api.js                    # Modulo per chiamate Fetch API
-│   │   ├── utils.js                  # Utility functions
-│   │   ├── form-handlers.js          # Gestione form CRUD
-│   │   └── pages/                    # Script specifici per pagina
-│   │       ├── home.js
-│   │       ├── films.js
-│   │       ├── registi.js
-│   │       ├── cinemas.js
-│   │       └── proiezioni.js
-│   ├── index.html                    # Home page (landing)
-│   ├── films.html                    # Gestione Film
-│   ├── registi.html                  # Gestione Registi
-│   ├── cinemas.html                  # Gestione Cinema
-│   ├── proiezioni.html               # Gestione Proiezioni
-│   └── dashboard.html                # Dashboard amministrativa
-├── appsettings.json
-├── appsettings.Development.json
-└── Program.cs
+repo-root/
+├── .claude/
+├── .git/
+├── backend/
+│   └── FilmAPI/
+│       ├── .env
+│       ├── .env.example
+│       ├── FilmAPI.csproj
+│       ├── Program.cs
+│       ├── appsettings.json
+│       ├── appsettings.Development.json
+│       ├── Data/
+│       ├── DTO/
+│       ├── Endpoints/
+│       ├── Migrations/
+│       ├── Model/
+│       ├── Properties/
+│       └── Services/
+├── frontend/
+│   └── CineBase.Web/
+│       ├── .env
+│       ├── .env.example
+│       ├── CineBase.Web.csproj
+│       ├── Program.cs
+│       ├── appsettings.json
+│       ├── appsettings.Development.json
+│       ├── Properties/
+│       │   └── launchSettings.json
+│       └── wwwroot/
+│           ├── components/
+│           │   ├── navbar-admin.html
+│           │   ├── navbar-landing.html
+│           │   ├── footer-admin.html
+│           │   └── footer-landing.html
+│           ├── css/
+│           │   └── styles.css
+│           ├── js/
+│           │   ├── navbar.js
+│           │   ├── template-loader.js
+│           │   ├── api.js
+│           │   ├── utils.js
+│           │   ├── form-handlers.js
+│           │   └── pages/
+│           │       ├── home.js
+│           │       ├── films.js
+│           │       ├── registi.js
+│           │       ├── cinemas.js
+│           │       └── proiezioni.js
+│           ├── index.html
+│           ├── films.html
+│           ├── registi.html
+│           ├── cinemas.html
+│           ├── proiezioni.html
+│           └── dashboard.html
+├── tests/
+│   └── backend/
+│       ├── FilmAPI.Tests.csproj
+│       ├── Unit/
+│       └── Integration/
+└── docs/
 ```
 
 ### 2.3 Configurazione Tailwind CSS (CDN)
@@ -1338,12 +1362,6 @@ function logout() {
 ```csharp
 var builder = WebApplication.CreateBuilder(args);
 
-// Configurazione Kestrel
-builder.WebHost.ConfigureKestrel(options =>
-{
-    options.ListenAnyIP(5001); // Porta diversa dal backend (5000)
-});
-
 var app = builder.Build();
 
 // Servire file di default (index.html)
@@ -1364,6 +1382,8 @@ app.MapFallbackToFile("/index.html");
 
 app.Run();
 ```
+
+Nota: evitare porte hardcoded in `Program.cs`; usare `ASPNETCORE_URLS` in `.env`/launch settings.
 
 ## 13) Checklist Implementazione
 
@@ -1399,6 +1419,17 @@ app.Run();
 - [ ] Verificare gestione errori
 - [ ] Testare modale create/edit/delete
 
+### Fase 4.1: Allineamento DTO (Critico)
+- [ ] Film frontend: usare campi backend `titolo`, `dataProduzione`, `registaId`, `durata`, `copertinaPath`, `filmatoPath`
+- [ ] Cinema frontend: inviare solo `nome`, `indirizzo`, `citta` (escludere `telefono` dal payload)
+- [ ] Proiezione frontend: inviare `cinemaId`, `filmId`, `data`, `ora` (normalizzare `ora` come DateTime ISO)
+- [ ] Gestire eventuali risposte collection in formati diversi (`array`, `items`, `$values`) prima del render
+
+### Fase 4.2: Stabilità JavaScript (Critico)
+- [ ] Evitare assegnazioni con optional chaining a sinistra (esempio invalido: `el?.textContent = ...`)
+- [ ] Verificare da DevTools che ogni pagina emetta le chiamate API previste (`GET /registi`, `GET /films`, ...)
+- [ ] In caso di errore fetch, mostrare toast con messaggio esplicito (backend non raggiungibile / payload non valido)
+
 ### Fase 5: Testing e Finalizzazione
 - [ ] Testare responsive design (mobile, tablet, desktop)
 - [ ] Verificare accessibilità
@@ -1409,14 +1440,18 @@ app.Run();
 
 ### 14.1 Esecuzione Progetti
 ```bash
+# Da root repo
+
 # Terminale 1: Backend
-cd FilmAPI
-dotnet run --urls="http://localhost:5000"
+dotnet run --project backend/FilmAPI/FilmAPI.csproj
 
 # Terminale 2: Frontend
-cd CineBase.Web
-dotnet run --urls="http://localhost:5001"
+dotnet run --project frontend/CineBase.Web/CineBase.Web.csproj
 ```
+
+Le porte sono configurate tramite env (`ASPNETCORE_URLS`) + launch settings:
+- Backend: `http://localhost:5000`
+- Frontend: `http://localhost:5001`
 
 ### 14.2 Struttura File Statici
 ```
@@ -1446,3 +1481,9 @@ Tutte le dipendenze sono caricate via CDN, nessun build step richiesto:
 - Usare classi Tailwind per styling (evitare CSS custom quando possibile)
 - Cache dei componenti HTML nel `template-loader.js`
 - Lazy loading per immagini poster film
+
+### 14.6 Note per sviluppo assistito da AI
+- Specificare esplicitamente all'AI la struttura target del repo (`backend/FilmAPI`, `frontend/CineBase.Web`, `tests/backend`, `docs`).
+- Chiedere all'AI di verificare allineamento tra DTO backend e payload frontend prima di implementare i form CRUD.
+- Richiedere una verifica esplicita DevTools (Network + Console) su ogni pagina CRUD per evitare errori silenziosi.
+- Chiedere sempre test automatici backend (`dotnet test tests/backend/FilmAPI.Tests.csproj`) dopo refactor di path/routing.

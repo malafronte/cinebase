@@ -25,14 +25,14 @@ Data aggiornamento: 2026-03-18
 - Migliorata gestione errori lato frontend (`api.js`, `utils.js`).
 - Refactor struttura repository:
   - `frontend/CineBase.Web` per la web app
-  - `backend/` per API, configurazioni e variabili ambiente
+  - `backend/FilmAPI` per API, configurazioni e variabili ambiente
   - `tests/backend/` per il progetto test backend
   - `docs/` mantenuta top-level
 - Rimossa configurazione hardcoded delle porte in codice (`Program.cs`) per frontend e backend.
 - Configurazione porta via environment:
-  - Backend: `backend/.env` (`ASPNETCORE_URLS=http://localhost:5000`)
+  - Backend: `backend/FilmAPI/.env` (`ASPNETCORE_URLS=http://localhost:5000`)
   - Frontend: `frontend/CineBase.Web/.env` (`ASPNETCORE_URLS=http://localhost:5001`)
-- Aggiornata solution con i nuovi path dei progetti (`backend`, `frontend`, `tests/backend`).
+- Aggiornata solution con i nuovi path dei progetti (`backend/FilmAPI`, `frontend/CineBase.Web`, `tests/backend`).
 
 ## Verifiche eseguite
 - Smoke test API backend CRUD: **OK** (create/delete cinema, film, proiezione).

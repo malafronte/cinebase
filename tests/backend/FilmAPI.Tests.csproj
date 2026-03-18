@@ -26,7 +26,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\backend\FilmAPI.csproj" />
+    <ProjectReference Include="..\..\backend\FilmAPI\FilmAPI.csproj" />
   </ItemGroup>
 
 </Project>

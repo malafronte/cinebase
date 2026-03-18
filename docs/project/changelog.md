@@ -8,9 +8,11 @@
 - Componenti riusabili: navbar/footer admin e landing.
 - Moduli JS base: `api.js`, `utils.js`, `template-loader.js`, `form-handlers.js`, `navbar.js`.
 - File environment frontend: `frontend/CineBase.Web/.env` e `frontend/CineBase.Web/.env.example`.
+- File environment backend: `backend/FilmAPI/.env` e `backend/FilmAPI/.env.example`.
 
 ### Changed
 - Repository riorganizzato in cartelle top-level `frontend/`, `backend/`, `tests/`, con `docs/` mantenuta top-level.
+- Progetto backend annidato in `backend/FilmAPI/` per simmetria con `frontend/CineBase.Web/`.
 - Progetto test backend spostato in `tests/backend/`.
 - Configurazione porte rimossa dal codice (`Program.cs`) e gestita via environment (`ASPNETCORE_URLS`) + launch settings.
 - Aggiornata configurazione CORS in backend per richieste da `http://localhost:5001`.
