@@ -3,6 +3,7 @@
 ## 2026-03-18
 
 ### Added
+
 - Nuovo progetto frontend `CineBase.Web` con struttura `wwwroot` completa.
 - Pagine frontend: `index.html`, `dashboard.html`, `registi.html`, `films.html`, `cinemas.html`, `proiezioni.html`.
 - Componenti riusabili: navbar/footer admin e landing.
@@ -12,6 +13,7 @@
 - Piano Iterazione 2.1: `docs/project/dev_iteration/2.1/PianoLavoro.md` con specifiche complete per media upload copertine + trailer URL.
 
 ### Changed
+
 - Repository riorganizzato in cartelle top-level `frontend/`, `backend/`, `tests/`, con `docs/` mantenuta top-level.
 - Progetto backend annidato in `backend/FilmAPI/` per simmetria con `frontend/CineBase.Web/`.
 - Progetto test backend spostato in `tests/backend/`.
@@ -25,6 +27,7 @@
   - Proiezione: formato e campi coerenti con DTO (`cinemaId`, `filmId`, `data`, `ora`)
 
 ### Fixed
+
 - Risolti errori JavaScript bloccanti (`Invalid left-hand side in assignment`) nelle pagine CRUD.
 - Ripristinato caricamento elenco registi in `registi.html`.
 - Migliorata gestione errori API nel frontend con messaggi espliciti in caso di backend non raggiungibile o risposta non valida.
@@ -33,5 +36,6 @@
 - Rimossi dai modali frontend i campi non supportati dal backend (`telefono`, `postiTotali`, `dataDiMorte`).
 
 ### Verified
+
 - Smoke test API CRUD backend: OK (create/delete su cinema/film/proiezione).
 - Test suite backend: `66` test passati su `66` (`tests/backend/FilmAPI.Tests.csproj`).

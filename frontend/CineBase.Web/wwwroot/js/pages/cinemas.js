@@ -91,15 +91,26 @@ function setupFormSubmit() {
 async function editCinema(id) {
   try {
     const cinema = await API.getCinema(id);
+    
+    if (!cinema) {
+      showToast('Cinema non trovato', 'danger');
+      return;
+    }
+    
     openModal('cinema-modal', 'Modifica Cinema');
-    
+
     const form = document.getElementById('cinema-form');
-    form.dataset.editId = id;
+    if (!form) return;
     
-    form.querySelector('[name="nome"]').value = cinema.nome || '';
-    form.querySelector('[name="indirizzo"]').value = cinema.indirizzo || '';
-    form.querySelector('[name="citta"]').value = cinema.citta || '';
-    form.querySelector('[name="telefono"]').value = '';
+    form.dataset.editId = id;
+
+    const nomeInput = form.querySelector('[name="nome"]');
+    const indirizzoInput = form.querySelector('[name="indirizzo"]');
+    const cittaInput = form.querySelector('[name="citta"]');
+
+    if (nomeInput) nomeInput.value = cinema.nome || '';
+    if (indirizzoInput) indirizzoInput.value = cinema.indirizzo || '';
+    if (cittaInput) cittaInput.value = cinema.citta || '';
   } catch (error) {
     handleApiError(error);
   }

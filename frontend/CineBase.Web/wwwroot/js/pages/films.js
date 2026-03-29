@@ -66,7 +66,7 @@ function renderFilms(films) {
       <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${film.id}</td>
       <td class="px-6 py-4 whitespace-nowrap">
         <div class="h-10 w-8 flex-shrink-0 bg-slate-200 rounded overflow-hidden">
-          <img class="h-full w-full object-cover" src="${film.locandina || '/assets/images/defaults/cover-default.jpg'}" alt="${film.titolo}">
+          <img class="h-full w-full object-cover" src="${film.copertinaPath || '/assets/images/defaults/cover-default.jpg'}" alt="${film.titolo}">
         </div>
       </td>
       <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${film.titolo}</td>

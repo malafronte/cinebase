@@ -1,8 +1,10 @@
 // Formattazione data ISO -> DD/MM/YYYY
 function formatDate(isoDate) {
   if (!isoDate) return '-';
-  const date = new Date(isoDate);
-  return date.toLocaleDateString('it-IT');
+  // Estrai solo la parte data dall'ISO per evitare problemi timezone
+  const datePart = isoDate.split('T')[0];
+  const [year, month, day] = datePart.split('-');
+  return `${day}/${month}/${year}`;
 }
 
 // Formattazione data per input date (YYYY-MM-DD)
@@ -13,7 +15,11 @@ function formatDateForInput(isoDate) {
 
 // Formattazione ora (HH:MM)
 function formatTime(timeString) {
-  if (!timeString) return '-';
+  if (!timeString || timeString === '00:00:00') return '';
+  // Se contiene 'T', estrai l'ora dalla parte dopo la T
+  if (timeString.includes('T')) {
+    return timeString.split('T')[1].substring(0, 5);
+  }
   return timeString.substring(0, 5);
 }
 

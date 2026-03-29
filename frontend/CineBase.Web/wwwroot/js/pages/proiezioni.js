@@ -138,17 +138,30 @@ function setupFormSubmit() {
 async function editProiezione(id) {
   try {
     const proiezione = await API.getProiezione(id);
+    
+    if (!proiezione) {
+      showToast('Proiezione non trovata', 'danger');
+      return;
+    }
+    
     openModal('proiezione-modal', 'Modifica Proiezione');
-    
+
     const form = document.getElementById('proiezione-form');
-    form.dataset.editId = id;
+    if (!form) return;
     
-    form.querySelector('[name="cinemaId"]').value = proiezione.cinemaId || '';
-    form.querySelector('[name="filmId"]').value = proiezione.filmId || '';
-    form.querySelector('[name="data"]').value = formatDateForInput(proiezione.data);
-    form.querySelector('[name="ora"]').value = formatTime(proiezione.ora);
-    form.querySelector('[name="postiTotali"]').value = '100';
+    form.dataset.editId = id;
+
+    const cinemaIdInput = form.querySelector('[name="cinemaId"]');
+    const filmIdInput = form.querySelector('[name="filmId"]');
+    const dataInput = form.querySelector('[name="data"]');
+    const oraInput = form.querySelector('[name="ora"]');
+
+    if (cinemaIdInput) cinemaIdInput.value = proiezione.cinemaId || '';
+    if (filmIdInput) filmIdInput.value = proiezione.filmId || '';
+    if (dataInput) dataInput.value = formatDateForInput(proiezione.data);
+    if (oraInput) oraInput.value = formatTime(proiezione.ora);
   } catch (error) {
+    console.error('Error in editProiezione:', error);
     handleApiError(error);
   }
 }

@@ -1,5 +1,6 @@
 // Registi Page JavaScript
 let allRegisti = [];
+let allFilms = [];
 
 document.addEventListener('DOMContentLoaded', async () => {
   bindSearch();
@@ -10,11 +11,15 @@ document.addEventListener('DOMContentLoaded', async () => {
 async function loadRegisti() {
   const tableBody = document.getElementById('registi-table-body');
   if (!tableBody) return;
-  
+
   try {
-    const registiResponse = await API.getRegisti();
+    const [registiResponse, filmsResponse] = await Promise.all([
+      API.getRegisti(),
+      API.getFilms()
+    ]);
     const registi = normalizeCollection(registiResponse);
     allRegisti = registi;
+    allFilms = normalizeCollection(filmsResponse);
     renderRegisti(registi);
     updateStats(registi);
   } catch (error) {
@@ -33,33 +38,45 @@ function normalizeCollection(data) {
 function renderRegisti(registi) {
   const tableBody = document.getElementById('registi-table-body');
   if (!tableBody) return;
-  
+
   if (!registi.length) {
     tableBody.innerHTML = '<tr><td colspan="6" class="px-6 py-4 text-center text-gray-500">Nessun regista trovato</td></tr>';
     return;
   }
-  
-  tableBody.innerHTML = registi.map(regista => `
-    <tr class="hover:bg-slate-50 transition-colors">
-      <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${regista.id}</td>
-      <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${regista.nome}</td>
-      <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${regista.cognome}</td>
-      <td class="px-6 py-4 whitespace-nowrap">
-        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-          ${regista.nazionalita || '-'}
-        </span>
-      </td>
-      <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${regista.filmCount || 0}</td>
-      <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-        <button onclick="editRegista(${regista.id})" class="text-indigo-600 hover:text-indigo-900 mr-3">
-          <i class="fa-solid fa-pencil"></i>
-        </button>
-        <button onclick="deleteRegista(${regista.id}, '${regista.nome} ${regista.cognome}')" class="text-red-600 hover:text-red-900">
-          <i class="fa-solid fa-trash"></i>
-        </button>
-      </td>
-    </tr>
-  `).join('');
+
+  // Conta i film per ogni regista
+  const filmCountByRegista = {};
+  allFilms.forEach(film => {
+    if (film.registaId || film.registaId === 0) {
+      const key = String(film.registaId);
+      filmCountByRegista[key] = (filmCountByRegista[key] || 0) + 1;
+    }
+  });
+
+  tableBody.innerHTML = registi.map(regista => {
+    const filmCount = filmCountByRegista[String(regista.id)] || 0;
+    return `
+  <tr class="hover:bg-slate-50 transition-colors">
+  <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${regista.id}</td>
+  <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${regista.nome}</td>
+  <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${regista.cognome}</td>
+  <td class="px-6 py-4 whitespace-nowrap">
+  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+  ${regista.nazionalita || '-'}
+  </span>
+  </td>
+  <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${filmCount}</td>
+  <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
+  <button onclick="editRegista(${regista.id})" class="text-indigo-600 hover:text-indigo-900 mr-3">
+  <i class="fa-solid fa-pencil"></i>
+  </button>
+  <button onclick="deleteRegista(${regista.id}, '${regista.nome} ${regista.cognome}')" class="text-red-600 hover:text-red-900">
+  <i class="fa-solid fa-trash"></i>
+  </button>
+  </td>
+  </tr>
+  `;
+  }).join('');
 }
 
 function updateStats(registi) {
@@ -69,6 +86,9 @@ function updateStats(registi) {
   const nationalities = new Set(registi.map(r => r.nazionalita).filter(Boolean));
   const totalNationalitiesEl = document.getElementById('total-nationalities');
   if (totalNationalitiesEl) totalNationalitiesEl.textContent = String(nationalities.size);
+
+  const totalFilmsAssociatedEl = document.getElementById('total-films-associated');
+  if (totalFilmsAssociatedEl) totalFilmsAssociatedEl.textContent = String(allFilms.length);
 }
 
 function bindSearch() {

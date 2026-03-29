@@ -15,7 +15,7 @@ Questa iterazione non include upload video file su server.
 
 Struttura progetto da rispettare:
 
-```
+```text
 repo-root/
 ├── backend/
 │   └── FilmAPI/
@@ -202,6 +202,7 @@ dotnet test tests/backend/FilmAPI.Tests.csproj
 ## 8) Checklist Implementazione
 
 ### Fase A - Backend media upload
+
 - [ ] Creare endpoint `POST /media/covers`
 - [ ] Aggiungere validazioni file (MIME/estensione/size)
 - [ ] Salvare file in `wwwroot/media/covers`
@@ -209,16 +210,19 @@ dotnet test tests/backend/FilmAPI.Tests.csproj
 - [ ] Verificare static file serving backend
 
 ### Fase B - Backend film validation
+
 - [ ] Validare `filmatoPath` come URL assoluto se presente
 - [ ] Mantenere fallback copertina default se assente
 
 ### Fase C - Frontend films modal
+
 - [ ] Sostituire `Copertina URL` con input file
 - [ ] Aggiornare label `Trailer URL`
 - [ ] Gestire upload prima di create/update
 - [ ] Gestire caso edit senza nuova copertina
 
 ### Fase D - Test e verifica
+
 - [ ] Aggiungere/aggiornare integration test upload
 - [ ] Eseguire `dotnet test tests/backend/FilmAPI.Tests.csproj`
 - [ ] Verifica manuale frontend `films.html` (create/edit)
