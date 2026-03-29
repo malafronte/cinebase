@@ -19,8 +19,10 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
         Environment.SetEnvironmentVariable("DB_SERVER_VERSION", "10.11.0-mariadb");
     }
 
-    protected override void ConfigureWebHost(IWebHostBuilder builder)
+protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        builder.UseWebRoot("wwwroot");
+        
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<IDbContextOptionsConfiguration<FilmDbContext>>();
@@ -28,7 +30,7 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
             services.RemoveAll<FilmDbContext>();
 
             services.AddDbContext<FilmDbContext>(options =>
-                options.UseSqlite(_connection));
+            options.UseSqlite(_connection));
 
             using var scope = services.BuildServiceProvider().CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<FilmDbContext>();

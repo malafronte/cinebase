@@ -23,12 +23,12 @@ function renderFilms(films) {
     return;
   }
   
-  filmsGrid.innerHTML = films.map(film => `
-    <div class="bg-brand-dark-card rounded-2xl overflow-hidden border border-white/10 group transition-all hover:border-brand-orange/50">
-      <div class="aspect-[2/3] bg-slate-700 relative overflow-hidden">
-        <img src="${film.copertinaPath || '/assets/images/defaults/cover-default.jpg'}" 
-             alt="${film.titolo}" 
-             class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+filmsGrid.innerHTML = films.map(film => `
+        <div class="bg-brand-dark-card rounded-2xl overflow-hidden border border-white/10 group transition-all hover:border-brand-orange/50">
+            <div class="aspect-[2/3] bg-slate-700 relative overflow-hidden">
+                <img src="${film.copertinaPath?.startsWith('/media/') ? `http://localhost:5000${film.copertinaPath}` : (film.copertinaPath || '/assets/images/defaults/cover-default.jpg')}"
+                alt="${film.titolo}"
+                class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
         <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent"></div>
         <div class="absolute bottom-3 left-3 right-3">
           <span class="bg-brand-orange text-xs font-bold px-2 py-1 rounded">${film.genere || 'Film'}</span>

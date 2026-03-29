@@ -66,6 +66,8 @@ public class FilmService : IFilmService
             throw new ArgumentException("Regista non trovato");
         }
 
+        ValidateFilmatoPath(dto.FilmatoPath);
+
         var film = new Film
         {
             Titolo = dto.Titolo,
@@ -102,6 +104,8 @@ public class FilmService : IFilmService
             throw new ArgumentException("Regista non trovato");
         }
 
+        ValidateFilmatoPath(dto.FilmatoPath);
+
         film.Titolo = dto.Titolo;
         film.DataProduzione = dto.DataProduzione;
         film.RegistaId = dto.RegistaId;
@@ -131,5 +135,16 @@ public class FilmService : IFilmService
         _context.Films.Remove(film);
         await _context.SaveChangesAsync();
         return true;
+    }
+
+    private static void ValidateFilmatoPath(string? filmatoPath)
+    {
+        if (string.IsNullOrEmpty(filmatoPath)) return;
+
+        if (!Uri.TryCreate(filmatoPath, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != "http" && uri.Scheme != "https"))
+        {
+            throw new ArgumentException("Il trailer URL deve essere un URL assoluto valido (http/https)");
+        }
     }
 }

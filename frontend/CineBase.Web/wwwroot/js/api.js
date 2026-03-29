@@ -86,9 +86,29 @@ const API = {
     method: 'PUT', 
     body: JSON.stringify(data) 
   }),
-  deleteFilm: (id) => apiFetch(`/films/${id}`, { method: 'DELETE' }),
-  
-  // Cinema
+deleteFilm: (id) => apiFetch(`/films/${id}`, { method: 'DELETE' }),
+
+    uploadCover: async (file) => {
+        const formData = new FormData();
+        formData.append('file', file);
+        
+        const response = await fetch(`${API_BASE_URL}/media/covers`, {
+            method: 'POST',
+            body: formData
+        });
+
+        if (!response.ok) {
+            const errorText = await response.text().catch(() => '');
+            throw {
+                status: response.status,
+                message: errorText || 'Errore durante upload copertina'
+            };
+        }
+
+        return response.json();
+    },
+
+    // Cinema
   getCinemas: () => apiFetch('/cinemas'),
   getCinema: (id) => apiFetch(`/cinemas/${id}`),
   createCinema: (data) => apiFetch('/cinemas', { 

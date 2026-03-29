@@ -1,5 +1,36 @@
 # Changelog Progetto
 
+## 2026-03-29
+
+### Added
+
+- Endpoint backend `POST /media/covers` per upload copertine immagini
+- Servizio `MediaService` con validazioni MIME, estensione, dimensione (max 5MB)
+- DTO `MediaUploadResultDTO` per risposta upload (path, fileName, contentType, size)
+- Metodo `uploadCover(file)` in `api.js` per multipart upload lato frontend
+- Test integration per upload media:
+  - `M1_UploadCover_ReturnsOk_WithValidImage`
+  - `M2_UploadCover_ReturnsBadRequest_WhenNoFile`
+  - `M3_UploadCover_ReturnsBadRequest_WhenUnsupportedMimeType`
+- Test integration per validazione filmatoPath:
+  - `F9_PostFilms_ReturnsBadRequest_WhenFilmatoPathIsInvalidUrl`
+  - `F10_PostFilms_AcceptsValidFilmatoUrl`
+
+### Changed
+
+- Configurato static file serving in backend (`app.UseStaticFiles()`)
+- Aggiunta validazione `filmatoPath` come URL assoluto http/https in `FilmService`
+- Aggiornato `films.html`: campo input file per copertina + campo Trailer URL
+- Aggiornato `films.js`: upload copertina integrato nel flusso create/update film
+- Aggiornato `CustomWebApplicationFactory` per supportare WebRoot nei test
+- Aggiornati test esistenti per rimuovere `filmatoPath` con URL non validi
+
+### Fixed
+
+- Rendering immagini copertina caricati da backend (path `/media/*` risolti verso `http://localhost:5000`)
+- Gestione file mancante in endpoint upload con messaggio BadRequest appropriato
+- Fallback WebRoot in `MediaService` quando non configurato nell'ambiente
+
 ## 2026-03-18
 
 ### Added
@@ -11,6 +42,7 @@
 - File environment frontend: `frontend/CineBase.Web/.env` e `frontend/CineBase.Web/.env.example`.
 - File environment backend: `backend/FilmAPI/.env` e `backend/FilmAPI/.env.example`.
 - Piano Iterazione 2.1: `docs/project/dev_iteration/2.1/PianoLavoro.md` con specifiche complete per media upload copertine + trailer URL.
+- Modal proiezione aggiunto alla dashboard.
 
 ### Changed
 
@@ -20,7 +52,7 @@
 - Configurazione porte rimossa dal codice (`Program.cs`) e gestita via environment (`ASPNETCORE_URLS`) + launch settings.
 - Aggiornata configurazione CORS in backend per richieste da `http://localhost:5001`.
 - Corretto `FilmAPI.csproj` per evitare inclusione dei file C# del progetto frontend annidato.
-- Uniformato routing endpoint Minimal API su route di gruppo (`MapGet("")`, `MapPost("")`).
+- Uniformato routing endpoint Minimal API su route di gruppci (`MapGet("")`, `MapPost("")`).
 - Allineamento payload frontend ai DTO backend:
   - Film: `dataProduzione`, `copertinaPath`, `filmatoPath`, `registaId`
   - Cinema: rimosso `telefono` dal payload
@@ -38,4 +70,4 @@
 ### Verified
 
 - Smoke test API CRUD backend: OK (create/delete su cinema/film/proiezione).
-- Test suite backend: `66` test passati su `66` (`tests/backend/FilmAPI.Tests.csproj`).
+- Test suite backend: `71` test passati su `71` (`tests/backend/FilmAPI.Tests.csproj`).

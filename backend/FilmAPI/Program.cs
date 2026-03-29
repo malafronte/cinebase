@@ -35,6 +35,7 @@ builder.Services.AddScoped<IRegistaService, RegistaService>();
 builder.Services.AddScoped<IFilmService, FilmService>();
 builder.Services.AddScoped<ICinemaService, CinemaService>();
 builder.Services.AddScoped<IProiezioneService, ProiezioneService>();
+builder.Services.AddScoped<IMediaService, MediaService>();
 
 builder.Services.AddOpenApi();
 builder.Services.AddEndpointsApiExplorer();
@@ -59,6 +60,7 @@ builder.Services.AddOpenApiDocument(config =>
 var app = builder.Build();
 
 app.UseCors("AllowCineBaseFrontend");
+app.UseStaticFiles();
 
 if (app.Environment.IsDevelopment())
 {
@@ -76,6 +78,7 @@ app.MapRegistiEndpoints();
 app.MapFilmsEndpoints();
 app.MapCinemasEndpoints();
 app.MapProiezioniEndpoints();
+app.MapMediaEndpoints();
 
 app.Run();
 

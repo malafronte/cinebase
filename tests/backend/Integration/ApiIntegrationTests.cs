@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using FilmAPI.DTO;
 using FilmAPI.Model;
@@ -185,8 +186,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
             DataProduzione = new DateTime(2010, 7, 16),
             RegistaId = regista.Id,
             Durata = 148,
-            CopertinaPath = "/media/inception.jpg",
-            FilmatoPath = "/media/inception.mp4"
+            CopertinaPath = "/media/inception.jpg"
         };
 
         var response = await client.PostAsJsonAsync("/films/", request);
@@ -270,8 +270,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
             DataProduzione = new DateTime(2004, 1, 1),
             RegistaId = regista.Id,
             Durata = 120,
-            CopertinaPath = "/media/new.jpg",
-            FilmatoPath = "/media/new.mp4"
+            CopertinaPath = "/media/new.jpg"
         };
 
         var response = await client.PutAsJsonAsync($"/films/{film.Id}", request);
@@ -641,6 +640,110 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/registi/{regista.Id}")).StatusCode);
     }
 
+    [Fact]
+    public async Task M1_UploadCover_ReturnsOk_WithValidImage()
+    {
+        await _factory.ResetDatabaseAsync();
+        var client = _factory.CreateClient();
+
+        using var content = new MultipartFormDataContent();
+        var imageContent = new ByteArrayContent(CreateTestJpeg());
+        imageContent.Headers.ContentType = MediaTypeHeaderValue.Parse("image/jpeg");
+        content.Add(imageContent, "file", "test.jpg");
+
+        var response = await client.PostAsync("/media/covers", content);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var result = await response.Content.ReadFromJsonAsync<MediaUploadResultDTO>();
+        Assert.NotNull(result);
+        Assert.StartsWith("/media/covers/", result.Path);
+        Assert.EndsWith(".jpg", result.FileName);
+        Assert.Equal("image/jpeg", result.ContentType);
+    }
+
+    [Fact]
+    public async Task M2_UploadCover_ReturnsBadRequest_WhenNoFile()
+    {
+        await _factory.ResetDatabaseAsync();
+        var client = _factory.CreateClient();
+
+        using var content = new MultipartFormDataContent();
+        var response = await client.PostAsync("/media/covers", content);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task M3_UploadCover_ReturnsBadRequest_WhenUnsupportedMimeType()
+    {
+        await _factory.ResetDatabaseAsync();
+        var client = _factory.CreateClient();
+
+        using var content = new MultipartFormDataContent();
+        var imageContent = new ByteArrayContent(CreateTestGif());
+        imageContent.Headers.ContentType = MediaTypeHeaderValue.Parse("image/gif");
+        content.Add(imageContent, "file", "test.gif");
+
+        var response = await client.PostAsync("/media/covers", content);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task F9_PostFilms_ReturnsBadRequest_WhenFilmatoPathIsInvalidUrl()
+    {
+        await _factory.ResetDatabaseAsync();
+        var client = _factory.CreateClient();
+        var regista = await CreateRegistaAsync(client, "Test", "Director", "US");
+
+        var request = new FilmCreateDTO
+        {
+            Titolo = "Test Film",
+            DataProduzione = new DateTime(2024, 1, 1),
+            RegistaId = regista.Id,
+            Durata = 120,
+            FilmatoPath = "not-a-valid-url"
+        };
+
+        var response = await client.PostAsJsonAsync("/films/", request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task F10_PostFilms_AcceptsValidFilmatoUrl()
+    {
+        await _factory.ResetDatabaseAsync();
+        var client = _factory.CreateClient();
+        var regista = await CreateRegistaAsync(client, "Test", "Director", "US");
+
+        var request = new FilmCreateDTO
+        {
+            Titolo = "Test Film",
+            DataProduzione = new DateTime(2024, 1, 1),
+            RegistaId = regista.Id,
+            Durata = 120,
+            FilmatoPath = "https://youtube.com/watch?v=test"
+        };
+
+        var response = await client.PostAsJsonAsync("/films/", request);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var payload = await response.Content.ReadFromJsonAsync<FilmDTO>();
+        Assert.NotNull(payload);
+        Assert.Equal("https://youtube.com/watch?v=test", payload.FilmatoPath);
+    }
+
+    private static byte[] CreateTestJpeg()
+    {
+        return new byte[] { 0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01, 0x01, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0xFF, 0xD9 };
+    }
+
+    private static byte[] CreateTestGif()
+    {
+        return new byte[] { 0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x01, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x21, 0xF9, 0x04, 0x01, 0x00, 0x00, 0x00, 0x00, 0x2C, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x02, 0x01, 0x44, 0x00, 0x3B };
+    }
+
     private static async Task<RegistaDTO> CreateRegistaAsync(HttpClient client, string nome, string cognome, string nazionalita)
     {
         var request = new RegistaCreateDTO
@@ -665,8 +768,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
             DataProduzione = new DateTime(2020, 1, 1),
             RegistaId = registaId,
             Durata = 120,
-            CopertinaPath = "/media/default.jpg",
-            FilmatoPath = "/media/default.mp4"
+            CopertinaPath = "/media/default.jpg"
         };
 
         var response = await client.PostAsJsonAsync("/films/", request);
