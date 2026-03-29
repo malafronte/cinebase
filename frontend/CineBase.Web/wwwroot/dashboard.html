@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CineBase - Dashboard</title>
+  
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              orange: '#FF8C00',
+              'orange-dark': '#E67E00',
+              dark: '#121212',
+              'dark-lighter': '#1E1E1E',
+              'dark-card': '#2A2A2A'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <link href="/css/styles.css" rel="stylesheet">
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans">
+  <div class="flex">
+    <!-- Sidebar -->
+    <aside class="w-64 bg-slate-900 text-slate-300 flex-shrink-0 flex flex-col sticky top-0 h-screen">
+      <div class="p-6">
+        <a href="/index.html" class="flex items-center gap-3">
+          <div class="w-10 h-10 bg-indigo-600 rounded-lg flex items-center justify-center text-white">
+            <i class="fa-solid fa-film"></i>
+          </div>
+          <span class="text-xl font-bold text-white">CineBase</span>
+        </a>
+      </div>
+      
+      <nav class="flex-1 px-4 space-y-1">
+        <a href="/dashboard.html" class="flex items-center gap-3 px-4 py-3 rounded-xl bg-indigo-50 text-indigo-600 font-semibold">
+          <i class="fa-solid fa-gauge-high"></i>
+          Dashboard
+        </a>
+        <a href="/films.html" class="flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-slate-800 hover:text-white">
+          <i class="fa-solid fa-film"></i>
+          Film
+        </a>
+        <a href="/registi.html" class="flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-slate-800 hover:text-white">
+          <i class="fa-solid fa-user"></i>
+          Registi
+        </a>
+        <a href="/cinemas.html" class="flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-slate-800 hover:text-white">
+          <i class="fa-solid fa-building"></i>
+          Cinema
+        </a>
+        <a href="/proiezioni.html" class="flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-slate-800 hover:text-white">
+          <i class="fa-solid fa-clock"></i>
+          Proiezioni
+        </a>
+      </nav>
+      
+      <div class="p-4 border-t border-slate-800">
+        <a href="#" class="flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-slate-800 hover:text-white">
+          <i class="fa-solid fa-gear"></i>
+          Settings
+        </a>
+      </div>
+    </aside>
+    
+    <!-- Main Content -->
+    <main class="flex-1 min-h-screen">
+      <!-- Header -->
+      <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
+          <div>
+            <h1 class="text-2xl font-bold text-slate-900">Overview</h1>
+          </div>
+          <div class="flex items-center gap-4">
+<button onclick="openProiezioneModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium">
+<i class="fa-solid fa-plus mr-2"></i>Aggiungi Proiezione
+</button>
+          </div>
+        </div>
+      </header>
+      
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <!-- Stats Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+          <div class="bg-white overflow-hidden shadow rounded-lg border border-gray-100">
+            <div class="p-5 flex items-center">
+              <div class="flex-shrink-0 bg-indigo-500 rounded-md p-3">
+                <i class="fa-solid fa-film text-white text-xl"></i>
+              </div>
+              <div class="ml-5 w-0 flex-1">
+                <dl>
+                  <dt class="text-sm font-medium text-gray-500 truncate">Film</dt>
+                  <dd class="text-2xl font-semibold text-gray-900" id="stat-movies">-</dd>
+                </dl>
+              </div>
+            </div>
+          </div>
+          <div class="bg-white overflow-hidden shadow rounded-lg border border-gray-100">
+            <div class="p-5 flex items-center">
+              <div class="flex-shrink-0 bg-emerald-500 rounded-md p-3">
+                <i class="fa-solid fa-user text-white text-xl"></i>
+              </div>
+              <div class="ml-5 w-0 flex-1">
+                <dl>
+                  <dt class="text-sm font-medium text-gray-500 truncate">Registi</dt>
+                  <dd class="text-2xl font-semibold text-gray-900" id="stat-directors">-</dd>
+                </dl>
+              </div>
+            </div>
+          </div>
+          <div class="bg-white overflow-hidden shadow rounded-lg border border-gray-100">
+            <div class="p-5 flex items-center">
+              <div class="flex-shrink-0 bg-amber-500 rounded-md p-3">
+                <i class="fa-solid fa-building text-white text-xl"></i>
+              </div>
+              <div class="ml-5 w-0 flex-1">
+                <dl>
+                  <dt class="text-sm font-medium text-gray-500 truncate">Cinema</dt>
+                  <dd class="text-2xl font-semibold text-gray-900" id="stat-cinemas">-</dd>
+                </dl>
+              </div>
+            </div>
+          </div>
+          <div class="bg-white overflow-hidden shadow rounded-lg border border-gray-100">
+            <div class="p-5 flex items-center">
+              <div class="flex-shrink-0 bg-purple-500 rounded-md p-3">
+                <i class="fa-solid fa-clock text-white text-xl"></i>
+              </div>
+              <div class="ml-5 w-0 flex-1">
+                <dl>
+                  <dt class="text-sm font-medium text-gray-500 truncate">Proiezioni</dt>
+                  <dd class="text-2xl font-semibold text-gray-900" id="stat-screenings">-</dd>
+                </dl>
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Proiezioni in Programma -->
+        <div class="bg-white shadow rounded-lg border border-gray-200 overflow-hidden mb-8">
+          <div class="px-6 py-4 border-b border-gray-200">
+            <h2 class="text-lg font-semibold text-slate-900">Proiezioni in Programma</h2>
+          </div>
+          <table class="min-w-full divide-y divide-gray-200">
+            <thead class="bg-gray-50">
+              <tr>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Movie</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Cinema</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Time</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
+              </tr>
+            </thead>
+            <tbody id="upcoming-screenings" class="bg-white divide-y divide-gray-200">
+              <tr><td colspan="4" class="px-6 py-4 text-center text-gray-500">Caricamento...</td></tr>
+            </tbody>
+          </table>
+        </div>
+        
+<!-- Registi in Evidenza & Analisi Cinema -->
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+  <div class="bg-white shadow rounded-lg border border-gray-200 overflow-hidden">
+  <div class="px-6 py-4 border-b border-gray-200">
+  <h2 class="text-lg font-semibold text-slate-900">Registi in Evidenza</h2>
+  </div>
+  <div class="p-6">
+  <p class="text-gray-500 text-sm">Caricamento in corso...</p>
+  </div>
+  </div>
+  <div class="bg-white shadow rounded-lg border border-gray-200 overflow-hidden">
+  <div class="px-6 py-4 border-b border-gray-200">
+  <h2 class="text-lg font-semibold text-slate-900">Analisi Cinema</h2>
+  </div>
+  <div class="p-6">
+  <p class="text-gray-500 text-sm">Caricamento in corso...</p>
+  </div>
+  </div>
+  </div>
+  </div>
+  </main>
+  </div>
+
+  <!-- Modal per aggiungere/modificare proiezione -->
+  <div id="proiezione-modal" class="fixed inset-0 z-50 hidden">
+  <div class="fixed inset-0 bg-gray-500/75 modal-backdrop" onclick="closeProiezioneModal()"></div>
+  <div class="fixed inset-0 z-10 overflow-y-auto">
+  <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+  <div class="relative transform overflow-hidden rounded-xl bg-white text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg">
+  <div class="bg-white px-6 pt-6 pb-4 flex justify-between items-center">
+  <h3 class="text-lg font-bold text-slate-900" id="modal-title">Aggiungi Proiezione</h3>
+  <button type="button" class="text-slate-400 hover:text-slate-600" onclick="closeProiezioneModal()">
+  <i class="fa-solid fa-xmark text-xl"></i>
+  </button>
+  </div>
+  <div class="bg-white px-6 pb-4">
+  <form id="proiezione-form" class="space-y-4">
+  <input type="hidden" name="id" value="">
+  <div>
+  <label class="block text-sm font-medium text-gray-700 mb-1">Cinema</label>
+  <select id="cinema-select" name="cinemaId" required class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-indigo-500 focus:border-indigo-500">
+  <option value="">Seleziona Cinema</option>
+  </select>
+  </div>
+  <div>
+  <label class="block text-sm font-medium text-gray-700 mb-1">Film</label>
+  <select id="film-select" name="filmId" required class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-indigo-500 focus:border-indigo-500">
+  <option value="">Seleziona Film</option>
+  </select>
+  </div>
+  <div>
+  <label class="block text-sm font-medium text-gray-700 mb-1">Data</label>
+  <input type="date" name="data" required class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-indigo-500 focus:border-indigo-500">
+  </div>
+  <div>
+  <label class="block text-sm font-medium text-gray-700 mb-1">Ora</label>
+  <input type="time" name="ora" required class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-indigo-500 focus:border-indigo-500">
+  </div>
+  </form>
+  </div>
+  <div class="bg-slate-50 px-6 py-4 flex justify-end gap-3">
+  <button type="button" class="px-4 py-2 bg-white border border-slate-300 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50" onclick="closeProiezioneModal()">Annulla</button>
+  <button type="button" onclick="saveProiezione()" class="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700">Salva</button>
+  </div>
+  </div>
+  </div>
+  </div>
+  </div>
+
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50"></div>
+
+  <script src="/js/utils.js"></script>
+  <script src="/js/api.js"></script>
+  <script>
+    function normalizeCollection(data) {
+      if (Array.isArray(data)) return data;
+      if (Array.isArray(data?.$values)) return data.$values;
+      if (Array.isArray(data?.items)) return data.items;
+      return [];
+    }
+
+// Cache per dropdown
+let cachedFilms = [];
+let cachedCinemas = [];
+
+document.addEventListener('DOMContentLoaded', async () => {
+  try {
+    const [filmsRaw, registiRaw, cinemasRaw, proiezioniRaw] = await Promise.all([
+      API.getFilms(),
+      API.getRegisti(),
+      API.getCinemas(),
+      API.getProiezioni()
+    ]);
+
+    const films = normalizeCollection(filmsRaw);
+    const registi = normalizeCollection(registiRaw);
+    const cinemas = normalizeCollection(cinemasRaw);
+    const proiezioni = normalizeCollection(proiezioniRaw);
+
+    cachedFilms = films;
+    cachedCinemas = cinemas;
+
+    document.getElementById('stat-movies').textContent = films.length;
+    document.getElementById('stat-directors').textContent = registi.length;
+    document.getElementById('stat-cinemas').textContent = cinemas.length;
+    document.getElementById('stat-screenings').textContent = proiezioni.length;
+
+    renderUpcomingScreenings(proiezioni);
+  } catch (error) {
+    console.error('Error loading dashboard:', error);
+  }
+});
+    
+function renderUpcomingScreenings(proiezioni) {
+  const tbody = document.getElementById('upcoming-screenings');
+  if (!proiezioni.length) {
+    tbody.innerHTML = '<tr><td colspan="4" class="px-6 py-4 text-center text-gray-500">Nessuna proiezione trovata</td></tr>';
+    return;
+  }
+
+  // Normalizza la data attuale a mezzanotte per confronto date
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+tbody.innerHTML = proiezioni.slice(0, 5).map(p => {
+    // Determina se la proiezione è passata confrontando la data/ora con l'attuale
+    let proiezioneDate = null;
+    if (p.data) {
+      const datePart = p.data.split('T')[0];
+      const [year, month, day] = datePart.split('-').map(Number);
+      proiezioneDate = new Date(year, month - 1, day);
+    }
+    const isPast = proiezioneDate && proiezioneDate < today;
+    const statusClass = isPast ? 'bg-gray-100 text-gray-800' : 'bg-emerald-100 text-emerald-800';
+    const statusText = isPast ? 'Passata' : 'In programma';
+
+    // Formatta la data/ora correttamente
+    const formattedDate = formatDate(p.data);
+    
+    // Estrai l'ora in modo robusto (gestisce vari formati dal backend)
+    let formattedTime = '';
+    if (p.ora && typeof p.ora === 'string') {
+      let oraValue = '';
+      if (p.ora.includes('T')) {
+        // Formato ISO: 2026-03-28T14:30:00 -> prendi 14:30:00
+        oraValue = p.ora.split('T')[1];
+      } else if (p.ora.includes(':')) {
+        // Già formato orario: 14:30:00
+        oraValue = p.ora;
+      }
+      // Prendi solo HH:MM se l'ora è valida e non è mezzanotte
+      if (oraValue && oraValue !== '00:00:00') {
+        formattedTime = oraValue.substring(0, 5);
+      }
+    }
+    
+    const dateTimeDisplay = formattedTime ? `${formattedDate} ${formattedTime}` : formattedDate;
+
+    return `
+  <tr>
+  <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${p.film?.titolo || '-'}</td>
+  <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${p.cinema?.nome || '-'}</td>
+  <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${dateTimeDisplay}</td>
+  <td class="px-6 py-4 whitespace-nowrap">
+  <span class="px-2.5 py-0.5 rounded-full text-xs font-medium ${statusClass}">${statusText}</span>
+  </td>
+  </tr>
+  `;
+  }).join('');
+}
+
+// Funzioni per gestire il modal e salvare proiezioni
+function populateSelect(selectId, items, idField, labelFields, defaultLabel) {
+  const select = document.getElementById(selectId);
+  if (!select) return;
+  select.innerHTML = `<option value="">${defaultLabel}</option>` + 
+    items.map(item => {
+      const label = labelFields.map(f => item[f]).filter(Boolean).join(' - ');
+      return `<option value="${item[idField]}">${label}</option>`;
+    }).join('');
+}
+
+function openProiezioneModal() {
+  const modal = document.getElementById('proiezione-modal');
+  const form = document.getElementById('proiezione-form');
+  if (!modal || !form) return;
+
+  form.reset();
+  delete form.dataset.editId;
+
+  // Popola i select
+  populateSelect('cinema-select', cachedCinemas, 'id', ['nome'], 'Seleziona Cinema');
+  populateSelect('film-select', cachedFilms, 'id', ['titolo'], 'Seleziona Film');
+
+  modal.classList.remove('hidden');
+}
+
+function closeProiezioneModal() {
+  const modal = document.getElementById('proiezione-modal');
+  if (modal) modal.classList.add('hidden');
+}
+
+async function saveProiezione() {
+  const form = document.getElementById('proiezione-form');
+  if (!form) return;
+
+  const formData = new FormData(form);
+  const data = Object.fromEntries(formData);
+
+  if (data.cinemaId) data.cinemaId = Number(data.cinemaId);
+  if (data.filmId) data.filmId = Number(data.filmId);
+
+  if (data.data && data.ora) {
+    data.ora = `${data.data}T${data.ora}:00`;
+  }
+
+  try {
+    await API.createProiezione(data);
+    showToast('Proiezione creata con successo', 'success');
+    closeProiezioneModal();
+    // Ricarica i dati
+    const proiezioni = normalizeCollection(await API.getProiezioni());
+    renderUpcomingScreenings(proiezioni);
+  } catch (error) {
+    handleApiError(error);
+  }
+}
+</script>
+</body>
+</html>

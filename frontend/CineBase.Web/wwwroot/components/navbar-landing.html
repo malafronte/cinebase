@@ -1,0 +1,43 @@
+<!-- Tailwind Navbar per Landing Page (Dark Theme) -->
+<nav class="sticky top-0 z-50 bg-brand-dark/95 backdrop-blur-md border-b border-white/10">
+  <div class="container mx-auto px-4 h-20 flex items-center justify-between">
+    <!-- Logo -->
+    <a href="/index.html" class="text-2xl font-bold text-brand-orange tracking-tight flex items-center gap-2">
+      <span class="text-3xl">🎬</span>
+      CineBase
+    </a>
+    
+    <!-- Desktop Links -->
+    <div class="hidden md:flex items-center gap-8">
+      <a href="#programmazione" class="hover:text-brand-orange transition-colors font-medium text-white">
+        Programmazione
+      </a>
+      <a href="/films.html" class="hover:text-brand-orange transition-colors font-medium text-white">
+        Film
+      </a>
+      <a href="/cinemas.html" class="hover:text-brand-orange transition-colors font-medium text-white">
+        Sale
+      </a>
+      <a href="/dashboard.html" class="bg-brand-orange hover:bg-brand-orange-dark px-6 py-2.5 rounded-lg font-semibold text-white transition-all shadow-lg shadow-brand-orange/20">
+        Area Admin
+      </a>
+    </div>
+    
+    <!-- Mobile Menu Toggle -->
+    <div class="md:hidden">
+      <button id="mobile-menu-toggle" class="p-2 text-white">
+        <i class="fa-solid fa-bars text-2xl"></i>
+      </button>
+    </div>
+  </div>
+  
+  <!-- Mobile Menu -->
+  <div id="mobile-menu" class="hidden md:hidden bg-brand-dark-lighter border-t border-white/10">
+    <div class="px-4 py-4 space-y-3">
+      <a href="#programmazione" class="block py-2 text-white hover:text-brand-orange">Programmazione</a>
+      <a href="/films.html" class="block py-2 text-white hover:text-brand-orange">Film</a>
+      <a href="/cinemas.html" class="block py-2 text-white hover:text-brand-orange">Sale</a>
+      <a href="/dashboard.html" class="block py-2 bg-brand-orange text-white text-center rounded-lg">Area Admin</a>
+    </div>
+  </div>
+</nav>
