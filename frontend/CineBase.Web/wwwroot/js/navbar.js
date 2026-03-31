@@ -1,8 +1,9 @@
 // Gestione stato attivo navbar
 function setActiveNavLink() {
-  const currentPath = window.location.pathname;
-
   const desktopLinks = document.querySelectorAll('nav .nav-link');
+  if (!desktopLinks.length) return;
+
+  const currentPath = window.location.pathname;
   desktopLinks.forEach(link => {
     const href = link.getAttribute('href');
     const isActive = href === currentPath || (currentPath === '/' && href === '/index.html');
@@ -37,9 +38,24 @@ function setupMobileMenu() {
   const mobileMenu = document.getElementById('mobile-menu');
   
   if (menuToggle && mobileMenu) {
+    if (menuToggle.dataset.menuBound === 'true') return;
+
     menuToggle.addEventListener('click', () => {
       mobileMenu.classList.toggle('hidden');
     });
+
+    const mobileLinks = mobileMenu.querySelectorAll('a');
+    mobileLinks.forEach(link => {
+      if (link.dataset.menuCloseBound === 'true') return;
+
+      link.addEventListener('click', () => {
+        mobileMenu.classList.add('hidden');
+      });
+
+      link.dataset.menuCloseBound = 'true';
+    });
+
+    menuToggle.dataset.menuBound = 'true';
   }
 }
 

@@ -11,8 +11,16 @@ public static class FilmsEndpoints
     {
         var group = app.MapGroup("/films");
 
-        group.MapGet("", async (IFilmService service) =>
-            await service.GetAllAsync());
+        group.MapGet("", async (int? page, int? pageSize, string? search, IFilmService service) =>
+        {
+            if (!page.HasValue && !pageSize.HasValue && string.IsNullOrWhiteSpace(search))
+            {
+                return Results.Ok(await service.GetAllAsync());
+            }
+
+            var result = await service.GetPagedAsync(page ?? 1, pageSize ?? 10, search);
+            return Results.Ok(result);
+        });
 
         group.MapGet("/{id}", async (int id, IFilmService service) =>
         {

@@ -8,6 +8,7 @@ namespace FilmAPI.Services;
 public interface IFilmService
 {
     Task<List<FilmDTO>> GetAllAsync();
+    Task<FilmPagedResultDTO> GetPagedAsync(int page, int pageSize, string? search);
     Task<FilmDTO?> GetByIdAsync(int id);
     Task<FilmDTO> CreateAsync(FilmCreateDTO dto);
     Task<FilmDTO?> UpdateAsync(int id, FilmUpdateDTO dto);
@@ -28,12 +29,15 @@ public class FilmService : IFilmService
     public async Task<List<FilmDTO>> GetAllAsync()
     {
         return await _context.Films
+            .Include(f => f.Regista)
             .Select(f => new FilmDTO
             {
                 Id = f.Id,
                 Titolo = f.Titolo,
                 DataProduzione = f.DataProduzione,
                 RegistaId = f.RegistaId,
+                RegistaNome = f.Regista != null ? f.Regista.Nome : null,
+                RegistaCognome = f.Regista != null ? f.Regista.Cognome : null,
                 Durata = f.Durata,
                 CopertinaPath = f.CopertinaPath ?? _defaultCoverPath,
                 FilmatoPath = f.FilmatoPath
@@ -41,9 +45,70 @@ public class FilmService : IFilmService
             .ToListAsync();
     }
 
+    public async Task<FilmPagedResultDTO> GetPagedAsync(int page, int pageSize, string? search)
+    {
+        var normalizedPage = page < 1 ? 1 : page;
+        var normalizedPageSize = pageSize < 1 ? 10 : pageSize;
+
+        var query = _context.Films
+            .Include(f => f.Regista)
+            .AsNoTracking()
+            .AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var likePattern = $"%{search.Trim()}%";
+            query = query.Where(f =>
+                EF.Functions.Like(f.Titolo, likePattern) ||
+                (f.Regista != null &&
+                    (EF.Functions.Like(f.Regista.Nome + " " + f.Regista.Cognome, likePattern) ||
+                     EF.Functions.Like(f.Regista.Nome, likePattern) ||
+                     EF.Functions.Like(f.Regista.Cognome, likePattern))));
+        }
+
+        var totalCount = await query.CountAsync();
+        var totalPages = totalCount == 0
+            ? 1
+            : (int)Math.Ceiling(totalCount / (double)normalizedPageSize);
+
+        if (normalizedPage > totalPages)
+        {
+            normalizedPage = totalPages;
+        }
+
+        var items = await query
+            .OrderBy(f => f.Id)
+            .Skip((normalizedPage - 1) * normalizedPageSize)
+            .Take(normalizedPageSize)
+            .Select(f => new FilmDTO
+            {
+                Id = f.Id,
+                Titolo = f.Titolo,
+                DataProduzione = f.DataProduzione,
+                RegistaId = f.RegistaId,
+                RegistaNome = f.Regista != null ? f.Regista.Nome : null,
+                RegistaCognome = f.Regista != null ? f.Regista.Cognome : null,
+                Durata = f.Durata,
+                CopertinaPath = f.CopertinaPath ?? _defaultCoverPath,
+                FilmatoPath = f.FilmatoPath
+            })
+            .ToListAsync();
+
+        return new FilmPagedResultDTO
+        {
+            Items = items,
+            Page = normalizedPage,
+            PageSize = normalizedPageSize,
+            TotalCount = totalCount,
+            TotalPages = totalPages
+        };
+    }
+
     public async Task<FilmDTO?> GetByIdAsync(int id)
     {
-        var film = await _context.Films.FindAsync(id);
+        var film = await _context.Films
+            .Include(f => f.Regista)
+            .FirstOrDefaultAsync(f => f.Id == id);
         if (film is null) return null;
 
         return new FilmDTO
@@ -52,6 +117,8 @@ public class FilmService : IFilmService
             Titolo = film.Titolo,
             DataProduzione = film.DataProduzione,
             RegistaId = film.RegistaId,
+            RegistaNome = film.Regista?.Nome,
+            RegistaCognome = film.Regista?.Cognome,
             Durata = film.Durata,
             CopertinaPath = film.CopertinaPath ?? _defaultCoverPath,
             FilmatoPath = film.FilmatoPath
@@ -87,6 +154,8 @@ public class FilmService : IFilmService
             Titolo = film.Titolo,
             DataProduzione = film.DataProduzione,
             RegistaId = film.RegistaId,
+            RegistaNome = regista.Nome,
+            RegistaCognome = regista.Cognome,
             Durata = film.Durata,
             CopertinaPath = film.CopertinaPath,
             FilmatoPath = film.FilmatoPath
@@ -121,6 +190,8 @@ public class FilmService : IFilmService
             Titolo = film.Titolo,
             DataProduzione = film.DataProduzione,
             RegistaId = film.RegistaId,
+            RegistaNome = regista.Nome,
+            RegistaCognome = regista.Cognome,
             Durata = film.Durata,
             CopertinaPath = film.CopertinaPath,
             FilmatoPath = film.FilmatoPath

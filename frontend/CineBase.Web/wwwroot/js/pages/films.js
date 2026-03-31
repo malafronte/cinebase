@@ -2,12 +2,19 @@
 let allFilms = [];
 let allRegisti = [];
 let isUploading = false;
+let currentPage = 1;
+const pageSize = 10;
+let totalPages = 1;
+let totalFilmsCount = 0;
+let currentSearch = '';
+let currentGenre = 'all';
 
 document.addEventListener('DOMContentLoaded', async () => {
-  await Promise.all([loadFilms(), loadRegistiList()]);
+  await loadRegistiList();
   populateRegistiSelect();
   setupFilters();
   setupFormSubmit();
+  await loadFilms();
 });
 
 function normalizeCollection(data) {
@@ -22,14 +29,58 @@ async function loadFilms() {
   if (!tableBody) return;
   
   try {
-    const films = normalizeCollection(await API.getFilms());
-    allFilms = films;
-    renderFilms(films);
-    updateStats(films);
+    const response = await API.getFilms({
+      page: currentPage,
+      pageSize,
+      search: currentSearch || undefined
+    });
+
+    const paged = normalizePagedFilms(response);
+    totalPages = paged.totalPages;
+    totalFilmsCount = paged.totalCount;
+    currentPage = paged.page;
+
+    allFilms = applyGenreFilter(paged.items);
+    renderFilms(allFilms);
+    updateStats(totalFilmsCount, allFilms);
+    renderPagination(allFilms.length);
   } catch (error) {
     handleApiError(error);
     tableBody.innerHTML = '<tr><td colspan="7" class="px-6 py-4 text-center text-red-500">Errore nel caricamento dei film</td></tr>';
+    renderPagination(0);
   }
+}
+
+function normalizePagedFilms(data) {
+  if (Array.isArray(data) || Array.isArray(data?.$values)) {
+    const items = normalizeCollection(data);
+    return {
+      items,
+      page: 1,
+      pageSize: items.length || pageSize,
+      totalCount: items.length,
+      totalPages: 1
+    };
+  }
+
+  const items = normalizeCollection(data?.items ?? data?.Items ?? []);
+  const resolvedPage = Number(data?.page ?? data?.Page ?? 1);
+  const resolvedPageSize = Number(data?.pageSize ?? data?.PageSize ?? pageSize);
+  const resolvedTotalCount = Number(data?.totalCount ?? data?.TotalCount ?? items.length);
+  const resolvedTotalPages = Number(data?.totalPages ?? data?.TotalPages ?? 1);
+
+  return {
+    items,
+    page: Number.isFinite(resolvedPage) && resolvedPage > 0 ? resolvedPage : 1,
+    pageSize: Number.isFinite(resolvedPageSize) && resolvedPageSize > 0 ? resolvedPageSize : pageSize,
+    totalCount: Number.isFinite(resolvedTotalCount) && resolvedTotalCount >= 0 ? resolvedTotalCount : items.length,
+    totalPages: Number.isFinite(resolvedTotalPages) && resolvedTotalPages > 0 ? resolvedTotalPages : 1
+  };
+}
+
+function applyGenreFilter(films) {
+  if (!currentGenre || currentGenre === 'all') return films;
+  return films.filter(f => f.genere && f.genere === currentGenre);
 }
 
 async function loadRegistiList() {
@@ -72,7 +123,7 @@ if (!films.length) {
             </td>
       <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${film.titolo}</td>
       <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${formatDate(film.dataProduzione)}</td>
-      <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${getRegistaName(film.registaId)}</td>
+      <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${getRegistaName(film)}</td>
       <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${film.durata || '-'} min</td>
       <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
         <button onclick="editFilm(${film.id})" class="text-indigo-600 hover:text-indigo-900 mr-3">
@@ -86,14 +137,18 @@ if (!films.length) {
   `).join('');
 }
 
-function getRegistaName(registaId) {
-  const regista = allRegisti.find(r => Number(r.id) === Number(registaId));
-  return regista ? `${regista.nome} ${regista.cognome}` : `ID ${registaId}`;
+ function getRegistaName(film) {
+  if (film.registaNome || film.registaCognome) {
+    return `${film.registaNome || ''} ${film.registaCognome || ''}`.trim();
+  }
+
+  const regista = allRegisti.find(r => Number(r.id) === Number(film.registaId));
+  return regista ? `${regista.nome} ${regista.cognome}` : `ID ${film.registaId}`;
 }
 
-function updateStats(films) {
+function updateStats(totalCount, films) {
   const totalFilmsEl = document.getElementById('total-films');
-  if (totalFilmsEl) totalFilmsEl.textContent = String(films.length);
+  if (totalFilmsEl) totalFilmsEl.textContent = String(totalCount);
 
   const newReleases = films.filter(f => f.dataUscita && new Date(f.dataUscita) > new Date(Date.now() - 90 * 24 * 60 * 60 * 1000)).length;
   const newReleasesEl = document.getElementById('new-releases');
@@ -104,26 +159,71 @@ function setupFilters() {
   const searchInput = document.getElementById('search-input');
   const genreFilter = document.getElementById('genre-filter');
   
-  searchInput?.addEventListener('input', (e) => filterFilms(e.target.value, genreFilter?.value));
-  genreFilter?.addEventListener('change', (e) => filterFilms(searchInput?.value, e.target.value));
+  searchInput?.addEventListener('input', async (e) => {
+    currentSearch = (e.target.value || '').trim();
+    currentPage = 1;
+    await loadFilms();
+  });
+
+  genreFilter?.addEventListener('change', async (e) => {
+    currentGenre = e.target.value || 'all';
+    currentPage = 1;
+    await loadFilms();
+  });
 }
 
-function filterFilms(search, genre) {
-  let filtered = allFilms;
-  
-  if (search) {
-    const searchLower = search.toLowerCase();
-    filtered = filtered.filter(f => 
-      f.titolo?.toLowerCase().includes(searchLower) ||
-      getRegistaName(f.registaId).toLowerCase().includes(searchLower)
-    );
+function renderPagination(serverItemsCount) {
+  const paginationInfo = document.getElementById('pagination-info');
+  const pageIndicator = document.getElementById('page-indicator');
+  const firstBtn = document.getElementById('pagination-first');
+  const prevBtn = document.getElementById('pagination-prev');
+  const nextBtn = document.getElementById('pagination-next');
+  const lastBtn = document.getElementById('pagination-last');
+
+  if (!paginationInfo || !pageIndicator || !firstBtn || !prevBtn || !nextBtn || !lastBtn) return;
+
+  if (totalFilmsCount === 0 || serverItemsCount === 0) {
+    paginationInfo.textContent = 'Nessun risultato';
+    pageIndicator.textContent = 'Pagina 1 di 1';
+    firstBtn.disabled = true;
+    prevBtn.disabled = true;
+    nextBtn.disabled = true;
+    lastBtn.disabled = true;
+    return;
   }
-  
-  if (genre && genre !== 'all') {
-    filtered = filtered.filter(f => f.genere && f.genere === genre);
-  }
-  
-  renderFilms(filtered);
+
+  const startItem = ((currentPage - 1) * pageSize) + 1;
+  const endItem = Math.min(currentPage * pageSize, totalFilmsCount);
+
+  paginationInfo.textContent = `Mostrando ${startItem}-${endItem} di ${totalFilmsCount} film`;
+  pageIndicator.textContent = `Pagina ${currentPage} di ${totalPages}`;
+
+  firstBtn.disabled = currentPage <= 1;
+  prevBtn.disabled = currentPage <= 1;
+  nextBtn.disabled = currentPage >= totalPages;
+  lastBtn.disabled = currentPage >= totalPages;
+}
+
+async function goToPage(page) {
+  if (page < 1 || page > totalPages || page === currentPage) return;
+  currentPage = page;
+  await loadFilms();
+}
+
+function goToFirstPage() {
+  return goToPage(1);
+}
+
+function goToPrevPage() {
+  return goToPage(currentPage - 1);
+}
+
+function goToNextPage() {
+  return goToPage(currentPage + 1);
+}
+
+function goToLastPage() {
+  return goToPage(totalPages);
 }
 
 function setupFormSubmit() {
@@ -178,7 +278,7 @@ function setupFormSubmit() {
                 }
 
                 closeModal('film-modal');
-                loadFilms();
+                await loadFilms();
             } catch (error) {
                 handleApiError(error);
             }
@@ -221,9 +321,15 @@ async function deleteFilm(id, title) {
     try {
       await API.deleteFilm(id);
       showToast('Film eliminato con successo');
-      loadFilms();
+      await loadFilms();
     } catch (error) {
       handleApiError(error);
     }
   });
 }
+
+window.goToPage = goToPage;
+window.goToFirstPage = goToFirstPage;
+window.goToPrevPage = goToPrevPage;
+window.goToNextPage = goToNextPage;
+window.goToLastPage = goToLastPage;

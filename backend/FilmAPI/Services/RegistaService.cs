@@ -132,6 +132,8 @@ public class RegistaService : IRegistaService
             Titolo = f.Titolo,
             DataProduzione = f.DataProduzione,
             RegistaId = f.RegistaId,
+            RegistaNome = regista.Nome,
+            RegistaCognome = regista.Cognome,
             Durata = f.Durata,
             CopertinaPath = f.CopertinaPath ?? _defaultCoverPath,
             FilmatoPath = f.FilmatoPath

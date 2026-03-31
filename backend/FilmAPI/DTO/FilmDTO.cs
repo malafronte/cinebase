@@ -6,9 +6,20 @@ public class FilmDTO
     public string Titolo { get; set; } = string.Empty;
     public DateTime DataProduzione { get; set; }
     public int RegistaId { get; set; }
+    public string? RegistaNome { get; set; }
+    public string? RegistaCognome { get; set; }
     public int Durata { get; set; }
     public string? CopertinaPath { get; set; }
     public string? FilmatoPath { get; set; }
+}
+
+public class FilmPagedResultDTO
+{
+    public List<FilmDTO> Items { get; set; } = new();
+    public int Page { get; set; }
+    public int PageSize { get; set; }
+    public int TotalCount { get; set; }
+    public int TotalPages { get; set; }
 }
 
 public class FilmCreateDTO

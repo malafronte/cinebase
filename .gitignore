@@ -458,6 +458,9 @@ Network Trash Folder
 Temporary Items
 .apdisk
 
+# Ignore media covers (images uploaded/test)
+backend/FilmAPI/wwwroot/media/covers/
+
 # content below from: https://github.com/github/gitignore/blob/main/Global/Windows.gitignore
 # Windows thumbnail cache files
 Thumbs.db

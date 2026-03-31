@@ -150,6 +150,29 @@
           </tr>
         </tbody>
       </table>
+
+      <div class="px-6 py-4 border-t border-gray-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <p id="pagination-info" class="text-sm text-gray-500">Caricamento...</p>
+        <div class="flex items-center gap-2">
+          <button id="pagination-first" onclick="goToFirstPage()" type="button"
+            class="px-3 py-1.5 border border-gray-300 rounded-lg text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed">
+            <i class="fa-solid fa-angles-left"></i>
+          </button>
+          <button id="pagination-prev" onclick="goToPrevPage()" type="button"
+            class="px-3 py-1.5 border border-gray-300 rounded-lg text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed">
+            <i class="fa-solid fa-chevron-left"></i>
+          </button>
+          <span id="page-indicator" class="text-sm text-slate-700 px-2">Pagina 1 di 1</span>
+          <button id="pagination-next" onclick="goToNextPage()" type="button"
+            class="px-3 py-1.5 border border-gray-300 rounded-lg text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed">
+            <i class="fa-solid fa-chevron-right"></i>
+          </button>
+          <button id="pagination-last" onclick="goToLastPage()" type="button"
+            class="px-3 py-1.5 border border-gray-300 rounded-lg text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed">
+            <i class="fa-solid fa-angles-right"></i>
+          </button>
+        </div>
+      </div>
     </div>
   </main>
 

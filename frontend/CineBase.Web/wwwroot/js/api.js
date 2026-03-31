@@ -76,7 +76,16 @@ const API = {
   getFilmsByRegista: (id) => apiFetch(`/registi/${id}/films`),
   
   // Film
-  getFilms: () => apiFetch('/films'),
+  getFilms: (params = {}) => {
+    const query = new URLSearchParams();
+
+    if (params.page != null) query.set('page', String(params.page));
+    if (params.pageSize != null) query.set('pageSize', String(params.pageSize));
+    if (params.search) query.set('search', String(params.search));
+
+    const queryString = query.toString();
+    return apiFetch(`/films${queryString ? `?${queryString}` : ''}`);
+  },
   getFilm: (id) => apiFetch(`/films/${id}`),
   createFilm: (data) => apiFetch('/films', { 
     method: 'POST', 
