@@ -1,5 +1,7 @@
 # Piano di Lavoro - Iterazione 3: Autenticazione, Autorizzazione RBAC, Categorie Film e Area Personale
 
+Autore: OpenCode con Opus 4.6
+
 ## 1) Panoramica
 
 Questa iterazione mette in sicurezza le API del backend CineBase e introduce nuove funzionalita:
