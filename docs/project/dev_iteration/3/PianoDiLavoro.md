@@ -1,66 +1,83 @@
-# Piano di Lavoro - Iterazione 3: Autenticazione, Autorizzazione RBAC, Categorie Film e Area Personale
+# Piano di Lavoro - Iterazione 3 (Ottimizzato)
 
-Autore: OpenCode con Opus 4.6
+Autore: OpenCode con GPT-5.3-Codex fondendo i piani di lavoro fatti con Opus 4.6 e MiMo V2 Pro High
 
-## 1) Panoramica
+## Stato Avanzamento Fasi
 
-Questa iterazione mette in sicurezza le API del backend CineBase e introduce nuove funzionalita:
+| Fase | Stato | Data | Note |
+| --- | --- | --- | --- |
+| FASE 1 - Modello Dati, JWT Infrastructure, Migration e Seed | Da fare | - | |
+| FASE 2 - Categorie e aggiornamento Film per many-to-many | Da fare | - | |
+| FASE 3 - Auth Service e endpoint autenticazione | Da fare | - | |
+| FASE 4 - Enforcement RBAC globale su tutte le API | Da fare | - | |
+| FASE 5 - Area Personale, Prenotazioni, Gestione Utenti Admin | Da fare | - | |
+| FASE 6 - Aggiornamento e ampliamento test backend | Da fare | - | |
+| FASE 7 - Frontend Auth reale e token lifecycle | Da fare | - | |
+| FASE 8 - Route guard e navigazione per ruolo | Da fare | - | |
+| FASE 9 - Programmazione pubblica + gestione categorie admin | Da fare | - | |
+| FASE 10 - Area Personale utente (profilo + prenotazioni) | Da fare | - | |
+| FASE 11 - Verifica finale, hardening e documentazione | Da fare | - | |
 
-- Categorie Film con relazione many-to-many e CRUD completo
-- Autenticazione JWT con access token (breve durata) + refresh token (lunga durata)
-- RBAC (Role-Based Access Control) con 4 livelli: Admin, PowerUser, User, Anonimo
-- Area personale utente con dati di contatto e prenotazioni virtuali
-- Pagina pubblica programmazione per utenti non autenticati
-- Protezione route frontend con redirect basato su ruolo
+## 1) Obiettivo Iterazione
 
-### 1.1 Contesto Architetturale
+Mettere in sicurezza il backend CineBase e completare il flusso auth end-to-end introducendo:
+
+- autenticazione JWT con **access token + refresh token**
+- autorizzazione **RBAC** con ruoli `Admin`, `PowerUser`, `User`, `Anonimo`
+- area personale utente con dati contatto e **prenotazioni virtuali**
+- protezione pagine frontend con **redirect automatici** in base a login/ruolo
+- supporto **categorie film** con relazione many-to-many (un film puo appartenere a piu categorie)
+
+## 1.1 Contesto attuale (da `status.md` e `changelog.md`)
+
+- Iterazione 2.1 completata; backend stabile con `71/71` test verdi
+- API backend attualmente aperte (nessuna auth/role enforcement)
+- Frontend con autenticazione mock (`sessionStorage`) da sostituire
+- Backend .NET 9 Minimal API in `backend/FilmAPI` (porta 5000)
+- Frontend statico in `frontend/CineBase.Web` (porta 5001)
+
+## 1.2 Architettura repository
 
 ```text
 repo-root/
-|- backend/FilmAPI/          (API .NET 9, porta 5000)
-|- frontend/CineBase.Web/    (Static files, porta 5001)
-|- tests/backend/            (71 test esistenti)
+|- backend/FilmAPI/          (API .NET 9)
+|- frontend/CineBase.Web/    (MPA statico)
+|- tests/backend/            (xUnit + integration)
 `- docs/
 ```
 
-Stato attuale: API completamente aperte, autenticazione mock solo lato client (`sessionStorage`), 71 test backend verdi. Nessuna entita Categoria presente.
-
 ---
 
-## 2) Ruoli e Matrice dei Permessi
+## 2) Ruoli, Permessi e Redirect
 
-### 2.1 Definizione Ruoli
+## 2.1 Definizione ruoli
 
-| Ruolo | Descrizione |
-| --- | --- |
-| Admin | Massimo privilegio. CRUD su tutte le entita, gestione utenti, accesso a tutte le pagine. |
-| PowerUser | CRUD su Film, Proiezioni, Registi, Categorie. Solo Read su Cinema (no Create/Update/Delete). |
-| User | Utente autenticato. Consulta programmazione, salva prenotazioni, gestisce profilo. Non accede all'area admin. |
-| Anonimo | Non autenticato. Vede `index.html` e `programmazione.html` (solo lettura). Redirect a login se prova a prenotare. |
+| Ruolo | Enum | Descrizione |
+| --- | --- | --- |
+| Admin | `2` | Massimo privilegio: CRUD su tutto, gestione utenti/ruoli, accesso completo area admin |
+| PowerUser | `1` | CRUD su Film, Proiezioni, Registi, Categorie; su Cinema solo Read |
+| User | `0` | Utente autenticato: programmazione, profilo, prenotazioni virtuali; niente area admin |
+| Anonimo | - | Non autenticato: accesso pubblico a `index.html` e `programmazione.html` in sola lettura |
 
-### 2.2 Matrice Permessi API
+## 2.2 Matrice permessi API (dettaglio endpoint)
 
 | Endpoint | Anonimo | User | PowerUser | Admin |
 | --- | --- | --- | --- | --- |
-| **Auth** | | | | |
 | `POST /auth/register` | SI | - | - | - |
 | `POST /auth/login` | SI | - | - | - |
 | `POST /auth/refresh` | SI | - | - | - |
 | `POST /auth/logout` | - | SI | SI | SI |
 | `GET /auth/me` | - | SI | SI | SI |
-| **Categorie** | | | | |
 | `GET /categorie` | SI | SI | SI | SI |
 | `GET /categorie/{id}` | SI | SI | SI | SI |
 | `POST /categorie` | - | - | SI | SI |
 | `PUT /categorie/{id}` | - | - | SI | SI |
 | `DELETE /categorie/{id}` | - | - | SI | SI |
-| **Film** | | | | |
 | `GET /films` | SI | SI | SI | SI |
 | `GET /films/{id}` | SI | SI | SI | SI |
 | `POST /films` | - | - | SI | SI |
 | `PUT /films/{id}` | - | - | SI | SI |
 | `DELETE /films/{id}` | - | - | SI | SI |
-| **Registi** | | | | |
 | `GET /registi` | - | - | SI | SI |
 | `GET /registi/{id}` | - | - | SI | SI |
 | `POST /registi` | - | - | SI | SI |
@@ -68,34 +85,31 @@ Stato attuale: API completamente aperte, autenticazione mock solo lato client (`
 | `DELETE /registi/{id}` | - | - | SI | SI |
 | `GET /registi/{id}/films` | - | - | SI | SI |
 | `POST /registi/{id}/films` | - | - | SI | SI |
-| **Cinema** | | | | |
 | `GET /cinemas` | SI | SI | SI | SI |
 | `GET /cinemas/{id}` | SI | SI | SI | SI |
 | `POST /cinemas` | - | - | - | SI |
 | `PUT /cinemas/{id}` | - | - | - | SI |
 | `DELETE /cinemas/{id}` | - | - | - | SI |
-| **Proiezioni** | | | | |
 | `GET /proiezioni` | SI | SI | SI | SI |
 | `GET /proiezioni/{id}` | SI | SI | SI | SI |
 | `POST /proiezioni` | - | - | SI | SI |
 | `PUT /proiezioni/{id}` | - | - | SI | SI |
 | `DELETE /proiezioni/{id}` | - | - | SI | SI |
-| **Media** | | | | |
 | `POST /media/covers` | - | - | SI | SI |
-| **Profilo** | | | | |
 | `GET /profilo` | - | SI | SI | SI |
 | `PUT /profilo` | - | SI | SI | SI |
-| **Prenotazioni** | | | | |
 | `GET /prenotazioni` | - | SI (proprie) | - | SI (tutte) |
-| `POST /prenotazioni` | - | SI | - | - |
+| `POST /prenotazioni` | - | SI | - | SI |
 | `DELETE /prenotazioni/{id}` | - | SI (proprie) | - | SI |
-| **Admin Utenti** | | | | |
 | `GET /admin/utenti` | - | - | - | SI |
 | `PUT /admin/utenti/{id}/ruolo` | - | - | - | SI |
 
-> Nota: `GET /films`, `GET /cinemas`, `GET /proiezioni`, `GET /categorie` sono pubblici per supportare `programmazione.html` e `index.html`.
+Note:
 
-### 2.3 Matrice Permessi Pagine Frontend
+- endpoint pubblici per navigazione anonima: `GET /films`, `GET /cinemas`, `GET /proiezioni`, `GET /categorie`
+- `POST /prenotazioni` consentito a utente autenticato (User/Admin), con ownership e validazioni nel service
+
+## 2.3 Matrice permessi pagine frontend
 
 | Pagina | Anonimo | User | PowerUser | Admin |
 | --- | --- | --- | --- | --- |
@@ -111,73 +125,119 @@ Stato attuale: API completamente aperte, autenticazione mock solo lato client (`
 | `proiezioni.html` | - | - | SI | SI |
 | `categorie.html` (nuova) | - | - | SI | SI |
 
+## 2.4 Regole di redirect obbligatorie
+
+- utente non loggato su pagina protetta -> redirect `login.html?redirect=<pagina>`
+- utente loggato senza ruolo sufficiente -> redirect `index.html` (oppure `profilo.html` se gia autenticato)
+- utente loggato che apre `login.html` o `registrazione.html` -> redirect `index.html`
+- utente anonimo che clicca "Prenota" -> redirect login; dopo login ritorno alla pagina richiesta
+
 ---
 
 ## 3) Design Tecnico
 
-### 3.1 Nuove Entita
+## 3.1 Nuove entita
 
-**Categoria:**
-
-```text
-Categoria(Id, Nome[unique, required, max 100])
-```
-
-**FilmCategoria (tabella ponte esplicita):**
+**Categoria**
 
 ```text
-FilmCategoria(FilmId[FK], CategoriaId[FK]) -- PK composita
+Categoria(
+  Id int PK,
+  Nome string required unique max 100
+)
+Navigation: ICollection<FilmCategoria>
 ```
 
-**User:**
+**FilmCategoria**
 
 ```text
-User(Id, Email[unique], PasswordHash, Nome, Cognome, Telefono?, Ruolo[enum], DataRegistrazione)
+FilmCategoria(
+  FilmId int FK,
+  CategoriaId int FK
+) -- PK composita (FilmId, CategoriaId)
+Navigation: Film, Categoria
 ```
 
-**UserRole (enum):**
+**UserRole**
 
 ```text
 User = 0, PowerUser = 1, Admin = 2
 ```
 
-**RefreshToken:**
+**User**
 
 ```text
-RefreshToken(Id, Token[unique], UserId[FK], ExpiresAt, CreatedAt, RevokedAt?)
+User(
+  Id int PK,
+  Email string required unique,
+  PasswordHash string required,
+  Nome string required max 100,
+  Cognome string required max 100,
+  Telefono string? max 20,
+  Ruolo UserRole required,
+  DataRegistrazione DateTime required
+)
+Navigation: ICollection<RefreshToken>, ICollection<Prenotazione>
 ```
 
-**Prenotazione:**
+**RefreshToken**
 
 ```text
-Prenotazione(Id, UserId[FK], ProiezioneId[FK], NumeroPosti, Note?, DataPrenotazione)
+RefreshToken(
+  Id int PK,
+  Token string required unique,
+  UserId int FK,
+  ExpiresAt DateTime required,
+  CreatedAt DateTime required,
+  RevokedAt DateTime?
+)
+Computed: IsActive => RevokedAt == null && ExpiresAt > DateTime.UtcNow
 ```
 
-### 3.2 Relazioni
+**Prenotazione**
 
-- Categoria M-N Film (tramite FilmCategoria)
-- User 1-N RefreshToken
-- User 1-N Prenotazione
-- Proiezione 1-N Prenotazione
+```text
+Prenotazione(
+  Id int PK,
+  UserId int FK,
+  ProiezioneId int FK,
+  NumeroPosti int required,
+  Note string? max 500,
+  DataPrenotazione DateTime required
+)
+```
 
-### 3.3 JWT Token Design
+## 3.2 Modifiche entita esistenti
+
+- `Film`: aggiungere `ICollection<FilmCategoria> FilmCategorie`
+
+## 3.3 Relazioni e vincoli
+
+- Film <-> Categoria many-to-many via `FilmCategoria`
+- User 1-N RefreshToken (cascade delete)
+- User 1-N Prenotazione (cascade delete)
+- Proiezione 1-N Prenotazione (restrict)
+- unique index: `Categoria.Nome`, `User.Email`, `RefreshToken.Token`
+
+## 3.4 JWT design
 
 | Parametro | Access Token | Refresh Token |
-| --- | ---  | --- |
+| --- | --- | --- |
+| Formato | JWT HS256 | stringa opaca GUID/random |
 | Durata | 15 minuti | 7 giorni |
-| Contenuto | `userId`, `email`, `ruolo` (claim) | stringa random (GUID) |
+| Claims | `sub`, `email`, `role`, `nome` | nessun claim |
 | Storage frontend | `localStorage` | `localStorage` |
-| Rinnovamento | via refresh token | rotazione: vecchio revocato, nuovo emesso |
+| Rinnovo | endpoint refresh | rotazione (revoca vecchio + nuovo token) |
 
-### 3.4 Pacchetti NuGet da Aggiungere
+## 3.5 NuGet packages
 
-- `Microsoft.AspNetCore.Authentication.JwtBearer` 9.x
-- `BCrypt.Net-Next` (hashing password)
+- `Microsoft.AspNetCore.Authentication.JwtBearer` (9.x)
+- `BCrypt.Net-Next`
 
-### 3.5 Variabili `.env` Nuove
+## 3.6 Variabili environment da aggiungere
 
 ```env
-JWT_SECRET=<chiave segreta min 256 bit>
+JWT_SECRET=<chiave segreta minimo 256 bit>
 JWT_ISSUER=CineBaseAPI
 JWT_AUDIENCE=CineBaseWeb
 JWT_ACCESS_TOKEN_EXPIRY_MINUTES=15
@@ -186,7 +246,7 @@ ADMIN_SEED_EMAIL=admin@cinebase.it
 ADMIN_SEED_PASSWORD=Admin123!
 ```
 
-### 3.6 Seed Categorie Iniziali
+## 3.7 Seed categorie iniziali
 
 ```text
 Drammatico, Commedia, Avventura, Fantasy, Horror, Azione,
@@ -195,455 +255,547 @@ Fantascienza, Thriller, Animazione, Documentario, Romantico, Storico
 
 ---
 
-## 4) Fasi di Implementazione
+## 4) Fasi di Implementazione (incrementale)
 
-### Fase 1: Modello Dati Completo e Infrastruttura (Backend)
+### FASE 1 - Modello Dati, JWT Infrastructure, Migration e Seed
 
-**Obiettivo**: creare nuove entita (`Categoria`, `FilmCategoria`, `User`, `RefreshToken`, `Prenotazione`), aggiornare DbContext, migration, config JWT e seed di admin + categorie.
+**Obiettivo**: introdurre tutte le nuove entita e la base infrastrutturale auth senza attivare ancora enforcement globale.
 
 **Attivita**:
 
-1. Installare pacchetti NuGet:
-   - `Microsoft.AspNetCore.Authentication.JwtBearer`
-   - `BCrypt.Net-Next`
-2. Creare `Model/Categoria.cs`:
-   - `Id` (int, PK)
-   - `Nome` (string, required, unique, max 100)
-   - Navigation: `ICollection<FilmCategoria>`
-3. Creare `Model/FilmCategoria.cs`:
-   - `FilmId` (FK, parte della PK composita)
-   - `CategoriaId` (FK, parte della PK composita)
-   - Navigation: `Film`, `Categoria`
-4. Aggiornare `Model/Film.cs`:
-   - Navigation: `ICollection<FilmCategoria> FilmCategorie`
-5. Creare `Model/UserRole.cs`:
-   - `User = 0`, `PowerUser = 1`, `Admin = 2`
-6. Creare `Model/User.cs`:
-   - `Id`, `Email`, `PasswordHash`, `Nome`, `Cognome`, `Telefono`, `Ruolo`, `DataRegistrazione`
-   - Navigation: `ICollection<RefreshToken>`, `ICollection<Prenotazione>`
-7. Creare `Model/RefreshToken.cs`:
-   - `Id`, `Token`, `UserId`, `ExpiresAt`, `CreatedAt`, `RevokedAt`
-   - Proprieta computed `IsActive`
-8. Creare `Model/Prenotazione.cs`:
-   - `Id`, `UserId`, `ProiezioneId`, `NumeroPosti`, `Note`, `DataPrenotazione`
-9. Aggiornare `Data/FilmDbContext.cs`:
-   - Nuovi DbSet: `Categoria`, `FilmCategoria`, `User`, `RefreshToken`, `Prenotazione`
-   - Fluent API: PK composita `FilmCategoria(FilmId, CategoriaId)`
-   - Fluent API: unique index su `Categoria.Nome`, `User.Email`, `RefreshToken.Token`
-   - Relazioni: Film-Categoria (M-N), User-RefreshToken (cascade), User-Prenotazione (cascade), Proiezione-Prenotazione (restrict)
-10. Aggiornare `backend/FilmAPI/.env` e `backend/FilmAPI/.env.example`
-11. Configurare JWT in `backend/FilmAPI/Program.cs`:
-    - `AddAuthentication(...).AddJwtBearer(...)`
-    - leggere chiave/issuer/audience da env
-    - **senza** attivare ancora `UseAuthentication()`/`UseAuthorization()` (fase 4)
-12. Creare migration:
+1. Installare i package NuGet richiesti.
+2. Creare file modello:
+   - `Model/UserRole.cs`
+   - `Model/User.cs`
+   - `Model/RefreshToken.cs`
+   - `Model/Prenotazione.cs`
+   - `Model/Categoria.cs`
+   - `Model/FilmCategoria.cs`
+3. Aggiornare `Model/Film.cs` con navigation `FilmCategorie`.
+4. Aggiornare `Data/FilmDbContext.cs`:
+   - nuovi `DbSet`: `Users`, `RefreshTokens`, `Prenotazioni`, `Categorie`, `FilmCategorie`
+   - PK composita `FilmCategoria(FilmId, CategoriaId)`
+   - indici unici su `Categoria.Nome`, `User.Email`, `RefreshToken.Token`
+   - relazioni e delete behaviors come da sezione 3.3
+5. Aggiornare `backend/FilmAPI/.env` e `.env.example`.
+6. Configurare JWT in `Program.cs` (`AddAuthentication().AddJwtBearer(...)`) leggendo env.
+7. NON abilitare ancora `UseAuthentication()`/`UseAuthorization()`.
+8. Creare migration: `dotnet ef migrations add AddCategorieAndAuth`.
+9. Implementare seed automatico:
+   - admin da env se tabella utenti vuota
+   - categorie iniziali se tabella categorie vuota
+10. Applicare migration e verificare dati seed.
 
-      ```bash
-      dotnet ef migrations add AddCategorieAndAuth
-      ```
+**Verifica fase**:
 
-13. Implementare seed avvio app:
-    - utente admin da `ADMIN_SEED_EMAIL` / `ADMIN_SEED_PASSWORD`
-    - categorie iniziali se tabella vuota
+- migration applicata correttamente
+- admin presente
+- 12 categorie seed presenti
+- test esistenti ancora verdi
 
-14. Applicare migration e verificare seed
+**Checklist fase**:
 
-**Verifica**: migration applicata, admin nel DB, 12 categorie presenti, test esistenti verdi (`71/71`).
+- [ ] Package `JwtBearer` e `BCrypt` installati e compilazione OK
+- [ ] Nuove entita create (`User`, `RefreshToken`, `Prenotazione`, `Categoria`, `FilmCategoria`, `UserRole`)
+- [ ] `FilmDbContext` aggiornato con DbSet, relazioni e indici unici
+- [ ] `.env` e `.env.example` aggiornati con variabili JWT/admin
+- [ ] Config JWT presente in `Program.cs` senza middleware auth attivi
+- [ ] Migration `AddCategorieAndAuth` creata e applicata
+- [ ] Seed admin e 12 categorie verificato su DB
+- [ ] Test regressione baseline verdi
 
 ---
 
-### Fase 2: Servizio e Endpoint Categorie (Backend)
+### FASE 2 - Categorie e aggiornamento Film per many-to-many
 
-**Obiettivo**: CRUD completo categorie + aggiornamento Film per supportare categorie multiple.
+**Obiettivo**: CRUD categorie completo e integrazione categorie nei film.
 
 **Attivita**:
 
-1. Creare DTO:
-   - `CategoriaDTO` (`Id`, `Nome`)
-   - `CategoriaCreateDTO` (`Nome`)
-   - `CategoriaUpdateDTO` (`Nome`)
-2. Aggiornare DTO Film:
-   - `FilmDTO`: `Categorie: List<CategoriaDTO>`
-   - `FilmCreateDTO`: `CategorieIds: List<int>?`
-   - `FilmUpdateDTO`: `CategorieIds: List<int>?`
-3. Creare `Services/CategoriaService.cs` (`ICategoriaService` + implementazione):
-   - `GetAllAsync`, `GetByIdAsync`, `CreateAsync`, `UpdateAsync`, `DeleteAsync`
-   - validazione duplicati nome
+1. Creare DTO categorie:
+   - `DTO/CategoriaDTO.cs`
+   - `DTO/CategoriaCreateDTO.cs`
+   - `DTO/CategoriaUpdateDTO.cs`
+2. Aggiornare DTO film:
+   - `FilmDTO` -> `List<CategoriaDTO> Categorie`
+   - `FilmCreateDTO` -> `List<int>? CategorieIds`
+   - `FilmUpdateDTO` -> `List<int>? CategorieIds`
+3. Creare `Services/ICategoriaService.cs` + `Services/CategoriaService.cs`.
 4. Aggiornare `Services/FilmService.cs`:
-   - create/update: gestione `CategorieIds`
-   - read: include `FilmCategorie` + `Categoria`
-5. Creare `Endpoints/CategorieEndpoints.cs`:
-   - `GET /categorie`
-   - `GET /categorie/{id}`
-   - `POST /categorie`
-   - `PUT /categorie/{id}`
-   - `DELETE /categorie/{id}`
-6. Registrare `ICategoriaService` in `Program.cs` e mappare endpoint
-7. Aggiungere link `Categorie` nella navbar admin (preparazione frontend)
+   - gestione `CategorieIds` in create/update (sync record ponte)
+   - include su `FilmCategorie -> Categoria` in read/list/paged
+5. Creare `Endpoints/CategorieEndpoints.cs` con 5 endpoint CRUD.
+6. Registrare DI e mapping in `Program.cs`.
+7. Definire codici risposta coerenti (201/204/404/409).
 
-**Verifica**: Swagger OK per CRUD categorie, film con categorie create/update/read.
+**Verifica fase**:
+
+- CRUD categorie funzionante
+- film creati/aggiornati con categorie multiple
+- output film include categorie
+
+**Checklist fase**:
+
+- [ ] DTO categorie creati (`CategoriaDTO`, `CategoriaCreateDTO`, `CategoriaUpdateDTO`)
+- [ ] DTO film aggiornati con `Categorie` e `CategorieIds`
+- [ ] `ICategoriaService`/`CategoriaService` implementati con validazione duplicati
+- [ ] `FilmService` aggiornato per sync `FilmCategoria` in create/update
+- [ ] Query read film includono `FilmCategorie -> Categoria`
+- [ ] `CategorieEndpoints` mappati con codici `201/204/404/409`
+- [ ] Swagger/manual test CRUD categorie completati
 
 ---
 
-### Fase 3: Servizio Autenticazione e Endpoint Auth (Backend)
+### FASE 3 - Auth Service e endpoint autenticazione
 
-**Obiettivo**: implementare register/login/refresh/logout/me.
+**Obiettivo**: implementare flusso register/login/refresh/logout/me.
 
 **Attivita**:
 
 1. Creare DTO auth:
-   - `LoginRequestDTO`
-   - `RegisterRequestDTO`
-   - `AuthResponseDTO`
-   - `UserInfoDTO`
-   - `RefreshTokenRequestDTO`
-2. Creare `Services/AuthService.cs` (`IAuthService` + implementazione):
-   - `RegisterAsync`
-   - `LoginAsync`
-   - `RefreshAsync`
-   - `LogoutAsync`
+   - `LoginRequestDTO`, `RegisterRequestDTO`, `AuthResponseDTO`, `UserInfoDTO`, `RefreshTokenRequestDTO`
+2. Creare `Services/IAuthService.cs` + `Services/AuthService.cs`:
+   - `RegisterAsync` (BCrypt, ruolo default `User`)
+   - `LoginAsync` (verifica credenziali)
+   - `RefreshAsync` (validazione + rotazione refresh token)
+   - `LogoutAsync` (revoca refresh token)
    - `GetUserByIdAsync`
-   - helper: `GenerateAccessToken`, `GenerateRefreshToken`
+   - helper `GenerateAccessToken`, `GenerateRefreshToken`
 3. Creare `Endpoints/AuthEndpoints.cs`:
    - `POST /auth/register`
    - `POST /auth/login`
    - `POST /auth/refresh`
    - `POST /auth/logout`
    - `GET /auth/me`
-4. Registrare servizio e mappare endpoint in `Program.cs`
+4. Registrare e mappare in `Program.cs`.
+5. In questa fase, se necessario, gestire manualmente il parsing token su `/auth/me` per test preliminare.
 
-Nota: in questa fase middleware auth non ancora attivo; `logout`/`me` possono leggere header token in modo manuale per verifica preliminare.
+**Verifica fase**:
 
-**Verifica**: register/login/refresh funzionanti, login errato ritorna errore coerente.
+- register crea utente
+- login ritorna coppia token
+- refresh rinnova token e revoca il precedente
+- credenziali errate -> 401
+
+**Checklist fase**:
+
+- [ ] DTO auth creati e validati
+- [ ] `IAuthService`/`AuthService` implementati con BCrypt
+- [ ] Generazione JWT con claim `sub/email/role/nome`
+- [ ] Refresh token persistito con expiry e revoca
+- [ ] Endpoint `/auth/register|login|refresh|logout|me` mappati
+- [ ] Casi errore verificati (`401` credenziali, refresh invalid/scaduto)
+- [ ] Flusso register/login/refresh funzionante end-to-end
 
 ---
 
-### Fase 4: Middleware Autorizzazione e RBAC su Tutti gli Endpoint (Backend)
+### FASE 4 - Enforcement RBAC globale su tutte le API
 
-**Obiettivo**: attivare JWT middleware e applicare policy a tutti gli endpoint.
+**Obiettivo**: attivare middleware auth e policy su endpoint esistenti e nuovi.
 
 **Attivita**:
 
-1. Attivare middleware in `Program.cs` (ordine):
+1. Attivare middleware in `Program.cs` nell'ordine corretto:
 
    ```csharp
-   app.UseCors(...);
+   app.UseCors("AllowCineBaseFrontend");
    app.UseAuthentication();
    app.UseAuthorization();
    app.UseStaticFiles();
    ```
 
-2. Definire policy:
-
+2. Aggiornare CORS per header `Authorization` (`AllowAnyHeader` o header espliciti).
+3. Definire policy:
    - `AdminOnly`
    - `PowerUserOrAdmin`
    - `Authenticated`
-3. Applicare autorizzazioni:
-   - **Categorie**: GET anonimi, CUD `PowerUserOrAdmin`
-   - **Registi**: tutto `PowerUserOrAdmin`
-   - **Films**: GET anonimi, CUD `PowerUserOrAdmin`
-   - **Cinemas**: GET anonimi, CUD `AdminOnly`
-   - **Proiezioni**: GET anonimi, CUD `PowerUserOrAdmin`
-   - **Media**: upload `PowerUserOrAdmin`
-   - **Auth**: register/login/refresh anonimi, logout/me autenticati
-4. Verificare CORS per header `Authorization`
+4. Applicare `AllowAnonymous`/`RequireAuthorization` a endpoint o gruppi:
+   - auth: anonimi su register/login/refresh; autenticati su logout/me
+   - registi: `PowerUserOrAdmin`
+   - cinemas: GET pubblico, CUD admin
+   - films/proiezioni/categorie: GET pubblico, CUD power/admin
+   - media upload: power/admin
+5. Verificare comportamento uniforme 401 vs 403.
 
-**Verifica**: 401/403/201 coerenti con matrice RBAC.
+**Verifica fase**:
+
+- senza token su endpoint protetti -> 401
+- ruolo non sufficiente -> 403
+- permessi allineati alla matrice sezione 2.2
+
+**Checklist fase**:
+
+- [ ] `UseAuthentication()` e `UseAuthorization()` abilitati in ordine corretto
+- [ ] Policy `AdminOnly`, `PowerUserOrAdmin`, `Authenticated` configurate
+- [ ] CORS consente header `Authorization`
+- [ ] Endpoint auth con `AllowAnonymous`/`RequireAuthorization` corretti
+- [ ] Endpoint CRUD mappati alle policy RBAC previste
+- [ ] Verificati casi 401 (no token) e 403 (ruolo insufficiente)
 
 ---
 
-### Fase 5: Area Personale, Prenotazioni e Gestione Utenti (Backend)
+### FASE 5 - Area Personale, Prenotazioni, Gestione Utenti Admin
 
-**Obiettivo**: endpoint profilo, prenotazioni, gestione utenti admin.
+**Obiettivo**: completare funzionalita utente autenticato e controlli amministrativi.
 
 **Attivita**:
 
 1. Creare DTO:
    - `ProfiloUpdateDTO`
-   - `PrenotazioneDTO`
    - `PrenotazioneCreateDTO`
+   - `PrenotazioneDTO` (con campi derivati: `TitoloFilm`, `NomeCinema`, `DataProiezione`, `OraProiezione`)
    - `UserAdminDTO`
    - `UpdateRuoloDTO`
-2. Creare `Services/ProfiloService.cs`
-3. Creare `Services/PrenotazioneService.cs`
-4. Creare `Services/UserAdminService.cs`
-5. Creare endpoint:
-   - `Endpoints/ProfiloEndpoints.cs` (`GET/PUT /profilo`)
-   - `Endpoints/PrenotazioniEndpoints.cs` (`GET/POST/DELETE /prenotazioni`)
-   - `Endpoints/AdminUtentiEndpoints.cs` (`GET`, `PUT ruolo`)
-6. Registrare servizi e mappare endpoint in `Program.cs`
+2. Creare servizi:
+   - `IProfiloService` + `ProfiloService`
+   - `IPrenotazioneService` + `PrenotazioneService`
+   - `IUserAdminService` + `UserAdminService`
+3. Creare endpoint:
+   - `GET/PUT /profilo`
+   - `GET/POST/DELETE /prenotazioni`
+   - `GET /admin/utenti`, `PUT /admin/utenti/{id}/ruolo`
+4. Implementare ownership check su prenotazioni.
+5. Vincolo sicurezza: impedire degradazione dell'ultimo admin.
 
-**Verifica**: user crea/gestisce solo proprie prenotazioni, admin gestisce utenti e legge tutte le prenotazioni.
+**Verifica fase**:
 
----
+- user vede/modifica solo dati propri
+- user gestisce solo prenotazioni proprie
+- admin vede tutte le prenotazioni e gestisce ruoli
 
-### Fase 6: Aggiornamento Test Backend (Backend)
+**Checklist fase**:
 
-**Obiettivo**: aggiornare test esistenti con auth e aggiungere test nuovi (auth, RBAC, categorie, prenotazioni).
-
-**Attivita**:
-
-1. Aggiornare `tests/backend/CustomWebApplicationFactory.cs` con helper client autenticati:
-   - `CreateAdminClient()`
-   - `CreatePowerUserClient()`
-   - `CreateUserClient()`
-   - `CreateAnonymousClient()`
-2. Aggiornare test integrazione esistenti a ruoli corretti
-3. Aggiungere test auth (`A1`-`A8`)
-4. Aggiungere test RBAC (`RBAC1`-`RBAC8`)
-5. Aggiungere test categorie (`CAT1`-`CAT5`)
-6. Aggiungere test prenotazioni (`PR1`-`PR5`)
-7. Eseguire:
-
-```bash
-dotnet test tests/backend/FilmAPI.Tests.csproj
-```
-
-**Verifica**: test suite tutta verde.
+- [ ] DTO profilo/prenotazioni/admin utenti creati
+- [ ] Servizi `IProfiloService`, `IPrenotazioneService`, `IUserAdminService` implementati
+- [ ] Endpoint `/profilo`, `/prenotazioni`, `/admin/utenti` mappati con policy corrette
+- [ ] Ownership check su prenotazioni implementato e testato
+- [ ] Vincolo "non degradare ultimo admin" implementato
+- [ ] `PrenotazioneDTO` include campi derivati (film/cinema/data/ora)
 
 ---
 
-### Fase 7: Frontend - Autenticazione e Gestione Token
+### FASE 6 - Aggiornamento e ampliamento test backend
 
-**Obiettivo**: login/registrazione reali, token management, API client con refresh automatico.
+**Obiettivo**: rendere la suite test aderente al nuovo modello di sicurezza.
 
 **Attivita**:
 
-1. Creare `frontend/CineBase.Web/wwwroot/js/auth.js`:
-   - `getAccessToken`, `getRefreshToken`, `saveTokens`, `clearTokens`
+1. Aggiornare `tests/backend/CustomWebApplicationFactory.cs`:
+   - `CreateAuthenticatedClient(UserRole role)`
+   - `CreateAdminClient()`, `CreatePowerUserClient()`, `CreateUserClient()`, `CreateAnonymousClient()`
+   - `ResetDatabaseAsync()` esteso a tabelle nuove
+2. Aggiornare integration test esistenti per ruoli corretti.
+3. Aggiungere test Auth (`A1`-`A8`): register/login/refresh/logout/me.
+4. Aggiungere test RBAC (`RB1`-`RB8`): 401/403 e casi ruolo.
+5. Aggiungere test Categorie (`CAT1`-`CAT5`).
+6. Aggiungere test Prenotazioni (`PR1`-`PR5`).
+7. Eseguire: `dotnet test tests/backend/FilmAPI.Tests.csproj`.
+
+**Verifica fase**:
+
+- vecchi + nuovi test tutti verdi
+- copertura minima: auth, RBAC, categorie, prenotazioni
+
+**Checklist fase**:
+
+- [ ] `CustomWebApplicationFactory` supporta client autenticati per ruolo
+- [ ] `ResetDatabaseAsync()` pulisce anche nuove tabelle
+- [ ] Test esistenti adattati al nuovo modello auth/RBAC
+- [ ] Suite `A1-A8` aggiunta e verde
+- [ ] Suite `RB1-RB8` aggiunta e verde
+- [ ] Suite `CAT1-CAT5` aggiunta e verde
+- [ ] Suite `PR1-PR5` aggiunta e verde
+- [ ] `dotnet test tests/backend/FilmAPI.Tests.csproj` completato senza failure
+
+---
+
+### FASE 7 - Frontend Auth reale e token lifecycle
+
+**Obiettivo**: sostituire auth mock con autenticazione reale.
+
+**Attivita**:
+
+1. Creare `wwwroot/js/auth.js`:
+   - gestione token (`get/save/clear`)
    - `isLoggedIn`, `getCurrentUser`, `getUserRole`
    - `login`, `register`, `logout`, `refreshAccessToken`
-2. Aggiornare `frontend/CineBase.Web/wwwroot/js/api.js`:
-   - header auth automatico
+2. Aggiornare `wwwroot/js/api.js`:
+   - inject Bearer token automatico
    - retry su 401 con refresh
-   - fallback logout+redirect se refresh fallisce
-   - metodi auth/profilo/prenotazioni/categorie
-3. Creare `login.html` + `js/pages/login.js`
-4. Creare `registrazione.html` + `js/pages/registrazione.js`
+   - fallback logout + redirect login se refresh fallisce
+   - metodi API per profilo/prenotazioni/categorie/utenti
+3. Creare `login.html` + `js/pages/login.js`:
+   - supporto `?redirect=` e `?expired=true`
+4. Creare `registrazione.html` + `js/pages/registrazione.js`:
+   - validazione campi e password
+5. Aggiornare `components/navbar-landing.html` auth-aware.
 
-**Verifica**: login/register funzionanti, token salvati, chiamate protette OK.
+**Verifica fase**:
+
+- login/register end-to-end OK
+- token salvati/aggiornati correttamente
+- chiamate protette funzionano con refresh automatico
+
+**Checklist fase**:
+
+- [ ] `auth.js` implementa login/register/logout/refresh + utility token
+- [ ] `api.js` aggiunge Bearer token automaticamente
+- [ ] Retry con refresh su `401` implementato
+- [ ] Fallback sessione scaduta -> clear token + redirect login
+- [ ] `login.html`/`login.js` supportano `?redirect=` e `?expired=true`
+- [ ] `registrazione.html`/`registrazione.js` con validazioni client attive
+- [ ] Navbar landing aggiornata in modalita auth-aware
 
 ---
 
-### Fase 8: Frontend - Protezione Route e Navigazione Dinamica
+### FASE 8 - Route guard e navigazione per ruolo
 
-**Obiettivo**: autorizzazione lato pagina + UI dinamica per ruolo.
+**Obiettivo**: bloccare accessi non autorizzati lato pagina e adattare UI.
 
 **Attivita**:
 
-1. Creare `frontend/CineBase.Web/wwwroot/js/route-guard.js`:
-   - mappa pagine/permessi
-   - redirect login con `?redirect=`
-   - redirect su accesso vietato
-2. Aggiornare `components/navbar-landing.html`
-3. Aggiornare `components/navbar-admin.html`
-4. Aggiornare `dashboard.html` (sidebar utente/links/logout)
-5. Aggiornare `js/navbar.js` rimuovendo mock auth
-6. Includere `auth.js` e `route-guard.js` in tutte le pagine
+1. Creare `wwwroot/js/route-guard.js`:
+   - mappa pagina -> ruoli ammessi
+   - redirect per non autenticati, ruoli non ammessi, pagine anonime-only
+2. Aggiornare `components/navbar-landing.html`:
+   - mostrare voci in base a stato/ruolo
+   - nascondere area admin a `User`
+3. Aggiornare `components/navbar-admin.html`:
+   - link categorie
+   - profilo/logout reali
+4. Aggiornare `dashboard.html` e `js/navbar.js` rimuovendo logica mock.
+5. Includere `auth.js` e `route-guard.js` in tutte le pagine.
 
-**Verifica**: redirect e visibilita menu coerenti con ruolo.
+**Verifica fase**:
+- URL diretto a pagina non consentita -> redirect corretto
+- utente `User` non vede bottoni/entry area admin
+
+**Checklist fase**:
+
+- [ ] `route-guard.js` creato con mappa permessi pagina->ruolo
+- [ ] Redirect non autenticato -> login con query `redirect`
+- [ ] Redirect ruolo insufficiente -> pagina consentita (`index` o `profilo`)
+- [ ] `navbar-landing` mostra/nasconde voci per stato auth/ruolo
+- [ ] `navbar-admin` include categorie e logout reale
+- [ ] `navbar.js` non usa piu mock auth
+- [ ] `auth.js` e `route-guard.js` inclusi in tutte le pagine
 
 ---
 
-### Fase 9: Frontend - Programmazione Pubblica e Categorie Admin
+### FASE 9 - Programmazione pubblica + gestione categorie admin
 
-**Obiettivo**: nuova pagina pubblica programmazione + pagina admin categorie.
+**Obiettivo**: offrire vista pubblica programmazione e strumenti admin categorie.
 
 **Attivita**:
 
 1. Creare `programmazione.html` + `js/pages/programmazione.js`:
-   - join dati proiezioni/film/cinema/categorie
-   - filtri per citta/data/categoria
-   - prenota con redirect auth-aware
-2. Creare `categorie.html` + `js/pages/categorie.js` (CRUD)
-3. Aggiornare `index.html` con link a programmazione
-4. Aggiornare `navbar-landing.html` link Programmazione
-5. Aggiornare `films.html` + `js/pages/films.js`:
-   - categorie come badge
+   - elenco proiezioni correnti con join film/cinema/categorie
+   - filtri per citta, data, categoria
+   - bottone prenota auth-aware
+2. Creare `categorie.html` + `js/pages/categorie.js` (CRUD).
+3. Aggiornare `index.html` e `js/pages/home.js` per supporto categorie/badge.
+4. Aggiornare `films.html` + `js/pages/films.js`:
    - multi-select/checkbox categorie
+   - visualizzazione badge categorie
    - filtro per categoria
+5. Aggiornare navbar landing con link programmazione.
 
-**Verifica**: pagine pubbliche e admin categorie funzionanti.
+**Verifica fase**:
+- pagina programmazione accessibile ad anonimi in sola lettura
+- CRUD categorie disponibile solo a power/admin
+- categorie visibili nei film in admin e landing
+
+**Checklist fase**:
+
+- [ ] `programmazione.html` e `programmazione.js` creati
+- [ ] Filtri citta/data/categoria funzionanti lato UI
+- [ ] Pulsante prenota gestisce redirect in base a stato auth
+- [ ] `categorie.html` e `categorie.js` con CRUD completo
+- [ ] `films.html`/`films.js` supportano selezione multipla categorie
+- [ ] `index.html`/`home.js` mostrano badge categorie
+- [ ] Navbar landing include link programmazione
 
 ---
 
-### Fase 10: Frontend - Area Personale Utente
+### FASE 10 - Area Personale utente (profilo + prenotazioni)
 
-**Obiettivo**: profilo utente con contatti e prenotazioni virtuali.
+**Obiettivo**: completare esperienza utente autenticato fuori dall'area admin.
 
 **Attivita**:
 
 1. Creare `profilo.html` + `js/pages/profilo.js`:
-   - sezione dati personali (nome/cognome/email/telefono)
-   - modifica profilo
+   - sezione dati personali
+   - update profilo
    - lista prenotazioni
    - annullo prenotazione
-   - form nuova prenotazione
-2. Gestire query `?prenota=<proiezioneId>` da programmazione
-3. Arricchire dati prenotazioni lato client
+   - creazione nuova prenotazione
+2. Gestire parametro `?prenota=<proiezioneId>` proveniente da programmazione.
+3. Mostrare feedback operazioni (success/error) in UI.
 
-**Verifica**: utente gestisce profilo e prenotazioni end-to-end.
+**Verifica fase**:
+
+- flusso programmazione -> login -> profilo -> prenotazione completo
+- utente modifica i propri dati e gestisce prenotazioni proprie
+
+**Checklist fase**:
+
+- [ ] `profilo.html` e `profilo.js` creati e protetti da route guard
+- [ ] Sezione dati personali con update profilo funzionante
+- [ ] Lista prenotazioni utente caricata e aggiornata
+- [ ] Cancellazione prenotazione propria funzionante
+- [ ] Creazione prenotazione da form e da query `?prenota=` funzionante
+- [ ] Messaggi di feedback UI (success/error) presenti
 
 ---
 
-### Fase 11: Verifica Finale e Documentazione
+### FASE 11 - Verifica finale, hardening e documentazione
 
-**Obiettivo**: chiusura iterazione con test verdi e docs aggiornate.
+**Obiettivo**: chiudere iterazione con qualita verificata e documentazione aggiornata.
 
 **Attivita**:
 
-1. Eseguire test backend completi
-2. Verifica manuale flussi:
-   - Admin
-   - PowerUser
-   - User
-   - Anonimo
-3. Aggiornare `docs/project/status.md`
-4. Aggiornare `docs/project/changelog.md`
+1. Eseguire test backend completi.
+2. Eseguire checklist manuale per ruoli:
+   - Admin: CRUD completo + gestione utenti/ruoli
+   - PowerUser: CRUD film/registi/proiezioni/categorie + cinema read-only
+   - User: programmazione + profilo + prenotazioni; no area admin
+   - Anonimo: index/programmazione sola lettura; prenota -> login
+3. Validare redirect URL diretti non autorizzati.
+4. Aggiornare `docs/project/status.md`.
+5. Aggiornare `docs/project/changelog.md`.
+
+**Verifica fase**:
+
+- test verdi
+- RBAC e redirect coerenti
+- documentazione allineata allo stato finale
+
+**Checklist fase**:
+
+- [ ] Eseguita suite test backend completa e salvato esito
+- [ ] Verifica manuale completata per Admin/PowerUser/User/Anonimo
+- [ ] Verifica redirect su URL diretti non autorizzati completata
+- [ ] Aggiornato `docs/project/status.md`
+- [ ] Aggiornato `docs/project/changelog.md`
+- [ ] Piano finale allineato a eventuali scostamenti implementativi
 
 ---
 
-## 5) Nuovi File da Creare (Riepilogo)
+## 5) Nuovi File Previsti
 
-### Backend
+## 5.1 Backend (`backend/FilmAPI/`)
 
-| File | Descrizione |
-| --- | --- |
-| `Model/UserRole.cs` | Enum ruoli |
-| `Model/User.cs` | Entita utente |
-| `Model/RefreshToken.cs` | Entita refresh token |
-| `Model/Prenotazione.cs` | Entita prenotazione |
-| `Model/Categoria.cs` | Entita categoria |
-| `Model/FilmCategoria.cs` | Tabella ponte film-categoria |
-| `DTO/CategoriaDTO.cs` | DTO lettura categoria |
-| `DTO/CategoriaCreateDTO.cs` | DTO creazione categoria |
-| `DTO/CategoriaUpdateDTO.cs` | DTO aggiornamento categoria |
-| `DTO/LoginRequestDTO.cs` | DTO login |
-| `DTO/RegisterRequestDTO.cs` | DTO registrazione |
-| `DTO/AuthResponseDTO.cs` | DTO risposta auth |
-| `DTO/UserInfoDTO.cs` | DTO info utente |
-| `DTO/RefreshTokenRequestDTO.cs` | DTO refresh |
-| `DTO/ProfiloUpdateDTO.cs` | DTO update profilo |
-| `DTO/PrenotazioneDTO.cs` | DTO lettura prenotazione |
-| `DTO/PrenotazioneCreateDTO.cs` | DTO creazione prenotazione |
-| `DTO/UserAdminDTO.cs` | DTO utente per admin |
-| `DTO/UpdateRuoloDTO.cs` | DTO cambio ruolo |
-| `Services/AuthService.cs` | Servizio autenticazione |
-| `Services/CategoriaService.cs` | Servizio categorie |
-| `Services/ProfiloService.cs` | Servizio profilo |
-| `Services/PrenotazioneService.cs` | Servizio prenotazioni |
-| `Services/UserAdminService.cs` | Servizio gestione utenti |
-| `Endpoints/AuthEndpoints.cs` | Endpoint auth |
-| `Endpoints/CategorieEndpoints.cs` | Endpoint categorie |
-| `Endpoints/ProfiloEndpoints.cs` | Endpoint profilo |
-| `Endpoints/PrenotazioniEndpoints.cs` | Endpoint prenotazioni |
-| `Endpoints/AdminUtentiEndpoints.cs` | Endpoint admin utenti |
+- `Model/UserRole.cs`
+- `Model/User.cs`
+- `Model/RefreshToken.cs`
+- `Model/Prenotazione.cs`
+- `Model/Categoria.cs`
+- `Model/FilmCategoria.cs`
+- `DTO/CategoriaDTO.cs`
+- `DTO/CategoriaCreateDTO.cs`
+- `DTO/CategoriaUpdateDTO.cs`
+- `DTO/LoginRequestDTO.cs`
+- `DTO/RegisterRequestDTO.cs`
+- `DTO/AuthResponseDTO.cs`
+- `DTO/UserInfoDTO.cs`
+- `DTO/RefreshTokenRequestDTO.cs`
+- `DTO/ProfiloUpdateDTO.cs`
+- `DTO/PrenotazioneDTO.cs`
+- `DTO/PrenotazioneCreateDTO.cs`
+- `DTO/UserAdminDTO.cs`
+- `DTO/UpdateRuoloDTO.cs`
+- `Services/IAuthService.cs`
+- `Services/AuthService.cs`
+- `Services/ICategoriaService.cs`
+- `Services/CategoriaService.cs`
+- `Services/IProfiloService.cs`
+- `Services/ProfiloService.cs`
+- `Services/IPrenotazioneService.cs`
+- `Services/PrenotazioneService.cs`
+- `Services/IUserAdminService.cs`
+- `Services/UserAdminService.cs`
+- `Endpoints/AuthEndpoints.cs`
+- `Endpoints/CategorieEndpoints.cs`
+- `Endpoints/ProfiloEndpoints.cs`
+- `Endpoints/PrenotazioniEndpoints.cs`
+- `Endpoints/AdminUtentiEndpoints.cs`
 
-### Frontend
+## 5.2 Frontend (`frontend/CineBase.Web/wwwroot/`)
 
-| File | Descrizione |
-| --- | --- |
-| `wwwroot/login.html` | Pagina login |
-| `wwwroot/registrazione.html` | Pagina registrazione |
-| `wwwroot/programmazione.html` | Pagina programmazione pubblica |
-| `wwwroot/profilo.html` | Area personale |
-| `wwwroot/categorie.html` | Gestione categorie admin |
-| `wwwroot/js/auth.js` | Modulo autenticazione |
-| `wwwroot/js/route-guard.js` | Protezione route |
-| `wwwroot/js/pages/login.js` | Logica login |
-| `wwwroot/js/pages/registrazione.js` | Logica registrazione |
-| `wwwroot/js/pages/programmazione.js` | Logica programmazione |
-| `wwwroot/js/pages/profilo.js` | Logica profilo |
-| `wwwroot/js/pages/categorie.js` | Logica categorie |
-
-### File Modificati (principali)
-
-| File | Modifiche |
-| --- | --- |
-| `backend/FilmAPI/Model/Film.cs` | Navigation `FilmCategorie` |
-| `backend/FilmAPI/Program.cs` | JWT config, middleware auth, policy, mapping endpoint |
-| `backend/FilmAPI/Data/FilmDbContext.cs` | Nuovi DbSet, relazioni, indici |
-| `backend/FilmAPI/.env` e `.env.example` | Variabili JWT e seed admin |
-| `backend/FilmAPI/DTO/FilmDTO.cs` | Campo `Categorie` |
-| `backend/FilmAPI/DTO/FilmCreateDTO.cs` | Campo `CategorieIds` |
-| `backend/FilmAPI/DTO/FilmUpdateDTO.cs` | Campo `CategorieIds` |
-| `backend/FilmAPI/Services/FilmService.cs` | Gestione categorie film |
-| `backend/FilmAPI/Endpoints/*.cs` | `RequireAuthorization` / `AllowAnonymous` |
-| `frontend/CineBase.Web/wwwroot/js/api.js` | Token header, refresh interceptor, nuovi metodi |
-| `frontend/CineBase.Web/wwwroot/js/navbar.js` | Rimozione mock auth, UI ruolo-based |
-| `frontend/CineBase.Web/wwwroot/components/navbar-landing.html` | Menu auth-aware |
-| `frontend/CineBase.Web/wwwroot/components/navbar-admin.html` | Menu admin aggiornato + link categorie |
-| `frontend/CineBase.Web/wwwroot/index.html` | Link programmazione + prenota auth-aware |
-| `frontend/CineBase.Web/wwwroot/dashboard.html` | Sidebar aggiornata |
-| `frontend/CineBase.Web/wwwroot/films.html` | Categorie film in UI |
-| `frontend/CineBase.Web/wwwroot/js/pages/films.js` | CRUD film con categorie |
-| `frontend/CineBase.Web/wwwroot/*.html` | include `auth.js` e `route-guard.js` |
-| `tests/backend/CustomWebApplicationFactory.cs` | helper client autenticati |
-| `tests/backend/Integration/ApiIntegrationTests.cs` | update test + nuovi scenari |
+- `login.html`
+- `registrazione.html`
+- `programmazione.html`
+- `profilo.html`
+- `categorie.html`
+- `js/auth.js`
+- `js/route-guard.js`
+- `js/pages/login.js`
+- `js/pages/registrazione.js`
+- `js/pages/programmazione.js`
+- `js/pages/profilo.js`
+- `js/pages/categorie.js`
 
 ---
 
 ## 6) Criteri di Accettazione
 
-L'iterazione e completata quando:
+L'iterazione e completata quando tutte le seguenti condizioni sono vere:
 
-1. Un anonimo puo navigare `index.html` e `programmazione.html` ma non puo prenotare
-2. Un utente puo registrarsi, fare login e ricevere token JWT validi
-3. Il refresh token rinnova l'access token senza nuovo login
-4. Un utente autenticato (`User`) puo prenotare proiezioni e gestire il profilo
-5. Un utente `User` non puo accedere alle pagine amministrative (redirect)
-6. Un `PowerUser` puo fare CRUD su Film/Proiezioni/Registi/Categorie ma solo Read su Cinema
-7. Un `Admin` puo fare tutto, inclusa la gestione ruoli utenti
-8. Le categorie sono gestibili e visibili sui film
-9. La programmazione pubblica e filtrabile per citta, data e categoria
-10. La navbar mostra elementi coerenti con ruolo
-11. Le API restituiscono 401/403 coerenti sugli accessi non autorizzati
-12. Tutti i test backend passano
+1. anonimo accede a `index.html` e `programmazione.html` ma non puo prenotare
+2. registrazione/login producono token JWT validi
+3. refresh token rinnova access token senza nuovo login
+4. `User` gestisce profilo e prenotazioni proprie
+5. `User` non accede alle pagine admin e non vede bottone area admin
+6. `PowerUser` fa CRUD su Film/Proiezioni/Registi/Categorie e solo Read su Cinema
+7. `Admin` fa tutto e gestisce ruoli utenti
+8. categorie associate ai film, visualizzate e filtrabili
+9. API rispondono con 401/403 coerenti
+10. redirect frontend coerenti per tutti i casi non autorizzati
+11. suite backend (`tests/backend/FilmAPI.Tests.csproj`) totalmente verde
 
 ---
 
-## 7) Prompt Guida per AI (per fase)
+## 7) Prompt Guida (per esecuzione fase-by-fase)
 
-**Fase 1:**
+Regola comune per **tutti** i prompt fase:
 
-"Implementa Fase 1 dell'Iterazione 3: crea i modelli Categoria, FilmCategoria, User, UserRole, RefreshToken, Prenotazione nel backend. Aggiorna Film con navigation FilmCategorie. Aggiorna FilmDbContext. Installa BCrypt.Net-Next e Microsoft.AspNetCore.Authentication.JwtBearer. Configura JWT in Program.cs senza attivare middleware. Aggiorna .env. Crea migration AddCategorieAndAuth. Implementa seed admin e 12 categorie. Verifica 71 test esistenti verdi."
+- implementare solo la fase richiesta
+- al termine aggiornare la tabella `Stato Avanzamento Fasi`:
+  - `Stato`: `Completata` (oppure `In corso` / `Bloccata`)
+  - `Data`: data corrente
+  - `Note`: breve esito (test, blocchi, deviazioni)
+- spuntare la `Checklist fase` relativa con `[x]` sugli item completati
+- se restano attivita parziali, lasciare check non spuntati e indicare motivo nelle note
 
-**Fase 2:**
+**Fase 1**
+"Implementa Fase 1 del piano: crea modelli UserRole, User, RefreshToken, Prenotazione, Categoria, FilmCategoria; aggiorna Film e FilmDbContext; installa JwtBearer e BCrypt; configura JWT in Program.cs senza abilitare middleware; aggiorna env; crea migration AddCategorieAndAuth; implementa seed admin + 12 categorie; verifica test esistenti verdi. A fine fase aggiorna tabella Stato Avanzamento Fasi e Checklist fase 1."
 
-"Implementa Fase 2: crea CategoriaService con CRUD completo. Crea DTO categoria. Aggiorna FilmDTO/FilmCreateDTO/FilmUpdateDTO per categorie. Aggiorna FilmService per gestire CategorieIds. Crea CategorieEndpoints. Testa via Swagger."
+**Fase 2**
+"Implementa Fase 2 del piano: crea ICategoriaService/CategoriaService CRUD, DTO categorie, aggiorna DTO e FilmService per CategorieIds e include, crea endpoint categorie con codici risposta coerenti, registra DI e mapping, testa via Swagger. A fine fase aggiorna tabella Stato Avanzamento Fasi e Checklist fase 2."
 
-**Fase 3:**
+**Fase 3**
+"Implementa Fase 3 del piano: crea IAuthService/AuthService con register/login/refresh/logout/me, DTO auth, AuthEndpoints, registra DI e mapping, verifica flussi e codici errore. A fine fase aggiorna tabella Stato Avanzamento Fasi e Checklist fase 3."
 
-"Implementa Fase 3: crea AuthService con register, login, refresh, logout. Crea DTO auth. Crea AuthEndpoints. Registra servizio e mappa endpoint. Testa via Swagger."
+**Fase 4**
+"Implementa Fase 4 del piano: attiva UseAuthentication/UseAuthorization, configura policy AdminOnly/PowerUserOrAdmin/Authenticated, aggiorna CORS per Authorization header, applica AllowAnonymous/RequireAuthorization a tutti gli endpoint secondo matrice permessi. A fine fase aggiorna tabella Stato Avanzamento Fasi e Checklist fase 4."
 
-**Fase 4:**
+**Fase 5**
+"Implementa Fase 5 del piano: crea servizi profilo, prenotazioni, admin utenti; endpoint /profilo, /prenotazioni, /admin/utenti; ownership check; impedisci downgrade ultimo admin; testa via Swagger. A fine fase aggiorna tabella Stato Avanzamento Fasi e Checklist fase 5."
 
-"Implementa Fase 4: attiva UseAuthentication/UseAuthorization in Program.cs. Definisci policy AdminOnly, PowerUserOrAdmin, Authenticated. Applica RequireAuthorization e AllowAnonymous a tutti gli endpoint secondo la matrice permessi del piano."
+**Fase 6**
+"Implementa Fase 6 del piano: aggiorna CustomWebApplicationFactory con helper client autenticati e reset DB esteso, aggiorna test esistenti, aggiungi A1-A8, RB1-RB8, CAT1-CAT5, PR1-PR5, esegui dotnet test e verifica tutto verde. A fine fase aggiorna tabella Stato Avanzamento Fasi e Checklist fase 6."
 
-**Fase 5:**
+**Fase 7**
+"Implementa Fase 7 del piano: crea auth.js, aggiorna api.js con Bearer + refresh interceptor, crea login/registrazione con JS, aggiorna navbar landing auth-aware. A fine fase aggiorna tabella Stato Avanzamento Fasi e Checklist fase 7."
 
-"Implementa Fase 5: crea ProfiloService, PrenotazioneService, UserAdminService. Crea endpoint /profilo, /prenotazioni, /admin/utenti con autorizzazione appropriata. Testa via Swagger."
+**Fase 8**
+"Implementa Fase 8 del piano: crea route-guard.js con mappa permessi pagine e redirect, aggiorna navbar landing/admin, dashboard e navbar.js rimuovendo mock auth, includi auth.js/route-guard.js in tutte le pagine. A fine fase aggiorna tabella Stato Avanzamento Fasi e Checklist fase 8."
 
-**Fase 6:**
+**Fase 9**
+"Implementa Fase 9 del piano: crea programmazione.html con filtri citta/data/categoria e prenota auth-aware, crea categorie.html CRUD admin, aggiorna films/index/home per categorie (badge + multi-select + filtro). A fine fase aggiorna tabella Stato Avanzamento Fasi e Checklist fase 9."
 
-"Implementa Fase 6: aggiorna CustomWebApplicationFactory con helper client autenticati. Aggiorna test esistenti per usare auth. Aggiungi test A1-A8 (auth), RBAC1-RBAC8, CAT1-CAT5 (categorie), PR1-PR5 (prenotazioni). Esegui dotnet test e verifica tutti verdi."
+**Fase 10**
+"Implementa Fase 10 del piano: crea profilo.html con dati personali e prenotazioni, supporta parametro ?prenota=id, implementa modifica profilo e annullamento prenotazioni. A fine fase aggiorna tabella Stato Avanzamento Fasi e Checklist fase 10."
 
-**Fase 7:**
-
-"Implementa Fase 7: crea auth.js e aggiorna api.js con header auth e interceptor refresh. Crea login.html e registrazione.html con JS associati. Tema scuro, validazione, redirect post-login."
-
-**Fase 8:**
-
-"Implementa Fase 8: crea route-guard.js con mappa permessi pagine. Aggiorna navbar-landing, navbar-admin, dashboard sidebar per navigazione auth-aware. Aggiorna navbar.js. Includi auth.js e route-guard.js in tutte le pagine."
-
-**Fase 9:**
-
-"Implementa Fase 9: crea programmazione.html con filtri per citta/data/categoria e bottone prenota auth-aware. Crea categorie.html admin con CRUD. Aggiorna films.html per mostrare/gestire categorie. Aggiorna index.html con link programmazione."
-
-**Fase 10:**
-
-"Implementa Fase 10: crea profilo.html con sezione dati personali, prenotazioni e form nuova prenotazione. Supporta parametro ?prenota=id da programmazione. Gestisci modifica profilo e annullamento prenotazioni."
-
-**Fase 11:**
-
-"Esegui verifica finale: dotnet test tutti verdi, verifica manuale flussi Admin/PowerUser/User/Anonimo, aggiorna status.md e changelog.md."
+**Fase 11**
+"Implementa Fase 11 del piano: esegui verifica finale con test verdi, verifica manuale flussi Admin/PowerUser/User/Anonimo, verifica redirect, aggiorna status.md e changelog.md. A fine fase aggiorna tabella Stato Avanzamento Fasi e Checklist fase 11."
