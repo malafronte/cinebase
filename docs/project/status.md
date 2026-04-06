@@ -18,6 +18,27 @@ Data aggiornamento: 2026-04-06
 - Backend API: **stabile**, 97 test automatici verdi (+26 dalla Fase 5)
 - Frontend: **stabile**, dual-theme light/dark funzionante, responsive mobile, auth reale con token lifecycle e UX auth/navbar rifinita
 
+## Completato in sessione 2026-04-06 (Iterazione 3 — Fase 7.1 Manutenzione Frontend)
+
+### Frontend — Qualita HTML e accessibilita
+- Risolti warning linter su pagine admin e auth (`dashboard.html`, `films.html`, `index.html`, `login.html`, `registi.html`, `registrazione.html`, `cinemas.html`, `proiezioni.html`)
+- Aggiunti attributi di accessibilita per controlli icon-only (`title`, `aria-label`) e nomi accessibili su `select`
+- Collegati `label`/campi con `for` + `id` dove mancanti
+- Rimossi inline style segnalati dal linter (sostituiti con classi utility)
+
+### Frontend — Riduzione duplicazione configurazione Tailwind
+- Creata configurazione condivisa `wwwroot/js/tailwind-config.js`
+- Sostituiti i blocchi inline `tailwind.config` nelle pagine HTML con include unico `<script src="/js/tailwind-config.js"></script>`
+
+### Frontend — Home page fix dati regista
+- `wwwroot/js/pages/home.js`: corretto rendering regista nelle card film usando i campi backend `registaNome`/`registaCognome`
+- Aggiunto fallback compatibile anche con payload annidato (`film.regista.nome`/`film.regista.cognome`)
+- Normalizzazione robusta risposta film (`array`, `items`, `$values`) in caricamento home
+
+### Verifiche
+- Linter frontend: nessun errore residuo sui file HTML coinvolti
+- Fix home verificato a livello codice con allineamento al DTO backend (`FilmDTO.RegistaNome`, `FilmDTO.RegistaCognome`)
+
 ## Completato in sessione 2026-04-06 (Iterazione 3 — Fase 7)
 
 ### Frontend — Auth reale e lifecycle token

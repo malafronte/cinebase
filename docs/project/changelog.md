@@ -2,6 +2,27 @@
 
 ## 2026-04-06
 
+### Iterazione 3 - Fase 7.1: Manutenzione frontend (lint/accessibilita + config condivisa + fix home)
+
+#### Added
+- `wwwroot/js/tailwind-config.js`: configurazione Tailwind centralizzata (theme `brand` + dark mode)
+
+#### Changed
+- Pagine HTML (`dashboard.html`, `films.html`, `index.html`, `login.html`, `registi.html`, `registrazione.html`, `cinemas.html`, `proiezioni.html`): rimosso blocco inline `tailwind.config` e sostituito con include condiviso `/js/tailwind-config.js`
+- `wwwroot/js/pages/home.js`: normalizzazione payload film in ingresso (`array`, `items`, `$values`) prima del rendering
+
+#### Fixed
+- Accessibilita HTML: aggiunti `title`/`aria-label` ai pulsanti icon-only e nomi accessibili ai controlli `select`
+- Form markup: aggiunti collegamenti `for`/`id` tra `label` e campi dove mancanti
+- Inline CSS segnalato dal linter: rimosso e sostituito con classi utility
+- Home cards: risolto fallback errato "Regista sconosciuto" usando i campi backend `registaNome`/`registaCognome` (con fallback su struttura annidata)
+
+#### Verified
+- Linter frontend sulle pagine HTML coinvolte: **No errors found**
+- Coerenza backend/frontend verificata rispetto a `FilmDTO` (`RegistaNome`, `RegistaCognome`)
+
+## 2026-04-06
+
 ### Iterazione 3 - Fase 7: Frontend Auth reale e token lifecycle
 
 #### Added
