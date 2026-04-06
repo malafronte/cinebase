@@ -9,7 +9,7 @@ Autore: OpenCode con GPT-5.3-Codex fondendo i piani di lavoro fatti con Opus 4.6
 | FASE 1 - Modello Dati, JWT Infrastructure, Migration e Seed | Completata | 2026-04-06 | Migration applicata, seed admin + 12 categorie OK, 71/71 test verdi |
 | FASE 2 - Categorie e aggiornamento Film per many-to-many | Completata | 2026-04-06 | CRUD categorie OK, film con categorie multiple, 71/71 test verdi |
 | FASE 3 - Auth Service e endpoint autenticazione | Completata | 2026-04-06 | Register/login/refresh/logout/me funzionanti, JWT con rotation. Bug fix critico: aggiunto SaveChangesAsync mancante in RegisterAsync/LoginAsync. 71/71 test verdi |
-| FASE 4 - Enforcement RBAC globale su tutte le API | Da fare | - | |
+| FASE 4 - Enforcement RBAC globale su tutte le API | Completata | 2026-04-06 | Middleware auth attivi, policy RBAC applicate su tutti gli endpoint secondo matrice, fix parsing claim `sub` su `/auth/me`, verifica manuale 200/401/403 OK, 71/71 test verdi |
 | FASE 5 - Area Personale, Prenotazioni, Gestione Utenti Admin | Da fare | - | |
 | FASE 6 - Aggiornamento e ampliamento test backend | Da fare | - | |
 | FASE 7 - Frontend Auth reale e token lifecycle | Da fare | - | |
@@ -425,12 +425,12 @@ Fantascienza, Thriller, Animazione, Documentario, Romantico, Storico
 
 **Checklist fase**:
 
-- [ ] `UseAuthentication()` e `UseAuthorization()` abilitati in ordine corretto
-- [ ] Policy `AdminOnly`, `PowerUserOrAdmin`, `Authenticated` configurate
-- [ ] CORS consente header `Authorization`
-- [ ] Endpoint auth con `AllowAnonymous`/`RequireAuthorization` corretti
-- [ ] Endpoint CRUD mappati alle policy RBAC previste
-- [ ] Verificati casi 401 (no token) e 403 (ruolo insufficiente)
+- [x] `UseAuthentication()` e `UseAuthorization()` abilitati in ordine corretto
+- [x] Policy `AdminOnly`, `PowerUserOrAdmin`, `Authenticated` configurate
+- [x] CORS consente header `Authorization`
+- [x] Endpoint auth con `AllowAnonymous`/`RequireAuthorization` corretti
+- [x] Endpoint CRUD mappati alle policy RBAC previste
+- [x] Verificati casi 401 (no token) e 403 (ruolo insufficiente)
 
 ---
 

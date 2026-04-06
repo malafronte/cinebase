@@ -12,13 +12,14 @@ public static class ProiezioniEndpoints
         var group = app.MapGroup("/proiezioni");
 
         group.MapGet("", async (IProiezioneService service) =>
-            await service.GetAllAsync());
+            await service.GetAllAsync())
+            .AllowAnonymous();
 
         group.MapGet("/{id}", async (int id, IProiezioneService service) =>
         {
             var result = await service.GetByIdAsync(id);
             return result is null ? Results.NotFound() : Results.Ok(result);
-        });
+        }).AllowAnonymous();
 
         group.MapPost("", async (ProiezioneCreateDTO dto, IProiezioneService service) =>
         {
@@ -35,7 +36,7 @@ public static class ProiezioniEndpoints
             {
                 return Results.Conflict(ex.Message);
             }
-        });
+        }).RequireAuthorization("PowerUserOrAdmin");
 
         group.MapPut("/{id}", async (int id, ProiezioneUpdateDTO dto, IProiezioneService service) =>
         {
@@ -52,12 +53,12 @@ public static class ProiezioniEndpoints
             {
                 return Results.Conflict(ex.Message);
             }
-        });
+        }).RequireAuthorization("PowerUserOrAdmin");
 
         group.MapDelete("/{id}", async (int id, IProiezioneService service) =>
         {
             var result = await service.DeleteAsync(id);
             return result ? Results.NoContent() : Results.NotFound();
-        });
+        }).RequireAuthorization("PowerUserOrAdmin");
     }
 }

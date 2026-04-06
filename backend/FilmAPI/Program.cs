@@ -51,8 +51,21 @@ builder.Services.AddCors(options =>
     {
         policy.WithOrigins("http://localhost:5001", "http://127.0.0.1:5001")
               .AllowAnyHeader()
-              .AllowAnyMethod();
+              .AllowAnyMethod()
+              .WithExposedHeaders("Authorization");
     });
+});
+
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("AdminOnly", policy =>
+        policy.RequireAssertion(context =>
+            context.User.HasClaim(c => (c.Type == "role" || c.Type == System.Security.Claims.ClaimTypes.Role) && c.Value == "Admin")));
+    options.AddPolicy("PowerUserOrAdmin", policy =>
+        policy.RequireAssertion(context =>
+            context.User.HasClaim(c => (c.Type == "role" || c.Type == System.Security.Claims.ClaimTypes.Role) && (c.Value == "PowerUser" || c.Value == "Admin"))));
+    options.AddPolicy("Authenticated", policy =>
+        policy.RequireAuthenticatedUser());
 });
 
 builder.Services.AddOpenApiDocument(config =>
@@ -81,13 +94,32 @@ builder.Services.AddAuthentication(options =>
         ValidateIssuerSigningKey = true,
         ValidIssuer = jwtIssuer,
         ValidAudience = jwtAudience,
-        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecret))
+        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecret)),
+        RoleClaimType = "role"
+    };
+    options.Events = new JwtBearerEvents
+    {
+        OnTokenValidated = context =>
+        {
+            var identity = context.Principal?.Identity as System.Security.Claims.ClaimsIdentity;
+            if (identity != null)
+            {
+                var roleClaim = identity.FindFirst("role");
+                if (roleClaim != null)
+                {
+                    identity.AddClaim(new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.Role, roleClaim.Value));
+                }
+            }
+            return System.Threading.Tasks.Task.CompletedTask;
+        }
     };
 });
 
 var app = builder.Build();
 
 app.UseCors("AllowCineBaseFrontend");
+app.UseAuthentication();
+app.UseAuthorization();
 app.UseStaticFiles();
 
 if (app.Environment.IsDevelopment())

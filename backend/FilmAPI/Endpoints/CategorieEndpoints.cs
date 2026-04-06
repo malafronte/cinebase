@@ -10,13 +10,14 @@ public static class CategorieEndpoints
         var group = app.MapGroup("/categorie");
 
         group.MapGet("", async (ICategoriaService service) =>
-            await service.GetAllAsync());
+            await service.GetAllAsync())
+            .AllowAnonymous();
 
         group.MapGet("/{id}", async (int id, ICategoriaService service) =>
         {
             var result = await service.GetByIdAsync(id);
             return result is null ? Results.NotFound() : Results.Ok(result);
-        });
+        }).AllowAnonymous();
 
         group.MapPost("", async (CategoriaCreateDTO dto, ICategoriaService service) =>
         {
@@ -33,7 +34,7 @@ public static class CategorieEndpoints
             {
                 return Results.Conflict(ex.Message);
             }
-        });
+        }).RequireAuthorization("PowerUserOrAdmin");
 
         group.MapPut("/{id}", async (int id, CategoriaUpdateDTO dto, ICategoriaService service) =>
         {
@@ -50,12 +51,12 @@ public static class CategorieEndpoints
             {
                 return Results.Conflict(ex.Message);
             }
-        });
+        }).RequireAuthorization("PowerUserOrAdmin");
 
         group.MapDelete("/{id}", async (int id, ICategoriaService service) =>
         {
             var result = await service.DeleteAsync(id);
             return result ? Results.NoContent() : Results.NotFound();
-        });
+        }).RequireAuthorization("PowerUserOrAdmin");
     }
 }

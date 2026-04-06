@@ -1,7 +1,7 @@
+using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using FilmAPI.DTO;
 using FilmAPI.Services;
-using Microsoft.IdentityModel.Tokens;
 
 namespace FilmAPI.Endpoints;
 
@@ -22,7 +22,7 @@ public static class AuthEndpoints
             {
                 return Results.Conflict(ex.Message);
             }
-        });
+        }).AllowAnonymous();
 
         group.MapPost("/login", async (LoginRequestDTO dto, IAuthService service) =>
         {
@@ -35,7 +35,7 @@ public static class AuthEndpoints
             {
                 return Results.Unauthorized();
             }
-        });
+        }).AllowAnonymous();
 
         group.MapPost("/refresh", async (RefreshTokenRequestDTO dto, IAuthService service) =>
         {
@@ -48,38 +48,27 @@ public static class AuthEndpoints
             {
                 return Results.Unauthorized();
             }
-        });
+        }).AllowAnonymous();
 
         group.MapPost("/logout", async (RefreshTokenRequestDTO dto, IAuthService service) =>
         {
             var result = await service.LogoutAsync(dto.RefreshToken);
             return result ? Results.Ok() : Results.NotFound();
-        });
+        }).RequireAuthorization("Authenticated");
 
         group.MapGet("/me", async (HttpContext context, IAuthService service) =>
         {
-            var authHeader = context.Request.Headers.Authorization.FirstOrDefault();
-            if (string.IsNullOrEmpty(authHeader) || !authHeader.StartsWith("Bearer "))
-            {
-                return Results.Unauthorized();
-            }
+            var userIdClaim = context.User.FindFirst("sub")?.Value
+                ?? context.User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value
+                ?? context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
 
-            var token = authHeader["Bearer ".Length..].Trim();
-            var handler = new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler();
-            if (!handler.CanReadToken(token))
-            {
-                return Results.Unauthorized();
-            }
-
-            var jwtToken = handler.ReadJwtToken(token);
-            var subClaim = jwtToken.Claims.FirstOrDefault(c => c.Type == "sub");
-            if (subClaim is null || !int.TryParse(subClaim.Value, out var userId))
+            if (string.IsNullOrEmpty(userIdClaim) || !int.TryParse(userIdClaim, out var userId))
             {
                 return Results.Unauthorized();
             }
 
             var userInfo = await service.GetUserByIdAsync(userId);
             return userInfo is null ? Results.Unauthorized() : Results.Ok(userInfo);
-        });
+        }).RequireAuthorization("Authenticated");
     }
 }

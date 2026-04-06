@@ -9,7 +9,7 @@ public static class RegistiEndpoints
 {
     public static void MapRegistiEndpoints(this WebApplication app)
     {
-        var group = app.MapGroup("/registi");
+        var group = app.MapGroup("/registi").RequireAuthorization("PowerUserOrAdmin");
 
         group.MapGet("", async (IRegistaService service) =>
             await service.GetAllAsync());

@@ -19,7 +19,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     public async Task R1_GetRegisti_ReturnsEmptyList()
     {
         await _factory.ResetDatabaseAsync();
-        var client = _factory.CreateClient();
+        var client = _factory.CreatePowerUserClient();
 
         var response = await client.GetAsync("/registi/");
 
@@ -33,7 +33,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     public async Task R2_PostRegisti_CreatesEntity_AndReturnsCreated()
     {
         await _factory.ResetDatabaseAsync();
-        var client = _factory.CreateClient();
+        var client = _factory.CreatePowerUserClient();
 
         var request = new RegistaCreateDTO
         {
@@ -55,7 +55,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     public async Task R3_GetRegistiById_ReturnsEntity_WhenExists()
     {
         await _factory.ResetDatabaseAsync();
-        var client = _factory.CreateClient();
+        var client = _factory.CreatePowerUserClient();
 
         var created = await CreateRegistaAsync(client, "Martin", "Scorsese", "IT");
         var response = await client.GetAsync($"/registi/{created.Id}");
@@ -71,7 +71,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     public async Task R4_GetRegistiById_ReturnsNotFound_WhenMissing()
     {
         await _factory.ResetDatabaseAsync();
-        var client = _factory.CreateClient();
+        var client = _factory.CreatePowerUserClient();
 
         var response = await client.GetAsync("/registi/99999");
 
@@ -82,7 +82,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     public async Task R5_PutRegisti_UpdatesEntity_WhenExists()
     {
         await _factory.ResetDatabaseAsync();
-        var client = _factory.CreateClient();
+        var client = _factory.CreatePowerUserClient();
         var created = await CreateRegistaAsync(client, "Christopher", "Nolan", "UK");
 
         var request = new RegistaUpdateDTO
@@ -104,7 +104,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     public async Task R6_PutRegisti_ReturnsNotFound_WhenMissing()
     {
         await _factory.ResetDatabaseAsync();
-        var client = _factory.CreateClient();
+        var client = _factory.CreatePowerUserClient();
 
         var request = new RegistaUpdateDTO
         {
@@ -122,7 +122,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     public async Task R7_DeleteRegisti_DeletesEntity_WhenExists()
     {
         await _factory.ResetDatabaseAsync();
-        var client = _factory.CreateClient();
+        var client = _factory.CreatePowerUserClient();
         var created = await CreateRegistaAsync(client, "Ridley", "Scott", "UK");
 
         var deleteResponse = await client.DeleteAsync($"/registi/{created.Id}");
@@ -136,7 +136,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     public async Task R8_DeleteRegisti_ReturnsNotFound_WhenMissing()
     {
         await _factory.ResetDatabaseAsync();
-        var client = _factory.CreateClient();
+        var client = _factory.CreatePowerUserClient();
 
         var response = await client.DeleteAsync("/registi/99999");
 
@@ -147,7 +147,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     public async Task R9_PostRegisti_ReturnsBadRequest_WhenDataIsMissing()
     {
         await _factory.ResetDatabaseAsync();
-        var client = _factory.CreateClient();
+        var client = _factory.CreatePowerUserClient();
 
         var request = new
         {
@@ -163,7 +163,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     public async Task F1_GetFilms_ReturnsEmptyList()
     {
         await _factory.ResetDatabaseAsync();
-        var client = _factory.CreateClient();
+        var client = _factory.CreatePowerUserClient();
 
         var response = await client.GetAsync("/films/");
 
@@ -177,7 +177,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     public async Task F2_PostFilms_CreatesEntity_WhenInputIsValid()
     {
         await _factory.ResetDatabaseAsync();
-        var client = _factory.CreateClient();
+        var client = _factory.CreatePowerUserClient();
         var regista = await CreateRegistaAsync(client, "Christopher", "Nolan", "UK");
 
         var request = new FilmCreateDTO
@@ -201,7 +201,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     public async Task F3_PostFilms_UsesDefaultCoverPath_WhenCopertinaPathIsMissing()
     {
         await _factory.ResetDatabaseAsync();
-        var client = _factory.CreateClient();
+        var client = _factory.CreatePowerUserClient();
         var regista = await CreateRegistaAsync(client, "Denis", "Villeneuve", "CA");
 
         var request = new FilmCreateDTO
@@ -224,7 +224,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     public async Task F4_PostFilms_ReturnsBadRequest_WhenRegistaDoesNotExist()
     {
         await _factory.ResetDatabaseAsync();
-        var client = _factory.CreateClient();
+        var client = _factory.CreatePowerUserClient();
 
         var request = new FilmCreateDTO
         {
@@ -243,7 +243,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     public async Task F5_GetFilmsById_ReturnsEntity_WhenExists()
     {
         await _factory.ResetDatabaseAsync();
-        var client = _factory.CreateClient();
+        var client = _factory.CreatePowerUserClient();
         var regista = await CreateRegistaAsync(client, "Hayao", "Miyazaki", "JP");
         var film = await CreateFilmAsync(client, regista.Id, "Spirited Away");
 
@@ -260,7 +260,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     public async Task F6_PutFilms_UpdatesEntity_WhenExists()
     {
         await _factory.ResetDatabaseAsync();
-        var client = _factory.CreateClient();
+        var client = _factory.CreatePowerUserClient();
         var regista = await CreateRegistaAsync(client, "Wes", "Anderson", "US");
         var film = await CreateFilmAsync(client, regista.Id, "Old Title");
 
@@ -285,7 +285,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     public async Task F7_PutFilms_ReturnsBadRequest_WhenRegistaDoesNotExist()
     {
         await _factory.ResetDatabaseAsync();
-        var client = _factory.CreateClient();
+        var client = _factory.CreatePowerUserClient();
         var regista = await CreateRegistaAsync(client, "Sofia", "Coppola", "US");
         var film = await CreateFilmAsync(client, regista.Id, "Lost in Translation");
 
@@ -308,7 +308,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     public async Task F8_DeleteFilms_DeletesEntity_WhenExists()
     {
         await _factory.ResetDatabaseAsync();
-        var client = _factory.CreateClient();
+        var client = _factory.CreatePowerUserClient();
         var regista = await CreateRegistaAsync(client, "Patty", "Jenkins", "US");
         var film = await CreateFilmAsync(client, regista.Id, "Monster");
 
@@ -323,7 +323,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     public async Task C1_GetCinemas_ReturnsEmptyList()
     {
         await _factory.ResetDatabaseAsync();
-        var client = _factory.CreateClient();
+        var client = _factory.CreatePowerUserClient();
 
         var response = await client.GetAsync("/cinemas/");
 
@@ -337,7 +337,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     public async Task C2_PostCinemas_CreatesEntity_WhenInputIsValid()
     {
         await _factory.ResetDatabaseAsync();
-        var client = _factory.CreateClient();
+        var client = _factory.CreateAdminClient();
 
         var request = new CinemaCreateDTO
         {
@@ -359,7 +359,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     public async Task C3_GetCinemasById_ReturnsEntity_WhenExists()
     {
         await _factory.ResetDatabaseAsync();
-        var client = _factory.CreateClient();
+        var client = _factory.CreateAdminClient();
         var cinema = await CreateCinemaAsync(client, "Cinema Lumiere", "Via Po 1", "Torino");
 
         var response = await client.GetAsync($"/cinemas/{cinema.Id}");
@@ -374,7 +374,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     public async Task C4_PutCinemas_UpdatesEntity_WhenExists()
     {
         await _factory.ResetDatabaseAsync();
-        var client = _factory.CreateClient();
+        var client = _factory.CreateAdminClient();
         var cinema = await CreateCinemaAsync(client, "Cinema Vecchio", "Via A", "Roma");
 
         var request = new CinemaUpdateDTO
@@ -396,7 +396,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     public async Task C5_DeleteCinemas_DeletesEntity_WhenExists()
     {
         await _factory.ResetDatabaseAsync();
-        var client = _factory.CreateClient();
+        var client = _factory.CreateAdminClient();
         var cinema = await CreateCinemaAsync(client, "Cinema Test", "Via Test 1", "Bologna");
 
         var deleteResponse = await client.DeleteAsync($"/cinemas/{cinema.Id}");
@@ -410,7 +410,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     public async Task P1_GetProiezioni_ReturnsEmptyList()
     {
         await _factory.ResetDatabaseAsync();
-        var client = _factory.CreateClient();
+        var client = _factory.CreatePowerUserClient();
 
         var response = await client.GetAsync("/proiezioni/");
 
@@ -424,7 +424,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     public async Task P2_PostProiezioni_CreatesEntity_WhenInputIsValid()
     {
         await _factory.ResetDatabaseAsync();
-        var client = _factory.CreateClient();
+        var client = _factory.CreateAdminClient();
         var regista = await CreateRegistaAsync(client, "Jane", "Campion", "NZ");
         var film = await CreateFilmAsync(client, regista.Id, "The Piano");
         var cinema = await CreateCinemaAsync(client, "Arcadia", "Corso 10", "Torino");
@@ -450,7 +450,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     public async Task P3_PostProiezioni_ReturnsBadRequest_WhenCinemaDoesNotExist()
     {
         await _factory.ResetDatabaseAsync();
-        var client = _factory.CreateClient();
+        var client = _factory.CreatePowerUserClient();
         var regista = await CreateRegistaAsync(client, "Yorgos", "Lanthimos", "GR");
         var film = await CreateFilmAsync(client, regista.Id, "Poor Things");
 
@@ -471,7 +471,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     public async Task P4_PostProiezioni_ReturnsBadRequest_WhenFilmDoesNotExist()
     {
         await _factory.ResetDatabaseAsync();
-        var client = _factory.CreateClient();
+        var client = _factory.CreateAdminClient();
         var cinema = await CreateCinemaAsync(client, "Cinema Centrale", "Via Roma 1", "Milano");
 
         var request = new ProiezioneCreateDTO
@@ -491,7 +491,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     public async Task P5_PostProiezioni_ReturnsConflict_ForDuplicateUniqueTuple()
     {
         await _factory.ResetDatabaseAsync();
-        var client = _factory.CreateClient();
+        var client = _factory.CreateAdminClient();
         var regista = await CreateRegistaAsync(client, "Peter", "Jackson", "NZ");
         var cinema = await CreateCinemaAsync(client, "Arcadia", "Corso 10", "Torino");
         var film = await CreateFilmAsync(client, regista.Id, "LOTR");
@@ -517,7 +517,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     public async Task P6_GetProiezioniById_ReturnsEntity_WhenExists()
     {
         await _factory.ResetDatabaseAsync();
-        var client = _factory.CreateClient();
+        var client = _factory.CreateAdminClient();
         var regista = await CreateRegistaAsync(client, "Alfonso", "Cuaron", "MX");
         var film = await CreateFilmAsync(client, regista.Id, "Gravity");
         var cinema = await CreateCinemaAsync(client, "Cinema A", "Via A", "Roma");
@@ -535,7 +535,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     public async Task P7_PutProiezioni_UpdatesEntity_WhenExists()
     {
         await _factory.ResetDatabaseAsync();
-        var client = _factory.CreateClient();
+        var client = _factory.CreateAdminClient();
         var regista = await CreateRegistaAsync(client, "Greta", "Gerwig", "US");
         var film1 = await CreateFilmAsync(client, regista.Id, "Lady Bird");
         var film2 = await CreateFilmAsync(client, regista.Id, "Barbie");
@@ -564,7 +564,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     public async Task P8_DeleteProiezioni_DeletesEntity_WhenExists()
     {
         await _factory.ResetDatabaseAsync();
-        var client = _factory.CreateClient();
+        var client = _factory.CreateAdminClient();
         var regista = await CreateRegistaAsync(client, "Luca", "Guadagnino", "IT");
         var film = await CreateFilmAsync(client, regista.Id, "Challengers");
         var cinema = await CreateCinemaAsync(client, "Cinema Test", "Via Test", "Firenze");
@@ -581,7 +581,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     public async Task E1_DeleteRegista_WithRelatedFilm_IsHandledByConfiguredFkBehavior()
     {
         await _factory.ResetDatabaseAsync();
-        var client = _factory.CreateClient();
+        var client = _factory.CreatePowerUserClient();
         var regista = await CreateRegistaAsync(client, "Regista", "Relazione", "IT");
         _ = await CreateFilmAsync(client, regista.Id, "Film Collegato");
 
@@ -598,7 +598,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     public async Task E2_DeleteFilm_WithRelatedProiezione_IsHandledByConfiguredFkBehavior()
     {
         await _factory.ResetDatabaseAsync();
-        var client = _factory.CreateClient();
+        var client = _factory.CreateAdminClient();
         var regista = await CreateRegistaAsync(client, "Regista", "Fk", "IT");
         var film = await CreateFilmAsync(client, regista.Id, "Film FK");
         var cinema = await CreateCinemaAsync(client, "Cinema FK", "Via FK", "Roma");
@@ -617,7 +617,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     public async Task E3_FullCrudFlow_CreatesReadsAndDeletesInOrder()
     {
         await _factory.ResetDatabaseAsync();
-        var client = _factory.CreateClient();
+        var client = _factory.CreateAdminClient();
 
         var regista = await CreateRegistaAsync(client, "David", "Fincher", "US");
         var film = await CreateFilmAsync(client, regista.Id, "Seven");
@@ -644,7 +644,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     public async Task M1_UploadCover_ReturnsOk_WithValidImage()
     {
         await _factory.ResetDatabaseAsync();
-        var client = _factory.CreateClient();
+        var client = _factory.CreatePowerUserClient();
 
         using var content = new MultipartFormDataContent();
         var imageContent = new ByteArrayContent(CreateTestJpeg());
@@ -665,7 +665,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     public async Task M2_UploadCover_ReturnsBadRequest_WhenNoFile()
     {
         await _factory.ResetDatabaseAsync();
-        var client = _factory.CreateClient();
+        var client = _factory.CreatePowerUserClient();
 
         using var content = new MultipartFormDataContent();
         var response = await client.PostAsync("/media/covers", content);
@@ -677,7 +677,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     public async Task M3_UploadCover_ReturnsBadRequest_WhenUnsupportedMimeType()
     {
         await _factory.ResetDatabaseAsync();
-        var client = _factory.CreateClient();
+        var client = _factory.CreatePowerUserClient();
 
         using var content = new MultipartFormDataContent();
         var imageContent = new ByteArrayContent(CreateTestGif());
@@ -693,7 +693,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     public async Task F9_PostFilms_ReturnsBadRequest_WhenFilmatoPathIsInvalidUrl()
     {
         await _factory.ResetDatabaseAsync();
-        var client = _factory.CreateClient();
+        var client = _factory.CreatePowerUserClient();
         var regista = await CreateRegistaAsync(client, "Test", "Director", "US");
 
         var request = new FilmCreateDTO
@@ -714,7 +714,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     public async Task F10_PostFilms_AcceptsValidFilmatoUrl()
     {
         await _factory.ResetDatabaseAsync();
-        var client = _factory.CreateClient();
+        var client = _factory.CreatePowerUserClient();
         var regista = await CreateRegistaAsync(client, "Test", "Director", "US");
 
         var request = new FilmCreateDTO
