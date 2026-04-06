@@ -12,7 +12,7 @@ Autore: OpenCode con GPT-5.3-Codex fondendo i piani di lavoro fatti con Opus 4.6
 | FASE 4 - Enforcement RBAC globale su tutte le API | Completata | 2026-04-06 | Middleware auth attivi, policy RBAC applicate su tutti gli endpoint secondo matrice, fix parsing claim `sub` su `/auth/me`, verifica manuale 200/401/403 OK, 71/71 test verdi |
 | FASE 5 - Area Personale, Prenotazioni, Gestione Utenti Admin | Completata | 2026-04-06 | DTO/servizi/endpoint implementati; verifica manuale completa OK (isolamento profilo/prenotazioni, admin vede tutte prenotazioni, update ruoli, blocco downgrade ultimo admin); 71/71 test verdi |
 | FASE 6 - Aggiornamento e ampliamento test backend | Completata | 2026-04-06 | 97/97 test verdi: A1-A8, RB1-RB8, CAT1-CAT5, PR1-PR5 + test esistenti |
-| FASE 7 - Frontend Auth reale e token lifecycle | Da fare | - | |
+| FASE 7 - Frontend Auth reale e token lifecycle | Completata | 2026-04-06 | auth.js + api.js con Bearer/refresh, login/register/logout end-to-end OK, fix UI auth pages/navbar e hardening accesso area admin lato frontend, 97/97 test verdi |
 | FASE 8 - Route guard e navigazione per ruolo | Da fare | - | |
 | FASE 9 - Programmazione pubblica + gestione categorie admin | Da fare | - | |
 | FASE 10 - Area Personale utente (profilo + prenotazioni) | Da fare | - | |
@@ -538,13 +538,13 @@ Fantascienza, Thriller, Animazione, Documentario, Romantico, Storico
 
 **Checklist fase**:
 
-- [ ] `auth.js` implementa login/register/logout/refresh + utility token
-- [ ] `api.js` aggiunge Bearer token automaticamente
-- [ ] Retry con refresh su `401` implementato
-- [ ] Fallback sessione scaduta -> clear token + redirect login
-- [ ] `login.html`/`login.js` supportano `?redirect=` e `?expired=true`
-- [ ] `registrazione.html`/`registrazione.js` con validazioni client attive
-- [ ] Navbar landing aggiornata in modalita auth-aware
+- [x] `auth.js` implementa login/register/logout/refresh + utility token
+- [x] `api.js` aggiunge Bearer token automaticamente
+- [x] Retry con refresh su `401` implementato
+- [x] Fallback sessione scaduta -> clear token + redirect login
+- [x] `login.html`/`login.js` supportano `?redirect=` e `?expired=true`
+- [x] `registrazione.html`/`registrazione.js` con validazioni client attive
+- [x] Navbar landing aggiornata in modalita auth-aware
 
 ---
 

@@ -14,8 +14,39 @@ Data aggiornamento: 2026-04-06
 - Iterazione 3 Fase 4 (Enforcement RBAC globale): **completata**
 - Iterazione 3 Fase 5 (Area Personale, Prenotazioni, Gestione Utenti Admin): **completata**
 - Iterazione 3 Fase 6 (Aggiornamento e ampliamento test backend): **completata**
+- Iterazione 3 Fase 7 (Frontend Auth reale e token lifecycle): **completata**
 - Backend API: **stabile**, 97 test automatici verdi (+26 dalla Fase 5)
-- Frontend: **stabile**, dual-theme light/dark funzionante, responsive mobile
+- Frontend: **stabile**, dual-theme light/dark funzionante, responsive mobile, auth reale con token lifecycle e UX auth/navbar rifinita
+
+## Completato in sessione 2026-04-06 (Iterazione 3 — Fase 7)
+
+### Frontend — Auth reale e lifecycle token
+- `wwwroot/js/auth.js`: gestione token in localStorage (`cb_access_token`, `cb_refresh_token`, `cb_user`), login/register/logout/refresh, parsing JWT e ruolo
+- `wwwroot/js/api.js`: Bearer automatico, retry su 401 con refresh token, fallback sessione scaduta con clear auth + redirect login
+- `wwwroot/login.html` + `wwwroot/js/pages/login.js`: pagina login con `?redirect=` e `?expired=true`, validazioni e messaggi utente non tecnici
+- `wwwroot/registrazione.html` + `wwwroot/js/pages/registrazione.js`: registrazione con validazioni client-side e password strength
+
+### Frontend — Navbar/layout e UX
+- `wwwroot/components/navbar-landing.html`: navbar auth-aware (login/registrati vs dropdown utente con profilo/prenotazioni/logout)
+- Link `Programmazione` aggiornato a `/index.html#programmazione` (desktop + mobile)
+- `wwwroot/js/template-loader.js`: scelta automatica layout landing/admin in base alla pagina (inclusi login/registrazione)
+- `wwwroot/js/navbar.js`: rimossa logica mock auth (`sessionStorage`), inizializzazione pulita e compatibile con `updateAuthUI`
+
+### Frontend — Coerenza accesso pagine admin (hardening)
+- In `wwwroot/js/api.js` introdotto controllo accesso area admin lato frontend:
+  - non autenticato -> redirect `login.html?redirect=<pagina>`
+  - ruolo insufficiente (`User`) -> redirect `index.html?forbidden=true`
+- `wwwroot/js/pages/home.js`: toast su redirect `forbidden` con cleanup querystring
+
+### Frontend — Fix grafici auth/navbar
+- `wwwroot/css/styles.css`: rimosse icone native browser duplicate sui campi password
+- `wwwroot/login.html`: placeholder password reso esplicito (`Inserisci la password`)
+- `wwwroot/components/navbar-landing.html` + `wwwroot/css/styles.css`: stile logout uniforme con voci menu (base rossa, hover coerente light/dark)
+
+### Verifiche
+- Test backend: **97/97 PASS**
+- Smoke test frontend: `index.html`, `login.html`, `registrazione.html` -> **200 OK**
+- Flussi manuali confermati: login, registrazione, logout; gestione token; redirect accesso non autorizzato con feedback utente
 
 ## Completato in sessione 2026-04-06 (Iterazione 3 — Fase 6)
 

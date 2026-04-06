@@ -2,6 +2,40 @@
 
 ## 2026-04-06
 
+### Iterazione 3 - Fase 7: Frontend Auth reale e token lifecycle
+
+#### Added
+- `wwwroot/js/auth.js`: gestione completa token lifecycle (login, register, logout, refresh) con salvataggio in localStorage
+- `wwwroot/login.html`: pagina login con supporto `?redirect=` e `?expired=true`
+- `wwwroot/js/pages/login.js`: logica login con toggle password, gestione errori, redirect post-login
+- `wwwroot/registrazione.html`: pagina registrazione con validazioni client-side
+- `wwwroot/js/pages/registrazione.js`: validazione email, strength password, conferma password
+- `wwwroot/components/navbar-landing.html` aggiornato: voci auth-aware (mostra/nasconde login/registrati vs dropdown utente)
+
+#### Changed
+- `wwwroot/js/api.js`: aggiunto Bearer token automaticamente su tutte le richieste, retry con refresh su 401, fallback logout + redirect login
+- `wwwroot/js/api.js`: aggiunti metodi API per profilo, prenotazioni, categorie, utenti admin
+- Rimosso mock auth da `navbar.js` (funzioni `mockLogin`/`mockLogout` e `sessionStorage`)
+- `wwwroot/js/template-loader.js`: caricamento dinamico navbar/footer landing o admin in base alla pagina (inclusi `login.html` e `registrazione.html`)
+- `wwwroot/js/navbar.js`: inizializzazione navbar senza dipendenze da mock auth e integrazione con `updateAuthUI`
+- `wwwroot/components/navbar-landing.html`: link Programmazione corretto a `/index.html#programmazione`; logout stilisticamente allineato alle altre voci menu
+- `wwwroot/css/styles.css`: fix icone native duplicate sui campi password e classe tema `nav-menu-danger` per azioni logout
+- Pagine admin (`dashboard.html`, `films.html`, `registi.html`, `cinemas.html`, `proiezioni.html`): incluso `auth.js` per coerenza auth runtime
+- `wwwroot/js/api.js`: hardening accesso area admin lato frontend con redirect uniforme (anonimo -> login, ruolo insufficiente -> index)
+- `wwwroot/js/pages/home.js`: toast user-friendly su redirect `?forbidden=true`
+
+#### Verified
+- Backend build: **0 Errori**
+- Test backend: **97/97 PASS**
+- Login/register end-to-end: flusso completo dal frontend al backend con JWT
+- Token salvati correttamente in localStorage (`cb_access_token`, `cb_refresh_token`, `cb_user`)
+- Chiamate protette includono Bearer token automaticamente
+- Refresh token lifecycle implementato con retry automatico su 401
+- Login/logout/registrazione verificati manualmente da UI: **OK**
+- Redirect uniforme su accesso pagine admin non autorizzato: **OK**
+
+## 2026-04-06
+
 ### Iterazione 3 - Fase 6: Aggiornamento e ampliamento test backend
 
 #### Added

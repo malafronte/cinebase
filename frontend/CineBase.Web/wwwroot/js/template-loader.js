@@ -1,38 +1,52 @@
-// Cache per i template caricati
 const templateCache = {};
 
+function executeInlineScripts(container) {
+  const scripts = container.querySelectorAll('script');
+  scripts.forEach(script => {
+    const newScript = document.createElement('script');
+    newScript.textContent = script.textContent;
+    script.parentNode.replaceChild(newScript, script);
+  });
+}
+
 async function loadComponent(elementId, componentPath) {
-  if (templateCache[componentPath]) {
-    document.getElementById(elementId).innerHTML = templateCache[componentPath];
-    return;
-  }
-  
+  const container = document.getElementById(elementId);
+  if (!container) return;
+
   try {
-    const response = await fetch(componentPath);
-    if (!response.ok) throw new Error(`Errore caricamento ${componentPath}`);
-    
-    const html = await response.text();
-    templateCache[componentPath] = html;
-    document.getElementById(elementId).innerHTML = html;
-    
-    // Esegui script inline se presenti
-    const scripts = document.getElementById(elementId).querySelectorAll('script');
-    scripts.forEach(script => {
-      const newScript = document.createElement('script');
-      newScript.textContent = script.textContent;
-      script.parentNode.replaceChild(newScript, script);
-    });
+    let html = templateCache[componentPath];
+
+    if (!html) {
+      const response = await fetch(componentPath);
+      if (!response.ok) throw new Error(`Errore caricamento ${componentPath}`);
+      html = await response.text();
+      templateCache[componentPath] = html;
+    }
+
+    container.innerHTML = html;
+    executeInlineScripts(container);
   } catch (error) {
     console.error('Errore caricamento componente:', error);
   }
 }
 
-// Carica navbar e footer all'avvio
-document.addEventListener('DOMContentLoaded', async () => {
+async function loadLayoutComponents() {
+  const navbarContainer = document.getElementById('navbar-container');
+  const footerContainer = document.getElementById('footer-container');
+
+  if (!navbarContainer && !footerContainer) return;
+
+  const landingPaths = new Set(['/', '/index.html', '/login.html', '/registrazione.html']);
+  const isLandingPage = landingPaths.has(window.location.pathname);
+  const navbarPath = isLandingPage ? '/components/navbar-landing.html' : '/components/navbar-admin.html';
+  const footerPath = isLandingPage ? '/components/footer-landing.html' : '/components/footer-admin.html';
+
   await Promise.all([
-    loadComponent('navbar-container', '/components/navbar-admin.html'),
-    loadComponent('footer-container', '/components/footer-admin.html')
+    loadComponent('navbar-container', navbarPath),
+    loadComponent('footer-container', footerPath)
   ]);
 
   document.dispatchEvent(new Event('components:loaded'));
-});
+}
+
+document.addEventListener('DOMContentLoaded', loadLayoutComponents);

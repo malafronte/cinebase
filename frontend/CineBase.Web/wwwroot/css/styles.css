@@ -276,6 +276,19 @@ body {
   opacity: 0.7;
 }
 
+input[type='password']::-ms-reveal,
+input[type='password']::-ms-clear {
+  display: none;
+}
+
+input[type='password']::-webkit-credentials-auto-fill-button,
+input[type='password']::-webkit-contacts-auto-fill-button,
+input[type='password']::-webkit-textfield-decoration-container {
+  display: none !important;
+  visibility: hidden;
+  pointer-events: none;
+}
+
 select.ghost-input {
   appearance: none !important;
   -webkit-appearance: none !important;
@@ -520,6 +533,17 @@ html:not(.dark) .table-row-hover:hover {
 .dark .ghost-input::placeholder {
   color: #A0A0B8;
   opacity: 0.6;
+}
+
+/* Logout action: same hover behavior as nav items, red base text */
+.nav-menu-danger {
+  color: var(--brand-error);
+  transition: color 0.2s ease, background-color 0.2s ease;
+}
+
+.nav-menu-danger:hover {
+  color: var(--brand-gold);
+  background-color: var(--brand-surface-container-high);
 }
 
 /* ========================================================================
