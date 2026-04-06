@@ -10,9 +10,46 @@ Data aggiornamento: 2026-04-06
 - Iterazione 2.2 UI redesign (Stitch design system): **completata**
 - Iterazione 3 Fase 1 (Modello Dati, JWT, Migration, Seed): **completata**
 - Iterazione 3 Fase 2 (Categorie CRUD + Film many-to-many): **completata**
-- Iterazione 3 Fase 3 (Auth Service e endpoint autenticazione): **da fare**
+- Iterazione 3 Fase 3 (Auth Service e endpoint autenticazione): **completata**
 - Backend API: **stabile**, 71 test automatici verdi
 - Frontend: **stabile**, dual-theme light/dark funzionante, responsive mobile
+
+## Completato in sessione 2026-04-06 (Iterazione 3 — Fase 3)
+
+### Backend — DTO Auth (5 file)
+- `DTO/LoginRequestDTO.cs`: Email, Password (required)
+- `DTO/RegisterRequestDTO.cs`: Email, Password, Nome, Cognome, Telefono (required)
+- `DTO/AuthResponseDTO.cs`: AccessToken, RefreshToken, ExpiresAt, User (UserInfoDTO)
+- `DTO/UserInfoDTO.cs`: Id, Email, Nome, Cognome, Telefono, Ruolo, DataRegistrazione
+- `DTO/RefreshTokenRequestDTO.cs`: RefreshToken (required)
+
+### Backend — Servizi Auth
+- `Services/IAuthService.cs` + `Services/AuthService.cs`:
+  - `RegisterAsync`: BCrypt hash, ruolo default User, genera coppia token
+  - `LoginAsync`: verifica credenziali con BCrypt, genera coppia token
+  - `RefreshAsync`: validazione refresh token, rotazione (revoca vecchio + nuovo)
+  - `LogoutAsync`: revoca refresh token
+  - `GetUserByIdAsync`: recupero info utente da ID
+  - Helper `GenerateAccessToken` (JWT HS256, claims: sub/email/role/nome)
+  - Helper `GenerateRefreshToken` (stringa opaca Base64, expiry 7 giorni)
+
+### Backend — Endpoint Auth
+- `Endpoints/AuthEndpoints.cs`: 5 endpoint
+  - `POST /auth/register` -> 200 OK / 409 Conflict (email duplicata)
+  - `POST /auth/login` -> 200 OK / 401 Unauthorized (credenziali errate)
+  - `POST /auth/refresh` -> 200 OK / 401 Unauthorized (token invalido/scaduto)
+  - `POST /auth/logout` -> 200 OK / 404 Not Found
+  - `GET /auth/me` -> 200 OK / 401 Unauthorized (parsing JWT manuale)
+
+### Verifiche manuali
+- Register crea utente con ruolo User: **OK**
+- Login ritorna coppia access + refresh token: **OK**
+- Refresh rinnova token e revoca il precedente: **OK**
+- Credenziali errate -> 401: **OK**
+- Vecchio refresh token dopo refresh -> 401: **OK**
+
+### Bug fix critico
+- `AuthService.cs`: aggiunto `SaveChangesAsync()` mancante dopo `GenerateRefreshToken()` in `RegisterAsync` e `LoginAsync`. Senza questa chiamata il refresh token veniva restituito al client ma non persistito nel DB, rendendo impossibile il refresh.
 
 ## Completato in sessione 2026-04-06 (Iterazione 3 — Fase 2)
 

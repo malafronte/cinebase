@@ -40,7 +40,7 @@ builder.Services.AddScoped<ICinemaService, CinemaService>();
 builder.Services.AddScoped<IProiezioneService, ProiezioneService>();
 builder.Services.AddScoped<IMediaService, MediaService>();
 builder.Services.AddScoped<ICategoriaService, CategoriaService>();
-builder.Services.AddScoped<ICategoriaService, CategoriaService>();
+builder.Services.AddScoped<IAuthService, AuthService>();
 
 builder.Services.AddOpenApi();
 builder.Services.AddEndpointsApiExplorer();
@@ -108,7 +108,7 @@ app.MapCinemasEndpoints();
 app.MapProiezioniEndpoints();
 app.MapMediaEndpoints();
 app.MapCategorieEndpoints();
-app.MapCategorieEndpoints();
+app.MapAuthEndpoints();
 
 using (var scope = app.Services.CreateScope())
 {

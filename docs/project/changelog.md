@@ -2,6 +2,35 @@
 
 ## 2026-04-06
 
+### Iterazione 3 - Fase 3: Auth Service e endpoint autenticazione
+
+#### Added
+- `DTO/LoginRequestDTO.cs`: Email, Password (required)
+- `DTO/RegisterRequestDTO.cs`: Email, Password, Nome, Cognome, Telefono (required)
+- `DTO/AuthResponseDTO.cs`: AccessToken, RefreshToken, ExpiresAt, User (UserInfoDTO)
+- `DTO/UserInfoDTO.cs`: Id, Email, Nome, Cognome, Telefono, Ruolo, DataRegistrazione
+- `DTO/RefreshTokenRequestDTO.cs`: RefreshToken (required)
+- `Services/IAuthService.cs` + `Services/AuthService.cs`: register/login/refresh/logout/me
+- `Endpoints/AuthEndpoints.cs`: 5 endpoint `/auth/register|login|refresh|logout|me`
+- Generazione JWT HS256 con claim `sub`, `email`, `role`, `nome`
+- Refresh token rotation: revoca vecchio + generazione nuovo ad ogni refresh
+- Parsing manuale JWT su `/auth/me` (senza middleware auth attivo)
+
+#### Changed
+- `Program.cs`: registrato DI `IAuthService`/`AuthService`, mappati `AuthEndpoints`
+
+#### Fixed
+- **Bug critico**: aggiunto `SaveChangesAsync()` mancante dopo `GenerateRefreshToken()` in `RegisterAsync` e `LoginAsync` di `AuthService.cs`. Il refresh token veniva restituito al client ma non persistito nel database, rendendo impossibile qualsiasi operazione di refresh.
+
+#### Verified
+- Register crea utente con ruolo User: OK
+- Login ritorna coppia access + refresh token: OK
+- Refresh rinnova token e revoca il precedente: OK
+- Credenziali errate -> 401: OK
+- Vecchio refresh token dopo refresh -> 401: OK
+
+## 2026-04-06
+
 ### Iterazione 3 - Fase 2: Categorie CRUD e integrazione Film many-to-many
 
 #### Added

@@ -8,7 +8,7 @@ Autore: OpenCode con GPT-5.3-Codex fondendo i piani di lavoro fatti con Opus 4.6
 | --- | --- | --- | --- |
 | FASE 1 - Modello Dati, JWT Infrastructure, Migration e Seed | Completata | 2026-04-06 | Migration applicata, seed admin + 12 categorie OK, 71/71 test verdi |
 | FASE 2 - Categorie e aggiornamento Film per many-to-many | Completata | 2026-04-06 | CRUD categorie OK, film con categorie multiple, 71/71 test verdi |
-| FASE 3 - Auth Service e endpoint autenticazione | Da fare | - | |
+| FASE 3 - Auth Service e endpoint autenticazione | Completata | 2026-04-06 | Register/login/refresh/logout/me funzionanti, JWT con rotation. Bug fix critico: aggiunto SaveChangesAsync mancante in RegisterAsync/LoginAsync. 71/71 test verdi |
 | FASE 4 - Enforcement RBAC globale su tutte le API | Da fare | - | |
 | FASE 5 - Area Personale, Prenotazioni, Gestione Utenti Admin | Da fare | - | |
 | FASE 6 - Aggiornamento e ampliamento test backend | Da fare | - | |
@@ -379,13 +379,13 @@ Fantascienza, Thriller, Animazione, Documentario, Romantico, Storico
 
 **Checklist fase**:
 
-- [ ] DTO auth creati e validati
-- [ ] `IAuthService`/`AuthService` implementati con BCrypt
-- [ ] Generazione JWT con claim `sub/email/role/nome`
-- [ ] Refresh token persistito con expiry e revoca
-- [ ] Endpoint `/auth/register|login|refresh|logout|me` mappati
-- [ ] Casi errore verificati (`401` credenziali, refresh invalid/scaduto)
-- [ ] Flusso register/login/refresh funzionante end-to-end
+- [x] DTO auth creati e validati
+- [x] `IAuthService`/`AuthService` implementati con BCrypt
+- [x] Generazione JWT con claim `sub/email/role/nome`
+- [x] Refresh token persistito con expiry e revoca
+- [x] Endpoint `/auth/register|login|refresh|logout|me` mappati
+- [x] Casi errore verificati (`401` credenziali, refresh invalid/scaduto)
+- [x] Flusso register/login/refresh funzionante end-to-end
 
 ---
 
