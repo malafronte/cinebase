@@ -73,30 +73,43 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
         }
     }
 
-    public HttpClient CreateAdminClient()
+    public HttpClient CreateAdminClient(int userId = 1)
     {
         var client = CreateDefaultClient();
         client.DefaultRequestHeaders.Add("X-Test-Role", "Admin");
+        client.DefaultRequestHeaders.Add("X-Test-UserId", userId.ToString());
         return client;
     }
 
-    public HttpClient CreatePowerUserClient()
+    public HttpClient CreatePowerUserClient(int userId = 1)
     {
         var client = CreateDefaultClient();
         client.DefaultRequestHeaders.Add("X-Test-Role", "PowerUser");
+        client.DefaultRequestHeaders.Add("X-Test-UserId", userId.ToString());
         return client;
     }
 
-    public HttpClient CreateUserClient()
+    public HttpClient CreateUserClient(int userId = 1)
     {
         var client = CreateDefaultClient();
         client.DefaultRequestHeaders.Add("X-Test-Role", "User");
+        client.DefaultRequestHeaders.Add("X-Test-UserId", userId.ToString());
         return client;
     }
 
     public HttpClient CreateAnonymousClient()
     {
         return CreateDefaultClient();
+    }
+
+    public HttpClient CreateAuthenticatedClient(string role, int userId = 1, string email = "test@test.com", string nome = "Test")
+    {
+        var client = CreateDefaultClient();
+        client.DefaultRequestHeaders.Add("X-Test-Role", role);
+        client.DefaultRequestHeaders.Add("X-Test-UserId", userId.ToString());
+        client.DefaultRequestHeaders.Add("X-Test-Email", email);
+        client.DefaultRequestHeaders.Add("X-Test-Nome", nome);
+        return client;
     }
 }
 
@@ -118,13 +131,17 @@ public class TestAuthHandler : AuthenticationHandler<AuthenticationSchemeOptions
         }
 
         var role = Request.Headers["X-Test-Role"].ToString();
+        var userId = Request.Headers["X-Test-UserId"].FirstOrDefault() ?? "1";
+        var email = Request.Headers["X-Test-Email"].FirstOrDefault() ?? "test@test.com";
+        var nome = Request.Headers["X-Test-Nome"].FirstOrDefault() ?? "Test";
+
         var claims = new[]
         {
-            new Claim(ClaimTypes.NameIdentifier, "1"),
-            new Claim(ClaimTypes.Email, "test@test.com"),
+            new Claim(ClaimTypes.NameIdentifier, userId),
+            new Claim(ClaimTypes.Email, email),
             new Claim(ClaimTypes.Role, role),
-            new Claim("sub", "1"),
-            new Claim("nome", "Test")
+            new Claim("sub", userId),
+            new Claim("nome", nome)
         };
         var identity = new ClaimsIdentity(claims, "Test");
         var principal = new ClaimsPrincipal(identity);

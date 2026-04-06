@@ -2,6 +2,29 @@
 
 ## 2026-04-06
 
+### Iterazione 3 - Fase 6: Aggiornamento e ampliamento test backend
+
+#### Added
+- `Integration/AuthIntegrationTests.cs`: suite A1-A8 (register, login, refresh, logout, me)
+- `Integration/RbacIntegrationTests.cs`: suite RB1-RB8 (401/403 per ruolo, endpoint pubblici/protetti)
+- `Integration/CategoriaIntegrationTests.cs`: suite CAT1-CAT5 (CRUD categorie, duplicati)
+- `Integration/PrenotazioneIntegrationTests.cs`: suite PR1-PR5 (create, isolamento utente, ownership delete, admin vede tutte, not found)
+
+#### Changed
+- `Integration/CustomWebApplicationFactory.cs`: aggiunto supporto user ID configurabile (`X-Test-UserId`), email (`X-Test-Email`), nome (`X-Test-Nome`) tramite header
+- `Integration/CustomWebApplicationFactory.cs`: nuovo metodo `CreateAuthenticatedClient(role, userId, email, nome)` per test con identita multiple
+- `TestAuthHandler`: ora legge userId, email, nome dagli header invece di valori hardcoded
+
+#### Verified
+- Test totali: **97/97 PASS** (da 71 a 97, +26 nuovi test)
+- Copertura: auth (A1-A8), RBAC (RB1-RB8), categorie (CAT1-CAT5), prenotazioni (PR1-PR5)
+- Isolamento prenotazioni per utente verificato
+- Ownership delete prenotazioni verificata
+- Admin vede tutte le prenotazioni verificato
+- Nessun test esistente rotto
+
+## 2026-04-06
+
 ### Iterazione 3 - Fase 5: Area Personale, Prenotazioni, Gestione Utenti Admin
 
 #### Added

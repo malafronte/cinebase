@@ -11,7 +11,7 @@ Autore: OpenCode con GPT-5.3-Codex fondendo i piani di lavoro fatti con Opus 4.6
 | FASE 3 - Auth Service e endpoint autenticazione | Completata | 2026-04-06 | Register/login/refresh/logout/me funzionanti, JWT con rotation. Bug fix critico: aggiunto SaveChangesAsync mancante in RegisterAsync/LoginAsync. 71/71 test verdi |
 | FASE 4 - Enforcement RBAC globale su tutte le API | Completata | 2026-04-06 | Middleware auth attivi, policy RBAC applicate su tutti gli endpoint secondo matrice, fix parsing claim `sub` su `/auth/me`, verifica manuale 200/401/403 OK, 71/71 test verdi |
 | FASE 5 - Area Personale, Prenotazioni, Gestione Utenti Admin | Completata | 2026-04-06 | DTO/servizi/endpoint implementati; verifica manuale completa OK (isolamento profilo/prenotazioni, admin vede tutte prenotazioni, update ruoli, blocco downgrade ultimo admin); 71/71 test verdi |
-| FASE 6 - Aggiornamento e ampliamento test backend | Da fare | - | |
+| FASE 6 - Aggiornamento e ampliamento test backend | Completata | 2026-04-06 | 97/97 test verdi: A1-A8, RB1-RB8, CAT1-CAT5, PR1-PR5 + test esistenti |
 | FASE 7 - Frontend Auth reale e token lifecycle | Da fare | - | |
 | FASE 8 - Route guard e navigazione per ruolo | Da fare | - | |
 | FASE 9 - Programmazione pubblica + gestione categorie admin | Da fare | - | |
@@ -498,14 +498,14 @@ Fantascienza, Thriller, Animazione, Documentario, Romantico, Storico
 
 **Checklist fase**:
 
-- [ ] `CustomWebApplicationFactory` supporta client autenticati per ruolo
-- [ ] `ResetDatabaseAsync()` pulisce anche nuove tabelle
-- [ ] Test esistenti adattati al nuovo modello auth/RBAC
-- [ ] Suite `A1-A8` aggiunta e verde
-- [ ] Suite `RB1-RB8` aggiunta e verde
-- [ ] Suite `CAT1-CAT5` aggiunta e verde
-- [ ] Suite `PR1-PR5` aggiunta e verde
-- [ ] `dotnet test tests/backend/FilmAPI.Tests.csproj` completato senza failure
+- [x] `CustomWebApplicationFactory` supporta client autenticati per ruolo
+- [x] `ResetDatabaseAsync()` pulisce anche nuove tabelle
+- [x] Test esistenti adattati al nuovo modello auth/RBAC
+- [x] Suite `A1-A8` aggiunta e verde
+- [x] Suite `RB1-RB8` aggiunta e verde
+- [x] Suite `CAT1-CAT5` aggiunta e verde
+- [x] Suite `PR1-PR5` aggiunta e verde
+- [x] `dotnet test tests/backend/FilmAPI.Tests.csproj` completato senza failure
 
 ---
 

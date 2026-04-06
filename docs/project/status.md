@@ -13,8 +13,56 @@ Data aggiornamento: 2026-04-06
 - Iterazione 3 Fase 3 (Auth Service e endpoint autenticazione): **completata**
 - Iterazione 3 Fase 4 (Enforcement RBAC globale): **completata**
 - Iterazione 3 Fase 5 (Area Personale, Prenotazioni, Gestione Utenti Admin): **completata**
-- Backend API: **stabile**, 71 test automatici verdi
+- Iterazione 3 Fase 6 (Aggiornamento e ampliamento test backend): **completata**
+- Backend API: **stabile**, 97 test automatici verdi (+26 dalla Fase 5)
 - Frontend: **stabile**, dual-theme light/dark funzionante, responsive mobile
+
+## Completato in sessione 2026-04-06 (Iterazione 3 — Fase 6)
+
+### Test — Auth (A1-A8)
+- `A1_Register_ReturnsAuthResponse_WithValidData`: register crea utente con token
+- `A2_Register_ReturnsConflict_WhenEmailAlreadyExists`: email duplicata -> 409
+- `A3_Login_ReturnsAuthResponse_WithValidCredentials`: login con credenziali valide
+- `A4_Login_ReturnsUnauthorized_WithInvalidCredentials`: password errata -> 401
+- `A5_Refresh_ReturnsNewTokens_AndRevokesOldRefreshToken`: refresh con rotazione
+- `A6_Refresh_ReturnsUnauthorized_WithInvalidToken`: token invalido -> 401
+- `A7_Logout_RevokesRefreshToken`: logout revoca token
+- `A8_Me_ReturnsUserInfo_WhenAuthenticated`: /me ritorna dati utente
+
+### Test — RBAC (RB1-RB8)
+- `RB1_Anonymous_OnProtectedEndpoint_ReturnsUnauthorized`: anonimo -> 401
+- `RB2_User_OnAdminOnlyEndpoint_ReturnsForbidden`: User su admin -> 403
+- `RB3_User_OnPowerUserOrAdminEndpoint_ReturnsForbidden`: User su power/admin -> 403
+- `RB4_PowerUser_OnAdminOnlyEndpoint_ReturnsForbidden`: PowerUser su admin -> 403
+- `RB5_PowerUser_OnPowerUserOrAdminEndpoint_ReturnsSuccess`: PowerUser CRUD -> OK
+- `RB6_Admin_OnAdminOnlyEndpoint_ReturnsSuccess`: Admin su admin -> OK
+- `RB7_Admin_OnPowerUserOrAdminEndpoint_ReturnsSuccess`: Admin su power/admin -> OK
+- `RB8_Anonymous_OnPublicGetEndpoint_ReturnsSuccess`: GET pubblici -> OK
+
+### Test — Categorie (CAT1-CAT5)
+- `CAT1_GetCategorie_ReturnsAllCategories`: lista categorie
+- `CAT2_CreateCategoria_ReturnsCreated_WithValidData`: crea -> 201
+- `CAT3_CreateCategoria_ReturnsConflict_WhenDuplicateName`: duplicato -> 409
+- `CAT4_UpdateCategoria_UpdatesName_WhenExists`: update nome
+- `CAT5_DeleteCategoria_DeletesEntity_WhenExists`: delete -> 204
+
+### Test — Prenotazioni (PR1-PR5)
+- `PR1_CreatePrenotazione_ReturnsCreated_WithValidData`: crea prenotazione
+- `PR2_User_SeesOnlyOwnPrenotazioni`: isolamento prenotazioni per utente
+- `PR3_User_CannotDeleteAnotherUsersPrenotazione`: ownership delete
+- `PR4_Admin_SeesAllPrenotazioni`: admin vede tutte
+- `PR5_DeletePrenotazione_ReturnsNotFound_WhenNonExistent`: delete inesistente -> 404
+
+### CustomWebApplicationFactory
+- Aggiunto supporto user ID configurabile via header `X-Test-UserId`
+- Aggiunti header `X-Test-Email` e `X-Test-Nome` per identita multiple
+- Nuovo metodo `CreateAuthenticatedClient(role, userId, email, nome)`
+- `TestAuthHandler` legge userId/email/nome dagli header invece di hardcoded
+
+### Verifiche
+- Test totali: **97/97 PASS** (da 71 a 97, +26 nuovi)
+- Copertura minima raggiunta: auth, RBAC, categorie, prenotazioni
+- Nessun test esistente rotto
 
 ## Completato in sessione 2026-04-06 (Iterazione 3 — Fase 5)
 
