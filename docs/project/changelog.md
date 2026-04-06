@@ -2,6 +2,61 @@
 
 ## 2026-04-06
 
+### Iterazione 3 - Fase 5: Area Personale, Prenotazioni, Gestione Utenti Admin
+
+#### Added
+- `DTO/ProfiloPrenotazioniAdminDTO.cs`: ProfiloUpdateDTO, PrenotazioneCreateDTO, PrenotazioneDTO, UserAdminDTO, UpdateRuoloDTO
+- `Services/IProfiloService.cs` + `Services/ProfiloService.cs`: GetProfiloAsync, UpdateProfiloAsync
+- `Services/IPrenotazioneService.cs` + `Services/PrenotazioneService.cs`: GetPrenotazioniAsync (own), GetAllPrenotazioniAsync (admin), CreatePrenotazioneAsync, DeletePrenotazioneAsync
+- `Services/IUserAdminService.cs` + `Services/UserAdminService.cs`: GetAllUsersAsync, UpdateUserRoleAsync con vincolo ultimo admin
+- `Endpoints/ProfiloEndpoints.cs`: GET/PUT /profilo (policy: Authenticated)
+- `Endpoints/PrenotazioniEndpoints.cs`: GET/POST/DELETE /prenotazioni (User vede/modifica proprie, Admin vede tutte)
+- `Endpoints/AdminUtentiEndpoints.cs`: GET /admin/utenti, PUT /admin/utenti/{id}/ruolo (policy: AdminOnly)
+- Ownership check su eliminazione prenotazioni (user puo eliminare solo proprie)
+- Vincolo sicurezza: impedisce degradazione dell'ultimo admin
+
+#### Changed
+- `Program.cs`: registrato DI per IProfiloService, IPrenotazioneService, IUserAdminService; mappati ProfiloEndpoints, PrenotazioniEndpoints, AdminUtentiEndpoints
+
+#### Verified
+- User vede/modifica solo dati propri: **OK**
+  - due utenti distinti aggiornano `/profilo` e vedono solo i propri dati
+- User gestisce solo prenotazioni proprie: **OK**
+  - `GET /prenotazioni` isolato per utente
+  - tentativo delete su prenotazione altrui -> `404`
+- Admin vede tutte le prenotazioni e gestisce ruoli: **OK**
+  - admin vede entrambe le prenotazioni create da due user diversi
+  - update ruolo user -> `PowerUser` riuscito
+  - tentativo degradazione ultimo admin -> `400`
+- Test automatici: **71/71 PASS** (nessuna regressione)
+
+#### Notes
+- Verifica manuale end-to-end completata con successo su tutte le feature Fase 5
+
+## 2026-04-06
+
+### Iterazione 3 - Fase 4: Enforcement RBAC globale su tutte le API
+
+#### Added
+- Middleware `UseAuthentication()` e `UseAuthorization()` attivati in `Program.cs`
+- Policy autorizzazione: `AdminOnly`, `PowerUserOrAdmin`, `Authenticated`
+- CORS configurato con `WithExposedHeaders("Authorization")` per header token
+
+#### Changed
+- Endpoint auth: `AllowAnonymous` su register/login/refresh; `RequireAuthorization("Authenticated")` su logout/me
+- Endpoint CRUD: applicate policy RBAC secondo matrice sezione 2.2 del PianoDiLavoro
+- Endpoint films/proiezioni/categorie: GET pubblico, CUD PowerUserOrAdmin
+- Endpoint cinemas: GET pubblico, CUD AdminOnly
+- Endpoint registi: PowerUserOrAdmin
+- Endpoint media upload: PowerUserOrAdmin
+
+#### Verified
+- 401 senza token su endpoint protetti: OK
+- 403 con ruolo insufficiente: OK
+- Permessi allineati alla matrice documentata
+
+## 2026-04-06
+
 ### Iterazione 3 - Fase 3: Auth Service e endpoint autenticazione
 
 #### Added

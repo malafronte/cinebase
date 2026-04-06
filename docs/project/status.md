@@ -11,10 +11,62 @@ Data aggiornamento: 2026-04-06
 - Iterazione 3 Fase 1 (Modello Dati, JWT, Migration, Seed): **completata**
 - Iterazione 3 Fase 2 (Categorie CRUD + Film many-to-many): **completata**
 - Iterazione 3 Fase 3 (Auth Service e endpoint autenticazione): **completata**
+- Iterazione 3 Fase 4 (Enforcement RBAC globale): **completata**
+- Iterazione 3 Fase 5 (Area Personale, Prenotazioni, Gestione Utenti Admin): **completata**
 - Backend API: **stabile**, 71 test automatici verdi
 - Frontend: **stabile**, dual-theme light/dark funzionante, responsive mobile
 
-## Completato in sessione 2026-04-06 (Iterazione 3 — Fase 3)
+## Completato in sessione 2026-04-06 (Iterazione 3 — Fase 5)
+
+### Backend — DTO Profilo/Prenotazioni/Admin
+- `DTO/ProfiloPrenotazioniAdminDTO.cs`: ProfiloUpdateDTO, PrenotazioneCreateDTO, PrenotazioneDTO, UserAdminDTO, UpdateRuoloDTO
+
+### Backend — Servizi Profilo
+- `Services/IProfiloService.cs` + `Services/ProfiloService.cs`:
+  - `GetProfiloAsync`: recupera profilo utente per ID
+  - `UpdateProfiloAsync`: aggiorna Nome, Cognome, Telefono
+
+### Backend — Servizi Prenotazioni
+- `Services/IPrenotazioneService.cs` + `Services/PrenotazioneService.cs`:
+  - `GetPrenotazioniAsync`: recupera prenotazioni proprie dell'utente (filter by userId)
+  - `GetAllPrenotazioniAsync`: recupera tutte le prenotazioni (per admin)
+  - `CreatePrenotazioneAsync`: crea prenotazione con validazione proiezione esistente
+  - `DeletePrenotazioneAsync`: elimina prenotazione con ownership check
+  - `PrenotazioneDTO` include campi derivati: TitoloFilm, NomeCinema, DataProiezione, OraProiezione
+
+### Backend — Servizi Admin Utenti
+- `Services/IUserAdminService.cs` + `Services/UserAdminService.cs`:
+  - `GetAllUsersAsync`: recupera tutti gli utenti
+  - `UpdateUserRoleAsync`: aggiorna ruolo con vincolo "ultimo admin"
+  - Vincolo sicurezza: se l'utente e admin e si tenta di degradarlo a non-admin, verifica che ci sia almeno un altro admin
+
+### Backend — Endpoint Profilo
+- `Endpoints/ProfiloEndpoints.cs`:
+  - `GET /profilo` -> 200 OK / 401
+  - `PUT /profilo` -> 200 OK / 401
+  - Policy: Authenticated
+
+### Backend — Endpoint Prenotazioni
+- `Endpoints/PrenotazioniEndpoints.cs`:
+  - `GET /prenotazioni` -> 200 OK (User: proprie, Admin: tutte)
+  - `POST /prenotazioni` -> 201 Created / 400 / 401
+  - `DELETE /prenotazioni/{id}` -> 204 / 404 (solo proprie per User, tutte per Admin)
+  - Policy: Authenticated
+
+### Backend — Endpoint Admin Utenti
+- `Endpoints/AdminUtentiEndpoints.cs`:
+  - `GET /admin/utenti` -> 200 OK (lista tutti gli utenti)
+  - `PUT /admin/utenti/{id}/ruolo` -> 200 OK / 400 (vincolo ultimo admin) / 404
+  - Policy: AdminOnly
+
+### Verifiche
+- User vede/modifica solo dati propri: **OK** (2 utenti distinti testati)
+- User gestisce solo prenotazioni proprie: **OK** (`GET` isolato, `DELETE` altrui -> `404`)
+- Admin vede tutte le prenotazioni e gestisce ruoli: **OK**
+- Vincolo ultimo admin: **OK** (`PUT /admin/utenti/1/ruolo` -> `400`)
+- Test backend: **71/71 PASS**
+
+## Completato in sessione 2026-04-06 (Iterazione 3 — Fase 4)
 
 ### Backend — DTO Auth (5 file)
 - `DTO/LoginRequestDTO.cs`: Email, Password (required)
