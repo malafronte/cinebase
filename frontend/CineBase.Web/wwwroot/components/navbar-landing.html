@@ -1,43 +1,51 @@
-<!-- Tailwind Navbar per Landing Page (Dark Theme) -->
-<nav class="sticky top-0 z-50 bg-brand-dark/95 backdrop-blur-md border-b border-white/10">
+<!-- Tailwind Navbar per Landing Page -->
+<nav class="sticky top-0 z-50 glass-panel ambient-shadow-sm border-b border-brand-outline-variant/20">
   <div class="container mx-auto px-4 h-20 flex items-center justify-between">
     <!-- Logo -->
-    <a href="/index.html" class="text-2xl font-bold text-brand-orange tracking-tight flex items-center gap-2">
+    <a href="/index.html" class="text-2xl font-bold text-brand-gold tracking-tight flex items-center gap-2">
       <span class="text-3xl">🎬</span>
       CineBase
     </a>
     
     <!-- Desktop Links -->
-    <div class="hidden md:flex items-center gap-8">
-      <a href="#programmazione" class="hover:text-brand-orange transition-colors font-medium text-white">
+    <div class="hidden md:flex items-center gap-6">
+      <a href="#programmazione" class="btn-outline-brand text-sm tracking-widest">
         Programmazione
       </a>
-      <a href="/films.html" class="hover:text-brand-orange transition-colors font-medium text-white">
+      <a href="/films.html" class="text-brand-on-surface hover:text-brand-gold transition-colors font-semibold text-sm tracking-wide">
         Film
       </a>
-      <a href="/cinemas.html" class="hover:text-brand-orange transition-colors font-medium text-white">
+      <a href="/cinemas.html" class="text-brand-on-surface hover:text-brand-gold transition-colors font-semibold text-sm tracking-wide">
         Sale
       </a>
-      <a href="/dashboard.html" class="bg-brand-orange hover:bg-brand-orange-dark px-6 py-2.5 rounded-lg font-semibold text-white transition-all shadow-lg shadow-brand-orange/20">
+      <button onclick="CineBaseTheme.toggle()" class="theme-toggle-btn" title="Cambia tema">
+        <i class="fa-solid fa-moon theme-toggle-icon-moon text-lg"></i>
+        <i class="fa-solid fa-sun theme-toggle-icon-sun text-lg" style="display:none"></i>
+      </button>
+      <a href="/dashboard.html" class="btn-gold-lg">
         Area Admin
       </a>
     </div>
     
     <!-- Mobile Menu Toggle -->
     <div class="md:hidden">
-      <button id="mobile-menu-toggle" class="p-2 text-white">
+      <button id="mobile-menu-toggle" class="p-2 text-brand-on-surface">
         <i class="fa-solid fa-bars text-2xl"></i>
       </button>
     </div>
   </div>
   
   <!-- Mobile Menu -->
-  <div id="mobile-menu" class="hidden md:hidden bg-brand-dark-lighter border-t border-white/10">
+  <div id="mobile-menu" class="hidden md:hidden bg-brand-surface-container border-t border-brand-outline-variant/20">
     <div class="px-4 py-4 space-y-3">
-      <a href="#programmazione" class="block py-2 text-white hover:text-brand-orange">Programmazione</a>
-      <a href="/films.html" class="block py-2 text-white hover:text-brand-orange">Film</a>
-      <a href="/cinemas.html" class="block py-2 text-white hover:text-brand-orange">Sale</a>
-      <a href="/dashboard.html" class="block py-2 bg-brand-orange text-white text-center rounded-lg">Area Admin</a>
+      <a href="#programmazione" class="block py-2 text-brand-on-surface hover:text-brand-gold">Programmazione</a>
+      <a href="/films.html" class="block py-2 text-brand-on-surface hover:text-brand-gold">Film</a>
+      <a href="/cinemas.html" class="block py-2 text-brand-on-surface hover:text-brand-gold">Sale</a>
+      <button onclick="CineBaseTheme.toggle()" class="theme-toggle-btn" title="Cambia tema">
+        <i class="fa-solid fa-moon theme-toggle-icon-moon text-lg"></i>
+        <i class="fa-solid fa-sun theme-toggle-icon-sun text-lg" style="display:none"></i>
+      </button>
+      <a href="/dashboard.html" class="block py-3 btn-gold-lg text-center rounded-xl">Area Admin</a>
     </div>
   </div>
 </nav>

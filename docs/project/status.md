@@ -1,14 +1,56 @@
 # Stato Progetto
 
-Data aggiornamento: 2026-03-29
+Data aggiornamento: 2026-04-06
 
 ## Branch di lavoro
-- `dev_iteration_2_frontend`
+- `main`
 
 ## Stato generale
 - Iterazione 2.1 media upload: **completata**
+- Iterazione 2.2 UI redesign (Stitch design system): **completata**
 - Backend API: **stabile**, 71 test automatici verdi
-- Frontend: **stabile**, upload copertine funzionante
+- Frontend: **stabile**, dual-theme light/dark funzionante, responsive mobile
+
+## Completato in sessione 2026-04-06 (Iterazione 2.2 — UI Redesign)
+
+### Design System
+- Estratti design tokens dal progetto Stitch "Modern CineBase Style" (ID: `3151130682396165519`)
+- Creato `DesignSystem.md` con documentazione completa di Cinema Graphite
+- Token: colori (gold/indigo/cyan), surface hierarchy, tipografia Inter, roundness, ombre
+
+### Frontend — CSS (`styles.css`)
+- Riscritto completamente con CSS custom properties per 30+ token brand
+- Tema LIGHT in `:root`, tema DARK in `.dark`
+- Classi create: `glass-panel`, `sidebar-glass`, `ambient-shadow`, `card-elevated`, `ghost-input` (con dark mode), `btn-gold`/`btn-gold-lg`/`btn-gold-sm`/`btn-outline-brand`/`btn-outline-brand-light`/`btn-ghost`, `chip-active`/`chip-past`, `row-hover`, `btn-page`, `label-caps`, `hero-overlay`, `modal-backdrop`, `theme-toggle-btn`, `sidebar-theme-toggle`
+- Fix select dropdown: `appearance: none !important` per evitare frecce duplicate in dark mode
+- Fix overlay hero: da near-white a dark per leggibilità testo in light mode
+
+### Frontend — Nuovo file `theme.js`
+- Gestione tema light/dark con localStorage + system preference (`prefers-color-scheme`)
+- Default: system preference
+- Espone `window.CineBaseTheme` con metodi `init()`, `toggle()`, `set()`, `get()`
+- Toggle icon: luna/sole con transizione
+
+### Frontend — Pagine HTML modificate (16 file)
+- `index.html`: hero overlay dark, testo bianco, `btn-outline-brand-light` per Programmazione, `btn-gold-lg` per Area Admin
+- `dashboard.html`: sidebar flottante mobile con hamburger, `overflow-x-auto` per tabelle, bottoni Salva fixati, toggle tema nella sidebar
+- `films.html`, `registi.html`, `cinemas.html`, `proiezioni.html`: card-elevated, label-caps, ghost-input, btn-gold, row-hover, pagination btn-page, modali senza bg-white
+- `navbar-landing.html`, `navbar-admin.html`: glass-panel, theme toggle, btn-gold-lg/sm
+- `footer-landing.html`, `footer-admin.html`: brand surface colors
+- `js/navbar.js`: active links con text-brand-gold
+- `js/pages/home.js`, `films.js`, `registi.js`, `cinemas.js`, `proiezioni.js`: template classes con brand tokens
+
+### Frontend — Fix mobile responsive
+- Dashboard sidebar: `fixed` su mobile con backdrop, `translate-x` toggle, contenuto full-width
+- Dashboard header: hamburger button, titolo responsive, bottone "+ Proiezione" con testo abbreviato su mobile
+- Tutte le tabelle: `overflow-x-auto` per scroll orizzontale su mobile
+- Dashboard proiezioni: tabella aggiornata con colonne ID, Film, Cinema, Data, Ora, Status (allineata a proiezioni.html)
+
+### Verifiche
+- Grep `bg-white` residui: **0 occorrenze** nei file frontend
+- Grep `bg-brand-dark*`, `text-brand-orange` residui: **0 occorrenze**
+- Test backend: **71/71 PASS** (invariato, nessuna modifica funzionale)
+- File NON modificati: `api.js`, `template-loader.js`, `form-handlers.js`
 
 ## Completato in sessione 2026-03-29 (Iterazione 2.1)
 
@@ -52,8 +94,11 @@ Data aggiornamento: 2026-03-29
   - Visualizzazione copertine su `films.html` e `index.html`
   - Validazione URL trailer
   - Edit film senza nuova copertina (preserva valore esistente)
+  - Tema chiaro e scuro funzionanti su tutte le pagine
+  - Responsive mobile su dashboard
 
 ## Prossimi passi suggeriti
 - Implementare cancellazione file copertina orfani (opzionale)
 - Aggiungere preview immagine prima dell'upload
-- Valitare CDN per file media in produzione
+- Valutare CDN per file media in produzione
+- Verifica manuale completa di tutte le pagine in entrambi i temi

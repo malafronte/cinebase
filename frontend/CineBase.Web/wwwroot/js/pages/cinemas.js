@@ -24,7 +24,7 @@ async function loadCinemas() {
     updateStats(cinemas);
   } catch (error) {
     handleApiError(error);
-    tableBody.innerHTML = '<tr><td colspan="5" class="px-6 py-4 text-center text-red-500">Errore nel caricamento dei cinema</td></tr>';
+    tableBody.innerHTML = '<tr><td colspan="5" class="px-6 py-4 text-center text-brand-error">Errore nel caricamento dei cinema</td></tr>';
   }
 }
 
@@ -33,18 +33,18 @@ function renderCinemas(cinemas) {
   if (!tableBody) return;
   
   if (!cinemas.length) {
-    tableBody.innerHTML = '<tr><td colspan="5" class="px-6 py-4 text-center text-gray-500">Nessun cinema trovato</td></tr>';
+    tableBody.innerHTML = '<tr><td colspan="5" class="px-6 py-4 text-center text-brand-on-surface-variant">Nessun cinema trovato</td></tr>';
     return;
   }
   
   tableBody.innerHTML = cinemas.map(cinema => `
-    <tr class="hover:bg-slate-50 transition-colors">
-      <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${cinema.id}</td>
-      <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${cinema.nome}</td>
-      <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${cinema.indirizzo || '-'}</td>
-      <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${cinema.citta || '-'}</td>
+    <tr class="row-hover">
+      <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${cinema.id}</td>
+      <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-brand-on-surface">${cinema.nome}</td>
+      <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${cinema.indirizzo || '-'}</td>
+      <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${cinema.citta || '-'}</td>
       <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-        <button onclick="editCinema(${cinema.id})" class="text-indigo-600 hover:text-indigo-900 mr-3">
+        <button onclick="editCinema(${cinema.id})" class="text-brand-gold hover:text-brand-gold-dark mr-3">
           <i class="fa-solid fa-pencil"></i>
         </button>
         <button onclick="deleteCinema(${cinema.id}, '${cinema.nome}')" class="text-red-600 hover:text-red-900">

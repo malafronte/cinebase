@@ -27,7 +27,7 @@ async function loadProiezioni() {
     updateStats(proiezioni);
   } catch (error) {
     handleApiError(error);
-    tableBody.innerHTML = '<tr><td colspan="7" class="px-6 py-4 text-center text-red-500">Errore nel caricamento delle proiezioni</td></tr>';
+    tableBody.innerHTML = '<tr><td colspan="7" class="px-6 py-4 text-center text-brand-error">Errore nel caricamento delle proiezioni</td></tr>';
   }
 }
 
@@ -57,24 +57,24 @@ function renderProiezioni(proiezioni) {
   if (!tableBody) return;
   
   if (!proiezioni.length) {
-    tableBody.innerHTML = '<tr><td colspan="7" class="px-6 py-4 text-center text-gray-500">Nessuna proiezione trovata</td></tr>';
+    tableBody.innerHTML = '<tr><td colspan="7" class="px-6 py-4 text-center text-brand-on-surface-variant">Nessuna proiezione trovata</td></tr>';
     return;
   }
   
   tableBody.innerHTML = proiezioni.map(proiezione => `
-    <tr class="hover:bg-slate-50 transition-colors">
-      <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${proiezione.id}</td>
-      <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${getCinemaName(proiezione.cinemaId)}</td>
-      <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${getFilmTitle(proiezione.filmId)}</td>
-      <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${formatDate(proiezione.data)}</td>
-      <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${formatTime(proiezione.ora)}</td>
+    <tr class="row-hover">
+      <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${proiezione.id}</td>
+      <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface">${getCinemaName(proiezione.cinemaId)}</td>
+      <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface">${getFilmTitle(proiezione.filmId)}</td>
+      <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${formatDate(proiezione.data)}</td>
+      <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${formatTime(proiezione.ora)}</td>
       <td class="px-6 py-4 whitespace-nowrap">
-        <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+        <span class="px-2.5 py-0.5 rounded-full text-xs font-medium chip-active">
           Pianificata
         </span>
       </td>
       <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-        <button onclick="editProiezione(${proiezione.id})" class="text-indigo-600 hover:text-indigo-900 mr-3">
+        <button onclick="editProiezione(${proiezione.id})" class="text-brand-gold hover:text-brand-gold-dark mr-3">
           <i class="fa-solid fa-pencil"></i>
         </button>
         <button onclick="deleteProiezione(${proiezione.id}, '${getFilmTitle(proiezione.filmId)}')" class="text-red-600 hover:text-red-900">

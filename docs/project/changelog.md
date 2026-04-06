@@ -1,5 +1,42 @@
 # Changelog Progetto
 
+## 2026-04-06
+
+### Added
+
+- Design system "Cinema Graphite" documentato in `docs/project/dev_iteration/2.2/DesignSystem.md`
+- File `theme.js`: gestione tema light/dark con localStorage + system preference (`prefers-color-scheme`)
+- Toggle tema nella sidebar della dashboard e nelle navbar landing/admin
+- Classi CSS brand: `glass-panel`, `sidebar-glass`, `card-elevated`, `ghost-input`, `btn-gold`, `btn-gold-lg`, `btn-gold-sm`, `btn-outline-brand`, `btn-outline-brand-light`, `chip-active`, `chip-past`, `row-hover`, `btn-page`, `label-caps`, `hero-overlay`, `modal-backdrop`, `theme-toggle-btn`, `sidebar-theme-toggle`
+- Sidebar flottante mobile per dashboard con hamburger button e backdrop
+- `overflow-x-auto` su tutte le tabelle per scroll orizzontale mobile
+- Colonna ID alla tabella proiezioni della dashboard (allineata a proiezioni.html)
+
+### Changed
+
+- Riscritto completamente `styles.css` con CSS custom properties per 30+ token brand
+- Tema LIGHT in `:root`, tema DARK in `.dark` con palette completa
+- `index.html`: hero overlay dark per leggibilità testo, testo bianco in light mode, `btn-outline-brand-light` per Programmazione
+- `dashboard.html`: header responsive con bottone "+ Proiezione" abbreviato su mobile, tabella proiezioni con 6 colonne
+- `films.html`, `registi.html`, `cinemas.html`, `proiezioni.html`: classi brand su card, tabelle, bottoni, modali
+- `navbar-landing.html`, `navbar-admin.html`: glass-panel, theme toggle, bottoni brand
+- `footer-landing.html`, `footer-admin.html`: brand surface colors
+- `js/navbar.js`: active links con `text-brand-gold`
+- `js/pages/home.js`, `films.js`, `registi.js`, `cinemas.js`, `proiezioni.js`: template con brand tokens
+- Rimossi `bg-white` hardcoded da tbody e modali, sostituiti con brand surface tokens
+- Bottoni "Salva" modali: rimosso padding override `px-4 py-2`, usano padding integrato di `btn-gold`
+
+### Fixed
+
+- Select dropdown dark mode: frecce duplicate rimosse con `appearance: none !important`
+- Hero overlay light mode: da near-white a dark per leggibilità testo
+- Hero text accent "Gestita in un Click": colore oro brillante `#D4AF37` in dark mode con `!important`
+- Dashboard mobile: sidebar fixed fuori dal document flow, contenuto full-width
+- Dashboard mobile: hamburger menu funzionante con `initializeNavbar()` chiamato dopo caricamento componente
+- Dashboard mobile: tabella proiezioni scrollabile orizzontalmente
+- `btn-gold` dark mode: testo da bianco a `#0A0A12` per contrasto su oro
+- `btn-outline-brand-light`: nuova variante con bordo e testo bianco per uso su overlay scuri
+
 ## 2026-03-29
 
 ### Added

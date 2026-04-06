@@ -9,11 +9,11 @@ function setActiveNavLink() {
     const isActive = href === currentPath || (currentPath === '/' && href === '/index.html');
 
     if (isActive) {
-      link.classList.add('text-indigo-600', 'border-b-2', 'border-indigo-600');
-      link.classList.remove('text-slate-500', 'hover:text-indigo-600');
+      link.classList.add('text-brand-gold', 'border-b-2', 'border-brand-gold');
+      link.classList.remove('text-brand-on-surface-variant', 'hover:text-brand-gold');
     } else {
-      link.classList.remove('text-indigo-600', 'border-b-2', 'border-indigo-600');
-      link.classList.add('text-slate-500', 'hover:text-indigo-600');
+      link.classList.remove('text-brand-gold', 'border-b-2', 'border-brand-gold');
+      link.classList.add('text-brand-on-surface-variant', 'hover:text-brand-gold');
     }
   });
 
@@ -23,11 +23,11 @@ function setActiveNavLink() {
     const isActive = href === currentPath || (currentPath === '/' && href === '/index.html');
 
     if (isActive) {
-      link.classList.add('text-indigo-600', 'bg-indigo-50');
-      link.classList.remove('text-slate-700', 'hover:bg-slate-50');
+      link.classList.add('text-brand-gold', 'bg-brand-surface-container');
+      link.classList.remove('text-brand-on-surface', 'hover:bg-brand-surface-container');
     } else {
-      link.classList.remove('text-indigo-600', 'bg-indigo-50');
-      link.classList.add('text-slate-700', 'hover:bg-slate-50');
+      link.classList.remove('text-brand-gold', 'bg-brand-surface-container');
+      link.classList.add('text-brand-on-surface', 'hover:bg-brand-surface-container');
     }
   });
 }

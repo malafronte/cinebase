@@ -1,33 +1,158 @@
 /*
  * CineBase - Custom Styles
- * Tailwind CSS Extensions
+ * Cinema Graphite Design System
+ * Light/Dark Theme via CSS Custom Properties
  */
 
-/* === Custom Fonts === */
-body {
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+/* ========================================================================
+   CSS Custom Properties — Design Tokens
+   Light theme in :root, Dark theme in .dark
+   These variables are referenced by Tailwind config as var(--brand-*)
+   ======================================================================== */
+
+:root {
+  /* Primary (Gold) */
+  --brand-gold: #D4AF37;
+  --brand-gold-dark: #735c00;
+  --brand-gold-light: #ffe088;
+
+  /* Secondary (Indigo Dark) */
+  --brand-indigo: #1A1B2E;
+  --brand-indigo-light: #5c5c73;
+
+  /* Tertiary (Cyan/Emerald) */
+  --brand-cyan: #006a6a;
+  --brand-cyan-light: #00c7c7;
+  --brand-emerald: #10B981;
+
+  /* Surfaces */
+  --brand-surface: #fbf8ff;
+  --brand-surface-dim: #d9d8f2;
+  --brand-surface-container: #eeecff;
+  --brand-surface-container-high: #e7e6ff;
+  --brand-surface-container-highest: #e1e0fb;
+  --brand-surface-container-low: #f5f2ff;
+  --brand-surface-container-lowest: #ffffff;
+
+  /* Text */
+  --brand-on-surface: #191a2d;
+  --brand-on-surface-variant: #4d4635;
+
+  /* Borders */
+  --brand-outline: #7f7663;
+  --brand-outline-variant: #d0c5af;
+
+  /* Semantic */
+  --brand-error: #ba1a1a;
+  --brand-error-container: #ffdad6;
+
+  /* Sidebar (glassmorphism — always dark indigo) */
+  --brand-sidebar-from: #1A1B2E;
+  --brand-sidebar-to: #2e2f43;
+  --brand-sidebar-text: #c5c4de;
+  --brand-sidebar-hover: rgba(255, 255, 255, 0.08);
+  --brand-sidebar-active-bg: rgba(255, 255, 255, 0.1);
+  --brand-sidebar-active-text: #D4AF37;
+
+  /* Shadows */
+  --brand-shadow: 0px 10px 30px rgba(25, 26, 45, 0.06);
+  --brand-shadow-sm: 0px 4px 12px rgba(25, 26, 45, 0.04);
+
+  /* Overlay — dark for readability on cinema images */
+  --brand-overlay-from: rgba(10, 10, 18, 0.85);
+  --brand-overlay-to: rgba(10, 10, 18, 0.5);
 }
 
-/* === Custom Scrollbar === */
+.dark {
+  /* Primary (Gold) — same in dark */
+  --brand-gold: #D4AF37;
+  --brand-gold-dark: #ffe088;
+  --brand-gold-light: #735c00;
+
+  /* Secondary (Indigo Dark) — lighter in dark */
+  --brand-indigo: #A5A6C4;
+  --brand-indigo-light: #8888AA;
+
+  /* Tertiary */
+  --brand-cyan: #00DDDD;
+  --brand-cyan-light: #00FFFF;
+  --brand-emerald: #34D399;
+
+  /* Surfaces — matching Stitch dark palette */
+  --brand-surface: #1A1B2E;
+  --brand-surface-dim: #1A1B2E;
+  --brand-surface-container: #1A1B2E;
+  --brand-surface-container-high: #222336;
+  --brand-surface-container-highest: #2C2D42;
+  --brand-surface-container-low: #1F2036;
+  --brand-surface-container-lowest: #24253D;
+
+  /* Text */
+  --brand-on-surface: #E8E6F0;
+  --brand-on-surface-variant: #A0A0B8;
+
+  /* Borders */
+  --brand-outline: #6B6B80;
+  --brand-outline-variant: rgba(255, 255, 255, 0.1);
+
+  /* Semantic */
+  --brand-error: #FFB4AB;
+  --brand-error-container: #93000A;
+
+  /* Sidebar (glassmorphism — deeper dark) */
+  --brand-sidebar-from: #0A0A14;
+  --brand-sidebar-to: #16162A;
+  --brand-sidebar-text: #A0A0B8;
+  --brand-sidebar-hover: rgba(255, 255, 255, 0.05);
+  --brand-sidebar-active-bg: rgba(255, 255, 255, 0.08);
+  --brand-sidebar-active-text: #D4AF37;
+
+  /* Shadows */
+  --brand-shadow: 0px 10px 30px rgba(0, 0, 0, 0.3);
+  --brand-shadow-sm: 0px 4px 12px rgba(0, 0, 0, 0.2);
+
+  /* Overlay */
+  --brand-overlay-from: rgba(26, 27, 46, 0.95);
+  --brand-overlay-to: rgba(26, 27, 46, 0.6);
+}
+
+/* ========================================================================
+   Base Styles
+   ======================================================================== */
+
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background-color: var(--brand-surface);
+  color: var(--brand-on-surface);
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+/* ========================================================================
+   Scrollbar
+   ======================================================================== */
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #f1f1f1;
+  background: var(--brand-surface-container-low);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #888;
+  background: var(--brand-outline-variant);
   border-radius: 10px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #555;
+  background: var(--brand-outline);
 }
 
-/* === Animations === */
+/* ========================================================================
+   Animations
+   ======================================================================== */
+
 .animate-fade-in {
   animation: fadeIn 0.3s ease-in;
 }
@@ -37,36 +162,84 @@ body {
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* === Hero Overlay === */
-.hero-overlay {
-  background: linear-gradient(
-    to right,
-    rgba(18, 18, 18, 0.95),
-    rgba(18, 18, 18, 0.7)
-  );
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 
-/* === Table Striped === */
-.table-striped tr:nth-child(even) {
-  background-color: #f8fafc;
+.animate-spin {
+  animation: spin 1s linear infinite;
 }
 
-/* === Form Validation === */
-.form-input-error {
-  border-color: #ef4444;
+/* ========================================================================
+   Glassmorphism
+   ======================================================================== */
+
+.glass-panel {
+  background: linear-gradient(135deg, rgba(212, 175, 55, 0.06), rgba(26, 27, 46, 0.04));
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
 }
 
-.form-input-error:focus {
-  ring-color: rgba(239, 68, 68, 0.2);
+.dark .glass-panel {
+  background: linear-gradient(135deg, rgba(212, 175, 55, 0.04), rgba(10, 10, 18, 0.8));
 }
 
-/* === Modal Backdrop === */
-.modal-backdrop {
-  background-color: rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(4px);
+/* ========================================================================
+   Sidebar Glassmorphism
+   ======================================================================== */
+
+.sidebar-glass {
+  background: linear-gradient(180deg, var(--brand-sidebar-from), var(--brand-sidebar-to));
+  color: var(--brand-sidebar-text);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
 }
 
-/* === Card Hover Effect === */
+.sidebar-glass a {
+  color: var(--brand-sidebar-text);
+  transition: all 0.2s ease;
+}
+
+.sidebar-glass a:hover {
+  background: var(--brand-sidebar-hover);
+  color: #ffffff;
+}
+
+.sidebar-glass a.active {
+  background: var(--brand-sidebar-active-bg);
+  color: var(--brand-sidebar-active-text);
+}
+
+/* ========================================================================
+   Ambient Shadows
+   ======================================================================== */
+
+.ambient-shadow {
+  box-shadow: var(--brand-shadow);
+}
+
+.ambient-shadow-sm {
+  box-shadow: var(--brand-shadow-sm);
+}
+
+/* ========================================================================
+   Cards — Tonal Layering
+   ======================================================================== */
+
+.card-elevated {
+  background: var(--brand-surface-container-lowest);
+  border-radius: 0.5rem;
+  box-shadow: var(--brand-shadow);
+  transition: background-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.card-container {
+  background: var(--brand-surface-container);
+  border-radius: 0.5rem;
+  transition: background-color 0.3s ease;
+}
+
 .card-hover {
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
@@ -76,15 +249,454 @@ body {
   box-shadow: 0 12px 24px rgba(0, 0, 0, 0.15);
 }
 
-/* === Responsive Images === */
+.dark .card-hover:hover {
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.4);
+}
+
+/* ========================================================================
+   Ghost Input — Minimalist Form Fields
+   ======================================================================== */
+
+.ghost-input {
+  background: var(--brand-surface-container-highest);
+  border: 1px solid var(--brand-outline-variant);
+  border-radius: 0.5rem;
+  color: var(--brand-on-surface);
+  transition: all 0.2s ease;
+}
+
+.ghost-input:focus {
+  border-color: var(--brand-gold);
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.15);
+}
+
+.ghost-input::placeholder {
+  color: var(--brand-on-surface-variant);
+  opacity: 0.7;
+}
+
+select.ghost-input {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%234d4635' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e") !important;
+  background-position: right 0.75rem center !important;
+  background-repeat: no-repeat !important;
+  background-size: 1.25em 1.25em !important;
+  padding-right: 2.5rem !important;
+}
+
+.dark select.ghost-input {
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%23A0A0B8' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e") !important;
+}
+
+/* Dark mode select dropdown arrow fix */
+.dark select.ghost-input option {
+  background: #1A1B2E;
+  color: #E8E6F0;
+}
+
+/* ========================================================================
+   Labels — All-Caps Editorial Style
+   ======================================================================== */
+
+.label-caps {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--brand-on-surface-variant);
+}
+
+/* ========================================================================
+   Buttons — Match Stitch "Prestige Controls" style
+   Primary: px-8 py-3 (large), px-6 py-2 (small), px-10 py-4 (CTA)
+   ======================================================================== */
+
+.btn-gold {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background: linear-gradient(to bottom, var(--brand-gold), var(--brand-gold-dark));
+  color: #ffffff;
+  border-radius: 0.75rem;
+  font-weight: 700;
+  font-size: 0.875rem;
+  letter-spacing: 0.025em;
+  transition: all 0.2s ease;
+  border: none;
+  cursor: pointer;
+  padding: 0.75rem 2rem;
+  box-shadow: 0 4px 12px rgba(115, 92, 0, 0.2);
+}
+
+.btn-gold:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(115, 92, 0, 0.3);
+}
+
+.btn-gold:active {
+  transform: scale(0.97);
+}
+
+.dark .btn-gold {
+  color: #0A0A12;
+  box-shadow: 0 4px 16px rgba(212, 175, 55, 0.2);
+}
+
+.dark .btn-gold:hover {
+  color: #0A0A12;
+  box-shadow: 0 6px 20px rgba(212, 175, 55, 0.3);
+}
+
+/* Large CTA buttons (Area Admin, Programmazione) */
+.btn-gold-lg {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background: var(--brand-gold);
+  color: #1A1B2E;
+  border-radius: 0.75rem;
+  font-weight: 800;
+  font-size: 0.875rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  transition: all 0.2s ease;
+  border: none;
+  cursor: pointer;
+  padding: 1rem 2.5rem;
+  box-shadow: 0 8px 24px rgba(115, 92, 0, 0.25);
+}
+
+.btn-gold-lg:hover {
+  filter: brightness(1.05);
+  transform: translateY(-2px) scale(1.02);
+  box-shadow: 0 12px 32px rgba(115, 92, 0, 0.35);
+}
+
+.btn-gold-lg:active {
+  transform: scale(0.96);
+}
+
+/* Small buttons (Login in admin navbar) */
+.btn-gold-sm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background: var(--brand-gold);
+  color: #1A1B2E;
+  border-radius: 0.75rem;
+  font-weight: 700;
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  transition: all 0.2s ease;
+  border: none;
+  cursor: pointer;
+  padding: 0.5rem 1.5rem;
+  box-shadow: 0 2px 8px rgba(115, 92, 0, 0.15);
+}
+
+.btn-gold-sm:hover {
+  filter: brightness(1.05);
+  transform: translateY(-1px);
+}
+
+.btn-gold-sm:active {
+  transform: scale(0.95);
+}
+
+.dark .btn-gold-sm {
+  box-shadow: 0 2px 8px rgba(212, 175, 55, 0.15);
+}
+
+/* Outline button */
+.btn-outline-brand {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background: transparent;
+  border: 2px solid var(--brand-outline-variant);
+  color: var(--brand-on-surface);
+  border-radius: 0.75rem;
+  font-weight: 700;
+  font-size: 0.875rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  transition: all 0.2s ease;
+  cursor: pointer;
+  padding: 0.625rem 1.5rem;
+}
+
+.btn-outline-brand:hover {
+  border-color: var(--brand-gold);
+  color: var(--brand-gold);
+  background: rgba(212, 175, 55, 0.05);
+}
+
+/* Light hero outline button — white border/text on dark overlay */
+.btn-outline-brand-light {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background: transparent;
+  border: 2px solid rgba(255, 255, 255, 0.6);
+  color: #ffffff;
+  border-radius: 0.75rem;
+  font-weight: 700;
+  font-size: 0.875rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  transition: all 0.2s ease;
+  cursor: pointer;
+  padding: 0.625rem 1.5rem;
+}
+
+.btn-outline-brand-light:hover {
+  border-color: var(--brand-gold);
+  color: var(--brand-gold);
+  background: rgba(212, 175, 55, 0.1);
+}
+
+/* Ghost text button (text + icon, no bg) */
+.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  background: transparent;
+  border: none;
+  color: var(--brand-on-surface-variant);
+  font-weight: 600;
+  font-size: 0.875rem;
+  transition: all 0.2s ease;
+  cursor: pointer;
+  padding: 0.375rem 0.75rem;
+  border-radius: 0.5rem;
+}
+
+.btn-ghost:hover {
+  color: var(--brand-gold);
+  background: rgba(212, 175, 55, 0.08);
+}
+
+/* ========================================================================
+   Table Row Hover — Stitch "No-Line" philosophy
+   Light: subtle darkening, Dark: transparent white overlay
+   ======================================================================== */
+
+.row-hover,
+.table-row-hover {
+  transition: background-color 0.15s ease;
+}
+
+html:not(.dark) .row-hover:hover,
+html:not(.dark) .table-row-hover:hover {
+  background-color: rgba(0, 0, 0, 0.03);
+}
+
+.dark .row-hover:hover,
+.dark .table-row-hover:hover {
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
+/* Ghost input dark mode fix */
+.dark .ghost-input {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.1);
+  color: #E8E6F0;
+}
+
+.dark .ghost-input:focus {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: var(--brand-gold);
+}
+
+.dark .ghost-input::placeholder {
+  color: #A0A0B8;
+  opacity: 0.6;
+}
+
+/* ========================================================================
+   Pagination & Small Button Hover — works in both themes
+   ======================================================================== */
+
+.btn-page {
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+html:not(.dark) .btn-page:hover:not(:disabled) {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+
+.dark .btn-page:hover:not(:disabled) {
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+/* ========================================================================
+   Status Chips
+   ======================================================================== */
+
+.chip-status {
+  border-radius: 9999px;
+  padding: 0.25rem 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+}
+
+.chip-active {
+  background: var(--brand-cyan-light);
+  color: #003535;
+}
+
+.dark .chip-active {
+  background: rgba(0, 221, 221, 0.15);
+  color: var(--brand-cyan-light);
+}
+
+.chip-past {
+  background: var(--brand-surface-container-highest);
+  color: var(--brand-on-surface-variant);
+}
+
+/* ========================================================================
+   Hero Overlay
+   ======================================================================== */
+
+.hero-overlay {
+  background: linear-gradient(
+    to right,
+    var(--brand-overlay-from),
+    var(--brand-overlay-to)
+  );
+}
+
+/* Light mode: white text on dark overlay for readability */
+body:not(.dark) .hero-section-text {
+  color: #ffffff;
+}
+
+body:not(.dark) .hero-section-text-accent {
+  color: var(--brand-gold-light);
+}
+
+.dark .hero-section-text-accent {
+  color: #D4AF37 !important;
+}
+
+/* ========================================================================
+   Modal Backdrop
+   ======================================================================== */
+
+.modal-backdrop {
+  background-color: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(4px);
+}
+
+.dark .modal-backdrop {
+  background-color: rgba(0, 0, 0, 0.7);
+}
+
+/* ========================================================================
+   Form Validation
+   ======================================================================== */
+
+.form-input-error {
+  border-color: var(--brand-error) !important;
+}
+
+.form-input-error:focus {
+  box-shadow: 0 0 0 2px rgba(186, 26, 26, 0.2);
+}
+
+/* ========================================================================
+   Table Striped (kept for backward compat)
+   ======================================================================== */
+
+.table-striped tr:nth-child(even) {
+  background-color: var(--brand-surface-container-low);
+}
+
+/* ========================================================================
+   Responsive Images
+   ======================================================================== */
+
 img {
   max-width: 100%;
   height: auto;
 }
 
-/* === Print Styles === */
+/* ========================================================================
+   Print Styles
+   ======================================================================== */
+
 @media print {
   .no-print {
     display: none !important;
   }
+}
+
+/* ========================================================================
+   Theme Toggle Button
+   ======================================================================== */
+
+.theme-toggle-btn {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 0.5rem;
+  border-radius: 0.5rem;
+  color: var(--brand-on-surface-variant);
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.theme-toggle-btn:hover {
+  background: var(--brand-surface-container-highest);
+  color: var(--brand-gold);
+}
+
+/* Sidebar theme toggle — matches nav link style */
+.sidebar-theme-toggle {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  color: var(--brand-sidebar-text);
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.sidebar-theme-toggle:hover {
+  color: var(--brand-gold);
+}
+
+.sidebar-theme-toggle .fa-moon,
+.sidebar-theme-toggle .fa-sun {
+  width: 1.25rem;
+  text-align: center;
+}
+
+/* ========================================================================
+   Smooth Transitions for Theme Switch
+   ======================================================================== */
+
+.theme-transition,
+.theme-transition *,
+.theme-transition *::before,
+.theme-transition *::after {
+  transition: background-color 0.3s ease,
+              color 0.3s ease,
+              border-color 0.3s ease,
+              box-shadow 0.3s ease !important;
 }
