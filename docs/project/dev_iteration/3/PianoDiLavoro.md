@@ -7,7 +7,7 @@ Autore: OpenCode con GPT-5.3-Codex fondendo i piani di lavoro fatti con Opus 4.6
 | Fase | Stato | Data | Note |
 | --- | --- | --- | --- |
 | FASE 1 - Modello Dati, JWT Infrastructure, Migration e Seed | Completata | 2026-04-06 | Migration applicata, seed admin + 12 categorie OK, 71/71 test verdi |
-| FASE 2 - Categorie e aggiornamento Film per many-to-many | Da fare | - | |
+| FASE 2 - Categorie e aggiornamento Film per many-to-many | Completata | 2026-04-06 | CRUD categorie OK, film con categorie multiple, 71/71 test verdi |
 | FASE 3 - Auth Service e endpoint autenticazione | Da fare | - | |
 | FASE 4 - Enforcement RBAC globale su tutte le API | Da fare | - | |
 | FASE 5 - Area Personale, Prenotazioni, Gestione Utenti Admin | Da fare | - | |
@@ -336,13 +336,13 @@ Fantascienza, Thriller, Animazione, Documentario, Romantico, Storico
 
 **Checklist fase**:
 
-- [ ] DTO categorie creati (`CategoriaDTO`, `CategoriaCreateDTO`, `CategoriaUpdateDTO`)
-- [ ] DTO film aggiornati con `Categorie` e `CategorieIds`
-- [ ] `ICategoriaService`/`CategoriaService` implementati con validazione duplicati
-- [ ] `FilmService` aggiornato per sync `FilmCategoria` in create/update
-- [ ] Query read film includono `FilmCategorie -> Categoria`
-- [ ] `CategorieEndpoints` mappati con codici `201/204/404/409`
-- [ ] Swagger/manual test CRUD categorie completati
+- [x] DTO categorie creati (`CategoriaDTO`, `CategoriaCreateDTO`, `CategoriaUpdateDTO`)
+- [x] DTO film aggiornati con `Categorie` e `CategorieIds`
+- [x] `ICategoriaService`/`CategoriaService` implementati con validazione duplicati
+- [x] `FilmService` aggiornato per sync `FilmCategoria` in create/update
+- [x] Query read film includono `FilmCategorie -> Categoria`
+- [x] `CategorieEndpoints` mappati con codici `201/204/404/409`
+- [x] Swagger/manual test CRUD categorie completati
 
 ---
 

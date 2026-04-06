@@ -9,9 +9,40 @@ Data aggiornamento: 2026-04-06
 - Iterazione 2.1 media upload: **completata**
 - Iterazione 2.2 UI redesign (Stitch design system): **completata**
 - Iterazione 3 Fase 1 (Modello Dati, JWT, Migration, Seed): **completata**
-- Iterazione 3 Fase 2 (Categorie CRUD + Film many-to-many): **da fare**
+- Iterazione 3 Fase 2 (Categorie CRUD + Film many-to-many): **completata**
+- Iterazione 3 Fase 3 (Auth Service e endpoint autenticazione): **da fare**
 - Backend API: **stabile**, 71 test automatici verdi
 - Frontend: **stabile**, dual-theme light/dark funzionante, responsive mobile
+
+## Completato in sessione 2026-04-06 (Iterazione 3 — Fase 2)
+
+### Backend — DTO Categorie
+- `DTO/CategoriaDTO.cs`: CategoriaDTO, CategoriaCreateDTO, CategoriaUpdateDTO
+
+### Backend — Servizi Categorie
+- `Services/ICategoriaService.cs` + `CategoriaService.cs`: CRUD completo
+- Validazione duplicati su nome (solleva `InvalidOperationException` -> 409 Conflict)
+- Normalizzazione nome con trim
+
+### Backend — Aggiornamento FilmService
+- `FilmDTO`: aggiunta `List<CategoriaDTO> Categorie`
+- `FilmCreateDTO`/`FilmUpdateDTO`: aggiunta `List<int>? CategorieIds`
+- GetAll/GetPaged/GetById: includono `FilmCategorie -> Categoria`
+- Create/Update: sync record ponte `FilmCategoria` (aggiunta/rimozione selettiva)
+- Refactoring con metodi helper `MapToDTO`, `MapToDTOAsync`, `SyncFilmCategorieAsync`
+
+### Backend — Endpoint Categorie
+- `Endpoints/CategorieEndpoints.cs`: 5 endpoint
+  - `GET /categorie` -> 200 OK (lista)
+  - `GET /categorie/{id}` -> 200 OK / 404
+  - `POST /categorie` -> 201 Created / 400 / 409
+  - `PUT /categorie/{id}` -> 200 OK / 400 / 404 / 409
+  - `DELETE /categorie/{id}` -> 204 NoContent / 404
+
+### Verifiche
+- Test backend: **71/71 PASS** (nessuna regressione)
+- CRUD categorie funzionante con validazione duplicati
+- Film con categorie multiple in create/update
 
 ## Completato in sessione 2026-04-06 (Iterazione 3 — Fase 1)
 

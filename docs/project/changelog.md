@@ -2,6 +2,52 @@
 
 ## 2026-04-06
 
+### Iterazione 3 - Fase 2: Categorie CRUD e integrazione Film many-to-many
+
+#### Added
+- `DTO/CategoriaDTO.cs`: CategoriaDTO, CategoriaCreateDTO, CategoriaUpdateDTO
+- `Services/ICategoriaService.cs` + `Services/CategoriaService.cs`: CRUD completo con validazione duplicati (409 Conflict)
+- `Endpoints/CategorieEndpoints.cs`: 5 endpoint (GET list, GET by id, POST, PUT, DELETE) con codici 201/204/404/409
+- `FilmDTO`: aggiunta proprieta `List<CategoriaDTO> Categorie`
+- `FilmCreateDTO`/`FilmUpdateDTO`: aggiunta proprieta `List<int>? CategorieIds`
+- `FilmService`: gestione CategorieIds in create/update con sync record ponte FilmCategoria
+- Query read film (GetAll, GetPaged, GetById) includono `FilmCategorie -> Categoria`
+
+#### Changed
+- `Program.cs`: registrato DI `ICategoriaService`/`CategoriaService`, mappati `CategorieEndpoints`
+- `FilmService`: riscritto con metodi helper `MapToDTO`, `MapToDTOAsync`, `SyncFilmCategorieAsync`
+
+#### Verified
+- CRUD categorie funzionante con validazione duplicati
+- Film creati/aggiornati con categorie multiple
+- Output film include categorie
+- Test regressione: **71/71 PASS**
+
+## 2026-04-06
+
+### Iterazione 3 - Fase 2: Categorie CRUD e integrazione Film many-to-many
+
+#### Added
+- `DTO/CategoriaDTO.cs`: CategoriaDTO, CategoriaCreateDTO, CategoriaUpdateDTO
+- `Services/ICategoriaService.cs` + `Services/CategoriaService.cs`: CRUD completo con validazione duplicati (409 Conflict)
+- `Endpoints/CategorieEndpoints.cs`: 5 endpoint (GET list, GET by id, POST, PUT, DELETE) con codici 201/204/404/409
+- `FilmDTO`: aggiunta proprieta `List<CategoriaDTO> Categorie`
+- `FilmCreateDTO`/`FilmUpdateDTO`: aggiunta proprieta `List<int>? CategorieIds`
+- `FilmService`: gestione CategorieIds in create/update con sync record ponte FilmCategoria
+- Query read film (GetAll, GetPaged, GetById) includono `FilmCategorie -> Categoria`
+
+#### Changed
+- `Program.cs`: registrato DI `ICategoriaService`/`CategoriaService`, mappati `CategorieEndpoints`
+- `FilmService`: riscritto con metodi helper `MapToDTO`, `MapToDTOAsync`, `SyncFilmCategorieAsync`
+
+#### Verified
+- CRUD categorie funzionante con validazione duplicati
+- Film creati/aggiornati con categorie multiple
+- Output film include categorie
+- Test regressione: **71/71 PASS**
+
+## 2026-04-06
+
 ### Iterazione 3 - Fase 1: Modello Dati, JWT Infrastructure, Migration e Seed
 
 #### Added
