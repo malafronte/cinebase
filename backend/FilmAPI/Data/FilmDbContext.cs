@@ -13,6 +13,11 @@ public class FilmDbContext : DbContext
     public DbSet<Film> Films { get; set; }
     public DbSet<Cinema> Cinemas { get; set; }
     public DbSet<Proiezione> Proiezioni { get; set; }
+    public DbSet<User> Users { get; set; }
+    public DbSet<RefreshToken> RefreshTokens { get; set; }
+    public DbSet<Prenotazione> Prenotazioni { get; set; }
+    public DbSet<Categoria> Categorie { get; set; }
+    public DbSet<FilmCategoria> FilmCategorie { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -43,6 +48,54 @@ public class FilmDbContext : DbContext
                   .WithMany(f => f.Proiezioni)
                   .HasForeignKey(p => p.FilmId)
                   .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<FilmCategoria>(entity =>
+        {
+            entity.HasKey(fc => new { fc.FilmId, fc.CategoriaId });
+
+            entity.HasOne(fc => fc.Film)
+                  .WithMany(f => f.FilmCategorie)
+                  .HasForeignKey(fc => fc.FilmId)
+                  .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(fc => fc.Categoria)
+                  .WithMany(c => c.FilmCategorie)
+                  .HasForeignKey(fc => fc.CategoriaId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<User>(entity =>
+        {
+            entity.HasIndex(e => e.Email).IsUnique();
+        });
+
+        modelBuilder.Entity<RefreshToken>(entity =>
+        {
+            entity.HasIndex(e => e.Token).IsUnique();
+
+            entity.HasOne(rt => rt.User)
+                  .WithMany(u => u.RefreshTokens)
+                  .HasForeignKey(rt => rt.UserId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Prenotazione>(entity =>
+        {
+            entity.HasOne(p => p.User)
+                  .WithMany(u => u.Prenotazioni)
+                  .HasForeignKey(p => p.UserId)
+                  .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(p => p.Proiezione)
+                  .WithMany()
+                  .HasForeignKey(p => p.ProiezioneId)
+                  .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Categoria>(entity =>
+        {
+            entity.HasIndex(e => e.Nome).IsUnique();
         });
     }
 }

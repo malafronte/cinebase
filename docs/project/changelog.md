@@ -2,6 +2,38 @@
 
 ## 2026-04-06
 
+### Iterazione 3 - Fase 1: Modello Dati, JWT Infrastructure, Migration e Seed
+
+#### Added
+- Package NuGet `Microsoft.AspNetCore.Authentication.JwtBearer` 9.0.11
+- Package NuGet `BCrypt.Net-Next` 4.1.0
+- Entita `User` con campi: Email, PasswordHash, Nome, Cognome, Telefono, Ruolo, DataRegistrazione
+- Entita `RefreshToken` con campi: Token, UserId, ExpiresAt, CreatedAt, RevokedAt, computed property `IsActive`
+- Entita `Prenotazione` con campi: UserId, ProiezioneId, NumeroPosti, Note, DataPrenotazione
+- Entita `Categoria` con campo Nome (unique, max 100)
+- Entita `FilmCategoria` con PK composita (FilmId, CategoriaId) per relazione many-to-many
+- Enum `UserRole` con valori: User=0, PowerUser=1, Admin=2
+- Navigation property `FilmCategorie` su entita `Film`
+- `DataSeeder` per seed automatico admin e 12 categorie iniziali
+- Configurazione JWT in `Program.cs` (Authentication + JwtBearer con HS256)
+- Variabili environment JWT: `JWT_SECRET`, `JWT_ISSUER`, `JWT_AUDIENCE`, `JWT_ACCESS_TOKEN_EXPIRY_MINUTES`, `JWT_REFRESH_TOKEN_EXPIRY_DAYS`
+- Variabili environment admin seed: `ADMIN_SEED_EMAIL`, `ADMIN_SEED_PASSWORD`
+- Migration `AddCategorieAndAuth` con tabelle: Categorie, Users, RefreshTokens, Prenotazioni, FilmCategorie
+- Indici unici su: `Categoria.Nome`, `User.Email`, `RefreshToken.Token`
+
+#### Changed
+- `FilmDbContext`: aggiunti 5 nuovi DbSet, configurate relazioni con delete behaviors (Cascade/Restrict)
+- `Film.cs`: aggiunta navigation property `ICollection<FilmCategoria> FilmCategorie`
+- `Program.cs`: aggiunta configurazione JWT senza middleware auth attivi (preparazione per Fase 4)
+- `.env` e `.env.example`: aggiunte 7 variabili per JWT e admin seed
+
+#### Verified
+- Migration `AddCategorieAndAuth` applicata con successo
+- Seed admin e 12 categorie verificato su DB
+- Test regressione: **71/71 PASS** (nessuna regressione)
+
+## 2026-04-06
+
 ### Added
 
 - Design system "Cinema Graphite" documentato in `docs/project/dev_iteration/2.2/DesignSystem.md`

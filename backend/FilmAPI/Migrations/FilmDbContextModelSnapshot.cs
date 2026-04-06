@@ -22,6 +22,27 @@ namespace FilmAPI.Migrations
 
             MySqlModelBuilderExtensions.AutoIncrementColumns(modelBuilder);
 
+            modelBuilder.Entity("FilmAPI.Model.Categoria", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Nome")
+                        .IsUnique();
+
+                    b.ToTable("Categorie");
+                });
+
             modelBuilder.Entity("FilmAPI.Model.Cinema", b =>
                 {
                     b.Property<int>("Id")
@@ -87,6 +108,54 @@ namespace FilmAPI.Migrations
                     b.ToTable("Films");
                 });
 
+            modelBuilder.Entity("FilmAPI.Model.FilmCategoria", b =>
+                {
+                    b.Property<int>("FilmId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CategoriaId")
+                        .HasColumnType("int");
+
+                    b.HasKey("FilmId", "CategoriaId");
+
+                    b.HasIndex("CategoriaId");
+
+                    b.ToTable("FilmCategorie");
+                });
+
+            modelBuilder.Entity("FilmAPI.Model.Prenotazione", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("DataPrenotazione")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<int>("NumeroPosti")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ProiezioneId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProiezioneId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("Prenotazioni");
+                });
+
             modelBuilder.Entity("FilmAPI.Model.Proiezione", b =>
                 {
                     b.Property<int>("Id")
@@ -117,6 +186,41 @@ namespace FilmAPI.Migrations
                     b.ToTable("Proiezioni");
                 });
 
+            modelBuilder.Entity("FilmAPI.Model.RefreshToken", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Token")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Token")
+                        .IsUnique();
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("RefreshTokens");
+                });
+
             modelBuilder.Entity("FilmAPI.Model.Regista", b =>
                 {
                     b.Property<int>("Id")
@@ -145,6 +249,51 @@ namespace FilmAPI.Migrations
                     b.ToTable("Registi");
                 });
 
+            modelBuilder.Entity("FilmAPI.Model.User", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Cognome")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<DateTime>("DataRegistrazione")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<int>("Ruolo")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Telefono")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Email")
+                        .IsUnique();
+
+                    b.ToTable("Users");
+                });
+
             modelBuilder.Entity("FilmAPI.Model.Film", b =>
                 {
                     b.HasOne("FilmAPI.Model.Regista", "Regista")
@@ -154,6 +303,44 @@ namespace FilmAPI.Migrations
                         .IsRequired();
 
                     b.Navigation("Regista");
+                });
+
+            modelBuilder.Entity("FilmAPI.Model.FilmCategoria", b =>
+                {
+                    b.HasOne("FilmAPI.Model.Categoria", "Categoria")
+                        .WithMany("FilmCategorie")
+                        .HasForeignKey("CategoriaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("FilmAPI.Model.Film", "Film")
+                        .WithMany("FilmCategorie")
+                        .HasForeignKey("FilmId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Categoria");
+
+                    b.Navigation("Film");
+                });
+
+            modelBuilder.Entity("FilmAPI.Model.Prenotazione", b =>
+                {
+                    b.HasOne("FilmAPI.Model.Proiezione", "Proiezione")
+                        .WithMany()
+                        .HasForeignKey("ProiezioneId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FilmAPI.Model.User", "User")
+                        .WithMany("Prenotazioni")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Proiezione");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("FilmAPI.Model.Proiezione", b =>
@@ -175,6 +362,22 @@ namespace FilmAPI.Migrations
                     b.Navigation("Film");
                 });
 
+            modelBuilder.Entity("FilmAPI.Model.RefreshToken", b =>
+                {
+                    b.HasOne("FilmAPI.Model.User", "User")
+                        .WithMany("RefreshTokens")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("FilmAPI.Model.Categoria", b =>
+                {
+                    b.Navigation("FilmCategorie");
+                });
+
             modelBuilder.Entity("FilmAPI.Model.Cinema", b =>
                 {
                     b.Navigation("Proiezioni");
@@ -182,12 +385,21 @@ namespace FilmAPI.Migrations
 
             modelBuilder.Entity("FilmAPI.Model.Film", b =>
                 {
+                    b.Navigation("FilmCategorie");
+
                     b.Navigation("Proiezioni");
                 });
 
             modelBuilder.Entity("FilmAPI.Model.Regista", b =>
                 {
                     b.Navigation("Films");
+                });
+
+            modelBuilder.Entity("FilmAPI.Model.User", b =>
+                {
+                    b.Navigation("Prenotazioni");
+
+                    b.Navigation("RefreshTokens");
                 });
 #pragma warning restore 612, 618
         }

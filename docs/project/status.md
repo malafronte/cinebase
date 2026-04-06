@@ -3,15 +3,42 @@
 Data aggiornamento: 2026-04-06
 
 ## Branch di lavoro
-- `main`
+- `dev_iteration_3`
 
 ## Stato generale
 - Iterazione 2.1 media upload: **completata**
 - Iterazione 2.2 UI redesign (Stitch design system): **completata**
+- Iterazione 3 Fase 1 (Modello Dati, JWT, Migration, Seed): **completata**
+- Iterazione 3 Fase 2 (Categorie CRUD + Film many-to-many): **da fare**
 - Backend API: **stabile**, 71 test automatici verdi
 - Frontend: **stabile**, dual-theme light/dark funzionante, responsive mobile
 
-## Completato in sessione 2026-04-06 (Iterazione 2.2 — UI Redesign)
+## Completato in sessione 2026-04-06 (Iterazione 3 — Fase 1)
+
+### Backend — Nuovi modelli (6 file)
+- `Model/UserRole.cs`: enum con User=0, PowerUser=1, Admin=2
+- `Model/User.cs`: entita utente con Email (unique), PasswordHash, Nome, Cognome, Telefono, Ruolo, DataRegistrazione
+- `Model/RefreshToken.cs`: token opaco con UserId, ExpiresAt, CreatedAt, RevokedAt, computed `IsActive`
+- `Model/Prenotazione.cs`: prenotazione con UserId, ProiezioneId, NumeroPosti, Note, DataPrenotazione
+- `Model/Categoria.cs`: categoria con Nome (unique, max 100)
+- `Model/FilmCategoria.cs`: tabella ponte con PK composita (FilmId, CategoriaId)
+
+### Backend — Data e Seed
+- `Data/FilmDbContext.cs`: aggiunti DbSet Users, RefreshTokens, Prenotazioni, Categorie, FilmCategorie
+- Relazioni configurate: User 1-N RefreshToken (Cascade), User 1-N Prenotazione (Cascade), Proiezione 1-N Prenotazione (Restrict), Film-Categoria many-to-many (Cascade)
+- Indici unici: Categoria.Nome, User.Email, RefreshToken.Token
+- `Data/DataSeeder.cs`: seed automatico admin da env + 12 categorie (Drammatico, Commedia, Avventura, Fantasy, Horror, Azione, Fantascienza, Thriller, Animazione, Documentario, Romantico, Storico)
+- Migration `AddCategorieAndAuth` creata e applicata
+
+### Backend — Configurazione
+- `Program.cs`: aggiunta configurazione JWT (HS256) con `AddAuthentication().AddJwtBearer()` — middleware NON ancora attivi (preparazione per Fase 4)
+- `.env` / `.env.example`: aggiunte variabili JWT_SECRET, JWT_ISSUER, JWT_AUDIENCE, JWT_ACCESS_TOKEN_EXPIRY_MINUTES, JWT_REFRESH_TOKEN_EXPIRY_DAYS, ADMIN_SEED_EMAIL, ADMIN_SEED_PASSWORD
+- Package installati: `Microsoft.AspNetCore.Authentication.JwtBearer` 9.0.11, `BCrypt.Net-Next` 4.1.0
+
+### Verifiche
+- Test backend: **71/71 PASS** (nessuna regressione)
+- Migration applicata correttamente
+- Seed admin e 12 categorie verificato su DB
 
 ### Design System
 - Estratti design tokens dal progetto Stitch "Modern CineBase Style" (ID: `3151130682396165519`)

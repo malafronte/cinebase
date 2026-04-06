@@ -6,7 +6,7 @@ Autore: OpenCode con GPT-5.3-Codex fondendo i piani di lavoro fatti con Opus 4.6
 
 | Fase | Stato | Data | Note |
 | --- | --- | --- | --- |
-| FASE 1 - Modello Dati, JWT Infrastructure, Migration e Seed | Da fare | - | |
+| FASE 1 - Modello Dati, JWT Infrastructure, Migration e Seed | Completata | 2026-04-06 | Migration applicata, seed admin + 12 categorie OK, 71/71 test verdi |
 | FASE 2 - Categorie e aggiornamento Film per many-to-many | Da fare | - | |
 | FASE 3 - Auth Service e endpoint autenticazione | Da fare | - | |
 | FASE 4 - Enforcement RBAC globale su tutte le API | Da fare | - | |
@@ -30,7 +30,7 @@ Mettere in sicurezza il backend CineBase e completare il flusso auth end-to-end 
 
 ## 1.1 Contesto attuale (da `status.md` e `changelog.md`)
 
-- Iterazione 2.1 completata; backend stabile con `71/71` test verdi
+- Iterazione 2.2 completata; backend stabile con `71/71` test verdi
 - API backend attualmente aperte (nessuna auth/role enforcement)
 - Frontend con autenticazione mock (`sessionStorage`) da sostituire
 - Backend .NET 9 Minimal API in `backend/FilmAPI` (porta 5000)
@@ -295,14 +295,14 @@ Fantascienza, Thriller, Animazione, Documentario, Romantico, Storico
 
 **Checklist fase**:
 
-- [ ] Package `JwtBearer` e `BCrypt` installati e compilazione OK
-- [ ] Nuove entita create (`User`, `RefreshToken`, `Prenotazione`, `Categoria`, `FilmCategoria`, `UserRole`)
-- [ ] `FilmDbContext` aggiornato con DbSet, relazioni e indici unici
-- [ ] `.env` e `.env.example` aggiornati con variabili JWT/admin
-- [ ] Config JWT presente in `Program.cs` senza middleware auth attivi
-- [ ] Migration `AddCategorieAndAuth` creata e applicata
-- [ ] Seed admin e 12 categorie verificato su DB
-- [ ] Test regressione baseline verdi
+- [x] Package `JwtBearer` e `BCrypt` installati e compilazione OK
+- [x] Nuove entita create (`User`, `RefreshToken`, `Prenotazione`, `Categoria`, `FilmCategoria`, `UserRole`)
+- [x] `FilmDbContext` aggiornato con DbSet, relazioni e indici unici
+- [x] `.env` e `.env.example` aggiornati con variabili JWT/admin
+- [x] Config JWT presente in `Program.cs` senza middleware auth attivi
+- [x] Migration `AddCategorieAndAuth` creata e applicata
+- [x] Seed admin e 12 categorie verificato su DB
+- [x] Test regressione baseline verdi
 
 ---
 
