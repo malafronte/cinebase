@@ -1,5 +1,59 @@
 # Changelog Progetto
 
+## 2026-04-07
+
+### Iterazione 3 - Fase 8.2: Fix loop redirect su login con token valido
+
+#### Fixed
+- **Loop redirect login.html**: quando un utente con token valido accedeva direttamente a una pagina admin (es. `/proiezioni.html`), il route-guard nell'`<head>` non vedeva `window.Auth` (non ancora caricato) e reindirizzava al login, che a sua volta vedeva il token valido e reindirizzava alla pagina → loop infinito
+  - Causa: `route-guard.js` dipendeva da `window.Auth` che non esiste quando lo script viene eseguito nell'`<head>` (prima del body dove `auth.js` e' incluso)
+  - Fix: `route-guard.js` ora e' completamente self-contained — legge token da `localStorage` e fa parsing JWT internamente, senza alcuna dipendenza da `Auth`
+
+## 2026-04-07
+
+### Iterazione 3 - Fase 8.1: Fix Route Guard (redirect sincrono + navbar role-aware)
+
+#### Fixed
+- **Flash pagina non autorizzata**: route-guard.js riscritto come IIFE con esecuzione immediata, spostato nell'`<head>` di tutte le pagine — il redirect avviene PRIMA che il body venga parsato/renderizzato
+- **Pulsante "indietro" del browser**: usato `window.location.replace()` invece di `window.location.href` per evitare che la pagina bloccata resti nella history
+- **Navbar-landing mostra Film/Sale a utenti non autorizzati**: link "Film" e "Sale" ora nascosti di default (`class="hidden"`), visibili solo a `PowerUser`/`Admin` (desktop + mobile)
+- Parsing JWT diretto da localStorage nel route-guard (senza dipendenza da `Auth` inizializzato) per decisione di redirect prima del DOMContentLoaded
+
+#### Changed
+- `wwwroot/js/route-guard.js`: riscritto come IIFE con `check()` eseguito immediatamente
+- `wwwroot/components/navbar-landing.html`: `updateAuthUI` gestisce visibilita completa di Film/Sale oltre ad Area Admin
+- Tutte le pagine HTML: `<script src="/js/route-guard.js">` spostato nell'`<head>` dopo `theme.js`
+
+#### Verified
+- Nessun flash di pagina non autorizzata su accesso diretto
+- History browser non include pagina bloccata (replace invece di href)
+- Navbar landing mostra solo voci permesse per ciascun ruolo
+- Test backend: **97/97 PASS**
+
+## 2026-04-07
+
+### Iterazione 3 - Fase 8: Route guard e navigazione per ruolo
+
+#### Added
+- `wwwroot/js/route-guard.js`: route guard con mappa pagina->ruoli (`PAGE_PERMISSIONS`)
+  - redirect anonimi su pagine admin -> `login.html?redirect=<pagina>`
+  - redirect loggati da `login.html`/`registrazione.html` -> `index.html` (o redirect originale)
+  - redirect ruolo insufficiente (`User` su pagine admin) -> `index.html?forbidden=true`
+- Bottone "Area Admin" in `navbar-landing.html` (desktop + mobile), visibile solo a `PowerUser`/`Admin`
+- Link "Categorie" in `navbar-admin.html` (desktop + mobile)
+- Menu dropdown utente in `navbar-admin.html` con profilo e logout reale
+- Avatar utente con iniziali dinamiche in navbar admin
+
+#### Changed
+- `wwwroot/components/navbar-landing.html`: `updateAuthUI` nasconde "Area Admin" per ruolo `User` e anonimi
+- `wwwroot/components/navbar-admin.html`: rimosso mock "Admin" hardcoded, sostituito con dati utente reali da `Auth.getUser()`
+- Tutte le pagine HTML (`index.html`, `login.html`, `registrazione.html`, `dashboard.html`, `films.html`, `registi.html`, `cinemas.html`, `proiezioni.html`): incluso `route-guard.js`
+
+#### Verified
+- Redirect URL diretto a pagina non consentita -> corretto (route-guard.js)
+- Utente `User` non vede bottone/entry "Area Admin" nella navbar
+- Test backend: **97/97 PASS** (nessuna modifica backend)
+
 ## 2026-04-06
 
 ### Iterazione 3 - Fase 7.1: Manutenzione frontend (lint/accessibilita + config condivisa + fix home)

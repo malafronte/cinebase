@@ -13,7 +13,7 @@ Autore: OpenCode con GPT-5.3-Codex fondendo i piani di lavoro fatti con Opus 4.6
 | FASE 5 - Area Personale, Prenotazioni, Gestione Utenti Admin | Completata | 2026-04-06 | DTO/servizi/endpoint implementati; verifica manuale completa OK (isolamento profilo/prenotazioni, admin vede tutte prenotazioni, update ruoli, blocco downgrade ultimo admin); 71/71 test verdi |
 | FASE 6 - Aggiornamento e ampliamento test backend | Completata | 2026-04-06 | 97/97 test verdi: A1-A8, RB1-RB8, CAT1-CAT5, PR1-PR5 + test esistenti |
 | FASE 7 - Frontend Auth reale e token lifecycle | Completata | 2026-04-06 | auth.js + api.js con Bearer/refresh, login/register/logout end-to-end OK, fix UI auth pages/navbar e hardening accesso area admin lato frontend, 97/97 test verdi |
-| FASE 8 - Route guard e navigazione per ruolo | Da fare | - | |
+| FASE 8 - Route guard e navigazione per ruolo | Completata | 2026-04-07 | route-guard.js creato, navbar aggiornate, redirect verificati, 97/97 test verdi |
 | FASE 9 - Programmazione pubblica + gestione categorie admin | Da fare | - | |
 | FASE 10 - Area Personale utente (profilo + prenotazioni) | Da fare | - | |
 | FASE 11 - Verifica finale, hardening e documentazione | Da fare | - | |
@@ -572,13 +572,13 @@ Fantascienza, Thriller, Animazione, Documentario, Romantico, Storico
 
 **Checklist fase**:
 
-- [ ] `route-guard.js` creato con mappa permessi pagina->ruolo
-- [ ] Redirect non autenticato -> login con query `redirect`
-- [ ] Redirect ruolo insufficiente -> pagina consentita (`index` o `profilo`)
-- [ ] `navbar-landing` mostra/nasconde voci per stato auth/ruolo
-- [ ] `navbar-admin` include categorie e logout reale
-- [ ] `navbar.js` non usa piu mock auth
-- [ ] `auth.js` e `route-guard.js` inclusi in tutte le pagine
+- [x] `route-guard.js` creato con mappa permessi pagina->ruolo
+- [x] Redirect non autenticato -> login con query `redirect`
+- [x] Redirect ruolo insufficiente -> pagina consentita (`index` o `profilo`)
+- [x] `navbar-landing` mostra/nasconde voci per stato auth/ruolo
+- [x] `navbar-admin` include categorie e logout reale
+- [x] `navbar.js` non usa piu mock auth
+- [x] `auth.js` e `route-guard.js` inclusi in tutte le pagine
 
 ---
 

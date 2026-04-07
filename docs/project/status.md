@@ -15,8 +15,55 @@ Data aggiornamento: 2026-04-06
 - Iterazione 3 Fase 5 (Area Personale, Prenotazioni, Gestione Utenti Admin): **completata**
 - Iterazione 3 Fase 6 (Aggiornamento e ampliamento test backend): **completata**
 - Iterazione 3 Fase 7 (Frontend Auth reale e token lifecycle): **completata**
+- Iterazione 3 Fase 8 (Route guard e navigazione per ruolo): **completata**
 - Backend API: **stabile**, 97 test automatici verdi (+26 dalla Fase 5)
-- Frontend: **stabile**, dual-theme light/dark funzionante, responsive mobile, auth reale con token lifecycle e UX auth/navbar rifinita
+- Frontend: **stabile**, dual-theme light/dark funzionante, responsive mobile, auth reale con token lifecycle, route guard attivi e navigazione role-aware
+
+## Completato in sessione 2026-04-07 (Iterazione 3 — Fase 8.2 Fix loop redirect login)
+
+### Frontend — Route guard self-contained (no dipendenza da Auth nel head)
+- `wwwroot/js/route-guard.js`: rimosso ogni riferimento a `window.Auth` (non ancora caricato quando lo script gira nell'`<head>`)
+  - lettura token direttamente da `localStorage` (`cb_access_token`)
+  - parsing JWT interno con `parseJwt()` invece di delegare ad `Auth.parseJwt()`
+  - controllo validita token e ruolo completamente autonomo
+- Risultato: nessun loop redirect quando utente con token valido accede direttamente a pagina admin
+
+## Completato in sessione 2026-04-07 (Iterazione 3 — Fase 8.1 Fix Route Guard)
+
+### Frontend — Route guard sincrono nell'head (no flash pagina non autorizzata)
+- `wwwroot/js/route-guard.js`: riscritto come IIFE con esecuzione immediata (no `DOMContentLoaded`)
+  - parsing JWT diretto da localStorage (senza dipendenza da `Auth` inizializzato) per controllo ruolo prima del render
+  - uso di `window.location.replace()` invece di `window.location.href` per evitare che il browser torni alla pagina bloccata col pulsante "indietro"
+  - script spostato nell'`<head>` di tutte le pagine, prima di qualsiasi contenuto HTML
+- Risultato: se non hai permesso, il browser viene reindirizzato PRIMA che il corpo della pagina venga renderizzato
+
+### Frontend — Navbar role-aware (Film/Sale nascosti a chi non ha permessi)
+- `wwwroot/components/navbar-landing.html`: link "Film" e "Sale" nascosti di default (`class="hidden"`), mostrati solo a `PowerUser`/`Admin`
+  - desktop: `#nav-films-link`, `#nav-cinemas-link`
+  - mobile: `#mobile-nav-films-link`, `#mobile-nav-cinemas-link`
+- `updateAuthUI()` gestisce visibilita completa: anonimo vede solo Programmazione + Login/Registrati; User vede solo Programmazione + Profilo/Prenotazioni; PowerUser/Admin vedono anche Film, Sale, Area Admin
+
+### Verifiche
+- Nessun flash di pagina non autorizzata: redirect avviene nel `<head>` prima del body parsing
+- Pulsante "indietro" del browser non torna alla pagina bloccata (`location.replace`)
+- Navbar landing mostra solo voci permesse in base a stato auth e ruolo
+- Test backend: **97/97 PASS** (nessuna modifica backend)
+
+## Completato in sessione 2026-04-07 (Iterazione 3 — Fase 8)
+
+### Frontend — Route Guard e navigazione per ruolo
+- `wwwroot/js/route-guard.js`: creato con mappa pagina->ruoli ammessi (`PAGE_PERMISSIONS`)
+  - redirect non autenticati su pagine admin -> `login.html?redirect=<pagina>`
+  - redirect utenti loggati su `login.html`/`registrazione.html` -> `index.html` (o redirect originale)
+  - redirect ruolo insufficiente (`User` su pagine admin) -> `index.html?forbidden=true`
+- `wwwroot/components/navbar-landing.html`: aggiunto bottone "Area Admin" nascosto di default, visibile solo a `PowerUser`/`Admin` (desktop + mobile)
+- `wwwroot/components/navbar-admin.html`: aggiunto link "Categorie" nella navbar, menu dropdown utente con profilo/logout reale (no mock), avatar con iniziali utente
+- Tutte le pagine (`index.html`, `login.html`, `registrazione.html`, `dashboard.html`, `films.html`, `registi.html`, `cinemas.html`, `proiezioni.html`): incluso `route-guard.js`
+
+### Verifiche
+- URL diretto a pagina non consentita -> redirect corretto (verifica logica route-guard)
+- utente `User` non vede bottone "Area Admin" nella navbar (classe `hidden` gestita da `updateAuthUI`)
+- Test backend: **97/97 PASS** (nessuna modifica backend)
 
 ## Completato in sessione 2026-04-06 (Iterazione 3 — Fase 7.1 Manutenzione Frontend)
 
