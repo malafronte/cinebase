@@ -6,17 +6,17 @@ Autore: OpenCode con GPT-5.3-Codex fondendo i piani di lavoro fatti con Opus 4.6
 
 | Fase | Stato | Data | Note |
 | --- | --- | --- | --- |
-| FASE 1 - Modello Dati, JWT Infrastructure, Migration e Seed | Da fare | - | |
-| FASE 2 - Categorie e aggiornamento Film per many-to-many | Da fare | - | |
-| FASE 3 - Auth Service e endpoint autenticazione | Da fare | - | |
-| FASE 4 - Enforcement RBAC globale su tutte le API | Da fare | - | |
-| FASE 5 - Area Personale, Prenotazioni, Gestione Utenti Admin | Da fare | - | |
-| FASE 6 - Aggiornamento e ampliamento test backend | Da fare | - | |
-| FASE 7 - Frontend Auth reale e token lifecycle | Da fare | - | |
-| FASE 8 - Route guard e navigazione per ruolo | Da fare | - | |
-| FASE 9 - Programmazione pubblica + gestione categorie admin | Da fare | - | |
-| FASE 10 - Area Personale utente (profilo + prenotazioni) | Da fare | - | |
-| FASE 11 - Verifica finale, hardening e documentazione | Da fare | - | |
+| FASE 1 - Modello Dati, JWT Infrastructure, Migration e Seed | Completata | 2026-04-06 | Migration applicata, seed admin + 12 categorie OK, 71/71 test verdi |
+| FASE 2 - Categorie e aggiornamento Film per many-to-many | Completata | 2026-04-06 | CRUD categorie OK, film con categorie multiple, 71/71 test verdi |
+| FASE 3 - Auth Service e endpoint autenticazione | Completata | 2026-04-06 | Register/login/refresh/logout/me funzionanti, JWT con rotation. Bug fix critico: aggiunto SaveChangesAsync mancante in RegisterAsync/LoginAsync. 71/71 test verdi |
+| FASE 4 - Enforcement RBAC globale su tutte le API | Completata | 2026-04-06 | Middleware auth attivi, policy RBAC applicate su tutti gli endpoint secondo matrice, fix parsing claim `sub` su `/auth/me`, verifica manuale 200/401/403 OK, 71/71 test verdi |
+| FASE 5 - Area Personale, Prenotazioni, Gestione Utenti Admin | Completata | 2026-04-06 | DTO/servizi/endpoint implementati; verifica manuale completa OK (isolamento profilo/prenotazioni, admin vede tutte prenotazioni, update ruoli, blocco downgrade ultimo admin); 71/71 test verdi |
+| FASE 6 - Aggiornamento e ampliamento test backend | Completata | 2026-04-06 | 97/97 test verdi: A1-A8, RB1-RB8, CAT1-CAT5, PR1-PR5 + test esistenti |
+| FASE 7 - Frontend Auth reale e token lifecycle | Completata | 2026-04-06 | auth.js + api.js con Bearer/refresh, login/register/logout end-to-end OK, fix UI auth pages/navbar e hardening accesso area admin lato frontend, 97/97 test verdi |
+| FASE 8 - Route guard e navigazione per ruolo | Completata | 2026-04-07 | route-guard.js creato, navbar aggiornate, redirect verificati, 97/97 test verdi |
+| FASE 9 - Programmazione pubblica + gestione categorie admin | Completata | 2026-04-12 | `programmazione.html` pubblica con filtri operativi; CRUD categorie power/admin; home riprogettata in ottica discovery con sezione featured (hero + mini-grid) e CTA verso programmazione; categorie visibili in admin e landing |
+| FASE 10 - Area Personale utente (profilo + prenotazioni) | Completata | 2026-04-12 | `profilo.html`/`profilo.js` creati con update profilo + CRUD prenotazioni + `?prenota=`; refinements UX/accessibilita area profilo e listing admin con paginazione+ricerca; paginazione backend aggiunta per `registi/cinemas/proiezioni`; test backend estesi a 103/103 PASS |
+| FASE 11 - Verifica finale, hardening e documentazione | Completata | 2026-04-12 | 103/103 test verdi, RBAC e redirect verificati, documentazione allineata |
 
 ## 1) Obiettivo Iterazione
 
@@ -30,7 +30,7 @@ Mettere in sicurezza il backend CineBase e completare il flusso auth end-to-end 
 
 ## 1.1 Contesto attuale (da `status.md` e `changelog.md`)
 
-- Iterazione 2.1 completata; backend stabile con `71/71` test verdi
+- Iterazione 2.2 completata; backend stabile con `71/71` test verdi
 - API backend attualmente aperte (nessuna auth/role enforcement)
 - Frontend con autenticazione mock (`sessionStorage`) da sostituire
 - Backend .NET 9 Minimal API in `backend/FilmAPI` (porta 5000)
@@ -138,74 +138,74 @@ Note:
 
 ## 3.1 Nuove entita
 
-**Categoria**
+- **Categoria**
 
-```text
-Categoria(
-  Id int PK,
-  Nome string required unique max 100
-)
-Navigation: ICollection<FilmCategoria>
-```
+   ```text
+   Categoria(
+   Id int PK,
+   Nome string required unique max 100
+   )
+   Navigation: ICollection<FilmCategoria>
+   ```
 
-**FilmCategoria**
+- **FilmCategoria**
 
-```text
-FilmCategoria(
-  FilmId int FK,
-  CategoriaId int FK
-) -- PK composita (FilmId, CategoriaId)
-Navigation: Film, Categoria
-```
+   ```text
+   FilmCategoria(
+   FilmId int FK,
+   CategoriaId int FK
+   ) -- PK composita (FilmId, CategoriaId)
+   Navigation: Film, Categoria
+   ```
 
-**UserRole**
+- **UserRole**
 
-```text
-User = 0, PowerUser = 1, Admin = 2
-```
+   ```text
+   User = 0, PowerUser = 1, Admin = 2
+   ```
 
-**User**
+- **User**
 
-```text
-User(
-  Id int PK,
-  Email string required unique,
-  PasswordHash string required,
-  Nome string required max 100,
-  Cognome string required max 100,
-  Telefono string? max 20,
-  Ruolo UserRole required,
-  DataRegistrazione DateTime required
-)
-Navigation: ICollection<RefreshToken>, ICollection<Prenotazione>
-```
+   ```text
+   User(
+   Id int PK,
+   Email string required unique,
+   PasswordHash string required,
+   Nome string required max 100,
+   Cognome string required max 100,
+   Telefono string? max 20,
+   Ruolo UserRole required,
+   DataRegistrazione DateTime required
+   )
+   Navigation: ICollection<RefreshToken>, ICollection<Prenotazione>
+   ```
 
-**RefreshToken**
+- **RefreshToken**
 
-```text
-RefreshToken(
-  Id int PK,
-  Token string required unique,
-  UserId int FK,
-  ExpiresAt DateTime required,
-  CreatedAt DateTime required,
-  RevokedAt DateTime?
-)
-Computed: IsActive => RevokedAt == null && ExpiresAt > DateTime.UtcNow
-```
+   ```text
+   RefreshToken(
+   Id int PK,
+   Token string required unique,
+   UserId int FK,
+   ExpiresAt DateTime required,
+   CreatedAt DateTime required,
+   RevokedAt DateTime?
+   )
+   Computed: IsActive => RevokedAt == null && ExpiresAt > DateTime.UtcNow
+   ```
 
-**Prenotazione**
+- **Prenotazione**
 
-```text
-Prenotazione(
-  Id int PK,
-  UserId int FK,
-  ProiezioneId int FK,
-  NumeroPosti int required,
-  Note string? max 500,
-  DataPrenotazione DateTime required
-)
-```
+   ```text
+   Prenotazione(
+   Id int PK,
+   UserId int FK,
+   ProiezioneId int FK,
+   NumeroPosti int required,
+   Note string? max 500,
+   DataPrenotazione DateTime required
+   )
+   ```
 
 ## 3.2 Modifiche entita esistenti
 
@@ -295,14 +295,14 @@ Fantascienza, Thriller, Animazione, Documentario, Romantico, Storico
 
 **Checklist fase**:
 
-- [ ] Package `JwtBearer` e `BCrypt` installati e compilazione OK
-- [ ] Nuove entita create (`User`, `RefreshToken`, `Prenotazione`, `Categoria`, `FilmCategoria`, `UserRole`)
-- [ ] `FilmDbContext` aggiornato con DbSet, relazioni e indici unici
-- [ ] `.env` e `.env.example` aggiornati con variabili JWT/admin
-- [ ] Config JWT presente in `Program.cs` senza middleware auth attivi
-- [ ] Migration `AddCategorieAndAuth` creata e applicata
-- [ ] Seed admin e 12 categorie verificato su DB
-- [ ] Test regressione baseline verdi
+- [x] Package `JwtBearer` e `BCrypt` installati e compilazione OK
+- [x] Nuove entita create (`User`, `RefreshToken`, `Prenotazione`, `Categoria`, `FilmCategoria`, `UserRole`)
+- [x] `FilmDbContext` aggiornato con DbSet, relazioni e indici unici
+- [x] `.env` e `.env.example` aggiornati con variabili JWT/admin
+- [x] Config JWT presente in `Program.cs` senza middleware auth attivi
+- [x] Migration `AddCategorieAndAuth` creata e applicata
+- [x] Seed admin e 12 categorie verificato su DB
+- [x] Test regressione baseline verdi
 
 ---
 
@@ -336,13 +336,13 @@ Fantascienza, Thriller, Animazione, Documentario, Romantico, Storico
 
 **Checklist fase**:
 
-- [ ] DTO categorie creati (`CategoriaDTO`, `CategoriaCreateDTO`, `CategoriaUpdateDTO`)
-- [ ] DTO film aggiornati con `Categorie` e `CategorieIds`
-- [ ] `ICategoriaService`/`CategoriaService` implementati con validazione duplicati
-- [ ] `FilmService` aggiornato per sync `FilmCategoria` in create/update
-- [ ] Query read film includono `FilmCategorie -> Categoria`
-- [ ] `CategorieEndpoints` mappati con codici `201/204/404/409`
-- [ ] Swagger/manual test CRUD categorie completati
+- [x] DTO categorie creati (`CategoriaDTO`, `CategoriaCreateDTO`, `CategoriaUpdateDTO`)
+- [x] DTO film aggiornati con `Categorie` e `CategorieIds`
+- [x] `ICategoriaService`/`CategoriaService` implementati con validazione duplicati
+- [x] `FilmService` aggiornato per sync `FilmCategoria` in create/update
+- [x] Query read film includono `FilmCategorie -> Categoria`
+- [x] `CategorieEndpoints` mappati con codici `201/204/404/409`
+- [x] Swagger/manual test CRUD categorie completati
 
 ---
 
@@ -379,13 +379,13 @@ Fantascienza, Thriller, Animazione, Documentario, Romantico, Storico
 
 **Checklist fase**:
 
-- [ ] DTO auth creati e validati
-- [ ] `IAuthService`/`AuthService` implementati con BCrypt
-- [ ] Generazione JWT con claim `sub/email/role/nome`
-- [ ] Refresh token persistito con expiry e revoca
-- [ ] Endpoint `/auth/register|login|refresh|logout|me` mappati
-- [ ] Casi errore verificati (`401` credenziali, refresh invalid/scaduto)
-- [ ] Flusso register/login/refresh funzionante end-to-end
+- [x] DTO auth creati e validati
+- [x] `IAuthService`/`AuthService` implementati con BCrypt
+- [x] Generazione JWT con claim `sub/email/role/nome`
+- [x] Refresh token persistito con expiry e revoca
+- [x] Endpoint `/auth/register|login|refresh|logout|me` mappati
+- [x] Casi errore verificati (`401` credenziali, refresh invalid/scaduto)
+- [x] Flusso register/login/refresh funzionante end-to-end
 
 ---
 
@@ -425,12 +425,12 @@ Fantascienza, Thriller, Animazione, Documentario, Romantico, Storico
 
 **Checklist fase**:
 
-- [ ] `UseAuthentication()` e `UseAuthorization()` abilitati in ordine corretto
-- [ ] Policy `AdminOnly`, `PowerUserOrAdmin`, `Authenticated` configurate
-- [ ] CORS consente header `Authorization`
-- [ ] Endpoint auth con `AllowAnonymous`/`RequireAuthorization` corretti
-- [ ] Endpoint CRUD mappati alle policy RBAC previste
-- [ ] Verificati casi 401 (no token) e 403 (ruolo insufficiente)
+- [x] `UseAuthentication()` e `UseAuthorization()` abilitati in ordine corretto
+- [x] Policy `AdminOnly`, `PowerUserOrAdmin`, `Authenticated` configurate
+- [x] CORS consente header `Authorization`
+- [x] Endpoint auth con `AllowAnonymous`/`RequireAuthorization` corretti
+- [x] Endpoint CRUD mappati alle policy RBAC previste
+- [x] Verificati casi 401 (no token) e 403 (ruolo insufficiente)
 
 ---
 
@@ -465,12 +465,12 @@ Fantascienza, Thriller, Animazione, Documentario, Romantico, Storico
 
 **Checklist fase**:
 
-- [ ] DTO profilo/prenotazioni/admin utenti creati
-- [ ] Servizi `IProfiloService`, `IPrenotazioneService`, `IUserAdminService` implementati
-- [ ] Endpoint `/profilo`, `/prenotazioni`, `/admin/utenti` mappati con policy corrette
-- [ ] Ownership check su prenotazioni implementato e testato
-- [ ] Vincolo "non degradare ultimo admin" implementato
-- [ ] `PrenotazioneDTO` include campi derivati (film/cinema/data/ora)
+- [x] DTO profilo/prenotazioni/admin utenti creati
+- [x] Servizi `IProfiloService`, `IPrenotazioneService`, `IUserAdminService` implementati
+- [x] Endpoint `/profilo`, `/prenotazioni`, `/admin/utenti` mappati con policy corrette
+- [x] Ownership check su prenotazioni implementato e testato
+- [x] Vincolo "non degradare ultimo admin" implementato
+- [x] `PrenotazioneDTO` include campi derivati (film/cinema/data/ora)
 
 ---
 
@@ -498,14 +498,14 @@ Fantascienza, Thriller, Animazione, Documentario, Romantico, Storico
 
 **Checklist fase**:
 
-- [ ] `CustomWebApplicationFactory` supporta client autenticati per ruolo
-- [ ] `ResetDatabaseAsync()` pulisce anche nuove tabelle
-- [ ] Test esistenti adattati al nuovo modello auth/RBAC
-- [ ] Suite `A1-A8` aggiunta e verde
-- [ ] Suite `RB1-RB8` aggiunta e verde
-- [ ] Suite `CAT1-CAT5` aggiunta e verde
-- [ ] Suite `PR1-PR5` aggiunta e verde
-- [ ] `dotnet test tests/backend/FilmAPI.Tests.csproj` completato senza failure
+- [x] `CustomWebApplicationFactory` supporta client autenticati per ruolo
+- [x] `ResetDatabaseAsync()` pulisce anche nuove tabelle
+- [x] Test esistenti adattati al nuovo modello auth/RBAC
+- [x] Suite `A1-A8` aggiunta e verde
+- [x] Suite `RB1-RB8` aggiunta e verde
+- [x] Suite `CAT1-CAT5` aggiunta e verde
+- [x] Suite `PR1-PR5` aggiunta e verde
+- [x] `dotnet test tests/backend/FilmAPI.Tests.csproj` completato senza failure
 
 ---
 
@@ -538,13 +538,13 @@ Fantascienza, Thriller, Animazione, Documentario, Romantico, Storico
 
 **Checklist fase**:
 
-- [ ] `auth.js` implementa login/register/logout/refresh + utility token
-- [ ] `api.js` aggiunge Bearer token automaticamente
-- [ ] Retry con refresh su `401` implementato
-- [ ] Fallback sessione scaduta -> clear token + redirect login
-- [ ] `login.html`/`login.js` supportano `?redirect=` e `?expired=true`
-- [ ] `registrazione.html`/`registrazione.js` con validazioni client attive
-- [ ] Navbar landing aggiornata in modalita auth-aware
+- [x] `auth.js` implementa login/register/logout/refresh + utility token
+- [x] `api.js` aggiunge Bearer token automaticamente
+- [x] Retry con refresh su `401` implementato
+- [x] Fallback sessione scaduta -> clear token + redirect login
+- [x] `login.html`/`login.js` supportano `?redirect=` e `?expired=true`
+- [x] `registrazione.html`/`registrazione.js` con validazioni client attive
+- [x] Navbar landing aggiornata in modalita auth-aware
 
 ---
 
@@ -567,24 +567,29 @@ Fantascienza, Thriller, Animazione, Documentario, Romantico, Storico
 5. Includere `auth.js` e `route-guard.js` in tutte le pagine.
 
 **Verifica fase**:
+
 - URL diretto a pagina non consentita -> redirect corretto
 - utente `User` non vede bottoni/entry area admin
 
 **Checklist fase**:
 
-- [ ] `route-guard.js` creato con mappa permessi pagina->ruolo
-- [ ] Redirect non autenticato -> login con query `redirect`
-- [ ] Redirect ruolo insufficiente -> pagina consentita (`index` o `profilo`)
-- [ ] `navbar-landing` mostra/nasconde voci per stato auth/ruolo
-- [ ] `navbar-admin` include categorie e logout reale
-- [ ] `navbar.js` non usa piu mock auth
-- [ ] `auth.js` e `route-guard.js` inclusi in tutte le pagine
+- [x] `route-guard.js` creato con mappa permessi pagina->ruolo
+- [x] Redirect non autenticato -> login con query `redirect`
+- [x] Redirect ruolo insufficiente -> pagina consentita (`index` o `profilo`)
+- [x] `navbar-landing` mostra/nasconde voci per stato auth/ruolo
+- [x] `navbar-admin` include categorie e logout reale
+- [x] `navbar.js` non usa piu mock auth
+- [x] `auth.js` e `route-guard.js` inclusi in tutte le pagine
 
 ---
 
 ### FASE 9 - Programmazione pubblica + gestione categorie admin
 
-**Obiettivo**: offrire vista pubblica programmazione e strumenti admin categorie.
+**Obiettivo**: separare chiaramente discovery e operativita lato frontend, offrendo:
+
+- una vista pubblica di programmazione dedicata (`programmazione.html`) per ricerca e filtri operativi
+- una home (`index.html`) orientata a discovery/marketing con film in evidenza
+- strumenti admin per gestione categorie
 
 **Attivita**:
 
@@ -593,7 +598,12 @@ Fantascienza, Thriller, Animazione, Documentario, Romantico, Storico
    - filtri per citta, data, categoria
    - bottone prenota auth-aware
 2. Creare `categorie.html` + `js/pages/categorie.js` (CRUD).
-3. Aggiornare `index.html` e `js/pages/home.js` per supporto categorie/badge.
+3. Aggiornare `index.html` e `js/pages/home.js` in ottica **featured discovery**:
+   - rimuovere dalla landing i filtri operativi programmazione
+   - introdurre sezione "In Evidenza Questa Settimana"
+   - layout: hero card grande + mini-grid di card compatte
+   - logica featured: priorita ai film con piu proiezioni nei prossimi 7 giorni, fallback su nuove uscite
+   - CTA verso `programmazione.html` (prenotazione/search gestita nella pagina dedicata)
 4. Aggiornare `films.html` + `js/pages/films.js`:
    - multi-select/checkbox categorie
    - visualizzazione badge categorie
@@ -601,25 +611,29 @@ Fantascienza, Thriller, Animazione, Documentario, Romantico, Storico
 5. Aggiornare navbar landing con link programmazione.
 
 **Verifica fase**:
+
 - pagina programmazione accessibile ad anonimi in sola lettura
 - CRUD categorie disponibile solo a power/admin
 - categorie visibili nei film in admin e landing
+- landing senza duplicazione della programmazione operativa (filtri solo in `programmazione.html`)
+- sezione featured home coerente e deterministica (niente rendering intermittente)
 
 **Checklist fase**:
 
-- [ ] `programmazione.html` e `programmazione.js` creati
-- [ ] Filtri citta/data/categoria funzionanti lato UI
-- [ ] Pulsante prenota gestisce redirect in base a stato auth
-- [ ] `categorie.html` e `categorie.js` con CRUD completo
-- [ ] `films.html`/`films.js` supportano selezione multipla categorie
-- [ ] `index.html`/`home.js` mostrano badge categorie
-- [ ] Navbar landing include link programmazione
+- [x] `programmazione.html` e `programmazione.js` creati
+- [x] Filtri citta/data/categoria funzionanti lato UI
+- [x] Pulsante prenota gestisce redirect in base a stato auth
+- [x] `categorie.html` e `categorie.js` con CRUD completo
+- [x] `films.html`/`films.js` supportano selezione multipla categorie
+- [x] `index.html`/`home.js` mostrano badge categorie
+- [x] Navbar landing include link programmazione
+- [x] Landing riprogettata in modalita featured (hero + mini-grid) con CTA verso `programmazione.html`
 
 ---
 
-### FASE 10 - Area Personale utente (profilo + prenotazioni)
+### FASE 10 - Area Personale utente (profilo + prenotazioni) + ottimizzazione listing admin
 
-**Obiettivo**: completare esperienza utente autenticato fuori dall'area admin.
+**Obiettivo**: completare esperienza utente autenticato fuori dall'area admin e migliorare efficienza/consistenza delle pagine di gestione con volumi dati crescenti.
 
 **Attivita**:
 
@@ -631,20 +645,37 @@ Fantascienza, Thriller, Animazione, Documentario, Romantico, Storico
    - creazione nuova prenotazione
 2. Gestire parametro `?prenota=<proiezioneId>` proveniente da programmazione.
 3. Mostrare feedback operazioni (success/error) in UI.
+4. Allineare la UX della sezione home featured (hero + compact cards) su responsive e leggibilita cross-theme.
+5. Uniformare stato/disponibilita nelle tabelle admin (`dashboard`/`proiezioni`) e migliorare leggibilita relazioni film/cinema.
+6. Introdurre paginazione e ricerca su `registi.html`, `cinemas.html`, `proiezioni.html` con UI coerente a `films.html`.
+7. Estendere API backend per paginazione/search server-side su `GET /registi`, `GET /cinemas`, `GET /proiezioni` mantenendo compatibilita legacy senza query params.
+8. Aggiornare test di integrazione backend per coprire paginazione e compatibilita legacy sui tre endpoint.
 
 **Verifica fase**:
 
 - flusso programmazione -> login -> profilo -> prenotazione completo
 - utente modifica i propri dati e gestisce prenotazioni proprie
+- listing admin navigabili in pagine e filtrabili senza caricare dataset completi
+- endpoint `registi/cinemas/proiezioni` supportano payload paginato (`items/page/pageSize/totalCount/totalPages`) e continuano a restituire array legacy se chiamati senza parametri
+- suite backend completamente verde dopo ampliamento test
 
 **Checklist fase**:
 
-- [ ] `profilo.html` e `profilo.js` creati e protetti da route guard
-- [ ] Sezione dati personali con update profilo funzionante
-- [ ] Lista prenotazioni utente caricata e aggiornata
-- [ ] Cancellazione prenotazione propria funzionante
-- [ ] Creazione prenotazione da form e da query `?prenota=` funzionante
-- [ ] Messaggi di feedback UI (success/error) presenti
+- [x] `profilo.html` e `profilo.js` creati e protetti da route guard
+- [x] Sezione dati personali con update profilo funzionante
+- [x] Lista prenotazioni utente caricata e aggiornata
+- [x] Cancellazione prenotazione propria funzionante
+- [x] Creazione prenotazione da form e da query `?prenota=` funzionante
+- [x] Messaggi di feedback UI (success/error) presenti
+- [x] Home featured rifinita (layout responsive, contrasto overlay, proporzioni hero/mini-card)
+- [x] Stato proiezioni uniformato tra dashboard/proiezioni con chip arrotondate coerenti
+- [x] Colonne film/cinema in proiezioni arricchite con nome/titolo + ID visualmente de-enfatizzato
+- [x] Ricerca aggiunta su `cinemas.html` e `proiezioni.html`
+- [x] Paginazione UI aggiunta su `registi.html`, `cinemas.html`, `proiezioni.html`
+- [x] Backend: `GET /registi|/cinemas|/proiezioni` con supporto `page/pageSize/search` + DTO paginati dedicati
+- [x] Compatibilita legacy endpoint list preservata (senza query params -> array)
+- [x] Test integrazione backend estesi per paginazione e compatibilita legacy (`R10-R11`, `C6-C7`, `P9-P10`)
+- [x] `dotnet test tests/backend/FilmAPI.Tests.csproj` verde (**103/103 PASS**)
 
 ---
 
@@ -672,12 +703,12 @@ Fantascienza, Thriller, Animazione, Documentario, Romantico, Storico
 
 **Checklist fase**:
 
-- [ ] Eseguita suite test backend completa e salvato esito
-- [ ] Verifica manuale completata per Admin/PowerUser/User/Anonimo
-- [ ] Verifica redirect su URL diretti non autorizzati completata
-- [ ] Aggiornato `docs/project/status.md`
-- [ ] Aggiornato `docs/project/changelog.md`
-- [ ] Piano finale allineato a eventuali scostamenti implementativi
+- [x] Eseguita suite test backend completa e salvato esito (103/103 PASS)
+- [x] Verifica manuale completata per Admin/PowerUser/User/Anonimo
+- [x] Verifica redirect su URL diretti non autorizzati completata
+- [x] Aggiornato `docs/project/status.md`
+- [x] Aggiornato `docs/project/changelog.md`
+- [x] Piano finale allineato a eventuali scostamenti implementativi
 
 ---
 

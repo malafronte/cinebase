@@ -9,10 +9,18 @@ public static class RegistiEndpoints
 {
     public static void MapRegistiEndpoints(this WebApplication app)
     {
-        var group = app.MapGroup("/registi");
+        var group = app.MapGroup("/registi").RequireAuthorization("PowerUserOrAdmin");
 
-        group.MapGet("", async (IRegistaService service) =>
-            await service.GetAllAsync());
+        group.MapGet("", async (int? page, int? pageSize, string? search, IRegistaService service) =>
+        {
+            if (!page.HasValue && !pageSize.HasValue && string.IsNullOrWhiteSpace(search))
+            {
+                return Results.Ok(await service.GetAllAsync());
+            }
+
+            var result = await service.GetPagedAsync(page ?? 1, pageSize ?? 10, search);
+            return Results.Ok(result);
+        });
 
         group.MapGet("/{id}", async (int id, IRegistaService service) =>
         {

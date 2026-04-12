@@ -20,13 +20,13 @@ public static class FilmsEndpoints
 
             var result = await service.GetPagedAsync(page ?? 1, pageSize ?? 10, search);
             return Results.Ok(result);
-        });
+        }).AllowAnonymous();
 
         group.MapGet("/{id}", async (int id, IFilmService service) =>
         {
             var result = await service.GetByIdAsync(id);
             return result is null ? Results.NotFound() : Results.Ok(result);
-        });
+        }).AllowAnonymous();
 
         group.MapPost("", async (FilmCreateDTO dto, IFilmService service) =>
         {
@@ -39,7 +39,7 @@ public static class FilmsEndpoints
             {
                 return Results.BadRequest(ex.Message);
             }
-        });
+        }).RequireAuthorization("PowerUserOrAdmin");
 
         group.MapPut("/{id}", async (int id, FilmUpdateDTO dto, IFilmService service) =>
         {
@@ -52,12 +52,12 @@ public static class FilmsEndpoints
             {
                 return Results.BadRequest(ex.Message);
             }
-        });
+        }).RequireAuthorization("PowerUserOrAdmin");
 
         group.MapDelete("/{id}", async (int id, IFilmService service) =>
         {
             var result = await service.DeleteAsync(id);
             return result ? Results.NoContent() : Results.NotFound();
-        });
+        }).RequireAuthorization("PowerUserOrAdmin");
     }
 }

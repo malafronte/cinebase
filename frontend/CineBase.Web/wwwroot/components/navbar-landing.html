@@ -9,22 +9,52 @@
     
     <!-- Desktop Links -->
     <div class="hidden md:flex items-center gap-6">
-      <a href="#programmazione" class="btn-outline-brand text-sm tracking-widest">
+      <a href="/programmazione.html" class="btn-outline-brand text-sm tracking-widest">
         Programmazione
       </a>
-      <a href="/films.html" class="text-brand-on-surface hover:text-brand-gold transition-colors font-semibold text-sm tracking-wide">
+      <a href="/films.html" id="nav-films-link" class="hidden text-brand-on-surface hover:text-brand-gold transition-colors font-semibold text-sm tracking-wide admin-only">
         Film
       </a>
-      <a href="/cinemas.html" class="text-brand-on-surface hover:text-brand-gold transition-colors font-semibold text-sm tracking-wide">
+      <a href="/cinemas.html" id="nav-cinemas-link" class="hidden text-brand-on-surface hover:text-brand-gold transition-colors font-semibold text-sm tracking-wide admin-only">
         Sale
       </a>
       <button onclick="CineBaseTheme.toggle()" class="theme-toggle-btn" title="Cambia tema">
         <i class="fa-solid fa-moon theme-toggle-icon-moon text-lg"></i>
         <i class="fa-solid fa-sun theme-toggle-icon-sun text-lg" style="display:none"></i>
       </button>
-      <a href="/dashboard.html" class="btn-gold-lg">
+
+      <!-- Admin entry - shown only for PowerUser/Admin -->
+      <a href="/dashboard.html" id="admin-area-btn" class="hidden btn-gold text-sm tracking-widest admin-only">
         Area Admin
       </a>
+
+      <!-- Auth Links - shown when NOT logged in -->
+      <a href="/login.html" id="login-btn" class="btn-outline-brand text-sm">
+        Login
+      </a>
+      <a href="/registrazione.html" id="register-btn" class="btn-gold text-sm">
+        Registrati
+      </a>
+
+      <!-- User Dropdown - shown when logged in -->
+      <div id="user-dropdown" class="hidden relative">
+        <button id="user-menu-toggle" class="flex items-center gap-2 text-brand-on-surface hover:text-brand-gold transition-colors">
+          <span id="user-name" class="font-semibold text-sm"></span>
+          <i class="fa-solid fa-chevron-down text-xs"></i>
+        </button>
+        <div id="user-menu" class="hidden absolute right-0 mt-2 w-48 bg-brand-surface-container rounded-xl shadow-lg border border-brand-outline-variant/20 py-2">
+          <a href="/profilo.html" class="block px-4 py-2 text-brand-on-surface hover:text-brand-gold hover:bg-brand-surface-container-high">
+            <i class="fa-solid fa-user mr-2"></i>Profilo
+          </a>
+          <a href="/profilo.html#prenotazioni" class="block px-4 py-2 text-brand-on-surface hover:text-brand-gold hover:bg-brand-surface-container-high">
+            <i class="fa-solid fa-ticket mr-2"></i>Prenotazioni
+          </a>
+          <hr class="my-2 border-brand-outline-variant/30">
+          <button id="logout-btn" class="nav-menu-danger w-full text-left px-4 py-2">
+            <i class="fa-solid fa-sign-out-alt mr-2"></i>Logout
+          </button>
+        </div>
+      </div>
     </div>
     
     <!-- Mobile Menu Toggle -->
@@ -38,14 +68,143 @@
   <!-- Mobile Menu -->
   <div id="mobile-menu" class="hidden md:hidden bg-brand-surface-container border-t border-brand-outline-variant/20">
     <div class="px-4 py-4 space-y-3">
-      <a href="#programmazione" class="block py-2 text-brand-on-surface hover:text-brand-gold">Programmazione</a>
-      <a href="/films.html" class="block py-2 text-brand-on-surface hover:text-brand-gold">Film</a>
-      <a href="/cinemas.html" class="block py-2 text-brand-on-surface hover:text-brand-gold">Sale</a>
+      <a href="/programmazione.html" class="block py-2 text-brand-on-surface hover:text-brand-gold">Programmazione</a>
+      <a href="/films.html" id="mobile-nav-films-link" class="hidden block py-2 text-brand-on-surface hover:text-brand-gold admin-only">Film</a>
+      <a href="/cinemas.html" id="mobile-nav-cinemas-link" class="hidden block py-2 text-brand-on-surface hover:text-brand-gold admin-only">Sale</a>
       <button onclick="CineBaseTheme.toggle()" class="theme-toggle-btn" title="Cambia tema">
         <i class="fa-solid fa-moon theme-toggle-icon-moon text-lg"></i>
         <i class="fa-solid fa-sun theme-toggle-icon-sun text-lg" style="display:none"></i>
       </button>
-      <a href="/dashboard.html" class="block py-3 btn-gold-lg text-center rounded-xl">Area Admin</a>
+      
+      <!-- Admin entry mobile - shown only for PowerUser/Admin -->
+      <a href="/dashboard.html" id="mobile-admin-area-btn" class="hidden block py-2 btn-gold text-center rounded-xl admin-only">Area Admin</a>
+
+      <!-- Auth Links Mobile - shown when NOT logged in -->
+      <div id="mobile-auth-links">
+        <a href="/login.html" class="block py-2 text-brand-on-surface hover:text-brand-gold">Login</a>
+        <a href="/registrazione.html" class="block py-3 btn-gold text-center rounded-xl">Registrati</a>
+      </div>
+
+      <!-- User Menu Mobile - shown when logged in -->
+      <div id="mobile-user-menu" class="hidden">
+        <p id="mobile-user-name" class="py-2 text-brand-gold font-semibold"></p>
+        <a href="/profilo.html" class="block py-2 text-brand-on-surface hover:text-brand-gold">Profilo</a>
+        <a href="/profilo.html#prenotazioni" class="block py-2 text-brand-on-surface hover:text-brand-gold">Prenotazioni</a>
+        <button id="mobile-logout-btn" class="nav-menu-danger w-full text-left py-3 rounded-xl mt-2">
+          Logout
+        </button>
+      </div>
     </div>
   </div>
 </nav>
+
+<script>
+(function() {
+  const loginBtn = document.getElementById('login-btn');
+  const registerBtn = document.getElementById('register-btn');
+  const userDropdown = document.getElementById('user-dropdown');
+  const userName = document.getElementById('user-name');
+  const userMenuToggle = document.getElementById('user-menu-toggle');
+  const userMenu = document.getElementById('user-menu');
+  const logoutBtn = document.getElementById('logout-btn');
+  const mobileAuthLinks = document.getElementById('mobile-auth-links');
+  const mobileUserMenu = document.getElementById('mobile-user-menu');
+  const mobileUserName = document.getElementById('mobile-user-name');
+  const mobileLogoutBtn = document.getElementById('mobile-logout-btn');
+
+  function normalizeRole(role) {
+    if (role == null) return '';
+    const value = String(role).trim().toLowerCase();
+    if (value === '2' || value === 'admin') return 'admin';
+    if (value === '1' || value === 'poweruser') return 'poweruser';
+    if (value === '0' || value === 'user') return 'user';
+    return value;
+  }
+
+  function updateAuthUI() {
+    if (typeof Auth === 'undefined' || !Auth) {
+      document.querySelectorAll('.admin-only').forEach(el => el.classList.add('hidden'));
+      return;
+    }
+
+    const isLoggedIn = Auth.isLoggedIn();
+    const role = normalizeRole(isLoggedIn ? (Auth.getUserRole() ?? null) : null);
+    const isAdminOrPowerUser = role === 'admin' || role === 'poweruser';
+
+    if (isLoggedIn && Auth.getUser()) {
+      const user = Auth.getUser();
+      if (loginBtn) loginBtn.classList.add('hidden');
+      if (registerBtn) registerBtn.classList.add('hidden');
+      if (userDropdown) {
+        userDropdown.classList.remove('hidden');
+        userName.textContent = user.nome || user.email || 'Utente';
+      }
+      if (mobileAuthLinks) mobileAuthLinks.classList.add('hidden');
+      if (mobileUserMenu) {
+        mobileUserMenu.classList.remove('hidden');
+        mobileUserName.textContent = user.nome || user.email || 'Utente';
+      }
+    } else {
+      if (loginBtn) loginBtn.classList.remove('hidden');
+      if (registerBtn) registerBtn.classList.remove('hidden');
+      if (userDropdown) userDropdown.classList.add('hidden');
+      if (mobileAuthLinks) mobileAuthLinks.classList.remove('hidden');
+      if (mobileUserMenu) mobileUserMenu.classList.add('hidden');
+    }
+
+    document.querySelectorAll('.admin-only').forEach(el => {
+      if (isAdminOrPowerUser) {
+        el.classList.remove('hidden');
+      } else {
+        el.classList.add('hidden');
+      }
+    });
+  }
+
+  function toggleUserMenu() {
+    if (userMenu) userMenu.classList.toggle('hidden');
+  }
+
+  function handleLogout() {
+    Auth?.logout().then(() => {
+      window.location.href = '/index.html';
+    }).catch(() => {
+      window.location.href = '/index.html';
+    });
+  }
+
+  if (userMenuToggle) {
+    userMenuToggle.addEventListener('click', toggleUserMenu);
+  }
+
+  if (logoutBtn) {
+    logoutBtn.addEventListener('click', handleLogout);
+  }
+
+  if (mobileLogoutBtn) {
+    mobileLogoutBtn.addEventListener('click', handleLogout);
+  }
+
+  document.addEventListener('click', (e) => {
+    if (userMenuToggle && userMenu && !userMenuToggle.contains(e.target) && !userMenu.contains(e.target)) {
+      userMenu.classList.add('hidden');
+    }
+  });
+
+  window.updateAuthUI = updateAuthUI;
+  
+  if (typeof window.initializeNavbar === 'function') {
+    const originalInitialize = window.initializeNavbar;
+    window.initializeNavbar = function() {
+      originalInitialize();
+      updateAuthUI();
+    };
+  } else {
+    window.initializeNavbar = updateAuthUI;
+  }
+  
+  updateAuthUI();
+  
+  document.addEventListener('components:loaded', updateAuthUI);
+})();
+</script>

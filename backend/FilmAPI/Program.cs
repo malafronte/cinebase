@@ -1,6 +1,9 @@
 using DotNetEnv;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Diagnostics.EntityFrameworkCore;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
+using System.Text;
 using FilmAPI.Data;
 using FilmAPI.Endpoints;
 using FilmAPI.Services;
@@ -36,6 +39,11 @@ builder.Services.AddScoped<IFilmService, FilmService>();
 builder.Services.AddScoped<ICinemaService, CinemaService>();
 builder.Services.AddScoped<IProiezioneService, ProiezioneService>();
 builder.Services.AddScoped<IMediaService, MediaService>();
+builder.Services.AddScoped<ICategoriaService, CategoriaService>();
+builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<IProfiloService, ProfiloService>();
+builder.Services.AddScoped<IPrenotazioneService, PrenotazioneService>();
+builder.Services.AddScoped<IUserAdminService, UserAdminService>();
 
 builder.Services.AddOpenApi();
 builder.Services.AddEndpointsApiExplorer();
@@ -46,8 +54,21 @@ builder.Services.AddCors(options =>
     {
         policy.WithOrigins("http://localhost:5001", "http://127.0.0.1:5001")
               .AllowAnyHeader()
-              .AllowAnyMethod();
+              .AllowAnyMethod()
+              .WithExposedHeaders("Authorization");
     });
+});
+
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("AdminOnly", policy =>
+        policy.RequireAssertion(context =>
+            context.User.HasClaim(c => (c.Type == "role" || c.Type == System.Security.Claims.ClaimTypes.Role) && c.Value == "Admin")));
+    options.AddPolicy("PowerUserOrAdmin", policy =>
+        policy.RequireAssertion(context =>
+            context.User.HasClaim(c => (c.Type == "role" || c.Type == System.Security.Claims.ClaimTypes.Role) && (c.Value == "PowerUser" || c.Value == "Admin"))));
+    options.AddPolicy("Authenticated", policy =>
+        policy.RequireAuthenticatedUser());
 });
 
 builder.Services.AddOpenApiDocument(config =>
@@ -57,9 +78,51 @@ builder.Services.AddOpenApiDocument(config =>
     config.Version = "v1";
 });
 
+var jwtSecret = Environment.GetEnvironmentVariable("JWT_SECRET") ?? "SuperSecretKeyForCineBaseJWTAuth2026!";
+var jwtIssuer = Environment.GetEnvironmentVariable("JWT_ISSUER") ?? "CineBaseAPI";
+var jwtAudience = Environment.GetEnvironmentVariable("JWT_AUDIENCE") ?? "CineBaseWeb";
+
+builder.Services.AddAuthentication(options =>
+{
+    options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+})
+.AddJwtBearer(options =>
+{
+    options.TokenValidationParameters = new TokenValidationParameters
+    {
+        ValidateIssuer = true,
+        ValidateAudience = true,
+        ValidateLifetime = true,
+        ValidateIssuerSigningKey = true,
+        ValidIssuer = jwtIssuer,
+        ValidAudience = jwtAudience,
+        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecret)),
+        RoleClaimType = "role"
+    };
+    options.Events = new JwtBearerEvents
+    {
+        OnTokenValidated = context =>
+        {
+            var identity = context.Principal?.Identity as System.Security.Claims.ClaimsIdentity;
+            if (identity != null)
+            {
+                var roleClaim = identity.FindFirst("role");
+                if (roleClaim != null)
+                {
+                    identity.AddClaim(new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.Role, roleClaim.Value));
+                }
+            }
+            return System.Threading.Tasks.Task.CompletedTask;
+        }
+    };
+});
+
 var app = builder.Build();
 
 app.UseCors("AllowCineBaseFrontend");
+app.UseAuthentication();
+app.UseAuthorization();
 app.UseStaticFiles();
 
 if (app.Environment.IsDevelopment())
@@ -79,6 +142,17 @@ app.MapFilmsEndpoints();
 app.MapCinemasEndpoints();
 app.MapProiezioniEndpoints();
 app.MapMediaEndpoints();
+app.MapCategorieEndpoints();
+app.MapAuthEndpoints();
+app.MapProfiloEndpoints();
+app.MapPrenotazioniEndpoints();
+app.MapAdminUtentiEndpoints();
+
+using (var scope = app.Services.CreateScope())
+{
+    var seeder = new DataSeeder(scope.ServiceProvider.GetRequiredService<FilmDbContext>());
+    await seeder.SeedAsync();
+}
 
 app.Run();
 

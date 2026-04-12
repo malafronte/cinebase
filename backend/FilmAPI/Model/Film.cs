@@ -31,4 +31,5 @@ public class Film
     public string? FilmatoPath { get; set; }
     
     public ICollection<Proiezione> Proiezioni { get; set; } = new List<Proiezione>();
+    public ICollection<FilmCategoria> FilmCategorie { get; set; } = new List<FilmCategoria>();
 }

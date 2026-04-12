@@ -1,58 +1,26 @@
 <!DOCTYPE html>
-<html lang="it">
+<html lang="it-IT">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>CineBase - Gestione Cinema</title>
-  
+
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-  
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          colors: {
-            brand: {
-              gold: 'var(--brand-gold)',
-              'gold-dark': 'var(--brand-gold-dark)',
-              'gold-light': 'var(--brand-gold-light)',
-              indigo: 'var(--brand-indigo)',
-              'indigo-light': 'var(--brand-indigo-light)',
-              cyan: 'var(--brand-cyan)',
-              'cyan-light': 'var(--brand-cyan-light)',
-              emerald: 'var(--brand-emerald)',
-              surface: 'var(--brand-surface)',
-              'surface-dim': 'var(--brand-surface-dim)',
-              'surface-container': 'var(--brand-surface-container)',
-              'surface-container-high': 'var(--brand-surface-container-high)',
-              'surface-container-highest': 'var(--brand-surface-container-highest)',
-              'surface-container-low': 'var(--brand-surface-container-low)',
-              'surface-container-lowest': 'var(--brand-surface-container-lowest)',
-              'on-surface': 'var(--brand-on-surface)',
-              'on-surface-variant': 'var(--brand-on-surface-variant)',
-              outline: 'var(--brand-outline)',
-              'outline-variant': 'var(--brand-outline-variant)',
-              error: 'var(--brand-error)',
-              'error-container': 'var(--brand-error-container)',
-              'sidebar-from': 'var(--brand-sidebar-from)',
-              'sidebar-to': 'var(--brand-sidebar-to)',
-              'sidebar-text': 'var(--brand-sidebar-text)',
-            }
-          }
-        }
-      }
-    }
-  </script>
-  
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <script src="/js/tailwind-config.js"></script>
+
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
+    rel="stylesheet">
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
   <link href="/css/styles.css" rel="stylesheet">
   <script src="/js/theme.js"></script>
+  <script src="/js/route-guard.js"></script>
 </head>
+
 <body class="bg-brand-surface text-brand-on-surface font-sans">
   <div id="navbar-container"></div>
-  
+
   <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
     <!-- Page Header -->
     <div class="flex flex-col md:flex-row md:items-center md:justify-between mb-8">
@@ -61,12 +29,13 @@
         <p class="text-sm text-brand-on-surface-variant mt-1">Gestisci le sale cinematografiche</p>
       </div>
       <div class="mt-4 md:mt-0">
-        <button onclick="openModal('cinema-modal', 'Aggiungi Cinema')" class="btn-gold text-white px-4 py-2 rounded-lg text-sm font-medium">
+        <button onclick="openModal('cinema-modal', 'Aggiungi Cinema')"
+          class="btn-gold text-white px-4 py-2 rounded-lg text-sm font-medium">
           <i class="fa-solid fa-plus mr-2"></i>Aggiungi Cinema
         </button>
       </div>
     </div>
-    
+
     <!-- Stats -->
     <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
       <div class="card-elevated overflow-hidden">
@@ -83,7 +52,18 @@
         </div>
       </div>
     </div>
-    
+
+    <!-- Table Controls -->
+    <div class="card-elevated mb-6 p-4">
+      <div class="flex flex-col md:flex-row gap-4">
+        <div class="flex-1 relative">
+          <input type="text" id="search-input" title="Cerca cinema" placeholder="Cerca cinema per nome, città o indirizzo..."
+            class="ghost-input px-4 py-2 w-full">
+          <i class="fa-solid fa-search absolute left-3 top-1/2 -translate-y-1/2 text-brand-on-surface-variant"></i>
+        </div>
+      </div>
+    </div>
+
     <!-- Table -->
     <div class="card-elevated overflow-x-auto">
       <table class="min-w-full divide-y divide-brand-outline-variant/10">
@@ -97,25 +77,57 @@
           </tr>
         </thead>
         <tbody id="cinemas-table-body" class="divide-y divide-brand-outline-variant/10">
-          <tr><td colspan="5" class="px-6 py-4 text-center text-brand-on-surface-variant">Caricamento...</td></tr>
+          <tr>
+            <td colspan="5" class="px-6 py-4 text-center text-brand-on-surface-variant">Caricamento...</td>
+          </tr>
         </tbody>
       </table>
+      <div
+        class="px-6 py-4 border-t border-brand-outline-variant/10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <p id="pagination-info" class="text-sm text-brand-on-surface-variant">Caricamento...</p>
+        <div class="flex items-center gap-2">
+          <button id="pagination-first" onclick="goToFirstPage()" type="button" title="Prima pagina"
+            aria-label="Vai alla prima pagina"
+            class="px-3 py-1.5 border border-brand-outline-variant rounded-lg text-sm text-brand-on-surface btn-page disabled:opacity-50 disabled:cursor-not-allowed">
+            <i class="fa-solid fa-angles-left"></i>
+          </button>
+          <button id="pagination-prev" onclick="goToPrevPage()" type="button" title="Pagina precedente"
+            aria-label="Vai alla pagina precedente"
+            class="px-3 py-1.5 border border-brand-outline-variant rounded-lg text-sm text-brand-on-surface btn-page disabled:opacity-50 disabled:cursor-not-allowed">
+            <i class="fa-solid fa-chevron-left"></i>
+          </button>
+          <span id="page-indicator" class="text-sm text-brand-on-surface px-2">Pagina 1 di 1</span>
+          <button id="pagination-next" onclick="goToNextPage()" type="button" title="Pagina successiva"
+            aria-label="Vai alla pagina successiva"
+            class="px-3 py-1.5 border border-brand-outline-variant rounded-lg text-sm text-brand-on-surface btn-page disabled:opacity-50 disabled:cursor-not-allowed">
+            <i class="fa-solid fa-chevron-right"></i>
+          </button>
+          <button id="pagination-last" onclick="goToLastPage()" type="button" title="Ultima pagina"
+            aria-label="Vai all'ultima pagina"
+            class="px-3 py-1.5 border border-brand-outline-variant rounded-lg text-sm text-brand-on-surface btn-page disabled:opacity-50 disabled:cursor-not-allowed">
+            <i class="fa-solid fa-angles-right"></i>
+          </button>
+        </div>
+      </div>
     </div>
   </main>
-  
+
   <div id="footer-container"></div>
-  
+
   <div id="toast-container" class="fixed bottom-4 right-4 z-50"></div>
-  
+
   <!-- Modal -->
   <div id="cinema-modal" class="fixed inset-0 z-50 hidden">
     <div class="fixed inset-0 bg-gray-500/75 modal-backdrop"></div>
     <div class="fixed inset-0 z-10 overflow-y-auto">
       <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
-        <div class="relative transform overflow-hidden rounded-xl bg-brand-surface-container-lowest text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg">
+        <div
+          class="relative transform overflow-hidden rounded-xl bg-brand-surface-container-lowest text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg">
           <div class="bg-brand-surface-container-lowest px-6 pt-6 pb-4">
             <h3 class="text-lg font-bold text-brand-on-surface" id="modal-title">Aggiungi Cinema</h3>
-            <button type="button" class="absolute top-4 right-4 text-brand-on-surface-variant hover:text-brand-on-surface" onclick="closeModal('cinema-modal')">
+            <button type="button"
+              class="absolute top-4 right-4 text-brand-on-surface-variant hover:text-brand-on-surface"
+              onclick="closeModal('cinema-modal')" title="Chiudi" aria-label="Chiudi modal">
               <i class="fa-solid fa-xmark text-xl"></i>
             </button>
           </div>
@@ -123,56 +135,68 @@
             <form id="cinema-form" class="space-y-4">
               <input type="hidden" name="id" value="">
               <div>
-                <label class="block text-sm font-medium text-brand-on-surface mb-1">Nome</label>
-                <input type="text" name="nome" required class="ghost-input w-full px-4 py-2">
+                <label for="cinema-nome" class="block text-sm font-medium text-brand-on-surface mb-1">Nome</label>
+                <input id="cinema-nome" type="text" name="nome" required class="ghost-input w-full px-4 py-2"
+                  title="Nome del cinema">
               </div>
               <div>
-                <label class="block text-sm font-medium text-brand-on-surface mb-1">Indirizzo</label>
-                <input type="text" name="indirizzo" class="ghost-input w-full px-4 py-2">
+                <label for="cinema-indirizzo"
+                  class="block text-sm font-medium text-brand-on-surface mb-1">Indirizzo</label>
+                <input id="cinema-indirizzo" type="text" name="indirizzo" class="ghost-input w-full px-4 py-2"
+                  title="Indirizzo del cinema">
               </div>
               <div>
-                <label class="block text-sm font-medium text-brand-on-surface mb-1">Città</label>
-                <input type="text" name="citta" class="ghost-input w-full px-4 py-2">
+                <label for="cinema-citta" class="block text-sm font-medium text-brand-on-surface mb-1">Città</label>
+                <input id="cinema-citta" type="text" name="citta" class="ghost-input w-full px-4 py-2"
+                  title="Città del cinema">
               </div>
             </form>
           </div>
           <div class="bg-brand-surface-container-low px-6 py-4 flex justify-end gap-3">
-            <button type="button" class="btn-outline-brand px-4 py-2 rounded-lg text-sm font-medium" onclick="closeModal('cinema-modal')">Annulla</button>
+            <button type="button" class="btn-outline-brand px-4 py-2 rounded-lg text-sm font-medium"
+              onclick="closeModal('cinema-modal')">Annulla</button>
             <button type="submit" form="cinema-form" class="btn-gold">Salva</button>
           </div>
         </div>
       </div>
     </div>
   </div>
-  
+
   <!-- Delete Modal -->
   <div id="delete-modal" class="fixed inset-0 z-50 hidden">
     <div class="fixed inset-0 bg-gray-500/75 modal-backdrop"></div>
     <div class="fixed inset-0 z-10 overflow-y-auto">
       <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
-        <div class="relative transform overflow-hidden rounded-xl bg-brand-surface-container-lowest text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-md">
+        <div
+          class="relative transform overflow-hidden rounded-xl bg-brand-surface-container-lowest text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-md">
           <div class="bg-brand-surface-container-lowest px-6 pt-6 pb-4">
             <div class="flex items-center gap-4">
-              <div class="flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-brand-error-container">
+              <div
+                class="flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-brand-error-container">
                 <i class="fa-solid fa-triangle-exclamation text-red-600 text-xl"></i>
               </div>
               <div>
                 <h3 class="text-lg font-bold text-brand-on-surface">Conferma Eliminazione</h3>
-                <p class="text-sm text-brand-on-surface-variant mt-1" id="delete-message">Sei sicuro di voler eliminare questo elemento?</p>
+                <p class="text-sm text-brand-on-surface-variant mt-1" id="delete-message">Sei sicuro di voler eliminare
+                  questo elemento?</p>
               </div>
             </div>
           </div>
           <div class="bg-brand-surface-container-low px-6 py-4 flex justify-end gap-3">
-            <button type="button" class="btn-outline-brand px-4 py-2 rounded-lg text-sm font-medium" onclick="closeDeleteModal()">Annulla</button>
-            <button type="button" class="px-4 py-2 bg-red-600 text-white rounded-lg text-sm font-medium hover:bg-red-700" id="confirm-delete-btn">Elimina</button>
+            <button type="button" class="btn-outline-brand px-4 py-2 rounded-lg text-sm font-medium"
+              onclick="closeDeleteModal()">Annulla</button>
+            <button type="button"
+              class="px-4 py-2 bg-red-600 text-white rounded-lg text-sm font-medium hover:bg-red-700"
+              id="confirm-delete-btn">Elimina</button>
           </div>
         </div>
       </div>
     </div>
   </div>
-  
+
   <script src="/js/utils.js"></script>
   <script src="/js/api.js"></script>
+  <script src="/js/auth.js"></script>
   <script src="/js/template-loader.js"></script>
   <script src="/js/form-handlers.js"></script>
   <script src="/js/navbar.js"></script>
@@ -193,4 +217,6 @@
     function closeDeleteModal() { document.getElementById('delete-modal').classList.add('hidden'); }
   </script>
 </body>
+
 </html>
+

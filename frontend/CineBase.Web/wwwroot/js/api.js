@@ -1,26 +1,169 @@
 // Configurazione base
 const API_BASE_URL = 'http://localhost:5000';
 
-// Helper function per fetch con error handling
+let isRefreshing = false;
+let refreshSubscribers = [];
+
+function subscribeTokenRefresh(callback) {
+  refreshSubscribers.push(callback);
+}
+
+function onTokenRefreshed(token) {
+  refreshSubscribers.forEach(callback => callback(token));
+  refreshSubscribers = [];
+}
+
+function getAuthSafe() {
+  return typeof window !== 'undefined' && window.Auth ? window.Auth : null;
+}
+
+function normalizeRole(role) {
+  if (role == null) return '';
+  const value = String(role).trim().toLowerCase();
+  if (value === '2' || value === 'admin') return 'admin';
+  if (value === '1' || value === 'poweruser') return 'poweruser';
+  if (value === '0' || value === 'user') return 'user';
+  return value;
+}
+
+function isAdminAreaPath(pathname) {
+  const adminPaths = new Set([
+    '/dashboard.html',
+    '/films.html',
+    '/registi.html',
+    '/cinemas.html',
+    '/proiezioni.html',
+    '/categorie.html'
+  ]);
+  return adminPaths.has((pathname || '').toLowerCase());
+}
+
+function enforceAdminAreaAccess() {
+  const auth = getAuthSafe();
+  if (!auth) return true;
+  if (!isAdminAreaPath(window.location.pathname)) return true;
+
+  if (!auth.isLoggedIn()) {
+    const redirectUrl = window.location.pathname + window.location.search;
+    auth.redirectToLogin(redirectUrl);
+    return false;
+  }
+
+  const role = normalizeRole(auth.getUserRole?.());
+  if (role === 'admin' || role === 'poweruser') {
+    return true;
+  }
+
+  window.location.href = '/index.html?forbidden=true';
+  return false;
+}
+
+async function parseSuccessfulResponse(response) {
+  if (response.status === 204) return null;
+
+  const contentType = response.headers.get('content-type') || '';
+  if (contentType.includes('application/json')) {
+    return response.json();
+  }
+
+  return response.text();
+}
+
+// Helper function per fetch con error handling e retry su 401
 async function apiFetch(endpoint, options = {}) {
+  if (!enforceAdminAreaAccess()) {
+    throw { status: 403, message: 'Non autorizzato ad accedere a questa pagina' };
+  }
+
   const defaultOptions = {
     headers: {
       'Content-Type': 'application/json'
     }
   };
 
+  const auth = getAuthSafe();
+  const accessToken = auth?.getAccessToken?.();
+  if (accessToken) {
+    defaultOptions.headers['Authorization'] = `Bearer ${accessToken}`;
+  }
+
+  const requestOptions = {
+    ...defaultOptions,
+    ...options,
+    headers: {
+      ...defaultOptions.headers,
+      ...(options.headers || {})
+    }
+  };
+
   let response;
 
   try {
-    response = await fetch(`${API_BASE_URL}${endpoint}`, {
-      ...defaultOptions,
-      ...options
-    });
+    response = await fetch(`${API_BASE_URL}${endpoint}`, requestOptions);
   } catch {
     throw {
       status: 0,
-      message: 'Impossibile raggiungere il backend. Verifica che sia avviato su http://localhost:5000.'
+      message: 'Impossibile connettersi al server. Verifica che il servizio sia attivo.'
     };
+  }
+
+  if (response.status === 401 && !options._noRetry && auth) {
+
+    if (isRefreshing) {
+      return new Promise((resolve, reject) => {
+        subscribeTokenRefresh(async (newToken) => {
+          try {
+            const retryOptions = {
+              ...requestOptions,
+              _noRetry: true,
+              headers: {
+                ...requestOptions.headers,
+                Authorization: `Bearer ${newToken}`
+              }
+            };
+            const retryResponse = await fetch(`${API_BASE_URL}${endpoint}`, retryOptions);
+            if (retryResponse.ok) {
+              resolve(parseSuccessfulResponse(retryResponse));
+            } else {
+              throw { status: retryResponse.status, message: 'Richiesta fallita dopo refresh' };
+            }
+          } catch (err) {
+            reject(err);
+          }
+        });
+      });
+    }
+
+    isRefreshing = true;
+
+    try {
+      await auth.refreshAccessToken();
+      const newToken = auth.getAccessToken();
+      onTokenRefreshed(newToken);
+      isRefreshing = false;
+
+      const retryOptions = {
+        ...requestOptions,
+        _noRetry: true,
+        headers: {
+          ...requestOptions.headers,
+          Authorization: `Bearer ${newToken}`
+        }
+      };
+      const retryResponse = await fetch(`${API_BASE_URL}${endpoint}`, retryOptions);
+
+      if (retryResponse.ok) {
+        return parseSuccessfulResponse(retryResponse);
+      }
+
+      throw { status: retryResponse.status, message: 'Richiesta fallita dopo refresh' };
+    } catch (refreshError) {
+      isRefreshing = false;
+      auth.clearAuth();
+      const redirectUrl = window.location.pathname + window.location.search;
+      auth.redirectToLogin(redirectUrl);
+      throw { status: 401, message: 'Sessione scaduta' };
+    }
   }
 
   if (!response.ok) {
@@ -62,7 +205,16 @@ async function apiFetch(endpoint, options = {}) {
 // API Object
 const API = {
   // Registi
-  getRegisti: () => apiFetch('/registi'),
+  getRegisti: (params = {}) => {
+    const query = new URLSearchParams();
+
+    if (params.page != null) query.set('page', String(params.page));
+    if (params.pageSize != null) query.set('pageSize', String(params.pageSize));
+    if (params.search) query.set('search', String(params.search));
+
+    const queryString = query.toString();
+    return apiFetch(`/registi${queryString ? `?${queryString}` : ''}`);
+  },
   getRegista: (id) => apiFetch(`/registi/${id}`),
   createRegista: (data) => apiFetch('/registi', { 
     method: 'POST', 
@@ -118,7 +270,16 @@ deleteFilm: (id) => apiFetch(`/films/${id}`, { method: 'DELETE' }),
     },
 
     // Cinema
-  getCinemas: () => apiFetch('/cinemas'),
+  getCinemas: (params = {}) => {
+    const query = new URLSearchParams();
+
+    if (params.page != null) query.set('page', String(params.page));
+    if (params.pageSize != null) query.set('pageSize', String(params.pageSize));
+    if (params.search) query.set('search', String(params.search));
+
+    const queryString = query.toString();
+    return apiFetch(`/cinemas${queryString ? `?${queryString}` : ''}`);
+  },
   getCinema: (id) => apiFetch(`/cinemas/${id}`),
   createCinema: (data) => apiFetch('/cinemas', { 
     method: 'POST', 
@@ -131,7 +292,16 @@ deleteFilm: (id) => apiFetch(`/films/${id}`, { method: 'DELETE' }),
   deleteCinema: (id) => apiFetch(`/cinemas/${id}`, { method: 'DELETE' }),
   
   // Proiezioni
-  getProiezioni: () => apiFetch('/proiezioni'),
+  getProiezioni: (params = {}) => {
+    const query = new URLSearchParams();
+
+    if (params.page != null) query.set('page', String(params.page));
+    if (params.pageSize != null) query.set('pageSize', String(params.pageSize));
+    if (params.search) query.set('search', String(params.search));
+
+    const queryString = query.toString();
+    return apiFetch(`/proiezioni${queryString ? `?${queryString}` : ''}`);
+  },
   getProiezione: (id) => apiFetch(`/proiezioni/${id}`),
   createProiezione: (data) => apiFetch('/proiezioni', { 
     method: 'POST', 
@@ -141,5 +311,40 @@ deleteFilm: (id) => apiFetch(`/films/${id}`, { method: 'DELETE' }),
     method: 'PUT', 
     body: JSON.stringify(data) 
   }),
-  deleteProiezione: (id) => apiFetch(`/proiezioni/${id}`, { method: 'DELETE' })
+  deleteProiezione: (id) => apiFetch(`/proiezioni/${id}`, { method: 'DELETE' }),
+
+  // Profilo
+  getProfilo: () => apiFetch('/profilo'),
+  updateProfilo: (data) => apiFetch('/profilo', {
+    method: 'PUT',
+    body: JSON.stringify(data)
+  }),
+
+  // Prenotazioni
+  getPrenotazioni: () => apiFetch('/prenotazioni'),
+  createPrenotazione: (data) => apiFetch('/prenotazioni', {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
+  deletePrenotazione: (id) => apiFetch(`/prenotazioni/${id}`, { method: 'DELETE' }),
+
+  // Categorie
+  getCategorie: () => apiFetch('/categorie'),
+  getCategoria: (id) => apiFetch(`/categorie/${id}`),
+  createCategoria: (data) => apiFetch('/categorie', {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
+  updateCategoria: (id, data) => apiFetch(`/categorie/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(data)
+  }),
+  deleteCategoria: (id) => apiFetch(`/categorie/${id}`, { method: 'DELETE' }),
+
+  // Admin Utenti
+  getUtenti: () => apiFetch('/admin/utenti'),
+  updateRuolo: (id, data) => apiFetch(`/admin/utenti/${id}/ruolo`, {
+    method: 'PUT',
+    body: JSON.stringify(data)
+  })
 };

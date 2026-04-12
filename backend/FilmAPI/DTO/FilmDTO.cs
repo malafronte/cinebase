@@ -11,6 +11,7 @@ public class FilmDTO
     public int Durata { get; set; }
     public string? CopertinaPath { get; set; }
     public string? FilmatoPath { get; set; }
+    public List<CategoriaDTO> Categorie { get; set; } = new();
 }
 
 public class FilmPagedResultDTO
@@ -30,6 +31,7 @@ public class FilmCreateDTO
     public int Durata { get; set; }
     public string? CopertinaPath { get; set; }
     public string? FilmatoPath { get; set; }
+    public List<int>? CategorieIds { get; set; }
 }
 
 public class FilmUpdateDTO
@@ -40,4 +42,5 @@ public class FilmUpdateDTO
     public int Durata { get; set; }
     public string? CopertinaPath { get; set; }
     public string? FilmatoPath { get; set; }
+    public List<int>? CategorieIds { get; set; }
 }

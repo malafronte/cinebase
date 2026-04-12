@@ -1,0 +1,105 @@
+var RouteGuard = (function () {
+  var PAGE_PERMISSIONS = {
+    '/index.html': { roles: ['anonimo', 'user', 'poweruser', 'admin'], authRequired: false },
+    '/programmazione.html': { roles: ['anonimo', 'user', 'poweruser', 'admin'], authRequired: false },
+    '/login.html': { roles: ['anonimo'], authRequired: false, anonymousOnly: true },
+    '/registrazione.html': { roles: ['anonimo'], authRequired: false, anonymousOnly: true },
+    '/dashboard.html': { roles: ['poweruser', 'admin'], authRequired: true },
+    '/films.html': { roles: ['poweruser', 'admin'], authRequired: true },
+    '/registi.html': { roles: ['poweruser', 'admin'], authRequired: true },
+    '/cinemas.html': { roles: ['poweruser', 'admin'], authRequired: true },
+    '/proiezioni.html': { roles: ['poweruser', 'admin'], authRequired: true },
+    '/categorie.html': { roles: ['poweruser', 'admin'], authRequired: true },
+    '/profilo.html': { roles: ['user', 'poweruser', 'admin'], authRequired: true }
+  };
+
+  var ACCESS_TOKEN_KEY = 'cb_access_token';
+
+  function normalizeRole(role) {
+    if (role == null) return 'anonimo';
+    var value = String(role).trim().toLowerCase();
+    if (value === '2' || value === 'admin') return 'admin';
+    if (value === '1' || value === 'poweruser') return 'poweruser';
+    if (value === '0' || value === 'user') return 'user';
+    return 'anonimo';
+  }
+
+  function parseJwt(token) {
+    try {
+      var parts = token.split('.');
+      if (parts.length < 2) return null;
+      var base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+      var jsonPayload = decodeURIComponent(
+        atob(base64)
+          .split('')
+          .map(function (c) { return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2); })
+          .join('')
+      );
+      return JSON.parse(jsonPayload);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function getAccessToken() {
+    try {
+      return localStorage.getItem(ACCESS_TOKEN_KEY);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function isTokenValid() {
+    var token = getAccessToken();
+    if (!token) return false;
+    var payload = parseJwt(token);
+    if (!payload) return false;
+    return payload.exp > Math.ceil(Date.now() / 1000);
+  }
+
+  function getRoleFromToken() {
+    var token = getAccessToken();
+    if (!token) return null;
+    var payload = parseJwt(token);
+    if (!payload) return null;
+    return payload.role || null;
+  }
+
+  function check() {
+    var pathname = window.location.pathname;
+    var pageKey = pathname.toLowerCase();
+    var permission = PAGE_PERMISSIONS[pageKey];
+    if (!permission) return true;
+
+    var isLoggedIn = isTokenValid();
+    var role = normalizeRole(isLoggedIn ? getRoleFromToken() : null);
+
+    if (permission.anonymousOnly && isLoggedIn) {
+      var params = new URLSearchParams(window.location.search);
+      var redirect = params.get('redirect');
+      window.location.replace(redirect || '/index.html');
+      return false;
+    }
+
+    if (permission.authRequired && !isLoggedIn) {
+      var redirectUrl = pathname + window.location.search;
+      window.location.replace('/login.html?redirect=' + encodeURIComponent(redirectUrl));
+      return false;
+    }
+
+    if (!permission.roles.includes(role)) {
+      window.location.replace('/index.html?forbidden=true');
+      return false;
+    }
+
+    return true;
+  }
+
+  check();
+
+  return { check: check, normalizeRole: normalizeRole, PAGE_PERMISSIONS: PAGE_PERMISSIONS };
+})();
+
+if (typeof window !== 'undefined') {
+  window.RouteGuard = RouteGuard;
+}

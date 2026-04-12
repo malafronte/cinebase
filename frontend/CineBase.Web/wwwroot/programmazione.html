@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="it-IT">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CineBase - Programmazione</title>
+
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+
+  <script src="/js/tailwind-config.js"></script>
+
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
+    rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <link href="/css/styles.css" rel="stylesheet">
+  <script src="/js/theme.js"></script>
+  <script src="/js/route-guard.js"></script>
+</head>
+
+<body class="bg-brand-surface text-brand-on-surface font-sans">
+  <div id="navbar-container"></div>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <!-- Page Header -->
+    <div class="mb-8">
+      <h1 class="text-3xl font-bold text-brand-on-surface">Programmazione</h1>
+      <p class="text-sm text-brand-on-surface-variant mt-1">Scopri le proiezioni nei nostri cinema</p>
+    </div>
+
+    <!-- Filters -->
+    <div class="card-elevated mb-8 p-4">
+      <div class="flex flex-col md:flex-row gap-4">
+        <div class="flex-1">
+          <label for="filter-citta" class="block text-sm font-medium text-brand-on-surface mb-1">Città</label>
+          <select id="filter-citta" class="ghost-input px-4 py-2 w-full" title="Filtra per città">
+            <option value="">Tutte le città</option>
+          </select>
+        </div>
+        <div class="flex-1">
+          <label for="filter-categoria" class="block text-sm font-medium text-brand-on-surface mb-1">Categoria</label>
+          <select id="filter-categoria" class="ghost-input px-4 py-2 w-full" title="Filtra per categoria">
+            <option value="">Tutte le categorie</option>
+          </select>
+        </div>
+        <div class="flex-1">
+          <label for="filter-data" class="block text-sm font-medium text-brand-on-surface mb-1">Data</label>
+          <input type="date" id="filter-data" class="ghost-input px-4 py-2 w-full" title="Filtra per data" lang="it-IT">
+        </div>
+        <div class="flex-1">
+          <label for="filter-orario" class="block text-sm font-medium text-brand-on-surface mb-1">Orario</label>
+          <select id="filter-orario" class="ghost-input px-4 py-2 w-full" title="Filtra per orario">
+            <option value="">Tutti gli orari</option>
+            <option value="mattina">Mattina (fino alle 12:00)</option>
+            <option value="pomeriggio">Pomeriggio (12:00 - 18:00)</option>
+            <option value="sera">Sera (dopo le 18:00)</option>
+          </select>
+        </div>
+        <div class="flex items-end">
+          <button id="reset-filters" class="btn-outline-brand px-4 py-2">
+            <i class="fa-solid fa-rotate-left mr-2"></i>Reset
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Proiezioni Grid -->
+    <div id="proiezioni-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <div class="col-span-full text-center py-12 text-brand-on-surface-variant">
+        <i class="fa-solid fa-spinner fa-spin text-4xl mb-4"></i>
+        <p>Caricamento proiezioni...</p>
+      </div>
+    </div>
+
+    <!-- Empty State -->
+    <div id="empty-state" class="hidden text-center py-12">
+      <i class="fa-solid fa-film text-6xl text-brand-on-surface-variant mb-4"></i>
+      <h3 class="text-xl font-semibold text-brand-on-surface mb-2">Nessuna proiezione trovata</h3>
+      <p class="text-brand-on-surface-variant">Prova a modificare i filtri per trovare altre proiezioni</p>
+    </div>
+  </main>
+
+  <div id="footer-container"></div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50"></div>
+
+  <script src="/js/utils.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/template-loader.js"></script>
+  <script src="/js/navbar.js"></script>
+  <script src="/js/pages/programmazione.js"></script>
+</body>
+
+</html>

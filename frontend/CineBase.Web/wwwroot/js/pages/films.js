@@ -1,6 +1,7 @@
 // Films Page JavaScript
 let allFilms = [];
 let allRegisti = [];
+let allCategorie = [];
 let isUploading = false;
 let currentPage = 1;
 const pageSize = 10;
@@ -10,8 +11,12 @@ let currentSearch = '';
 let currentGenre = 'all';
 
 document.addEventListener('DOMContentLoaded', async () => {
-  await loadRegistiList();
+  await Promise.all([
+    loadRegistiList(),
+    loadCategorieList()
+  ]);
   populateRegistiSelect();
+  populateCategorieCheckboxes();
   setupFilters();
   setupFormSubmit();
   await loadFilms();
@@ -80,7 +85,10 @@ function normalizePagedFilms(data) {
 
 function applyGenreFilter(films) {
   if (!currentGenre || currentGenre === 'all') return films;
-  return films.filter(f => f.genere && f.genere === currentGenre);
+  return films.filter(f => {
+    if (!f.categorie || !Array.isArray(f.categorie)) return false;
+    return f.categorie.some(c => String(c.id) === currentGenre || c.nome?.toLowerCase() === currentGenre.toLowerCase());
+  });
 }
 
 async function loadRegistiList() {
@@ -88,6 +96,14 @@ async function loadRegistiList() {
     allRegisti = normalizeCollection(await API.getRegisti());
   } catch (error) {
     console.error('Error loading registi:', error);
+  }
+}
+
+async function loadCategorieList() {
+  try {
+    allCategorie = normalizeCollection(await API.getCategorie());
+  } catch (error) {
+    console.error('Error loading categorie:', error);
   }
 }
 
@@ -104,16 +120,33 @@ function populateRegistiSelect() {
   });
 }
 
+function populateCategorieCheckboxes() {
+  const container = document.getElementById('categorie-checkboxes');
+  if (!container) return;
+
+  container.innerHTML = allCategorie.map(cat => `
+    <label class="inline-flex items-center gap-1 cursor-pointer">
+      <input type="checkbox" name="categoria" value="${cat.id}" class="w-4 h-4 rounded border-brand-outline text-brand-gold focus:ring-brand-gold">
+      <span class="text-sm text-brand-on-surface">${cat.nome}</span>
+    </label>
+  `).join('');
+}
+
 function renderFilms(films) {
   const tableBody = document.getElementById('films-table-body');
   if (!tableBody) return;
   
 if (!films.length) {
-        tableBody.innerHTML = '<tr><td colspan="7" class="px-6 py-4 text-center text-brand-on-surface-variant">Nessun film trovato</td></tr>';
+        tableBody.innerHTML = '<tr><td colspan="8" class="px-6 py-4 text-center text-brand-on-surface-variant">Nessun film trovato</td></tr>';
         return;
     }
 
-    tableBody.innerHTML = films.map(film => `
+    tableBody.innerHTML = films.map(film => {
+      const categorie = film.categorie || [];
+      const categorieBadges = categorie.length
+        ? categorie.map(c => `<span class="inline-block bg-brand-surface-container text-brand-on-surface text-xs px-1.5 py-0.5 rounded mr-1">${c.nome}</span>`).join('')
+        : '<span class="text-brand-on-surface-variant text-xs">-</span>';
+      return `
         <tr class="row-hover">
             <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${film.id}</td>
             <td class="px-6 py-4 whitespace-nowrap">
@@ -125,16 +158,23 @@ if (!films.length) {
       <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${formatDate(film.dataProduzione)}</td>
       <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${getRegistaName(film)}</td>
       <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${film.durata || '-'} min</td>
+      <td class="px-6 py-4 whitespace-nowrap">${categorieBadges}</td>
       <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
         <button onclick="editFilm(${film.id})" class="text-brand-gold hover:text-brand-gold-dark mr-3">
           <i class="fa-solid fa-pencil"></i>
         </button>
-        <button onclick="deleteFilm(${film.id}, '${film.titolo}')" class="text-red-600 hover:text-red-900">
+        <button onclick="deleteFilm(${film.id}, '${escapeHtml(film.titolo)}')" class="text-red-600 hover:text-red-900">
           <i class="fa-solid fa-trash"></i>
         </button>
       </td>
     </tr>
-  `).join('');
+  `}).join('');
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
 }
 
  function getRegistaName(film) {
@@ -157,18 +197,33 @@ function updateStats(totalCount, films) {
 
 function setupFilters() {
   const searchInput = document.getElementById('search-input');
-  const genreFilter = document.getElementById('genre-filter');
+  const categoriaFilter = document.getElementById('categoria-filter');
   
+  populateCategoriaFilter();
+
   searchInput?.addEventListener('input', async (e) => {
     currentSearch = (e.target.value || '').trim();
     currentPage = 1;
     await loadFilms();
   });
 
-  genreFilter?.addEventListener('change', async (e) => {
+  categoriaFilter?.addEventListener('change', async (e) => {
     currentGenre = e.target.value || 'all';
     currentPage = 1;
     await loadFilms();
+  });
+}
+
+function populateCategoriaFilter() {
+  const select = document.getElementById('categoria-filter');
+  if (!select || !allCategorie.length) return;
+
+  select.innerHTML = '<option value="all">Tutte le Categorie</option>';
+  allCategorie.forEach(cat => {
+    const option = document.createElement('option');
+    option.value = String(cat.id);
+    option.textContent = cat.nome;
+    select.appendChild(option);
   });
 }
 
@@ -265,6 +320,15 @@ function setupFormSubmit() {
             if (data.registaId) data.registaId = Number(data.registaId);
             if (data.durata) data.durata = Number(data.durata);
             delete data.copertinaFile;
+            delete data.categoria;
+
+            const selectedCats = Array.from(form.querySelectorAll('input[name="categoria"]:checked'))
+              .map(cb => Number(cb.value));
+            if (selectedCats.length > 0) {
+              data.categorieIds = selectedCats;
+            } else {
+              data.categorieIds = [];
+            }
 
             const editId = form.dataset.editId;
 
@@ -311,6 +375,12 @@ async function editFilm(id) {
         
         const copertinaFileInput = document.getElementById('copertina-file');
         if (copertinaFileInput) copertinaFileInput.value = '';
+
+        const filmCats = film.categorie || [];
+        const filmCatIds = filmCats.map(c => Number(c.id));
+        form.querySelectorAll('input[name="categoria"]').forEach(cb => {
+          cb.checked = filmCatIds.includes(Number(cb.value));
+        });
     } catch (error) {
         handleApiError(error);
     }

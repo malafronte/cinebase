@@ -1,5 +1,429 @@
 # Changelog Progetto
 
+## 2026-04-12
+
+### Iterazione 3 - Fase 11: Verifica finale, hardening e documentazione
+
+#### Verified
+- Test suite backend completa: **103/103 PASS**
+- RBAC backend verificato su tutti gli endpoint:
+  - Endpoint pubblici (GET films/cinemas/proiezioni/categorie): `AllowAnonymous`
+  - Endpoint auth (register/login/refresh): `AllowAnonymous`; (logout/me): `Authenticated`
+  - CRUD registi/films/proiezioni/categorie: `PowerUserOrAdmin`
+  - CRUD cinemas: GET pubblico, CUD `AdminOnly`
+  - Media upload: `PowerUserOrAdmin`
+  - Profilo/prenotazioni: `Authenticated` con ownership check
+  - Admin utenti: `AdminOnly`
+- RBAC frontend verificato (route-guard.js):
+  - Pagine pubbliche: `index.html`, `programmazione.html`
+  - Anonimo-only: `login.html`, `registrazione.html` (redirect se gia loggati)
+  - PowerUser/Admin: `dashboard.html`, `films.html`, `registi.html`, `cinemas.html`, `proiezioni.html`, `categorie.html`
+  - User/PowerUser/Admin: `profilo.html`
+  - Redirect coerenti: non autenticati -> login con redirect; ruolo insufficiente -> index con forbidden
+- Tutti i 11 criteri di accettazione iterazione 3 soddisfatti
+
+## 2026-04-12
+
+### Iterazione 3 - Fase 10 estesa: UX listing admin + paginazione backend
+
+#### Added
+- Paginazione backend server-side per endpoint lista:
+  - `GET /registi?page=&pageSize=&search=`
+  - `GET /cinemas?page=&pageSize=&search=`
+  - `GET /proiezioni?page=&pageSize=&search=`
+- Nuovi DTO paginati backend:
+  - `RegistaPagedResultDTO`
+  - `CinemaPagedResultDTO`
+  - `ProiezionePagedResultDTO`
+- Ricerca + paginazione UI su pagine admin:
+  - `registi.html`
+  - `cinemas.html` (inclusa nuova search bar)
+  - `proiezioni.html` (inclusa nuova search bar)
+- Test integrazione backend aggiunti per paginazione e compatibilita legacy:
+  - `R10_GetRegisti_WithPaginationAndSearch_ReturnsPagedResult`
+  - `R11_GetRegisti_WithoutPaginationParams_ReturnsLegacyArrayPayload`
+  - `C6_GetCinemas_WithPaginationAndSearch_ReturnsPagedResult`
+  - `C7_GetCinemas_WithoutPaginationParams_ReturnsLegacyArrayPayload`
+  - `P9_GetProiezioni_WithPaginationAndSearch_ReturnsPagedResult`
+  - `P10_GetProiezioni_WithoutPaginationParams_ReturnsLegacyArrayPayload`
+
+#### Changed
+- `api.js`: `getRegisti`, `getCinemas`, `getProiezioni` ora accettano params opzionali `page`, `pageSize`, `search`
+- `dashboard.html`: stato proiezioni uniformato a pill arrotondata con `chip-status`
+- `proiezioni.js`:
+  - stato non piu hardcoded su "Pianificata", ora calcolato (`Passata` / `In programma`)
+  - colonne film/cinema arricchite con nome/titolo + ID visualmente secondario
+- `home.js` / `index.html`: tuning UX della sezione "In Evidenza" (hero + compact cards), bilanciamento altezze, overlay meno aggressivo, comportamento piu stabile su mobile/desktop
+
+#### Fixed
+- Home hero mobile: eliminato clipping verticale in alto/basso della sezione hero principale
+- Featured card mobile: eliminato taglio laterale sinistro e migliorato scaling con viewport
+- `profilo.html`: fix accessibilita/lint su campo email (label associata con `for="profilo-email"`)
+
+#### Verified
+- Build backend `FilmAPI`: **OK**
+- Test suite backend completa: **103/103 PASS**
+- Verifica endpoint paginati:
+  - `cinemas` e `proiezioni` verificati anonimi
+  - `registi` verificato autenticato admin
+  - compatibilita legacy (senza query params) mantenuta
+
+## 2026-04-12
+
+### Iterazione 3 - Fase 10: Area Personale utente (profilo + prenotazioni)
+
+#### Added
+- `wwwroot/profilo.html`: pagina area personale con sezione dati personali (nome, cognome, telefono) aggiornabili e sezione prenotazioni (lista, cancellazione, creazione)
+- `wwwroot/js/pages/profilo.js`: logica completa per update profilo (`PUT /profilo`), CRUD prenotazioni (`GET/POST/DELETE /prenotazioni`), creazione prenotazione da `?prenota=<proiezioneId>` e da form manuale con selettore proiezioni future
+- Sezione prenotazione dedicata: carica automaticamente dettagli proiezione (film, cinema, data/ora) quando `?prenota=` presente; dropdown proiezioni future per creazione manuale
+- Feedback UI: toast successo/errore, indicatore "Salvato" su update profilo, conferma cancellazione prenotazione
+- Scroll automatico a sezione prenotazioni quando si accede via `#prenotazioni` anchor
+- `route-guard.js`: aggiunto `/profilo.html` con `authRequired: true`, ruoli `['user', 'poweruser', 'admin']`
+- `template-loader.js`: aggiunto `/profilo.html` ai landing paths
+
+#### Changed
+- `navbar-landing.html`: link "Prenotazioni" punta a `/profilo.html#prenotazioni` invece di `/prenotazioni.html` (desktop + mobile)
+- `programmazione.js`: bottone "Accedi per prenotare" per anonimi ora redirecta a `/login.html?redirect=/profilo.html?prenota=<id>` per flusso diretto login->prenotazione
+
+#### Verified
+- Test backend: **97/97 PASS** (nessuna modifica backend)
+- API e2e: register→login→profilo→update→crea prenotazione→lista→cancella prenotazione **OK**
+- Route guard: `/profilo.html` blocca accesso anonimo, redirect login con URL completo
+- Flusso programmazione→login→profilo→prenotazione verificato end-to-end
+
+### Iterazione 3 - Home refresh: Featured section allineata a pagina Programmazione
+
+#### Changed
+- `wwwroot/index.html`: sostituita la sezione "Film in Programmazione" con "In Evidenza Questa Settimana"
+  - rimossi i filtri operativi (ora presenti solo in `programmazione.html`)
+  - aggiunta CTA esplicita "Vai alla Programmazione"
+  - aggiornato copy hero per comunicare in modo definitivo la visione di piattaforma completa per la gestione delle sale cinematografiche
+- `wwwroot/js/pages/home.js`: nuova logica featured
+  - selezione film top in base al numero di proiezioni nei prossimi 7 giorni
+  - fallback su nuove uscite quando non ci sono proiezioni utili
+  - layout: hero card grande + card laterali compatte
+  - CTA card orientate a discovery (`/programmazione.html`) invece di prenotazione diretta
+- `wwwroot/components/footer-landing.html`: navigazione footer resa role-aware (anonimo/user/poweruser/admin) in coerenza con la navbar
+
+#### Fixed
+- Risolta inconsistenza di rendering non deterministico tra film/proiezioni causata da caricamento asincrono non sincronizzato
+- Risolto caricamento navbar errata su `/programmazione.html` (ora usa layout landing tramite `template-loader.js`)
+
+### Iterazione 3 - Fase 9: Programmazione pubblica + gestione categorie admin
+
+#### Added
+- `wwwroot/programmazione.html`: nuova pagina pubblica con elenco proiezioni e filtri (citta/data/categoria/orario)
+- `wwwroot/js/pages/programmazione.js`: logica di caricamento proiezioni, popolamento filtri dinamici (citta da cinema, categorie da API), rendering card proiezioni con badge categorie e bottone prenota auth-aware
+- `wwwroot/categorie.html`: nuova pagina CRUD categorie per admin/poweruser
+- `wwwroot/js/pages/categorie.js`: create, update, delete categorie con feedback UI (toast)
+- `wwwroot/js/pages/home.js`: badge categorie multiple sulle card film invece di genere singolo, bottone prenota auth-aware
+- `route-guard.js`: aggiunte regole per `/programmazione.html` (accessibile a tutti) e `/categorie.html` (solo poweruser/admin)
+- `api.js`: aggiunto `/categorie.html` ai path admin per enforcement accesso frontend
+
+#### Changed
+- `navbar-landing.html`: link "Programmazione" ora punta a `/programmazione.html` invece di `#programmazione`
+- `index.html`: hero button "Programmazione" punta a `/programmazione.html`
+- `films.html`: aggiunta colonna "Categorie" nella tabella, sostituito filtro hardcoded "genere" con select dinamico categorie, aggiunto gruppo checkbox categorie nel form
+- `films.js`: caricamento e popolamento categorie, filtro per categoria funzionante, visualizzazione badge categorie in tabella, gestione categorieIds nel submit form
+
+#### Verified
+- Test backend: **97/97 PASS**
+- Route guard: `/programmazione.html` accessibile ad anonimi (verificato tramite PAGE_PERMISSIONS), `/categorie.html` protetto per poweruser/admin
+
+## 2026-04-07
+
+### Iterazione 3 - Fase 8.2: Fix loop redirect su login con token valido
+
+#### Fixed
+- **Loop redirect login.html**: quando un utente con token valido accedeva direttamente a una pagina admin (es. `/proiezioni.html`), il route-guard nell'`<head>` non vedeva `window.Auth` (non ancora caricato) e reindirizzava al login, che a sua volta vedeva il token valido e reindirizzava alla pagina → loop infinito
+  - Causa: `route-guard.js` dipendeva da `window.Auth` che non esiste quando lo script viene eseguito nell'`<head>` (prima del body dove `auth.js` e' incluso)
+  - Fix: `route-guard.js` ora e' completamente self-contained — legge token da `localStorage` e fa parsing JWT internamente, senza alcuna dipendenza da `Auth`
+
+## 2026-04-07
+
+### Iterazione 3 - Fase 8.1: Fix Route Guard (redirect sincrono + navbar role-aware)
+
+#### Fixed
+- **Flash pagina non autorizzata**: route-guard.js riscritto come IIFE con esecuzione immediata, spostato nell'`<head>` di tutte le pagine — il redirect avviene PRIMA che il body venga parsato/renderizzato
+- **Pulsante "indietro" del browser**: usato `window.location.replace()` invece di `window.location.href` per evitare che la pagina bloccata resti nella history
+- **Navbar-landing mostra Film/Sale a utenti non autorizzati**: link "Film" e "Sale" ora nascosti di default (`class="hidden"`), visibili solo a `PowerUser`/`Admin` (desktop + mobile)
+- Parsing JWT diretto da localStorage nel route-guard (senza dipendenza da `Auth` inizializzato) per decisione di redirect prima del DOMContentLoaded
+
+#### Changed
+- `wwwroot/js/route-guard.js`: riscritto come IIFE con `check()` eseguito immediatamente
+- `wwwroot/components/navbar-landing.html`: `updateAuthUI` gestisce visibilita completa di Film/Sale oltre ad Area Admin
+- Tutte le pagine HTML: `<script src="/js/route-guard.js">` spostato nell'`<head>` dopo `theme.js`
+
+#### Verified
+- Nessun flash di pagina non autorizzata su accesso diretto
+- History browser non include pagina bloccata (replace invece di href)
+- Navbar landing mostra solo voci permesse per ciascun ruolo
+- Test backend: **97/97 PASS**
+
+## 2026-04-07
+
+### Iterazione 3 - Fase 8: Route guard e navigazione per ruolo
+
+#### Added
+- `wwwroot/js/route-guard.js`: route guard con mappa pagina->ruoli (`PAGE_PERMISSIONS`)
+  - redirect anonimi su pagine admin -> `login.html?redirect=<pagina>`
+  - redirect loggati da `login.html`/`registrazione.html` -> `index.html` (o redirect originale)
+  - redirect ruolo insufficiente (`User` su pagine admin) -> `index.html?forbidden=true`
+- Bottone "Area Admin" in `navbar-landing.html` (desktop + mobile), visibile solo a `PowerUser`/`Admin`
+- Link "Categorie" in `navbar-admin.html` (desktop + mobile)
+- Menu dropdown utente in `navbar-admin.html` con profilo e logout reale
+- Avatar utente con iniziali dinamiche in navbar admin
+
+#### Changed
+- `wwwroot/components/navbar-landing.html`: `updateAuthUI` nasconde "Area Admin" per ruolo `User` e anonimi
+- `wwwroot/components/navbar-admin.html`: rimosso mock "Admin" hardcoded, sostituito con dati utente reali da `Auth.getUser()`
+- Tutte le pagine HTML (`index.html`, `login.html`, `registrazione.html`, `dashboard.html`, `films.html`, `registi.html`, `cinemas.html`, `proiezioni.html`): incluso `route-guard.js`
+
+#### Verified
+- Redirect URL diretto a pagina non consentita -> corretto (route-guard.js)
+- Utente `User` non vede bottone/entry "Area Admin" nella navbar
+- Test backend: **97/97 PASS** (nessuna modifica backend)
+
+## 2026-04-06
+
+### Iterazione 3 - Fase 7.1: Manutenzione frontend (lint/accessibilita + config condivisa + fix home)
+
+#### Added
+- `wwwroot/js/tailwind-config.js`: configurazione Tailwind centralizzata (theme `brand` + dark mode)
+
+#### Changed
+- Pagine HTML (`dashboard.html`, `films.html`, `index.html`, `login.html`, `registi.html`, `registrazione.html`, `cinemas.html`, `proiezioni.html`): rimosso blocco inline `tailwind.config` e sostituito con include condiviso `/js/tailwind-config.js`
+- `wwwroot/js/pages/home.js`: normalizzazione payload film in ingresso (`array`, `items`, `$values`) prima del rendering
+
+#### Fixed
+- Accessibilita HTML: aggiunti `title`/`aria-label` ai pulsanti icon-only e nomi accessibili ai controlli `select`
+- Form markup: aggiunti collegamenti `for`/`id` tra `label` e campi dove mancanti
+- Inline CSS segnalato dal linter: rimosso e sostituito con classi utility
+- Home cards: risolto fallback errato "Regista sconosciuto" usando i campi backend `registaNome`/`registaCognome` (con fallback su struttura annidata)
+
+#### Verified
+- Linter frontend sulle pagine HTML coinvolte: **No errors found**
+- Coerenza backend/frontend verificata rispetto a `FilmDTO` (`RegistaNome`, `RegistaCognome`)
+
+## 2026-04-06
+
+### Iterazione 3 - Fase 7: Frontend Auth reale e token lifecycle
+
+#### Added
+- `wwwroot/js/auth.js`: gestione completa token lifecycle (login, register, logout, refresh) con salvataggio in localStorage
+- `wwwroot/login.html`: pagina login con supporto `?redirect=` e `?expired=true`
+- `wwwroot/js/pages/login.js`: logica login con toggle password, gestione errori, redirect post-login
+- `wwwroot/registrazione.html`: pagina registrazione con validazioni client-side
+- `wwwroot/js/pages/registrazione.js`: validazione email, strength password, conferma password
+- `wwwroot/components/navbar-landing.html` aggiornato: voci auth-aware (mostra/nasconde login/registrati vs dropdown utente)
+
+#### Changed
+- `wwwroot/js/api.js`: aggiunto Bearer token automaticamente su tutte le richieste, retry con refresh su 401, fallback logout + redirect login
+- `wwwroot/js/api.js`: aggiunti metodi API per profilo, prenotazioni, categorie, utenti admin
+- Rimosso mock auth da `navbar.js` (funzioni `mockLogin`/`mockLogout` e `sessionStorage`)
+- `wwwroot/js/template-loader.js`: caricamento dinamico navbar/footer landing o admin in base alla pagina (inclusi `login.html` e `registrazione.html`)
+- `wwwroot/js/navbar.js`: inizializzazione navbar senza dipendenze da mock auth e integrazione con `updateAuthUI`
+- `wwwroot/components/navbar-landing.html`: link Programmazione corretto a `/index.html#programmazione`; logout stilisticamente allineato alle altre voci menu
+- `wwwroot/css/styles.css`: fix icone native duplicate sui campi password e classe tema `nav-menu-danger` per azioni logout
+- Pagine admin (`dashboard.html`, `films.html`, `registi.html`, `cinemas.html`, `proiezioni.html`): incluso `auth.js` per coerenza auth runtime
+- `wwwroot/js/api.js`: hardening accesso area admin lato frontend con redirect uniforme (anonimo -> login, ruolo insufficiente -> index)
+- `wwwroot/js/pages/home.js`: toast user-friendly su redirect `?forbidden=true`
+
+#### Verified
+- Backend build: **0 Errori**
+- Test backend: **97/97 PASS**
+- Login/register end-to-end: flusso completo dal frontend al backend con JWT
+- Token salvati correttamente in localStorage (`cb_access_token`, `cb_refresh_token`, `cb_user`)
+- Chiamate protette includono Bearer token automaticamente
+- Refresh token lifecycle implementato con retry automatico su 401
+- Login/logout/registrazione verificati manualmente da UI: **OK**
+- Redirect uniforme su accesso pagine admin non autorizzato: **OK**
+
+## 2026-04-06
+
+### Iterazione 3 - Fase 6: Aggiornamento e ampliamento test backend
+
+#### Added
+- `Integration/AuthIntegrationTests.cs`: suite A1-A8 (register, login, refresh, logout, me)
+- `Integration/RbacIntegrationTests.cs`: suite RB1-RB8 (401/403 per ruolo, endpoint pubblici/protetti)
+- `Integration/CategoriaIntegrationTests.cs`: suite CAT1-CAT5 (CRUD categorie, duplicati)
+- `Integration/PrenotazioneIntegrationTests.cs`: suite PR1-PR5 (create, isolamento utente, ownership delete, admin vede tutte, not found)
+
+#### Changed
+- `Integration/CustomWebApplicationFactory.cs`: aggiunto supporto user ID configurabile (`X-Test-UserId`), email (`X-Test-Email`), nome (`X-Test-Nome`) tramite header
+- `Integration/CustomWebApplicationFactory.cs`: nuovo metodo `CreateAuthenticatedClient(role, userId, email, nome)` per test con identita multiple
+- `TestAuthHandler`: ora legge userId, email, nome dagli header invece di valori hardcoded
+
+#### Verified
+- Test totali: **97/97 PASS** (da 71 a 97, +26 nuovi test)
+- Copertura: auth (A1-A8), RBAC (RB1-RB8), categorie (CAT1-CAT5), prenotazioni (PR1-PR5)
+- Isolamento prenotazioni per utente verificato
+- Ownership delete prenotazioni verificata
+- Admin vede tutte le prenotazioni verificato
+- Nessun test esistente rotto
+
+## 2026-04-06
+
+### Iterazione 3 - Fase 5: Area Personale, Prenotazioni, Gestione Utenti Admin
+
+#### Added
+- `DTO/ProfiloPrenotazioniAdminDTO.cs`: ProfiloUpdateDTO, PrenotazioneCreateDTO, PrenotazioneDTO, UserAdminDTO, UpdateRuoloDTO
+- `Services/IProfiloService.cs` + `Services/ProfiloService.cs`: GetProfiloAsync, UpdateProfiloAsync
+- `Services/IPrenotazioneService.cs` + `Services/PrenotazioneService.cs`: GetPrenotazioniAsync (own), GetAllPrenotazioniAsync (admin), CreatePrenotazioneAsync, DeletePrenotazioneAsync
+- `Services/IUserAdminService.cs` + `Services/UserAdminService.cs`: GetAllUsersAsync, UpdateUserRoleAsync con vincolo ultimo admin
+- `Endpoints/ProfiloEndpoints.cs`: GET/PUT /profilo (policy: Authenticated)
+- `Endpoints/PrenotazioniEndpoints.cs`: GET/POST/DELETE /prenotazioni (User vede/modifica proprie, Admin vede tutte)
+- `Endpoints/AdminUtentiEndpoints.cs`: GET /admin/utenti, PUT /admin/utenti/{id}/ruolo (policy: AdminOnly)
+- Ownership check su eliminazione prenotazioni (user puo eliminare solo proprie)
+- Vincolo sicurezza: impedisce degradazione dell'ultimo admin
+
+#### Changed
+- `Program.cs`: registrato DI per IProfiloService, IPrenotazioneService, IUserAdminService; mappati ProfiloEndpoints, PrenotazioniEndpoints, AdminUtentiEndpoints
+
+#### Verified
+- User vede/modifica solo dati propri: **OK**
+  - due utenti distinti aggiornano `/profilo` e vedono solo i propri dati
+- User gestisce solo prenotazioni proprie: **OK**
+  - `GET /prenotazioni` isolato per utente
+  - tentativo delete su prenotazione altrui -> `404`
+- Admin vede tutte le prenotazioni e gestisce ruoli: **OK**
+  - admin vede entrambe le prenotazioni create da due user diversi
+  - update ruolo user -> `PowerUser` riuscito
+  - tentativo degradazione ultimo admin -> `400`
+- Test automatici: **71/71 PASS** (nessuna regressione)
+
+#### Notes
+- Verifica manuale end-to-end completata con successo su tutte le feature Fase 5
+
+## 2026-04-06
+
+### Iterazione 3 - Fase 4: Enforcement RBAC globale su tutte le API
+
+#### Added
+- Middleware `UseAuthentication()` e `UseAuthorization()` attivati in `Program.cs`
+- Policy autorizzazione: `AdminOnly`, `PowerUserOrAdmin`, `Authenticated`
+- CORS configurato con `WithExposedHeaders("Authorization")` per header token
+
+#### Changed
+- Endpoint auth: `AllowAnonymous` su register/login/refresh; `RequireAuthorization("Authenticated")` su logout/me
+- Endpoint CRUD: applicate policy RBAC secondo matrice sezione 2.2 del PianoDiLavoro
+- Endpoint films/proiezioni/categorie: GET pubblico, CUD PowerUserOrAdmin
+- Endpoint cinemas: GET pubblico, CUD AdminOnly
+- Endpoint registi: PowerUserOrAdmin
+- Endpoint media upload: PowerUserOrAdmin
+
+#### Verified
+- 401 senza token su endpoint protetti: OK
+- 403 con ruolo insufficiente: OK
+- Permessi allineati alla matrice documentata
+
+## 2026-04-06
+
+### Iterazione 3 - Fase 3: Auth Service e endpoint autenticazione
+
+#### Added
+- `DTO/LoginRequestDTO.cs`: Email, Password (required)
+- `DTO/RegisterRequestDTO.cs`: Email, Password, Nome, Cognome, Telefono (required)
+- `DTO/AuthResponseDTO.cs`: AccessToken, RefreshToken, ExpiresAt, User (UserInfoDTO)
+- `DTO/UserInfoDTO.cs`: Id, Email, Nome, Cognome, Telefono, Ruolo, DataRegistrazione
+- `DTO/RefreshTokenRequestDTO.cs`: RefreshToken (required)
+- `Services/IAuthService.cs` + `Services/AuthService.cs`: register/login/refresh/logout/me
+- `Endpoints/AuthEndpoints.cs`: 5 endpoint `/auth/register|login|refresh|logout|me`
+- Generazione JWT HS256 con claim `sub`, `email`, `role`, `nome`
+- Refresh token rotation: revoca vecchio + generazione nuovo ad ogni refresh
+- Parsing manuale JWT su `/auth/me` (senza middleware auth attivo)
+
+#### Changed
+- `Program.cs`: registrato DI `IAuthService`/`AuthService`, mappati `AuthEndpoints`
+
+#### Fixed
+- **Bug critico**: aggiunto `SaveChangesAsync()` mancante dopo `GenerateRefreshToken()` in `RegisterAsync` e `LoginAsync` di `AuthService.cs`. Il refresh token veniva restituito al client ma non persistito nel database, rendendo impossibile qualsiasi operazione di refresh.
+
+#### Verified
+- Register crea utente con ruolo User: OK
+- Login ritorna coppia access + refresh token: OK
+- Refresh rinnova token e revoca il precedente: OK
+- Credenziali errate -> 401: OK
+- Vecchio refresh token dopo refresh -> 401: OK
+
+## 2026-04-06
+
+### Iterazione 3 - Fase 2: Categorie CRUD e integrazione Film many-to-many
+
+#### Added
+- `DTO/CategoriaDTO.cs`: CategoriaDTO, CategoriaCreateDTO, CategoriaUpdateDTO
+- `Services/ICategoriaService.cs` + `Services/CategoriaService.cs`: CRUD completo con validazione duplicati (409 Conflict)
+- `Endpoints/CategorieEndpoints.cs`: 5 endpoint (GET list, GET by id, POST, PUT, DELETE) con codici 201/204/404/409
+- `FilmDTO`: aggiunta proprieta `List<CategoriaDTO> Categorie`
+- `FilmCreateDTO`/`FilmUpdateDTO`: aggiunta proprieta `List<int>? CategorieIds`
+- `FilmService`: gestione CategorieIds in create/update con sync record ponte FilmCategoria
+- Query read film (GetAll, GetPaged, GetById) includono `FilmCategorie -> Categoria`
+
+#### Changed
+- `Program.cs`: registrato DI `ICategoriaService`/`CategoriaService`, mappati `CategorieEndpoints`
+- `FilmService`: riscritto con metodi helper `MapToDTO`, `MapToDTOAsync`, `SyncFilmCategorieAsync`
+
+#### Verified
+- CRUD categorie funzionante con validazione duplicati
+- Film creati/aggiornati con categorie multiple
+- Output film include categorie
+- Test regressione: **71/71 PASS**
+
+## 2026-04-06
+
+### Iterazione 3 - Fase 2: Categorie CRUD e integrazione Film many-to-many
+
+#### Added
+- `DTO/CategoriaDTO.cs`: CategoriaDTO, CategoriaCreateDTO, CategoriaUpdateDTO
+- `Services/ICategoriaService.cs` + `Services/CategoriaService.cs`: CRUD completo con validazione duplicati (409 Conflict)
+- `Endpoints/CategorieEndpoints.cs`: 5 endpoint (GET list, GET by id, POST, PUT, DELETE) con codici 201/204/404/409
+- `FilmDTO`: aggiunta proprieta `List<CategoriaDTO> Categorie`
+- `FilmCreateDTO`/`FilmUpdateDTO`: aggiunta proprieta `List<int>? CategorieIds`
+- `FilmService`: gestione CategorieIds in create/update con sync record ponte FilmCategoria
+- Query read film (GetAll, GetPaged, GetById) includono `FilmCategorie -> Categoria`
+
+#### Changed
+- `Program.cs`: registrato DI `ICategoriaService`/`CategoriaService`, mappati `CategorieEndpoints`
+- `FilmService`: riscritto con metodi helper `MapToDTO`, `MapToDTOAsync`, `SyncFilmCategorieAsync`
+
+#### Verified
+- CRUD categorie funzionante con validazione duplicati
+- Film creati/aggiornati con categorie multiple
+- Output film include categorie
+- Test regressione: **71/71 PASS**
+
+## 2026-04-06
+
+### Iterazione 3 - Fase 1: Modello Dati, JWT Infrastructure, Migration e Seed
+
+#### Added
+- Package NuGet `Microsoft.AspNetCore.Authentication.JwtBearer` 9.0.11
+- Package NuGet `BCrypt.Net-Next` 4.1.0
+- Entita `User` con campi: Email, PasswordHash, Nome, Cognome, Telefono, Ruolo, DataRegistrazione
+- Entita `RefreshToken` con campi: Token, UserId, ExpiresAt, CreatedAt, RevokedAt, computed property `IsActive`
+- Entita `Prenotazione` con campi: UserId, ProiezioneId, NumeroPosti, Note, DataPrenotazione
+- Entita `Categoria` con campo Nome (unique, max 100)
+- Entita `FilmCategoria` con PK composita (FilmId, CategoriaId) per relazione many-to-many
+- Enum `UserRole` con valori: User=0, PowerUser=1, Admin=2
+- Navigation property `FilmCategorie` su entita `Film`
+- `DataSeeder` per seed automatico admin e 12 categorie iniziali
+- Configurazione JWT in `Program.cs` (Authentication + JwtBearer con HS256)
+- Variabili environment JWT: `JWT_SECRET`, `JWT_ISSUER`, `JWT_AUDIENCE`, `JWT_ACCESS_TOKEN_EXPIRY_MINUTES`, `JWT_REFRESH_TOKEN_EXPIRY_DAYS`
+- Variabili environment admin seed: `ADMIN_SEED_EMAIL`, `ADMIN_SEED_PASSWORD`
+- Migration `AddCategorieAndAuth` con tabelle: Categorie, Users, RefreshTokens, Prenotazioni, FilmCategorie
+- Indici unici su: `Categoria.Nome`, `User.Email`, `RefreshToken.Token`
+
+#### Changed
+- `FilmDbContext`: aggiunti 5 nuovi DbSet, configurate relazioni con delete behaviors (Cascade/Restrict)
+- `Film.cs`: aggiunta navigation property `ICollection<FilmCategoria> FilmCategorie`
+- `Program.cs`: aggiunta configurazione JWT senza middleware auth attivi (preparazione per Fase 4)
+- `.env` e `.env.example`: aggiunte 7 variabili per JWT e admin seed
+
+#### Verified
+- Migration `AddCategorieAndAuth` applicata con successo
+- Seed admin e 12 categorie verificato su DB
+- Test regressione: **71/71 PASS** (nessuna regressione)
+
 ## 2026-04-06
 
 ### Added

@@ -8,6 +8,7 @@ namespace FilmAPI.Services;
 public interface ICinemaService
 {
     Task<List<CinemaDTO>> GetAllAsync();
+    Task<CinemaPagedResultDTO> GetPagedAsync(int page, int pageSize, string? search);
     Task<CinemaDTO?> GetByIdAsync(int id);
     Task<CinemaDTO> CreateAsync(CinemaCreateDTO dto);
     Task<CinemaDTO?> UpdateAsync(int id, CinemaUpdateDTO dto);
@@ -34,6 +35,55 @@ public class CinemaService : ICinemaService
                 Citta = c.Citta
             })
             .ToListAsync();
+    }
+
+    public async Task<CinemaPagedResultDTO> GetPagedAsync(int page, int pageSize, string? search)
+    {
+        var normalizedPage = page < 1 ? 1 : page;
+        var normalizedPageSize = pageSize < 1 ? 10 : pageSize;
+
+        var query = _context.Cinemas.AsNoTracking().AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var likePattern = $"%{search.Trim()}%";
+            query = query.Where(c =>
+                EF.Functions.Like(c.Nome, likePattern) ||
+                EF.Functions.Like(c.Citta, likePattern) ||
+                EF.Functions.Like(c.Indirizzo, likePattern));
+        }
+
+        var totalCount = await query.CountAsync();
+        var totalPages = totalCount == 0
+            ? 1
+            : (int)Math.Ceiling(totalCount / (double)normalizedPageSize);
+
+        if (normalizedPage > totalPages)
+        {
+            normalizedPage = totalPages;
+        }
+
+        var items = await query
+            .OrderBy(c => c.Id)
+            .Skip((normalizedPage - 1) * normalizedPageSize)
+            .Take(normalizedPageSize)
+            .Select(c => new CinemaDTO
+            {
+                Id = c.Id,
+                Nome = c.Nome,
+                Indirizzo = c.Indirizzo,
+                Citta = c.Citta
+            })
+            .ToListAsync();
+
+        return new CinemaPagedResultDTO
+        {
+            Items = items,
+            Page = normalizedPage,
+            PageSize = normalizedPageSize,
+            TotalCount = totalCount,
+            TotalPages = totalPages
+        };
     }
 
     public async Task<CinemaDTO?> GetByIdAsync(int id)
