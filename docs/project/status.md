@@ -18,8 +18,10 @@ Data aggiornamento: 2026-04-12
 - Iterazione 3 Fase 8 (Route guard e navigazione per ruolo): **completata**
 - Iterazione 3 Fase 9 (Programmazione pubblica + gestione categorie admin): **completata**
 - Iterazione 3 Fase 10 (Area Personale utente - profilo + prenotazioni): **completata**
+- Iterazione 3 Fase 11 (Verifica finale, hardening e documentazione): **completata**
 - Backend API: **stabile**, 103 test automatici verdi
 - Frontend: **stabile**, dual-theme light/dark funzionante, responsive mobile, auth reale con token lifecycle, route guard attivi e navigazione role-aware, area personale con profilo e prenotazioni, listing admin con ricerca + paginazione server-side
+- RBAC backend/frontend: **verificato**, tutti i redirect coerenti con matrice permessi
 
 ## Completato in sessione 2026-04-12 (Iterazione 3 — Fase 10 estesa: UX listing admin + paginazione backend)
 
@@ -492,6 +494,43 @@ Data aggiornamento: 2026-04-12
   - Edit film senza nuova copertina (preserva valore esistente)
   - Tema chiaro e scuro funzionanti su tutte le pagine
   - Responsive mobile su dashboard
+
+## Completato in sessione 2026-04-12 (Iterazione 3 — Fase 11: Verifica finale, hardening e documentazione)
+
+### Test backend
+- Suite completa: **103/103 PASS** (`dotnet test tests/backend/FilmAPI.Tests.csproj`)
+- Nessuna regressione rispetto a Fase 10
+
+### Verifica RBAC backend
+- Endpoint pubblici (GET films/cinemas/proiezioni/categorie): `AllowAnonymous` confermato
+- Endpoint auth (register/login/refresh): `AllowAnonymous` confermato
+- Endpoint auth (logout/me): `RequireAuthorization("Authenticated")` confermato
+- Endpoint CRUD registi/films/proiezioni/categorie: `RequireAuthorization("PowerUserOrAdmin")` confermato
+- Endpoint CRUD cinemas: GET pubblico, CUD `RequireAuthorization("AdminOnly")` confermato
+- Endpoint media upload: `RequireAuthorization("PowerUserOrAdmin")` confermato
+- Endpoint profilo/prenotazioni: `RequireAuthorization("Authenticated")` con ownership check confermato
+- Endpoint admin utenti: `RequireAuthorization("AdminOnly")` confermato
+
+### Verifica RBAC frontend (route-guard.js)
+- `index.html`, `programmazione.html`: accessibili a tutti (anonimo/user/poweruser/admin)
+- `login.html`, `registrazione.html`: solo anonimi, redirect a `index.html` se gia loggati
+- `dashboard.html`, `films.html`, `registi.html`, `cinemas.html`, `proiezioni.html`, `categorie.html`: solo poweruser/admin
+- `profilo.html`: user/poweruser/admin, redirect login se anonimi
+- Redirect ruolo insufficiente: `index.html?forbidden=true`
+- Redirect non autenticati: `login.html?redirect=<pagina_corrente>`
+
+### Criteri di accettazione iterazione 3
+1. Anonimo accede a index/programmazione ma non prenota: **OK**
+2. Registrazione/login producono token JWT validi: **OK**
+3. Refresh token rinnova access token senza nuovo login: **OK**
+4. User gestisce profilo e prenotazioni proprie: **OK**
+5. User non accede a pagine admin e non vede bottone area admin: **OK**
+6. PowerUser fa CRUD su Film/Proiezioni/Registi/Categorie e solo Read su Cinema: **OK**
+7. Admin fa tutto e gestisce ruoli utenti: **OK**
+8. Categorie associate ai film, visualizzate e filtrabili: **OK**
+9. API rispondono con 401/403 coerenti: **OK**
+10. Redirect frontend coerenti per tutti i casi non autorizzati: **OK**
+11. Suite backend totalmente verde (103/103): **OK**
 
 ## Prossimi passi suggeriti
 - Implementare cancellazione file copertina orfani (opzionale)

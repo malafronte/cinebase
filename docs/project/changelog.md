@@ -2,6 +2,28 @@
 
 ## 2026-04-12
 
+### Iterazione 3 - Fase 11: Verifica finale, hardening e documentazione
+
+#### Verified
+- Test suite backend completa: **103/103 PASS**
+- RBAC backend verificato su tutti gli endpoint:
+  - Endpoint pubblici (GET films/cinemas/proiezioni/categorie): `AllowAnonymous`
+  - Endpoint auth (register/login/refresh): `AllowAnonymous`; (logout/me): `Authenticated`
+  - CRUD registi/films/proiezioni/categorie: `PowerUserOrAdmin`
+  - CRUD cinemas: GET pubblico, CUD `AdminOnly`
+  - Media upload: `PowerUserOrAdmin`
+  - Profilo/prenotazioni: `Authenticated` con ownership check
+  - Admin utenti: `AdminOnly`
+- RBAC frontend verificato (route-guard.js):
+  - Pagine pubbliche: `index.html`, `programmazione.html`
+  - Anonimo-only: `login.html`, `registrazione.html` (redirect se gia loggati)
+  - PowerUser/Admin: `dashboard.html`, `films.html`, `registi.html`, `cinemas.html`, `proiezioni.html`, `categorie.html`
+  - User/PowerUser/Admin: `profilo.html`
+  - Redirect coerenti: non autenticati -> login con redirect; ruolo insufficiente -> index con forbidden
+- Tutti i 11 criteri di accettazione iterazione 3 soddisfatti
+
+## 2026-04-12
+
 ### Iterazione 3 - Fase 10 estesa: UX listing admin + paginazione backend
 
 #### Added

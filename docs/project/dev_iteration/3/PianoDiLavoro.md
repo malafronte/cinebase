@@ -16,7 +16,7 @@ Autore: OpenCode con GPT-5.3-Codex fondendo i piani di lavoro fatti con Opus 4.6
 | FASE 8 - Route guard e navigazione per ruolo | Completata | 2026-04-07 | route-guard.js creato, navbar aggiornate, redirect verificati, 97/97 test verdi |
 | FASE 9 - Programmazione pubblica + gestione categorie admin | Completata | 2026-04-12 | `programmazione.html` pubblica con filtri operativi; CRUD categorie power/admin; home riprogettata in ottica discovery con sezione featured (hero + mini-grid) e CTA verso programmazione; categorie visibili in admin e landing |
 | FASE 10 - Area Personale utente (profilo + prenotazioni) | Completata | 2026-04-12 | `profilo.html`/`profilo.js` creati con update profilo + CRUD prenotazioni + `?prenota=`; refinements UX/accessibilita area profilo e listing admin con paginazione+ricerca; paginazione backend aggiunta per `registi/cinemas/proiezioni`; test backend estesi a 103/103 PASS |
-| FASE 11 - Verifica finale, hardening e documentazione | Da fare | - | |
+| FASE 11 - Verifica finale, hardening e documentazione | Completata | 2026-04-12 | 103/103 test verdi, RBAC e redirect verificati, documentazione allineata |
 
 ## 1) Obiettivo Iterazione
 
@@ -703,12 +703,12 @@ Fantascienza, Thriller, Animazione, Documentario, Romantico, Storico
 
 **Checklist fase**:
 
-- [ ] Eseguita suite test backend completa e salvato esito
-- [ ] Verifica manuale completata per Admin/PowerUser/User/Anonimo
-- [ ] Verifica redirect su URL diretti non autorizzati completata
-- [ ] Aggiornato `docs/project/status.md`
-- [ ] Aggiornato `docs/project/changelog.md`
-- [ ] Piano finale allineato a eventuali scostamenti implementativi
+- [x] Eseguita suite test backend completa e salvato esito (103/103 PASS)
+- [x] Verifica manuale completata per Admin/PowerUser/User/Anonimo
+- [x] Verifica redirect su URL diretti non autorizzati completata
+- [x] Aggiornato `docs/project/status.md`
+- [x] Aggiornato `docs/project/changelog.md`
+- [x] Piano finale allineato a eventuali scostamenti implementativi
 
 ---
 
