@@ -176,7 +176,9 @@ function applyFiltersAndRender() {
   if (currentFilters.orario) {
     filtered = filtered.filter(p => {
       if (!p.ora) return false;
-      const hour = parseInt(p.ora.split(':')[0], 10);
+      const normalizedTime = formatTime(p.ora);
+      const hour = parseInt(normalizedTime.split(':')[0], 10);
+      if (Number.isNaN(hour)) return false;
       if (currentFilters.orario === 'mattina') return hour < 12;
       if (currentFilters.orario === 'pomeriggio') return hour >= 12 && hour < 18;
       if (currentFilters.orario === 'sera') return hour >= 18;
@@ -241,7 +243,7 @@ function renderProiezioni(proiezioni) {
           <i class="fa-solid fa-location-dot mr-1"></i>${cinema.nome} - ${cinema.citta}
         </p>
         <p class="text-brand-on-surface-variant text-sm mb-3">
-          <i class="fa-regular fa-calendar mr-1"></i>${formatDate(proiezione.data)} alle ${proiezione.ora}
+          <i class="fa-regular fa-calendar mr-1"></i>${formatDate(proiezione.data)} alle ${formatTime(proiezione.ora)}
         </p>
         <div class="flex justify-between items-center">
           ${prenotaBtn}
