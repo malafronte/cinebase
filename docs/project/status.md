@@ -1,6 +1,6 @@
 # Stato Progetto
 
-Data aggiornamento: 2026-04-06
+Data aggiornamento: 2026-04-12
 
 ## Branch di lavoro
 - `dev_iteration_3`
@@ -16,8 +16,49 @@ Data aggiornamento: 2026-04-06
 - Iterazione 3 Fase 6 (Aggiornamento e ampliamento test backend): **completata**
 - Iterazione 3 Fase 7 (Frontend Auth reale e token lifecycle): **completata**
 - Iterazione 3 Fase 8 (Route guard e navigazione per ruolo): **completata**
-- Backend API: **stabile**, 97 test automatici verdi (+26 dalla Fase 5)
+- Iterazione 3 Fase 9 (Programmazione pubblica + gestione categorie admin): **completata**
+- Backend API: **stabile**, 97 test automatici verdi
 - Frontend: **stabile**, dual-theme light/dark funzionante, responsive mobile, auth reale con token lifecycle, route guard attivi e navigazione role-aware
+
+## Completato in sessione 2026-04-12 (Iterazione 3 — Fase 9: Programmazione pubblica + gestione categorie admin)
+
+### Frontend — Nuova pagina programmazione
+- `wwwroot/programmazione.html`: pagina pubblica accessibile ad anonimi con lista proiezioni
+- `wwwroot/js/pages/programmazione.js`: filtri citta/data/categoria/orario, bottone prenota auth-aware
+- Route guard: `/programmazione.html` accessibile a tutti (anonimo, user, poweruser, admin)
+
+### Frontend — Nuova pagina categorie admin
+- `wwwroot/categorie.html`: pagina CRUD categorie per poweruser/admin
+- `wwwroot/js/pages/categorie.js`: create, update, delete categorie con validazione
+- Route guard: `/categorie.html` accessibile solo a poweruser/admin
+
+### Frontend — Aggiornamento films.html con categorie
+- Tabella: aggiunta colonna "Categorie" con badge
+- Form: aggiunto gruppo checkbox per selezione multipla categorie
+- Filtro: sostituito filtro hardcoded "genere" con select dinamico categorie
+
+### Frontend — Aggiornamento home.js con badge categorie
+- Card film: badge categorie multipli invece di genere singolo
+- Bottone "Prenota" auth-aware (redirect a login se anonimo)
+
+### Frontend — Aggiornamenti minori
+- `navbar-landing.html`: link "Programmazione" ora punta a `/programmazione.html`
+- `index.html`: hero button "Programmazione" punta a `/programmazione.html`
+- `api.js`: aggiunto `/categorie.html` ai path admin per enforcement accesso
+
+### Verifiche
+- Test backend: **97/97 PASS** (nessuna modifica backend)
+- Route guard: permessi corretti per `/programmazione.html` (pubblico) e `/categorie.html` (power/admin)
+
+### Frontend — Refinement landing/index
+- `wwwroot/index.html`: sezione film riprogettata come "In Evidenza Questa Settimana" (no filtri operativi)
+- `wwwroot/js/pages/home.js`: featured hero + mini-grid, selezione per rilevanza programmazione settimanale e fallback nuove uscite
+- `wwwroot/index.html`: hero copy aggiornato per posizionare CineBase come piattaforma completa per la gestione delle sale cinematografiche
+- `wwwroot/components/footer-landing.html`: sezione Navigazione resa role-aware come navbar (link dinamici per anonimo/user/admin)
+- `wwwroot/js/template-loader.js`: `/programmazione.html` classificata come pagina landing per caricare navbar/footer corretti
+- Separazione responsabilita UI confermata:
+  - `index.html` = discovery/marketing
+  - `programmazione.html` = ricerca/filtro operativo
 
 ## Completato in sessione 2026-04-07 (Iterazione 3 — Fase 8.2 Fix loop redirect login)
 

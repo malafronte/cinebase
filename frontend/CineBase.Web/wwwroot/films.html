@@ -103,13 +103,8 @@
             class="ghost-input px-4 py-2 w-full">
           <i class="fa-solid fa-search absolute left-3 top-1/2 -translate-y-1/2 text-brand-on-surface-variant"></i>
         </div>
-        <select id="genre-filter" title="Filtra per genere" class="ghost-input px-4 py-2">
-          <option value="all">Tutti i Generi</option>
-          <option value="azione">Azione</option>
-          <option value="commedia">Commedia</option>
-          <option value="dramma">Dramma</option>
-          <option value="horror">Horror</option>
-          <option value="fantascienza">Fantascienza</option>
+        <select id="categoria-filter" title="Filtra per categoria" class="ghost-input px-4 py-2">
+          <option value="all">Tutte le Categorie</option>
         </select>
       </div>
     </div>
@@ -125,12 +120,13 @@
             <th class="px-6 py-3 text-left label-caps">Data Uscita</th>
             <th class="px-6 py-3 text-left label-caps">Regista</th>
             <th class="px-6 py-3 text-left label-caps">Durata</th>
+            <th class="px-6 py-3 text-left label-caps">Categorie</th>
             <th class="px-6 py-3 text-left label-caps">Azioni</th>
           </tr>
         </thead>
         <tbody id="films-table-body" class="bg-brand-surface divide-y divide-brand-outline-variant/10">
           <tr>
-            <td colspan="7" class="px-6 py-4 text-center text-brand-on-surface-variant">Caricamento...</td>
+            <td colspan="8" class="px-6 py-4 text-center text-brand-on-surface-variant">Caricamento...</td>
           </tr>
         </tbody>
       </table>
@@ -220,6 +216,13 @@
                   class="ghost-input w-full px-4 py-2">
                   <option value="">Seleziona regista</option>
                 </select>
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-brand-on-surface mb-2">Categorie</label>
+                <div id="categorie-checkboxes" class="flex flex-wrap gap-2">
+                  <span class="text-brand-on-surface-variant text-sm">Caricamento categorie...</span>
+                </div>
+                <input type="hidden" name="categorieIds" id="categorie-ids" value="">
               </div>
             </form>
           </div>

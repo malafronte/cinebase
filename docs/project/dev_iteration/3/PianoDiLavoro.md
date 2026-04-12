@@ -14,7 +14,7 @@ Autore: OpenCode con GPT-5.3-Codex fondendo i piani di lavoro fatti con Opus 4.6
 | FASE 6 - Aggiornamento e ampliamento test backend | Completata | 2026-04-06 | 97/97 test verdi: A1-A8, RB1-RB8, CAT1-CAT5, PR1-PR5 + test esistenti |
 | FASE 7 - Frontend Auth reale e token lifecycle | Completata | 2026-04-06 | auth.js + api.js con Bearer/refresh, login/register/logout end-to-end OK, fix UI auth pages/navbar e hardening accesso area admin lato frontend, 97/97 test verdi |
 | FASE 8 - Route guard e navigazione per ruolo | Completata | 2026-04-07 | route-guard.js creato, navbar aggiornate, redirect verificati, 97/97 test verdi |
-| FASE 9 - Programmazione pubblica + gestione categorie admin | Da fare | - | |
+| FASE 9 - Programmazione pubblica + gestione categorie admin | Completata | 2026-04-12 | `programmazione.html` pubblica con filtri operativi; CRUD categorie power/admin; home riprogettata in ottica discovery con sezione featured (hero + mini-grid) e CTA verso programmazione; categorie visibili in admin e landing |
 | FASE 10 - Area Personale utente (profilo + prenotazioni) | Da fare | - | |
 | FASE 11 - Verifica finale, hardening e documentazione | Da fare | - | |
 
@@ -138,74 +138,74 @@ Note:
 
 ## 3.1 Nuove entita
 
-**Categoria**
+- **Categoria**
 
-```text
-Categoria(
-  Id int PK,
-  Nome string required unique max 100
-)
-Navigation: ICollection<FilmCategoria>
-```
+   ```text
+   Categoria(
+   Id int PK,
+   Nome string required unique max 100
+   )
+   Navigation: ICollection<FilmCategoria>
+   ```
 
-**FilmCategoria**
+- **FilmCategoria**
 
-```text
-FilmCategoria(
-  FilmId int FK,
-  CategoriaId int FK
-) -- PK composita (FilmId, CategoriaId)
-Navigation: Film, Categoria
-```
+   ```text
+   FilmCategoria(
+   FilmId int FK,
+   CategoriaId int FK
+   ) -- PK composita (FilmId, CategoriaId)
+   Navigation: Film, Categoria
+   ```
 
-**UserRole**
+- **UserRole**
 
-```text
-User = 0, PowerUser = 1, Admin = 2
-```
+   ```text
+   User = 0, PowerUser = 1, Admin = 2
+   ```
 
-**User**
+- **User**
 
-```text
-User(
-  Id int PK,
-  Email string required unique,
-  PasswordHash string required,
-  Nome string required max 100,
-  Cognome string required max 100,
-  Telefono string? max 20,
-  Ruolo UserRole required,
-  DataRegistrazione DateTime required
-)
-Navigation: ICollection<RefreshToken>, ICollection<Prenotazione>
-```
+   ```text
+   User(
+   Id int PK,
+   Email string required unique,
+   PasswordHash string required,
+   Nome string required max 100,
+   Cognome string required max 100,
+   Telefono string? max 20,
+   Ruolo UserRole required,
+   DataRegistrazione DateTime required
+   )
+   Navigation: ICollection<RefreshToken>, ICollection<Prenotazione>
+   ```
 
-**RefreshToken**
+- **RefreshToken**
 
-```text
-RefreshToken(
-  Id int PK,
-  Token string required unique,
-  UserId int FK,
-  ExpiresAt DateTime required,
-  CreatedAt DateTime required,
-  RevokedAt DateTime?
-)
-Computed: IsActive => RevokedAt == null && ExpiresAt > DateTime.UtcNow
-```
+   ```text
+   RefreshToken(
+   Id int PK,
+   Token string required unique,
+   UserId int FK,
+   ExpiresAt DateTime required,
+   CreatedAt DateTime required,
+   RevokedAt DateTime?
+   )
+   Computed: IsActive => RevokedAt == null && ExpiresAt > DateTime.UtcNow
+   ```
 
-**Prenotazione**
+- **Prenotazione**
 
-```text
-Prenotazione(
-  Id int PK,
-  UserId int FK,
-  ProiezioneId int FK,
-  NumeroPosti int required,
-  Note string? max 500,
-  DataPrenotazione DateTime required
-)
-```
+   ```text
+   Prenotazione(
+   Id int PK,
+   UserId int FK,
+   ProiezioneId int FK,
+   NumeroPosti int required,
+   Note string? max 500,
+   DataPrenotazione DateTime required
+   )
+   ```
 
 ## 3.2 Modifiche entita esistenti
 
@@ -567,6 +567,7 @@ Fantascienza, Thriller, Animazione, Documentario, Romantico, Storico
 5. Includere `auth.js` e `route-guard.js` in tutte le pagine.
 
 **Verifica fase**:
+
 - URL diretto a pagina non consentita -> redirect corretto
 - utente `User` non vede bottoni/entry area admin
 
@@ -584,7 +585,11 @@ Fantascienza, Thriller, Animazione, Documentario, Romantico, Storico
 
 ### FASE 9 - Programmazione pubblica + gestione categorie admin
 
-**Obiettivo**: offrire vista pubblica programmazione e strumenti admin categorie.
+**Obiettivo**: separare chiaramente discovery e operativita lato frontend, offrendo:
+
+- una vista pubblica di programmazione dedicata (`programmazione.html`) per ricerca e filtri operativi
+- una home (`index.html`) orientata a discovery/marketing con film in evidenza
+- strumenti admin per gestione categorie
 
 **Attivita**:
 
@@ -593,7 +598,12 @@ Fantascienza, Thriller, Animazione, Documentario, Romantico, Storico
    - filtri per citta, data, categoria
    - bottone prenota auth-aware
 2. Creare `categorie.html` + `js/pages/categorie.js` (CRUD).
-3. Aggiornare `index.html` e `js/pages/home.js` per supporto categorie/badge.
+3. Aggiornare `index.html` e `js/pages/home.js` in ottica **featured discovery**:
+   - rimuovere dalla landing i filtri operativi programmazione
+   - introdurre sezione "In Evidenza Questa Settimana"
+   - layout: hero card grande + mini-grid di card compatte
+   - logica featured: priorita ai film con piu proiezioni nei prossimi 7 giorni, fallback su nuove uscite
+   - CTA verso `programmazione.html` (prenotazione/search gestita nella pagina dedicata)
 4. Aggiornare `films.html` + `js/pages/films.js`:
    - multi-select/checkbox categorie
    - visualizzazione badge categorie
@@ -601,19 +611,23 @@ Fantascienza, Thriller, Animazione, Documentario, Romantico, Storico
 5. Aggiornare navbar landing con link programmazione.
 
 **Verifica fase**:
+
 - pagina programmazione accessibile ad anonimi in sola lettura
 - CRUD categorie disponibile solo a power/admin
 - categorie visibili nei film in admin e landing
+- landing senza duplicazione della programmazione operativa (filtri solo in `programmazione.html`)
+- sezione featured home coerente e deterministica (niente rendering intermittente)
 
 **Checklist fase**:
 
-- [ ] `programmazione.html` e `programmazione.js` creati
-- [ ] Filtri citta/data/categoria funzionanti lato UI
-- [ ] Pulsante prenota gestisce redirect in base a stato auth
-- [ ] `categorie.html` e `categorie.js` con CRUD completo
-- [ ] `films.html`/`films.js` supportano selezione multipla categorie
-- [ ] `index.html`/`home.js` mostrano badge categorie
-- [ ] Navbar landing include link programmazione
+- [x] `programmazione.html` e `programmazione.js` creati
+- [x] Filtri citta/data/categoria funzionanti lato UI
+- [x] Pulsante prenota gestisce redirect in base a stato auth
+- [x] `categorie.html` e `categorie.js` con CRUD completo
+- [x] `films.html`/`films.js` supportano selezione multipla categorie
+- [x] `index.html`/`home.js` mostrano badge categorie
+- [x] Navbar landing include link programmazione
+- [x] Landing riprogettata in modalita featured (hero + mini-grid) con CTA verso `programmazione.html`
 
 ---
 

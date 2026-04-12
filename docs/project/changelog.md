@@ -1,5 +1,46 @@
 # Changelog Progetto
 
+## 2026-04-12
+
+### Iterazione 3 - Home refresh: Featured section allineata a pagina Programmazione
+
+#### Changed
+- `wwwroot/index.html`: sostituita la sezione "Film in Programmazione" con "In Evidenza Questa Settimana"
+  - rimossi i filtri operativi (ora presenti solo in `programmazione.html`)
+  - aggiunta CTA esplicita "Vai alla Programmazione"
+  - aggiornato copy hero per comunicare in modo definitivo la visione di piattaforma completa per la gestione delle sale cinematografiche
+- `wwwroot/js/pages/home.js`: nuova logica featured
+  - selezione film top in base al numero di proiezioni nei prossimi 7 giorni
+  - fallback su nuove uscite quando non ci sono proiezioni utili
+  - layout: hero card grande + card laterali compatte
+  - CTA card orientate a discovery (`/programmazione.html`) invece di prenotazione diretta
+- `wwwroot/components/footer-landing.html`: navigazione footer resa role-aware (anonimo/user/poweruser/admin) in coerenza con la navbar
+
+#### Fixed
+- Risolta inconsistenza di rendering non deterministico tra film/proiezioni causata da caricamento asincrono non sincronizzato
+- Risolto caricamento navbar errata su `/programmazione.html` (ora usa layout landing tramite `template-loader.js`)
+
+### Iterazione 3 - Fase 9: Programmazione pubblica + gestione categorie admin
+
+#### Added
+- `wwwroot/programmazione.html`: nuova pagina pubblica con elenco proiezioni e filtri (citta/data/categoria/orario)
+- `wwwroot/js/pages/programmazione.js`: logica di caricamento proiezioni, popolamento filtri dinamici (citta da cinema, categorie da API), rendering card proiezioni con badge categorie e bottone prenota auth-aware
+- `wwwroot/categorie.html`: nuova pagina CRUD categorie per admin/poweruser
+- `wwwroot/js/pages/categorie.js`: create, update, delete categorie con feedback UI (toast)
+- `wwwroot/js/pages/home.js`: badge categorie multiple sulle card film invece di genere singolo, bottone prenota auth-aware
+- `route-guard.js`: aggiunte regole per `/programmazione.html` (accessibile a tutti) e `/categorie.html` (solo poweruser/admin)
+- `api.js`: aggiunto `/categorie.html` ai path admin per enforcement accesso frontend
+
+#### Changed
+- `navbar-landing.html`: link "Programmazione" ora punta a `/programmazione.html` invece di `#programmazione`
+- `index.html`: hero button "Programmazione" punta a `/programmazione.html`
+- `films.html`: aggiunta colonna "Categorie" nella tabella, sostituito filtro hardcoded "genere" con select dinamico categorie, aggiunto gruppo checkbox categorie nel form
+- `films.js`: caricamento e popolamento categorie, filtro per categoria funzionante, visualizzazione badge categorie in tabella, gestione categorieIds nel submit form
+
+#### Verified
+- Test backend: **97/97 PASS**
+- Route guard: `/programmazione.html` accessibile ad anonimi (verificato tramite PAGE_PERMISSIONS), `/categorie.html` protetto per poweruser/admin
+
 ## 2026-04-07
 
 ### Iterazione 3 - Fase 8.2: Fix loop redirect su login con token valido

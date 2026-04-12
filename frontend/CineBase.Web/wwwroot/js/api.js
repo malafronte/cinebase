@@ -32,7 +32,8 @@ function isAdminAreaPath(pathname) {
     '/films.html',
     '/registi.html',
     '/cinemas.html',
-    '/proiezioni.html'
+    '/proiezioni.html',
+    '/categorie.html'
   ]);
   return adminPaths.has((pathname || '').toLowerCase());
 }

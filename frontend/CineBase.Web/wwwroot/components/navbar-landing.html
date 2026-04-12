@@ -9,13 +9,13 @@
     
     <!-- Desktop Links -->
     <div class="hidden md:flex items-center gap-6">
-      <a href="/index.html#programmazione" class="btn-outline-brand text-sm tracking-widest">
+      <a href="/programmazione.html" class="btn-outline-brand text-sm tracking-widest">
         Programmazione
       </a>
-      <a href="/films.html" id="nav-films-link" class="hidden text-brand-on-surface hover:text-brand-gold transition-colors font-semibold text-sm tracking-wide">
+      <a href="/films.html" id="nav-films-link" class="hidden text-brand-on-surface hover:text-brand-gold transition-colors font-semibold text-sm tracking-wide admin-only">
         Film
       </a>
-      <a href="/cinemas.html" id="nav-cinemas-link" class="hidden text-brand-on-surface hover:text-brand-gold transition-colors font-semibold text-sm tracking-wide">
+      <a href="/cinemas.html" id="nav-cinemas-link" class="hidden text-brand-on-surface hover:text-brand-gold transition-colors font-semibold text-sm tracking-wide admin-only">
         Sale
       </a>
       <button onclick="CineBaseTheme.toggle()" class="theme-toggle-btn" title="Cambia tema">
@@ -24,7 +24,7 @@
       </button>
 
       <!-- Admin entry - shown only for PowerUser/Admin -->
-      <a href="/dashboard.html" id="admin-area-btn" class="hidden btn-gold text-sm tracking-widest">
+      <a href="/dashboard.html" id="admin-area-btn" class="hidden btn-gold text-sm tracking-widest admin-only">
         Area Admin
       </a>
 
@@ -68,16 +68,16 @@
   <!-- Mobile Menu -->
   <div id="mobile-menu" class="hidden md:hidden bg-brand-surface-container border-t border-brand-outline-variant/20">
     <div class="px-4 py-4 space-y-3">
-      <a href="/index.html#programmazione" class="block py-2 text-brand-on-surface hover:text-brand-gold">Programmazione</a>
-      <a href="/films.html" id="mobile-nav-films-link" class="hidden block py-2 text-brand-on-surface hover:text-brand-gold">Film</a>
-      <a href="/cinemas.html" id="mobile-nav-cinemas-link" class="hidden block py-2 text-brand-on-surface hover:text-brand-gold">Sale</a>
+      <a href="/programmazione.html" class="block py-2 text-brand-on-surface hover:text-brand-gold">Programmazione</a>
+      <a href="/films.html" id="mobile-nav-films-link" class="hidden block py-2 text-brand-on-surface hover:text-brand-gold admin-only">Film</a>
+      <a href="/cinemas.html" id="mobile-nav-cinemas-link" class="hidden block py-2 text-brand-on-surface hover:text-brand-gold admin-only">Sale</a>
       <button onclick="CineBaseTheme.toggle()" class="theme-toggle-btn" title="Cambia tema">
         <i class="fa-solid fa-moon theme-toggle-icon-moon text-lg"></i>
         <i class="fa-solid fa-sun theme-toggle-icon-sun text-lg" style="display:none"></i>
       </button>
       
       <!-- Admin entry mobile - shown only for PowerUser/Admin -->
-      <a href="/dashboard.html" id="mobile-admin-area-btn" class="hidden block py-2 btn-gold text-center rounded-xl">Area Admin</a>
+      <a href="/dashboard.html" id="mobile-admin-area-btn" class="hidden block py-2 btn-gold text-center rounded-xl admin-only">Area Admin</a>
 
       <!-- Auth Links Mobile - shown when NOT logged in -->
       <div id="mobile-auth-links">
@@ -111,12 +111,6 @@
   const mobileUserMenu = document.getElementById('mobile-user-menu');
   const mobileUserName = document.getElementById('mobile-user-name');
   const mobileLogoutBtn = document.getElementById('mobile-logout-btn');
-  const adminAreaBtn = document.getElementById('admin-area-btn');
-  const mobileAdminAreaBtn = document.getElementById('mobile-admin-area-btn');
-  const navFilmsLink = document.getElementById('nav-films-link');
-  const navCinemasLink = document.getElementById('nav-cinemas-link');
-  const mobileNavFilmsLink = document.getElementById('mobile-nav-films-link');
-  const mobileNavCinemasLink = document.getElementById('mobile-nav-cinemas-link');
 
   function normalizeRole(role) {
     if (role == null) return '';
@@ -128,12 +122,17 @@
   }
 
   function updateAuthUI() {
-    const user = Auth.getUser();
+    if (typeof Auth === 'undefined' || !Auth) {
+      document.querySelectorAll('.admin-only').forEach(el => el.classList.add('hidden'));
+      return;
+    }
+
     const isLoggedIn = Auth.isLoggedIn();
-    const role = normalizeRole(isLoggedIn ? Auth.getUserRole() : null);
+    const role = normalizeRole(isLoggedIn ? (Auth.getUserRole() ?? null) : null);
     const isAdminOrPowerUser = role === 'admin' || role === 'poweruser';
 
-    if (isLoggedIn && user) {
+    if (isLoggedIn && Auth.getUser()) {
+      const user = Auth.getUser();
       if (loginBtn) loginBtn.classList.add('hidden');
       if (registerBtn) registerBtn.classList.add('hidden');
       if (userDropdown) {
@@ -145,34 +144,21 @@
         mobileUserMenu.classList.remove('hidden');
         mobileUserName.textContent = user.nome || user.email || 'Utente';
       }
-      if (isAdminOrPowerUser) {
-        if (adminAreaBtn) adminAreaBtn.classList.remove('hidden');
-        if (mobileAdminAreaBtn) mobileAdminAreaBtn.classList.remove('hidden');
-        if (navFilmsLink) navFilmsLink.classList.remove('hidden');
-        if (navCinemasLink) navCinemasLink.classList.remove('hidden');
-        if (mobileNavFilmsLink) mobileNavFilmsLink.classList.remove('hidden');
-        if (mobileNavCinemasLink) mobileNavCinemasLink.classList.remove('hidden');
-      } else {
-        if (adminAreaBtn) adminAreaBtn.classList.add('hidden');
-        if (mobileAdminAreaBtn) mobileAdminAreaBtn.classList.add('hidden');
-        if (navFilmsLink) navFilmsLink.classList.add('hidden');
-        if (navCinemasLink) navCinemasLink.classList.add('hidden');
-        if (mobileNavFilmsLink) mobileNavFilmsLink.classList.add('hidden');
-        if (mobileNavCinemasLink) mobileNavCinemasLink.classList.add('hidden');
-      }
     } else {
       if (loginBtn) loginBtn.classList.remove('hidden');
       if (registerBtn) registerBtn.classList.remove('hidden');
       if (userDropdown) userDropdown.classList.add('hidden');
       if (mobileAuthLinks) mobileAuthLinks.classList.remove('hidden');
       if (mobileUserMenu) mobileUserMenu.classList.add('hidden');
-      if (adminAreaBtn) adminAreaBtn.classList.add('hidden');
-      if (mobileAdminAreaBtn) mobileAdminAreaBtn.classList.add('hidden');
-      if (navFilmsLink) navFilmsLink.classList.add('hidden');
-      if (navCinemasLink) navCinemasLink.classList.add('hidden');
-      if (mobileNavFilmsLink) mobileNavFilmsLink.classList.add('hidden');
-      if (mobileNavCinemasLink) mobileNavCinemasLink.classList.add('hidden');
     }
+
+    document.querySelectorAll('.admin-only').forEach(el => {
+      if (isAdminOrPowerUser) {
+        el.classList.remove('hidden');
+      } else {
+        el.classList.add('hidden');
+      }
+    });
   }
 
   function toggleUserMenu() {
@@ -180,7 +166,7 @@
   }
 
   function handleLogout() {
-    Auth.logout().then(() => {
+    Auth?.logout().then(() => {
       window.location.href = '/index.html';
     }).catch(() => {
       window.location.href = '/index.html';
@@ -217,7 +203,8 @@
     window.initializeNavbar = updateAuthUI;
   }
   
+  updateAuthUI();
+  
   document.addEventListener('components:loaded', updateAuthUI);
-  document.addEventListener('DOMContentLoaded', updateAuthUI);
 })();
 </script>

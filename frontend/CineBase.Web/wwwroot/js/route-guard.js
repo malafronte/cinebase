@@ -1,13 +1,15 @@
 var RouteGuard = (function () {
   var PAGE_PERMISSIONS = {
     '/index.html': { roles: ['anonimo', 'user', 'poweruser', 'admin'], authRequired: false },
+    '/programmazione.html': { roles: ['anonimo', 'user', 'poweruser', 'admin'], authRequired: false },
     '/login.html': { roles: ['anonimo'], authRequired: false, anonymousOnly: true },
     '/registrazione.html': { roles: ['anonimo'], authRequired: false, anonymousOnly: true },
     '/dashboard.html': { roles: ['poweruser', 'admin'], authRequired: true },
     '/films.html': { roles: ['poweruser', 'admin'], authRequired: true },
     '/registi.html': { roles: ['poweruser', 'admin'], authRequired: true },
     '/cinemas.html': { roles: ['poweruser', 'admin'], authRequired: true },
-    '/proiezioni.html': { roles: ['poweruser', 'admin'], authRequired: true }
+    '/proiezioni.html': { roles: ['poweruser', 'admin'], authRequired: true },
+    '/categorie.html': { roles: ['poweruser', 'admin'], authRequired: true }
   };
 
   var ACCESS_TOKEN_KEY = 'cb_access_token';

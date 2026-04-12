@@ -17,9 +17,14 @@
         <h4 class="text-lg font-bold mb-6 text-brand-on-surface">Navigazione</h4>
         <ul class="space-y-3 text-brand-on-surface-variant">
           <li><a href="/index.html" class="hover:text-brand-gold transition-colors">Home</a></li>
-          <li><a href="/films.html" class="hover:text-brand-gold transition-colors">Film</a></li>
-          <li><a href="/cinemas.html" class="hover:text-brand-gold transition-colors">Cinema</a></li>
-          <li><a href="/dashboard.html" class="hover:text-brand-gold transition-colors">Admin</a></li>
+          <li><a href="/programmazione.html" class="hover:text-brand-gold transition-colors">Programmazione</a></li>
+          <li><a href="/login.html" id="footer-login-link" class="hover:text-brand-gold transition-colors">Login</a></li>
+          <li><a href="/registrazione.html" id="footer-register-link" class="hover:text-brand-gold transition-colors">Registrati</a></li>
+          <li><a href="/profilo.html" id="footer-profile-link" class="hidden hover:text-brand-gold transition-colors">Profilo</a></li>
+          <li><a href="/prenotazioni.html" id="footer-bookings-link" class="hidden hover:text-brand-gold transition-colors">Prenotazioni</a></li>
+          <li><a href="/films.html" id="footer-films-link" class="hidden hover:text-brand-gold transition-colors admin-only">Film</a></li>
+          <li><a href="/cinemas.html" id="footer-cinemas-link" class="hidden hover:text-brand-gold transition-colors admin-only">Cinema</a></li>
+          <li><a href="/dashboard.html" id="footer-admin-link" class="hidden hover:text-brand-gold transition-colors admin-only">Area Admin</a></li>
         </ul>
       </div>
       
@@ -58,3 +63,51 @@
     </div>
   </div>
 </footer>
+
+<script>
+(function () {
+  const loginLink = document.getElementById('footer-login-link');
+  const registerLink = document.getElementById('footer-register-link');
+  const profileLink = document.getElementById('footer-profile-link');
+  const bookingsLink = document.getElementById('footer-bookings-link');
+
+  function normalizeRole(role) {
+    if (role == null) return '';
+    const value = String(role).trim().toLowerCase();
+    if (value === '2' || value === 'admin') return 'admin';
+    if (value === '1' || value === 'poweruser') return 'poweruser';
+    if (value === '0' || value === 'user') return 'user';
+    return value;
+  }
+
+  function updateFooterAuthUI() {
+    const isLoggedIn = Auth?.isLoggedIn?.() ?? false;
+    const role = normalizeRole(isLoggedIn ? (Auth?.getUserRole?.() ?? null) : null);
+    const isAdminOrPowerUser = role === 'admin' || role === 'poweruser';
+
+    if (isLoggedIn) {
+      if (loginLink) loginLink.classList.add('hidden');
+      if (registerLink) registerLink.classList.add('hidden');
+      if (profileLink) profileLink.classList.remove('hidden');
+      if (bookingsLink) bookingsLink.classList.remove('hidden');
+    } else {
+      if (loginLink) loginLink.classList.remove('hidden');
+      if (registerLink) registerLink.classList.remove('hidden');
+      if (profileLink) profileLink.classList.add('hidden');
+      if (bookingsLink) bookingsLink.classList.add('hidden');
+    }
+
+    document.querySelectorAll('footer .admin-only').forEach((el) => {
+      if (isAdminOrPowerUser) {
+        el.classList.remove('hidden');
+      } else {
+        el.classList.add('hidden');
+      }
+    });
+  }
+
+  updateFooterAuthUI();
+  document.addEventListener('components:loaded', updateFooterAuthUI);
+  window.updateFooterAuthUI = updateFooterAuthUI;
+})();
+</script>
