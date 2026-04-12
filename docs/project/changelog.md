@@ -2,6 +2,52 @@
 
 ## 2026-04-12
 
+### Iterazione 3 - Fase 10 estesa: UX listing admin + paginazione backend
+
+#### Added
+- Paginazione backend server-side per endpoint lista:
+  - `GET /registi?page=&pageSize=&search=`
+  - `GET /cinemas?page=&pageSize=&search=`
+  - `GET /proiezioni?page=&pageSize=&search=`
+- Nuovi DTO paginati backend:
+  - `RegistaPagedResultDTO`
+  - `CinemaPagedResultDTO`
+  - `ProiezionePagedResultDTO`
+- Ricerca + paginazione UI su pagine admin:
+  - `registi.html`
+  - `cinemas.html` (inclusa nuova search bar)
+  - `proiezioni.html` (inclusa nuova search bar)
+- Test integrazione backend aggiunti per paginazione e compatibilita legacy:
+  - `R10_GetRegisti_WithPaginationAndSearch_ReturnsPagedResult`
+  - `R11_GetRegisti_WithoutPaginationParams_ReturnsLegacyArrayPayload`
+  - `C6_GetCinemas_WithPaginationAndSearch_ReturnsPagedResult`
+  - `C7_GetCinemas_WithoutPaginationParams_ReturnsLegacyArrayPayload`
+  - `P9_GetProiezioni_WithPaginationAndSearch_ReturnsPagedResult`
+  - `P10_GetProiezioni_WithoutPaginationParams_ReturnsLegacyArrayPayload`
+
+#### Changed
+- `api.js`: `getRegisti`, `getCinemas`, `getProiezioni` ora accettano params opzionali `page`, `pageSize`, `search`
+- `dashboard.html`: stato proiezioni uniformato a pill arrotondata con `chip-status`
+- `proiezioni.js`:
+  - stato non piu hardcoded su "Pianificata", ora calcolato (`Passata` / `In programma`)
+  - colonne film/cinema arricchite con nome/titolo + ID visualmente secondario
+- `home.js` / `index.html`: tuning UX della sezione "In Evidenza" (hero + compact cards), bilanciamento altezze, overlay meno aggressivo, comportamento piu stabile su mobile/desktop
+
+#### Fixed
+- Home hero mobile: eliminato clipping verticale in alto/basso della sezione hero principale
+- Featured card mobile: eliminato taglio laterale sinistro e migliorato scaling con viewport
+- `profilo.html`: fix accessibilita/lint su campo email (label associata con `for="profilo-email"`)
+
+#### Verified
+- Build backend `FilmAPI`: **OK**
+- Test suite backend completa: **103/103 PASS**
+- Verifica endpoint paginati:
+  - `cinemas` e `proiezioni` verificati anonimi
+  - `registi` verificato autenticato admin
+  - compatibilita legacy (senza query params) mantenuta
+
+## 2026-04-12
+
 ### Iterazione 3 - Fase 10: Area Personale utente (profilo + prenotazioni)
 
 #### Added

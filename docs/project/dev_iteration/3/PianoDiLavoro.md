@@ -15,7 +15,7 @@ Autore: OpenCode con GPT-5.3-Codex fondendo i piani di lavoro fatti con Opus 4.6
 | FASE 7 - Frontend Auth reale e token lifecycle | Completata | 2026-04-06 | auth.js + api.js con Bearer/refresh, login/register/logout end-to-end OK, fix UI auth pages/navbar e hardening accesso area admin lato frontend, 97/97 test verdi |
 | FASE 8 - Route guard e navigazione per ruolo | Completata | 2026-04-07 | route-guard.js creato, navbar aggiornate, redirect verificati, 97/97 test verdi |
 | FASE 9 - Programmazione pubblica + gestione categorie admin | Completata | 2026-04-12 | `programmazione.html` pubblica con filtri operativi; CRUD categorie power/admin; home riprogettata in ottica discovery con sezione featured (hero + mini-grid) e CTA verso programmazione; categorie visibili in admin e landing |
-| FASE 10 - Area Personale utente (profilo + prenotazioni) | Completata | 2026-04-12 | `profilo.html`/`profilo.js` creati con update profilo + CRUD prenotazioni + `?prenota=`; route guard, navbar, programmazione aggiornati; 97/97 test verdi |
+| FASE 10 - Area Personale utente (profilo + prenotazioni) | Completata | 2026-04-12 | `profilo.html`/`profilo.js` creati con update profilo + CRUD prenotazioni + `?prenota=`; refinements UX/accessibilita area profilo e listing admin con paginazione+ricerca; paginazione backend aggiunta per `registi/cinemas/proiezioni`; test backend estesi a 103/103 PASS |
 | FASE 11 - Verifica finale, hardening e documentazione | Da fare | - | |
 
 ## 1) Obiettivo Iterazione
@@ -631,9 +631,9 @@ Fantascienza, Thriller, Animazione, Documentario, Romantico, Storico
 
 ---
 
-### FASE 10 - Area Personale utente (profilo + prenotazioni)
+### FASE 10 - Area Personale utente (profilo + prenotazioni) + ottimizzazione listing admin
 
-**Obiettivo**: completare esperienza utente autenticato fuori dall'area admin.
+**Obiettivo**: completare esperienza utente autenticato fuori dall'area admin e migliorare efficienza/consistenza delle pagine di gestione con volumi dati crescenti.
 
 **Attivita**:
 
@@ -645,11 +645,19 @@ Fantascienza, Thriller, Animazione, Documentario, Romantico, Storico
    - creazione nuova prenotazione
 2. Gestire parametro `?prenota=<proiezioneId>` proveniente da programmazione.
 3. Mostrare feedback operazioni (success/error) in UI.
+4. Allineare la UX della sezione home featured (hero + compact cards) su responsive e leggibilita cross-theme.
+5. Uniformare stato/disponibilita nelle tabelle admin (`dashboard`/`proiezioni`) e migliorare leggibilita relazioni film/cinema.
+6. Introdurre paginazione e ricerca su `registi.html`, `cinemas.html`, `proiezioni.html` con UI coerente a `films.html`.
+7. Estendere API backend per paginazione/search server-side su `GET /registi`, `GET /cinemas`, `GET /proiezioni` mantenendo compatibilita legacy senza query params.
+8. Aggiornare test di integrazione backend per coprire paginazione e compatibilita legacy sui tre endpoint.
 
 **Verifica fase**:
 
 - flusso programmazione -> login -> profilo -> prenotazione completo
 - utente modifica i propri dati e gestisce prenotazioni proprie
+- listing admin navigabili in pagine e filtrabili senza caricare dataset completi
+- endpoint `registi/cinemas/proiezioni` supportano payload paginato (`items/page/pageSize/totalCount/totalPages`) e continuano a restituire array legacy se chiamati senza parametri
+- suite backend completamente verde dopo ampliamento test
 
 **Checklist fase**:
 
@@ -659,6 +667,15 @@ Fantascienza, Thriller, Animazione, Documentario, Romantico, Storico
 - [x] Cancellazione prenotazione propria funzionante
 - [x] Creazione prenotazione da form e da query `?prenota=` funzionante
 - [x] Messaggi di feedback UI (success/error) presenti
+- [x] Home featured rifinita (layout responsive, contrasto overlay, proporzioni hero/mini-card)
+- [x] Stato proiezioni uniformato tra dashboard/proiezioni con chip arrotondate coerenti
+- [x] Colonne film/cinema in proiezioni arricchite con nome/titolo + ID visualmente de-enfatizzato
+- [x] Ricerca aggiunta su `cinemas.html` e `proiezioni.html`
+- [x] Paginazione UI aggiunta su `registi.html`, `cinemas.html`, `proiezioni.html`
+- [x] Backend: `GET /registi|/cinemas|/proiezioni` con supporto `page/pageSize/search` + DTO paginati dedicati
+- [x] Compatibilita legacy endpoint list preservata (senza query params -> array)
+- [x] Test integrazione backend estesi per paginazione e compatibilita legacy (`R10-R11`, `C6-C7`, `P9-P10`)
+- [x] `dotnet test tests/backend/FilmAPI.Tests.csproj` verde (**103/103 PASS**)
 
 ---
 

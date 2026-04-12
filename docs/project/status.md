@@ -18,8 +18,44 @@ Data aggiornamento: 2026-04-12
 - Iterazione 3 Fase 8 (Route guard e navigazione per ruolo): **completata**
 - Iterazione 3 Fase 9 (Programmazione pubblica + gestione categorie admin): **completata**
 - Iterazione 3 Fase 10 (Area Personale utente - profilo + prenotazioni): **completata**
-- Backend API: **stabile**, 97 test automatici verdi
-- Frontend: **stabile**, dual-theme light/dark funzionante, responsive mobile, auth reale con token lifecycle, route guard attivi e navigazione role-aware, area personale con profilo e prenotazioni
+- Backend API: **stabile**, 103 test automatici verdi
+- Frontend: **stabile**, dual-theme light/dark funzionante, responsive mobile, auth reale con token lifecycle, route guard attivi e navigazione role-aware, area personale con profilo e prenotazioni, listing admin con ricerca + paginazione server-side
+
+## Completato in sessione 2026-04-12 (Iterazione 3 — Fase 10 estesa: UX listing admin + paginazione backend)
+
+### Frontend — Home/featured e responsive refinement
+- `wwwroot/index.html`: hero landing resa piu robusta su mobile (spazio verticale e overflow), grid featured ottimizzata
+- `wwwroot/js/pages/home.js`: sezione featured rifinita con rotazione hero automatica/manuale, fix proporzioni hero/compact card, fix leggibilita overlay su tema chiaro e tuning tipografico
+
+### Frontend — Coerenza status e tabelle admin
+- `wwwroot/dashboard.html`: stato proiezione aggiornato con `chip-status` (pill arrotondata coerente a disponibilita in proiezioni)
+- `wwwroot/proiezioni.html` + `wwwroot/js/pages/proiezioni.js`:
+  - stato proiezione calcolato correttamente (`Passata` vs `In programma`)
+  - colonne film/cinema con nome/titolo + ID, con ID de-enfatizzato
+  - aggiunta ricerca testuale e paginazione
+
+### Frontend — Ricerca + paginazione sulle pagine admin
+- `wwwroot/registi.html` + `wwwroot/js/pages/registi.js`: paginazione completa con controlli first/prev/next/last
+- `wwwroot/cinemas.html` + `wwwroot/js/pages/cinemas.js`: aggiunte barra ricerca + paginazione
+- `wwwroot/proiezioni.html` + `wwwroot/js/pages/proiezioni.js`: aggiunte barra ricerca + paginazione
+- `wwwroot/js/api.js`: supporto query params `page/pageSize/search` per `getRegisti/getCinemas/getProiezioni`
+
+### Backend — Paginazione server-side
+- `Endpoints/RegistiEndpoints.cs`, `Endpoints/CinemasEndpoints.cs`, `Endpoints/ProiezioniEndpoints.cs`:
+  - supporto query `page/pageSize/search`
+  - fallback legacy preservato (senza query params risposta array)
+- `Services/RegistaService.cs`, `Services/CinemaService.cs`, `Services/ProiezioneService.cs`:
+  - nuovi metodi `GetPagedAsync(...)` con filtri search e metadati paginazione
+- DTO paginati introdotti:
+  - `RegistaPagedResultDTO`, `CinemaPagedResultDTO`, `ProiezionePagedResultDTO`
+
+### Test backend — Copertura nuove funzionalita
+- `tests/backend/Integration/ApiIntegrationTests.cs`: aggiunti test paginazione/search e compatibilita legacy
+  - `R10-R11`, `C6-C7`, `P9-P10`
+- Suite completa: **103/103 PASS** (`dotnet test tests/backend/FilmAPI.Tests.csproj`)
+
+### Frontend — Accessibilita form
+- `wwwroot/profilo.html`: fix label email (`for="profilo-email"`) per eliminare warning linter HTML su campo form senza label associata
 
 ## Completato in sessione 2026-04-12 (Iterazione 3 — Fase 10: Area Personale utente - profilo + prenotazioni)
 

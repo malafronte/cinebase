@@ -8,6 +8,7 @@ namespace FilmAPI.Services;
 public interface IRegistaService
 {
     Task<List<RegistaDTO>> GetAllAsync();
+    Task<RegistaPagedResultDTO> GetPagedAsync(int page, int pageSize, string? search);
     Task<RegistaDTO?> GetByIdAsync(int id);
     Task<RegistaDTO> CreateAsync(RegistaCreateDTO dto);
     Task<RegistaDTO?> UpdateAsync(int id, RegistaUpdateDTO dto);
@@ -37,6 +38,55 @@ public class RegistaService : IRegistaService
                 Nazionalita = r.Nazionalita
             })
             .ToListAsync();
+    }
+
+    public async Task<RegistaPagedResultDTO> GetPagedAsync(int page, int pageSize, string? search)
+    {
+        var normalizedPage = page < 1 ? 1 : page;
+        var normalizedPageSize = pageSize < 1 ? 10 : pageSize;
+
+        var query = _context.Registi.AsNoTracking().AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var likePattern = $"%{search.Trim()}%";
+            query = query.Where(r =>
+                EF.Functions.Like(r.Nome, likePattern) ||
+                EF.Functions.Like(r.Cognome, likePattern) ||
+                EF.Functions.Like(r.Nazionalita, likePattern));
+        }
+
+        var totalCount = await query.CountAsync();
+        var totalPages = totalCount == 0
+            ? 1
+            : (int)Math.Ceiling(totalCount / (double)normalizedPageSize);
+
+        if (normalizedPage > totalPages)
+        {
+            normalizedPage = totalPages;
+        }
+
+        var items = await query
+            .OrderBy(r => r.Id)
+            .Skip((normalizedPage - 1) * normalizedPageSize)
+            .Take(normalizedPageSize)
+            .Select(r => new RegistaDTO
+            {
+                Id = r.Id,
+                Nome = r.Nome,
+                Cognome = r.Cognome,
+                Nazionalita = r.Nazionalita
+            })
+            .ToListAsync();
+
+        return new RegistaPagedResultDTO
+        {
+            Items = items,
+            Page = normalizedPage,
+            PageSize = normalizedPageSize,
+            TotalCount = totalCount,
+            TotalPages = totalPages
+        };
     }
 
     public async Task<RegistaDTO?> GetByIdAsync(int id)

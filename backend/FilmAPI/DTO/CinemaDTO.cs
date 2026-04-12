@@ -8,6 +8,15 @@ public class CinemaDTO
     public string Citta { get; set; } = string.Empty;
 }
 
+public class CinemaPagedResultDTO
+{
+    public List<CinemaDTO> Items { get; set; } = new();
+    public int Page { get; set; }
+    public int PageSize { get; set; }
+    public int TotalCount { get; set; }
+    public int TotalPages { get; set; }
+}
+
 public class CinemaCreateDTO
 {
     public string Nome { get; set; } = string.Empty;

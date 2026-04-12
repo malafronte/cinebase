@@ -205,7 +205,16 @@ async function apiFetch(endpoint, options = {}) {
 // API Object
 const API = {
   // Registi
-  getRegisti: () => apiFetch('/registi'),
+  getRegisti: (params = {}) => {
+    const query = new URLSearchParams();
+
+    if (params.page != null) query.set('page', String(params.page));
+    if (params.pageSize != null) query.set('pageSize', String(params.pageSize));
+    if (params.search) query.set('search', String(params.search));
+
+    const queryString = query.toString();
+    return apiFetch(`/registi${queryString ? `?${queryString}` : ''}`);
+  },
   getRegista: (id) => apiFetch(`/registi/${id}`),
   createRegista: (data) => apiFetch('/registi', { 
     method: 'POST', 
@@ -261,7 +270,16 @@ deleteFilm: (id) => apiFetch(`/films/${id}`, { method: 'DELETE' }),
     },
 
     // Cinema
-  getCinemas: () => apiFetch('/cinemas'),
+  getCinemas: (params = {}) => {
+    const query = new URLSearchParams();
+
+    if (params.page != null) query.set('page', String(params.page));
+    if (params.pageSize != null) query.set('pageSize', String(params.pageSize));
+    if (params.search) query.set('search', String(params.search));
+
+    const queryString = query.toString();
+    return apiFetch(`/cinemas${queryString ? `?${queryString}` : ''}`);
+  },
   getCinema: (id) => apiFetch(`/cinemas/${id}`),
   createCinema: (data) => apiFetch('/cinemas', { 
     method: 'POST', 
@@ -274,7 +292,16 @@ deleteFilm: (id) => apiFetch(`/films/${id}`, { method: 'DELETE' }),
   deleteCinema: (id) => apiFetch(`/cinemas/${id}`, { method: 'DELETE' }),
   
   // Proiezioni
-  getProiezioni: () => apiFetch('/proiezioni'),
+  getProiezioni: (params = {}) => {
+    const query = new URLSearchParams();
+
+    if (params.page != null) query.set('page', String(params.page));
+    if (params.pageSize != null) query.set('pageSize', String(params.pageSize));
+    if (params.search) query.set('search', String(params.search));
+
+    const queryString = query.toString();
+    return apiFetch(`/proiezioni${queryString ? `?${queryString}` : ''}`);
+  },
   getProiezione: (id) => apiFetch(`/proiezioni/${id}`),
   createProiezione: (data) => apiFetch('/proiezioni', { 
     method: 'POST', 

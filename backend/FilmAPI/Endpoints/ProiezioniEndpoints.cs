@@ -11,8 +11,16 @@ public static class ProiezioniEndpoints
     {
         var group = app.MapGroup("/proiezioni");
 
-        group.MapGet("", async (IProiezioneService service) =>
-            await service.GetAllAsync())
+        group.MapGet("", async (int? page, int? pageSize, string? search, IProiezioneService service) =>
+        {
+            if (!page.HasValue && !pageSize.HasValue && string.IsNullOrWhiteSpace(search))
+            {
+                return Results.Ok(await service.GetAllAsync());
+            }
+
+            var result = await service.GetPagedAsync(page ?? 1, pageSize ?? 10, search);
+            return Results.Ok(result);
+        })
             .AllowAnonymous();
 
         group.MapGet("/{id}", async (int id, IProiezioneService service) =>

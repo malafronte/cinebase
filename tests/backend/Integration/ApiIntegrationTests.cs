@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
 using FilmAPI.DTO;
 using FilmAPI.Model;
 
@@ -157,6 +158,52 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
         var response = await client.PostAsJsonAsync("/registi/", request);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task R10_GetRegisti_WithPaginationAndSearch_ReturnsPagedResult()
+    {
+        await _factory.ResetDatabaseAsync();
+        var client = _factory.CreatePowerUserClient();
+
+        _ = await CreateRegistaAsync(client, "Mario", "Rossi", "Italia");
+        _ = await CreateRegistaAsync(client, "Lucia", "Verdi", "Italia");
+        _ = await CreateRegistaAsync(client, "John", "Smith", "USA");
+
+        var response = await client.GetAsync("/registi?page=1&pageSize=1&search=Italia");
+
+        response.EnsureSuccessStatusCode();
+        var payload = await response.Content.ReadFromJsonAsync<RegistaPagedResultDTO>();
+        Assert.NotNull(payload);
+        Assert.Equal(1, payload.Page);
+        Assert.Equal(1, payload.PageSize);
+        Assert.Equal(2, payload.TotalCount);
+        Assert.Equal(2, payload.TotalPages);
+        Assert.Single(payload.Items);
+        Assert.Equal("Italia", payload.Items[0].Nazionalita);
+    }
+
+    [Fact]
+    public async Task R11_GetRegisti_WithoutPaginationParams_ReturnsLegacyArrayPayload()
+    {
+        await _factory.ResetDatabaseAsync();
+        var client = _factory.CreatePowerUserClient();
+
+        _ = await CreateRegistaAsync(client, "Paolo", "Sorrentino", "Italia");
+
+        var response = await client.GetAsync("/registi");
+
+        response.EnsureSuccessStatusCode();
+        var content = await response.Content.ReadAsStringAsync();
+        using var json = JsonDocument.Parse(content);
+        Assert.Equal(JsonValueKind.Array, json.RootElement.ValueKind);
+
+        var payload = JsonSerializer.Deserialize<List<RegistaDTO>>(content, new JsonSerializerOptions
+        {
+            PropertyNameCaseInsensitive = true
+        });
+        Assert.NotNull(payload);
+        Assert.Single(payload);
     }
 
     [Fact]
@@ -407,6 +454,54 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     }
 
     [Fact]
+    public async Task C6_GetCinemas_WithPaginationAndSearch_ReturnsPagedResult()
+    {
+        await _factory.ResetDatabaseAsync();
+        var adminClient = _factory.CreateAdminClient();
+        var anonymousClient = _factory.CreatePowerUserClient();
+
+        _ = await CreateCinemaAsync(adminClient, "Cinema Roma Centro", "Via Uno", "Roma");
+        _ = await CreateCinemaAsync(adminClient, "Cinema Roma Nord", "Via Due", "Roma");
+        _ = await CreateCinemaAsync(adminClient, "Cinema Milano", "Via Tre", "Milano");
+
+        var response = await anonymousClient.GetAsync("/cinemas?page=1&pageSize=1&search=Roma");
+
+        response.EnsureSuccessStatusCode();
+        var payload = await response.Content.ReadFromJsonAsync<CinemaPagedResultDTO>();
+        Assert.NotNull(payload);
+        Assert.Equal(1, payload.Page);
+        Assert.Equal(1, payload.PageSize);
+        Assert.Equal(2, payload.TotalCount);
+        Assert.Equal(2, payload.TotalPages);
+        Assert.Single(payload.Items);
+        Assert.Contains("Roma", payload.Items[0].Nome);
+    }
+
+    [Fact]
+    public async Task C7_GetCinemas_WithoutPaginationParams_ReturnsLegacyArrayPayload()
+    {
+        await _factory.ResetDatabaseAsync();
+        var adminClient = _factory.CreateAdminClient();
+        var client = _factory.CreatePowerUserClient();
+
+        _ = await CreateCinemaAsync(adminClient, "Cinema Legacy", "Via Legacy 1", "Bari");
+
+        var response = await client.GetAsync("/cinemas");
+
+        response.EnsureSuccessStatusCode();
+        var content = await response.Content.ReadAsStringAsync();
+        using var json = JsonDocument.Parse(content);
+        Assert.Equal(JsonValueKind.Array, json.RootElement.ValueKind);
+
+        var payload = JsonSerializer.Deserialize<List<CinemaDTO>>(content, new JsonSerializerOptions
+        {
+            PropertyNameCaseInsensitive = true
+        });
+        Assert.NotNull(payload);
+        Assert.Single(payload);
+    }
+
+    [Fact]
     public async Task P1_GetProiezioni_ReturnsEmptyList()
     {
         await _factory.ResetDatabaseAsync();
@@ -575,6 +670,58 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
 
         Assert.Equal(HttpStatusCode.NoContent, deleteResponse.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, getResponse.StatusCode);
+    }
+
+    [Fact]
+    public async Task P9_GetProiezioni_WithPaginationAndSearch_ReturnsPagedResult()
+    {
+        await _factory.ResetDatabaseAsync();
+        var client = _factory.CreateAdminClient();
+
+        var regista = await CreateRegistaAsync(client, "Quentin", "Tarantino", "US");
+        var film1 = await CreateFilmAsync(client, regista.Id, "Kill Bill Volume 1");
+        var film2 = await CreateFilmAsync(client, regista.Id, "Kill Bill Volume 2");
+        var cinema = await CreateCinemaAsync(client, "Cinema Centrale", "Via Roma 1", "Roma");
+
+        _ = await CreateProiezioneAsync(client, cinema.Id, film1.Id, new DateTime(2026, 8, 1), new DateTime(2026, 8, 1, 18, 0, 0));
+        _ = await CreateProiezioneAsync(client, cinema.Id, film2.Id, new DateTime(2026, 8, 2), new DateTime(2026, 8, 2, 20, 0, 0));
+
+        var response = await client.GetAsync("/proiezioni?page=1&pageSize=1&search=Kill");
+
+        response.EnsureSuccessStatusCode();
+        var payload = await response.Content.ReadFromJsonAsync<ProiezionePagedResultDTO>();
+        Assert.NotNull(payload);
+        Assert.Equal(1, payload.Page);
+        Assert.Equal(1, payload.PageSize);
+        Assert.Equal(2, payload.TotalCount);
+        Assert.Equal(2, payload.TotalPages);
+        Assert.Single(payload.Items);
+    }
+
+    [Fact]
+    public async Task P10_GetProiezioni_WithoutPaginationParams_ReturnsLegacyArrayPayload()
+    {
+        await _factory.ResetDatabaseAsync();
+        var client = _factory.CreateAdminClient();
+
+        var regista = await CreateRegistaAsync(client, "Legacy", "Director", "IT");
+        var film = await CreateFilmAsync(client, regista.Id, "Legacy Film");
+        var cinema = await CreateCinemaAsync(client, "Legacy Cinema", "Via Uno", "Roma");
+        _ = await CreateProiezioneAsync(client, cinema.Id, film.Id, new DateTime(2026, 9, 1), new DateTime(2026, 9, 1, 21, 0, 0));
+
+        var response = await client.GetAsync("/proiezioni");
+
+        response.EnsureSuccessStatusCode();
+        var content = await response.Content.ReadAsStringAsync();
+        using var json = JsonDocument.Parse(content);
+        Assert.Equal(JsonValueKind.Array, json.RootElement.ValueKind);
+
+        var payload = JsonSerializer.Deserialize<List<ProiezioneDTO>>(content, new JsonSerializerOptions
+        {
+            PropertyNameCaseInsensitive = true
+        });
+        Assert.NotNull(payload);
+        Assert.Single(payload);
     }
 
     [Fact]
