@@ -15,7 +15,7 @@ Autore: OpenCode con GPT-5.3-Codex fondendo i piani di lavoro fatti con Opus 4.6
 | FASE 7 - Frontend Auth reale e token lifecycle | Completata | 2026-04-06 | auth.js + api.js con Bearer/refresh, login/register/logout end-to-end OK, fix UI auth pages/navbar e hardening accesso area admin lato frontend, 97/97 test verdi |
 | FASE 8 - Route guard e navigazione per ruolo | Completata | 2026-04-07 | route-guard.js creato, navbar aggiornate, redirect verificati, 97/97 test verdi |
 | FASE 9 - Programmazione pubblica + gestione categorie admin | Completata | 2026-04-12 | `programmazione.html` pubblica con filtri operativi; CRUD categorie power/admin; home riprogettata in ottica discovery con sezione featured (hero + mini-grid) e CTA verso programmazione; categorie visibili in admin e landing |
-| FASE 10 - Area Personale utente (profilo + prenotazioni) | Da fare | - | |
+| FASE 10 - Area Personale utente (profilo + prenotazioni) | Completata | 2026-04-12 | `profilo.html`/`profilo.js` creati con update profilo + CRUD prenotazioni + `?prenota=`; route guard, navbar, programmazione aggiornati; 97/97 test verdi |
 | FASE 11 - Verifica finale, hardening e documentazione | Da fare | - | |
 
 ## 1) Obiettivo Iterazione
@@ -653,12 +653,12 @@ Fantascienza, Thriller, Animazione, Documentario, Romantico, Storico
 
 **Checklist fase**:
 
-- [ ] `profilo.html` e `profilo.js` creati e protetti da route guard
-- [ ] Sezione dati personali con update profilo funzionante
-- [ ] Lista prenotazioni utente caricata e aggiornata
-- [ ] Cancellazione prenotazione propria funzionante
-- [ ] Creazione prenotazione da form e da query `?prenota=` funzionante
-- [ ] Messaggi di feedback UI (success/error) presenti
+- [x] `profilo.html` e `profilo.js` creati e protetti da route guard
+- [x] Sezione dati personali con update profilo funzionante
+- [x] Lista prenotazioni utente caricata e aggiornata
+- [x] Cancellazione prenotazione propria funzionante
+- [x] Creazione prenotazione da form e da query `?prenota=` funzionante
+- [x] Messaggi di feedback UI (success/error) presenti
 
 ---
 

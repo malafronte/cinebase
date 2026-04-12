@@ -2,6 +2,27 @@
 
 ## 2026-04-12
 
+### Iterazione 3 - Fase 10: Area Personale utente (profilo + prenotazioni)
+
+#### Added
+- `wwwroot/profilo.html`: pagina area personale con sezione dati personali (nome, cognome, telefono) aggiornabili e sezione prenotazioni (lista, cancellazione, creazione)
+- `wwwroot/js/pages/profilo.js`: logica completa per update profilo (`PUT /profilo`), CRUD prenotazioni (`GET/POST/DELETE /prenotazioni`), creazione prenotazione da `?prenota=<proiezioneId>` e da form manuale con selettore proiezioni future
+- Sezione prenotazione dedicata: carica automaticamente dettagli proiezione (film, cinema, data/ora) quando `?prenota=` presente; dropdown proiezioni future per creazione manuale
+- Feedback UI: toast successo/errore, indicatore "Salvato" su update profilo, conferma cancellazione prenotazione
+- Scroll automatico a sezione prenotazioni quando si accede via `#prenotazioni` anchor
+- `route-guard.js`: aggiunto `/profilo.html` con `authRequired: true`, ruoli `['user', 'poweruser', 'admin']`
+- `template-loader.js`: aggiunto `/profilo.html` ai landing paths
+
+#### Changed
+- `navbar-landing.html`: link "Prenotazioni" punta a `/profilo.html#prenotazioni` invece di `/prenotazioni.html` (desktop + mobile)
+- `programmazione.js`: bottone "Accedi per prenotare" per anonimi ora redirecta a `/login.html?redirect=/profilo.html?prenota=<id>` per flusso diretto login->prenotazione
+
+#### Verified
+- Test backend: **97/97 PASS** (nessuna modifica backend)
+- API e2e: register→login→profilo→update→crea prenotazione→lista→cancella prenotazione **OK**
+- Route guard: `/profilo.html` blocca accesso anonimo, redirect login con URL completo
+- Flusso programmazione→login→profilo→prenotazione verificato end-to-end
+
 ### Iterazione 3 - Home refresh: Featured section allineata a pagina Programmazione
 
 #### Changed

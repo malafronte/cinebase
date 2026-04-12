@@ -217,7 +217,7 @@ function renderProiezioni(proiezioni) {
       ? `<button onclick="handlePrenota(${proiezione.id})" class="btn-gold text-sm">
            <i class="fa-solid fa-ticket mr-1"></i>Prenota
          </button>`
-      : `<a href="/login.html?redirect=/programmazione.html" class="btn-outline-brand text-sm">
+      : `<a href="/login.html?redirect=${encodeURIComponent('/profilo.html?prenota=' + proiezione.id)}" class="btn-outline-brand text-sm">
            <i class="fa-solid fa-right-to-bracket mr-1"></i>Accedi per prenotare
          </a>`;
 

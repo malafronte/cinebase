@@ -17,8 +17,33 @@ Data aggiornamento: 2026-04-12
 - Iterazione 3 Fase 7 (Frontend Auth reale e token lifecycle): **completata**
 - Iterazione 3 Fase 8 (Route guard e navigazione per ruolo): **completata**
 - Iterazione 3 Fase 9 (Programmazione pubblica + gestione categorie admin): **completata**
+- Iterazione 3 Fase 10 (Area Personale utente - profilo + prenotazioni): **completata**
 - Backend API: **stabile**, 97 test automatici verdi
-- Frontend: **stabile**, dual-theme light/dark funzionante, responsive mobile, auth reale con token lifecycle, route guard attivi e navigazione role-aware
+- Frontend: **stabile**, dual-theme light/dark funzionante, responsive mobile, auth reale con token lifecycle, route guard attivi e navigazione role-aware, area personale con profilo e prenotazioni
+
+## Completato in sessione 2026-04-12 (Iterazione 3 — Fase 10: Area Personale utente - profilo + prenotazioni)
+
+### Frontend — Nuova pagina profilo
+- `wwwroot/profilo.html`: pagina area personale con sezione dati personali (nome, cognome, telefono aggiornabili) e sezione prenotazioni (lista, cancellazione, creazione)
+- `wwwroot/js/pages/profilo.js`: logica completa - update profilo via `PUT /profilo`, lista/cancellazione prenotazioni via API, creazione prenotazione da `?prenota=<proiezioneId>` e da form manuale con selettore proiezioni, feedback UI (toast, indicatore salvataggio)
+
+### Frontend — Sezione prenotazione
+- Sezione dedicata visibile quando l'utente proviene da `programmazione.html` con `?prenota=<id>` o cliccando "Nuova"
+- Da `?prenota=`: carica automaticamente dettagli proiezione (film, cinema, data/ora) e mostra form con numero posti e note
+- Da "Nuova": mostra dropdown proiezioni future con lazy loading, form posti/note
+- Dopo creazione: refresh lista, toast successo, pulizia URL
+
+### Frontend — Integrazioni
+- `wwwroot/js/route-guard.js`: aggiunto `/profilo.html` con `authRequired: true`, ruoli `['user', 'poweruser', 'admin']`
+- `wwwroot/js/template-loader.js`: aggiunto `/profilo.html` ai landing paths (usa navbar/footer landing)
+- `wwwroot/components/navbar-landing.html`: link "Prenotazioni" ora punta a `/profilo.html#prenotazioni` (desktop + mobile)
+- `wwwroot/js/pages/programmazione.js`: bottone "Accedi per prenotare" per anonimi ora redirecta a `/login.html?redirect=/profilo.html?prenota=<id>` per flusso diretto login->prenotazione
+
+### Verifiche
+- Test backend: **97/97 PASS** (nessuna modifica backend)
+- API e2e: register->login->profilo->update->crea prenotazione->lista->cancella prenotazione **tutto OK**
+- Route guard: `/profilo.html` blocca accesso anonimo (redirect login con redirect URL)
+- Accesso non autorizzato a `/profilo` senza token: **401 Unauthorized**
 
 ## Completato in sessione 2026-04-12 (Iterazione 3 — Fase 9: Programmazione pubblica + gestione categorie admin)
 
