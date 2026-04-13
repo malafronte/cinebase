@@ -41,7 +41,7 @@ public static class AuthEndpoints
         {
             try
             {
-                var result = await service.RefreshAsync(dto.RefreshToken);
+                var result = await service.RefreshAsync(dto.RefreshToken, dto.DeviceId);
                 return Results.Ok(result);
             }
             catch (UnauthorizedAccessException)
@@ -52,7 +52,7 @@ public static class AuthEndpoints
 
         group.MapPost("/logout", async (RefreshTokenRequestDTO dto, IAuthService service) =>
         {
-            var result = await service.LogoutAsync(dto.RefreshToken);
+            var result = await service.LogoutAsync(dto.RefreshToken, dto.DeviceId);
             return result ? Results.Ok() : Results.NotFound();
         }).RequireAuthorization("Authenticated");
 

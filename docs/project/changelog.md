@@ -2,6 +2,35 @@
 
 ## 2026-04-13
 
+### Iterazione 4 - Hardening refresh token lifecycle (device-aware + cleanup + route guard proattivo)
+
+#### Added
+- `backend/FilmAPI/Services/RefreshTokenCleanupService.cs`: hosted service per cleanup periodico token revocati/scaduti
+- `backend/FilmAPI/Migrations/20260413200358_AddRefreshTokenDeviceId.cs` (+ `.Designer.cs`): migrazione DB con colonna `DeviceId` su `RefreshTokens`
+- `RefreshToken.DeviceId` con indice composto `(UserId, DeviceId)` per supportare policy per-device
+- `auth.js`: chiave `cb_device_id` in `localStorage` con generazione UUID e fallback legacy `web-default`
+
+#### Changed
+- `backend/FilmAPI/DTO/AuthDTO.cs`: aggiunto `DeviceId` a `LoginRequestDTO`, `RegisterRequestDTO`, `RefreshTokenRequestDTO`
+- `backend/FilmAPI/Services/IAuthService.cs` e `AuthService.cs`:
+  - `RefreshAsync`/`LogoutAsync` ora accettano `deviceId`
+  - validazione refresh token vincolata al device
+  - revoca token attivi preesistenti per stessa coppia `UserId+DeviceId` prima di emetterne uno nuovo
+- `backend/FilmAPI/Endpoints/AuthEndpoints.cs`: propagazione `deviceId` ai metodi service
+- `backend/FilmAPI/Program.cs`: registrato hosted service cleanup
+- `frontend/CineBase.Web/wwwroot/js/auth.js`: invio `deviceId` su login/register/refresh/logout
+- `frontend/CineBase.Web/wwwroot/js/route-guard.js`: tentativo refresh proattivo prima di redirect login
+
+#### Fixed
+- Migrazione iniziale fallita su MySQL per drop indice `IX_RefreshTokens_UserId` richiesto da FK
+  - risolto mantenendo indice singolo `UserId` e aggiungendo indice composto senza drop distruttivi
+- Migrazione aggiornata con default/backfill `DeviceId = 'web-default'` per compatibilita record storici
+
+#### Verified
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK**
+- `dotnet ef database update --project backend/FilmAPI/FilmAPI.csproj`: **OK** (migrazione `20260413200358_AddRefreshTokenDeviceId` applicata)
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **103/103 PASS**
+
 ### Iterazione 4 - Refactor navigazione admin + cleanup landing/mobile UX
 
 #### Added

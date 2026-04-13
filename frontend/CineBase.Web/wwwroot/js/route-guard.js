@@ -14,6 +14,7 @@ var RouteGuard = (function () {
   };
 
   var ACCESS_TOKEN_KEY = 'cb_access_token';
+  var REFRESH_TOKEN_KEY = 'cb_refresh_token';
 
   function normalizeRole(role) {
     if (role == null) return 'anonimo';
@@ -49,6 +50,32 @@ var RouteGuard = (function () {
     }
   }
 
+  function getRefreshToken() {
+    try {
+      return localStorage.getItem(REFRESH_TOKEN_KEY);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function getAuthSafe() {
+    if (typeof window === 'undefined') return null;
+    return window.Auth || null;
+  }
+
+  async function tryProactiveRefresh() {
+    var auth = getAuthSafe();
+    if (!auth || typeof auth.refreshAccessToken !== 'function') return false;
+    if (!getRefreshToken()) return false;
+
+    try {
+      await auth.refreshAccessToken();
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
   function isTokenValid() {
     var token = getAccessToken();
     if (!token) return false;
@@ -65,13 +92,20 @@ var RouteGuard = (function () {
     return payload.role || null;
   }
 
-  function check() {
+  async function check() {
     var pathname = window.location.pathname;
     var pageKey = pathname.toLowerCase();
     var permission = PAGE_PERMISSIONS[pageKey];
     if (!permission) return true;
 
     var isLoggedIn = isTokenValid();
+    if (!isLoggedIn) {
+      var refreshed = await tryProactiveRefresh();
+      if (refreshed) {
+        isLoggedIn = isTokenValid();
+      }
+    }
+
     var role = normalizeRole(isLoggedIn ? getRoleFromToken() : null);
 
     if (permission.anonymousOnly && isLoggedIn) {
@@ -95,7 +129,13 @@ var RouteGuard = (function () {
     return true;
   }
 
-  check();
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function () {
+      check();
+    });
+  } else {
+    check();
+  }
 
   return { check: check, normalizeRole: normalizeRole, PAGE_PERMISSIONS: PAGE_PERMISSIONS };
 })();

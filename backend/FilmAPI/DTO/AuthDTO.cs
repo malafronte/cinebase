@@ -10,6 +10,9 @@ public class LoginRequestDTO
 
     [Required]
     public string Password { get; set; } = string.Empty;
+
+    [MaxLength(128)]
+    public string? DeviceId { get; set; }
 }
 
 public class RegisterRequestDTO
@@ -31,6 +34,9 @@ public class RegisterRequestDTO
 
     [MaxLength(20)]
     public string? Telefono { get; set; }
+
+    [MaxLength(128)]
+    public string? DeviceId { get; set; }
 }
 
 public class AuthResponseDTO
@@ -56,4 +62,7 @@ public class RefreshTokenRequestDTO
 {
     [Required]
     public string RefreshToken { get; set; } = string.Empty;
+
+    [MaxLength(128)]
+    public string? DeviceId { get; set; }
 }

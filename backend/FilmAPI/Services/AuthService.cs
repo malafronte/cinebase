@@ -18,6 +18,7 @@ public class AuthService : IAuthService
     private readonly string _jwtAudience;
     private readonly int _accessTokenExpiryMinutes;
     private readonly int _refreshTokenExpiryDays;
+    private const string DefaultDeviceId = "web-default";
 
     public AuthService(FilmDbContext context)
     {
@@ -52,7 +53,7 @@ public class AuthService : IAuthService
         await _context.SaveChangesAsync();
 
         var accessToken = GenerateAccessToken(user);
-        var refreshToken = GenerateRefreshToken(user.Id);
+        var refreshToken = await GenerateRefreshTokenAsync(user.Id, dto.DeviceId);
         await _context.SaveChangesAsync();
 
         return new AuthResponseDTO
@@ -73,7 +74,7 @@ public class AuthService : IAuthService
         }
 
         var accessToken = GenerateAccessToken(user);
-        var refreshToken = GenerateRefreshToken(user.Id);
+        var refreshToken = await GenerateRefreshTokenAsync(user.Id, dto.DeviceId);
         await _context.SaveChangesAsync();
 
         return new AuthResponseDTO
@@ -85,7 +86,7 @@ public class AuthService : IAuthService
         };
     }
 
-    public async Task<AuthResponseDTO> RefreshAsync(string refreshToken)
+    public async Task<AuthResponseDTO> RefreshAsync(string refreshToken, string? deviceId)
     {
         var storedToken = await _context.RefreshTokens
             .Include(rt => rt.User)
@@ -96,9 +97,15 @@ public class AuthService : IAuthService
             throw new UnauthorizedAccessException("Refresh token non valido o scaduto");
         }
 
+        var normalizedDeviceId = NormalizeDeviceId(deviceId);
+        if (!string.Equals(storedToken.DeviceId, normalizedDeviceId, StringComparison.Ordinal))
+        {
+            throw new UnauthorizedAccessException("Refresh token non valido per questo device");
+        }
+
         storedToken.RevokedAt = DateTime.UtcNow;
 
-        var newRefreshToken = GenerateRefreshToken(storedToken.UserId);
+        var newRefreshToken = await GenerateRefreshTokenAsync(storedToken.UserId, normalizedDeviceId);
         var accessToken = GenerateAccessToken(storedToken.User!);
 
         await _context.SaveChangesAsync();
@@ -112,10 +119,11 @@ public class AuthService : IAuthService
         };
     }
 
-    public async Task<bool> LogoutAsync(string refreshToken)
+    public async Task<bool> LogoutAsync(string refreshToken, string? deviceId)
     {
+        var normalizedDeviceId = NormalizeDeviceId(deviceId);
         var storedToken = await _context.RefreshTokens
-            .FirstOrDefaultAsync(rt => rt.Token == refreshToken);
+            .FirstOrDefaultAsync(rt => rt.Token == refreshToken && rt.DeviceId == normalizedDeviceId);
 
         if (storedToken is null) return false;
 
@@ -156,18 +164,37 @@ public class AuthService : IAuthService
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
 
-    private RefreshToken GenerateRefreshToken(int userId)
+    private async Task<RefreshToken> GenerateRefreshTokenAsync(int userId, string? deviceId)
     {
+        var normalizedDeviceId = NormalizeDeviceId(deviceId);
+
+        var activeTokensForDevice = await _context.RefreshTokens
+            .Where(rt => rt.UserId == userId && rt.DeviceId == normalizedDeviceId && rt.RevokedAt == null && rt.ExpiresAt > DateTime.UtcNow)
+            .ToListAsync();
+
+        foreach (var token in activeTokensForDevice)
+        {
+            token.RevokedAt = DateTime.UtcNow;
+        }
+
         var refreshToken = new RefreshToken
         {
             Token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(64)),
             UserId = userId,
+            DeviceId = normalizedDeviceId,
             ExpiresAt = DateTime.UtcNow.AddDays(_refreshTokenExpiryDays),
             CreatedAt = DateTime.UtcNow
         };
 
         _context.RefreshTokens.Add(refreshToken);
         return refreshToken;
+    }
+
+    private static string NormalizeDeviceId(string? deviceId)
+    {
+        return string.IsNullOrWhiteSpace(deviceId)
+            ? DefaultDeviceId
+            : deviceId.Trim();
     }
 
     private static UserInfoDTO MapUserInfo(User user)

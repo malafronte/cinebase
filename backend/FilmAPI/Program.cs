@@ -44,6 +44,7 @@ builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IProfiloService, ProfiloService>();
 builder.Services.AddScoped<IPrenotazioneService, PrenotazioneService>();
 builder.Services.AddScoped<IUserAdminService, UserAdminService>();
+builder.Services.AddHostedService<RefreshTokenCleanupService>();
 
 builder.Services.AddOpenApi();
 builder.Services.AddEndpointsApiExplorer();

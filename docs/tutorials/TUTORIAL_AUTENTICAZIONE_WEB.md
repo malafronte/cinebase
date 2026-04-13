@@ -20,6 +20,7 @@
 16. [Checklist didattica per discussione in aula](#16-checklist-didattica-per-discussione-in-aula)
 17. [Glossario essenziale](#17-glossario-essenziale)
 18. [Conclusione](#18-conclusione)
+19. [Appendice - Aggiornamento implementativo Aprile 2026](#19-appendice---aggiornamento-implementativo-aprile-2026)
 
 ---
 
@@ -1414,3 +1415,103 @@ Di seguito una traccia utile per guidare il confronto con gli studenti:
 Nel contesto CineBase, il meccanismo token-based con access token e refresh token offre un equilibrio efficace tra sicurezza, controllo dei ruoli e flessibilità architetturale. La comprensione del carattere stateless di HTTP è il punto di partenza essenziale: solo dopo questa consapevolezza diventano chiari i motivi tecnici delle scelte progettuali.
 
 Per una formazione completa, la trattazione deve includere anche cookie-based authentication e basic authentication, in modo che gli studenti imparino a scegliere il meccanismo corretto in base a contesto, vincoli e obiettivi applicativi.
+
+---
+
+## 19. Appendice - Aggiornamento implementativo Aprile 2026
+
+Questa appendice documenta le modifiche reali introdotte nel codice CineBase per migliorare il ciclo di vita dei refresh token.
+
+### 19.1 Nuovi vincoli funzionali introdotti
+
+1. **Binding refresh token al device**
+   - ogni richiesta auth (`/auth/login`, `/auth/register`, `/auth/refresh`, `/auth/logout`) include ora `deviceId`
+   - il backend valida che il refresh token sia usato solo dal device associato
+
+2. **Limite token attivi per utente/device**
+   - al rilascio di un nuovo refresh token, eventuali token attivi dello stesso `UserId + DeviceId` vengono revocati
+   - risultato: massimo 1 refresh token attivo per coppia utente/device
+
+3. **Cleanup periodico server-side**
+   - un hosted service rimuove periodicamente record `RefreshTokens` revocati o scaduti
+   - la tabella non cresce indefinitamente anche con molti login/refresh
+
+4. **Refresh proattivo lato route guard**
+   - prima del redirect a login per token accesso scaduto, il frontend tenta un refresh silenzioso
+   - riduce redirect non necessari e migliora continuita sessione
+
+### 19.2 Modellazione dati aggiornata
+
+La tabella `RefreshTokens` include ora:
+
+- `Token`
+- `UserId`
+- `DeviceId` (nuovo)
+- `CreatedAt`
+- `ExpiresAt`
+- `RevokedAt`
+
+Indici rilevanti:
+
+- univoco su `Token`
+- indice su `UserId`
+- indice composto su `(UserId, DeviceId)`
+
+### 19.3 Device identity lato frontend
+
+Nel modulo `auth.js` il frontend mantiene un identificatore persistente `cb_device_id` in `localStorage`:
+
+- se assente, viene generato con `crypto.randomUUID()`
+- fallback legacy: se esiste un refresh token ma non il deviceId, viene usato `web-default`
+
+Questo permette compatibilita con i token storici pre-migrazione.
+
+### 19.4 Flusso aggiornato di refresh con vincolo device
+
+```mermaid
+sequenceDiagram
+    participant FE as Frontend
+    participant API as /auth/refresh
+    participant DB as RefreshTokens
+
+    FE->>API: POST /auth/refresh {refreshToken, deviceId}
+    API->>DB: cerca token
+    API->>API: verifica IsActive
+    API->>API: verifica token.DeviceId == request.deviceId
+
+    alt valido e stesso device
+        API->>DB: revoca token corrente
+        API->>DB: revoca eventuali token attivi UserId+DeviceId
+        API->>DB: inserisce nuovo refresh token
+        API-->>FE: 200 {accessToken, refreshToken}
+    else non valido o device mismatch
+        API-->>FE: 401 Unauthorized
+    end
+```
+
+### 19.5 Cleanup periodico dei refresh token
+
+```mermaid
+flowchart TD
+    A[Timer hosted service] --> B[query RefreshTokens]
+    B --> C{RevokedAt != null\noppure ExpiresAt <= now?}
+    C -- no --> D[attendi tick successivo]
+    C -- si --> E[RemoveRange tokens]
+    E --> F[SaveChanges]
+    F --> D
+```
+
+Variabile ambiente opzionale:
+
+- `REFRESH_TOKEN_CLEANUP_INTERVAL_MINUTES` (default: `30`)
+
+### 19.6 Impatto operativo e sicurezza
+
+- riduzione forte del riuso cross-device dei refresh token
+- riduzione del numero di token attivi contemporanei per account
+- riduzione accumulo storico in tabella grazie alla pulizia automatica
+- UX migliore: meno redirect forzati al login quando il refresh e ancora valido
+
+### 19.7 Nota su migrazione DB
+
+La migrazione aggiunge `DeviceId` con default `web-default` e aggiorna i record preesistenti vuoti. In questo modo i token gia emessi non vengono invalidati immediatamente durante il rollout.

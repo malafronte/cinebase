@@ -73,6 +73,8 @@ public class FilmDbContext : DbContext
         modelBuilder.Entity<RefreshToken>(entity =>
         {
             entity.HasIndex(e => e.Token).IsUnique();
+            entity.HasIndex(e => e.UserId);
+            entity.HasIndex(e => new { e.UserId, e.DeviceId });
 
             entity.HasOne(rt => rt.User)
                   .WithMany(u => u.RefreshTokens)

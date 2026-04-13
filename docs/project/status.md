@@ -23,6 +23,37 @@ Data aggiornamento: 2026-04-13
 - Frontend: **stabile**, dual-theme light/dark funzionante, responsive mobile, auth reale con token lifecycle, route guard attivi e navigazione role-aware, area personale con profilo e prenotazioni, listing admin con ricerca + paginazione server-side
 - RBAC backend/frontend: **verificato**, tutti i redirect coerenti con matrice permessi
 
+## Completato in sessione 2026-04-13 (Iterazione 4 — Hardening refresh token lifecycle)
+
+### Backend — Refresh token device-aware + cleanup
+- `RefreshTokens` estesa con colonna `DeviceId` (migration applicata: `20260413200358_AddRefreshTokenDeviceId`)
+- Nuovi indici: `UserId` (mantenuto) + `(UserId, DeviceId)` per query/rotazione efficiente
+- `AuthService` aggiornato:
+  - login/register/refresh/logout ora lavorano con `deviceId`
+  - validazione refresh token vincolata al device (`token.DeviceId == request.DeviceId`)
+  - limite attivi per coppia `UserId+DeviceId`: revoca token attivi precedenti sullo stesso device
+- Nuovo hosted service `RefreshTokenCleanupService`:
+  - rimozione periodica token revocati o scaduti
+  - intervallo configurabile con `REFRESH_TOKEN_CLEANUP_INTERVAL_MINUTES` (default 30)
+
+### Frontend — Device identity + refresh proattivo
+- `wwwroot/js/auth.js`:
+  - introdotta chiave `cb_device_id` in localStorage
+  - generazione `deviceId` con UUID e fallback legacy `web-default`
+  - invio `deviceId` in `/auth/login`, `/auth/register`, `/auth/refresh`, `/auth/logout`
+- `wwwroot/js/route-guard.js`:
+  - refresh proattivo prima del redirect login quando l'access token e scaduto
+  - mantenuto fallback sicuro a redirect se refresh non disponibile o non valido
+
+### Documentazione aggiornata
+- `docs/tutorials/FRONTEND_ARCHITECTURE.md`: aggiunta sezione dedicata all'aggiornamento auth lifecycle (deviceId, refresh reattivo/proattivo, impatti)
+- `docs/tutorials/TUTORIAL_AUTENTICAZIONE_WEB.md`: aggiunta appendice implementativa Aprile 2026 con flussi aggiornati e diagrammi mermaid
+
+### Verifiche
+- Build backend `FilmAPI`: **OK**
+- Migrazione DB `AddRefreshTokenDeviceId`: **OK** (corretta gestione indice FK MySQL)
+- Test backend: **103/103 PASS**
+
 ## Completato in sessione 2026-04-13 (Iterazione 4 — Refactor navigazione admin + cleanup landing)
 
 ### Frontend — Shell admin unificata

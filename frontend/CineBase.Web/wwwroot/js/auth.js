@@ -2,7 +2,8 @@ const Auth = {
   STORAGE_KEYS: {
     ACCESS_TOKEN: 'cb_access_token',
     REFRESH_TOKEN: 'cb_refresh_token',
-    USER: 'cb_user'
+    USER: 'cb_user',
+    DEVICE_ID: 'cb_device_id'
   },
 
   getAccessToken() {
@@ -11,6 +12,27 @@ const Auth = {
 
   getRefreshToken() {
     return localStorage.getItem(this.STORAGE_KEYS.REFRESH_TOKEN);
+  },
+
+  getOrCreateDeviceId() {
+    let deviceId = localStorage.getItem(this.STORAGE_KEYS.DEVICE_ID);
+    if (deviceId) return deviceId;
+
+    const hasLegacyRefreshToken = !!this.getRefreshToken();
+    if (hasLegacyRefreshToken) {
+      deviceId = 'web-default';
+      localStorage.setItem(this.STORAGE_KEYS.DEVICE_ID, deviceId);
+      return deviceId;
+    }
+
+    if (window.crypto?.randomUUID) {
+      deviceId = window.crypto.randomUUID();
+    } else {
+      deviceId = `dev-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
+    }
+
+    localStorage.setItem(this.STORAGE_KEYS.DEVICE_ID, deviceId);
+    return deviceId;
   },
 
   saveTokens(accessToken, refreshToken) {
@@ -82,7 +104,7 @@ const Auth = {
       const response = await fetch(`${API_BASE_URL}/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password })
+        body: JSON.stringify({ email, password, deviceId: this.getOrCreateDeviceId() })
       });
 
       if (!response.ok) {
@@ -109,7 +131,7 @@ const Auth = {
       const response = await fetch(`${API_BASE_URL}/auth/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(registerData)
+        body: JSON.stringify({ ...registerData, deviceId: this.getOrCreateDeviceId() })
       });
 
       if (!response.ok) {
@@ -146,7 +168,7 @@ const Auth = {
       const response = await fetch(`${API_BASE_URL}/auth/refresh`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refreshToken })
+        body: JSON.stringify({ refreshToken, deviceId: this.getOrCreateDeviceId() })
       });
 
       if (!response.ok) {
@@ -171,7 +193,10 @@ const Auth = {
       await fetch(`${API_BASE_URL}/auth/logout`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refreshToken: this.getRefreshToken() })
+        body: JSON.stringify({
+          refreshToken: this.getRefreshToken(),
+          deviceId: this.getOrCreateDeviceId()
+        })
       });
     } catch {
       // ignore network errors during logout

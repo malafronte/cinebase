@@ -15,6 +15,7 @@
 4. [Gestione dello Stato dell'Applicazione](#4-gestione-dello-stato-dellapplicazione)
 5. [Flusso Completo di una Pagina](#5-flusso-completo-di-una-pagina)
 6. [Best Practices](#6-best-practices)
+7. [Aggiornamento Auth Lifecycle (Aprile 2026)](#7-aggiornamento-auth-lifecycle-aprile-2026)
 
 ---
 
@@ -56,7 +57,7 @@ L'applicazione CineBase utilizza un'architettura **client-side** basata su JavaS
 | **Rendering** | HTML5 + Dynamic Loading | Visualizzazione pagine |
 | **Template Engine** | Template Loader JS | Caricamento componenti |
 | **HTTP Client** | Fetch API | Comunicazione con backend |
-| **State Storage** | sessionStorage + Module vars | Gestione stato |
+| **State Storage** | localStorage + Module vars + DOM state | Gestione stato |
 
 ### 1.3 Diagramma dei Componenti
 
@@ -1180,6 +1181,94 @@ await safeOperation(
 - [ ] Non ci sono dati sensibili in sessionStorage
 - [ ] I template sono caricati una sola volta (cache)
 - [ ] Event listeners sono collegati dopo il caricamento dei template
+
+---
+
+## 7. Aggiornamento Auth Lifecycle (Aprile 2026)
+
+Questa sezione allinea il tutorial all'implementazione attuale del progetto, introducendo le modifiche strutturali su autenticazione e refresh token.
+
+### 7.1 Nuova responsabilita distribuita: client + backend
+
+- Il frontend gestisce un `deviceId` persistente in `localStorage` (`cb_device_id`) e lo invia su login/register/refresh/logout.
+- Il backend salva `DeviceId` su `RefreshTokens` e consente di usare un refresh token solo dal device associato.
+- Il backend limita i token attivi a **1 per coppia utente/device** (revoca automatica dei token attivi precedenti dello stesso device).
+- Un servizio in background pulisce periodicamente token revocati o scaduti.
+
+### 7.2 Storage e chiavi di autenticazione lato browser
+
+Chiavi attualmente usate in `wwwroot/js/auth.js`:
+
+- `cb_access_token`
+- `cb_refresh_token`
+- `cb_user`
+- `cb_device_id`
+
+Comportamento `deviceId`:
+
+- primo avvio: genera UUID (`crypto.randomUUID`) e lo persiste
+- compatibilita token legacy: se esiste un refresh token ma manca `deviceId`, usa fallback `web-default`
+
+### 7.3 Refresh reattivo (401) + coordinamento richieste concorrenti
+
+Il modulo `api.js` continua a usare il refresh reattivo su `401`, con coda subscriber per evitare refresh multipli concorrenti.
+
+```mermaid
+sequenceDiagram
+    participant UI as Pagina
+    participant API as api.js
+    participant AUTH as auth.js
+    participant BE as Backend
+
+    UI->>API: chiamata protetta
+    API->>BE: GET /resource (Bearer accessToken)
+    BE-->>API: 401 Unauthorized
+
+    alt refresh gia in corso
+        API->>API: subscribeTokenRefresh(callback)
+        API-->>UI: attesa promessa condivisa
+    else primo 401
+        API->>AUTH: refreshAccessToken()
+        AUTH->>BE: POST /auth/refresh {refreshToken, deviceId}
+        alt refresh valido
+            BE-->>AUTH: 200 nuovi token
+            AUTH->>AUTH: saveTokens(...)
+            API->>API: onTokenRefreshed(newToken)
+            API->>BE: retry richiesta originale
+            BE-->>API: 200 OK
+            API-->>UI: risposta applicativa
+        else refresh non valido
+            BE-->>AUTH: 401
+            AUTH->>AUTH: clearAuth()
+            API-->>UI: redirect login
+        end
+    end
+```
+
+### 7.4 Refresh proattivo nel route guard
+
+`route-guard.js` non reindirizza subito al login quando il token accesso e scaduto: prima tenta un refresh silenzioso se e presente `cb_refresh_token`.
+
+```mermaid
+flowchart TD
+    A[check route permission] --> B{access token valido?}
+    B -- si --> C[continua controllo ruolo]
+    B -- no --> D{refresh token presente?}
+    D -- no --> E[redirect login]
+    D -- si --> F[tryProactiveRefresh]
+    F --> G{refresh ok?}
+    G -- si --> H[ricalcola isLoggedIn + ruolo]
+    G -- no --> E
+    H --> C
+```
+
+### 7.5 Impatto backend visibile dal frontend
+
+Per effetto delle nuove regole backend:
+
+- un refresh token rubato ma usato con `deviceId` diverso viene rifiutato (`401`)
+- login multipli sullo stesso device non aumentano token attivi: il token precedente viene revocato
+- la crescita tabella `RefreshTokens` viene ridotta dal cleanup periodico (`RefreshTokenCleanupService`)
 
 ---
 
