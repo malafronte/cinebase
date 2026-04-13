@@ -37,6 +37,11 @@ async function loadLayoutComponents() {
   if (!navbarContainer && !footerContainer) return;
 
   const landingPaths = new Set(['/', '/index.html', '/programmazione.html', '/login.html', '/registrazione.html', '/profilo.html']);
+  const adminShellPaths = new Set(['/films.html', '/registi.html', '/cinemas.html', '/proiezioni.html', '/categorie.html']);
+  if (adminShellPaths.has(window.location.pathname)) {
+    document.dispatchEvent(new Event('components:loaded'));
+    return;
+  }
   const isLandingPage = landingPaths.has(window.location.pathname);
   const navbarPath = isLandingPage ? '/components/navbar-landing.html' : '/components/navbar-admin.html';
   const footerPath = isLandingPage ? '/components/footer-landing.html' : '/components/footer-admin.html';

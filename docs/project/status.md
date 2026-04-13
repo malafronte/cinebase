@@ -1,9 +1,9 @@
 # Stato Progetto
 
-Data aggiornamento: 2026-04-12
+Data aggiornamento: 2026-04-13
 
 ## Branch di lavoro
-- `dev_iteration_3`
+- `dev_iteration_4`
 
 ## Stato generale
 - Iterazione 2.1 media upload: **completata**
@@ -22,6 +22,34 @@ Data aggiornamento: 2026-04-12
 - Backend API: **stabile**, 103 test automatici verdi
 - Frontend: **stabile**, dual-theme light/dark funzionante, responsive mobile, auth reale con token lifecycle, route guard attivi e navigazione role-aware, area personale con profilo e prenotazioni, listing admin con ricerca + paginazione server-side
 - RBAC backend/frontend: **verificato**, tutti i redirect coerenti con matrice permessi
+
+## Completato in sessione 2026-04-13 (Iterazione 4 — Refactor navigazione admin + cleanup landing)
+
+### Frontend — Shell admin unificata
+- Introdotto layout admin condiviso con sidebar unica + topbar secondaria tramite `wwwroot/js/admin-shell.js`
+- Shell applicata a tutte le pagine admin: `dashboard.html`, `films.html`, `registi.html`, `cinemas.html`, `proiezioni.html`, `categorie.html`
+- Sidebar unificata con voci coerenti e sezione utility in basso (`Cambia tema`, `Settings`)
+- Topbar admin razionalizzata: mantenuto menu profilo/logout, rimosso toggle tema duplicato
+- Rimosso componente legacy `wwwroot/components/navbar-admin.html` (non piu usato)
+
+### Frontend — Routing/layout support
+- `wwwroot/js/template-loader.js`: escluso caricamento navbar/footer legacy sulle pagine che usano admin shell
+
+### Frontend — Landing cleanup e coerenza menu
+- `wwwroot/index.html`: rimossi CTA ridondanti in hero (Area Admin e Programmazione)
+- `wwwroot/components/footer-landing.html`: rimosso riferimento `API Docs | Swagger`
+- `wwwroot/components/navbar-landing.html`:
+  - rimossi link ridondanti `Film` e `Sale` (desktop + mobile)
+  - menu mobile riorganizzato in sezioni (`Navigazione`, `Account`, `Preferenze`)
+  - CTA mobile allineate a desktop (`btn-outline-brand` / `btn-gold`) con proporzioni uniformi
+  - colori mobile allineati al desktop/tablet (`glass-panel`, palette e gerarchie coerenti)
+
+### Frontend — Hero visual tuning
+- `wwwroot/css/styles.css` e `wwwroot/js/pages/home.js`: ridotto overlay hero e aumentata visibilita immagine di sfondo
+
+### Verifiche
+- Build frontend `CineBase.Web`: **OK**
+- Verifica manuale UI: coerenza navigazione admin/landing desktop-mobile: **OK**
 
 ## Completato in sessione 2026-04-12 (Iterazione 3 — Fase 10 estesa: UX listing admin + paginazione backend)
 

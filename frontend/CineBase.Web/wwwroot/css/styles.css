@@ -59,8 +59,8 @@
   --brand-shadow-sm: 0px 4px 12px rgba(25, 26, 45, 0.04);
 
   /* Overlay — dark for readability on cinema images */
-  --brand-overlay-from: rgba(10, 10, 18, 0.85);
-  --brand-overlay-to: rgba(10, 10, 18, 0.5);
+  --brand-overlay-from: rgba(10, 10, 18, 0.60);
+  --brand-overlay-to: rgba(10, 10, 18, 0.30);
 }
 
 .dark {
@@ -112,8 +112,8 @@
   --brand-shadow-sm: 0px 4px 12px rgba(0, 0, 0, 0.2);
 
   /* Overlay */
-  --brand-overlay-from: rgba(26, 27, 46, 0.95);
-  --brand-overlay-to: rgba(26, 27, 46, 0.6);
+  --brand-overlay-from: rgba(26, 27, 46, 0.70);
+  --brand-overlay-to: rgba(26, 27, 46, 0.35);
 }
 
 /* ========================================================================

@@ -12,12 +12,6 @@
       <a href="/programmazione.html" class="btn-outline-brand text-sm tracking-widest">
         Programmazione
       </a>
-      <a href="/films.html" id="nav-films-link" class="hidden text-brand-on-surface hover:text-brand-gold transition-colors font-semibold text-sm tracking-wide admin-only">
-        Film
-      </a>
-      <a href="/cinemas.html" id="nav-cinemas-link" class="hidden text-brand-on-surface hover:text-brand-gold transition-colors font-semibold text-sm tracking-wide admin-only">
-        Sale
-      </a>
       <button onclick="CineBaseTheme.toggle()" class="theme-toggle-btn" title="Cambia tema">
         <i class="fa-solid fa-moon theme-toggle-icon-moon text-lg"></i>
         <i class="fa-solid fa-sun theme-toggle-icon-sun text-lg" style="display:none"></i>
@@ -66,32 +60,38 @@
   </div>
   
   <!-- Mobile Menu -->
-  <div id="mobile-menu" class="hidden md:hidden bg-brand-surface-container border-t border-brand-outline-variant/20">
-    <div class="px-4 py-4 space-y-3">
-      <a href="/programmazione.html" class="block py-2 text-brand-on-surface hover:text-brand-gold">Programmazione</a>
-      <a href="/films.html" id="mobile-nav-films-link" class="hidden block py-2 text-brand-on-surface hover:text-brand-gold admin-only">Film</a>
-      <a href="/cinemas.html" id="mobile-nav-cinemas-link" class="hidden block py-2 text-brand-on-surface hover:text-brand-gold admin-only">Sale</a>
-      <button onclick="CineBaseTheme.toggle()" class="theme-toggle-btn" title="Cambia tema">
-        <i class="fa-solid fa-moon theme-toggle-icon-moon text-lg"></i>
-        <i class="fa-solid fa-sun theme-toggle-icon-sun text-lg" style="display:none"></i>
-      </button>
-      
-      <!-- Admin entry mobile - shown only for PowerUser/Admin -->
-      <a href="/dashboard.html" id="mobile-admin-area-btn" class="hidden block py-2 btn-gold text-center rounded-xl admin-only">Area Admin</a>
-
-      <!-- Auth Links Mobile - shown when NOT logged in -->
-      <div id="mobile-auth-links">
-        <a href="/login.html" class="block py-2 text-brand-on-surface hover:text-brand-gold">Login</a>
-        <a href="/registrazione.html" class="block py-3 btn-gold text-center rounded-xl">Registrati</a>
+  <div id="mobile-menu" class="hidden md:hidden glass-panel border-t border-brand-outline-variant/20">
+    <div class="px-4 py-4 space-y-4">
+      <div class="space-y-1">
+        <p class="text-xs uppercase tracking-widest text-brand-on-surface-variant">Navigazione</p>
+        <a href="/programmazione.html" class="block py-2 text-center rounded-xl btn-outline-brand">Programmazione</a>
+        <!-- Admin entry mobile - shown only for PowerUser/Admin -->
+        <a href="/dashboard.html" id="mobile-admin-area-btn" class="hidden block py-2 text-center rounded-xl btn-gold admin-only">Area Admin</a>
       </div>
 
-      <!-- User Menu Mobile - shown when logged in -->
-      <div id="mobile-user-menu" class="hidden">
-        <p id="mobile-user-name" class="py-2 text-brand-gold font-semibold"></p>
-        <a href="/profilo.html" class="block py-2 text-brand-on-surface hover:text-brand-gold">Profilo</a>
-        <a href="/profilo.html#prenotazioni" class="block py-2 text-brand-on-surface hover:text-brand-gold">Prenotazioni</a>
-        <button id="mobile-logout-btn" class="nav-menu-danger w-full text-left py-3 rounded-xl mt-2">
-          Logout
+      <div class="border-t border-brand-outline-variant/20 pt-3">
+        <!-- Auth Links Mobile - shown when NOT logged in -->
+        <div id="mobile-auth-links" class="space-y-2">
+          <p class="text-xs uppercase tracking-widest text-brand-on-surface-variant">Account</p>
+          <a href="/login.html" class="block py-2 text-center rounded-xl btn-outline-brand">Login</a>
+          <a href="/registrazione.html" class="block py-2 text-center rounded-xl btn-gold">Registrati</a>
+        </div>
+
+        <!-- User Menu Mobile - shown when logged in -->
+        <div id="mobile-user-menu" class="hidden space-y-1">
+          <p class="text-xs uppercase tracking-widest text-brand-on-surface-variant">Account</p>
+          <p id="mobile-user-name" class="py-1 text-brand-gold font-semibold"></p>
+          <a href="/profilo.html" class="block py-2 text-brand-on-surface hover:text-brand-gold">Profilo</a>
+          <a href="/profilo.html#prenotazioni" class="block py-2 text-brand-on-surface hover:text-brand-gold">Prenotazioni</a>
+          <button id="mobile-logout-btn" class="nav-menu-danger w-full text-left py-3 rounded-xl mt-2">Logout</button>
+        </div>
+      </div>
+
+      <div class="border-t border-brand-outline-variant/20 pt-3">
+        <button onclick="CineBaseTheme.toggle()" class="w-full flex items-center gap-3 py-2 text-brand-on-surface hover:text-brand-gold transition-colors" title="Cambia tema">
+          <i class="fa-solid fa-moon theme-toggle-icon-moon text-lg"></i>
+          <i class="fa-solid fa-sun theme-toggle-icon-sun text-lg" style="display:none"></i>
+          <span>Cambia tema</span>
         </button>
       </div>
     </div>

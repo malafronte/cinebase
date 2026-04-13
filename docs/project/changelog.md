@@ -1,5 +1,46 @@
 # Changelog Progetto
 
+## 2026-04-13
+
+### Iterazione 4 - Refactor navigazione admin + cleanup landing/mobile UX
+
+#### Added
+- `wwwroot/js/admin-shell.js`: nuova shell admin condivisa con:
+  - sidebar laterale unica per tutta l'area admin
+  - topbar secondaria con menu utente (profilo, prenotazioni, logout)
+  - gestione link attivo, toggle sidebar mobile e backdrop
+- Integrazione admin shell su pagine:
+  - `dashboard.html`
+  - `films.html`
+  - `registi.html`
+  - `cinemas.html`
+  - `proiezioni.html`
+  - `categorie.html`
+
+#### Changed
+- `dashboard.html`: rimosso layout sidebar inline legacy, adottata shell unificata come le altre pagine admin
+- `template-loader.js`: escluso caricamento navbar/footer legacy per pagine coperte da admin shell
+- `navbar-landing.html`:
+  - rimossi link ridondanti `Film`/`Sale`
+  - menu mobile riorganizzato in sezioni (`Navigazione`, `Account`, `Preferenze`)
+  - CTA mobile allineate ai token desktop (`btn-outline-brand`, `btn-gold`) con proporzioni coerenti
+  - palette mobile allineata al desktop (`glass-panel`, gerarchie colore consistenti)
+- `index.html`: rimossi CTA ridondanti in hero (`Area Admin`, `Programmazione`) per ridurre duplicazione con navbar/featured
+- `footer-landing.html`: rimosso testo `API Docs | Swagger`
+- `styles.css` + `js/pages/home.js`: overlay hero alleggerito e visibilita immagine di sfondo aumentata
+
+#### Fixed
+- Incoerenza UX area admin: transizione da dashboard (sidebar) a CRUD (navbar orizzontale) eliminata con layout unico
+- Navbar landing mobile: migliorata leggibilita e ordine dei link account/navigation
+- Duplicazione controlli tema in area admin: rimosso toggle dalla topbar (presente solo in sidebar)
+
+#### Verified
+- Build frontend `CineBase.Web`: **OK**
+- Verifica manuale:
+  - sidebar unificata presente su tutte le pagine admin
+  - topbar secondaria coerente e senza duplicazioni
+  - menu mobile landing ordinato e cromaticamente allineato a desktop/tablet
+
 ## 2026-04-12
 
 ### Iterazione 3 - Fase 11: Verifica finale, hardening e documentazione
