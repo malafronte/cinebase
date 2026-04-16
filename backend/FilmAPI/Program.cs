@@ -44,6 +44,7 @@ builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IProfiloService, ProfiloService>();
 builder.Services.AddScoped<IPrenotazioneService, PrenotazioneService>();
 builder.Services.AddScoped<IUserAdminService, UserAdminService>();
+builder.Services.AddScoped<IProgrammazioneService, ProgrammazioneService>();
 builder.Services.AddHostedService<RefreshTokenCleanupService>();
 
 builder.Services.AddOpenApi();
@@ -148,6 +149,7 @@ app.MapAuthEndpoints();
 app.MapProfiloEndpoints();
 app.MapPrenotazioniEndpoints();
 app.MapAdminUtentiEndpoints();
+app.MapProgrammazioneEndpoints();
 
 using (var scope = app.Services.CreateScope())
 {

@@ -14,7 +14,7 @@ Branch target suggerito: `dev_iteration_4`
 | --- | --- | --- | --- |
 | FASE 1 - Modello dati v2 e compat layer | **Completata** | 2026-04-16 | Enum, entità, FilmDbContext aggiornato, Proiezione/Prenotazione mantenute |
 | FASE 2 - Migration, seed e data migration legacy | **Completata** | 2026-04-16 | Migration applicata, seed dev e data migration legacy con gestione conflitti |
-| FASE 3 - Backend catalogo pubblico, scheda film e cinema preferito | Pending | - | - |
+| FASE 3 - Backend catalogo pubblico, scheda film e cinema preferito | **Completata** | 2026-04-16 | DTO film estesi, endpoint programmazione, scheda film, my-cinemas, cinema preferito, 20 test integrazione |
 | FASE 4 - Backend sale e piantina posti | Pending | - | - |
 | FASE 5 - Backend show e bridge legacy proiezioni | Pending | - | - |
 | FASE 6 - Backend seat map, hold posti e ordine pendente | Pending | - | - |
@@ -1196,13 +1196,13 @@ Nota importante:
 
 **Checklist fase**:
 
-- [ ] DTO film estesi
-- [ ] Endpoint `GET /programmazione/films` disponibile
-- [ ] Endpoint cinema nearby/discovery disponibile
-- [ ] Endpoint `GET /films/{id}/scheda` disponibile
-- [ ] Endpoint `my-cinemas` disponibili
-- [ ] `GET/PUT /profilo/cinema-preferito` implementati
-- [ ] Test integrazione catalogo pubblico verdi
+- [x] DTO film estesi
+- [x] Endpoint `GET /programmazione/films` disponibile
+- [x] Endpoint cinema nearby/discovery disponibile
+- [x] Endpoint `GET /films/{id}/scheda` disponibile
+- [x] Endpoint `my-cinemas` disponibili
+- [x] `GET/PUT /profilo/cinema-preferito` implementati
+- [x] Test integrazione catalogo pubblico verdi
 
 ---
 

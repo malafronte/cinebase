@@ -2,6 +2,25 @@
 
 ## 2026-04-16
 
+### Iterazione 4 - Fase 3: Backend catalogo pubblico, scheda film e cinema preferito
+
+#### Added
+- `backend/FilmAPI/DTO/ProgrammazioneDTO.cs`: nuovi DTO per catalogo pubblico (`ProgrammazioneFilmDTO`, `FilmSchedaDTO`, `CinemaCardDTO`, `CinemaScheduleDayDTO`, `CinemaSintesiDTO`, `CinemaPreferitoDTO`)
+- `backend/FilmAPI/Services/IProgrammazioneService.cs` + `Services/ProgrammazioneService.cs`: service completo per programmazione pubblica, scheda film, my-cinemas, cinema preferito
+- `backend/FilmAPI/Endpoints/ProgrammazioneEndpoints.cs`: 5 endpoint pubblici (`/programmazione/films`, `/programmazione/cinemas`, `/films/{id}/scheda`, `/my-cinemas`, `/my-cinemas/{cinemaId}/schedule`)
+- `tests/backend/Integration/ProgrammazioneIntegrationTests.cs`: 20 test integrazione per tabs, search, categoria, cinema preferito, ordinamento distanza
+
+#### Changed
+- `backend/FilmAPI/DTO/FilmDTO.cs`: aggiunto `DescrizioneLunga`, `CastText`, `DataRilascio` a `FilmDTO`, `FilmCreateDTO`, `FilmUpdateDTO`
+- `backend/FilmAPI/Services/FilmService.cs`: tutte le proiezioni ora includono i nuovi campi film
+- `backend/FilmAPI/Services/IProfiloService.cs` + `Services/ProfiloService.cs`: aggiunti `GetCinemaPreferitoAsync` e `SetCinemaPreferitoAsync`
+- `backend/FilmAPI/Endpoints/ProfiloEndpoints.cs`: aggiunti `GET/PUT /profilo/cinema-preferito`
+- `backend/FilmAPI/Program.cs`: registrato `IProgrammazioneService` e mappati `ProgrammazioneEndpoints`
+
+#### Verified
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK**
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **123/123 PASS** (103 esistenti + 20 nuovi)
+
 ### Iterazione 4 - Fase 2: Migration, seed e data migration legacy
 
 #### Added

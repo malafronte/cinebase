@@ -11,7 +11,7 @@ Data aggiornamento: 2026-04-16
 | --- | --- | --- | --- |
 | FASE 1 - Modello dati v2 e compat layer | **Completata** | 2026-04-16 | - |
 | FASE 2 - Migration, seed e data migration legacy | **Completata** | 2026-04-16 | Migration `AddMultisalaTicketing` applicata con data migration legacy, seed dev esteso, conflitti sala gestiti |
-| FASE 3 - Backend catalogo pubblico, scheda film e cinema preferito | Pending | - | - |
+| FASE 3 - Backend catalogo pubblico, scheda film e cinema preferito | **Completata** | 2026-04-16 | DTO film estesi, endpoint programmazione, scheda film, my-cinemas, cinema preferito, 20 test integrazione |
 | FASE 4 - Backend sale e piantina posti | Pending | - | - |
 | FASE 5 - Backend show e bridge legacy proiezioni | Pending | - | - |
 | FASE 6 - Backend seat map, hold posti e ordine pendente | Pending | - | - |
@@ -83,6 +83,72 @@ Data aggiornamento: 2026-04-16
 - Build backend `FilmAPI`: **OK**
 - Build test `FilmAPI.Tests`: **OK**
 - Proiezione e Prenotazione legacy: **ancora presenti** (non rimosse)
+
+## Completato in sessione 2026-04-16 (Iterazione 4 — Fase 3: Backend catalogo pubblico, scheda film e cinema preferito)
+
+### Backend — DTO film estesi
+- `DTO/FilmDTO.cs`: aggiunto `DescrizioneLunga`, `CastText`, `DataRilascio` a `FilmDTO`, `FilmCreateDTO`, `FilmUpdateDTO`
+- `DTO/ProgrammazioneDTO.cs`: nuovi DTO per il catalogo pubblico:
+  - `ProgrammazioneFilmDTO`: film con `InEvidenza`, `InUscita`, `ShowCountNext7Days`, `DisponibileNelCinemaSelezionato`
+  - `FilmSchedaDTO`: scheda film completa con `CastList`, `ShowCalendar` raggruppato per `Data -> TipoSala -> shows`
+  - `CinemaCardDTO`: card cinema con `TipologieSalePresenti`, `DistanzaKm`
+  - `CinemaScheduleDayDTO`: programmazione giornaliera cinema con film raggruppati per tipologia sala
+  - `CinemaSintesiDTO`, `CinemaPreferitoDTO`: DTO sintetici per cinema e cinema preferito
+
+### Backend — Nuovo service Programmazione
+- `Services/IProgrammazioneService.cs` + `Services/ProgrammazioneService.cs`:
+  - `GetFilmsAsync`: listing film con tab (`evidenza`/`uscita`/`tutti`), search, filtro categoria, cinemaId
+  - `GetCinemasAsync`: elenco cinema con ordinamento per distanza (Haversine) o fallback nome
+  - `GetFilmSchedaAsync`: scheda film con show calendar raggruppato
+  - `GetMyCinemasAsync`: elenco cinema per pagina cinema-centric
+  - `GetCinemaScheduleAsync`: programmazione giornaliera di un cinema
+  - `GetCinemaPreferitoAsync` / `SetCinemaPreferitoAsync`: gestione cinema preferito utente
+
+### Backend — Endpoint pubblici nuovi
+- `Endpoints/ProgrammazioneEndpoints.cs`:
+  - `GET /programmazione/films?tab=&search=&categoriaId=&cinemaId=` [AllowAnonymous]
+  - `GET /programmazione/cinemas?lat=&lng=` [AllowAnonymous]
+  - `GET /films/{id}/scheda?cinemaId=` [AllowAnonymous]
+  - `GET /my-cinemas` [AllowAnonymous]
+  - `GET /my-cinemas/{cinemaId}/schedule?date=` [AllowAnonymous]
+
+### Backend — Endpoint cinema preferito
+- `Endpoints/ProfiloEndpoints.cs` esteso:
+  - `GET /profilo/cinema-preferito` [RequireAuthorization("Authenticated")]
+  - `PUT /profilo/cinema-preferito` (clear) [RequireAuthorization("Authenticated")]
+  - `PUT /profilo/cinema-preferito/{cinemaId}` (set) [RequireAuthorization("Authenticated")]
+- `Services/ProfiloService.cs` esteso con `GetCinemaPreferitoAsync` e `SetCinemaPreferitoAsync`
+
+### Backend — FilmService aggiornato
+- `Services/FilmService.cs`: tutti i metodi di proiezione ora includono `DescrizioneLunga`, `CastText`, `DataRilascio`
+
+### Test — Integrazione catalogo pubblico (20 nuovi test)
+- `Integration/ProgrammazioneIntegrationTests.cs`:
+  - `PG1`: lista vuota
+  - `PG2`: tab evidenza con film con show
+  - `PG3`: tab uscita con film in arrivo
+  - `PG4`: tab tutti i film rilevanti
+  - `PG5`: search per titolo
+  - `PG6`: filtro per categoria
+  - `PG7`: cinema senza coordinate ordinati per nome
+  - `PG8`: cinema con coordinate ordinati per distanza
+  - `PG9`: scheda film con show calendar
+  - `PG10`: scheda film filtrata per cinema
+  - `PG11`: scheda film non trovato
+  - `PG12`: my-cinemas con tipologie sale
+  - `PG13`: cinema schedule per data
+  - `PG14`: cinema schedule cinema non trovato
+  - `PG15`: cinema preferito non impostato
+  - `PG16`: imposta cinema preferito
+  - `PG17`: cancella cinema preferito
+  - `PG18`: cinema preferito cinema non trovato
+  - `PG19`: disponibilità film nel cinema selezionato
+  - `PG20`: ordinamento per numero show in evidenza
+
+### Verifiche
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK**
+- `dotnet build tests/backend/FilmAPI.Tests.csproj`: **OK**
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **123/123 PASS** (103 esistenti + 20 nuovi)
 
 ## Completato in sessione 2026-04-16 (Iterazione 4 — Fase 2: Migration, seed e data migration legacy)
 

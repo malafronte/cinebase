@@ -11,6 +11,9 @@ public class FilmDTO
     public int Durata { get; set; }
     public string? CopertinaPath { get; set; }
     public string? FilmatoPath { get; set; }
+    public string? DescrizioneLunga { get; set; }
+    public string? CastText { get; set; }
+    public DateOnly? DataRilascio { get; set; }
     public List<CategoriaDTO> Categorie { get; set; } = new();
 }
 
@@ -31,6 +34,9 @@ public class FilmCreateDTO
     public int Durata { get; set; }
     public string? CopertinaPath { get; set; }
     public string? FilmatoPath { get; set; }
+    public string? DescrizioneLunga { get; set; }
+    public string? CastText { get; set; }
+    public DateOnly? DataRilascio { get; set; }
     public List<int>? CategorieIds { get; set; }
 }
 
@@ -42,5 +48,8 @@ public class FilmUpdateDTO
     public int Durata { get; set; }
     public string? CopertinaPath { get; set; }
     public string? FilmatoPath { get; set; }
+    public string? DescrizioneLunga { get; set; }
+    public string? CastText { get; set; }
+    public DateOnly? DataRilascio { get; set; }
     public List<int>? CategorieIds { get; set; }
 }
