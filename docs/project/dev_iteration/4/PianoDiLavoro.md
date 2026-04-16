@@ -13,7 +13,7 @@ Branch target suggerito: `dev_iteration_4`
 | Fase | Stato | Data | Note |
 | --- | --- | --- | --- |
 | FASE 1 - Modello dati v2 e compat layer | **Completata** | 2026-04-16 | Enum, entità, FilmDbContext aggiornato, Proiezione/Prenotazione mantenute |
-| FASE 2 - Migration, seed e data migration legacy | Pending | - | - |
+| FASE 2 - Migration, seed e data migration legacy | **Completata** | 2026-04-16 | Migration applicata, seed dev e data migration legacy con gestione conflitti |
 | FASE 3 - Backend catalogo pubblico, scheda film e cinema preferito | Pending | - | - |
 | FASE 4 - Backend sale e piantina posti | Pending | - | - |
 | FASE 5 - Backend show e bridge legacy proiezioni | Pending | - | - |
@@ -1156,13 +1156,13 @@ Nota importante:
 
 **Checklist fase**:
 
-- [ ] Migration creata
-- [ ] Migration applicata
-- [ ] Sale default create per i cinema esistenti
-- [ ] Proiezioni legacy migrate a show
-- [ ] Gestione conflitti di migrazione verificata
-- [ ] Seed dev aggiornato
-- [ ] Test baseline ancora verdi o adattati con esito documentato
+- [x] Migration creata
+- [x] Migration applicata
+- [x] Sale default create per i cinema esistenti
+- [x] Proiezioni legacy migrate a show
+- [x] Gestione conflitti di migrazione verificata
+- [x] Seed dev aggiornato
+- [x] Test baseline ancora verdi o adattati con esito documentato
 
 ---
 

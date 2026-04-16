@@ -1,6 +1,6 @@
 # Stato Progetto
 
-Data aggiornamento: 2026-04-13
+Data aggiornamento: 2026-04-16
 
 ## Branch di lavoro
 - `dev_iteration_4` (iterazione 4 - cinema multisala e ticketing)
@@ -10,7 +10,7 @@ Data aggiornamento: 2026-04-13
 | Fase | Stato | Data | Note |
 | --- | --- | --- | --- |
 | FASE 1 - Modello dati v2 e compat layer | **Completata** | 2026-04-16 | - |
-| FASE 2 - Migration, seed e data migration legacy | Pending | - | - |
+| FASE 2 - Migration, seed e data migration legacy | **Completata** | 2026-04-16 | Migration `AddMultisalaTicketing` applicata con data migration legacy, seed dev esteso, conflitti sala gestiti |
 | FASE 3 - Backend catalogo pubblico, scheda film e cinema preferito | Pending | - | - |
 | FASE 4 - Backend sale e piantina posti | Pending | - | - |
 | FASE 5 - Backend show e bridge legacy proiezioni | Pending | - | - |
@@ -83,6 +83,37 @@ Data aggiornamento: 2026-04-13
 - Build backend `FilmAPI`: **OK**
 - Build test `FilmAPI.Tests`: **OK**
 - Proiezione e Prenotazione legacy: **ancora presenti** (non rimosse)
+
+## Completato in sessione 2026-04-16 (Iterazione 4 — Fase 2: Migration, seed e data migration legacy)
+
+### Backend — Migration schema + data migration legacy
+- Creata migration `AddMultisalaTicketing`:
+  - `Migrations/20260416171534_AddMultisalaTicketing.cs`
+  - `Migrations/20260416171534_AddMultisalaTicketing.Designer.cs`
+- Applicata migration su DB con creazione completa del nuovo schema multisala/ticketing
+- Data migration legacy inclusa nella migration principale:
+  - inizializzazione `CreditoResiduo = 0` quando `NULL`
+  - creazione `Sala 1` default per cinema esistenti senza sale
+  - migrazione `Proiezione -> Show` con composizione `StartAtUtc` da `Data + Ora`
+  - gestione conflitti per sovrapposizione temporale con creazione automatica di `Sala auto-migrata N`
+  - nessuna conversione automatica `Prenotazione -> Biglietto`
+  - uso di `DEFAULT_TICKET_PRICE` (fallback a `8.50`) per `PrezzoBase`
+
+### Backend — Seed dev aggiornato
+- `Data/DataSeeder.cs` esteso con `SeedDevDataAsync()` attivo solo in ambiente Development
+- Aggiunto seed demo coerente col nuovo dominio:
+  - cinema (Roma/Milano/Napoli) con coordinate e codice locale
+  - registi e film d'esempio (metadati estesi)
+  - sale multi-tipologia (`2D`, `3D`, `ISENSE`, `XL`)
+  - show distribuiti sui prossimi giorni
+- Seed admin aggiornato con `CreditoResiduo = 0`
+
+### Verifiche
+- `dotnet ef database drop --project backend/FilmAPI/FilmAPI.csproj --force`: **OK**
+- `dotnet ef database update --project backend/FilmAPI/FilmAPI.csproj`: **OK**
+- `dotnet ef migrations list --project backend/FilmAPI/FilmAPI.csproj`: tutte applicate fino a `AddMultisalaTicketing`
+- Build backend `FilmAPI`: **OK**
+- Test backend: **103/103 PASS**
 
 ## Completato in sessione 2026-04-13 (Iterazione 4 — Hardening refresh token lifecycle)
 

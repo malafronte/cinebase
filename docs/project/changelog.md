@@ -2,6 +2,29 @@
 
 ## 2026-04-16
 
+### Iterazione 4 - Fase 2: Migration, seed e data migration legacy
+
+#### Added
+- `backend/FilmAPI/Migrations/20260416171534_AddMultisalaTicketing.cs`: migration schema + data migration legacy per multisala/ticketing
+- `backend/FilmAPI/Migrations/20260416171534_AddMultisalaTicketing.Designer.cs`: designer EF della migration
+- `backend/FilmAPI/Data/DataSeeder.cs`: seed dev esteso con cinema, registi, film, sale e show di esempio
+
+#### Changed
+- Data migration legacy in `AddMultisalaTicketing` aggiornata per aderire al piano Fase 2:
+  - `CreditoResiduo` inizializzato a `0` solo se `NULL`
+  - creazione `Sala 1` default per cinema senza sale
+  - migrazione `Proiezione -> Show` con `StartAtUtc` calcolato da `Data + Ora`
+  - gestione conflitti per sovrapposizione temporale con creazione di `Sala auto-migrata N`
+  - valorizzazione `PrezzoBase` con `DEFAULT_TICKET_PRICE` (fallback `8.50`)
+  - nessuna conversione automatica `Prenotazione -> Biglietto`
+
+#### Verified
+- `dotnet ef database drop --project backend/FilmAPI/FilmAPI.csproj --force`: **OK**
+- `dotnet ef database update --project backend/FilmAPI/FilmAPI.csproj`: **OK**
+- `dotnet ef migrations list --project backend/FilmAPI/FilmAPI.csproj`: migration applicata fino a `AddMultisalaTicketing`
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK**
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **103/103 PASS**
+
 ### Iterazione 4 - Fase 1: Modello dati v2 e compat layer
 
 #### Added
