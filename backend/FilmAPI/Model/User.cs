@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace FilmAPI.Model;
 
@@ -31,6 +32,17 @@ public class User
     [Required]
     public DateTime DataRegistrazione { get; set; }
 
+    public int? CinemaPreferitoId { get; set; }
+
+    [ForeignKey(nameof(CinemaPreferitoId))]
+    public Cinema? CinemaPreferito { get; set; }
+
+    [Required]
+    [Column(TypeName = "decimal(10,2)")]
+    public decimal CreditoResiduo { get; set; }
+
     public ICollection<RefreshToken> RefreshTokens { get; set; } = new List<RefreshToken>();
     public ICollection<Prenotazione> Prenotazioni { get; set; } = new List<Prenotazione>();
+    public ICollection<Ordine> Ordini { get; set; } = new List<Ordine>();
+    public ICollection<Biglietto> Biglietti { get; set; } = new List<Biglietto>();
 }

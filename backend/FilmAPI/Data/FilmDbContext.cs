@@ -18,6 +18,13 @@ public class FilmDbContext : DbContext
     public DbSet<Prenotazione> Prenotazioni { get; set; }
     public DbSet<Categoria> Categorie { get; set; }
     public DbSet<FilmCategoria> FilmCategorie { get; set; }
+    public DbSet<Sala> Sale { get; set; }
+    public DbSet<SalaPosto> SalaPosti { get; set; }
+    public DbSet<Show> Shows { get; set; }
+    public DbSet<ShowPostoStato> ShowPostiStato { get; set; }
+    public DbSet<Ordine> Ordini { get; set; }
+    public DbSet<Biglietto> Biglietti { get; set; }
+    public DbSet<MovimentoCredito> MovimentiCredito { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -98,6 +105,179 @@ public class FilmDbContext : DbContext
         modelBuilder.Entity<Categoria>(entity =>
         {
             entity.HasIndex(e => e.Nome).IsUnique();
+        });
+
+        modelBuilder.Entity<Sala>(entity =>
+        {
+            entity.HasIndex(e => new { e.CinemaId, e.NumeroProgressivo })
+                  .IsUnique();
+
+            entity.HasOne(s => s.Cinema)
+                  .WithMany(c => c.Sale)
+                  .HasForeignKey(s => s.CinemaId)
+                  .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<SalaPosto>(entity =>
+        {
+            entity.HasIndex(e => new { e.SalaId, e.Settore, e.Fila, e.Numero })
+                  .IsUnique();
+
+            entity.HasOne(sp => sp.Sala)
+                  .WithMany(s => s.Posti)
+                  .HasForeignKey(sp => sp.SalaId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Show>(entity =>
+        {
+            entity.HasIndex(e => new { e.CinemaId, e.SalaId, e.StartAtUtc })
+                  .IsUnique();
+
+            entity.HasOne(s => s.Cinema)
+                  .WithMany()
+                  .HasForeignKey(s => s.CinemaId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(s => s.Sala)
+                  .WithMany(sa => sa.Shows)
+                  .HasForeignKey(s => s.SalaId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(s => s.Film)
+                  .WithMany(f => f.Shows)
+                  .HasForeignKey(s => s.FilmId)
+                  .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ShowPostoStato>(entity =>
+        {
+            entity.HasIndex(e => new { e.ShowId, e.SalaPostoId })
+                  .IsUnique();
+            entity.HasIndex(e => e.HoldToken);
+            entity.HasIndex(e => e.ScadeAtUtc);
+
+            entity.HasOne(sps => sps.Show)
+                  .WithMany(s => s.PostiStato)
+                  .HasForeignKey(sps => sps.ShowId)
+                  .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(sps => sps.SalaPosto)
+                  .WithMany()
+                  .HasForeignKey(sps => sps.SalaPostoId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(sps => sps.User)
+                  .WithMany()
+                  .HasForeignKey(sps => sps.UserId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(sps => sps.Ordine)
+                  .WithMany()
+                  .HasForeignKey(sps => sps.OrdineId)
+                  .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Ordine>(entity =>
+        {
+            entity.HasIndex(e => e.CodiceOrdine)
+                  .IsUnique();
+            entity.HasIndex(e => e.IdempotencyKey)
+                  .IsUnique();
+
+            entity.HasOne(o => o.User)
+                  .WithMany(u => u.Ordini)
+                  .HasForeignKey(o => o.UserId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(o => o.Show)
+                  .WithMany(s => s.Ordini)
+                  .HasForeignKey(o => o.ShowId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(o => o.Cinema)
+                  .WithMany()
+                  .HasForeignKey(o => o.CinemaId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(o => o.Sala)
+                  .WithMany()
+                  .HasForeignKey(o => o.SalaId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(o => o.Film)
+                  .WithMany()
+                  .HasForeignKey(o => o.FilmId)
+                  .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Biglietto>(entity =>
+        {
+            entity.HasIndex(e => new { e.ShowId, e.SalaPostoId })
+                  .IsUnique();
+            entity.HasIndex(e => e.CodiceBiglietto)
+                  .IsUnique();
+
+            entity.HasOne(b => b.Ordine)
+                  .WithMany(o => o.Biglietti)
+                  .HasForeignKey(b => b.OrdineId)
+                  .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(b => b.Show)
+                  .WithMany(s => s.Biglietti)
+                  .HasForeignKey(b => b.ShowId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(b => b.SalaPosto)
+                  .WithMany()
+                  .HasForeignKey(b => b.SalaPostoId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(b => b.User)
+                  .WithMany(u => u.Biglietti)
+                  .HasForeignKey(b => b.UserId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(b => b.ValidatoDaUser)
+                  .WithMany()
+                  .HasForeignKey(b => b.ValidatoDaUserId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(b => b.ValidatoCinema)
+                  .WithMany()
+                  .HasForeignKey(b => b.ValidatoCinemaId)
+                  .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<MovimentoCredito>(entity =>
+        {
+            entity.HasOne(mc => mc.User)
+                  .WithMany()
+                  .HasForeignKey(mc => mc.UserId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(mc => mc.OperatoreUser)
+                  .WithMany()
+                  .HasForeignKey(mc => mc.OperatoreUserId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(mc => mc.Cinema)
+                  .WithMany()
+                  .HasForeignKey(mc => mc.CinemaId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(mc => mc.Ordine)
+                  .WithMany()
+                  .HasForeignKey(mc => mc.OrdineId)
+                  .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<User>(entity =>
+        {
+            entity.HasOne(u => u.CinemaPreferito)
+                  .WithMany()
+                  .HasForeignKey(u => u.CinemaPreferitoId)
+                  .OnDelete(DeleteBehavior.SetNull);
         });
     }
 }

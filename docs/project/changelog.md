@@ -1,5 +1,38 @@
 # Changelog Progetto
 
+## 2026-04-16
+
+### Iterazione 4 - Fase 1: Modello dati v2 e compat layer
+
+#### Added
+- Nuovi enum per il dominio multisala/ticketing:
+  - `backend/FilmAPI/Model/TipoSala.cs`: DueD=0, TreD=1, ISENSE=2, XL=3
+  - `backend/FilmAPI/Model/ShowPostoState.cs`: Hold=0, Sold=1
+  - `backend/FilmAPI/Model/OrdineState.cs`: Pending=0, Paid=1, Failed=2, Cancelled=3, Expired=4
+  - `backend/FilmAPI/Model/BigliettoState.cs`: Issued=0, Validated=1, Cancelled=2
+  - `backend/FilmAPI/Model/MovimentoCreditoTipo.cs`: TopUp=0, DebitOrder=1, Refund=2, Adjustment=3
+- Nuove entità per il dominio multisala/ticketing:
+  - `backend/FilmAPI/Model/Sala.cs`: sala cinema con numero progressivo, tipo, nome, supplemento
+  - `backend/FilmAPI/Model/SalaPosto.cs`: posto con settore, fila, numero, coordinate, wheelchair
+  - `backend/FilmAPI/Model/Show.cs`: spettacolo con cinema/sala/film/data-ora/prezzo
+  - `backend/FilmAPI/Model/ShowPostoStato.cs`: stato hold/sold per ogni posto-show
+  - `backend/FilmAPI/Model/Ordine.cs`: ordine con holdToken, importi, stato, payment info
+  - `backend/FilmAPI/Model/Biglietto.cs`: biglietto con codice, barcode, validazione
+  - `backend/FilmAPI/Model/MovimentoCredito.cs`: movimento credito con tipo, importo, saldo pre/post
+- Entità estese con nuovi campi e navigazioni:
+  - `Film.cs`: DescrizioneLunga, CastText, DataRilascio, ICollection<Show>
+  - `Cinema.cs`: Latitudine, Longitudine, Telefono, CodiceLocale, ICollection<Sala>
+  - `User.cs`: CinemaPreferitoId, CreditoResiduo, ICollection<Ordine>, ICollection<Biglietto>
+- `Data/FilmDbContext.cs`: aggiornato con 7 nuovi DbSet, relazioni complete, indici unici e delete behavior
+
+#### Changed
+- `.env.example`: aggiunti placeholder Stripe, SMTP, ticketing e URL applicativi (porte allineate a 5001 per frontend)
+
+#### Verified
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK**
+- `dotnet build tests/backend/FilmAPI.Tests.csproj`: **OK**
+- Proiezione e Prenotazione legacy: **ancora presenti** (non rimosse in questa fase)
+
 ## 2026-04-13
 
 ### Iterazione 4 - Hardening refresh token lifecycle (device-aware + cleanup + route guard proattivo)

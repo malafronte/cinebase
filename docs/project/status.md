@@ -3,7 +3,25 @@
 Data aggiornamento: 2026-04-13
 
 ## Branch di lavoro
-- `dev_iteration_4`
+- `dev_iteration_4` (iterazione 4 - cinema multisala e ticketing)
+
+## Stato Iterazione 4
+
+| Fase | Stato | Data | Note |
+| --- | --- | --- | --- |
+| FASE 1 - Modello dati v2 e compat layer | **Completata** | 2026-04-16 | - |
+| FASE 2 - Migration, seed e data migration legacy | Pending | - | - |
+| FASE 3 - Backend catalogo pubblico, scheda film e cinema preferito | Pending | - | - |
+| FASE 4 - Backend sale e piantina posti | Pending | - | - |
+| FASE 5 - Backend show e bridge legacy proiezioni | Pending | - | - |
+| FASE 6 - Backend seat map, hold posti e ordine pendente | Pending | - | - |
+| FASE 7 - Backend pagamento, credito piattaforma e finalizzazione checkout | Pending | - | - |
+| FASE 8 - Backend ticketing digitale, PDF/email e validazione biglietti | Pending | - | - |
+| FASE 9 - Frontend `programmazione.html` v2 + modale scelta cinema | Pending | - | - |
+| FASE 10 - Frontend `scheda-film.html` + `my-cinemas.html` | Pending | - | - |
+| FASE 11 - Frontend `acquista.html`, `pagamento.html`, `esito-acquisto.html`, `profilo.html` v2 | Pending | - | - |
+| FASE 12 - Frontend admin: sale, show, ricarica credito, validazione ticket | Pending | - | - |
+| FASE 13 - Test finali, cleanup legacy, hardening e documentazione | Pending | - | - |
 
 ## Stato generale
 - Iterazione 2.1 media upload: **completata**
@@ -22,6 +40,49 @@ Data aggiornamento: 2026-04-13
 - Backend API: **stabile**, 103 test automatici verdi
 - Frontend: **stabile**, dual-theme light/dark funzionante, responsive mobile, auth reale con token lifecycle, route guard attivi e navigazione role-aware, area personale con profilo e prenotazioni, listing admin con ricerca + paginazione server-side
 - RBAC backend/frontend: **verificato**, tutti i redirect coerenti con matrice permessi
+
+## Completato in sessione 2026-04-16 (Iterazione 4 — Fase 1: Modello dati v2 e compat layer)
+
+### Backend — Nuovi enum (5 file)
+- `Model/TipoSala.cs`: enum con DueD=0, TreD=1, ISENSE=2, XL=3
+- `Model/ShowPostoState.cs`: enum con Hold=0, Sold=1
+- `Model/OrdineState.cs`: enum con Pending=0, Paid=1, Failed=2, Cancelled=3, Expired=4
+- `Model/BigliettoState.cs`: enum con Issued=0, Validated=1, Cancelled=2
+- `Model/MovimentoCreditoTipo.cs`: enum con TopUp=0, DebitOrder=1, Refund=2, Adjustment=3
+
+### Backend — Nuove entità (7 file)
+- `Model/Sala.cs`: sala cinema con CinemaId, NumeroProgressivo, TipoSala, Nome, Supplemento, IsAttiva + navigazioni Posti, Shows
+- `Model/SalaPosto.cs`: posto con SalaId, Settore, Fila, Numero, PosX, PosY, IsWheelchair, IsAttivo
+- `Model/Show.cs`: spettacolo con CinemaId, SalaId, FilmId, StartAtUtc, DurataMinutiSnapshot, PrezzoBase, SupplementoSala + navigazioni
+- `Model/ShowPostoStato.cs`: stato posto-show con ShowId, SalaPostoId, UserId, Stato, HoldToken, ScadeAtUtc, OrdineId, UpdatedAtUtc
+- `Model/Ordine.cs`: ordine con CodiceOrdine, UserId, ShowId, CinemaId, SalaId, FilmId, HoldToken, NumeroBiglietti, TotaleLordo, ImportoCredito, ImportoCarta, StripePaymentIntentId, IdempotencyKey, Stato, CreatedAtUtc, PaidAtUtc, TicketEmailSentAtUtc, TicketEmailLastError + navigazione Biglietti
+- `Model/Biglietto.cs`: biglietto con OrdineId, ShowId, SalaPostoId, UserId, CodiceBiglietto, BarcodeValue, PrezzoBase, Supplemento, PrezzoTotale, Stato, ValidatoAtUtc, ValidatoDaUserId, ValidatoCinemaId
+- `Model/MovimentoCredito.cs`: movimento credito con UserId, Tipo, Importo, SaldoPre, SaldoPost, OperatoreUserId, CinemaId, OrdineId, CreatedAtUtc, Note
+
+### Backend — Entità estese
+- `Film.cs`: aggiunto DescrizioneLunga, CastText, DataRilascio (DateOnly?), navigazione ICollection<Show> Shows
+- `Cinema.cs`: aggiunto Latitudine, Longitudine, Telefono, CodiceLocale, navigazione ICollection<Sala> Sale
+- `User.cs`: aggiunto CinemaPreferitoId (FK nullable), CreditoResiduo, navigazioni ICollection<Ordine> Ordini, ICollection<Biglietto> Biglietti
+
+### Backend — FilmDbContext aggiornato
+- Aggiunti DbSet: Sale, SalaPosti, Shows, ShowPostiStato, Ordini, Biglietti, MovimentiCredito
+- Configurati indici unici:
+  - Sala: (CinemaId, NumeroProgressivo)
+  - SalaPosto: (SalaId, Settore, Fila, Numero)
+  - Show: (CinemaId, SalaId, StartAtUtc)
+  - ShowPostoStato: (ShowId, SalaPostoId), HoldToken, ScadeAtUtc
+  - Ordine: CodiceOrdine, IdempotencyKey
+  - Biglietto: (ShowId, SalaPostoId), CodiceBiglietto
+- Configurati delete behavior secondo matrice del piano
+- `Proiezione` e `Prenotazione` mantenute (non rimosse)
+
+### Backend — Configurazione aggiornata
+- `.env.example`: aggiunti placeholder per Stripe (STRIPE_API_KEY, STRIPE_WEBHOOK_SECRET), SMTP (SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, SMTP_FROM_EMAIL, SMTP_FROM_NAME), ticketing (DEFAULT_TICKET_PRICE, HOLD_TTL_MINUTES, MAX_SEATS_PER_ORDER), URL applicativo (FRONTEND_BASE_URL, TICKET_VALIDATION_BASE_URL)
+
+### Verifiche
+- Build backend `FilmAPI`: **OK**
+- Build test `FilmAPI.Tests`: **OK**
+- Proiezione e Prenotazione legacy: **ancora presenti** (non rimosse)
 
 ## Completato in sessione 2026-04-13 (Iterazione 4 — Hardening refresh token lifecycle)
 

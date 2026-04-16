@@ -12,7 +12,7 @@ Branch target suggerito: `dev_iteration_4`
 
 | Fase | Stato | Data | Note |
 | --- | --- | --- | --- |
-| FASE 1 - Modello dati v2 e compat layer | Pending | - | - |
+| FASE 1 - Modello dati v2 e compat layer | **Completata** | 2026-04-16 | Enum, entità, FilmDbContext aggiornato, Proiezione/Prenotazione mantenute |
 | FASE 2 - Migration, seed e data migration legacy | Pending | - | - |
 | FASE 3 - Backend catalogo pubblico, scheda film e cinema preferito | Pending | - | - |
 | FASE 4 - Backend sale e piantina posti | Pending | - | - |
@@ -1122,13 +1122,13 @@ Nota importante:
 
 **Checklist fase**:
 
-- [ ] Nuovi enum creati
-- [ ] Nuove entità create
-- [ ] `Film`, `Cinema`, `User` estesi
-- [ ] `FilmDbContext` aggiornato con nuovi `DbSet`, relazioni e vincoli
-- [ ] `Proiezione` e `Prenotazione` ancora presenti
-- [ ] Config e placeholder env aggiunti
-- [ ] Build backend verde
+- [x] Nuovi enum creati
+- [x] Nuove entità create
+- [x] `Film`, `Cinema`, `User` estesi
+- [x] `FilmDbContext` aggiornato con nuovi `DbSet`, relazioni e vincoli
+- [x] `Proiezione` e `Prenotazione` ancora presenti
+- [x] Config e placeholder env aggiunti
+- [x] Build backend verde
 
 ---
 
