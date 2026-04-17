@@ -15,9 +15,9 @@ Branch target suggerito: `dev_iteration_4`
 | FASE 1 - Modello dati v2 e compat layer | **Completata** | 2026-04-16 | Enum, entità, FilmDbContext aggiornato, Proiezione/Prenotazione mantenute |
 | FASE 2 - Migration, seed e data migration legacy | **Completata** | 2026-04-16 | Migration applicata, seed dev e data migration legacy con gestione conflitti |
 | FASE 3 - Backend catalogo pubblico, scheda film e cinema preferito | **Completata** | 2026-04-16 | DTO film estesi, endpoint programmazione, scheda film, my-cinemas, cinema preferito, 20 test integrazione |
-| FASE 4 - Backend sale e piantina posti | **Completata** | 2026-04-17 | - |
+| FASE 4 - Backend sale e piantina posti | **Completata** | 2026-04-17 |  DTO sala e piantina, Services, Endpoints e 20 test integrazione per CRUD sale, piantina, validazioni |
 | FASE 5 - Backend show e bridge legacy proiezioni | **Completata** | 2026-04-17 | DTO, service, endpoint ShowsEndpoints, anti-overlap, bridge proiezioni, 38 test |
-| FASE 6 - Backend seat map, hold posti e ordine pendente | Pending | - | - |
+| FASE 6 - Backend seat map, hold posti e ordine pendente | **Completata** | 2026-04-17 | DTO checkout, SeatHoldService su ShowPostoStato, CheckoutService, 7 endpoint, background cleanup, limite 10 posti, 20 test (inclusi concorrenza) |
 | FASE 7 - Backend pagamento, credito piattaforma e finalizzazione checkout | Pending | - | - |
 | FASE 8 - Backend ticketing digitale, PDF/email e validazione biglietti | Pending | - | - |
 | FASE 9 - Frontend `programmazione.html` v2 + modale scelta cinema | Pending | - | - |
@@ -1307,13 +1307,13 @@ Nota importante:
 
 **Checklist fase**:
 
-- [ ] DTO seat-map e hold creati
-- [ ] Servizio hold implementato su `ShowPostoStato`
-- [ ] Endpoint hold mappati
-- [ ] Cleanup hold scaduti attivo
-- [ ] Creazione ordine pendente implementata
-- [ ] Limite 10 posti implementato
-- [ ] Test concorrenza verdi
+- [x] DTO seat-map e hold creati
+- [x] Servizio hold implementato su `ShowPostoStato`
+- [x] Endpoint hold mappati
+- [x] Cleanup hold scaduti attivo
+- [x] Creazione ordine pendente implementata
+- [x] Limite 10 posti implementato
+- [x] Test concorrenza verdi
 
 ---
 

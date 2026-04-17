@@ -2,6 +2,80 @@
 
 ## 2026-04-17
 
+### Iterazione 4 - Fase 6: Backend seat map, hold posti e ordine pendente
+
+#### Added
+- `backend/FilmAPI/DTO/CheckoutDTO.cs`: nuovi DTO per checkout e seat selection:
+  - `SeatStatus`: enum con `Available`, `HeldByOther`, `HeldByMe`, `Sold`
+  - `SeatMapDTO`: piantina posti con summary show/sala, `ScadeAtUtc` hold corrente, lista `SeatInfoDTO`
+  - `SeatInfoDTO`: singolo posto con `SalaPostoId`, `Settore`, `Fila`, `Numero`, `IsWheelchair`, `Stato`
+  - `SeatHoldRequestDTO`: richiesta hold con `ShowId` e `SalaPostoIds`
+  - `SeatHoldResponseDTO`: risposta hold con `HoldToken`, `ScadeAtUtc`, `SalaPostoIds`, `Conflitti`
+  - `CreateOrdineRequestDTO`: richiesta ordine con `HoldToken` e `IdempotencyKey` opzionale
+  - `OrdineSummaryDTO`: riepilogo ordine con film/cinema/sala, importi, stato
+- `backend/FilmAPI/Services/ISeatHoldService.cs` + `Services/SeatHoldService.cs`: servizio hold posti su `ShowPostoStato`:
+  - `GetSeatMapAsync`: restituisce seat map con stati aggiornati (lazy cleanup scaduti incluso)
+  - `CreateHoldAsync`: crea hold in transazione atomica con:
+    - cleanup hold scaduti per lo show
+    - validazione appartenenza posti alla sala dello show
+    - controllo conflitti (posti gia venduti o holdati da altri)
+    - generazione `HoldToken` univoco (`{userId}_{showId}_{guid}`)
+    - TTL configurabile via `HOLD_TTL_MINUTES` (default 10 min)
+  - `RefreshHoldAsync`: estende TTL hold corrente (keep-alive)
+  - `ReleaseHoldAsync`: rilascia esplicitamente hold (rimuove record)
+  - `CleanupExpiredHoldsAsync`: cleanup globale hold scaduti
+  - validazione limite massimo 10 posti per ordine
+- `backend/FilmAPI/Services/ICheckoutService.cs` + `Services/CheckoutService.cs`: servizio checkout:
+  - `CreateOrdineAsync`: crea ordine `Pending` da hold valido con:
+    - verifica ownership hold e validita temporale
+    - idempotenza su stesso `HoldToken` (ritorna ordine esistente)
+    - idempotenza su `IdempotencyKey` client-generated
+    - calcolo totale lato backend (`PrezzoBase + SupplementoSala` × numero posti)
+    - linking `OrdineId` su record `ShowPostoStato`
+  - `GetOrdiniByUserAsync`: lista ordini utente con ownership check
+  - `GetOrdineByIdAsync`: dettaglio ordine con ownership check
+- `backend/FilmAPI/Endpoints/CheckoutEndpoints.cs`: 7 endpoint checkout (tutti `Authenticated`):
+  - `GET /checkout/shows/{showId}/seat-map` — piantina posti con stati
+  - `POST /checkout/holds` — crea hold posti (409 Conflict con dettagli se posti non disponibili)
+  - `POST /checkout/holds/{holdToken}/refresh` — estendi TTL hold
+  - `DELETE /checkout/holds/{holdToken}` — rilascia hold
+  - `POST /checkout/orders` — crea ordine pendente da hold valido
+  - `GET /checkout/orders` — lista ordini utente
+  - `GET /checkout/orders/{orderId}` — dettaglio ordine
+- `backend/FilmAPI/Services/ExpiredHoldCleanupService.cs`: hosted service per cleanup periodico hold scaduti:
+  - intervallo configurabile con `HOLD_CLEANUP_INTERVAL_MINUTES` (default 5 min)
+  - rimozione record `ShowPostoStato` con `Stato=Hold` e `ScadeAtUtc` scaduto
+- `tests/backend/Integration/CheckoutIntegrationTests.cs`: 20 test integrazione:
+  - `CH1`: seat map con posti disponibili
+  - `CH2`: seat map show non trovato
+  - `CH3`: crea hold con successo
+  - `CH4`: hold supera max 10 posti → BadRequest
+  - `CH5`: hold stesso posto da altro utente → Conflict
+  - `CH6`: stesso utente puo estendere hold
+  - `CH7`: refresh hold estende scadenza
+  - `CH8`: release hold rende posti disponibili
+  - `CH9`: crea ordine da hold valido → Pending
+  - `CH10`: idempotenza su stesso holdToken
+  - `CH11`: lista ordini utente
+  - `CH12`: dettaglio ordine con ownership
+  - `CH13`: dettaglio ordine altro utente → NotFound
+  - `CH14`: seat map mostra HeldByMe dopo hold
+  - `CH15`: seat map mostra HeldByOther dopo hold altrui
+  - `CH16`: concorrenza hold stesso posto → solo 1 vince
+  - `CH17`: concorrenza hold posti sovrapposti → gestione conflitto
+  - `CH18`: idempotenza con IdempotencyKey
+  - `CH19`: ordine con holdToken vuoto → BadRequest
+  - `CH20`: ordine con holdToken inesistente → Conflict
+
+#### Changed
+- `backend/FilmAPI/Program.cs`: registrati `ISeatHoldService`/`SeatHoldService`, `ICheckoutService`/`CheckoutService`, `ExpiredHoldCleanupService`, mappati `CheckoutEndpoints`
+
+#### Verified
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK** (0 warning, 0 errori)
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **201/201 PASS** (181 esistenti + 20 nuovi)
+
+## 2026-04-17
+
 ### Iterazione 4 - Fase 5: Backend show e bridge legacy proiezioni
 
 #### Added

@@ -47,7 +47,10 @@ builder.Services.AddScoped<IUserAdminService, UserAdminService>();
 builder.Services.AddScoped<IProgrammazioneService, ProgrammazioneService>();
 builder.Services.AddScoped<ISalaService, SalaService>();
 builder.Services.AddScoped<IShowService, ShowService>();
+builder.Services.AddScoped<ISeatHoldService, SeatHoldService>();
+builder.Services.AddScoped<ICheckoutService, CheckoutService>();
 builder.Services.AddHostedService<RefreshTokenCleanupService>();
+builder.Services.AddHostedService<ExpiredHoldCleanupService>();
 
 builder.Services.AddOpenApi();
 builder.Services.AddEndpointsApiExplorer();
@@ -154,6 +157,7 @@ app.MapAdminUtentiEndpoints();
 app.MapProgrammazioneEndpoints();
 app.MapSaleEndpoints();
 app.MapShowsEndpoints();
+app.MapCheckoutEndpoints();
 
 using (var scope = app.Services.CreateScope())
 {
