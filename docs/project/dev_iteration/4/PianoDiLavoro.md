@@ -15,7 +15,7 @@ Branch target suggerito: `dev_iteration_4`
 | FASE 1 - Modello dati v2 e compat layer | **Completata** | 2026-04-16 | Enum, entità, FilmDbContext aggiornato, Proiezione/Prenotazione mantenute |
 | FASE 2 - Migration, seed e data migration legacy | **Completata** | 2026-04-16 | Migration applicata, seed dev e data migration legacy con gestione conflitti |
 | FASE 3 - Backend catalogo pubblico, scheda film e cinema preferito | **Completata** | 2026-04-16 | DTO film estesi, endpoint programmazione, scheda film, my-cinemas, cinema preferito, 20 test integrazione |
-| FASE 4 - Backend sale e piantina posti | Pending | - | - |
+| FASE 4 - Backend sale e piantina posti | **Completata** | 2026-04-17 | - |
 | FASE 5 - Backend show e bridge legacy proiezioni | Pending | - | - |
 | FASE 6 - Backend seat map, hold posti e ordine pendente | Pending | - | - |
 | FASE 7 - Backend pagamento, credito piattaforma e finalizzazione checkout | Pending | - | - |
@@ -1233,12 +1233,12 @@ Nota importante:
 
 **Checklist fase**:
 
-- [ ] DTO sala/piantina creati
-- [ ] `ISalaService`/`SalaService` implementati
-- [ ] Endpoint sale mappati
-- [ ] Persistenza piantina `SalaPosto` implementata
-- [ ] Delete sala protetto da vincoli show/ticket
-- [ ] Test integrazione sale verdi
+- [x] DTO sala/piantina creati
+- [x] `ISalaService`/`SalaService` implementati
+- [x] Endpoint sale mappati
+- [x] Persistenza piantina `SalaPosto` implementata
+- [x] Delete sala protetto da vincoli show/ticket
+- [x] Test integrazione sale verdi
 
 ---
 

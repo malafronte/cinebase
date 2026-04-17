@@ -12,7 +12,7 @@ Data aggiornamento: 2026-04-16
 | FASE 1 - Modello dati v2 e compat layer | **Completata** | 2026-04-16 | - |
 | FASE 2 - Migration, seed e data migration legacy | **Completata** | 2026-04-16 | Migration `AddMultisalaTicketing` applicata con data migration legacy, seed dev esteso, conflitti sala gestiti |
 | FASE 3 - Backend catalogo pubblico, scheda film e cinema preferito | **Completata** | 2026-04-16 | DTO film estesi, endpoint programmazione, scheda film, my-cinemas, cinema preferito, 20 test integrazione |
-| FASE 4 - Backend sale e piantina posti | Pending | - | - |
+| FASE 4 - Backend sale e piantina posti | **Completata** | 2026-04-17 | DTO, service, endpoint CRUD Sala, gestione piantina SalaPosto, validazioni, 20 test integrazione |
 | FASE 5 - Backend show e bridge legacy proiezioni | Pending | - | - |
 | FASE 6 - Backend seat map, hold posti e ordine pendente | Pending | - | - |
 | FASE 7 - Backend pagamento, credito piattaforma e finalizzazione checkout | Pending | - | - |
@@ -83,6 +83,68 @@ Data aggiornamento: 2026-04-16
 - Build backend `FilmAPI`: **OK**
 - Build test `FilmAPI.Tests`: **OK**
 - Proiezione e Prenotazione legacy: **ancora presenti** (non rimosse)
+
+## Completato in sessione 2026-04-17 (Iterazione 4 — Fase 4: Backend sale e piantina posti)
+
+### Backend — DTO sala e piantina
+- `backend/FilmAPI/DTO/SalaDTO.cs`: nuovi DTO per gestione sale e piantina:
+  - `SalaDTO`: sala con lista posti
+  - `SalaCreateDTO`: creazione sala con validazione numero progressivo
+  - `SalaUpdateDTO`: aggiornamento sala (tipo, nome, supplemento, attiva)
+  - `SalaPostoDTO`: singolo posto con settore, fila, numero, coordinate
+  - `SalaLayoutSaveDTO`: lista posti per salvataggio piantina completa
+
+### Backend — Nuovo service Sala
+- `backend/FilmAPI/Services/SalaService.cs`:
+  - `GetByCinemaAsync`: lista sale di un cinema ordinate per numero
+  - `GetByIdAsync`: dettaglio sala con posti
+  - `CreateAsync`: crea sala con validazione unicità numero progressivo nel cinema
+  - `UpdateAsync`: aggiorna proprieta sala
+  - `DeleteAsync`: elimina sala con blocco se esistono show futuri o biglietti emessi
+  - `GetPostiAsync`: leggi piantina posti
+  - `SavePostiAsync`: salva piantina completa (replace-all)
+
+### Backend — Endpoint sale
+- `backend/FilmAPI/Endpoints/SaleEndpoints.cs`:
+  - `GET /cinemas/{cinemaId}/sale` [AllowAnonymous]
+  - `POST /cinemas/{cinemaId}/sale` [PowerUserOrAdmin]
+  - `GET /sale/{salaId}` [AllowAnonymous]
+  - `PUT /sale/{salaId}` [PowerUserOrAdmin]
+  - `DELETE /sale/{salaId}` [PowerUserOrAdmin]
+  - `GET /sale/{salaId}/posti` [AllowAnonymous]
+  - `PUT /sale/{salaId}/posti` [PowerUserOrAdmin]
+
+### Backend — Program.cs aggiornato
+- Registrato `ISalaService` / `SalaService` in DI
+- Mappati `SaleEndpoints`
+
+### Test — Integrazione sale (20 nuovi test)
+- `tests/backend/Integration/SalaIntegrationTests.cs`:
+  - `S1`: lista sale vuota
+  - `S2`: lista sale per cinema
+  - `S3`: dettaglio sala per ID
+  - `S4`: sala non trovata
+  - `S5`: crea sala con successo
+  - `S6`: conflitto numero sala duplicato
+  - `S7`: cinema non trovato
+  - `S8`: forbidden per utente senza ruolo
+  - `S9`: update sala
+  - `S10`: update sala non trovata
+  - `S11`: delete sala con successo
+  - `S12`: delete sala non trovata
+  - `S13`: delete bloccata da show futuri
+  - `S14`: posti vuoti
+  - `S15`: posti sala non trovata
+  - `S16`: salva piantina
+  - `S17`: salva piantina replace existing
+  - `S18`: salva piantina sala non trovata
+  - `S19`: forbidden save posti
+  - `S20`: delete bloccata da biglietti emessi
+
+### Verifiche
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK**
+- `dotnet build tests/backend/FilmAPI.Tests.csproj`: **OK**
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **143/143 PASS** (123 esistenti + 20 nuovi)
 
 ## Completato in sessione 2026-04-16 (Iterazione 4 — Fase 3: Backend catalogo pubblico, scheda film e cinema preferito)
 

@@ -1,5 +1,32 @@
 # Changelog Progetto
 
+## 2026-04-17
+
+### Iterazione 4 - Fase 4: Backend sale e piantina posti
+
+#### Added
+- `backend/FilmAPI/DTO/SalaDTO.cs`: DTO per gestione sale e piantina (`SalaDTO`, `SalaCreateDTO`, `SalaUpdateDTO`, `SalaPostoDTO`, `SalaLayoutSaveDTO`)
+- `backend/FilmAPI/Services/SalaService.cs`: service CRUD sale con validazioni:
+  - unicità numero progressivo nel cinema
+  - blocco delete con show futuri o biglietti emessi
+  - salvataggio piantina completa (replace-all)
+- `backend/FilmAPI/Endpoints/SaleEndpoints.cs`: 7 endpoint sale/piantina:
+  - `GET /cinemas/{cinemaId}/sale` [AllowAnonymous]
+  - `POST /cinemas/{cinemaId}/sale` [PowerUserOrAdmin]
+  - `GET /sale/{salaId}` [AllowAnonymous]
+  - `PUT /sale/{salaId}` [PowerUserOrAdmin]
+  - `DELETE /sale/{salaId}` [PowerUserOrAdmin]
+  - `GET /sale/{salaId}/posti` [AllowAnonymous]
+  - `PUT /sale/{salaId}/posti` [PowerUserOrAdmin]
+- `tests/backend/Integration/SalaIntegrationTests.cs`: 20 test integrazione per CRUD sale, piantina, validazioni
+
+#### Changed
+- `backend/FilmAPI/Program.cs`: registrato `ISalaService`/`SalaService`, mappati `SaleEndpoints`
+
+#### Verified
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK**
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **143/143 PASS** (123 esistenti + 20 nuovi)
+
 ## 2026-04-16
 
 ### Iterazione 4 - Fase 3: Backend catalogo pubblico, scheda film e cinema preferito
