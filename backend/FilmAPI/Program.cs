@@ -46,6 +46,7 @@ builder.Services.AddScoped<IPrenotazioneService, PrenotazioneService>();
 builder.Services.AddScoped<IUserAdminService, UserAdminService>();
 builder.Services.AddScoped<IProgrammazioneService, ProgrammazioneService>();
 builder.Services.AddScoped<ISalaService, SalaService>();
+builder.Services.AddScoped<IShowService, ShowService>();
 builder.Services.AddHostedService<RefreshTokenCleanupService>();
 
 builder.Services.AddOpenApi();
@@ -152,6 +153,7 @@ app.MapPrenotazioniEndpoints();
 app.MapAdminUtentiEndpoints();
 app.MapProgrammazioneEndpoints();
 app.MapSaleEndpoints();
+app.MapShowsEndpoints();
 
 using (var scope = app.Services.CreateScope())
 {

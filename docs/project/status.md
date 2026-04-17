@@ -13,7 +13,7 @@ Data aggiornamento: 2026-04-17
 | FASE 2 - Migration, seed e data migration legacy | **Completata** | 2026-04-16 | Migration `AddMultisalaTicketing` applicata con data migration legacy, seed dev esteso, conflitti sala gestiti |
 | FASE 3 - Backend catalogo pubblico, scheda film e cinema preferito | **Completata** | 2026-04-16 | DTO film estesi, endpoint programmazione, scheda film, my-cinemas, cinema preferito, 20 test integrazione |
 | FASE 4 - Backend sale e piantina posti | **Completata** | 2026-04-17 | DTO, service, endpoint CRUD Sala, gestione piantina SalaPosto, validazioni, 20 test integrazione |
-| FASE 5 - Backend show e bridge legacy proiezioni | Pending | - | - |
+| FASE 5 - Backend show e bridge legacy proiezioni | **Completata** | 2026-04-17 | DTO, service, endpoint ShowsEndpoints, anti-overlap, bridge proiezioni, 38 test |
 | FASE 6 - Backend seat map, hold posti e ordine pendente | Pending | - | - |
 | FASE 7 - Backend pagamento, credito piattaforma e finalizzazione checkout | Pending | - | - |
 | FASE 8 - Backend ticketing digitale, PDF/email e validazione biglietti | Pending | - | - |
@@ -179,6 +179,55 @@ Data aggiornamento: 2026-04-17
 - `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK**
 - `dotnet build tests/backend/FilmAPI.Tests.csproj`: **OK**
 - `dotnet test tests/backend/FilmAPI.Tests.csproj`: **143/143 PASS** (123 esistenti + 20 nuovi)
+
+## Completato in sessione 2026-04-17 (Iterazione 4 — Fase 5: Backend show e bridge legacy proiezioni)
+
+### Backend — DTO show
+- `backend/FilmAPI/DTO/ShowDTO.cs`: nuovi DTO per gestione show:
+  - `ShowDTO`: show con campi derivati FilmTitolo, CinemaNome, SalaNome, SalaTipo
+  - `ShowPagedResultDTO`: risultato paginato con metadati
+  - `ShowCreateDTO`: creazione show con DurataMinutiSnapshot e PrezzoBase opzionali
+  - `ShowUpdateDTO`: aggiornamento parziale show
+
+### Backend — Nuovo service Show
+- `backend/FilmAPI/Services/IShowService.cs` + `Services/ShowService.cs`:
+  - `GetAllAsync`: lista completa show ordinati per StartAtUtc
+  - `GetPagedAsync`: paginazione con filtri cinemaId, filmId, date
+  - `GetByIdAsync`: dettaglio show con join film/cinema/sala
+  - `CreateAsync`: crea show con validazione completa (esistenza entita, coerenza sala-cinema, anti-overlap temporale, fallback durata/prezzo)
+  - `UpdateAsync`: aggiorna show con validazione anti-overlap (exclude show corrente)
+  - `DeleteAsync`: elimina show con blocco se esistono biglietti emessi
+  - `GetByCinemaAsync`, `GetByFilmAsync`, `GetByDateAsync`: query specializzate
+
+### Validazione anti-overlap
+- Controlla che `[NuovoStart, NuovoEnd)` non intersechi nessuna finestra `[Start, Start+Durata)` esistente della stessa sala
+- Permette show consecutivi senza overlap (boundary esatto consentito)
+- Permette show contemporanei in sale diverse
+- Applicata sia in create che in update
+
+### Backend — Endpoint show
+- `backend/FilmAPI/Endpoints/ShowsEndpoints.cs`:
+  - `GET /shows` [AllowAnonymous] — lista completa o paginata con filtri
+  - `GET /shows/{id}` [AllowAnonymous] — dettaglio
+  - `POST /shows` [PowerUserOrAdmin] — crea
+  - `PUT /shows/{id}` [PowerUserOrAdmin] — aggiorna
+  - `DELETE /shows/{id}` [PowerUserOrAdmin] — elimina
+
+### Backend — Bridge legacy proiezioni
+- `backend/FilmAPI/Services/ProiezioneService.cs`: riscritto per usare internamente `IShowService`:
+  - read: projection da Shows verso ProiezioneDTO
+  - write: bridge temporaneo verso ShowService con assegnazione sala default
+  - update: gestisce cambio cinema con assegnazione nuova sala default
+- `backend/FilmAPI/DTO/ProiezioneDTO.cs`: `ProiezioneUpdateDTO` reso nullable per partial updates
+
+### Test — Integrazione show (28 nuovi test) + compat legacy (10 test)
+- `tests/backend/Integration/ShowIntegrationTests.cs`: 28 test CRUD, overlap, RBAC, filtri
+- `tests/backend/Integration/ProiezioneCompatIntegrationTests.cs`: 10 test compatibilita bridge
+- Test esistenti adattati: `ProiezioneServiceTests.cs`, `ApiIntegrationTests.cs`
+
+### Verifiche
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK**
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **181/181 PASS** (143 esistenti + 38 nuovi)
 
 ## Completato in sessione 2026-04-16 (Iterazione 4 — Fase 3: Backend catalogo pubblico, scheda film e cinema preferito)
 

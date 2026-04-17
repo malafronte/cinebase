@@ -2,6 +2,44 @@
 
 ## 2026-04-17
 
+### Iterazione 4 - Fase 5: Backend show e bridge legacy proiezioni
+
+#### Added
+- `backend/FilmAPI/DTO/ShowDTO.cs`: DTO per gestione show (`ShowDTO`, `ShowCreateDTO`, `ShowUpdateDTO`, `ShowPagedResultDTO`)
+- `backend/FilmAPI/Services/IShowService.cs` + `Services/ShowService.cs`: service CRUD show con:
+  - validazione esistenza film, cinema, sala
+  - validazione coerenza sala appartiene al cinema
+  - validazione anti-overlap temporale completa nella stessa sala (`[NuovoStart, NuovoEnd)` vs `[Start, Start+Durata)`)
+  - fallback durata da film se non specificata
+  - fallback prezzo base a 10m
+  - supplemento sala copiato da Sala.Supplemento
+  - blocco delete se esistono biglietti emessi
+  - query specializzate per cinema, film, data
+- `backend/FilmAPI/Endpoints/ShowsEndpoints.cs`: 5 endpoint show:
+  - `GET /shows` [AllowAnonymous] — lista completa o paginata con filtri cinemaId/filmId/date
+  - `GET /shows/{id}` [AllowAnonymous] — dettaglio
+  - `POST /shows` [PowerUserOrAdmin] — crea
+  - `PUT /shows/{id}` [PowerUserOrAdmin] — aggiorna
+  - `DELETE /shows/{id}` [PowerUserOrAdmin] — elimina
+- `tests/backend/Integration/ShowIntegrationTests.cs`: 28 test integrazione per CRUD show, anti-overlap, RBAC, filtri
+- `tests/backend/Integration/ProiezioneCompatIntegrationTests.cs`: 10 test compatibilita bridge legacy
+
+#### Changed
+- `backend/FilmAPI/Services/ProiezioneService.cs`: riscritto come adapter sul dominio Show:
+  - read: projection da Shows verso ProiezioneDTO
+  - write: bridge temporaneo verso ShowService con assegnazione sala default del cinema
+  - update: gestisce cambio cinema con assegnazione nuova sala default
+- `backend/FilmAPI/DTO/ProiezioneDTO.cs`: `ProiezioneUpdateDTO` reso nullable per partial updates
+- `backend/FilmAPI/Program.cs`: registrato `IShowService`/`ShowService`, mappati `ShowsEndpoints`
+- `tests/backend/Unit/ProiezioneServiceTests.cs`: aggiunto IShowService + SalaService al DI container, seed sala
+- `tests/backend/Integration/ApiIntegrationTests.cs`: CreateProiezioneAsync ora crea sala automaticamente se mancante
+
+#### Verified
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK**
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **181/181 PASS** (143 esistenti + 38 nuovi)
+
+## 2026-04-17
+
 ### Refactor backend: separazione interfacce/classi nei Services
 
 #### Changed

@@ -16,7 +16,7 @@ Branch target suggerito: `dev_iteration_4`
 | FASE 2 - Migration, seed e data migration legacy | **Completata** | 2026-04-16 | Migration applicata, seed dev e data migration legacy con gestione conflitti |
 | FASE 3 - Backend catalogo pubblico, scheda film e cinema preferito | **Completata** | 2026-04-16 | DTO film estesi, endpoint programmazione, scheda film, my-cinemas, cinema preferito, 20 test integrazione |
 | FASE 4 - Backend sale e piantina posti | **Completata** | 2026-04-17 | - |
-| FASE 5 - Backend show e bridge legacy proiezioni | Pending | - | - |
+| FASE 5 - Backend show e bridge legacy proiezioni | **Completata** | 2026-04-17 | DTO, service, endpoint ShowsEndpoints, anti-overlap, bridge proiezioni, 38 test |
 | FASE 6 - Backend seat map, hold posti e ordine pendente | Pending | - | - |
 | FASE 7 - Backend pagamento, credito piattaforma e finalizzazione checkout | Pending | - | - |
 | FASE 8 - Backend ticketing digitale, PDF/email e validazione biglietti | Pending | - | - |
@@ -1271,12 +1271,12 @@ Nota importante:
 
 **Checklist fase**:
 
-- [ ] DTO show creati
-- [ ] `IShowService`/`ShowService` implementati
-- [ ] Validazione anti-overlap implementata
-- [ ] Endpoint show mappati
-- [ ] Bridge legacy `proiezioni` implementato/documentato
-- [ ] Test show e compatibilità verdi
+- [x] DTO show creati
+- [x] `IShowService`/`ShowService` implementati
+- [x] Validazione anti-overlap implementata
+- [x] Endpoint show mappati
+- [x] Bridge legacy `proiezioni` implementato/documentato
+- [x] Test show e compatibilità verdi
 
 ---
 

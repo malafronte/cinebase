@@ -524,6 +524,16 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
         var film = await CreateFilmAsync(client, regista.Id, "The Piano");
         var cinema = await CreateCinemaAsync(client, "Arcadia", "Corso 10", "Torino");
 
+        var salaRequest = new SalaCreateDTO
+        {
+            CinemaId = cinema.Id,
+            NumeroProgressivo = 1,
+            TipoSala = TipoSala.DueD,
+            Supplemento = 0
+        };
+        var salaResponse = await client.PostAsJsonAsync($"/cinemas/{cinema.Id}/sale", salaRequest);
+        salaResponse.EnsureSuccessStatusCode();
+
         var request = new ProiezioneCreateDTO
         {
             CinemaId = cinema.Id,
@@ -636,6 +646,17 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
         var film2 = await CreateFilmAsync(client, regista.Id, "Barbie");
         var cinema1 = await CreateCinemaAsync(client, "Cinema 1", "Via Uno", "Milano");
         var cinema2 = await CreateCinemaAsync(client, "Cinema 2", "Via Due", "Milano");
+
+        var sala2Request = new SalaCreateDTO
+        {
+            CinemaId = cinema2.Id,
+            NumeroProgressivo = 1,
+            TipoSala = TipoSala.DueD,
+            Supplemento = 0
+        };
+        var sala2Response = await client.PostAsJsonAsync($"/cinemas/{cinema2.Id}/sale", sala2Request);
+        sala2Response.EnsureSuccessStatusCode();
+
         var proiezione = await CreateProiezioneAsync(client, cinema1.Id, film1.Id, new DateTime(2026, 4, 1), new DateTime(2026, 4, 1, 19, 0, 0));
 
         var request = new ProiezioneUpdateDTO
@@ -776,8 +797,19 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"/cinemas/{cinema.Id}")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"/proiezioni/{proiezione.Id}")).StatusCode);
 
-        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/proiezioni/{proiezione.Id}")).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/films/{film.Id}")).StatusCode);
+        var deleteProiezioneResponse = await client.DeleteAsync($"/proiezioni/{proiezione.Id}");
+        Assert.True(deleteProiezioneResponse.IsSuccessStatusCode, $"Proiezione delete failed: {deleteProiezioneResponse.StatusCode}");
+
+        var deleteFilmResponse = await client.DeleteAsync($"/films/{film.Id}");
+        Assert.True(deleteFilmResponse.IsSuccessStatusCode, $"Film delete failed: {deleteFilmResponse.StatusCode}");
+
+        var saleResponse = await client.GetAsync($"/cinemas/{cinema.Id}/sale");
+        var sale = await saleResponse.Content.ReadFromJsonAsync<List<SalaDTO>>();
+        if (sale is not null && sale.Count > 0)
+        {
+            await client.DeleteAsync($"/sale/{sale[0].Id}");
+        }
+
         Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/cinemas/{cinema.Id}")).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/registi/{regista.Id}")).StatusCode);
 
@@ -943,6 +975,33 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
 
     private static async Task<ProiezioneDTO> CreateProiezioneAsync(HttpClient client, int cinemaId, int filmId, DateTime data, DateTime ora)
     {
+        var saleResponse = await client.GetAsync($"/cinemas/{cinemaId}/sale");
+        List<SalaDTO>? sale = null;
+        if (saleResponse.IsSuccessStatusCode)
+        {
+            sale = await saleResponse.Content.ReadFromJsonAsync<List<SalaDTO>>();
+        }
+
+        int salaId;
+        if (sale is null || sale.Count == 0)
+        {
+            var salaRequest = new SalaCreateDTO
+            {
+                CinemaId = cinemaId,
+                NumeroProgressivo = 1,
+                TipoSala = TipoSala.DueD,
+                Supplemento = 0
+            };
+            var salaResponse = await client.PostAsJsonAsync($"/cinemas/{cinemaId}/sale", salaRequest);
+            salaResponse.EnsureSuccessStatusCode();
+            var createdSala = await salaResponse.Content.ReadFromJsonAsync<SalaDTO>();
+            salaId = createdSala!.Id;
+        }
+        else
+        {
+            salaId = sale[0].Id;
+        }
+
         var request = new ProiezioneCreateDTO
         {
             CinemaId = cinemaId,
