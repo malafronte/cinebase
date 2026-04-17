@@ -2,11 +2,6 @@ using FilmAPI.DTO;
 
 namespace FilmAPI.Services;
 
-public interface IMediaService
-{
-    Task<MediaUploadResultDTO> UploadCoverAsync(IFormFile file);
-}
-
 public class MediaService : IMediaService
 {
     private static readonly HashSet<string> AllowedMimeTypes = new(StringComparer.OrdinalIgnoreCase)

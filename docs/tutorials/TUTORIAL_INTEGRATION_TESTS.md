@@ -2,6 +2,7 @@
 
 **Autore:** Claude AI Assistant
 **Data:** 10 Marzo 2026
+**Ultimo aggiornamento:** 17 Aprile 2026
 **Progetto di Riferimento:** FilmAPI
 **Framework:** xUnit 2.9.2 + Microsoft.AspNetCore.Mvc.Testing 9.0.11
 **Linguaggio:** C# / .NET 9.0
@@ -9,25 +10,98 @@
 ---
 
 ## Indice
-1. [Introduzione ai Test di Integrazione](#1-introduzione-ai-test-di-integrazione)
-2. [Test di Integrazione vs Test Unitari](#2-test-di-integrazione-vs-test-unitari)
-3. [Setup dell'Ambiente di Integration Testing](#3-setup-dellambiente-di-integration-testing)
-4. [WebApplicationFactory - Il Cuore degli Integration Test](#4-webapplicationfactory--il-cuore-degli-integration-test)
-5. [HttpClient per Testare API](#5-httpclient-per-testare-api)
-6. [Database InMemory per Integration Test](#6-database-inmemory-per-integration-test)
-7. [Esempi Pratici dal Progetto FilmAPI](#7-esempi-pratici-dal-progetto-FilmAPI)
-8. [Best Practices](#8-best-practices)
+1. [Come Partono i Test: Entry Point e Discovery](#1-come-partono-i-test-entry-point-e-discovery)
+2. [Introduzione ai Test di Integrazione](#2-introduzione-ai-test-di-integrazione)
+3. [Test di Integrazione vs Test Unitari](#3-test-di-integrazione-vs-test-unitari)
+4. [Setup dell'Ambiente di Integration Testing](#4-setup-dellambiente-di-integration-testing)
+5. [CustomWebApplicationFactory - Il Cuore degli Integration Test](#5-customwebapplicationfactory--il-cuore-degli-integration-test)
+6. [TestAuthHandler — Come Funziona l'Auth nei Test](#6-testauthhandler--come-funziona-lauth-nei-test)
+7. [HttpClient per Testare API](#7-httpclient-per-testare-api)
+8. [Database SQLite InMemory per Integration Test](#8-database-sqlite-inmemory-per-integration-test)
+9. [Esempi Pratici dal Progetto FilmAPI](#9-esempi-pratici-dal-progetto-FilmAPI)
+10. [Best Practices](#10-best-practices)
 
 ---
 
-## 1. Introduzione ai Test di Integrazione
+## 1. Come Partono i Test: Entry Point e Discovery
 
-### 1.1 Cosa sono i Test di Integrazione?
+### 1.1 Non C'e un `Main`
+
+Come per i test unitari, **non esiste un metodo `Main`** che fa partire i test di integrazione. Il motore è sempre `dotnet test` con xUnit:
+
+```
+dotnet test
+    │
+    ▼
+Microsoft.NET.Test.Sdk
+    │
+    ▼
+xUnit Runner → scopre classi con [Fact]
+    │
+    ▼
+Per IClassFixture<CustomWebApplicationFactory>:
+  1. Crea CustomWebApplicationFactory (una sola volta)
+  2. Chiama InitializeAsync() → apre connessione SQLite
+  3. Per ogni [Fact]:
+     a. ResetDatabaseAsync() → cancella e ricrea DB
+     b. Esegue il test con HttpClient
+     c. Verifica risultati
+  4. Chiama DisposeAsync() → chiude connessione
+```
+
+### 1.2 Anatomia di un Test di Integrazione
+
+```csharp
+// IClassFixture → xUnit crea UNA factory condivisa per tutta la classe
+public class SalaIntegrationTests : IClassFixture<CustomWebApplicationFactory>
+{
+    private readonly CustomWebApplicationFactory _factory;
+
+    // La factory viene iniettata automaticamente da xUnit
+    public SalaIntegrationTests(CustomWebApplicationFactory factory)
+    {
+        _factory = factory;
+    }
+
+    [Fact]
+    public async Task S5_CreateSala_ReturnsCreated()
+    {
+        // 1. Reset DB + seed cinema
+        await _factory.ResetDatabaseAsync(db => SeedCinemaAsync(db));
+
+        // 2. Crea client con ruolo Admin (header X-Test-Role: Admin)
+        var client = _factory.CreateAdminClient();
+
+        // 3. Chiama l'endpoint REALE dell'app in-memory
+        var response = await client.PostAsJsonAsync("/cinemas/1/sale", dto);
+
+        // 4. Verifica
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+    }
+}
+```
+
+### 1.3 I Factory Methods di CustomWebApplicationFactory
+
+La factory offre metodi per creare client con ruoli diversi:
+
+```csharp
+var adminClient    = _factory.CreateAdminClient();     // Role=Admin
+var powerUserClient = _factory.CreatePowerUserClient(); // Role=PowerUser
+var userClient     = _factory.CreateUserClient();       // Role=User
+var anonymous      = _factory.CreateAnonymousClient();  // Nessun header → 401
+```
+
+---
+
+## 2. Introduzione ai Test di Integrazione
+
+### 2.1 Cosa sono i Test di Integrazione?
 
 I **test di integrazione** verificano che **più componenti** funzionino correttamente **insieme**. A differenza dei test unitari che testano un singolo metodo in isolamento, i test di integrazione testano le **interazioni** tra:
 
-- Un endpoint HTTP e il service layer
-- Il service layer e il database
+- Un endpoint HTTP è il service layer
+- Il service layer è il database
 - Più services che lavorano insieme
 - L'intera richiesta HTTP → Service → Database → Response
 
@@ -53,7 +127,7 @@ I **test di integrazione** verificano che **più componenti** funzionino corrett
                                                           CODE
 ```
 
-### 1.2 Perché scrivere Test di Integrazione?
+### 2.2 Perché scrivere Test di Integrazione?
 
 | Vantaggio | Descrizione |
 |-----------|-------------|
@@ -63,7 +137,7 @@ I **test di integrazione** verificano che **più componenti** funzionino corrett
 | **Test flussi completi** | Verifica che un'intera richiesta HTTP funzioni end-to-end |
 | **Preventivi** | Trova problemi di integrazione prima che vadano in produzione |
 
-### 1.3 Cosa NON sono i Test di Integrazione
+### 2.3 Cosa NON sono i Test di Integrazione
 
 ```
 ┌────────────────────────────────────────────────────────────────────┐
@@ -97,9 +171,9 @@ I **test di integrazione** verificano che **più componenti** funzionino corrett
 
 ---
 
-## 2. Test di Integrazione vs Test Unitari
+## 3. Test di Integrazione vs Test Unitari
 
-### 2.2 Confronto Diretto
+### 3.1 Confronto Diretto
 
 | Aspetto | Unit Test | Integration Test |
 |---------|-----------|-------------------|
@@ -111,7 +185,7 @@ I **test di integrazione** verificano che **più componenti** funzionino corrett
 | **Affidabilità** | Molto affidabile | Meno affidabile (più punti di fallimento) |
 | **Manutenzione** | Facile | Più complessa |
 
-### 2.3 Quando usare quali?
+### 3.2 Quando usare quali?
 
 ```csharp
 // ═════════════════════════════════════════════════════════════════
@@ -140,9 +214,9 @@ public async Task CreateRegista_WithValidData_ReturnsCreated()
 
 ---
 
-## 3. Setup dell'Ambiente di Integration Testing
+## 4. Setup dell'Ambiente di Integration Testing
 
-### 3.1 Dipendenze NuGet Necessarie
+### 4.1 Dipendenze NuGet Necessarie
 
 ```xml
 <ItemGroup>
@@ -160,20 +234,23 @@ public async Task CreateRegista_WithValidData_ReturnsCreated()
 </ItemGroup>
 ```
 
-### 3.2 Struttura del Progetto
+### 4.2 Struttura del Progetto
 
 ```
-FilmAPI.Tests/
-├── Integration/                    # Test di integrazione
-│   ├── RegistaEndpointsTests.cs   # Test per endpoint Registi
-│   └── ProiezioneEndpointsTests.cs
-├── Unit/                           # Test unitari
+tests/backend/
+├── FilmAPI.Tests.csproj
+├── Unit/
 │   ├── RegistaServiceTests.cs
-│   └── FilmServiceTests.cs
-└── FilmAPI.Tests.csproj
+│   └── ...
+└── Integration/
+    ├── CustomWebApplicationFactory.cs   ← IL CUORE
+    ├── ApiIntegrationTests.cs
+    ├── ProgrammazioneIntegrationTests.cs
+    ├── SalaIntegrationTests.cs
+    └── ...
 ```
 
-### 3.3 Accesso alla classe Program
+### 4.3 Accesso alla classe Program
 
 Perché i test di integrazione possano creare un'istanza dell'applicazione, la classe `Program` deve essere accessibile al progetto di test:
 
@@ -192,35 +269,77 @@ public partial class Program { }
 
 ---
 
-## 4. WebApplicationFactory - Il Cuore degli Integration Test
+## 5. CustomWebApplicationFactory - Il Cuore degli Integration Test
 
-### 4.1 Cos'è WebApplicationFactory?
+### 5.1 Cos'e CustomWebApplicationFactory?
 
-`WebApplicationFactory<TEntryPoint>` è una classe fornita da **Microsoft.AspNetCore.Mvc.Testing** che crea un'istanza dell'applicazione ASP.NET Core configurata per il testing.
+`CustomWebApplicationFactory` estende `WebApplicationFactory<Program>` di ASP.NET Core e fa tre cose fondamentali:
 
-**Cosa fa per noi?**
-- ✅ Crea un'istanza completa dell'applicazione HTTP
-- ✅ Configura un TestServer (non usa porte reali)
-- ✅ Permette di configurare services specifici per il test
-- ✅ Crea HttpClient configurato per comunicare con il server di test
+1. **Avvia l'app in-memory** — senza porte di rete reali
+2. **Sostituisce il DB** — da MySQL a SQLite in-memory
+3. **Sostituisce l'auth JWT** — con `TestAuthHandler` che legge il ruolo da header HTTP
 
 ```csharp
-using Microsoft.AspNetCore.Mvc.Testing;
-using Xunit;
-
-public class RegistaEndpointsTests : IClassFixture<WebApplicationFactory<Program>>
+public sealed class CustomWebApplicationFactory
+    : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    private readonly WebApplicationFactory<Program> _factory;
+    // Connessione SQLite in-memory
+    private readonly SqliteConnection _connection = new("DataSource=:memory:");
 
-    public RegistaEndpointsTests(WebApplicationFactory<Program> factory)
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        // La factory viene iniettata automaticamente da xUnit
-        _factory = factory;
+        builder.ConfigureServices(services =>
+        {
+            // Rimuove il DbContext di produzione (MySQL)
+            services.RemoveAll<IDbContextOptionsConfiguration<FilmDbContext>>();
+            services.RemoveAll<DbContextOptions<FilmDbContext>>();
+            services.RemoveAll<FilmDbContext>();
+
+            // Aggiunge SQLite in-memory
+            services.AddDbContext<FilmDbContext>(options =>
+                options.UseSqlite(_connection));
+
+            // Sostituisce JWT auth con TestAuthHandler
+            services.RemoveAll<IConfigureOptions<AuthenticationOptions>>();
+            services.AddAuthentication("Test")
+                .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>("Test", _ => { });
+
+            // Crea lo schema DB
+            var sp = services.BuildServiceProvider();
+            using var scope = sp.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<FilmDbContext>();
+            db.Database.EnsureCreated();
+        });
     }
+
+    // Apre la connessione (necessario per SQLite in-memory)
+    public async Task InitializeAsync() => await _connection.OpenAsync();
+
+    // Reset completo del DB + opzionale seed
+    public async Task ResetDatabaseAsync(Func<FilmDbContext, Task>? seed = null)
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<FilmDbContext>();
+        await db.Database.EnsureDeletedAsync();
+        await db.Database.EnsureCreatedAsync();
+
+        if (seed is not null)
+        {
+            await seed(db);
+            await db.SaveChangesAsync();
+        }
+    }
+
+    // Factory methods per client preconfigurati
+    public HttpClient CreateAdminClient(int userId = 1) { ... }
+    public HttpClient CreatePowerUserClient(int userId = 1) { ... }
+    public HttpClient CreateUserClient(int userId = 1) { ... }
+    public HttpClient CreateAuthenticatedClient(string role, int userId = 1, ...) { ... }
+    public HttpClient CreateAnonymousClient() { ... }
 }
 ```
 
-### 4.2 IClassFixture - Condividere la Factory
+### 5.2 IClassFixture - Condividere la Factory
 
 `IClassFixture<T>` è un'interfaccia xUnit che permette di condividere un'istanza di una classe tra tutti i test di una classe di test.
 
@@ -242,7 +361,7 @@ public class RegistaEndpointsTests : IClassFixture<WebApplicationFactory<Program
 //  └────────────────────────────────────────────────────┘
 ```
 
-### 4.3 Configurare Services Specifici per i Test
+### 5.3 Configurare Services Specifici per i Test
 
 Spesso vogliamo sostituire il database reale con un database in memoria:
 
@@ -303,9 +422,60 @@ private HttpClient CreateClient()
 
 ---
 
-## 5. HttpClient per Testare API
+## 6. TestAuthHandler — Come Funziona l'Auth nei Test
 
-### 5.1 Il Testing con HttpClient
+Invece di JWT reali, i test usano un handler di autenticazione fake che legge il ruolo da header HTTP:
+
+```csharp
+public class TestAuthHandler : AuthenticationHandler<AuthenticationSchemeOptions>
+{
+    protected override Task<AuthenticateResult> HandleAuthenticateAsync()
+    {
+        // Se non c'è header X-Test-Role → non autenticato (401)
+        if (!Request.Headers.ContainsKey("X-Test-Role"))
+            return Task.FromResult(AuthenticateResult.NoResult());
+
+        // Legge ruolo, userId, email dagli header
+        var role = Request.Headers["X-Test-Role"].ToString();
+        var userId = Request.Headers["X-Test-UserId"].FirstOrDefault() ?? "1";
+        var email = Request.Headers["X-Test-Email"].FirstOrDefault() ?? "test@test.com";
+
+        // Crea un ClaimsPrincipal con il ruolo richiesto
+        var claims = new[]
+        {
+            new Claim(ClaimTypes.NameIdentifier, userId),
+            new Claim(ClaimTypes.Email, email),
+            new Claim(ClaimTypes.Role, role),
+            new Claim("sub", userId),
+            new Claim("nome", "Test")
+        };
+        var identity = new ClaimsIdentity(claims, "Test");
+        var principal = new ClaimsPrincipal(identity);
+        var ticket = new AuthenticationTicket(principal, "Test");
+
+        return Task.FromResult(AuthenticateResult.Success(ticket));
+    }
+}
+```
+
+Questo permette di testare RBAC facilmente:
+
+```csharp
+// Client admin → passa [RequireAuthorization("AdminOnly")]
+var adminClient = _factory.CreateAdminClient();
+
+// Client user → riceve 403 su [RequireAuthorization("AdminOnly")]
+var userClient = _factory.CreateUserClient();
+
+// Client anonimo → riceve 401 su [RequireAuthorization("Authenticated")]
+var anonymousClient = _factory.CreateAnonymousClient();
+```
+
+---
+
+## 7. HttpClient per Testare API
+
+### 7.1 Il Testing con HttpClient
 
 Negli integration test, usiamo `HttpClient` per fare richieste HTTP verso la nostra API:
 
@@ -326,7 +496,7 @@ public async Task GetRegisti_ReturnsEmptyList_WhenNoRegistiExist()
 }
 ```
 
-### 5.2 Metodi HTTP Comuni
+### 7.2 Metodi HTTP Comuni
 
 | Metodo | Extension Method | Descrizione |
 |--------|------------------|-------------|
@@ -335,7 +505,7 @@ public async Task GetRegisti_ReturnsEmptyList_WhenNoRegistiExist()
 | `PUT` | `client.PutAsJsonAsync(url, data)` | Aggiorna risorsa |
 | `DELETE` | `client.DeleteAsync(url)` | Elimina risorsa |
 
-### 5.3 Verificare Codici HTTP
+### 7.3 Verificare Codici HTTP
 
 ```csharp
 using System.Net; // Per HttpStatusCode
@@ -356,7 +526,7 @@ response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
 response.StatusCode.Should().Be(HttpStatusCode.NotFound);
 ```
 
-### 5.4 Leggere il Response Body
+### 7.4 Leggere il Response Body
 
 ```csharp
 // Leggere come JSON tipizzato
@@ -371,9 +541,9 @@ registi.Should().HaveCountGreaterThan(0);
 
 ---
 
-## 6. Database InMemory per Integration Test
+## 8. Database SQLite InMemory per Integration Test
 
-### 6.1 Perché Usare InMemory Database?
+### 8.1 Perché Usare SQLite InMemory?
 
 | Aspetto | Database Reale | InMemory Database |
 |---------|----------------|-------------------|
@@ -383,7 +553,47 @@ registi.Should().HaveCountGreaterThan(0);
 | **Affidabilità** | Più fedele alla produzione | Meno fedele (alcune feature non supportate) |
 | **Uso ideale** | Test E2E o smoke tests | Test di integrazione |
 
-### 6.2 Creare Database Isolati
+### 8.2 Il Pattern ResetDatabaseAsync con Seed
+
+Ogni test resetta il DB e opzionalmente seed dati iniziali:
+
+```csharp
+[Fact]
+public async Task S2_GetSaleByCinema_ReturnsSaleForCinema()
+{
+    // Reset DB + seed cinema e sala
+    await _factory.ResetDatabaseAsync(db => SeedCinemaAndSaleAsync(db));
+    
+    var client = _factory.CreateAnonymousClient();
+    var response = await client.GetAsync("/cinemas/1/sale");
+    
+    response.EnsureSuccessStatusCode();
+    var payload = await response.Content.ReadFromJsonAsync<List<SalaDTO>>();
+    Assert.Single(payload);
+}
+
+// Funzione di seed — riceve il DbContext e popola i dati
+private static async Task SeedCinemaAndSaleAsync(FilmDbContext db)
+{
+    var cinema = new Cinema { Nome = "Cinema Test", Citta = "Roma", Indirizzo = "Via Test 1" };
+    db.Cinemas.Add(cinema);
+    await db.SaveChangesAsync();
+
+    var sala = new Sala
+    {
+        CinemaId = cinema.Id,
+        NumeroProgressivo = 1,
+        TipoSala = TipoSala.DueD,
+        Nome = "Sala 1",
+        Supplemento = 0,
+        IsAttiva = true
+    };
+    db.Sale.Add(sala);
+    await db.SaveChangesAsync();
+}
+```
+
+### 8.3 Differenze Tra SQLite InMemory e Database Reale
 
 ```csharp
 // GUID univoco = database isolato per ogni test
@@ -406,210 +616,196 @@ options.UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString());
 
 ---
 
-## 7. Esempi Pratici dal Progetto FilmAPI
+## 9. Esempi Pratici dal Progetto FilmAPI
 
-### 7.1 Struttura Completa di una Classe di Test
+### 9.1 Struttura Completa di una Classe di Test
 
 ```csharp
 using System.Net;
 using System.Net.Http.Json;
-using FluentAssertions;
-using FilmAPI.DTOs;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
-using Xunit;
+using FilmAPI.DTO;
+using FilmAPI.Model;
+using FilmAPI.Tests.Integration;
 
 namespace FilmAPI.Tests.Integration;
 
-public class RegistaEndpointsTests : IClassFixture<WebApplicationFactory<Program>>
+public class SalaIntegrationTests : IClassFixture<CustomWebApplicationFactory>
 {
     // Factory condivisa tra tutti i test
-    private readonly WebApplicationFactory<Program> _factory;
+    private readonly CustomWebApplicationFactory _factory;
 
     // Constructor: xUnit inietta la factory automaticamente
-    public RegistaEndpointsTests(WebApplicationFactory<Program> factory)
+    public SalaIntegrationTests(CustomWebApplicationFactory factory)
     {
         _factory = factory;
     }
 
-    // Helper method: crea un client con database in memoria
-    private HttpClient CreateClient()
+    // ═════════════════════════════════════════════════════════════════
+    // TEST: GET /sale/{salaId} — Sala esistente
+    // ═════════════════════════════════════════════════════════════════
+    [Fact]
+    public async Task S3_GetSalaById_ReturnsSala()
     {
-        return _factory.WithWebHostBuilder(builder =>
-        {
-            builder.ConfigureServices(services =>
-            {
-                // Rimuovi DbContext configurato nel Program.cs
-                var descriptor = services.SingleOrDefault(
-                    d => d.ServiceType == typeof(DbContextOptions<FilmAPI.Data.FilmDbContext>));
+        // ARRANGE: reset DB + seed
+        await _factory.ResetDatabaseAsync(db => SeedCinemaAndSaleAsync(db));
+        var client = _factory.CreateAnonymousClient();
 
-                if (descriptor != null)
-                {
-                    services.Remove(descriptor);
-                }
+        // ACT: chiamata HTTP GET
+        var response = await client.GetAsync("/sale/1");
 
-                // Aggiungi database in memoria con GUID unico
-                services.AddDbContext<FilmAPI.Data.FilmDbContext>(options =>
-                {
-                    options.UseInMemoryDatabase(Guid.NewGuid().ToString());
-                });
-            });
-        }).CreateClient();
+        // ASSERT: verifica status code e body
+        response.EnsureSuccessStatusCode();
+        var payload = await response.Content.ReadFromJsonAsync<SalaDTO>();
+        Assert.NotNull(payload);
+        Assert.Equal(1, payload.NumeroProgressivo);
     }
 
     // ═════════════════════════════════════════════════════════════════
-    // TEST CASE 1: GET /registi - Lista vuota
+    // TEST: POST /cinemas/{cinemaId}/sale — Crea sala (Admin)
     // ═════════════════════════════════════════════════════════════════
     [Fact]
-    public async Task GetRegisti_ReturnsEmptyList_WhenNoRegistiExist()
-    {
-        // ARRANGE: Crea HTTP client
-        using var client = CreateClient();
-
-        // ACT: Chiama l'endpoint GET /registi
-        var response = await client.GetAsync("/registi");
-
-        // ASSERT: Verifica status code e body
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        var registi = await response.Content.ReadFromJsonAsync<IEnumerable<RegistaDTO>>();
-        registi.Should().BeEmpty();
-    }
-
-    // ═════════════════════════════════════════════════════════════════
-    // TEST CASE 2: POST /registi - Crea nuovo regista
-    // ═════════════════════════════════════════════════════════════════
-    [Fact]
-    public async Task CreateRegista_WithValidData_ReturnsCreated()
+    public async Task S5_CreateSala_ReturnsCreated()
     {
         // ARRANGE
-        using var client = CreateClient();
-        var dto = new CreateRegistaDTO("Mario", "Rossi", "Italiana");
+        await _factory.ResetDatabaseAsync(db => SeedCinemaAsync(db));
+        var client = _factory.CreateAdminClient();
+
+        var dto = new SalaCreateDTO
+        {
+            CinemaId = 1,
+            NumeroProgressivo = 1,
+            TipoSala = TipoSala.DueD,
+            Supplemento = 0
+        };
 
         // ACT: POST con JSON body
-        var response = await client.PostAsJsonAsync("/registi", dto);
+        var response = await client.PostAsJsonAsync("/cinemas/1/sale", dto);
 
-        // ASSERT: Verifica 201 Created
-        response.StatusCode.Should().Be(HttpStatusCode.Created);
-
-        // ASSERT: Verifica response body
-        var result = await response.Content.ReadFromJsonAsync<RegistaDTO>();
-        result.Should().NotBeNull();
-        result!.Cognome.Should().Be("Rossi");
-
-        // ASSERT: Verifica Location header
-        response.Headers.Location.Should().NotBeNull();
+        // ASSERT: verifica 201 Created
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var payload = await response.Content.ReadFromJsonAsync<SalaDTO>();
+        Assert.NotNull(payload);
+        Assert.Equal("Sala 1", payload.Nome); // Nome auto-generato
     }
 
     // ═════════════════════════════════════════════════════════════════
-    // TEST CASE 3: GET /registi/{id} - Trova regista esistente
+    // TEST: POST /cinemas/{cinemaId}/sale — Duplicato (409 Conflict)
     // ═════════════════════════════════════════════════════════════════
     [Fact]
-    public async Task GetRegistaById_WhenRegistaExists_ReturnsRegista()
+    public async Task S6_CreateSala_ConflictOnDuplicateNumero()
     {
-        // ARRANGE: Prima crea un regista
-        using var client = CreateClient();
-        var createDto = new CreateRegistaDTO("Mario", "Rossi", "Italiana");
-        var createResponse = await client.PostAsJsonAsync("/registi", createDto);
-        var created = await createResponse.Content.ReadFromJsonAsync<RegistaDTO>();
+        await _factory.ResetDatabaseAsync(db => SeedCinemaAndSaleAsync(db));
+        var client = _factory.CreateAdminClient();
 
-        // ACT: Chiama GET /registi/{id}
-        var response = await client.GetAsync($"/registi/{created!.Id}");
+        var dto = new SalaCreateDTO
+        {
+            CinemaId = 1,
+            NumeroProgressivo = 1, // già esistente
+            TipoSala = TipoSala.TreD,
+            Supplemento = 2
+        };
 
-        // ASSERT
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        var result = await response.Content.ReadFromJsonAsync<RegistaDTO>();
-        result.Should().BeEquivalentTo(created); // Confronta tutte le proprietà
+        var response = await client.PostAsJsonAsync("/cinemas/1/sale", dto);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
     }
 
     // ═════════════════════════════════════════════════════════════════
-    // TEST CASE 4: GET /registi/{id} - Regista non trovato
+    // TEST: DELETE /sale/{salaId} — Bloccato da show futuri (409)
     // ═════════════════════════════════════════════════════════════════
     [Fact]
-    public async Task GetRegistaById_WhenRegistaNotFound_ReturnsNotFound()
+    public async Task S13_DeleteSala_BlockedByFutureShows()
     {
-        // ARRANGE
-        using var client = CreateClient();
+        await _factory.ResetDatabaseAsync(db => SeedCinemaSalaAndFutureShowAsync(db));
+        var client = _factory.CreateAdminClient();
 
-        // ACT: Chiama con ID inesistente
-        var response = await client.GetAsync("/registi/999");
+        var response = await client.DeleteAsync("/sale/1");
 
-        // ASSERT: Dovrebbe restituire 404 Not Found
-        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
     }
 
     // ═════════════════════════════════════════════════════════════════
-    // TEST CASE 5: PUT /registi/{id} - Aggiorna regista
+    // TEST: PUT /sale/{salaId}/posti — Salva piantina
     // ═════════════════════════════════════════════════════════════════
     [Fact]
-    public async Task UpdateRegista_WhenRegistaExists_ReturnsOk()
+    public async Task S16_SavePosti_CreatesLayout()
     {
-        // ARRANGE: Crea un regista
-        using var client = CreateClient();
-        var createDto = new CreateRegistaDTO("Mario", "Rossi", "Italiana");
-        var createResponse = await client.PostAsJsonAsync("/registi", createDto);
-        var created = await createResponse.Content.ReadFromJsonAsync<RegistaDTO>();
+        await _factory.ResetDatabaseAsync(db => SeedCinemaAndSaleAsync(db));
+        var client = _factory.CreateAdminClient();
 
-        var updateDto = new UpdateRegistaDTO("Marco", "Verdi", "Italiana");
+        var dto = new SalaLayoutSaveDTO
+        {
+            Posti = new List<SalaPostoDTO>
+            {
+                new() { Settore = "PLATEA", Fila = 1, Numero = 1 },
+                new() { Settore = "PLATEA", Fila = 1, Numero = 2 },
+                new() { Settore = "PLATEA", Fila = 2, Numero = 1 },
+            }
+        };
 
-        // ACT: PUT per aggiornare
-        var response = await client.PutAsJsonAsync($"/registi/{created!.Id}", updateDto);
+        var response = await client.PutAsJsonAsync("/sale/1/posti", dto);
 
-        // ASSERT
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        var result = await response.Content.ReadFromJsonAsync<RegistaDTO>();
-        result.Should().NotBeNull();
-        result!.Cognome.Should().Be("Verdi");
-        result.Nome.Should().Be("Marco");
+        response.EnsureSuccessStatusCode();
+        var payload = await response.Content.ReadFromJsonAsync<List<SalaPostoDTO>>();
+        Assert.NotNull(payload);
+        Assert.Equal(3, payload.Count);
     }
 
     // ═════════════════════════════════════════════════════════════════
-    // TEST CASE 6: DELETE /registi/{id} - Elimina regista
+    // TEST: RBAC — User non può creare sala (403 Forbidden)
     // ═════════════════════════════════════════════════════════════════
     [Fact]
-    public async Task DeleteRegista_WhenRegistaExists_ReturnsNoContent()
+    public async Task S8_CreateSala_ForbiddenForUser()
     {
-        // ARRANGE: Crea un regista
-        using var client = CreateClient();
-        var createDto = new CreateRegistaDTO("Mario", "Rossi", "Italiana");
-        var createResponse = await client.PostAsJsonAsync("/registi", createDto);
-        var created = await createResponse.Content.ReadFromJsonAsync<RegistaDTO>();
+        await _factory.ResetDatabaseAsync(db => SeedCinemaAsync(db));
+        var client = _factory.CreateUserClient(); // Role=User, non Admin
 
-        // ACT: DELETE per eliminare
-        var response = await client.DeleteAsync($"/registi/{created!.Id}");
+        var dto = new SalaCreateDTO
+        {
+            CinemaId = 1,
+            NumeroProgressivo = 1,
+            TipoSala = TipoSala.DueD,
+            Supplemento = 0
+        };
 
-        // ASSERT: 204 No Content (nessun body)
-        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var response = await client.PostAsJsonAsync("/cinemas/1/sale", dto);
 
-        // ASSERT: Verifica che sia stato davvero eliminato
-        var getResponse = await client.GetAsync($"/registi/{created.Id}");
-        getResponse.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
-    // ═════════════════════════════════════════════════════════════════
-    // TEST CASE 7: GET /registi/{id}/films - Film di un regista
-    // ═════════════════════════════════════════════════════════════════
-    [Fact]
-    public async Task GetFilmsByRegista_WhenRegistaHasNoFilms_ReturnsEmptyList()
+    // Helper di seed
+    private static async Task SeedCinemaAsync(FilmDbContext db)
     {
-        // ARRANGE: Crea un regista (senza film)
-        using var client = CreateClient();
-        var createDto = new CreateRegistaDTO("Mario", "Rossi", "Italiana");
-        var createResponse = await client.PostAsJsonAsync("/registi", createDto);
-        var created = await createResponse.Content.ReadFromJsonAsync<RegistaDTO>();
+        var cinema = new Cinema { Nome = "Cinema Test", Citta = "Roma", Indirizzo = "Via Test 1" };
+        db.Cinemas.Add(cinema);
+        await db.SaveChangesAsync();
+    }
 
-        // ACT: Chiama GET /registi/{id}/films
-        var response = await client.GetAsync($"/registi/{created!.Id}/films");
+    private static async Task SeedCinemaAndSaleAsync(FilmDbContext db)
+    {
+        await SeedCinemaAsync(db);
+        var sala = new Sala
+        {
+            CinemaId = 1,
+            NumeroProgressivo = 1,
+            TipoSala = TipoSala.DueD,
+            Nome = "Sala 1",
+            Supplemento = 0,
+            IsAttiva = true
+        };
+        db.Sale.Add(sala);
+        await db.SaveChangesAsync();
+    }
 
-        // ASSERT
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        var films = await response.Content.ReadFromJsonAsync<IEnumerable<FilmDTO>>();
-        films.Should().BeEmpty();
+    private static async Task SeedCinemaSalaAndFutureShowAsync(FilmDbContext db)
+    {
+        await SeedCinemaAndSaleAsync(db);
+        // ... seed regista, film, show futuro
     }
 }
 ```
 
-### 7.2 Flusso Completo di un Test di Integrazione
+### 9.2 Flusso Completo di un Test di Integrazione
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
@@ -655,9 +851,9 @@ public class RegistaEndpointsTests : IClassFixture<WebApplicationFactory<Program
 
 ---
 
-## 8. Best Practices
+## 10. Best Practices
 
-### 8.1 Organizzazione dei Test
+### 10.1 Organizzazione dei Test
 
 ```csharp
 public class RegistaEndpointsTests
@@ -699,7 +895,7 @@ public class RegistaEndpointsTests
 }
 ```
 
-### 8.2 Checklist per Ogni Endpoint
+### 10.2 Checklist per Ogni Endpoint
 
 Per ogni endpoint API, dovresti testare:
 
@@ -715,7 +911,7 @@ Per ogni endpoint API, dovresti testare:
 ☐ DELETE con risorsa inesistente → 404 Not Found
 ```
 
-### 8.3 Errori Comuni da Evitare
+### 10.3 Errori Comuni da Evitare
 
 ```csharp
 // ❌ ERRORE: Non verifica il body della risposta
@@ -757,7 +953,7 @@ public async Task GetById_ReturnsRegista()
 }
 ```
 
-### 8.4 Eseguire gli Integration Test
+### 10.4 Eseguire gli Integration Test
 
 ```bash
 # Esegui solo test di integrazione
@@ -766,8 +962,11 @@ dotnet test --filter "FullyQualifiedName~Integration"
 # Esegui con output dettagliato
 dotnet test --filter "FullyQualifiedName~Integration" --logger "console;verbosity=detailed"
 
+# Esegui una classe specifica
+dotnet test --filter "FullyQualifiedName~SalaIntegrationTests"
+
 # Esegui un test specifico
-dotnet test --filter "FullyQualifiedName~CreateRegista_WithValidData"
+dotnet test --filter "FullyQualifiedName~S5_CreateSala_ReturnsCreated"
 ```
 
 ---

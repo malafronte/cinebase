@@ -2,6 +2,36 @@
 
 ## 2026-04-17
 
+### Refactor backend: separazione interfacce/classi nei Services
+
+#### Changed
+- Applicata best practice "one type per file" a tutti i service con interfaccia e classe nello stesso file
+- Creati 8 nuovi file interfaccia:
+  - `backend/FilmAPI/Services/IFilmService.cs`
+  - `backend/FilmAPI/Services/ICategoriaService.cs`
+  - `backend/FilmAPI/Services/ICinemaService.cs`
+  - `backend/FilmAPI/Services/IMediaService.cs`
+  - `backend/FilmAPI/Services/IProgrammazioneService.cs`
+  - `backend/FilmAPI/Services/IProiezioneService.cs`
+  - `backend/FilmAPI/Services/IRegistaService.cs`
+  - `backend/FilmAPI/Services/ISalaService.cs`
+- Rimosse definizioni interfaccia inline dai file delle classi:
+  - `backend/FilmAPI/Services/FilmService.cs`
+  - `backend/FilmAPI/Services/CategoriaService.cs`
+  - `backend/FilmAPI/Services/CinemaService.cs`
+  - `backend/FilmAPI/Services/MediaService.cs`
+  - `backend/FilmAPI/Services/ProgrammazioneService.cs`
+  - `backend/FilmAPI/Services/ProiezioneService.cs`
+  - `backend/FilmAPI/Services/RegistaService.cs`
+  - `backend/FilmAPI/Services/SalaService.cs`
+- Nessun file di test o endpoint modificato (interfacce pubbliche invariate)
+
+#### Verified
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK**
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **143/143 PASS**
+
+## 2026-04-17
+
 ### Iterazione 4 - Fase 4: Backend sale e piantina posti
 
 #### Added

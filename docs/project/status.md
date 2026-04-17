@@ -1,6 +1,6 @@
 # Stato Progetto
 
-Data aggiornamento: 2026-04-16
+Data aggiornamento: 2026-04-17
 
 ## Branch di lavoro
 - `dev_iteration_4` (iterazione 4 - cinema multisala e ticketing)
@@ -83,6 +83,40 @@ Data aggiornamento: 2026-04-16
 - Build backend `FilmAPI`: **OK**
 - Build test `FilmAPI.Tests`: **OK**
 - Proiezione e Prenotazione legacy: **ancora presenti** (non rimosse)
+
+## Completato in sessione 2026-04-17 (Refactor backend: separazione interfacce/classi nei Services)
+
+### Backend — Refactor struttura Services
+- Applicata best practice "one type per file" a tutti i service che avevano interfaccia e classe nello stesso file
+- Creati 8 nuovi file interfaccia:
+  - `Services/IFilmService.cs`
+  - `Services/ICategoriaService.cs`
+  - `Services/ICinemaService.cs`
+  - `Services/IMediaService.cs`
+  - `Services/IProgrammazioneService.cs`
+  - `Services/IProiezioneService.cs`
+  - `Services/IRegistaService.cs`
+  - `Services/ISalaService.cs`
+- Rimossi dalle classi le definizioni interfaccia inline:
+  - `Services/FilmService.cs`
+  - `Services/CategoriaService.cs`
+  - `Services/CinemaService.cs`
+  - `Services/MediaService.cs`
+  - `Services/ProgrammazioneService.cs`
+  - `Services/ProiezioneService.cs`
+  - `Services/RegistaService.cs`
+  - `Services/SalaService.cs`
+- Eccezioni valide mantenute (nessuna interfaccia custom):
+  - `Services/RefreshTokenCleanupService.cs` (estende `BackgroundService`)
+- File gia conformi (nessuna modifica necessaria):
+  - `AuthService.cs` / `IAuthService.cs`
+  - `PrenotazioneService.cs` / `IPrenotazioneService.cs`
+  - `ProfiloService.cs` / `IProfiloService.cs`
+  - `UserAdminService.cs` / `IUserAdminService.cs`
+
+### Verifiche
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK**
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **143/143 PASS** (nessuna regressione)
 
 ## Completato in sessione 2026-04-17 (Iterazione 4 — Fase 4: Backend sale e piantina posti)
 

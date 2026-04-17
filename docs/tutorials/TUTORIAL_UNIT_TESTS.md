@@ -2,6 +2,7 @@
 
 **Autore:** Claude AI Assistant
 **Data:** 10 Marzo 2026
+**Ultimo aggiornamento:** 17 Aprile 2026
 **Progetto di Riferimento:** FilmAPI
 **Framework:** xUnit 2.9.2
 **Linguaggio:** C# / .NET 9.0
@@ -9,19 +10,106 @@
 ---
 
 ## Indice
-1. [Introduzione ai Test Unitari](#1-introduzione-ai-test-unitari)
-2. [Il Framework xUnit](#2-il-framework-xunit)
-3. [Setup dell'Ambiente di Testing](#3-setup-dellambiente-di-testing)
-4. [Il Pattern Arrange-Act-Assert](#4-il-pattern-arrange-act-assert)
-5. [Librerie di Supporto](#5-librerie-di-supporto)
-6. [Esempi Pratici dal Progetto FilmAPI](#6-esempi-pratici-dal-progetto-FilmAPI)
-7. [Best Practices](#7-best-practices)
+1. [Come Partono i Test: Entry Point e Discovery](#1-come-partono-i-test-entry-point-e-discovery)
+2. [Introduzione ai Test Unitari](#2-introduzione-ai-test-unitari)
+3. [Il Framework xUnit](#3-il-framework-xunit)
+4. [Setup dell'Ambiente di Testing](#4-setup-dellambiente-di-testing)
+5. [Il Pattern Arrange-Act-Assert](#5-il-pattern-arrange-act-assert)
+6. [Librerie di Supporto](#6-librerie-di-supporto)
+7. [Esempi Pratici dal Progetto FilmAPI](#7-esempi-pratici-dal-progetto-FilmAPI)
+8. [Best Practices](#8-best-practices)
 
 ---
 
-## 1. Introduzione ai Test Unitari
+## 1. Come Partono i Test: Entry Point e Discovery
 
-### 1.1 Cosa sono i Test Unitari?
+### 1.1 Non C'è un `Main`
+
+Nei progetti di test .NET **non esiste un metodo `Main`** o un file di ingresso esplicito. Il motore di esecuzione è il comando `dotnet test`, che funziona cosi:
+
+```
+dotnet test
+    │
+    ▼
+Microsoft.NET.Test.Sdk (pacchetto NuGet nel .csproj)
+    │
+    ▼
+Scopre l'assembly compilato (.dll)
+    │
+    ▼
+xUnit Test Runner (xunit.runner.visualstudio)
+    │
+    ▼
+Scansiona tutte le classi con reflection
+    │
+    ▼
+Trova metodi marcati con [Fact] o [Theory]
+    │
+    ▼
+Per ogni classe di test:
+  1. Crea istanza (chiama costruttore)
+  2. Se IClassFixture → crea e inietta la fixture
+  3. Esegue ogni [Fact] in parallelo
+  4. Chiama DisposeAsync() se presente
+    │
+    ▼
+Aggrega risultati → Output console
+```
+
+Ogni `[Fact]` è un **entry point indipendente**. Il runner li scopre automaticamente.
+
+### 1.2 Come Funziona un Test Unitario nel Progetto
+
+```csharp
+// IAsyncLifetime → xUnit chiama InitializeAsync() prima dei test
+// e DisposeAsync() dopo tutti i test della classe
+public class RegistaServiceTests : IAsyncLifetime
+{
+    private readonly IServiceProvider _serviceProvider;
+    private readonly FilmDbContext _context;
+    private readonly IRegistaService _service;
+
+    // Costruttore: eseguito PRIMA di OGNI [Fact]
+    public RegistaServiceTests()
+    {
+        var services = new ServiceCollection();
+        
+        // Database InMemory isolato (GUID unico)
+        var options = new DbContextOptionsBuilder<FilmDbContext>()
+            .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
+            .Options;
+        
+        _context = new FilmDbContext(options);
+        services.AddScoped(_ => _context);
+        services.AddScoped<IRegistaService, RegistaService>();
+        services.AddScoped<IFilmService, FilmService>();
+        
+        _serviceProvider = services.BuildServiceProvider();
+        _service = _serviceProvider.GetRequiredService<IRegistaService>();
+    }
+
+    // Cleanup: eseguito DOPO tutti i test della classe
+    public async Task DisposeAsync()
+    {
+        await _context.Database.EnsureDeletedAsync();
+        await _context.DisposeAsync();
+    }
+
+    // [Fact] = entry point del test
+    [Fact]
+    public async Task U_R1_GetAllAsync_WhenNoRegistiExist_ReturnsEmptyList()
+    {
+        var result = await _service.GetAllAsync();
+        result.Should().BeEmpty();
+    }
+}
+```
+
+---
+
+## 2. Introduzione ai Test Unitari
+
+### 2.1 Cosa sono i Test Unitari?
 
 I **test unitari** (o unit test) sono test automatici che verificano il funzionamento di una singola unità di codice, tipicamente un **metodo** o una **classe**, in isolamento dalle sue dipendenze esterne.
 
@@ -42,7 +130,7 @@ I **test unitari** (o unit test) sono test automatici che verificano il funziona
 └─────────────────────────────────────────────────────────┘
 ```
 
-### 1.2 Perché scrivere Test Unitari?
+### 2.2 Perché scrivere Test Unitari?
 
 | Vantaggio | Descrizione |
 |-----------|-------------|
@@ -52,7 +140,7 @@ I **test unitari** (o unit test) sono test automatici che verificano il funziona
 | **Design Migliore** | Codice testabile è spesso meglio progettato (più modulare) |
 | **Sviluppo Guidato dal Test (TDD)** | Scrivi prima il test, poi il codice |
 
-### 1.3 Unit Test vs Altri Tipi di Test
+### 2.3 Unit Test vs Altri Tipi di Test
 
 ```
 ┌────────────────────────────────────────────────────────────────────┐
@@ -73,9 +161,9 @@ I **test unitari** (o unit test) sono test automatici che verificano il funziona
 
 ---
 
-## 2. Il Framework xUnit
+## 3. Il Framework xUnit
 
-### 2.1 Cos'è xUnit?
+### 3.1 Cos'è xUnit?
 
 **xUnit** è un framework di testing **free**, **open source** e **comunità-driven** per .NET. Il nome deriva dal concetto di testare unità di codice (x = qualsiasi tipo di test).
 
@@ -86,7 +174,7 @@ I **test unitari** (o unit test) sono test automatici che verificano il funziona
 - ✅ Parallel execution dei test
 - ✅ Estensibile con custom assertions
 
-### 2.2 Confronto con altri Framework
+### 3.2 Confronto con altri Framework
 
 | Framework | DiffKey | Note |
 |-----------|---------|------|
@@ -94,7 +182,7 @@ I **test unitari** (o unit test) sono test automatici che verificano il funziona
 | **NUnit** | `[Test]` | Più vecchio, molto diffuso |
 | **MSTest** | `[TestMethod]` | Framework Microsoft tradizionale |
 
-### 2.3 Struttura di un Test xUnit
+### 3.3 Struttura di un Test xUnit
 
 ```csharp
 using Xunit;  // Importa xUnit
@@ -130,7 +218,7 @@ public class RegistaServiceTests  // La classe di test
 └─────────────────────────────────────────────────────────────────┘
 ```
 
-### 2.4 [Fact] vs [Theory]
+### 3.4 [Fact] vs [Theory]
 
 ```csharp
 // [Fact]: Test singolo, eseguito una volta
@@ -157,9 +245,9 @@ public async Task GetByIdAsync_WithDifferentIds_ReturnsCorrectly(int id, bool sh
 
 ---
 
-## 3. Setup dell'Ambiente di Testing
+## 4. Setup dell'Ambiente di Testing
 
-### 3.1 Creare un Progetto di Test
+### 4.1 Creare un Progetto di Test
 
 ```bash
 # Crea un nuovo progetto xUnit
@@ -174,22 +262,25 @@ dotnet add FilmAPI.Tests/FilmAPI.Tests.csproj package Moq
 dotnet add FilmAPI.Tests/FilmAPI.Tests.csproj package Microsoft.EntityFrameworkCore.InMemory
 ```
 
-### 3.2 Struttura del Progetto di Test
+### 4.2 Struttura del Progetto di Test
 
 ```
-FilmAPI.Tests/
-├── Unit/                           # Test unitari
+tests/backend/
+├── FilmAPI.Tests.csproj
+├── Unit/
 │   ├── RegistaServiceTests.cs
-│   └── FilmServiceTests.cs
-├── Integration/                    # Test di integrazione
-│   ├── RegistaEndpointsTests.cs
-│   └── ProiezioneEndpointsTests.cs
-├── Helpers/                        # Classi helper
-│   └── DatabaseFixture.cs
-└── FilmAPI.Tests.csproj          # File di progetto
+│   ├── FilmServiceTests.cs
+│   ├── CinemaServiceTests.cs
+│   └── ProiezioneServiceTests.cs
+└── Integration/
+    ├── CustomWebApplicationFactory.cs
+    ├── ApiIntegrationTests.cs
+    ├── ProgrammazioneIntegrationTests.cs
+    ├── SalaIntegrationTests.cs
+    └── ...
 ```
 
-### 3.3 File di Progetto (.csproj)
+### 4.3 File di Progetto (.csproj)
 
 ```xml
 <Project Sdk="Microsoft.NET.Sdk">
@@ -198,37 +289,36 @@ FilmAPI.Tests/
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
+    <AssemblyName>FilmAPI.Tests</AssemblyName>
   </PropertyGroup>
 
-  <!-- Pacchetti per testing -->
   <ItemGroup>
-    <PackageReference Include="coverlet.collector" Version="6.0.2" />
-    <PackageReference Include="FluentAssertions" Version="8.8.0" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="9.0.11" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="9.0.11" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="9.0.11" />
+    <PackageReference Include="FluentAssertions" Version="8.8.0" />
     <PackageReference Include="Moq" Version="4.20.72" />
     <PackageReference Include="xunit" Version="2.9.2" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2">
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-      <PrivateAssets>all</PrivateAssets>
-    </PackageReference>
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
   </ItemGroup>
 
-  <!-- Riferimento al progetto principale -->
   <ItemGroup>
-    <ProjectReference Include="..\FilmAPI\FilmAPI.csproj" />
+    <ProjectReference Include="..\..\backend\FilmAPI\FilmAPI.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <Using Include="FluentAssertions" />
   </ItemGroup>
 </Project>
 ```
 
 ---
 
-## 4. Il Pattern Arrange-Act-Assert
+## 5. Il Pattern Arrange-Act-Assert
 
-### 4.1 Cos'è AAA?
+### 5.1 Cos'è AAA?
 
 Il pattern **Arrange-Act-Assert** (AAA) è una struttura standard per scrivere test chiari e leggibili.
 
@@ -254,7 +344,7 @@ public async Task CreateAsync_WithValidData_CreatesRegista()
 }
 ```
 
-### 4.2 Visualizzazione del Pattern
+### 5.2 Visualizzazione del Pattern
 
 ```
 ┌────────────────────────────────────────────────────────────────┐
@@ -286,9 +376,9 @@ public async Task CreateAsync_WithValidData_CreatesRegista()
 
 ---
 
-## 5. Librerie di Supporto
+## 6. Librerie di Supporto
 
-### 5.1 FluentAssertions - Assertion Leggibili
+### 6.1 FluentAssertions - Assertion Leggibili
 
 **FluentAssertions** è una libreria che rende le assertion più leggibili e espressive.
 
@@ -316,7 +406,7 @@ result.Id.Should().BeGreaterThan(0);
 | `BeEquivalentTo()` | Confronta oggetti per proprietà | `result.Should().BeEquivalentTo(expected)` |
 | `ThrowAsync()` | Verifica che venga lanciata un'eccezione | `await act.Should().ThrowAsync<ArgumentException>()` |
 
-### 5.2 Moq - Mocking delle Dipendenze
+### 6.2 Moq - Mocking delle Dipendenze
 
 **Moq** è una libreria per creare **mock** (oggetti simulati) delle dipendenze.
 
@@ -338,7 +428,7 @@ var service = new RegistaService(context, loggerMock.Object);
 - Per isolare il codice sotto test
 - Per evitare effetti collaterali (es. database reale)
 
-### 5.3 Entity Framework InMemory Database
+### 6.3 Entity Framework InMemory Database
 
 **InMemory Database** simula un database EF Core in memoria.
 
@@ -358,50 +448,58 @@ var context = new FilmDbContext(options);
 
 ---
 
-## 6. Esempi Pratici dal Progetto FilmAPI
+## 7. Esempi Pratici dal Progetto FilmAPI
 
-### 6.1 Testare un Service - RegistaServiceTests
+### 7.1 Testare un Service - RegistaServiceTests
 
 ```csharp
 using FluentAssertions;
 using FilmAPI.Data;
-using FilmAPI.DTOs;
-using FilmAPI.Models;
+using FilmAPI.DTO;
+using FilmAPI.Model;
 using FilmAPI.Services;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
-using Moq;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace FilmAPI.Tests.Unit;
 
-public class RegistaServiceTests : IDisposable
+public class RegistaServiceTests : IAsyncLifetime
 {
     // Dipendenze comuni a tutti i test
+    private readonly IServiceProvider _serviceProvider;
     private readonly FilmDbContext _context;
-    private readonly RegistaService _service;
+    private readonly IRegistaService _service;
 
-    // Constructor: eseguito prima di OGNI test
+    // Constructor: eseguito PRIMA di OGNI test
     public RegistaServiceTests()
     {
+        var services = new ServiceCollection();
+        
         // Creo un database in memoria per questo test
         var options = new DbContextOptionsBuilder<FilmDbContext>()
             .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
             .Options;
 
         _context = new FilmDbContext(options);
-
-        // Mock del logger (non ci interessa per questi test)
-        _service = new RegistaService(_context, Mock.Of<ILogger<RegistaService>>());
+        
+        // Registra le dipendenze nel container DI
+        services.AddScoped(_ => _context);
+        services.AddScoped<IRegistaService, RegistaService>();
+        services.AddScoped<IFilmService, FilmService>();
+        
+        _serviceProvider = services.BuildServiceProvider();
+        _service = _serviceProvider.GetRequiredService<IRegistaService>();
     }
 
-    // Cleanup: eseguito dopo OGNI test
-    public void Dispose()
+    // Cleanup: eseguito DOPO tutti i test della classe
+    public async Task DisposeAsync()
     {
-        _context.Dispose();
+        await _context.Database.EnsureDeletedAsync();
+        await _context.DisposeAsync();
     }
 
     [Fact]
-    public async Task GetAllAsync_WhenNoRegistiExist_ReturnsEmptyList()
+    public async Task U_R1_GetAllAsync_WhenNoRegistiExist_ReturnsEmptyList()
     {
         // ACT: chiamata diretta al servizio
         var result = await _service.GetAllAsync();
@@ -411,45 +509,42 @@ public class RegistaServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task GetAllAsync_WhenRegistiExist_ReturnsAllRegisti()
+    public async Task U_R2_GetAllAsync_WhenRegistiExist_ReturnsAllRegisti()
     {
         // ARRANGE: crea dati di test
-        var regista1 = new Regista { Nome = "Mario", Cognome = "Rossi", Nazionalita = "Italiana" };
-        var regista2 = new Regista { Nome = "Steven", Cognome = "Spielberg", Nazionalita = "Americana" };
-        await _context.Registi.AddRangeAsync(regista1, regista2);
-        await _context.SaveChangesAsync();
+        await _service.CreateAsync(new RegistaCreateDTO
+        { Nome = "Christopher", Cognome = "Nolan", Nazionalita = "UK" });
+        await _service.CreateAsync(new RegistaCreateDTO
+        { Nome = "Quentin", Cognome = "Tarantino", Nazionalita = "US" });
 
         // ACT
         var result = await _service.GetAllAsync();
 
         // ASSERT
         result.Should().HaveCount(2);
-        result.Should().ContainSingle(r => r.Cognome == "Rossi");
-        result.Should().ContainSingle(r => r.Cognome == "Spielberg");
     }
 
     [Fact]
-    public async Task GetByIdAsync_WhenRegistaExists_ReturnsRegista()
+    public async Task U_R3_GetByIdAsync_WhenRegistaExists_ReturnsRegista()
     {
         // ARRANGE
-        var regista = new Regista { Nome = "Mario", Cognome = "Rossi", Nazionalita = "Italiana" };
-        await _context.Registi.AddAsync(regista);
-        await _context.SaveChangesAsync();
+        var created = await _service.CreateAsync(new RegistaCreateDTO
+        { Nome = "Christopher", Cognome = "Nolan", Nazionalita = "UK" });
 
         // ACT
-        var result = await _service.GetByIdAsync(regista.Id);
+        var result = await _service.GetByIdAsync(created.Id);
 
         // ASSERT
         result.Should().NotBeNull();
-        result!.Cognome.Should().Be("Rossi");
-        result.Nome.Should().Be("Mario");
+        result!.Cognome.Should().Be("Nolan");
     }
 
     [Fact]
-    public async Task CreateAsync_WithValidData_CreatesRegista()
+    public async Task U_R4_CreateAsync_WithValidData_CreatesRegista()
     {
         // ARRANGE
-        var dto = new CreateRegistaDTO("Quentin", "Tarantino", "Americana");
+        var dto = new RegistaCreateDTO
+        { Nome = "Quentin", Cognome = "Tarantino", Nazionalita = "US" };
 
         // ACT
         var result = await _service.CreateAsync(dto);
@@ -457,7 +552,6 @@ public class RegistaServiceTests : IDisposable
         // ASSERT: verifica il DTO restituito
         result.Cognome.Should().Be("Tarantino");
         result.Nome.Should().Be("Quentin");
-        result.Nazionalita.Should().Be("Americana");
 
         // ASSERT: verifica che sia stato salvato nel database
         var saved = await _context.Registi.FindAsync(result.Id);
@@ -465,17 +559,17 @@ public class RegistaServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task UpdateAsync_WhenRegistaExists_UpdatesRegista()
+    public async Task U_R5_UpdateAsync_WhenRegistaExists_UpdatesRegista()
     {
         // ARRANGE
-        var regista = new Regista { Nome = "Mario", Cognome = "Rossi", Nazionalita = "Italiana" };
-        await _context.Registi.AddAsync(regista);
-        await _context.SaveChangesAsync();
+        var created = await _service.CreateAsync(new RegistaCreateDTO
+        { Nome = "Mario", Cognome = "Rossi", Nazionalita = "Italiana" });
 
-        var dto = new UpdateRegistaDTO("Marco", "Verdi", "Italiana");
+        var dto = new RegistaUpdateDTO
+        { Nome = "Marco", Cognome = "Verdi", Nazionalita = "Italiana" };
 
         // ACT
-        var result = await _service.UpdateAsync(regista.Id, dto);
+        var result = await _service.UpdateAsync(created.Id, dto);
 
         // ASSERT
         result.Should().NotBeNull();
@@ -484,27 +578,26 @@ public class RegistaServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task DeleteAsync_WhenRegistaExists_DeletesRegista()
+    public async Task U_R6_DeleteAsync_WhenRegistaExists_DeletesRegista()
     {
         // ARRANGE
-        var regista = new Regista { Nome = "Mario", Cognome = "Rossi", Nazionalita = "Italiana" };
-        await _context.Registi.AddAsync(regista);
-        await _context.SaveChangesAsync();
+        var created = await _service.CreateAsync(new RegistaCreateDTO
+        { Nome = "Mario", Cognome = "Rossi", Nazionalita = "Italiana" });
 
         // ACT
-        var result = await _service.DeleteAsync(regista.Id);
+        var result = await _service.DeleteAsync(created.Id);
 
         // ASSERT: verifica che l'operazione abbia successo
         result.Should().BeTrue();
 
         // ASSERT: verifica che il regista sia stato eliminato
-        var deleted = await _context.Registi.FindAsync(regista.Id);
+        var deleted = await _context.Registi.FindAsync(created.Id);
         deleted.Should().BeNull();
     }
 }
 ```
 
-### 6.2 Testare con Eccezioni - FilmServiceTests
+### 7.2 Testare con Eccezioni - FilmServiceTests
 
 ```csharp
 [Fact]
@@ -524,7 +617,7 @@ public async Task CreateAsync_WhenRegistaDoesNotExist_ThrowsArgumentException()
 }
 ```
 
-### 6.3 Organizzare i Test per Categoria
+### 7.3 Organizzare i Test per Categoria
 
 ```csharp
 public class RegistaServiceTests
@@ -572,9 +665,9 @@ public class RegistaServiceTests
 
 ---
 
-## 7. Best Practices
+## 8. Best Practices
 
-### 7.1 Convenzioni di Naming
+### 8.1 Convenzioni di Naming
 
 ```
 MethodName_Scenario_ExpectedResult
@@ -590,7 +683,7 @@ MethodName_Scenario_ExpectedResult
 - ✅ `DeleteAsync_WhenRegistaNotFound_ReturnsFalse`
 - ❌ `Test1()`, `TestRegista()`, `Works()` → Troppo generici!
 
-### 7.2 Principi AAA
+### 8.2 Principi AAA
 
 | Regola | Descrizione |
 |--------|-------------|
@@ -600,7 +693,7 @@ MethodName_Scenario_ExpectedResult
 | **Test Independent** | Ogni test deve poter essere eseguito singolarmente |
 | **Fast Tests** | I test unitari dovrebbero essere veloci (< 100ms) |
 
-### 7.3 Cosa Testare
+### 8.3 Cosa Testare
 
 ```csharp
 // ✅ TESTA: Comportamento pubblico
@@ -616,11 +709,11 @@ public async Task CreateAsync_WhenRegistaDoesNotExist_ThrowsArgumentException() 
 public void Constructor_SetsPropertiesCorrectly() { } // Implementazione detail
 ```
 
-### 7.4 Eseguire i Test
+### 8.4 Eseguire i Test
 
 ```bash
 # Esegui tutti i test
-dotnet test
+dotnet test tests/backend/FilmAPI.Tests.csproj
 
 # Esegui solo test unitari
 dotnet test --filter "FullyQualifiedName~Unit"
@@ -629,7 +722,7 @@ dotnet test --filter "FullyQualifiedName~Unit"
 dotnet test --logger "console;verbosity=detailed"
 
 # Esegui un test specifico
-dotnet test --filter "FullyQualifiedName~CreateAsync_WithValidData"
+dotnet test --filter "FullyQualifiedName~U_R1"
 ```
 
 ---
