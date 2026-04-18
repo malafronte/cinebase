@@ -2,6 +2,25 @@
 
 ## 2026-04-18
 
+### Iterazione 4 - Documentazione Fase 8: ticketing digitale, SMTP Google e Twilio SendGrid
+
+#### Added
+- `docs/tutorials/TUTORIAL_FASE8_STRATEGIA_TICKETING_EMAIL_PDF_VALIDAZIONE.md`: documento strategico per la Fase 8 con architettura servizi, flusso ticketing, PDF, email e validazione
+- `docs/tutorials/TUTORIAL_EMAIL_MAILKIT_BIGLIETTI_PDF_QRCODE.md`: tutorial didattico su `MailKit`, email HTML con allegati, `QuestPDF`, `QRCoder` e gestione completa del biglietto digitale
+- `docs/tutorials/TUTORIAL_SMTP_GOOGLE_TWILIO_SENDGRID_SETUP_E_TROUBLESHOOTING.md`: guida operativa per configurazione SMTP Google e `Twilio SendGrid`, collaudo manuale e troubleshooting
+
+#### Changed
+- `docs/project/dev_iteration/4/PianoDiLavoro.md`: Fase 8 aggiornata con riferimenti operativi espliciti, strategia approvata `Google SMTP` come baseline e predisposizione architetturale per `Twilio SendGrid`
+- `docs/project/dev_iteration/4/PianoDiLavoro.md`: sezione environment aggiornata con variabili coerenti al repository e template commentati per Google SMTP e `Twilio SendGrid` SMTP relay
+- `backend/FilmAPI/.env.example`: esteso con esempi commentati per i due scenari SMTP supportati dalla documentazione
+- `docs/tutorials/TUTORIAL_FASE8_STRATEGIA_TICKETING_EMAIL_PDF_VALIDAZIONE.md`: arricchito con riferimenti ufficiali provider email, variabili `SMTP_*` del repository e strategia provider-agnostic
+- `docs/tutorials/TUTORIAL_EMAIL_MAILKIT_BIGLIETTI_PDF_QRCODE.md`: approfondito con procedure passo passo, URL ufficiali, blocchi `.env` pronti all'uso e chiarimenti di compatibilità architetturale
+
+#### Verified
+- riferimenti ufficiali Google, Microsoft e `Twilio SendGrid` verificati manualmente durante la redazione dei tutorial
+- coerenza tra tutorial, piano di lavoro e `backend/FilmAPI/.env.example` verificata manualmente
+- nessun test automatico eseguito, perché le modifiche sono limitate a documentazione e configurazione esempio
+
 ### Iterazione 4 - Fase 7: Pagamento, credito piattaforma e finalizzazione checkout
 
 #### Added

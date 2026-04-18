@@ -16,7 +16,7 @@ Data aggiornamento: 2026-04-18
 | FASE 5 - Backend show e bridge legacy proiezioni | **Completata** | 2026-04-17 | DTO, service, endpoint ShowsEndpoints, anti-overlap, bridge proiezioni, 38 test |
 | FASE 6 - Backend seat map, hold posti e ordine pendente | **Completata** | 2026-04-17 | DTO checkout, SeatHoldService su ShowPostoStato, CheckoutService, 7 endpoint, background cleanup, limite 10 posti, 20 test (inclusi concorrenza) |
 | FASE 7 - Backend pagamento, credito piattaforma e finalizzazione checkout | **Completata** | 2026-04-18 | Stripe.net integrato, finalizzazione ordine idempotente, webhook replay-safe, credito piattaforma e liste ordini/ticket |
-| FASE 8 - Backend ticketing digitale, PDF/email e validazione biglietti | Pending | - | - |
+| FASE 8 - Backend ticketing digitale, PDF/email e validazione biglietti | Pending | - | Documentazione operativa preparata: strategia Fase 8, tutorial MailKit/QuestPDF/QRCoder, guida SMTP Google e `Twilio SendGrid`, `.env.example` backend esteso |
 | FASE 9 - Frontend `programmazione.html` v2 + modale scelta cinema | Pending | - | - |
 | FASE 10 - Frontend `scheda-film.html` + `my-cinemas.html` | Pending | - | - |
 | FASE 11 - Frontend `acquista.html`, `pagamento.html`, `esito-acquisto.html`, `profilo.html` v2 | Pending | - | - |
@@ -41,6 +41,26 @@ Data aggiornamento: 2026-04-18
 - Backend pagamento/credito: **stabile**, 207/207 test automatici verdi
 - Frontend: **stabile**, dual-theme light/dark funzionante, responsive mobile, auth reale con token lifecycle, route guard attivi e navigazione role-aware, area personale con profilo e prenotazioni, listing admin con ricerca + paginazione server-side
 - RBAC backend/frontend: **verificato**, tutti i redirect coerenti con matrice permessi
+
+## Completato in sessione 2026-04-18 (Documentazione Fase 8 — ticketing digitale, email SMTP Google e Twilio SendGrid)
+
+### Documentazione — Nuovi tutorial
+- `docs/tutorials/TUTORIAL_FASE8_STRATEGIA_TICKETING_EMAIL_PDF_VALIDAZIONE.md`: strategia tecnica e didattica della Fase 8, con flussi, servizi coinvolti e diagrammi Mermaid
+- `docs/tutorials/TUTORIAL_EMAIL_MAILKIT_BIGLIETTI_PDF_QRCODE.md`: tutorial didattico su `MailKit`, email HTML con allegati, `QuestPDF`, `QRCoder` e ciclo completo del biglietto digitale
+- `docs/tutorials/TUTORIAL_SMTP_GOOGLE_TWILIO_SENDGRID_SETUP_E_TROUBLESHOOTING.md`: guida operativa passo passo per configurazione SMTP Google e `Twilio SendGrid`, collaudo e troubleshooting
+
+### Documentazione — File aggiornati
+- `docs/project/dev_iteration/4/PianoDiLavoro.md`: Fase 8 estesa con riferimenti operativi, strategia approvata Google SMTP baseline + compatibilità `Twilio SendGrid`, e sezione environment aggiornata
+- `backend/FilmAPI/.env.example`: aggiunti esempi commentati e parametri guida per Google SMTP e `Twilio SendGrid` SMTP relay
+
+### Configurazione e strategia
+- baseline operativa approvata per la Fase 8: server SMTP di Google
+- requisito architetturale esplicitato: servizio email non accoppiato rigidamente a Google e pronto a funzionare anche con `Twilio SendGrid`
+- documentazione aggiornata con riferimenti ufficiali Google, Microsoft e Twilio verificati manualmente durante la sessione
+
+### Verifiche
+- controllo manuale di coerenza tra tutorial, piano di lavoro e `backend/FilmAPI/.env.example`: **OK**
+- nessun test automatico eseguito, perché le modifiche della sessione sono documentali e di configurazione esempio
 
 ## Completato in sessione 2026-04-18 (Iterazione 4 — Fase 7: Backend pagamento, credito piattaforma e finalizzazione checkout)
 

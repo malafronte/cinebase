@@ -1436,6 +1436,20 @@ Nota importante:
 
 **Obiettivo**: emettere ticket digitali completi e consentirne la validazione operativa in cinema.
 
+**Riferimenti operativi fase**:
+
+- `docs/tutorials/TUTORIAL_FASE8_STRATEGIA_TICKETING_EMAIL_PDF_VALIDAZIONE.md`
+- `docs/tutorials/TUTORIAL_EMAIL_MAILKIT_BIGLIETTI_PDF_QRCODE.md`
+- `docs/tutorials/TUTORIAL_SMTP_GOOGLE_TWILIO_SENDGRID_SETUP_E_TROUBLESHOOTING.md`
+
+**Strategia approvata per la fase**:
+
+- l'implementazione della fase usa come baseline operativa i server SMTP di Google, per semplicità didattica e rapidità di collaudo locale
+- l'architettura della fase deve però essere pronta a funzionare anche con una soluzione SMTP `Twilio SendGrid`
+- in questa fase è accettabile predisporre il supporto configurativo e architetturale per `Twilio SendGrid` senza usarlo come provider principale di collaudo
+- il servizio email non deve essere accoppiato a Google in modo rigido; deve restare compatibile con provider SMTP equivalenti
+- i file `.env.example` e la documentazione devono già coprire in modo esplicito sia il caso Google SMTP sia il caso `Twilio SendGrid`
+
 **Attivita**:
 
 1. Integrare `QuestPDF`, `QRCoder`, `MailKit`.
@@ -1658,24 +1672,40 @@ Nota importante:
 
 ```env
 # Stripe
-STRIPE_SECRET_KEY=sk_test_...
-STRIPE_PUBLISHABLE_KEY=pk_test_...
+STRIPE_SECRET_API_KEY=sk_test_...
+STRIPE_PUBLISHABLE_API_KEY=pk_test_...
 STRIPE_WEBHOOK_SECRET=whsec_...
 
-# SMTP
-SMTP_HOST=smtp.example.com
+# SMTP provider-agnostic
+# Caso baseline Fase 8: Google SMTP
+# SMTP_HOST=smtp.gmail.com
+# SMTP_PORT=587
+# SMTP_USER=cinebase.demo@gmail.com
+# SMTP_PASSWORD=<google_app_password>
+# SMTP_FROM_NAME=CineBase
+# SMTP_FROM_EMAIL=cinebase.demo@gmail.com
+
+# Caso alternativo previsto: Twilio SendGrid SMTP relay
+# SMTP_HOST=smtp.sendgrid.net
+# SMTP_PORT=587
+# SMTP_USER=apikey
+# SMTP_PASSWORD=<twilio_sendgrid_api_key>
+# SMTP_FROM_NAME=CineBase
+# SMTP_FROM_EMAIL=tickets@example.com
+
+SMTP_HOST=<smtp_host>
 SMTP_PORT=587
-SMTP_USER=
-SMTP_PASSWORD=
+SMTP_USER=<smtp_user>
+SMTP_PASSWORD=<smtp_password>
 SMTP_FROM_NAME=CineBase
 SMTP_FROM_EMAIL=noreply@cinebase.it
 
 # Ticketing / checkout
-APP_BASE_URL=http://localhost:5001
-DEFAULT_TICKET_PRICE=8.00
-SEAT_HOLD_DURATION_MINUTES=10
-TICKET_ORGANIZER_NAME=CineBase S.r.l.
-TICKET_EVENT_TYPE=CINEMA
+FRONTEND_BASE_URL=http://localhost:5001
+DEFAULT_TICKET_PRICE=8.50
+HOLD_TTL_MINUTES=10
+MAX_SEATS_PER_ORDER=10
+TICKET_VALIDATION_BASE_URL=http://localhost:5001/validazione-biglietti.html
 ```
 
 ---
