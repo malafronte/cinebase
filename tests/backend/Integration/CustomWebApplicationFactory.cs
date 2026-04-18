@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using FilmAPI.Data;
+using FilmAPI.DTO;
 using FilmAPI.Services;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -21,6 +22,7 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
 {
     private readonly SqliteConnection _connection = new("DataSource=:memory:");
     private readonly FakeStripePaymentGateway _stripeGateway = new();
+    private readonly FakeEmailService _emailService = new();
 
     public CustomWebApplicationFactory()
     {
@@ -38,10 +40,12 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
             services.RemoveAll<DbContextOptions<FilmDbContext>>();
             services.RemoveAll<FilmDbContext>();
             services.RemoveAll<IStripePaymentGateway>();
+            services.RemoveAll<IEmailService>();
 
             services.AddDbContext<FilmDbContext>(options =>
             options.UseSqlite(_connection));
             services.AddSingleton<IStripePaymentGateway>(_stripeGateway);
+            services.AddSingleton<IEmailService>(_emailService);
 
             services.RemoveAll<IConfigureOptions<AuthenticationOptions>>();
 
@@ -67,6 +71,7 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
     public async Task ResetDatabaseAsync(Func<FilmDbContext, Task>? seed = null)
     {
         _stripeGateway.Reset();
+        _emailService.Reset();
 
         using var scope = Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<FilmDbContext>();
@@ -120,6 +125,7 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
     }
 
     public FakeStripePaymentGateway StripeGateway => _stripeGateway;
+    public FakeEmailService EmailService => _emailService;
 }
 
 public class TestAuthHandler : AuthenticationHandler<AuthenticationSchemeOptions>
@@ -271,4 +277,73 @@ public sealed class FakeStripePaymentGateway : IStripePaymentGateway
             Metadata = new Dictionary<string, string>(snapshot.Metadata, StringComparer.OrdinalIgnoreCase)
         };
     }
+}
+
+public sealed class FakeEmailService : IEmailService
+{
+    private readonly object _lock = new();
+    private readonly List<SentEmailRecord> _sentEmails = new();
+
+    public bool ForceFailure { get; set; }
+    public string FailureMessage { get; set; } = "SMTP fake failure";
+
+    public IReadOnlyList<SentEmailRecord> SentEmails
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _sentEmails.ToList();
+            }
+        }
+    }
+
+    public Task<EmailSendResult> SendOrderTicketsAsync(OrdineTicketDocumentDTO orderDocument, byte[] pdfBytes, string fileName, CancellationToken cancellationToken = default)
+    {
+        if (ForceFailure)
+        {
+            return Task.FromResult(new EmailSendResult
+            {
+                Success = false,
+                ErrorMessage = FailureMessage
+            });
+        }
+
+        lock (_lock)
+        {
+            _sentEmails.Add(new SentEmailRecord
+            {
+                OrderId = orderDocument.OrdineId,
+                RecipientEmail = orderDocument.RecipientEmail,
+                FileName = fileName,
+                PdfBytes = pdfBytes,
+                TicketCodes = orderDocument.Tickets.Select(t => t.CodiceBiglietto).ToList()
+            });
+        }
+
+        return Task.FromResult(new EmailSendResult
+        {
+            Success = true,
+            SentAtUtc = DateTime.UtcNow
+        });
+    }
+
+    public void Reset()
+    {
+        lock (_lock)
+        {
+            _sentEmails.Clear();
+            ForceFailure = false;
+            FailureMessage = "SMTP fake failure";
+        }
+    }
+}
+
+public sealed class SentEmailRecord
+{
+    public int OrderId { get; set; }
+    public string RecipientEmail { get; set; } = string.Empty;
+    public string FileName { get; set; } = string.Empty;
+    public byte[] PdfBytes { get; set; } = Array.Empty<byte>();
+    public List<string> TicketCodes { get; set; } = new();
 }

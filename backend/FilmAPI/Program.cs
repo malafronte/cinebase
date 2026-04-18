@@ -8,6 +8,7 @@ using FilmAPI.Data;
 using FilmAPI.Endpoints;
 using FilmAPI.Services;
 
+QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
 Env.Load();
 
 var builder = WebApplication.CreateBuilder(args);
@@ -50,6 +51,10 @@ builder.Services.AddScoped<IShowService, ShowService>();
 builder.Services.AddScoped<ISeatHoldService, SeatHoldService>();
 builder.Services.AddScoped<ICheckoutService, CheckoutService>();
 builder.Services.AddScoped<ICreditoService, CreditoService>();
+builder.Services.AddScoped<IBigliettoService, BigliettoService>();
+builder.Services.AddScoped<IPdfService, PdfService>();
+builder.Services.AddScoped<IEmailService, EmailService>();
+builder.Services.AddScoped<IValidazioneBigliettoService, ValidazioneBigliettoService>();
 builder.Services.AddScoped<IStripePaymentGateway, StripePaymentGateway>();
 builder.Services.AddScoped<IPagamentoService, PagamentoService>();
 builder.Services.AddHostedService<RefreshTokenCleanupService>();
@@ -163,6 +168,7 @@ app.MapShowsEndpoints();
 app.MapCheckoutEndpoints();
 app.MapCreditoEndpoints();
 app.MapPagamentoEndpoints();
+app.MapValidazioneBigliettiEndpoints();
 
 using (var scope = app.Services.CreateScope())
 {

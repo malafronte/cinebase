@@ -140,6 +140,37 @@ public static class CheckoutEndpoints
             return result is null ? Results.NotFound() : Results.Ok(result);
         }).RequireAuthorization("Authenticated");
 
+        checkoutGroup.MapGet("/orders/{orderId}/pdf", async (
+            int orderId,
+            ClaimsPrincipal user,
+            ICheckoutService checkoutService,
+            IBigliettoService bigliettoService,
+            IPdfService pdfService) =>
+        {
+            var userId = int.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier) ?? "0");
+            if (userId == 0)
+                return Results.Unauthorized();
+
+            var order = await checkoutService.GetOrdineByIdAsync(orderId, userId);
+            if (order is null)
+                return Results.NotFound();
+
+            try
+            {
+                var ticketDocument = await bigliettoService.GetOrderTicketDocumentAsync(orderId);
+                var pdfBytes = pdfService.GenerateOrderTicketsPdf(ticketDocument);
+                return Results.File(pdfBytes, "application/pdf", $"biglietti-{ticketDocument.CodiceOrdine}.pdf");
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(ex.Message);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.Conflict(ex.Message);
+            }
+        }).RequireAuthorization("Authenticated");
+
         checkoutGroup.MapPost("/orders/{orderId}/pay", async (
             int orderId,
             PayOrdineRequestDTO dto,

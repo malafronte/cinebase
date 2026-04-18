@@ -19,7 +19,7 @@ Branch target suggerito: `dev_iteration_4`
 | FASE 5 - Backend show e bridge legacy proiezioni | **Completata** | 2026-04-17 | DTO, service, endpoint ShowsEndpoints, anti-overlap, bridge proiezioni, 38 test |
 | FASE 6 - Backend seat map, hold posti e ordine pendente | **Completata** | 2026-04-17 | DTO checkout, SeatHoldService su ShowPostoStato, CheckoutService, 7 endpoint, background cleanup, limite 10 posti, 20 test (inclusi concorrenza) |
 | FASE 7 - Backend pagamento, credito piattaforma e finalizzazione checkout | **Completata** | 2026-04-18 | Stripe.net integrato con gateway astratto, Pagamento/Credito services, finalizzazione idempotente ordine, webhook replay-safe, liste ordini/ticket e 6 test integrazione dedicati |
-| FASE 8 - Backend ticketing digitale, PDF/email e validazione biglietti | Pending | - | - |
+| FASE 8 - Backend ticketing digitale, PDF/email e validazione biglietti | **Completata** | 2026-04-18 | `BigliettoService`, `PdfService`, `EmailService`, `ValidazioneBigliettoService`, endpoint PDF/validazione, 6 test integrazione dedicati e smoke test SMTP reale |
 | FASE 9 - Frontend `programmazione.html` v2 + modale scelta cinema | Pending | - | - |
 | FASE 10 - Frontend `scheda-film.html` + `my-cinemas.html` | Pending | - | - |
 | FASE 11 - Frontend `acquista.html`, `pagamento.html`, `esito-acquisto.html`, `profilo.html` v2 | Pending | - | - |
@@ -1476,13 +1476,22 @@ Nota importante:
 
 **Checklist fase**:
 
-- [ ] BigliettoService implementato
-- [ ] PDF multipagina implementato
-- [ ] Email invio implementata
-- [ ] Endpoint download PDF disponibile
-- [ ] ValidazioneBigliettoService implementato
-- [ ] Endpoint validazione mappati
-- [ ] Test ticket/validazione verdi
+- [x] BigliettoService implementato
+- [x] PDF multipagina implementato
+- [x] Email invio implementata
+- [x] Endpoint download PDF disponibile
+- [x] ValidazioneBigliettoService implementato
+- [x] Endpoint validazione mappati
+- [x] Test ticket/validazione verdi
+
+**Esito reale della fase**:
+
+- emissione ticket spostata in `BigliettoService` e resa idempotente per ordine/posto
+- PDF multipagina scaricabile da `GET /checkout/orders/{orderId}/pdf`, con QR code e barcode grafico
+- email SMTP provider-agnostic inviata come attività post-pagamento, con tracciamento `TicketEmailSentAtUtc` e `TicketEmailLastError`
+- validazione backend con blocco doppia validazione e mismatch cinema operativo, audit su `ValidatoAtUtc`, `ValidatoDaUserId`, `ValidatoCinemaId`
+- suite backend verificata verde con `213/213 PASS`
+- smoke test SMTP reale eseguito con biglietto finto e PDF allegato verso `gennaro.malafronte@issgreppi.it`
 
 ---
 

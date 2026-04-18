@@ -2,6 +2,31 @@
 
 ## 2026-04-18
 
+### Iterazione 4 - Fase 8: Backend ticketing digitale, PDF/email e validazione biglietti
+
+#### Added
+- `backend/FilmAPI/Services/IBigliettoService.cs` + `backend/FilmAPI/Services/BigliettoService.cs`: emissione ticket idempotente per ordine/posto, codici univoci `CB-...`, read model documento ordine
+- `backend/FilmAPI/Services/IPdfService.cs` + `backend/FilmAPI/Services/PdfService.cs`: PDF multipagina con QR code, barcode grafico e dati completi biglietto
+- `backend/FilmAPI/Services/IEmailService.cs` + `backend/FilmAPI/Services/EmailService.cs`: invio email SMTP provider-agnostic con allegato PDF
+- `backend/FilmAPI/Services/IValidazioneBigliettoService.cs` + `backend/FilmAPI/Services/ValidazioneBigliettoService.cs`: lookup e validazione ticket con controllo cinema operativo
+- `backend/FilmAPI/Endpoints/ValidazioneBigliettiEndpoints.cs`: endpoint `GET /admin/tickets/validate/{code}` e `POST /admin/tickets/validate`
+- `tests/backend/Integration/TicketIntegrationTests.cs` e `tests/backend/Integration/ValidazioneTicketIntegrationTests.cs`: 6 test integrazione dedicati per ticket, PDF, email e validazione
+
+#### Changed
+- `backend/FilmAPI/Services/PagamentoService.cs`: ticket emission ed email spostate in servizi dedicati; PDF/email restano attività post-pagamento senza rollback dell'ordine pagato
+- `backend/FilmAPI/Endpoints/CheckoutEndpoints.cs`: aggiunto `GET /checkout/orders/{orderId}/pdf`
+- `backend/FilmAPI/Services/CheckoutService.cs`: ordini e ticket esposti con stato invio email e dati di validazione
+- `backend/FilmAPI/DTO/BigliettoDTO.cs` e `backend/FilmAPI/DTO/CheckoutDTO.cs`: aggiunti DTO per validazione e documento PDF ordine
+- `backend/FilmAPI/Program.cs`: registrati nuovi servizi ticketing, mappati endpoint validazione, configurata licenza `QuestPDF` community
+- `backend/FilmAPI/FilmAPI.csproj` e `tests/backend/FilmAPI.Tests.csproj`: aggiunti `MailKit`, `QRCoder`, `QuestPDF`, `ZXing.Net` e `PdfPig`
+- `tests/backend/Integration/CustomWebApplicationFactory.cs`: sostituito `IEmailService` con fake testabile per evitare dipendenza da SMTP reale
+
+#### Verified
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK**
+- `dotnet build tests/backend/FilmAPI.Tests.csproj`: **OK**
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **213/213 PASS**
+- smoke test SMTP reale eseguito con configurazione locale `SMTP_*`, email inviata a `gennaro.malafronte@issgreppi.it` con PDF ticket finto allegato: **OK**
+
 ### Iterazione 4 - Documentazione Fase 8: ticketing digitale, SMTP Google e Twilio SendGrid
 
 #### Added

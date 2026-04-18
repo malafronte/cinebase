@@ -195,6 +195,8 @@ public class CheckoutService : ICheckoutService
             Stato = ordine.Stato.ToString(),
             CreatedAtUtc = ordine.CreatedAtUtc,
             PaidAtUtc = ordine.PaidAtUtc,
+            TicketEmailSentAtUtc = ordine.TicketEmailSentAtUtc,
+            TicketEmailLastError = ordine.TicketEmailLastError,
             Biglietti = ordine.Biglietti
                 .OrderBy(b => b.SalaPosto?.Settore)
                 .ThenBy(b => b.SalaPosto?.Fila)
@@ -208,7 +210,8 @@ public class CheckoutService : ICheckoutService
                     Fila = b.SalaPosto?.Fila ?? 0,
                     Numero = b.SalaPosto?.Numero ?? 0,
                     PrezzoTotale = b.PrezzoTotale,
-                    Stato = b.Stato.ToString()
+                    Stato = b.Stato.ToString(),
+                    ValidatoAtUtc = b.ValidatoAtUtc
                 })
                 .ToList()
         };
@@ -230,7 +233,8 @@ public class CheckoutService : ICheckoutService
             Fila = ticket.SalaPosto?.Fila ?? 0,
             Numero = ticket.SalaPosto?.Numero ?? 0,
             PrezzoTotale = ticket.PrezzoTotale,
-            Stato = ticket.Stato.ToString()
+            Stato = ticket.Stato.ToString(),
+            ValidatoAtUtc = ticket.ValidatoAtUtc
         };
     }
 
@@ -254,7 +258,9 @@ public class CheckoutService : ICheckoutService
             Stato = summary.Stato,
             BarcodeValue = ticket.BarcodeValue,
             PrezzoBase = ticket.PrezzoBase,
-            Supplemento = ticket.Supplemento
+            Supplemento = ticket.Supplemento,
+            ValidatoDaUserId = ticket.ValidatoDaUserId,
+            ValidatoCinemaId = ticket.ValidatoCinemaId
         };
     }
 }

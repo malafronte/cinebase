@@ -16,7 +16,7 @@ Data aggiornamento: 2026-04-18
 | FASE 5 - Backend show e bridge legacy proiezioni | **Completata** | 2026-04-17 | DTO, service, endpoint ShowsEndpoints, anti-overlap, bridge proiezioni, 38 test |
 | FASE 6 - Backend seat map, hold posti e ordine pendente | **Completata** | 2026-04-17 | DTO checkout, SeatHoldService su ShowPostoStato, CheckoutService, 7 endpoint, background cleanup, limite 10 posti, 20 test (inclusi concorrenza) |
 | FASE 7 - Backend pagamento, credito piattaforma e finalizzazione checkout | **Completata** | 2026-04-18 | Stripe.net integrato, finalizzazione ordine idempotente, webhook replay-safe, credito piattaforma e liste ordini/ticket |
-| FASE 8 - Backend ticketing digitale, PDF/email e validazione biglietti | Pending | - | Documentazione operativa preparata: strategia Fase 8, tutorial MailKit/QuestPDF/QRCoder, guida SMTP Google e `Twilio SendGrid`, `.env.example` backend esteso |
+| FASE 8 - Backend ticketing digitale, PDF/email e validazione biglietti | **Completata** | 2026-04-18 | Ticketing digitale backend completato: emissione ticket, PDF multipagina, email SMTP provider-agnostic, download PDF ordine, validazione biglietti, 6 test integrazione e smoke test SMTP reale |
 | FASE 9 - Frontend `programmazione.html` v2 + modale scelta cinema | Pending | - | - |
 | FASE 10 - Frontend `scheda-film.html` + `my-cinemas.html` | Pending | - | - |
 | FASE 11 - Frontend `acquista.html`, `pagamento.html`, `esito-acquisto.html`, `profilo.html` v2 | Pending | - | - |
@@ -37,10 +37,37 @@ Data aggiornamento: 2026-04-18
 - Iterazione 3 Fase 9 (Programmazione pubblica + gestione categorie admin): **completata**
 - Iterazione 3 Fase 10 (Area Personale utente - profilo + prenotazioni): **completata**
 - Iterazione 3 Fase 11 (Verifica finale, hardening e documentazione): **completata**
-- Backend API: **stabile**, 201 test automatici verdi
-- Backend pagamento/credito: **stabile**, 207/207 test automatici verdi
+- Backend API: **stabile**, 213/213 test automatici verdi
+- Backend pagamento, credito e ticketing digitale: **stabile**, PDF/email e validazione biglietti operativi, invio SMTP reale collaudato
 - Frontend: **stabile**, dual-theme light/dark funzionante, responsive mobile, auth reale con token lifecycle, route guard attivi e navigazione role-aware, area personale con profilo e prenotazioni, listing admin con ricerca + paginazione server-side
 - RBAC backend/frontend: **verificato**, tutti i redirect coerenti con matrice permessi
+
+## Completato in sessione 2026-04-18 (Iterazione 4 — Fase 8: Backend ticketing digitale, PDF/email e validazione biglietti)
+
+### Backend — Ticketing digitale
+- `backend/FilmAPI/Services/IBigliettoService.cs` + `backend/FilmAPI/Services/BigliettoService.cs`: emissione ticket per ordine pagato, codici `CB-...` univoci, read model ordine/ticket per PDF, email e validazione
+- `backend/FilmAPI/Services/IPdfService.cs` + `backend/FilmAPI/Services/PdfService.cs`: PDF multipagina con un biglietto per pagina, QR code, barcode grafico e formattazione importi `it-IT`
+- `backend/FilmAPI/Services/IEmailService.cs` + `backend/FilmAPI/Services/EmailService.cs`: invio SMTP provider-agnostic con corpo HTML/text e PDF allegato, usando `SMTP_*`
+- `backend/FilmAPI/Services/IValidazioneBigliettoService.cs` + `backend/FilmAPI/Services/ValidazioneBigliettoService.cs`: lookup ticket, validazione auditata, blocco doppia validazione e mismatch cinema operativo
+
+### Backend — Endpoint e integrazione ordine
+- `backend/FilmAPI/Endpoints/CheckoutEndpoints.cs`: nuovo `GET /checkout/orders/{orderId}/pdf`
+- `backend/FilmAPI/Endpoints/ValidazioneBigliettiEndpoints.cs`: `GET /admin/tickets/validate/{code}` e `POST /admin/tickets/validate`
+- `backend/FilmAPI/Services/PagamentoService.cs`: emissione ticket e tentativo invio email come attività post-pagamento senza rollback dell'ordine pagato
+- `backend/FilmAPI/DTO/BigliettoDTO.cs` e `backend/FilmAPI/DTO/CheckoutDTO.cs`: estesi con dati validazione, PDF ed esito invio email
+- `backend/FilmAPI/Program.cs`: registrati nuovi service, endpoint ticket validation e licenza `QuestPDF` community
+- `backend/FilmAPI/FilmAPI.csproj`: aggiunti `MailKit`, `QRCoder`, `QuestPDF`, `ZXing.Net`
+
+### Test
+- `tests/backend/Integration/TicketIntegrationTests.cs`: emissione ticket, invio email fake con PDF allegato, download PDF con contenuti richiesti e ownership check
+- `tests/backend/Integration/ValidazioneTicketIntegrationTests.cs`: lookup ticket, doppia validazione bloccata, validazione con cinema errato bloccata
+- `tests/backend/Integration/CustomWebApplicationFactory.cs` + `tests/backend/FilmAPI.Tests.csproj`: fake `IEmailService` e verifica contenuti PDF tramite `PdfPig`
+
+### Verifiche
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK**
+- `dotnet build tests/backend/FilmAPI.Tests.csproj`: **OK**
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **213/213 PASS**
+- smoke test SMTP reale con configurazione locale `SMTP_*` e invio ticket finto: **OK**
 
 ## Completato in sessione 2026-04-18 (Documentazione Fase 8 — ticketing digitale, email SMTP Google e Twilio SendGrid)
 

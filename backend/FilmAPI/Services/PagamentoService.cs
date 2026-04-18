@@ -2,6 +2,7 @@ using FilmAPI.Data;
 using FilmAPI.DTO;
 using FilmAPI.Model;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace FilmAPI.Services;
 
@@ -11,17 +12,29 @@ public class PagamentoService : IPagamentoService
     private readonly IStripePaymentGateway _stripeGateway;
     private readonly ICreditoService _creditoService;
     private readonly ICheckoutService _checkoutService;
+    private readonly IBigliettoService _bigliettoService;
+    private readonly IPdfService _pdfService;
+    private readonly IEmailService _emailService;
+    private readonly ILogger<PagamentoService> _logger;
 
     public PagamentoService(
         FilmDbContext db,
         IStripePaymentGateway stripeGateway,
         ICreditoService creditoService,
-        ICheckoutService checkoutService)
+        ICheckoutService checkoutService,
+        IBigliettoService bigliettoService,
+        IPdfService pdfService,
+        IEmailService emailService,
+        ILogger<PagamentoService> logger)
     {
         _db = db;
         _stripeGateway = stripeGateway;
         _creditoService = creditoService;
         _checkoutService = checkoutService;
+        _bigliettoService = bigliettoService;
+        _pdfService = pdfService;
+        _emailService = emailService;
+        _logger = logger;
     }
 
     public async Task<PayOrdineResponseDTO> PayOrdineAsync(int userId, int orderId, PayOrdineRequestDTO dto, string? idempotencyKey)
@@ -34,6 +47,7 @@ public class PagamentoService : IPagamentoService
 
         if (ordine.Stato == OrdineState.Paid)
         {
+            await TrySendOrderTicketsEmailAsync(ordine.Id);
             return new PayOrdineResponseDTO
             {
                 StatoPagamento = "Paid",
@@ -66,6 +80,7 @@ public class PagamentoService : IPagamentoService
         if (split.ImportoCarta == 0)
         {
             await FinalizePaidOrderAsync(ordine.Id, null);
+            await TrySendOrderTicketsEmailAsync(ordine.Id);
             return new PayOrdineResponseDTO
             {
                 StatoPagamento = "Paid",
@@ -98,6 +113,7 @@ public class PagamentoService : IPagamentoService
         if (IsSucceeded(paymentIntent.Status))
         {
             await FinalizePaidOrderAsync(ordine.Id, paymentIntent.Id);
+            await TrySendOrderTicketsEmailAsync(ordine.Id);
             return new PayOrdineResponseDTO
             {
                 StatoPagamento = "Paid",
@@ -151,6 +167,7 @@ public class PagamentoService : IPagamentoService
         {
             case "payment_intent.succeeded":
                 await FinalizePaidOrderAsync(ordine.Id, paymentIntentId);
+                await TrySendOrderTicketsEmailAsync(ordine.Id);
                 break;
 
             case "payment_intent.payment_failed":
@@ -225,36 +242,47 @@ public class PagamentoService : IPagamentoService
             holdState.OrdineId = ordine.Id;
         }
 
-        var existingSeatIds = await _db.Biglietti
-            .Where(b => b.OrdineId == ordine.Id)
-            .Select(b => b.SalaPostoId)
-            .ToListAsync();
-
-        var existingSeatIdSet = existingSeatIds.ToHashSet();
-        foreach (var holdState in holdStates.Where(s => !existingSeatIdSet.Contains(s.SalaPostoId)))
-        {
-            var seat = holdState.SalaPosto!;
-            var ticketCode = GenerateTicketCode(ordine.Id, seat.Id);
-            _db.Biglietti.Add(new Biglietto
-            {
-                OrdineId = ordine.Id,
-                ShowId = ordine.ShowId,
-                SalaPostoId = seat.Id,
-                UserId = ordine.UserId,
-                CodiceBiglietto = ticketCode,
-                BarcodeValue = ticketCode,
-                PrezzoBase = ordine.Show!.PrezzoBase,
-                Supplemento = ordine.Show.SupplementoSala,
-                PrezzoTotale = ordine.Show.PrezzoBase + ordine.Show.SupplementoSala,
-                Stato = BigliettoState.Issued
-            });
-        }
-
         ordine.Stato = OrdineState.Paid;
         ordine.PaidAtUtc ??= now;
 
+        await _bigliettoService.EmitTicketsForOrderAsync(ordine.Id);
+
         await _db.SaveChangesAsync();
         await transaction.CommitAsync();
+    }
+
+    private async Task TrySendOrderTicketsEmailAsync(int orderId)
+    {
+        var ordine = await _db.Ordini
+            .FirstOrDefaultAsync(o => o.Id == orderId);
+
+        if (ordine is null || ordine.Stato != OrdineState.Paid || ordine.TicketEmailSentAtUtc.HasValue)
+            return;
+
+        try
+        {
+            var ticketDocument = await _bigliettoService.GetOrderTicketDocumentAsync(orderId);
+            var pdfBytes = _pdfService.GenerateOrderTicketsPdf(ticketDocument);
+            var fileName = $"biglietti-{ticketDocument.CodiceOrdine}.pdf";
+            var result = await _emailService.SendOrderTicketsAsync(ticketDocument, pdfBytes, fileName);
+
+            if (result.Success)
+            {
+                ordine.TicketEmailSentAtUtc = result.SentAtUtc ?? DateTime.UtcNow;
+                ordine.TicketEmailLastError = null;
+            }
+            else
+            {
+                ordine.TicketEmailLastError = TruncateEmailError(result.ErrorMessage);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Invio email ticket fallito per ordine {OrderId}", orderId);
+            ordine.TicketEmailLastError = TruncateEmailError(ex.Message);
+        }
+
+        await _db.SaveChangesAsync();
     }
 
     private async Task<OrdineSummaryDTO> GetOrderSummaryAsync(int orderId, int userId)
@@ -375,8 +403,12 @@ public class PagamentoService : IPagamentoService
             : $"checkout-order-{orderId}-{idempotencyKey.Trim()}";
     }
 
-    private static string GenerateTicketCode(int orderId, int salaPostoId)
+    private static string? TruncateEmailError(string? error)
     {
-        return $"TKT-{orderId:D6}-{salaPostoId:D4}-{Guid.NewGuid():N}"[..36];
+        if (string.IsNullOrWhiteSpace(error))
+            return "Invio email non riuscito.";
+
+        var normalized = error.Trim();
+        return normalized.Length <= 1000 ? normalized : normalized[..1000];
     }
 }

@@ -68,5 +68,7 @@ public class OrdineSummaryDTO
     public string Stato { get; set; } = string.Empty;
     public DateTime CreatedAtUtc { get; set; }
     public DateTime? PaidAtUtc { get; set; }
+    public DateTime? TicketEmailSentAtUtc { get; set; }
+    public string? TicketEmailLastError { get; set; }
     public List<OrdineTicketSummaryDTO> Biglietti { get; set; } = new();
 }
