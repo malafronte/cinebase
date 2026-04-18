@@ -25,7 +25,7 @@
 
 ### 1.1 Non C'è un `Main`
 
-Nei progetti di test .NET **non esiste un metodo `Main`** o un file di ingresso esplicito. Il motore di esecuzione è il comando `dotnet test`, che funziona cosi:
+Nei progetti di test .NET **non esiste un metodo `Main`** o un file di ingresso esplicito. Il motore di esecuzione è il comando `dotnet test`, che funziona così:
 
 ```
 dotnet test

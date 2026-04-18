@@ -1224,7 +1224,7 @@ sequenceDiagram
     API->>BE: GET /resource (Bearer accessToken)
     BE-->>API: 401 Unauthorized
 
-    alt refresh gia in corso
+    alt refresh già in corso
         API->>API: subscribeTokenRefresh(callback)
         API-->>UI: attesa promessa condivisa
     else primo 401

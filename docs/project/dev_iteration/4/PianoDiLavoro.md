@@ -18,7 +18,7 @@ Branch target suggerito: `dev_iteration_4`
 | FASE 4 - Backend sale e piantina posti | **Completata** | 2026-04-17 |  DTO sala e piantina, Services, Endpoints e 20 test integrazione per CRUD sale, piantina, validazioni |
 | FASE 5 - Backend show e bridge legacy proiezioni | **Completata** | 2026-04-17 | DTO, service, endpoint ShowsEndpoints, anti-overlap, bridge proiezioni, 38 test |
 | FASE 6 - Backend seat map, hold posti e ordine pendente | **Completata** | 2026-04-17 | DTO checkout, SeatHoldService su ShowPostoStato, CheckoutService, 7 endpoint, background cleanup, limite 10 posti, 20 test (inclusi concorrenza) |
-| FASE 7 - Backend pagamento, credito piattaforma e finalizzazione checkout | Pending | - | - |
+| FASE 7 - Backend pagamento, credito piattaforma e finalizzazione checkout | **Completata** | 2026-04-18 | Stripe.net integrato con gateway astratto, Pagamento/Credito services, finalizzazione idempotente ordine, webhook replay-safe, liste ordini/ticket e 6 test integrazione dedicati |
 | FASE 8 - Backend ticketing digitale, PDF/email e validazione biglietti | Pending | - | - |
 | FASE 9 - Frontend `programmazione.html` v2 + modale scelta cinema | Pending | - | - |
 | FASE 10 - Frontend `scheda-film.html` + `my-cinemas.html` | Pending | - | - |
@@ -144,6 +144,27 @@ Questa sezione fissa la convenzione operativa da usare durante l'implementazione
 - minimizzare boilerplate dove non serve
 - mantenere il codice leggibile e coerente con il repository attuale
 - evitare che i service più complessi diventino file monolitici difficili da testare e manutenere
+
+## 1.7 Riferimenti tutorial Stripe e strategia adottata per la Fase 7
+
+Per la preparazione, l'implementazione e il collaudo della `FASE 7`, i seguenti documenti diventano riferimenti operativi espliciti del piano:
+
+- `docs/tutorials/TUTORIAL_STRIPE_GATEWAY_PAGAMENTI.md`
+  - spiega il modello Stripe, il ruolo di `PaymentIntent`, la differenza tra `publishable key`, `secret key`, `client_secret` e `webhook secret`, e la distinzione tra flusso sincrono e flusso asincrono
+- `docs/tutorials/TUTORIAL_STRIPE_CLI.md`
+  - spiega installazione, autenticazione, listener locale, trigger e workflow di debugging con `Stripe CLI`
+- `docs/tutorials/TUTORIAL_URL_PUBBLICI_WEBHOOKS.md`
+  - documenta `ngrok`, `Dev Tunnels`, `Cloudflare Tunnel`, `localtunnel` e `Tailscale Funnel`, da considerare come opzioni secondarie rispetto a `Stripe CLI` per il caso d'uso locale di questa iterazione
+- `docs/tutorials/TUTORIAL_STRIPE_STRATEGIA_INTEGRAZIONE_CINEBASE.md`
+  - definisce la strategia ufficiale adottata per `CineBase`, incluse la configurazione manuale della dashboard Stripe e la scelta operativa della strategia locale di test webhook
+
+Strategia ufficiale approvata per l'iterazione:
+
+- applicazione di test Stripe di riferimento: `CineBase_Demo`
+- modello di integrazione: flusso applicativo principale sincrono con verifica backend del `PaymentIntent`, più webhook Stripe implementato fin da subito
+- strategia locale di test webhook adottata: `Scenario B - Test webhook in locale con Stripe CLI`, come descritto in `docs/tutorials/TUTORIAL_STRIPE_STRATEGIA_INTEGRAZIONE_CINEBASE.md`, sezione `9.6`, passo `5`
+- `Stripe CLI` viene usata come strumento di collaudo e debugging locale dei webhook, non come dipendenza runtime dell'applicazione
+- il progetto deve comunque poter completare il flusso sincrono principale anche quando `Stripe CLI` non è attiva, fermo restando che in tale condizione non è possibile validare end-to-end la parte webhook
 
 ---
 
@@ -425,6 +446,14 @@ Dettagli operativi:
   - il backend valida lo split richiesto
   - il backend ricalcola il residuo carta
   - la finalizzazione resta atomica lato ordine/ticket
+
+Nota strategica approvata per Stripe:
+
+- il flusso applicativo locale e didattico resta inizialmente sincrono dal punto di vista del business, con verifica backend dello stato reale del `PaymentIntent`
+- il webhook Stripe viene comunque implementato nella stessa fase, con verifica firma e gestione replay-safe
+- per il collaudo locale del webhook si adotta `Scenario B - Test webhook in locale con Stripe CLI`
+- durante i test webhook locali, il valore di `STRIPE_WEBHOOK_SECRET` deve provenire dal listener di `Stripe CLI`
+- il listener `Stripe CLI` non è necessario per il solo happy path sincrono, ma è necessario quando si vogliono collaudare inoltro webhook, firma, replay e diagnostica end-to-end
 
 ## 3.8 Emissione ticket, PDF ed email
 
@@ -1321,44 +1350,85 @@ Nota importante:
 
 **Obiettivo**: supportare pagamento carta, credito e misto, con finalizzazione robusta dell'ordine.
 
+**Riferimenti operativi fase**:
+
+- `docs/tutorials/TUTORIAL_STRIPE_GATEWAY_PAGAMENTI.md`
+- `docs/tutorials/TUTORIAL_STRIPE_CLI.md`
+- `docs/tutorials/TUTORIAL_URL_PUBBLICI_WEBHOOKS.md`
+- `docs/tutorials/TUTORIAL_STRIPE_STRATEGIA_INTEGRAZIONE_CINEBASE.md`
+
+**Strategia approvata per la fase**:
+
+- l'integrazione Stripe usa un modello ibrido e progressivo: flusso applicativo principale sincrono più webhook implementato fin da subito
+- l'applicazione Stripe di test usata per la fase è `CineBase_Demo`
+- per il collaudo locale del webhook si adotta in modo esplicito `Scenario B - Test webhook in locale con Stripe CLI`
+- `Stripe CLI` serve per inoltro, verifica firma e debugging webhook locale, ma non è una dipendenza necessaria per il solo happy path sincrono del progetto didattico
+
 **Attivita**:
 
-1. Integrare `Stripe.net` e configurazione chiavi.
-2. Implementare `PagamentoService` con `PaymentIntent` e verifica stato pagamento.
-3. Implementare finalizzazione ordine:
+1. L'operatore umano prepara l'ambiente Stripe `CineBase_Demo` in `test mode`.
+   - verificare che la dashboard Stripe sia in `test mode`
+   - verificare il riferimento applicativo `CineBase_Demo`
+   - recuperare dalla dashboard le standard keys `pk_test_...` e `sk_test_...`
+   - verificare che il metodo di pagamento `Card` sia attivo in `test mode`
+   - riportare i valori corretti nei file locali di configurazione del progetto
+2. L'operatore umano prepara l'ambiente locale di test webhook secondo `Scenario B - Test webhook in locale con Stripe CLI`.
+   - installare `Stripe CLI`
+   - eseguire `stripe login`
+   - avviare un listener locale con inoltro verso `http://localhost:5000/payments/stripe/webhook`
+   - usare il comando raccomandato:
+     - `stripe listen --events payment_intent.succeeded,payment_intent.payment_failed,payment_intent.canceled --forward-to localhost:5000/payments/stripe/webhook`
+   - copiare il `whsec_...` mostrato dalla CLI e usarlo come `STRIPE_WEBHOOK_SECRET` nel backend durante la sessione di test webhook
+   - ricordare che, se la CLI non è attiva, l'applicazione deve restare comunque utilizzabile per il flusso sincrono principale, ma il webhook non può essere collaudato end-to-end
+3. Integrare `Stripe.net` e configurazione chiavi.
+4. Implementare `PagamentoService` con `PaymentIntent` e verifica stato pagamento.
+5. Implementare finalizzazione ordine:
    - ricalcolo totale lato backend
    - verifica split credito/carta
    - eventuale addebito credito con `MovimentoCredito`
    - conversione `Hold -> Sold`
    - aggiornamento ordine `Paid`
-4. Implementare endpoint `POST /checkout/orders/{orderId}/pay` con `Idempotency-Key`.
-5. Implementare endpoint `GET /credito/me`.
-6. Implementare endpoint admin di ricarica credito e ricerca utente per email.
-7. Implementare `POST /payments/stripe/webhook` con firma verificata e replay-safe.
-8. Esporre liste ordini e ticket per il futuro `profilo.html`.
-9. Aggiungere test per:
-   - solo carta
-   - solo credito
-   - misto
-   - saldo insufficiente
-   - webhook replay
+6. Implementare endpoint `POST /checkout/orders/{orderId}/pay` con `Idempotency-Key`.
+7. Implementare endpoint `GET /credito/me`.
+8. Implementare endpoint admin di ricarica credito e ricerca utente per email.
+9. Implementare `POST /payments/stripe/webhook` con firma verificata e replay-safe.
+10. Esporre liste ordini e ticket per il futuro `profilo.html`.
+11. Aggiungere test per:
+    - solo carta
+    - solo credito
+    - misto
+    - saldo insufficiente
+    - webhook replay
 
 **Verifica fase**:
 
 - pagamento carta funzionante in test mode
+- happy path sincrono carta funzionante anche senza listener `Stripe CLI` attivo
+- webhook verificato in locale tramite `Stripe CLI`
 - pagamento solo credito funzionante
 - pagamento misto funzionante
 - credito ricaricabile con audit operatore
 
 **Checklist fase**:
 
-- [ ] Stripe integrato lato backend
-- [ ] Finalizzazione ordine implementata
-- [ ] `MovimentoCredito` usato per audit saldo
-- [ ] Endpoint credito admin e user disponibili
-- [ ] Webhook Stripe verificato
-- [ ] Liste ordini/ticket disponibili
-- [ ] Test pagamento/credito verdi
+- [x] Ambiente Stripe `CineBase_Demo` preparato in `test mode`
+- [x] Strategia locale `Scenario B - Test webhook in locale con Stripe CLI` preparata e documentata
+- [x] Stripe integrato lato backend
+- [x] Finalizzazione ordine implementata
+- [x] `MovimentoCredito` usato per audit saldo
+- [x] Endpoint credito admin e user disponibili
+- [x] Webhook Stripe verificato via `Stripe CLI`
+- [x] Happy path sincrono verificato anche senza `Stripe CLI`
+- [x] Liste ordini/ticket disponibili
+- [x] Test pagamento/credito verdi
+
+**Esito reale della fase**:
+
+- pagamento carta in test mode verificato con `tok_visa`
+- webhook Stripe verificato in locale con `Stripe CLI`
+- ordine finalizzato correttamente con passaggio a `Paid`
+- ticket generati a fine pagamento
+- saldo credito aggiornato con movimento auditabile
 
 ---
 

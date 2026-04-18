@@ -1514,4 +1514,4 @@ Variabile ambiente opzionale:
 
 ### 19.7 Nota su migrazione DB
 
-La migrazione aggiunge `DeviceId` con default `web-default` e aggiorna i record preesistenti vuoti. In questo modo i token gia emessi non vengono invalidati immediatamente durante il rollout.
+La migrazione aggiunge `DeviceId` con default `web-default` e aggiorna i record preesistenti vuoti. In questo modo i token già emessi non vengono invalidati immediatamente durante il rollout.

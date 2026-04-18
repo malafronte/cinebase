@@ -64,7 +64,9 @@ public class OrdineSummaryDTO
     public decimal TotaleLordo { get; set; }
     public decimal ImportoCredito { get; set; }
     public decimal ImportoCarta { get; set; }
+    public string? StripePaymentIntentId { get; set; }
     public string Stato { get; set; } = string.Empty;
     public DateTime CreatedAtUtc { get; set; }
     public DateTime? PaidAtUtc { get; set; }
+    public List<OrdineTicketSummaryDTO> Biglietti { get; set; } = new();
 }

@@ -139,5 +139,62 @@ public static class CheckoutEndpoints
             var result = await service.GetOrdineByIdAsync(orderId, userId);
             return result is null ? Results.NotFound() : Results.Ok(result);
         }).RequireAuthorization("Authenticated");
+
+        checkoutGroup.MapPost("/orders/{orderId}/pay", async (
+            int orderId,
+            PayOrdineRequestDTO dto,
+            HttpContext httpContext,
+            ClaimsPrincipal user,
+            IPagamentoService service) =>
+        {
+            var userId = int.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier) ?? "0");
+            if (userId == 0)
+                return Results.Unauthorized();
+
+            var idempotencyKey = httpContext.Request.Headers["Idempotency-Key"].FirstOrDefault();
+
+            try
+            {
+                var result = await service.PayOrdineAsync(userId, orderId, dto, idempotencyKey);
+                return Results.Ok(result);
+            }
+            catch (ArgumentException ex)
+            {
+                return Results.BadRequest(ex.Message);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(ex.Message);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.Conflict(ex.Message);
+            }
+        }).RequireAuthorization("Authenticated");
+
+        checkoutGroup.MapGet("/tickets", async (
+            ClaimsPrincipal user,
+            ICheckoutService service) =>
+        {
+            var userId = int.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier) ?? "0");
+            if (userId == 0)
+                return Results.Unauthorized();
+
+            var result = await service.GetTicketsByUserAsync(userId);
+            return Results.Ok(result);
+        }).RequireAuthorization("Authenticated");
+
+        checkoutGroup.MapGet("/tickets/{ticketId}", async (
+            int ticketId,
+            ClaimsPrincipal user,
+            ICheckoutService service) =>
+        {
+            var userId = int.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier) ?? "0");
+            if (userId == 0)
+                return Results.Unauthorized();
+
+            var result = await service.GetTicketByIdAsync(ticketId, userId);
+            return result is null ? Results.NotFound() : Results.Ok(result);
+        }).RequireAuthorization("Authenticated");
     }
 }

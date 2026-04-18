@@ -26,7 +26,7 @@
 
 Una delle domande più comuni per chi si avvicina al testing in .NET è: **"dove è il metodo `Main` che fa partire i test?"**. La risposta è: **non esiste**. Non c'è nessun file di ingresso esplicito.
 
-Il motore di esecuzione è il comando `dotnet test`, che funziona cosi:
+Il motore di esecuzione è il comando `dotnet test`, che funziona così:
 
 ```
 dotnet test

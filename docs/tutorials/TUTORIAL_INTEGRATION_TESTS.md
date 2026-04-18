@@ -271,7 +271,7 @@ public partial class Program { }
 
 ## 5. CustomWebApplicationFactory - Il Cuore degli Integration Test
 
-### 5.1 Cos'e CustomWebApplicationFactory?
+### 5.1 Cos'è CustomWebApplicationFactory?
 
 `CustomWebApplicationFactory` estende `WebApplicationFactory<Program>` di ASP.NET Core e fa tre cose fondamentali:
 

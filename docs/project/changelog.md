@@ -1,5 +1,31 @@
 # Changelog Progetto
 
+## 2026-04-18
+
+### Iterazione 4 - Fase 7: Pagamento, credito piattaforma e finalizzazione checkout
+
+#### Added
+- `backend/FilmAPI/DTO/OrdineDTO.cs`, `BigliettoDTO.cs`, `CreditoDTO.cs`: DTO per ordini, ticket e credito
+- `backend/FilmAPI/Services/IPagamentoService.cs` + `Services/PagamentoService.cs`: finalizzazione checkout con pagamento carta, credito e misto
+- `backend/FilmAPI/Services/CreditoService.cs`: consultazione credito utente e ricariche admin con audit `MovimentoCredito`
+- `backend/FilmAPI/Services/StripeGateway.cs`: gateway astratto per `Stripe.net`
+- `backend/FilmAPI/Endpoints/PagamentoEndpoints.cs`: endpoint pagamento e webhook Stripe
+- `backend/FilmAPI/Endpoints/CreditoEndpoints.cs`: endpoint user/admin per credito e ricariche
+- `tests/backend/Integration/PagamentoCreditoIntegrationTests.cs`: test integrazione per carta, credito, misto, saldo insufficiente e replay webhook
+
+#### Changed
+- `backend/FilmAPI/Services/CheckoutService.cs`: esposizione liste ordini e ticket per il profilo utente
+- `backend/FilmAPI/Endpoints/CheckoutEndpoints.cs`: completato il flusso checkout con endpoint ordine e dettaglio ordine
+- `backend/FilmAPI/Program.cs`: registrati i servizi pagamento/credito e i nuovi endpoint
+- `backend/FilmAPI/Model/Ordine.cs` e `backend/FilmAPI/Model/Biglietto.cs`: estesi per supportare finalizzazione e tracciamento economico
+- `backend/FilmAPI/Data/FilmDbContext.cs`: aggiornato con vincoli e relazioni per il dominio pagamento/credito
+- `.env.example` backend e frontend: aggiunti placeholder Stripe e URL applicativi necessari al flusso
+
+#### Verified
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **207/207 PASS**
+- Pagamento carta in test mode verificato con `tok_visa`
+- Webhook Stripe verificato in locale con `Stripe CLI`
+
 ## 2026-04-17
 
 ### Iterazione 4 - Fase 6: Backend seat map, hold posti e ordine pendente

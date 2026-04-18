@@ -3,7 +3,6 @@
 **Autore:** OpenCode  
 **Progetto di riferimento:** CineBase  
 **Ambito:** Iterazione 4 / Fase 4 dello sviluppo intesa come quarta grande evoluzione funzionale del progetto  
-**Linguaggio:** Italiano tecnico, orientato a progettazione e implementazione
 
 ---
 
@@ -15,7 +14,7 @@
 4. [Perché il modello precedente non basta più](#4-perché-il-modello-precedente-non-basta-piu)
 5. [Panoramica architetturale della nuova soluzione](#5-panoramica-architetturale-della-nuova-soluzione)
 6. [Evoluzione del data model](#6-evoluzione-del-data-model)
-7. [Compat layer: cos'e, perché serve, come funziona](#7-compat-layer-cose-perché-serve-come-funziona)
+7. [Compat layer: cos'è, perché serve, come funziona](#7-compat-layer-cose-perché-serve-come-funziona)
 8. [Flusso pubblico: programmazione, scheda film, cinema preferito](#8-flusso-pubblico-programmazione-scheda-film-cinema-preferito)
 9. [Flusso di acquisto e protezione dalla race condition](#9-flusso-di-acquisto-e-protezione-dalla-race-condition)
 10. [Pagamento: carta, credito piattaforma, pagamento misto](#10-pagamento-carta-credito-piattaforma-pagamento-misto)
@@ -668,6 +667,103 @@ Se due utenti provano a selezionare lo stesso posto nello stesso momento, il sis
 - al massimo uno dei due ottenga il posto
 - nessuno riesca a pagare due volte lo stesso posto
 
+Ma il problema reale non è solo tecnico: è anche di UX.
+
+Se il sistema aspettasse il momento finale del pagamento per scoprire che il posto non è più disponibile, l'utente passerebbe attraverso:
+
+- scelta posti
+- compilazione pagamento
+- conferma carta
+- errore finale
+
+con un'esperienza molto frustrante.
+
+Per questo il progetto non blocca il posto solo all'ultimo millisecondo, ma introduce un meccanismo di `hold` temporaneo prima del pagamento.
+
+## 9.1.1 Strategia ottimista vs strategia pessimista
+
+In sistemi concorrenti esistono due famiglie principali di strategie.
+
+### Strategia ottimista
+
+Idea:
+
+- si assume che i conflitti siano rari
+- non si blocca subito la risorsa
+- si verifica solo alla fine se qualcun altro ha già modificato lo stesso dato
+
+Nel caso dei posti cinema, una strategia ottimista pura sarebbe:
+
+1. il frontend mostra il posto come disponibile
+2. più utenti possono selezionarlo in parallelo senza lock reale
+3. il controllo avviene solo al momento della conferma finale dell'ordine
+
+Vantaggi:
+
+- implementazione concettualmente più semplice
+- niente lock lunghi nel sistema
+
+Svantaggi:
+
+- alta probabilità di fallimento tardivo
+- UX peggiore
+- maggiore rischio di contese proprio nel momento finale del checkout
+
+### Strategia pessimista
+
+Idea:
+
+- si assume che il conflitto sia importante e debba essere prevenuto prima
+- quando un utente inizia ad acquisire una risorsa, il sistema la blocca subito
+
+Nel caso dei posti cinema, una strategia pessimista pura potrebbe essere:
+
+- appena l'utente seleziona il posto, il sistema lo rende temporaneamente non disponibile agli altri
+
+Vantaggi:
+
+- riduce molto i conflitti tardivi
+- esperienza utente più coerente
+
+Svantaggi:
+
+- bisogna gestire scadenza lock, abbandoni, refresh pagina e rilascio posti
+
+## 9.1.2 Quale strategia usa CineBase
+
+`CineBase` usa una strategia **pessimista applicativa con hold temporaneo a TTL**, non una strategia ottimista pura.
+
+Detto in modo più preciso:
+
+- non viene aperta una transazione database lunga minuti con lock fisici sul record
+- viene invece registrato un **lock logico temporaneo** nella tabella `ShowPostoStato`
+- questo lock ha una scadenza (`ScadeAtUtc`) e può essere esteso con keep-alive
+
+Questa scelta è didatticamente importante, perché mostra una soluzione intermedia molto usata nei sistemi reali:
+
+- **non** pessimistica hard con transaction aperta per minuti
+- **non** ottimistica pura che controlla solo alla fine
+- **si** pessimistica logica con lease temporaneo
+
+Si può chiamare anche:
+
+- `soft lock`
+- `lease lock`
+- `temporary hold`
+
+## 9.1.3 Perché non è stata scelta la strategia ottimista pura
+
+Per un e-commerce generico la strategia ottimista può essere accettabile in più contesti.
+
+Per i posti numerati di un cinema, invece, il conflitto è strutturale:
+
+- il posto è unico
+- è visuale
+- l'utente lo ha scelto intenzionalmente
+- perdere quel posto all'ultimo secondo peggiora molto l'esperienza
+
+Per questo `CineBase` preferisce acquisire il posto prima del pagamento, con una protezione temporanea ma reale.
+
 ## 9.2 Stati concettuali di un posto per uno show
 
 Un posto per uno show può trovarsi in quattro stati concettuali:
@@ -677,12 +773,18 @@ Un posto per uno show può trovarsi in quattro stati concettuali:
 - `HeldByOther`
 - `Sold`
 
-Nel database lo stato persistito e modellato principalmente da `ShowPostoStato`:
+Nel database lo stato persistito è modellato principalmente da `ShowPostoStato`:
 
 - assenza di record attivo -> `Available`
 - record `Hold` dell'utente corrente -> `HeldByMe`
 - record `Hold` di altro utente -> `HeldByOther`
 - record `Sold` -> `Sold`
+
+Osservazione importante:
+
+- `HeldByMe` e `HeldByOther` sono stati di presentazione frontend
+- `Hold` e `Sold` sono gli stati persistiti lato backend
+- `Available` non è un record esplicito: è l'assenza di un lock attivo o di una vendita
 
 ## 9.3 Diagramma di stato dei posti
 
@@ -732,6 +834,69 @@ sequenceDiagram
     end
 ```
 
+## 9.4.1 Responsabilita del frontend in `acquista.html`
+
+Il frontend non decide mai da solo che un posto è realmente suo.
+
+Il frontend ha invece queste responsabilita:
+
+1. leggere periodicamente o inizialmente la `seat-map`
+2. mostrare i quattro stati utente:
+   - disponibile
+   - selezionato da me
+   - in hold da altro utente
+   - venduto
+3. quando l'utente seleziona posti, chiedere un hold al backend
+4. mostrare un countdown visibile basato su `ScadeAtUtc`
+5. inviare richieste di `refresh` mentre la pagina è attiva
+6. se l'utente lascia la pagina, tentare il `release` esplicito
+7. se il hold scade, rimuovere la selezione locale e richiedere una nuova `seat-map`
+
+Regola didattica fondamentale:
+
+- il frontend può essere **ottimista nella UX**
+- ma non può essere **autorevole nello stato business**
+
+Esempio corretto:
+
+- al click su un posto, il bottone può illuminarsi subito per reattività visiva
+- ma il posto è davvero acquisito solo quando il backend risponde con hold riuscito
+
+## 9.4.2 Responsabilita del backend nel meccanismo di hold
+
+Il backend è la source of truth della concorrenza.
+
+Quando arriva `POST /checkout/holds`, il backend deve fare tutto in modo atomico:
+
+1. pulire gli hold scaduti per quello show
+2. verificare che i posti richiesti appartengano davvero alla sala dello show
+3. verificare che non siano già `Sold`
+4. verificare che non siano in `Hold` attivo di altri utenti
+5. creare o aggiornare i record `ShowPostoStato`
+6. restituire `holdToken` e `ScadeAtUtc`
+
+Il punto cruciale è che la race condition non viene risolta da un semplice timer frontend, ma da:
+
+- tabella dedicata `ShowPostoStato`
+- unique su `(ShowId, SalaPostoId)`
+- transazione applicativa nel service
+
+## 9.4.3 Perché il TTL è indispensabile
+
+Se il sistema fosse solo pessimista senza scadenza, un utente potrebbe bloccare posti e poi:
+
+- chiudere il browser
+- perdere la connessione
+- abbandonare la pagina
+
+lasciando i posti inutilmente indisponibili.
+
+Il TTL risolve proprio questo problema:
+
+- finché l'utente è attivo, il frontend rinnova il hold
+- se l'utente sparisce, il hold scade
+- il cleanup lazy o background rimette i posti in disponibilita
+
 ## 9.5 Sequenza: da hold a ordine pendente
 
 ```mermaid
@@ -750,6 +915,41 @@ sequenceDiagram
     A-->>U: redirect a pagamento.html?orderId=...
 ```
 
+## 9.5.1 Punto esatto in cui si passa al pagamento
+
+Il passaggio corretto al pagamento avviene **solo dopo** che esiste un `Ordine` in stato `Pending` costruito a partire da un hold valido.
+
+Quindi l'ordine logico corretto è:
+
+1. l'utente sceglie i posti
+2. il backend li mette in `Hold`
+3. il frontend mostra countdown e riepilogo
+4. il backend crea `Ordine(Pending)` usando quel `holdToken`
+5. solo ora il frontend passa a `pagamento.html`
+
+Questo è importante perché `pagamento.html` non parte da una selezione volatile del browser, ma da un ordine backend già esistente.
+
+## 9.5.2 Cosa deve fare il frontend in `pagamento.html`
+
+Nel flusso corretto, `pagamento.html` non ragiona su posti grezzi, ma su un ordine pendente già creato.
+
+Il frontend dovrebbe:
+
+1. leggere `orderId` dalla route o query string
+2. chiamare `GET /checkout/orders/{orderId}`
+3. mostrare il riepilogo economico e i posti collegati
+4. continuare a tenere vivo il hold finché il pagamento non è concluso o abbandonato
+5. scegliere il metodo di pagamento:
+   - carta
+   - credito
+   - misto
+6. chiamare `POST /checkout/orders/{orderId}/pay`
+
+Questa divisione rende molto chiara la separazione di responsabilita:
+
+- `acquista.html` gestisce i posti
+- `pagamento.html` gestisce la finalizzazione economica
+
 ## 9.6 Perché il sistema usa `ShowPostoStato` e non solo `Biglietto`
 
 `Biglietto` da solo non basta, perché nasce **dopo** il pagamento.
@@ -760,6 +960,43 @@ Per questo serve una tabella intermedia che modelli l'occupazione temporanea del
 
 - `Hold` finché l'utente sta concludendo l'acquisto
 - `Sold` quando l'ordine è completato
+
+## 9.7 Perché non si usa un lock database tenuto aperto fino al pagamento
+
+Questa è una distinzione molto importante dal punto di vista architetturale.
+
+Una vera strategia pessimista hard con lock database terrebbe una transazione aperta dall'inizio della selezione fino alla fine del pagamento.
+
+In pratica sarebbe molto problematica, perché:
+
+- un pagamento può durare minuti
+- gli utenti possono ricaricare la pagina
+- la connessione può interrompersi
+- i lock lunghi peggiorano scalabilita e affidabilita
+
+Per questo `CineBase` usa una forma più realistica:
+
+- persistenza dello stato di hold nel database
+- nessuna transazione lunga aperta per tutta la sessione utente
+- finalizzazione atomica solo nel momento conclusivo
+
+Questa è la vera idea generale del progetto:
+
+- **lock logico lungo con TTL**
+- **transazione breve e atomica al momento critico**
+
+## 9.8 Riassunto concettuale della race condition e della soluzione scelta
+
+La race condition nasce perché due utenti possono vedere lo stesso posto come disponibile quasi nello stesso istante.
+
+La soluzione di `CineBase` è:
+
+1. lettura iniziale della `seat-map`
+2. primo utente che chiede hold valido ottiene il posto
+3. altri utenti vedono `HeldByOther` oppure ricevono conflitto
+4. il posto non diventa `Sold` subito
+5. il posto diventa `Sold` solo nella finalizzazione valida dell'ordine
+6. se l'ordine non viene pagato, il posto non resta bloccato per sempre: torna disponibile tramite release o scadenza TTL
 
 ---
 
@@ -838,6 +1075,72 @@ sequenceDiagram
 
     P-->>U: redirect esito-acquisto.html
 ```
+
+## 10.4.1 Cosa succede esattamente quando il pagamento va bene
+
+Quando il pagamento è coerente e il backend finalizza correttamente, accade questa sequenza logica:
+
+1. il backend ricalcola il totale reale
+2. valida split credito/carta
+3. verifica che il `PaymentIntent` sia in stato coerente, se la carta è coinvolta
+4. registra eventuale `MovimentoCredito`
+5. converte `ShowPostoStato` da `Hold` a `Sold`
+6. aggiorna `Ordine` a `Paid`
+7. genera i `Biglietti`
+
+Il punto chiave è che la vendita reale del posto non avviene al click iniziale né durante il solo hold, ma nel punto finale di commit business.
+
+## 10.4.2 Cosa succede se il pagamento non va a buon fine
+
+Questa è una parte che spesso gli studenti fraintendono.
+
+Se il pagamento non viene finalizzato correttamente:
+
+- l'ordine **non** viene marcato `Paid`
+- i posti **non** vengono convertiti a `Sold`
+- i biglietti **non** vengono generati
+
+Quindi i posti non risultano venduti.
+
+Nel modello di `CineBase`, i posti non pagati tornano disponibili agli altri utenti in uno di questi modi:
+
+1. `release` esplicito del hold
+2. scadenza del TTL del hold
+3. cleanup lazy o background che rimuove i lock scaduti
+
+Questo significa che, dopo un pagamento fallito, i posti possono rimanere ancora per poco tempo in `Hold` se il TTL non è ancora scaduto, ma **non** restano occupati definitivamente.
+
+In altre parole:
+
+- pagamento fallito -> nessuna vendita definitiva
+- scadenza o rilascio hold -> posti di nuovo `Available`
+
+## 10.4.3 Differenza didattica tra `Hold` e `Sold`
+
+Molto importante:
+
+- `Hold` = protezione temporanea per permettere all'utente di completare il pagamento
+- `Sold` = esito definitivo della competizione sul posto
+
+Confondere questi due livelli porta a errori architetturali seri, ad esempio:
+
+- emettere biglietti troppo presto
+- segnare posti come venduti prima della conferma reale del pagamento
+- non sapere come recuperare da un fallimento Stripe
+
+## 10.4.4 Dove c'è la parte ottimista e dove c'è la parte pessimista nel flusso completo
+
+Il progetto usa un mix controllato di idee:
+
+- **pessimista** nella protezione dei posti, tramite `Hold`
+- **ottimista** solo nella UX locale del frontend, che può reagire visivamente subito
+- **atomico** nella finalizzazione finale backend
+
+Questa combinazione è il vero compromesso corretto per un sistema di ticketing numerato:
+
+- evitare conflitti tardivi
+- evitare lock database lunghissimi
+- mantenere una UX reattiva
 
 ## 10.5 Ruolo di `MovimentoCredito`
 

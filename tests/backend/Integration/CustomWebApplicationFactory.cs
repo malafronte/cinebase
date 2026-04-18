@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using System.Text.Encodings.Web;
+using System.Text.Json;
 using FilmAPI.Data;
+using FilmAPI.Services;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
@@ -18,6 +20,7 @@ namespace FilmAPI.Tests.Integration;
 public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     private readonly SqliteConnection _connection = new("DataSource=:memory:");
+    private readonly FakeStripePaymentGateway _stripeGateway = new();
 
     public CustomWebApplicationFactory()
     {
@@ -28,15 +31,17 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseWebRoot("wwwroot");
-        
+
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<IDbContextOptionsConfiguration<FilmDbContext>>();
             services.RemoveAll<DbContextOptions<FilmDbContext>>();
             services.RemoveAll<FilmDbContext>();
+            services.RemoveAll<IStripePaymentGateway>();
 
             services.AddDbContext<FilmDbContext>(options =>
             options.UseSqlite(_connection));
+            services.AddSingleton<IStripePaymentGateway>(_stripeGateway);
 
             services.RemoveAll<IConfigureOptions<AuthenticationOptions>>();
 
@@ -61,6 +66,8 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
 
     public async Task ResetDatabaseAsync(Func<FilmDbContext, Task>? seed = null)
     {
+        _stripeGateway.Reset();
+
         using var scope = Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<FilmDbContext>();
         await db.Database.EnsureDeletedAsync();
@@ -111,6 +118,8 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
         client.DefaultRequestHeaders.Add("X-Test-Nome", nome);
         return client;
     }
+
+    public FakeStripePaymentGateway StripeGateway => _stripeGateway;
 }
 
 public class TestAuthHandler : AuthenticationHandler<AuthenticationSchemeOptions>
@@ -148,5 +157,118 @@ public class TestAuthHandler : AuthenticationHandler<AuthenticationSchemeOptions
         var ticket = new AuthenticationTicket(principal, "Test");
 
         return Task.FromResult(AuthenticateResult.Success(ticket));
+    }
+}
+
+public sealed class FakeStripePaymentGateway : IStripePaymentGateway
+{
+    private readonly object _lock = new();
+    private readonly Dictionary<string, StripePaymentIntentSnapshot> _paymentIntents = new(StringComparer.Ordinal);
+    private int _sequence;
+    private const string ExpectedSignature = "test-stripe-signature";
+
+    public Task<StripePaymentIntentSnapshot> CreatePaymentIntentAsync(StripeCreatePaymentIntentRequest request, string? idempotencyKey, CancellationToken cancellationToken = default)
+    {
+        lock (_lock)
+        {
+            var id = $"pi_test_{++_sequence:D6}";
+            var snapshot = new StripePaymentIntentSnapshot
+            {
+                Id = id,
+                ClientSecret = $"{id}_secret_test",
+                Status = "requires_confirmation",
+                Amount = checked((long)decimal.Round(request.Amount * 100m, 0, MidpointRounding.AwayFromZero)),
+                Currency = request.Currency,
+                Metadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["orderId"] = request.OrderId.ToString(),
+                    ["orderCode"] = request.OrderCode,
+                    ["userId"] = request.UserId.ToString(),
+                    ["showId"] = request.ShowId.ToString()
+                }
+            };
+
+            _paymentIntents[id] = Clone(snapshot);
+            return Task.FromResult(Clone(snapshot));
+        }
+    }
+
+    public Task<StripePaymentIntentSnapshot> GetPaymentIntentAsync(string paymentIntentId, CancellationToken cancellationToken = default)
+    {
+        lock (_lock)
+        {
+            if (!_paymentIntents.TryGetValue(paymentIntentId, out var snapshot))
+                throw new InvalidOperationException("PaymentIntent non trovato nel fake gateway.");
+
+            return Task.FromResult(Clone(snapshot));
+        }
+    }
+
+    public StripeWebhookEvent ParseWebhookEvent(string payload, string? signatureHeader)
+    {
+        if (!string.Equals(signatureHeader, ExpectedSignature, StringComparison.Ordinal))
+            throw new InvalidOperationException("Firma Stripe non valida.");
+
+        var result = JsonSerializer.Deserialize<StripeWebhookEvent>(payload, new JsonSerializerOptions
+        {
+            PropertyNameCaseInsensitive = true
+        });
+
+        if (result is null || string.IsNullOrWhiteSpace(result.EventType) || result.PaymentIntent is null)
+            throw new InvalidOperationException("Payload webhook non valido.");
+
+        return result;
+    }
+
+    public void SetPaymentIntentStatus(string paymentIntentId, string status)
+    {
+        lock (_lock)
+        {
+            if (!_paymentIntents.TryGetValue(paymentIntentId, out var snapshot))
+                throw new InvalidOperationException("PaymentIntent non trovato nel fake gateway.");
+
+            snapshot.Status = status;
+        }
+    }
+
+    public (string Payload, string Signature) CreateWebhook(string eventId, string eventType, string paymentIntentId)
+    {
+        lock (_lock)
+        {
+            if (!_paymentIntents.TryGetValue(paymentIntentId, out var snapshot))
+                throw new InvalidOperationException("PaymentIntent non trovato nel fake gateway.");
+
+            var webhook = new StripeWebhookEvent
+            {
+                EventId = eventId,
+                EventType = eventType,
+                PaymentIntent = Clone(snapshot)
+            };
+
+            var payload = JsonSerializer.Serialize(webhook);
+            return (payload, ExpectedSignature);
+        }
+    }
+
+    public void Reset()
+    {
+        lock (_lock)
+        {
+            _paymentIntents.Clear();
+            _sequence = 0;
+        }
+    }
+
+    private static StripePaymentIntentSnapshot Clone(StripePaymentIntentSnapshot snapshot)
+    {
+        return new StripePaymentIntentSnapshot
+        {
+            Id = snapshot.Id,
+            ClientSecret = snapshot.ClientSecret,
+            Status = snapshot.Status,
+            Amount = snapshot.Amount,
+            Currency = snapshot.Currency,
+            Metadata = new Dictionary<string, string>(snapshot.Metadata, StringComparer.OrdinalIgnoreCase)
+        };
     }
 }

@@ -49,6 +49,9 @@ builder.Services.AddScoped<ISalaService, SalaService>();
 builder.Services.AddScoped<IShowService, ShowService>();
 builder.Services.AddScoped<ISeatHoldService, SeatHoldService>();
 builder.Services.AddScoped<ICheckoutService, CheckoutService>();
+builder.Services.AddScoped<ICreditoService, CreditoService>();
+builder.Services.AddScoped<IStripePaymentGateway, StripePaymentGateway>();
+builder.Services.AddScoped<IPagamentoService, PagamentoService>();
 builder.Services.AddHostedService<RefreshTokenCleanupService>();
 builder.Services.AddHostedService<ExpiredHoldCleanupService>();
 
@@ -158,6 +161,8 @@ app.MapProgrammazioneEndpoints();
 app.MapSaleEndpoints();
 app.MapShowsEndpoints();
 app.MapCheckoutEndpoints();
+app.MapCreditoEndpoints();
+app.MapPagamentoEndpoints();
 
 using (var scope = app.Services.CreateScope())
 {

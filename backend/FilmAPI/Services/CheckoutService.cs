@@ -110,6 +110,8 @@ public class CheckoutService : ICheckoutService
             .ThenInclude(s => s!.Cinema)
             .Include(o => o.Show!)
             .ThenInclude(s => s!.Sala)
+            .Include(o => o.Biglietti)
+            .ThenInclude(b => b.SalaPosto)
             .Where(o => o.UserId == userId)
             .OrderByDescending(o => o.CreatedAtUtc)
             .ToListAsync();
@@ -126,12 +128,52 @@ public class CheckoutService : ICheckoutService
             .ThenInclude(s => s!.Cinema)
             .Include(o => o.Show!)
             .ThenInclude(s => s!.Sala)
+            .Include(o => o.Biglietti)
+            .ThenInclude(b => b.SalaPosto)
             .FirstOrDefaultAsync(o => o.Id == orderId && o.UserId == userId);
 
         if (ordine == null)
             return null;
 
         return MapToSummary(ordine, ordine.Show!);
+    }
+
+    public async Task<List<BigliettoSummaryDTO>> GetTicketsByUserAsync(int userId)
+    {
+        var tickets = await _db.Biglietti
+            .Include(b => b.Show!)
+            .ThenInclude(s => s!.Film)
+            .Include(b => b.Show!)
+            .ThenInclude(s => s!.Cinema)
+            .Include(b => b.Show!)
+            .ThenInclude(s => s!.Sala)
+            .Include(b => b.SalaPosto)
+            .Where(b => b.UserId == userId)
+            .OrderByDescending(b => b.Show!.StartAtUtc)
+            .ThenBy(b => b.SalaPosto!.Settore)
+            .ThenBy(b => b.SalaPosto!.Fila)
+            .ThenBy(b => b.SalaPosto!.Numero)
+            .ToListAsync();
+
+        return tickets.Select(MapToTicketSummary).ToList();
+    }
+
+    public async Task<BigliettoDetailDTO?> GetTicketByIdAsync(int ticketId, int userId)
+    {
+        var ticket = await _db.Biglietti
+            .Include(b => b.Show!)
+            .ThenInclude(s => s!.Film)
+            .Include(b => b.Show!)
+            .ThenInclude(s => s!.Cinema)
+            .Include(b => b.Show!)
+            .ThenInclude(s => s!.Sala)
+            .Include(b => b.SalaPosto)
+            .FirstOrDefaultAsync(b => b.Id == ticketId && b.UserId == userId);
+
+        if (ticket is null)
+            return null;
+
+        return MapToTicketDetail(ticket);
     }
 
     private static OrdineSummaryDTO MapToSummary(Ordine ordine, Show show)
@@ -149,9 +191,70 @@ public class CheckoutService : ICheckoutService
             TotaleLordo = ordine.TotaleLordo,
             ImportoCredito = ordine.ImportoCredito,
             ImportoCarta = ordine.ImportoCarta,
+            StripePaymentIntentId = ordine.StripePaymentIntentId,
             Stato = ordine.Stato.ToString(),
             CreatedAtUtc = ordine.CreatedAtUtc,
-            PaidAtUtc = ordine.PaidAtUtc
+            PaidAtUtc = ordine.PaidAtUtc,
+            Biglietti = ordine.Biglietti
+                .OrderBy(b => b.SalaPosto?.Settore)
+                .ThenBy(b => b.SalaPosto?.Fila)
+                .ThenBy(b => b.SalaPosto?.Numero)
+                .Select(b => new OrdineTicketSummaryDTO
+                {
+                    Id = b.Id,
+                    SalaPostoId = b.SalaPostoId,
+                    CodiceBiglietto = b.CodiceBiglietto,
+                    Settore = b.SalaPosto?.Settore ?? string.Empty,
+                    Fila = b.SalaPosto?.Fila ?? 0,
+                    Numero = b.SalaPosto?.Numero ?? 0,
+                    PrezzoTotale = b.PrezzoTotale,
+                    Stato = b.Stato.ToString()
+                })
+                .ToList()
+        };
+    }
+
+    private static BigliettoSummaryDTO MapToTicketSummary(Biglietto ticket)
+    {
+        return new BigliettoSummaryDTO
+        {
+            Id = ticket.Id,
+            OrdineId = ticket.OrdineId,
+            ShowId = ticket.ShowId,
+            CodiceBiglietto = ticket.CodiceBiglietto,
+            FilmTitolo = ticket.Show?.Film?.Titolo ?? string.Empty,
+            CinemaNome = ticket.Show?.Cinema?.Nome ?? string.Empty,
+            SalaNome = ticket.Show?.Sala?.Nome ?? $"Sala {ticket.Show?.Sala?.NumeroProgressivo}",
+            StartAtUtc = ticket.Show?.StartAtUtc ?? default,
+            Settore = ticket.SalaPosto?.Settore ?? string.Empty,
+            Fila = ticket.SalaPosto?.Fila ?? 0,
+            Numero = ticket.SalaPosto?.Numero ?? 0,
+            PrezzoTotale = ticket.PrezzoTotale,
+            Stato = ticket.Stato.ToString()
+        };
+    }
+
+    private static BigliettoDetailDTO MapToTicketDetail(Biglietto ticket)
+    {
+        var summary = MapToTicketSummary(ticket);
+        return new BigliettoDetailDTO
+        {
+            Id = summary.Id,
+            OrdineId = summary.OrdineId,
+            ShowId = summary.ShowId,
+            CodiceBiglietto = summary.CodiceBiglietto,
+            FilmTitolo = summary.FilmTitolo,
+            CinemaNome = summary.CinemaNome,
+            SalaNome = summary.SalaNome,
+            StartAtUtc = summary.StartAtUtc,
+            Settore = summary.Settore,
+            Fila = summary.Fila,
+            Numero = summary.Numero,
+            PrezzoTotale = summary.PrezzoTotale,
+            Stato = summary.Stato,
+            BarcodeValue = ticket.BarcodeValue,
+            PrezzoBase = ticket.PrezzoBase,
+            Supplemento = ticket.Supplemento
         };
     }
 }

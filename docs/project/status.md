@@ -1,6 +1,6 @@
 # Stato Progetto
 
-Data aggiornamento: 2026-04-17
+Data aggiornamento: 2026-04-18
 
 ## Branch di lavoro
 - `dev_iteration_4` (iterazione 4 - cinema multisala e ticketing)
@@ -15,7 +15,7 @@ Data aggiornamento: 2026-04-17
 | FASE 4 - Backend sale e piantina posti | **Completata** | 2026-04-17 | DTO, service, endpoint CRUD Sala, gestione piantina SalaPosto, validazioni, 20 test integrazione |
 | FASE 5 - Backend show e bridge legacy proiezioni | **Completata** | 2026-04-17 | DTO, service, endpoint ShowsEndpoints, anti-overlap, bridge proiezioni, 38 test |
 | FASE 6 - Backend seat map, hold posti e ordine pendente | **Completata** | 2026-04-17 | DTO checkout, SeatHoldService su ShowPostoStato, CheckoutService, 7 endpoint, background cleanup, limite 10 posti, 20 test (inclusi concorrenza) |
-| FASE 7 - Backend pagamento, credito piattaforma e finalizzazione checkout | Pending | - | - |
+| FASE 7 - Backend pagamento, credito piattaforma e finalizzazione checkout | **Completata** | 2026-04-18 | Stripe.net integrato, finalizzazione ordine idempotente, webhook replay-safe, credito piattaforma e liste ordini/ticket |
 | FASE 8 - Backend ticketing digitale, PDF/email e validazione biglietti | Pending | - | - |
 | FASE 9 - Frontend `programmazione.html` v2 + modale scelta cinema | Pending | - | - |
 | FASE 10 - Frontend `scheda-film.html` + `my-cinemas.html` | Pending | - | - |
@@ -38,8 +38,29 @@ Data aggiornamento: 2026-04-17
 - Iterazione 3 Fase 10 (Area Personale utente - profilo + prenotazioni): **completata**
 - Iterazione 3 Fase 11 (Verifica finale, hardening e documentazione): **completata**
 - Backend API: **stabile**, 201 test automatici verdi
+- Backend pagamento/credito: **stabile**, 207/207 test automatici verdi
 - Frontend: **stabile**, dual-theme light/dark funzionante, responsive mobile, auth reale con token lifecycle, route guard attivi e navigazione role-aware, area personale con profilo e prenotazioni, listing admin con ricerca + paginazione server-side
 - RBAC backend/frontend: **verificato**, tutti i redirect coerenti con matrice permessi
+
+## Completato in sessione 2026-04-18 (Iterazione 4 — Fase 7: Backend pagamento, credito piattaforma e finalizzazione checkout)
+
+### Backend — Pagamento e credito
+- `Services/PagamentoService.cs`: finalizzazione ordine con pagamento carta, credito o misto, ricalcolo totale lato backend e idempotenza
+- `Services/StripeGateway.cs`: astrazione su `Stripe.net` per creazione/verifica `PaymentIntent`
+- `Services/CreditoService.cs`: saldo utente, ricariche admin e audit tramite `MovimentoCredito`
+
+### Backend — Endpoint
+- `Endpoints/PagamentoEndpoints.cs`: `POST /checkout/orders/{orderId}/pay` e `POST /payments/stripe/webhook`
+- `Endpoints/CreditoEndpoints.cs`: `GET /credito/me`, `GET/POST /admin/credito/...`
+- `Endpoints/CheckoutEndpoints.cs`: liste ordini e ticket per profilo utente
+
+### Test
+- `tests/backend/Integration/PagamentoCreditoIntegrationTests.cs`: carta, credito, misto, saldo insufficiente, webhook replay-safe, ricarica credito admin
+
+### Verifiche
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **207/207 PASS**
+- Pagamento carta reale in test mode verificato con `tok_visa`
+- Webhook reale verificato con `Stripe CLI`
 
 ## Completato in sessione 2026-04-16 (Iterazione 4 — Fase 1: Modello dati v2 e compat layer)
 
