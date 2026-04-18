@@ -21,6 +21,7 @@ Branch target suggerito: `dev_iteration_4`
 | FASE 7 - Backend pagamento, credito piattaforma e finalizzazione checkout | **Completata** | 2026-04-18 | Stripe.net integrato con gateway astratto, Pagamento/Credito services, finalizzazione idempotente ordine, webhook replay-safe, liste ordini/ticket e 6 test integrazione dedicati |
 | FASE 8 - Backend ticketing digitale, PDF/email e validazione biglietti | **Completata** | 2026-04-18 | `BigliettoService`, `PdfService`, `EmailService`, `ValidazioneBigliettoService`, endpoint PDF/validazione, 6 test integrazione dedicati e smoke test SMTP reale |
 | FASE 9 - Frontend `programmazione.html` v2 + modale scelta cinema | **Completata** | 2026-04-18 | Pagina film-centric con tabs (In evidenza/In uscita/Tutti), search, filtro categoria, modale selezione cinema, persistenza cinema preferito (localStorage + backend), sincronizzazione login, aggiornamento navbar |
+| FASE 9.1 - Progetto `FilmApiSeeder` e seed realistico database | **Completata** | 2026-04-18 | Progetto console standalone in `backend/scripts/FilmApiSeeder`, integrazione TMDB, seed film/cinema/sale/posti/show, reset sicuri e configurazione condivisa via `backend/.env` |
 | FASE 10 - Frontend `scheda-film.html` + `my-cinemas.html` | Pending | - | - |
 | FASE 11 - Frontend `acquista.html`, `pagamento.html`, `esito-acquisto.html`, `profilo.html` v2 | Pending | - | - |
 | FASE 12 - Frontend admin: sale, show, ricarica credito, validazione ticket | Pending | - | - |
@@ -1523,6 +1524,52 @@ Nota importante:
 - [ ] Modale cinema implementato
 - [ ] Persistenza cinema preferito implementata
 - [ ] Navbar/home aggiornate
+
+---
+
+### FASE 9.1 - Progetto `FilmApiSeeder` e seed realistico database
+
+**Obiettivo**: dotare il repository di uno strumento standalone per inizializzare rapidamente un ambiente locale con dati realistici, aggiornati e utili per verifiche end-to-end del dominio multisala.
+
+**Attivita**:
+
+1. Creare un progetto console dedicato `backend/scripts/FilmApiSeeder` separato dal runtime principale di `FilmAPI`.
+2. Riutilizzare `FilmDbContext` e i model del backend per evitare script SQL fragili e seed disallineati dallo schema reale.
+3. Integrare TMDB via bearer token (`TMDB_BEARER_TOKEN`) per recuperare:
+   - film reali
+   - registi reali
+   - copertine reali
+4. Generare un dataset locale credibile composto da:
+   - almeno 50 film
+   - circa 20 cinema distribuiti in Italia
+   - sale multi-tipologia (`2D`, `3D`, `XL`, `ISENSE`)
+   - piantine posti persistite in `SalaPosti`
+   - show sui giorni successivi alla data corrente
+5. Centralizzare la configurazione environment in `backend/.env` e `backend/.env.example`, condividendola tra API e seeder.
+6. Aggiungere modalità operative sicure:
+   - esecuzione standard idempotente
+   - `--reset-shows`
+   - `--reset-all`
+   - `--force` per prevenire reset accidentali
+7. Documentare lo strumento in `backend/scripts/FilmApiSeeder/README.md` e renderlo visibile nella solution.
+
+**Verifica fase**:
+
+- esecuzione completa del seed con dati reali da TMDB
+- copertine film valorizzate
+- cinema, sale e piantine posti presenti nel DB
+- programmazione show rigenerabile in modo controllato
+- progetto eseguibile anche da Visual Studio tramite solution
+
+**Checklist fase**:
+
+- [x] Progetto `FilmApiSeeder` creato in `backend/scripts/FilmApiSeeder`
+- [x] Integrazione TMDB con bearer token implementata
+- [x] Seed realistico film/registi/copertine implementato
+- [x] Seed cinema/sale/posti/show implementato
+- [x] Modalità `--reset-shows`, `--reset-all`, `--force` implementate
+- [x] Config condivisa via `backend/.env` allineata
+- [x] README del seeder scritto e progetto aggiunto alla solution
 
 ---
 

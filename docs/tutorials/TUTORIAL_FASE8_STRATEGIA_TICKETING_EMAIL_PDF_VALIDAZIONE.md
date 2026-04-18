@@ -373,7 +373,7 @@ Regola importante:
 
 Implicazione pratica per `CineBase`:
 
-- l'infrastruttura email della fase deve usare le variabili già previste dal repository in `backend/FilmAPI/.env.example`
+- l'infrastruttura email della fase deve usare le variabili già previste dal repository in `backend/.env.example`
 - i nomi da considerare ufficiali sono `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, `SMTP_FROM_NAME`
 - il backend rilegge questi valori all'avvio tramite `Env.Load();` in `backend/FilmAPI/Program.cs`
 

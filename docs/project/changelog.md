@@ -2,6 +2,28 @@
 
 ## 2026-04-18
 
+### Iterazione 4 - Fase 9.1: Progetto `FilmApiSeeder` e seed realistico database
+
+#### Added
+- `backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj`: nuovo progetto console standalone per seed dati reali e credibili del dominio cinema multisala
+- `backend/scripts/FilmApiSeeder/Program.cs`: orchestrazione completa del seed con supporto CLI, reset sicuri e connessione allo stesso DB di `FilmAPI`
+- `backend/scripts/FilmApiSeeder/TmdbClient.cs`: client TMDB con ricerca film, dettagli, crediti, registi e risoluzione URL copertine
+- `backend/scripts/FilmApiSeeder/SeedCatalog.cs`: catalogo seed di film target, cinema italiani, categorie e supplementi sala
+- `backend/scripts/FilmApiSeeder/README.md`: documentazione locale del seeder con configurazione, opzioni e casi d'uso
+
+#### Changed
+- `backend/.env.example`: consolidato come sorgente environment condivisa tra backend API e seeder, con placeholder `TMDB_BEARER_TOKEN`
+- `backend/FilmAPI/Program.cs`: caricamento variabili ambiente spostato a `backend/.env`
+- struttura repository aggiornata: seeder spostato in `backend/scripts/FilmApiSeeder`
+- `claude-code-test.sln`: aggiunto progetto `backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj`
+- documentazione progetto aggiornata ai nuovi path `backend/.env` e `backend/.env.example`
+
+#### Verified
+- esecuzione completa seeder: **64 film**, **20 cinema**, **83 sale** generate/aggiornate
+- reset programmazione con `--reset-shows --force`: **OK**
+- query DB su `Films`, `Registi`, `Shows`, `Sale`, `SalaPosti`: **OK**
+- endpoint backend usati da home e programmazione pubblica con dati seedati reali: **OK**
+
 ### Iterazione 4 - Fase 9: Frontend `programmazione.html` v2 + modale scelta cinema
 
 #### Added
@@ -68,13 +90,13 @@
 #### Changed
 - `docs/project/dev_iteration/4/PianoDiLavoro.md`: Fase 8 aggiornata con riferimenti operativi espliciti, strategia approvata `Google SMTP` come baseline e predisposizione architetturale per `Twilio SendGrid`
 - `docs/project/dev_iteration/4/PianoDiLavoro.md`: sezione environment aggiornata con variabili coerenti al repository e template commentati per Google SMTP e `Twilio SendGrid` SMTP relay
-- `backend/FilmAPI/.env.example`: esteso con esempi commentati per i due scenari SMTP supportati dalla documentazione
+- `backend/.env.example`: esteso con esempi commentati per i due scenari SMTP supportati dalla documentazione
 - `docs/tutorials/TUTORIAL_FASE8_STRATEGIA_TICKETING_EMAIL_PDF_VALIDAZIONE.md`: arricchito con riferimenti ufficiali provider email, variabili `SMTP_*` del repository e strategia provider-agnostic
 - `docs/tutorials/TUTORIAL_EMAIL_MAILKIT_BIGLIETTI_PDF_QRCODE.md`: approfondito con procedure passo passo, URL ufficiali, blocchi `.env` pronti all'uso e chiarimenti di compatibilità architetturale
 
 #### Verified
 - riferimenti ufficiali Google, Microsoft e `Twilio SendGrid` verificati manualmente durante la redazione dei tutorial
-- coerenza tra tutorial, piano di lavoro e `backend/FilmAPI/.env.example` verificata manualmente
+- coerenza tra tutorial, piano di lavoro e `backend/.env.example` verificata manualmente
 - nessun test automatico eseguito, perché le modifiche sono limitate a documentazione e configurazione esempio
 
 ### Iterazione 4 - Fase 7: Pagamento, credito piattaforma e finalizzazione checkout
@@ -916,7 +938,7 @@
 - Componenti riusabili: navbar/footer admin e landing.
 - Moduli JS base: `api.js`, `utils.js`, `template-loader.js`, `form-handlers.js`, `navbar.js`.
 - File environment frontend: `frontend/CineBase.Web/.env` e `frontend/CineBase.Web/.env.example`.
-- File environment backend: `backend/FilmAPI/.env` e `backend/FilmAPI/.env.example`.
+- File environment backend: `backend/.env` e `backend/.env.example`.
 - Piano Iterazione 2.1: `docs/project/dev_iteration/2.1/PianoLavoro.md` con specifiche complete per media upload copertine + trailer URL.
 - Modal proiezione aggiunto alla dashboard.
 

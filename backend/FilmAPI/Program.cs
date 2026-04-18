@@ -9,7 +9,16 @@ using FilmAPI.Endpoints;
 using FilmAPI.Services;
 
 QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
-Env.Load();
+
+var backendEnvPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", ".env"));
+if (File.Exists(backendEnvPath))
+{
+    Env.Load(backendEnvPath);
+}
+else
+{
+    Env.Load();
+}
 
 var builder = WebApplication.CreateBuilder(args);
 

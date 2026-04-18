@@ -18,6 +18,7 @@ Data aggiornamento: 2026-04-18
 | FASE 7 - Backend pagamento, credito piattaforma e finalizzazione checkout | **Completata** | 2026-04-18 | Stripe.net integrato, finalizzazione ordine idempotente, webhook replay-safe, credito piattaforma e liste ordini/ticket |
 | FASE 8 - Backend ticketing digitale, PDF/email e validazione biglietti | **Completata** | 2026-04-18 | Ticketing digitale backend completato: emissione ticket, PDF multipagina, email SMTP provider-agnostic, download PDF ordine, validazione biglietti, 6 test integrazione e smoke test SMTP reale |
 | FASE 9 - Frontend `programmazione.html` v2 + modale scelta cinema | **Completata** | 2026-04-18 | Pagina film-centric con tabs, search, filtro categoria, modale cinema, persistenza cinema preferito (localStorage + backend sync), navbar aggiornata |
+| FASE 9.1 - Progetto `FilmApiSeeder` e seed realistico database | **Completata** | 2026-04-18 | Creato progetto console standalone sotto `backend/scripts/FilmApiSeeder`, integrato con `backend/.env`, TMDB, reset sicuri, 64 film, 20 cinema, 83 sale, show e piantine posti verificati |
 | FASE 10 - Frontend `scheda-film.html` + `my-cinemas.html` | Pending | - | - |
 | FASE 11 - Frontend `acquista.html`, `pagamento.html`, `esito-acquisto.html`, `profilo.html` v2 | Pending | - | - |
 | FASE 12 - Frontend admin: sale, show, ricarica credito, validazione ticket | Pending | - | - |
@@ -71,6 +72,33 @@ Data aggiornamento: 2026-04-18
 - `dotnet test tests/backend/FilmAPI.Tests.csproj`: **213/213 PASS**
 - Build frontend `CineBase.Web`: **OK**
 
+## Completato in sessione 2026-04-18 (Iterazione 4 — Fase 9.1: Progetto `FilmApiSeeder` e seed realistico database)
+
+### Backend — Seeder standalone condiviso con `FilmAPI`
+- `backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj`: creato progetto console dedicato al popolamento database, referenziato a `FilmAPI`
+- `backend/scripts/FilmApiSeeder/Program.cs`: implementato orchestratore di seed con supporto opzioni CLI, reset sicuri (`--reset-shows`, `--reset-all`, `--force`) e lettura config da `backend/.env`
+- `backend/scripts/FilmApiSeeder/TmdbClient.cs`: integrazione con API TMDB per ricerca film, dettagli, crediti, registi e URL copertine
+- `backend/scripts/FilmApiSeeder/SeedCatalog.cs`: catalogo seed per film target, categorie, cinema italiani e tipologie sala
+- `backend/scripts/FilmApiSeeder/README.md`: documentazione operativa del progetto, configurazione, comandi e finalita
+
+### Configurazione e struttura repository
+- `backend/.env.example`: consolidato come file environment condiviso tra backend API e seeder
+- `backend/FilmAPI/Program.cs`: aggiornato per caricare `backend/.env`
+- progetto `FilmApiSeeder` spostato in `backend/scripts/FilmApiSeeder` per allineamento con il backend e aggiunto alla solution Visual Studio
+
+### Dati seedati e verifiche operative
+- esecuzione reale del seeder completata con successo: **64 film**, **20 cinema**, **83 sale**
+- verificate copertine TMDB reali su tutti i film seedati
+- verificate piantine `SalaPosti` persistite con coordinate, settori e posti wheelchair
+- verificata generazione programmazione show e reset della sola programmazione con `--reset-shows --force`
+- verificata esposizione dei dati via endpoint backend usati da home e programmazione pubblica
+
+### Verifiche
+- `dotnet run --project backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj`: **OK**
+- `dotnet run --project backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj -- --reset-shows --force`: **OK**
+- `dotnet build backend/FilmAPI/FilmAPI.csproj /p:UseAppHost=false`: **OK**
+- query manuali su database e smoke test HTTP su frontend/backend: **OK**
+
 ## Completato in sessione 2026-04-18 (Iterazione 4 — Fase 8: Backend ticketing digitale, PDF/email e validazione biglietti)
 
 ### Backend — Ticketing digitale
@@ -107,7 +135,7 @@ Data aggiornamento: 2026-04-18
 
 ### Documentazione — File aggiornati
 - `docs/project/dev_iteration/4/PianoDiLavoro.md`: Fase 8 estesa con riferimenti operativi, strategia approvata Google SMTP baseline + compatibilità `Twilio SendGrid`, e sezione environment aggiornata
-- `backend/FilmAPI/.env.example`: aggiunti esempi commentati e parametri guida per Google SMTP e `Twilio SendGrid` SMTP relay
+- `backend/.env.example`: aggiunti esempi commentati e parametri guida per Google SMTP e `Twilio SendGrid` SMTP relay
 
 ### Configurazione e strategia
 - baseline operativa approvata per la Fase 8: server SMTP di Google
@@ -115,7 +143,7 @@ Data aggiornamento: 2026-04-18
 - documentazione aggiornata con riferimenti ufficiali Google, Microsoft e Twilio verificati manualmente durante la sessione
 
 ### Verifiche
-- controllo manuale di coerenza tra tutorial, piano di lavoro e `backend/FilmAPI/.env.example`: **OK**
+- controllo manuale di coerenza tra tutorial, piano di lavoro e `backend/.env.example`: **OK**
 - nessun test automatico eseguito, perché le modifiche della sessione sono documentali e di configurazione esempio
 
 ## Completato in sessione 2026-04-18 (Iterazione 4 — Fase 7: Backend pagamento, credito piattaforma e finalizzazione checkout)

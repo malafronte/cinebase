@@ -118,8 +118,8 @@ Google oggi raccomanda OAuth e `Sign in with Google`, ma per un backend .NET che
 2. Terminata l'attivazione, l'operatore umano apre la pagina ufficiale delle password per app.
 3. Nella pagina delle password per app crea una nuova password dedicata al progetto, con un nome riconoscibile come `CineBase SMTP`.
 4. Copia il valore generato e lo conserva in modo sicuro. Questo valore sostituisce la password normale dell'account nell'applicazione SMTP.
-5. Apre `backend/FilmAPI/.env.example` per verificare i nomi ufficiali delle variabili attese dal progetto.
-6. Crea oppure aggiorna `backend/FilmAPI/.env`.
+5. Apre `backend/.env.example` per verificare i nomi ufficiali delle variabili attese dal progetto.
+6. Crea oppure aggiorna `backend/.env`.
 7. Inserisce le credenziali Gmail nelle variabili SMTP del backend.
 8. Riavvia il backend. Questo passaggio è necessario perché `backend/FilmAPI/Program.cs` invoca `Env.Load();` all'avvio e quindi rilegge `.env` solo a processo avviato.
 9. Esegue un invio di prova appena `EmailService` o un endpoint di test è disponibile.
@@ -188,8 +188,8 @@ Il primo caso può essere usato in laboratorio come alternativa a Gmail. Il seco
 1. L'operatore umano apre `https://account.microsoft.com/security` e attiva la verifica in due passaggi seguendo la guida ufficiale Microsoft.
 2. Dopo l'attivazione apre la pagina ufficiale delle `App passwords`.
 3. Genera una password per app dedicata al progetto.
-4. Apre `backend/FilmAPI/.env.example` per controllare i nomi delle variabili richieste dal backend.
-5. Crea oppure aggiorna `backend/FilmAPI/.env`.
+4. Apre `backend/.env.example` per controllare i nomi delle variabili richieste dal backend.
+5. Crea oppure aggiorna `backend/.env`.
 6. Inserisce i valori SMTP del proprio account personale.
 7. Riavvia il backend e prova l'invio.
 
@@ -302,7 +302,7 @@ Twilio SendGrid offre sia Web API sia SMTP relay. La documentazione ufficiale ra
 6. Apre `Settings > Sender Authentication`.
 7. Per un test rapido esegue `Single Sender Verification`.
 8. Compila i campi richiesti e conferma l'indirizzo mittente cliccando il link ricevuto via email.
-9. Aggiorna `backend/FilmAPI/.env` con host, porta e credenziali SMTP.
+9. Aggiorna `backend/.env` con host, porta e credenziali SMTP.
 10. Riavvia il backend ed esegue un invio di prova.
 
 ## 6.5 Variabili d'ambiente da impostare per Twilio SendGrid via SMTP relay
@@ -370,14 +370,14 @@ Una strategia molto equilibrata è questa:
 
 ## 7. Configurazione applicativa consigliata
 
-Nel repository il backend carica automaticamente le variabili da `backend/FilmAPI/.env` perché `backend/FilmAPI/Program.cs` contiene `Env.Load();`.
+Nel repository il backend carica automaticamente le variabili da `backend/.env` perché `backend/FilmAPI/Program.cs` carica esplicitamente quel file all'avvio.
 
-I placeholder ufficiali sono già presenti in `backend/FilmAPI/.env.example`.
+I placeholder ufficiali sono già presenti in `backend/.env.example`.
 
 ## 7.1 Procedura operativa nel repository
 
-1. L'operatore umano apre `backend/FilmAPI/.env.example`.
-2. Crea oppure aggiorna `backend/FilmAPI/.env`.
+1. L'operatore umano apre `backend/.env.example`.
+2. Crea oppure aggiorna `backend/.env`.
 3. Valorizza solo le variabili del provider email scelto.
 4. Evita di pubblicare o versionare le credenziali reali.
 5. Riavvia il backend dopo ogni modifica alle variabili SMTP.

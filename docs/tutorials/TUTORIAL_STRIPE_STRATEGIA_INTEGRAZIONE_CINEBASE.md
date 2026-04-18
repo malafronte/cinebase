@@ -451,7 +451,7 @@ Conclusione pratica:
 
 Una volta recuperate le chiavi corrette, occorre riportarle nei file di configurazione locali del progetto.
 
-Backend `backend/FilmAPI/.env`:
+Backend `backend/.env`:
 
 ```text
 STRIPE_API_KEY=sk_test_...
@@ -504,7 +504,7 @@ Questa scelta è coerente con l'architettura prevista per `CineBase`, che userà
 
 ### 10.1 Backend
 
-In `backend/FilmAPI/.env`:
+In `backend/.env`:
 
 ```text
 STRIPE_API_KEY=sk_test_...

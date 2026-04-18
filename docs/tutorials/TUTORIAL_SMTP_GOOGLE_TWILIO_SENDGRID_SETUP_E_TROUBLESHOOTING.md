@@ -53,7 +53,7 @@ Questo tutorial non spiega solo come impostare i parametri: spiega anche quale s
 
 ## 3. Premessa architetturale su CineBase
 
-Il backend di `CineBase` legge le variabili d'ambiente dal file `backend/FilmAPI/.env` all'avvio, perché in `backend/FilmAPI/Program.cs` è presente:
+Il backend di `CineBase` legge le variabili d'ambiente dal file `backend/.env` all'avvio, perché in `backend/FilmAPI/Program.cs` è presente:
 
 ```csharp
 Env.Load();
@@ -143,8 +143,8 @@ Questo scenario è consigliato quando serve:
 3. Completata la verifica in due passaggi, apre la pagina ufficiale delle password per app.
 4. Crea una nuova password per app, con un nome esplicito come `CineBase SMTP`.
 5. Copia il valore generato da Google e lo conserva in modo sicuro.
-6. Apre `backend/FilmAPI/.env.example` per verificare i nomi delle variabili richieste dal progetto.
-7. Crea oppure aggiorna `backend/FilmAPI/.env`.
+6. Apre `backend/.env.example` per verificare i nomi delle variabili richieste dal progetto.
+7. Crea oppure aggiorna `backend/.env`.
 8. Inserisce nel file i valori Gmail.
 9. Riavvia il backend.
 10. Esegue un invio di prova.
@@ -215,7 +215,7 @@ Procedura:
 7. Seleziona `Single Sender Verification`.
 8. Compila il form con nome mittente, email mittente, indirizzo aziendale e metadati richiesti dalla console.
 9. Conferma il mittente cliccando il link ricevuto via email.
-10. Aggiorna `backend/FilmAPI/.env` con i parametri SMTP di `Twilio SendGrid`.
+10. Aggiorna `backend/.env` con i parametri SMTP di `Twilio SendGrid`.
 11. Riavvia il backend.
 12. Esegue un invio di prova.
 
@@ -292,7 +292,7 @@ Conclusione pratica:
 
 Procedura raccomandata:
 
-1. L'operatore umano aggiorna `backend/FilmAPI/.env` con uno dei due blocchi documentati.
+1. L'operatore umano aggiorna `backend/.env` con uno dei due blocchi documentati.
 2. Riavvia il backend.
 3. Verifica che il processo parta senza eccezioni di configurazione.
 4. Esegue un test di invio con un destinatario reale di laboratorio.
@@ -305,7 +305,7 @@ Procedura raccomandata:
 
 ```mermaid
 flowchart TD
-    A[Operatore prepara credenziali] --> B[Aggiorna backend/FilmAPI/.env]
+    A[Operatore prepara credenziali] --> B[Aggiorna backend/.env]
     B --> C[Riavvia backend]
     C --> D[Esegue invio di prova]
     D --> E{Invio riuscito?}
@@ -408,7 +408,7 @@ Controlli da fare:
 
 - il provider SMTP scelto è noto
 - le credenziali reali sono state recuperate da fonti ufficiali
-- `backend/FilmAPI/.env` è stato aggiornato correttamente
+- `backend/.env` è stato aggiornato correttamente
 - il backend è stato riavviato dopo la modifica del file `.env`
 - il mittente è coerente con il provider scelto
 - nel caso Google è stata generata una password per app

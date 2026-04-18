@@ -277,7 +277,7 @@ Fantascienza, Thriller, Animazione, Documentario, Romantico, Storico
    - PK composita `FilmCategoria(FilmId, CategoriaId)`
    - indici unici su `Categoria.Nome`, `User.Email`, `RefreshToken.Token`
    - relazioni e delete behaviors come da sezione 3.3
-5. Aggiornare `backend/FilmAPI/.env` e `.env.example`.
+5. Aggiornare `backend/.env` e `backend/.env.example`.
 6. Configurare JWT in `Program.cs` (`AddAuthentication().AddJwtBearer(...)`) leggendo env.
 7. NON abilitare ancora `UseAuthentication()`/`UseAuthorization()`.
 8. Creare migration: `dotnet ef migrations add AddCategorieAndAuth`.

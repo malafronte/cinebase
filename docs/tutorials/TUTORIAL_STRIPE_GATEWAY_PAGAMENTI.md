@@ -460,7 +460,7 @@ Nel contesto di `CineBase`, la Fase 7 richiede una soluzione bilanciata tra semp
 
 ### 11.1 Configurazione prevista
 
-Backend `backend/FilmAPI/.env`:
+Backend `backend/.env`:
 
 ```text
 STRIPE_API_KEY=sk_test_...
