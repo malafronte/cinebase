@@ -20,7 +20,7 @@ Branch target suggerito: `dev_iteration_4`
 | FASE 6 - Backend seat map, hold posti e ordine pendente | **Completata** | 2026-04-17 | DTO checkout, SeatHoldService su ShowPostoStato, CheckoutService, 7 endpoint, background cleanup, limite 10 posti, 20 test (inclusi concorrenza) |
 | FASE 7 - Backend pagamento, credito piattaforma e finalizzazione checkout | **Completata** | 2026-04-18 | Stripe.net integrato con gateway astratto, Pagamento/Credito services, finalizzazione idempotente ordine, webhook replay-safe, liste ordini/ticket e 6 test integrazione dedicati |
 | FASE 8 - Backend ticketing digitale, PDF/email e validazione biglietti | **Completata** | 2026-04-18 | `BigliettoService`, `PdfService`, `EmailService`, `ValidazioneBigliettoService`, endpoint PDF/validazione, 6 test integrazione dedicati e smoke test SMTP reale |
-| FASE 9 - Frontend `programmazione.html` v2 + modale scelta cinema | Pending | - | - |
+| FASE 9 - Frontend `programmazione.html` v2 + modale scelta cinema | **Completata** | 2026-04-18 | Pagina film-centric con tabs (In evidenza/In uscita/Tutti), search, filtro categoria, modale selezione cinema, persistenza cinema preferito (localStorage + backend), sincronizzazione login, aggiornamento navbar |
 | FASE 10 - Frontend `scheda-film.html` + `my-cinemas.html` | Pending | - | - |
 | FASE 11 - Frontend `acquista.html`, `pagamento.html`, `esito-acquisto.html`, `profilo.html` v2 | Pending | - | - |
 | FASE 12 - Frontend admin: sale, show, ricarica credito, validazione ticket | Pending | - | - |

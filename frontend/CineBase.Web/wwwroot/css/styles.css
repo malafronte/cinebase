@@ -724,3 +724,58 @@ img {
               border-color 0.3s ease,
               box-shadow 0.3s ease !important;
 }
+
+/* ========================================================================
+   Programmazione v2 - Tabs
+   ======================================================================== */
+
+.tab-btn {
+  color: var(--brand-on-surface-variant);
+  background: var(--brand-surface-container);
+}
+
+.tab-btn:hover {
+  color: var(--brand-on-surface);
+  background: var(--brand-surface-container-high);
+}
+
+.active-tab {
+  color: #1A1B2E;
+  background: var(--brand-gold);
+}
+
+.dark .active-tab {
+  color: #0A0A12;
+}
+
+.active-tab:hover {
+  filter: brightness(1.05);
+}
+
+/* ========================================================================
+   Programmazione v2 - Line Clamp
+   ======================================================================== */
+
+.line-clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ========================================================================
+   Programmazione v2 - Modal Scrollbar
+   ======================================================================== */
+
+#cinema-list::-webkit-scrollbar {
+  width: 4px;
+}
+
+#cinema-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+#cinema-list::-webkit-scrollbar-thumb {
+  background: var(--brand-outline-variant);
+  border-radius: 10px;
+}

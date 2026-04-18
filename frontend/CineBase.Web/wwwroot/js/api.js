@@ -346,5 +346,30 @@ deleteFilm: (id) => apiFetch(`/films/${id}`, { method: 'DELETE' }),
   updateRuolo: (id, data) => apiFetch(`/admin/utenti/${id}/ruolo`, {
     method: 'PUT',
     body: JSON.stringify(data)
-  })
+  }),
+
+  // Programmazione v2 (film-centric)
+  getProgrammazioneFilms: (params = {}) => {
+    const query = new URLSearchParams();
+    if (params.tab) query.set('tab', params.tab);
+    if (params.search) query.set('search', params.search);
+    if (params.categoriaId) query.set('categoriaId', String(params.categoriaId));
+    if (params.cinemaId) query.set('cinemaId', String(params.cinemaId));
+    const queryString = query.toString();
+    return apiFetch(`/programmazione/films${queryString ? `?${queryString}` : ''}`);
+  },
+  getProgrammazioneCinemas: (params = {}) => {
+    const query = new URLSearchParams();
+    if (params.lat != null) query.set('lat', String(params.lat));
+    if (params.lng != null) query.set('lng', String(params.lng));
+    const queryString = query.toString();
+    return apiFetch(`/programmazione/cinemas${queryString ? `?${queryString}` : ''}`);
+  },
+  getCinemaPreferito: () => apiFetch('/profilo/cinema-preferito'),
+  setCinemaPreferito: (cinemaId) => {
+    if (cinemaId == null) {
+      return apiFetch('/profilo/cinema-preferito', { method: 'PUT' });
+    }
+    return apiFetch(`/profilo/cinema-preferito/${cinemaId}`, { method: 'PUT' });
+  }
 };

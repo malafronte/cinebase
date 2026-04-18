@@ -8,7 +8,12 @@
     </a>
     
     <!-- Desktop Links -->
-    <div class="hidden md:flex items-center gap-6">
+    <div class="hidden md:flex items-center gap-4">
+      <!-- Selected Cinema -->
+      <div id="navbar-cinema-display" class="hidden items-center gap-2 px-3 py-1.5 rounded-full bg-brand-surface-container border border-brand-outline-variant/20">
+        <i class="fa-solid fa-location-dot text-brand-gold text-sm"></i>
+        <span id="navbar-selected-cinema" class="text-sm font-medium text-brand-on-surface max-w-32 truncate"></span>
+      </div>
       <a href="/programmazione.html" class="btn-outline-brand text-sm tracking-widest">
         Programmazione
       </a>
@@ -62,6 +67,15 @@
   <!-- Mobile Menu -->
   <div id="mobile-menu" class="hidden md:hidden glass-panel border-t border-brand-outline-variant/20">
     <div class="px-4 py-4 space-y-4">
+      <!-- Selected Cinema Mobile -->
+      <div id="mobile-navbar-cinema-display" class="hidden items-center gap-2 px-3 py-2 rounded-xl bg-brand-surface-container border border-brand-outline-variant/20">
+        <i class="fa-solid fa-location-dot text-brand-gold"></i>
+        <div>
+          <p class="text-xs text-brand-on-surface-variant">Cinema</p>
+          <span id="mobile-navbar-selected-cinema" class="text-sm font-medium text-brand-on-surface"></span>
+        </div>
+      </div>
+
       <div class="space-y-1">
         <p class="text-xs uppercase tracking-widest text-brand-on-surface-variant">Navigazione</p>
         <a href="/programmazione.html" class="block py-2 text-center rounded-xl btn-outline-brand">Programmazione</a>
@@ -192,7 +206,34 @@
   });
 
   window.updateAuthUI = updateAuthUI;
-  
+
+  function updateCinemaDisplay(cinemaName) {
+    const desktopDisplay = document.getElementById('navbar-cinema-display');
+    const desktopName = document.getElementById('navbar-selected-cinema');
+    const mobileDisplay = document.getElementById('mobile-navbar-cinema-display');
+    const mobileName = document.getElementById('mobile-navbar-selected-cinema');
+
+    if (cinemaName) {
+      if (desktopDisplay) desktopDisplay.classList.remove('hidden');
+      if (desktopDisplay) desktopDisplay.classList.add('flex');
+      if (desktopName) desktopName.textContent = cinemaName;
+      if (mobileDisplay) mobileDisplay.classList.remove('hidden');
+      if (mobileDisplay) mobileDisplay.classList.add('flex');
+      if (mobileName) mobileName.textContent = cinemaName;
+    } else {
+      if (desktopDisplay) {
+        desktopDisplay.classList.add('hidden');
+        desktopDisplay.classList.remove('flex');
+      }
+      if (mobileDisplay) {
+        mobileDisplay.classList.add('hidden');
+        mobileDisplay.classList.remove('flex');
+      }
+    }
+  }
+
+  window.updateNavbarCinema = updateCinemaDisplay;
+
   if (typeof window.initializeNavbar === 'function') {
     const originalInitialize = window.initializeNavbar;
     window.initializeNavbar = function() {
@@ -202,9 +243,12 @@
   } else {
     window.initializeNavbar = updateAuthUI;
   }
-  
+
   updateAuthUI();
-  
+
   document.addEventListener('components:loaded', updateAuthUI);
+  document.addEventListener('cinema:changed', (e) => {
+    updateCinemaDisplay(e.detail?.cinemaName || null);
+  });
 })();
 </script>

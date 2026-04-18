@@ -2,6 +2,37 @@
 
 ## 2026-04-18
 
+### Iterazione 4 - Fase 9: Frontend `programmazione.html` v2 + modale scelta cinema
+
+#### Added
+- `wwwroot/programmazione.html`: pagina completamente riprogettata come esperienza film-centric con:
+  - header cinema selezionato con nome, citta e indirizzo
+  - bottone "Cambia cinema" che apre modale selezione
+  - tabs "In evidenza", "In uscita", "Tutti i film"
+  - search input per titolo film con debounce
+  - filtro categoria
+  - griglia card film con copertina, titolo, durata, categorie, indicatore disponibilita
+  - stati empty: nessun cinema selezionato, nessun film trovato
+- `wwwroot/js/pages/programmazione.js`: riscritto completamente con:
+  - `CinemaManager` per persistenza cinema preferito (localStorage per anonimo, backend per autenticato)
+  - sincronizzazione cinema preferito al caricamento pagina (backend -> localStorage o viceversa)
+  - modale selezione cinema con search, ordinamento per distanza (geolocalizzazione), card cinema
+  - caricamento film da `GET /programmazione/films` con tab/search/categoria/cinemaId
+  - rendering card film con indicatore disponibilita nel cinema selezionato
+  - navigazione a `scheda-film.html` al click su card
+  - evento `cinema:changed` per sincronizzazione navbar
+- `wwwroot/components/navbar-landing.html`: aggiunto indicatore cinema selezionato (desktop + mobile)
+- `wwwroot/js/api.js`: aggiunti metodi `getProgrammazioneFilms`, `getProgrammazioneCinemas`, `getCinemaPreferito`, `setCinemaPreferito`
+- `wwwroot/css/styles.css`: aggiunti stili per tabs, line-clamp, modal scrollbar
+
+#### Changed
+- `wwwroot/programmazione.html`: da pagina proiezione-centric a pagina film-centric
+- `wwwroot/js/pages/programmazione.js`: da logica basata su proiezioni/films/cinemas separati a logica film-centric con API aggregata
+
+#### Verified
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **213/213 PASS**
+- Build frontend `CineBase.Web`: **OK**
+
 ### Iterazione 4 - Fase 8: Backend ticketing digitale, PDF/email e validazione biglietti
 
 #### Added

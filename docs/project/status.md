@@ -17,7 +17,7 @@ Data aggiornamento: 2026-04-18
 | FASE 6 - Backend seat map, hold posti e ordine pendente | **Completata** | 2026-04-17 | DTO checkout, SeatHoldService su ShowPostoStato, CheckoutService, 7 endpoint, background cleanup, limite 10 posti, 20 test (inclusi concorrenza) |
 | FASE 7 - Backend pagamento, credito piattaforma e finalizzazione checkout | **Completata** | 2026-04-18 | Stripe.net integrato, finalizzazione ordine idempotente, webhook replay-safe, credito piattaforma e liste ordini/ticket |
 | FASE 8 - Backend ticketing digitale, PDF/email e validazione biglietti | **Completata** | 2026-04-18 | Ticketing digitale backend completato: emissione ticket, PDF multipagina, email SMTP provider-agnostic, download PDF ordine, validazione biglietti, 6 test integrazione e smoke test SMTP reale |
-| FASE 9 - Frontend `programmazione.html` v2 + modale scelta cinema | Pending | - | - |
+| FASE 9 - Frontend `programmazione.html` v2 + modale scelta cinema | **Completata** | 2026-04-18 | Pagina film-centric con tabs, search, filtro categoria, modale cinema, persistenza cinema preferito (localStorage + backend sync), navbar aggiornata |
 | FASE 10 - Frontend `scheda-film.html` + `my-cinemas.html` | Pending | - | - |
 | FASE 11 - Frontend `acquista.html`, `pagamento.html`, `esito-acquisto.html`, `profilo.html` v2 | Pending | - | - |
 | FASE 12 - Frontend admin: sale, show, ricarica credito, validazione ticket | Pending | - | - |
@@ -41,6 +41,35 @@ Data aggiornamento: 2026-04-18
 - Backend pagamento, credito e ticketing digitale: **stabile**, PDF/email e validazione biglietti operativi, invio SMTP reale collaudato
 - Frontend: **stabile**, dual-theme light/dark funzionante, responsive mobile, auth reale con token lifecycle, route guard attivi e navigazione role-aware, area personale con profilo e prenotazioni, listing admin con ricerca + paginazione server-side
 - RBAC backend/frontend: **verificato**, tutti i redirect coerenti con matrice permessi
+
+## Completato in sessione 2026-04-18 (Iterazione 4 — Fase 9: Frontend programmazione.html v2 + modale scelta cinema)
+
+### Frontend — Programmazione v2 (film-centric)
+- `wwwroot/programmazione.html`: completamente riprogettata con:
+  - header cinema selezionato (nome, citta, indirizzo) con bottone "Cambia cinema"
+  - tabs "In evidenza", "In uscita", "Tutti i film" con stato attivo
+  - search input per titolo con debounce 300ms
+  - filtro categoria dropdown
+  - griglia card film responsive (1-4 colonne)
+  - stati empty: nessun cinema selezionato, nessun film trovato, caricamento
+  - modale selezione cinema con search, lista cinema con tipologie e distanza
+- `wwwroot/js/pages/programmazione.js`: riscritto completamente con:
+  - `CinemaManager` per persistenza cinema preferito:
+    - anonimo: `localStorage` chiave `cb_selected_cinema`
+    - autenticato: `GET/PUT /profilo/cinema-preferito`
+    - sincronizzazione bidirezionale al caricamento pagina
+  - caricamento film da `GET /programmazione/films` con tab/search/categoria/cinemaId
+  - rendering card film con copertina, titolo, durata, categorie, indicatore disponibilita
+  - navigazione a `scheda-film.html?id=X&cinema=Y` al click su card
+  - geolocalizzazione browser per ordinamento cinema per distanza
+  - evento custom `cinema:changed` per sincronizzazione componenti
+- `wwwroot/components/navbar-landing.html`: aggiunto indicatore cinema selezionato (desktop badge + mobile section)
+- `wwwroot/js/api.js`: aggiunti metodi `getProgrammazioneFilms`, `getProgrammazioneCinemas`, `getCinemaPreferito`, `setCinemaPreferito`
+- `wwwroot/css/styles.css`: aggiunti stili per tabs, line-clamp, modal scrollbar
+
+### Verifiche
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **213/213 PASS**
+- Build frontend `CineBase.Web`: **OK**
 
 ## Completato in sessione 2026-04-18 (Iterazione 4 — Fase 8: Backend ticketing digitale, PDF/email e validazione biglietti)
 
