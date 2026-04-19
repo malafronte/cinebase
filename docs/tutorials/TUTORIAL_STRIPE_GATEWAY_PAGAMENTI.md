@@ -46,6 +46,7 @@ Stripe è un'infrastruttura di pagamento che mette a disposizione:
 
 - API server-side per creare e gestire pagamenti
 - componenti frontend sicuri per raccogliere i dati di carta senza farli transitare sul server applicativo
+- pagine hosted di checkout gestite direttamente da Stripe
 - dashboard operativa per consultare pagamenti, errori, eventi e webhook
 - webhook per notificare eventi che avvengono fuori dal ciclo immediato della richiesta HTTP dell'applicazione
 
@@ -68,18 +69,18 @@ Nel flusso standard partecipano quattro attori principali.
 
 Il frontend:
 
-- mostra il form di pagamento
-- inizializza Stripe.js con la `publishable key`
-- usa Stripe Elements o Payment Element per raccogliere i dati carta
-- riceve dal backend le informazioni necessarie per completare il pagamento, tipicamente il `client_secret` di un `PaymentIntent`
-- usa il `client_secret` per confermare quello specifico pagamento, non per inizializzare Stripe in generale
+- mostra il riepilogo del pagamento e la UX di acquisto
+- inizializza Stripe.js con la `publishable key` quando il flusso lo richiede
+- nel modello embedded usa Stripe Elements o Payment Element per raccogliere i dati carta
+- nel modello hosted reindirizza l'utente a una `Checkout Session` creata dal backend
+- riceve dal backend solo le informazioni strettamente necessarie per il flusso scelto
 
 ### 3.2 Backend applicativo
 
 Il backend:
 
 - calcola il totale reale dell'ordine
-- crea il `PaymentIntent`
+- crea il `PaymentIntent` oppure la `Checkout Session`, a seconda del flusso scelto
 - salva gli identificativi Stripe rilevanti
 - verifica lo stato del pagamento
 - finalizza l'ordine solo quando il pagamento è valido
@@ -89,7 +90,7 @@ Il backend:
 Stripe:
 
 - conserva e processa i dati di pagamento
-- restituisce lo stato del `PaymentIntent`
+- restituisce lo stato del pagamento e degli oggetti Stripe coinvolti
 - invia webhook quando un evento cambia stato o deve essere notificato al backend
 
 ### 3.4 Dashboard Stripe
@@ -193,6 +194,11 @@ Conclusione importante:
 - la `publishable key` è stabile e appartiene alla configurazione frontend
 - il `client_secret` è dinamico e viene creato ogni volta che nasce un nuovo `PaymentIntent`
 
+Nota di contesto per `CineBase`:
+
+- nel flusso storico con `Stripe Elements`, il `client_secret` era centrale nel browser
+- nella direzione hosted con `Stripe Checkout`, il `client_secret` non è il perno del flusso lato frontend, perché il browser riceve soprattutto una URL di checkout hosted
+
 ### 4.5 Test mode e live mode
 
 Stripe separa rigorosamente i due mondi:
@@ -210,7 +216,7 @@ Regola importante:
 
 ## 5. Oggetti principali di Stripe da conoscere
 
-Per l'integrazione di `CineBase`, l'oggetto centrale è il `PaymentIntent`.
+Per comprendere correttamente Stripe, gli oggetti più utili da conoscere sono `PaymentIntent`, `Checkout Session` ed `Event`.
 
 ### 5.1 PaymentIntent
 
@@ -226,6 +232,8 @@ Contiene almeno:
 - `client_secret`, usato dal frontend per confermare il pagamento
 
 Si può immaginare il `PaymentIntent` come la controparte Stripe di un tentativo di pagamento lato business.
+
+Nel modello `Stripe Checkout`, il `PaymentIntent` continua a esistere dietro le quinte, ma l'oggetto applicativamente più visibile al frontend è la `Checkout Session`.
 
 ### 5.1.1 Come si collega a publishable key e client_secret
 
@@ -244,19 +252,38 @@ In forma sintetica:
 
 Quindi non sono due nomi diversi per la stessa cosa: sono due elementi distinti, con ruoli diversi e con origine diversa.
 
-### 5.2 Payment Method
+### 5.2 Checkout Session
+
+Una `Checkout Session` rappresenta una sessione di pagamento hosted da Stripe.
+
+Contiene tipicamente:
+
+- un `id`, ad esempio `cs_...`
+- una URL di checkout hosted
+- importo e descrizione coerenti con il pagamento
+- metadati applicativi
+
+Nel modello hosted:
+
+- il backend crea la sessione
+- il frontend reindirizza l'utente alla URL della sessione
+- il backend usa webhook e riconciliazione per consolidare il risultato
+
+### 5.3 Payment Method
 
 Il `PaymentMethod` rappresenta il metodo di pagamento usato, ad esempio una carta.
 
 Nella maggior parte dei casi moderni, il frontend non costruisce manualmente questo oggetto: Stripe Elements lo gestisce internamente durante la conferma del pagamento.
 
-### 5.3 Event
+### 5.4 Event
 
 Un `Event` è una notifica generata da Stripe quando qualcosa accade:
 
 - `payment_intent.succeeded`
 - `payment_intent.payment_failed`
 - `payment_intent.canceled`
+- `checkout.session.completed`
+- `checkout.session.expired`
 
 Questi eventi sono la base dei webhook.
 
@@ -276,23 +303,21 @@ sequenceDiagram
     participant ST as Stripe
 
     U->>FE: Conferma acquisto
-    FE->>BE: Crea PaymentIntent
-    BE->>ST: Create PaymentIntent
-    ST-->>BE: client_secret + payment_intent_id
-    BE-->>FE: dati per conferma
-    FE->>ST: Conferma pagamento con Stripe.js
-    ST-->>FE: esito pagamento
-    FE->>BE: Richiesta finalizzazione ordine
-    BE->>ST: Recupera PaymentIntent
-    ST-->>BE: stato = succeeded
+    FE->>BE: Avvia checkout
+    BE->>ST: Create Checkout Session
+    ST-->>BE: checkout_url + checkout_session_id
+    BE-->>FE: URL hosted
+    FE->>ST: Redirect a Stripe Checkout
+    ST-->>FE: Redirect di ritorno applicativo
+    FE->>BE: Richiesta stato ordine
     BE-->>FE: ordine finalizzato
 ```
 
 ### 6.2 Vantaggi del modello sincrono
 
-- è più facile da capire nelle prime fasi didattiche
-- è molto utile in sviluppo locale
-- permette di partire senza dover subito configurare URL pubblici o webhook forwarding
+- aiuta a dare feedback rapido all'utente
+- è utile anche in sviluppo locale per la parte applicativa del ritorno sul sito
+- resta comprensibile anche quando il pagamento reale viene confermato tramite webhook
 
 ### 6.3 Limiti del modello sincrono
 
@@ -304,9 +329,9 @@ sequenceDiagram
 
 Il modello sincrono è adeguato quando:
 
-- il progetto è in fase iniziale o didattica
-- si vuole validare prima il flusso base ordine-pagamento
-- il deployment definitivo non è ancora pronto
+- si vuole dare feedback rapido all'utente al ritorno sul sito
+- si vuole mostrare uno stato applicativo immediato
+- il progetto affianca comunque webhook e riconciliazione backend
 
 ---
 
@@ -324,13 +349,12 @@ sequenceDiagram
     participant ST as Stripe
 
     U->>FE: Conferma acquisto
-    FE->>BE: Crea PaymentIntent
-    BE->>ST: Create PaymentIntent
-    ST-->>BE: client_secret + payment_intent_id
-    BE-->>FE: dati per conferma
-    FE->>ST: Conferma pagamento con Stripe.js
-    ST-->>FE: esito client-side
-    ST->>BE: Webhook payment_intent.succeeded
+    FE->>BE: Avvia checkout hosted
+    BE->>ST: Create Checkout Session
+    ST-->>BE: checkout_session_id + url
+    BE-->>FE: URL hosted
+    FE->>ST: Redirect a Stripe Checkout
+    ST->>BE: Webhook checkout.session.completed
     BE->>BE: Verifica firma + idempotenza
     BE->>BE: Finalizza ordine
     BE-->>ST: 200 OK
@@ -400,10 +424,10 @@ Backend:  http://localhost:5000
 
 ### 9.1 Cosa funziona bene in locale
 
-- creazione di `PaymentIntent`
-- utilizzo di Stripe.js con chiave pubblica test
-- conferma del pagamento con carte di test
-- verifica server-side dello stato del `PaymentIntent`
+- creazione di `Checkout Session`
+- redirect verso Stripe Checkout in `test mode`
+- ritorno su URL applicativo CineBase
+- verifica server-side dello stato dell'ordine e della sessione
 
 ### 9.2 Cosa non funziona da solo in locale
 
@@ -417,7 +441,7 @@ Quindi i webhook in locale richiedono una delle seguenti soluzioni:
 
 ### 9.3 Implicazione pratica
 
-In locale si può sviluppare bene il flusso base anche senza webhook, purché il backend verifichi lo stato del `PaymentIntent` prima di finalizzare l'ordine.
+In locale si può sviluppare parte del flusso anche prima di collaudare i webhook, ma la strategia hosted di `CineBase` richiede comunque test reali di webhook e riconciliazione prima di poter essere considerata robusta.
 
 ---
 
@@ -463,24 +487,23 @@ Nel contesto di `CineBase`, la Fase 7 richiede una soluzione bilanciata tra semp
 Backend `backend/.env`:
 
 ```text
-STRIPE_API_KEY=sk_test_...
+STRIPE_SECRET_API_KEY=sk_test_...
 STRIPE_WEBHOOK_SECRET=whsec_...
 ```
 
-Frontend `frontend/CineBase.Web/.env`:
+Frontend:
 
-```text
-STRIPE_PUBLISHABLE_KEY=pk_test_...
-```
+- la publishable key va esposta runtime dal backend
+- non va duplicata in un `.env` dedicato del frontend
 
 ### 11.2 Flusso consigliato per la prima implementazione
 
-1. L'utente crea o recupera un ordine `Pending` a partire da un hold valido.
+1. L'utente crea o recupera un ordine a partire da un hold valido.
 2. Il backend calcola il totale reale.
-3. Se serve pagamento carta, il backend crea un `PaymentIntent` con `metadata` che includano almeno `orderId` e `userId`.
-4. Il frontend conferma il pagamento con Stripe.js.
-5. Il backend verifica direttamente lo stato del `PaymentIntent` prima di marcare l'ordine come `Paid`.
-6. Il webhook Stripe viene comunque implementato e reso replay-safe.
+3. Se la quota carta è zero, il backend finalizza senza Stripe.
+4. Se la quota carta è maggiore di zero, il backend crea una `Checkout Session` con metadati coerenti.
+5. Il frontend reindirizza l'utente a Stripe Checkout.
+6. Il backend usa webhook e riconciliazione per marcare l'ordine come `Paid` in modo idempotente.
 
 ### 11.3 Cosa non dovrebbe fare il frontend
 
@@ -495,7 +518,7 @@ Il frontend non dovrebbe:
 Il backend dovrebbe:
 
 - ricalcolare il totale
-- verificare che il `PaymentIntent` sia davvero in stato compatibile con il completamento
+- verificare che sessione ed eventi Stripe siano davvero compatibili con il completamento
 - validare ownership tra ordine e utente
 - completare la finalizzazione in transazione idempotente
 

@@ -179,7 +179,7 @@ Nota importante:
 
 1. Avviare il backend `FilmAPI` su `http://localhost:5000`.
 2. Verificare che l'endpoint `/payments/stripe/webhook` esista.
-3. Configurare `STRIPE_API_KEY` nel backend.
+3. Configurare `STRIPE_SECRET_API_KEY` nel backend.
 4. Avviare il listener Stripe CLI.
 
 ### 6.2 Sequenza pratica
@@ -217,16 +217,16 @@ Per lo sviluppo occorre sempre usare carte di test documentate da Stripe.
 
 ## 7. Eventi da ascoltare per il progetto
 
-Per la Fase 7 di `CineBase`, gli eventi minimi consigliati sono:
+Per la direzione hosted di `CineBase`, gli eventi minimi consigliati sono:
 
-- `payment_intent.succeeded`
+- `checkout.session.completed`
+- `checkout.session.expired`
 - `payment_intent.payment_failed`
-- `payment_intent.canceled`
 
 Listener filtrato:
 
 ```powershell
-stripe listen --events payment_intent.succeeded,payment_intent.payment_failed,payment_intent.canceled --forward-to localhost:5000/payments/stripe/webhook
+stripe listen --events checkout.session.completed,checkout.session.expired,payment_intent.payment_failed --forward-to localhost:5000/payments/stripe/webhook
 ```
 
 Vantaggio del filtro:
@@ -266,8 +266,8 @@ Non sostituiscono completamente il test del flusso reale ordine-pagamento, perch
 Per `CineBase`, il test migliore resta:
 
 1. creare davvero l'ordine `Pending`
-2. creare davvero il `PaymentIntent`
-3. confermare il pagamento con Stripe.js
+2. creare davvero la `Checkout Session`
+3. completare il checkout hosted in `test mode`
 4. osservare il webhook inoltrato da Stripe CLI
 
 ---
@@ -346,9 +346,9 @@ Cause frequenti:
 
 Cause frequenti:
 
-- metadati `orderId` mancanti nel `PaymentIntent`
+- metadati `orderId` mancanti nella `Checkout Session`
 - idempotenza non implementata correttamente
-- logica business del webhook non allineata a quella del flusso sincrono
+- logica business del webhook non allineata a quella del flusso hosted e della riconciliazione backend
 
 ### 11.4 L'evento arriva più volte
 
@@ -366,16 +366,17 @@ Non è necessariamente un errore. Il backend deve essere progettato per tollerar
 
 ### 12.2 Non dipendere da trigger simulati come unico test
 
-I trigger aiutano, ma il flusso reale con `PaymentIntent` confermato dal frontend va comunque provato.
+I trigger aiutano, ma il flusso reale con `Checkout Session` hosted e ritorno applicativo va comunque provato.
 
-### 12.3 Mettere metadati utili nei PaymentIntent
+### 12.3 Mettere metadati utili nelle Checkout Session
 
 Per `CineBase` è utile includere almeno:
 
 ```text
 orderId
+orderCode
 userId
-holdToken oppure orderCode
+showId
 ```
 
 ### 12.4 Annotare sempre quale secret è in uso
@@ -398,10 +399,10 @@ Questa sezione descrive un workflow concreto che può essere eseguito da un doce
 
 Verificare davvero tutti i punti seguenti:
 
-- il backend crea il `PaymentIntent`
-- Stripe lo porta a `succeeded` in `test mode`
-- il flusso sincrono può finalizzare l'ordine
-- il webhook inoltrato da Stripe CLI può finalizzare l'ordine senza callback applicativa aggiuntiva
+- il backend crea la `Checkout Session`
+- Stripe completa il checkout in `test mode`
+- il frontend torna su CineBase e interroga lo stato ordine
+- il webhook inoltrato da Stripe CLI finalizza o riconcilia l'ordine correttamente
 
 ### 13.2 Controlli preliminari
 
@@ -421,15 +422,10 @@ Poi verificare che almeno uno show abbia posti reali disponibili chiamando la `s
 2. leggere la `seat-map` di uno show con posti disponibili
 3. creare un hold
 4. creare un ordine `Pending`
-5. chiamare `POST /checkout/orders/{orderId}/pay`
-6. leggere il `StripePaymentIntentId` restituito
-7. confermare il `PaymentIntent` con token di test:
-
-```powershell
-stripe payment_intents confirm <PAYMENT_INTENT_ID> -d "payment_method_data[type]=card" -d "payment_method_data[card][token]=tok_visa"
-```
-
-8. richiamare `POST /checkout/orders/{orderId}/pay`
+5. chiamare `POST /checkout/orders/{orderId}/stripe-checkout-session`
+6. leggere la URL di checkout restituita
+7. completare il checkout hosted in `test mode`
+8. tornare su `esito-acquisto.html`
 9. verificare che l'ordine sia `Paid`
 10. verificare che i ticket siano stati generati
 
@@ -439,21 +435,21 @@ stripe payment_intents confirm <PAYMENT_INTENT_ID> -d "payment_method_data[type]
 2. avviare il listener:
 
 ```powershell
-stripe listen --events payment_intent.succeeded,payment_intent.payment_failed,payment_intent.canceled --forward-to localhost:5000/payments/stripe/webhook
+stripe listen --events checkout.session.completed,checkout.session.expired,payment_intent.payment_failed --forward-to localhost:5000/payments/stripe/webhook
 ```
 
 3. leggere il secret corretto con:
 
 ```powershell
-stripe listen --events payment_intent.succeeded,payment_intent.payment_failed,payment_intent.canceled --forward-to localhost:5000/payments/stripe/webhook --print-secret
+stripe listen --events checkout.session.completed,checkout.session.expired,payment_intent.payment_failed --forward-to localhost:5000/payments/stripe/webhook --print-secret
 ```
 
 4. assicurarsi che il backend usi proprio quel `whsec_...`
 5. creare hold e ordine come sopra
-6. chiamare `POST /checkout/orders/{orderId}/pay`
-7. confermare il `PaymentIntent` con `tok_visa`
+6. chiamare `POST /checkout/orders/{orderId}/stripe-checkout-session`
+7. completare il checkout hosted in `test mode`
 8. attendere il webhook
-9. verificare che l'ordine passi a `Paid` senza seconda chiamata applicativa a `pay`
+9. verificare che l'ordine passi a `Paid` senza finalizzazione manuale lato browser
 
 ### 13.5 Regola didattica importante: non usare raw card data
 

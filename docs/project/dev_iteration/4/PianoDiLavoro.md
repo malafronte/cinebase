@@ -24,6 +24,7 @@ Branch target suggerito: `dev_iteration_4`
 | FASE 9.1 - Progetto `FilmApiSeeder` e seed realistico database | **Completata** | 2026-04-18 | Progetto console standalone in `backend/scripts/FilmApiSeeder`, integrazione TMDB, seed film/cinema/sale/posti/show, reset sicuri e configurazione condivisa via `backend/.env` |
 | FASE 10 - Frontend `scheda-film.html` + `my-cinemas.html` | **Completata** | 2026-04-19 | Rail date orizzontale riusabile, show raggruppati per tipologia sala, bottoni orario auth-aware, route guard e template loader aggiornati |
 | FASE 11 - Frontend `acquista.html`, `pagamento.html`, `esito-acquisto.html`, `profilo.html` v2 | **Completata** | 2026-04-19 | Seat-map interattiva con countdown, keep-alive, layout desktop compatto e zoom avanzato; Stripe Elements embedded con finalizzazione sincrona, annullamento ordine pendente, configurazione Stripe runtime dal backend e prezzi confermati lato backend |
+| FASE 11.1 - Migrazione da Stripe Elements a Stripe Checkout hosted | Pending | - | Checkout Session hosted con webhook come source of truth, supporto robusto a credito piattaforma, pagamento misto, scadenza ordine in checkout e ritorno controllato su `esito-acquisto.html` |
 | FASE 12 - Frontend admin: sale, show, ricarica credito, validazione ticket | Pending | - | - |
 | FASE 13 - Test finali, cleanup legacy, hardening e documentazione | Pending | - | - |
 
@@ -1650,6 +1651,155 @@ Nota importante:
 - [x] Configurazione Stripe frontend centralizzata sul backend via `GET /config/frontend`
 - [x] Finalizzazione ordine post-Stripe e annullamento ordine pendente coperti dal flusso reale
 - [x] Affinamenti UX seat-map desktop e controlli zoom completati
+
+---
+
+### FASE 11.1 - Migrazione da Stripe Elements a Stripe Checkout hosted
+
+**Obiettivo**: sostituire il pagamento carta embedded con un flusso hosted Stripe Checkout, mantenendo il backend come source of truth economica e garantendo supporto solido a solo credito, solo carta e pagamento misto credito + carta.
+
+**Decisioni già fissate e non negoziabili**:
+
+- il flusso target ufficiale per il pagamento carta è `Stripe Checkout`, non `Stripe Elements`
+- `Stripe Elements` può restare solo come fallback tecnico temporaneo dietro feature flag durante la migrazione, non come destinazione finale della fase
+- il backend resta l'unica source of truth per totale ordine, quota credito, quota carta, stato ordine e stato posti
+- il frontend non deve mai marcare un ordine come pagato sulla base del solo redirect browser di ritorno da Stripe
+- il pagamento con solo credito sufficiente deve bypassare completamente Stripe
+- il pagamento misto deve riservare la quota credito prima del redirect e consolidarla solo a pagamento carta confermato
+- se checkout Stripe fallisce, viene annullato o scade, i posti devono essere rilasciati e il credito riservato deve essere restituito in modo idempotente
+- la fase non è considerata completata se il flusso hosted funziona solo in happy path senza copertura di cancel, expire, webhook duplicato e ritardo webhook
+
+**Riferimenti operativi fase**:
+
+- `docs/tutorials/TUTORIAL_STRIPE_GATEWAY_PAGAMENTI.md`
+- `docs/tutorials/TUTORIAL_STRIPE_STRATEGIA_INTEGRAZIONE_CINEBASE.md`
+- `docs/tutorials/TUTORIAL_STRIPE_CLI.md`
+- `docs/tutorials/TUTORIAL_STRIPE_ELEMENTS_VS_CHECKOUT_CINEBASE.md`
+
+**Strategia approvata per la fase**:
+
+- il pagamento con sola carta non usa più `stripe.confirmCardPayment(...)` nel browser, ma una `Checkout Session` hosted da Stripe
+- il pagamento con solo credito resta interamente interno al backend: se il credito è sufficiente non viene avviata alcuna procedura verso Stripe e si passa direttamente a finalizzazione ordine, biglietti, PDF ed email
+- il pagamento misto usa il backend per riservare la quota credito e crea una `Checkout Session` Stripe soltanto per il residuo carta
+- il redirect di ritorno da Stripe non è considerato prova di pagamento riuscito; la conferma reale arriva dal backend tramite webhook verificato e, in seconda battuta, tramite riconciliazione esplicita della sessione
+- mentre l'utente si trova sulla pagina hosted Stripe, i posti non dipendono più dal keep-alive frontend ma da un lock d'ordine temporaneo lato backend con scadenza controllata
+- il backend deve implementare cleanup automatico degli ordini hosted non finalizzati entro TTL, con rilascio posti e restore credito
+- la pagina `esito-acquisto.html` deve diventare pagina di riconciliazione stato, non pagina che deduce l'esito dal query string di ritorno
+
+**Attività**:
+
+1. Formalizzare il nuovo stato ordine per il checkout hosted.
+   - introdurre obbligatoriamente uno stato esplicito `CheckoutInProgress`, evitando di riusare `Pending` con semantica ambigua
+   - aggiungere a `Ordine` i campi necessari, almeno:
+      - `StripeCheckoutSessionId`
+      - `CheckoutExpiresAtUtc`
+      - `CreditoRiservato`
+      - `CheckoutCompletedAtUtc` opzionale
+      - `LastPaymentError` opzionale
+   - definire in modo prescrittivo le transizioni ammesse:
+     - `Pending -> CheckoutInProgress`
+     - `Pending -> Paid` per solo credito
+     - `CheckoutInProgress -> Paid`
+     - `CheckoutInProgress -> Cancelled`
+     - `CheckoutInProgress -> Expired`
+     - `CheckoutInProgress -> Failed`
+2. Evolvere il backend per creare una `Checkout Session` Stripe hosted.
+   - aggiungere endpoint autenticato tipo `POST /checkout/orders/{orderId}/stripe-checkout-session`
+   - calcolare lato backend il residuo carta reale a partire da totale ordine e credito richiesto
+   - se la quota carta è zero, non creare alcuna sessione Stripe e finalizzare direttamente l'ordine
+   - se la quota carta è maggiore di zero, creare la sessione con `mode=payment`, `success_url`, `cancel_url`, metadata ordine obbligatori (`orderId`, `orderCode`, `userId`, `showId`), idempotenza coerente e importo rigorosamente allineato al residuo backend
+3. Implementare la riserva credito per il pagamento misto.
+   - verificare il saldo nel momento di avvio checkout hosted
+   - riservare la quota credito senza considerarla subito definitivamente spesa
+   - confermare l'addebito del credito solo quando il backend finalizza l'ordine come pagato
+   - ripristinare la quota credito riservata se la sessione Stripe viene annullata, scade o fallisce
+4. Rendere il webhook Stripe la source of truth del pagamento carta hosted.
+   - gestire almeno `checkout.session.completed`, `checkout.session.expired`, `payment_intent.payment_failed` ed eventuali eventi duplicati in modo replay-safe
+   - verificare sempre firma webhook, importo, valuta, `metadata.orderId` e ownership logica dell'ordine
+   - finalizzare l'ordine una sola volta in maniera idempotente
+5. Introdurre una riconciliazione backend esplicita del ritorno da Stripe.
+   - aggiungere endpoint tipo `GET /checkout/orders/{orderId}/checkout-status`
+   - al ritorno su `esito-acquisto.html`, il frontend mostra stato di attesa e interroga il backend finché l'ordine non risulta `Paid`, `Cancelled`, `Expired` o `Failed`
+   - aggiungere un endpoint di riconciliazione manuale della sessione Stripe da usare quando il webhook non è ancora arrivato o è in ritardo
+   - il ritorno su `cancel_url` non deve annullare automaticamente l'ordine; il backend deve decidere se mantenerlo in `CheckoutInProgress`, marcarlo `Cancelled` o lasciarlo scadere secondo stato reale della sessione
+6. Adeguare la logica di lock posti all'uscita temporanea dal sito.
+   - convertire il semplice hold frontend-driven in un lock d'ordine con scadenza backend `CheckoutExpiresAtUtc`
+   - evitare che i posti tornino disponibili mentre l'utente sta completando il pagamento hosted
+   - estendere cleanup automatico per rilasciare posti e credito riservato sugli ordini scaduti o annullati
+7. Aggiornare `pagamento.html` e `pagamento.js` per il nuovo comportamento.
+   - mantenere la scelta `solo credito` / `solo carta` / `misto`
+   - rimuovere la raccolta dati carta embedded quando il flusso Checkout hosted sarà attivo
+   - per la quota carta, chiamare il backend per creare la sessione e fare redirect a Stripe
+   - per il solo credito, finalizzare direttamente via backend e portare l'utente a `esito-acquisto.html`
+   - per il pagamento misto, mostrare chiaramente quota credito riservata e quota carta da pagare su Stripe
+8. Aggiornare `esito-acquisto.html` e `esito-acquisto.js`.
+   - supportare il ritorno da `success_url` e `cancel_url`
+   - mostrare messaggi distinti per `pagamento in verifica`, `pagamento completato`, `pagamento annullato`, `ordine scaduto`
+   - guidare l'utente al retry solo quando il backend lo consente senza perdere coerenza sui posti
+9. Aggiornare i servizi backend coinvolti.
+   - `PagamentoService` per orchestrazione checkout hosted, finalizzazione e restore credito
+   - `CheckoutService` per lock ordine, scadenza e stato di riconciliazione
+   - `SeatHoldService` per l'interazione fra hold iniziale e lock d'ordine
+   - eventuale gateway Stripe dedicato alla `Checkout Session` separato dalla logica `PaymentIntent` embedded attuale
+10. Definire la strategia di migrazione dal flusso attuale al nuovo flusso.
+    - mantenere temporaneamente compatibilità con Stripe Elements dietro feature flag o configurazione esplicita denominata in modo chiaro, per esempio `STRIPE_PAYMENT_FLOW`
+    - permettere rollout graduale e rollback semplice in caso di problemi
+    - aggiornare documentazione env, guida operativa locale e tutorial Stripe già presenti
+11. Aggiungere test automatici completi.
+    - solo credito con saldo sufficiente e nessuna chiamata a Stripe
+    - solo credito con saldo insufficiente
+    - solo carta con sessione creata correttamente
+    - misto con credito riservato e quota carta residua corretta
+    - webhook `checkout.session.completed` che finalizza ordine, vende posti ed emette biglietti
+    - webhook duplicato che non duplica addebiti o biglietti
+    - cancel/expire che rilasciano posti e restituiscono credito riservato
+    - ritorno frontend su `success_url` prima dell'arrivo del webhook con polling di riconciliazione
+
+**Vincoli implementativi obbligatori**:
+
+- nessun totale monetario mostrato o usato dal frontend può essere considerato definitivo senza conferma backend
+- nessun addebito credito definitivo deve avvenire prima della conferma reale del pagamento Stripe nel caso misto
+- nessun posto in lock d'ordine deve essere rilasciato prima della scadenza hosted o del cancel esplicito, salvo errore applicativo che imponga rollback immediato
+- ogni handler webhook deve essere replay-safe e idempotente rispetto a ordine, biglietti, movimenti credito e stato posti
+- ogni endpoint di checkout hosted deve verificare ownership dell'ordine e coerenza con l'utente autenticato
+- ogni `success_url` o `cancel_url` deve puntare a path interni controllati da CineBase
+- ogni `cancel_url` deve essere trattato come semplice ritorno applicativo e non come prova sufficiente di annullamento del pagamento
+- la fase deve riutilizzare l'infrastruttura Stripe esistente dove sensato, evitando duplicazioni non necessarie tra gateway hosted e gateway `PaymentIntent`
+
+**Criteri di accettazione vincolanti**:
+
+- non esiste più alcun inserimento carta dentro `pagamento.html` quando la feature flag hosted è attiva
+- il caso solo credito sufficiente completa l'ordine senza creare `PaymentIntent` o `Checkout Session`
+- il caso misto produce una `Checkout Session` con importo pari esattamente al residuo carta ricalcolato dal backend
+- il ritorno da Stripe con webhook in ritardo non lascia l'utente in stato incoerente né genera biglietti duplicati
+- la scadenza checkout hosted libera posti e credito riservato senza intervento manuale
+- il cancel esplicito lato utente dopo ritorno da Stripe annulla l'ordine solo se l'ordine non è già stato pagato o finalizzato
+- l'intera suite di test nuova o aggiornata deve risultare verde prima di dichiarare la fase completata
+
+**Verifica fase**:
+
+- l'utente che paga con sola carta viene reindirizzato a una pagina Stripe hosted e torna su CineBase con esito coerente
+- l'utente che paga con solo credito non passa da Stripe e riceve direttamente ordine pagato, biglietti ed email se il saldo è sufficiente
+- il pagamento misto riserva il credito, addebita su Stripe soltanto il residuo e finalizza l'ordine una sola volta
+- i posti restano bloccati durante il checkout hosted e vengono rilasciati correttamente se la sessione fallisce, viene annullata o scade
+- il webhook Stripe è la fonte principale di conferma e il frontend non marca mai da solo un ordine come pagato
+- il ritorno da Stripe verso `esito-acquisto.html` è robusto anche in presenza di ritardo del webhook
+
+**Checklist fase**:
+
+- [ ] Modello `Ordine` esteso per sessione hosted, scadenza checkout e credito riservato
+- [ ] Endpoint creazione `Checkout Session` implementato
+- [ ] Endpoint stato checkout / riconciliazione implementato
+- [ ] Pagamento solo credito senza Stripe implementato
+- [ ] Pagamento misto con riserva e rilascio credito implementato
+- [ ] Webhook Stripe Checkout replay-safe implementato
+- [ ] Cleanup ordini hosted scaduti con rilascio posti e credito implementato
+- [ ] `pagamento.html` migrata da Elements a redirect hosted
+- [ ] `esito-acquisto.html` aggiornata con polling stato backend
+- [ ] Endpoint riconciliazione sessione Stripe implementato
+- [ ] Feature flag o strategia di rollout graduale documentata
+- [ ] Test integrazione checkout hosted verdi
+- [ ] Tutorial comparativo Elements vs Checkout scritto e referenziato
 
 ---
 

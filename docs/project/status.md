@@ -21,6 +21,7 @@ Data aggiornamento: 2026-04-19
 | FASE 9.1 - Progetto `FilmApiSeeder` e seed realistico database | **Completata** | 2026-04-18 | Creato progetto console standalone sotto `backend/scripts/FilmApiSeeder`, integrato con `backend/.env`, TMDB, reset sicuri, 64 film, 20 cinema, 83 sale, show e piantine posti verificati |
 | FASE 10 - Frontend `scheda-film.html` + `my-cinemas.html` | **Completata** | 2026-04-19 | Rail date orizzontale riusabile, show raggruppati per tipologia sala, bottoni orario auth-aware, route guard e template loader aggiornati |
 | FASE 11 - Frontend `acquista.html`, `pagamento.html`, `esito-acquisto.html`, `profilo.html` v2 | **Completata** | 2026-04-19 | Seat-map interattiva con countdown, keep-alive, layout desktop compatto e zoom avanzato; Stripe Elements embedded con pagamento credito/carta/misto, finalizzazione backend post-Stripe, annullamento ordine pendente, prezzi coerenti lato backend e profilo evoluto al nuovo dominio |
+| FASE 11.1 - Migrazione da Stripe Elements a Stripe Checkout hosted | Planned | - | Fase pianificata per introdurre Checkout Session hosted, lock d'ordine con scadenza, webhook come source of truth, solo credito senza Stripe e pagamento misto con riserva/rilascio credito |
 | FASE 12 - Frontend admin: sale, show, ricarica credito, validazione ticket | Pending | - | - |
 | FASE 13 - Test finali, cleanup legacy, hardening e documentazione | Pending | - | - |
 
@@ -42,6 +43,24 @@ Data aggiornamento: 2026-04-19
 - Backend pagamento, credito e ticketing digitale: **stabile**, PDF/email e validazione biglietti operativi, invio SMTP reale collaudato
 - Frontend: **stabile**, dual-theme light/dark funzionante, responsive mobile, auth reale con token lifecycle, route guard attivi e navigazione role-aware, programmazione pubblica film-centric con caroselli e paginazione, pagine `scheda-film.html` e `my-cinemas.html` operative, flusso acquisto completo (`acquista.html` → `pagamento.html` → `esito-acquisto.html`) operativo con seat-map interattiva, countdown, keep-alive, sidebar sticky, zoom `+`/`-`/`Reset`, supporto `Ctrl + wheel` o pinch-trackpad, Stripe Elements embedded, pagamento misto, configurazione Stripe runtime dal backend, finalizzazione ordine post-Stripe, annullamento ordine pendente e riepilogo ordine/ticket, `profilo.html` evoluto al nuovo dominio ordini/biglietti/credito/cinema preferito, listing admin con ricerca + paginazione server-side
 - RBAC backend/frontend: **verificato**, tutti i redirect coerenti con matrice permessi
+- Prossima fase pianificata: **FASE 11.1**, migrazione del checkout carta da `Stripe Elements` a `Stripe Checkout` hosted con supporto robusto a solo credito, pagamento misto, lock d'ordine temporaneo e riconciliazione webhook-driven
+
+## Pianificato in sessione 2026-04-19 (Iterazione 4 — Fase 11.1: migrazione da Stripe Elements a Stripe Checkout hosted)
+
+### Ambito pianificato
+- migrazione del flusso pagamento carta da embedded `Stripe Elements` a pagina hosted `Stripe Checkout`
+- mantenimento del backend come source of truth per importi, stato ordine, stato posti e finalizzazione economica
+- pagamento solo credito senza invocare Stripe quando il saldo è sufficiente
+- pagamento misto con quota credito riservata e quota carta residua su Stripe Checkout
+
+### Vincoli pianificati
+- il redirect browser di ritorno da Stripe non varrà come prova di pagamento riuscito; la conferma principale arriverà da webhook verificato e riconciliazione backend
+- i posti dovranno restare bloccati durante il checkout hosted tramite lock d'ordine con scadenza backend, senza dipendere dal keep-alive frontend
+- cancel, expire e webhook duplicati dovranno essere gestiti in modo idempotente con rilascio posti e restore credito riservato
+
+### Documentazione pianificata
+- `docs/project/dev_iteration/4/PianoDiLavoro.md`: aggiunta `FASE 11.1` con attività, vincoli implementativi e criteri di accettazione prescrittivi
+- `docs/tutorials/TUTORIAL_STRIPE_ELEMENTS_VS_CHECKOUT_CINEBASE.md`: nuovo tutorial comparativo tra flusso attuale `Stripe Elements` e flusso target `Stripe Checkout` con snippet completi frontend/backend
 
 ## Completato in sessione 2026-04-19 (Iterazione 4 — Fase 11 refinement: checkout reale, Stripe runtime config e fix prezzi)
 

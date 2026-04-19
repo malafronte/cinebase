@@ -2,6 +2,19 @@
 
 ## 2026-04-19
 
+### Iterazione 4 - Pianificazione Fase 11.1: migrazione da Stripe Elements a Stripe Checkout hosted
+
+#### Added
+- `docs/tutorials/TUTORIAL_STRIPE_ELEMENTS_VS_CHECKOUT_CINEBASE.md`: nuovo tutorial in italiano che confronta il flusso attuale `Stripe Elements` con il flusso target `Stripe Checkout`, includendo snippet completi frontend/backend per solo credito, solo carta e pagamento misto
+
+#### Changed
+- `docs/project/dev_iteration/4/PianoDiLavoro.md`: aggiunta `FASE 11.1` dedicata alla migrazione verso `Stripe Checkout` hosted
+- `docs/project/dev_iteration/4/PianoDiLavoro.md`: fase resa prescrittiva con decisioni già fissate, vincoli implementativi obbligatori, transizioni stato ordine, criteri di accettazione vincolanti e riferimento esplicito al caso solo credito senza Stripe e al caso misto con credito riservato
+- `docs/project/status.md`: registrata come pianificata la prossima fase `11.1`, con sintesi dell'ambito e dei vincoli principali del nuovo flusso hosted
+
+#### Notes
+- la pianificazione della `FASE 11.1` stabilisce che il redirect di ritorno da Stripe non sia fonte sufficiente di verità, che il backend resti l'unica source of truth economica e che cancel, expire, webhook duplicati e ritardo webhook siano coperti come requisiti di completamento della fase
+
 ### Iterazione 4 - Fase 11 refinement: checkout reale, Stripe runtime config e fix prezzi backend
 
 #### Added
