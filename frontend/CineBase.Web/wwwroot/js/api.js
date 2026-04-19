@@ -388,5 +388,86 @@ deleteFilm: (id) => apiFetch(`/films/${id}`, { method: 'DELETE' }),
   getCinemaSchedule: (cinemaId, date) => {
     const query = date ? `?date=${date}` : '';
     return apiFetch(`/my-cinemas/${cinemaId}/schedule${query}`);
-  }
+  },
+
+  // Checkout - Seat map
+  getSeatMap: (showId) => apiFetch(`/checkout/shows/${showId}/seat-map`),
+
+  // Checkout - Hold posti
+  createHold: (showId, salaPostoIds) => apiFetch('/checkout/holds', {
+    method: 'POST',
+    body: JSON.stringify({ showId, salaPostoIds })
+  }),
+
+  // Checkout - Refresh hold (keep-alive)
+  refreshHold: (holdToken) => apiFetch(`/checkout/holds/${encodeURIComponent(holdToken)}/refresh`, {
+    method: 'POST'
+  }),
+
+  // Checkout - Release hold
+  releaseHold: (holdToken) => apiFetch(`/checkout/holds/${encodeURIComponent(holdToken)}`, {
+    method: 'DELETE'
+  }),
+
+  // Checkout - Crea ordine pendente
+  createOrdine: (holdToken, idempotencyKey) => {
+    const headers = {};
+    if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
+    return apiFetch('/checkout/orders', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ holdToken, idempotencyKey: idempotencyKey || undefined })
+    });
+  },
+
+  // Checkout - Lista ordini utente
+  getOrdini: () => apiFetch('/checkout/orders'),
+
+  // Checkout - Dettaglio ordine
+  getOrdine: (orderId) => apiFetch(`/checkout/orders/${orderId}`),
+
+  // Checkout - Paga ordine
+  payOrdine: (orderId, metodoPagamento, importoCreditoRichiesto, idempotencyKey) => {
+    const headers = {};
+    if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
+    return apiFetch(`/checkout/orders/${orderId}/pay`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        metodoPagamento,
+        importoCreditoRichiesto: importoCreditoRichiesto || null,
+        idempotencyKey: idempotencyKey || undefined
+      })
+    });
+  },
+
+  // Checkout - Annulla ordine pendente
+  cancelOrdine: (orderId) => apiFetch(`/checkout/orders/${orderId}/cancel`, {
+    method: 'POST'
+  }),
+
+  // Frontend runtime config
+  getFrontendConfig: () => apiFetch('/config/frontend'),
+
+  // Checkout - Download PDF ordine
+  getOrdinePdf: async (orderId) => {
+    const auth = getAuthSafe();
+    const accessToken = auth?.getAccessToken?.();
+    const response = await fetch(`${API_BASE_URL}/checkout/orders/${orderId}/pdf`, {
+      headers: {
+        'Authorization': `Bearer ${accessToken}`
+      }
+    });
+    if (!response.ok) throw { status: response.status, message: 'Errore download PDF' };
+    return response.blob();
+  },
+
+  // Checkout - Lista biglietti utente
+  getBiglietti: () => apiFetch('/checkout/tickets'),
+
+  // Checkout - Dettaglio biglietto
+  getBiglietto: (ticketId) => apiFetch(`/checkout/tickets/${ticketId}`),
+
+  // Credito - Saldo e movimenti
+  getCreditoMe: () => apiFetch('/credito/me')
 };

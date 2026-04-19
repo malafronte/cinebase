@@ -2,6 +2,34 @@
 
 ## 2026-04-19
 
+### Iterazione 4 - Fase 11 refinement: checkout reale, Stripe runtime config e fix prezzi backend
+
+#### Added
+- `backend/FilmAPI/Services/TicketPriceNormalizer.cs`: nuovo normalizzatore centralizzato per prezzi ticket/show, usato per gestire correttamente seed e valori espressi in centesimi senza correggere nulla nel frontend
+- `backend/FilmAPI/Endpoints/CheckoutEndpoints.cs`: nuovo endpoint `POST /checkout/orders/{orderId}/cancel` per annullare ordini `Pending` e rilasciare i posti bloccati
+- `frontend/CineBase.Web/wwwroot/acquista.html`, `pagamento.html`, `esito-acquisto.html`: nuove pagine del flusso acquisto/pagamento/esito
+- `frontend/CineBase.Web/wwwroot/js/pages/acquista.js`, `pagamento.js`, `esito-acquisto.js`: logica completa per seat-map, pagamento embedded Stripe ed esito ordine
+
+#### Changed
+- `backend/FilmAPI/Program.cs`: corretto il bootstrap `.env` per caricare `backend/.env` dai path reali del repository e aggiunta la configurazione runtime `GET /config/frontend` per la publishable key Stripe
+- `backend/FilmAPI/Services/PagamentoService.cs` + `IPagamentoService.cs`: estesi per supportare l'annullamento di ordini `Pending`, il rilascio posti e la finalizzazione coerente del pagamento nel flusso reale
+- `backend/FilmAPI/Data/DataSeeder.cs` + `backend/scripts/FilmApiSeeder/Program.cs`: parsing di `DEFAULT_TICKET_PRICE` reso robusto e riallineato ai prezzi decimali attesi dal backend
+- `backend/FilmAPI/Services/ShowService.cs`, `SeatHoldService.cs`, `CheckoutService.cs`, `BigliettoService.cs`: allineati a usare prezzi normalizzati lato server come source of truth economica
+- `frontend/CineBase.Web/wwwroot/js/pages/pagamento.js`: rimosse fonti duplicate della Stripe publishable key; ora il frontend legge solo `/config/frontend` e richiama il backend dopo `stripe.confirmCardPayment(...)` per chiudere davvero l'ordine
+- `frontend/CineBase.Web/wwwroot/js/pages/acquista.js` + `frontend/CineBase.Web/wwwroot/css/styles.css`: seat-map rifinita per desktop con layout piu compatto, sidebar sticky, controlli zoom `+`/`-`/`Reset`, range piu ampio e supporto `Ctrl + wheel` o pinch-trackpad
+- `frontend/CineBase.Web/wwwroot/profilo.html` + `wwwroot/js/pages/profilo.js`: profilo migrato da prenotazioni legacy a ordini, biglietti, credito e cinema preferito
+- `frontend/CineBase.Web/wwwroot/js/api.js`, `route-guard.js`, `template-loader.js`: integrazione delle nuove pagine protette e dei nuovi endpoint checkout
+
+#### Fixed
+- `pagamento.html`: risolto il caso in cui il pagamento carta risultava confermato su Stripe ma l'ordine restava `Pending` per mancanza di una finalizzazione backend successiva alla conferma client
+- checkout reale: risolto il blocco dei posti quando l'utente annulla il pagamento e torna alla seat-map
+- configurazione Stripe locale: eliminata la dipendenza da una `STRIPE_PUBLISHABLE_API_KEY` duplicata nel frontend; la chiave e ora gestita una sola volta nel backend
+- seed/show pricing: corretti i casi in cui `PrezzoBase` veniva interpretato come `850` invece di `8.50`
+
+#### Verified
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **218/218 PASS**
+- Build frontend `CineBase.Web`: **OK**
+
 ### Iterazione 4 - Fase 9 refinement: `programmazione.html`, paginazione backend e tutorial frontend
 
 #### Added

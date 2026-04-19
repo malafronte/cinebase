@@ -203,6 +203,30 @@ public static class CheckoutEndpoints
             }
         }).RequireAuthorization("Authenticated");
 
+        checkoutGroup.MapPost("/orders/{orderId}/cancel", async (
+            int orderId,
+            ClaimsPrincipal user,
+            IPagamentoService service) =>
+        {
+            var userId = int.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier) ?? "0");
+            if (userId == 0)
+                return Results.Unauthorized();
+
+            try
+            {
+                var result = await service.CancelPendingOrdineAsync(userId, orderId);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(ex.Message);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.Conflict(ex.Message);
+            }
+        }).RequireAuthorization("Authenticated");
+
         checkoutGroup.MapGet("/tickets", async (
             ClaimsPrincipal user,
             ICheckoutService service) =>

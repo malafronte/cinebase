@@ -246,6 +246,28 @@ public class PagamentoCreditoIntegrationTests : IClassFixture<CustomWebApplicati
         Assert.Equal("TopUp", historyPayload.Movimenti[0].Tipo);
     }
 
+    [Fact]
+    public async Task PG7_CancelPendingOrder_ReleasesHeldSeatsAndCancelsOrder()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedScenarioAsync(db, user1Credit: 0m));
+        var client = _factory.CreateUserClient(1);
+
+        var order = await CreatePendingOrderAsync(client, new[] { 1, 2 });
+
+        var cancelResponse = await client.PostAsync($"/checkout/orders/{order.Id}/cancel", null);
+        cancelResponse.EnsureSuccessStatusCode();
+
+        var cancelledOrder = await cancelResponse.Content.ReadFromJsonAsync<OrdineSummaryDTO>();
+        Assert.NotNull(cancelledOrder);
+        Assert.Equal("Cancelled", cancelledOrder.Stato);
+
+        var seatMapResponse = await client.GetAsync("/checkout/shows/1/seat-map");
+        seatMapResponse.EnsureSuccessStatusCode();
+        var seatMap = await seatMapResponse.Content.ReadFromJsonAsync<SeatMapDTO>();
+        Assert.NotNull(seatMap);
+        Assert.All(seatMap.Posti.Where(p => p.SalaPostoId == 1 || p.SalaPostoId == 2), p => Assert.Equal(SeatStatus.Available, p.Stato));
+    }
+
     private static async Task<OrdineSummaryDTO> CreatePendingOrderAsync(HttpClient client, IEnumerable<int> seatIds)
     {
         var holdResponse = await client.PostAsJsonAsync("/checkout/holds", new SeatHoldRequestDTO

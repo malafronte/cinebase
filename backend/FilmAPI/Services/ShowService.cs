@@ -113,7 +113,7 @@ public class ShowService : IShowService
         if (durata <= 0)
             throw new ArgumentException("Durata non valida. Specificare DurataMinutiSnapshot o assicurarsi che il film abbia una durata configurata.");
 
-        var prezzoBase = dto.PrezzoBase ?? 10m;
+        var prezzoBase = TicketPriceNormalizer.NormalizeUnitPrice(dto.PrezzoBase ?? 10m);
 
         var startAtUtc = dto.StartAtUtc;
         var endAtUtc = startAtUtc.AddMinutes(durata);
@@ -128,7 +128,7 @@ public class ShowService : IShowService
             StartAtUtc = startAtUtc,
             DurataMinutiSnapshot = durata,
             PrezzoBase = prezzoBase,
-            SupplementoSala = sala.Supplemento
+            SupplementoSala = TicketPriceNormalizer.NormalizeUnitPrice(sala.Supplemento)
         };
 
         _context.Shows.Add(show);
@@ -152,7 +152,7 @@ public class ShowService : IShowService
         var newCinemaId = dto.CinemaId ?? show.CinemaId;
         var newStartAtUtc = dto.StartAtUtc ?? show.StartAtUtc;
         var newDurata = dto.DurataMinutiSnapshot ?? show.DurataMinutiSnapshot;
-        var newPrezzoBase = dto.PrezzoBase ?? show.PrezzoBase;
+        var newPrezzoBase = TicketPriceNormalizer.NormalizeUnitPrice(dto.PrezzoBase ?? show.PrezzoBase);
 
         var film = await _context.Films.FindAsync(newFilmId);
         if (film is null)
@@ -179,7 +179,7 @@ public class ShowService : IShowService
         show.StartAtUtc = newStartAtUtc;
         show.DurataMinutiSnapshot = newDurata;
         show.PrezzoBase = newPrezzoBase;
-        show.SupplementoSala = sala.Supplemento;
+        show.SupplementoSala = TicketPriceNormalizer.NormalizeUnitPrice(sala.Supplemento);
 
         await _context.SaveChangesAsync();
 
@@ -275,8 +275,8 @@ public class ShowService : IShowService
             FilmId = show.FilmId,
             StartAtUtc = show.StartAtUtc,
             DurataMinutiSnapshot = show.DurataMinutiSnapshot,
-            PrezzoBase = show.PrezzoBase,
-            SupplementoSala = show.SupplementoSala,
+            PrezzoBase = TicketPriceNormalizer.NormalizeUnitPrice(show.PrezzoBase),
+            SupplementoSala = TicketPriceNormalizer.NormalizeUnitPrice(show.SupplementoSala),
             FilmTitolo = show.Film?.Titolo,
             CinemaNome = show.Cinema?.Nome,
             SalaNome = show.Sala?.Nome,

@@ -62,7 +62,8 @@ public class CheckoutService : ICheckoutService
             }
         }
 
-        var prezzoPerPosto = show.PrezzoBase + show.SupplementoSala;
+        var prezzoPerPosto = TicketPriceNormalizer.NormalizeUnitPrice(show.PrezzoBase)
+            + TicketPriceNormalizer.NormalizeUnitPrice(show.SupplementoSala);
         var numeroBiglietti = statiHold.Count;
         var totaleLordo = prezzoPerPosto * numeroBiglietti;
 
@@ -188,9 +189,9 @@ public class CheckoutService : ICheckoutService
             SalaNome = show.Sala?.Nome ?? $"Sala {show.Sala?.NumeroProgressivo}",
             StartAtUtc = show.StartAtUtc,
             NumeroBiglietti = ordine.NumeroBiglietti,
-            TotaleLordo = ordine.TotaleLordo,
-            ImportoCredito = ordine.ImportoCredito,
-            ImportoCarta = ordine.ImportoCarta,
+            TotaleLordo = TicketPriceNormalizer.NormalizeTotal(ordine.TotaleLordo, ordine.NumeroBiglietti),
+            ImportoCredito = TicketPriceNormalizer.NormalizeTotal(ordine.ImportoCredito, ordine.NumeroBiglietti),
+            ImportoCarta = TicketPriceNormalizer.NormalizeTotal(ordine.ImportoCarta, ordine.NumeroBiglietti),
             StripePaymentIntentId = ordine.StripePaymentIntentId,
             Stato = ordine.Stato.ToString(),
             CreatedAtUtc = ordine.CreatedAtUtc,
@@ -209,7 +210,7 @@ public class CheckoutService : ICheckoutService
                     Settore = b.SalaPosto?.Settore ?? string.Empty,
                     Fila = b.SalaPosto?.Fila ?? 0,
                     Numero = b.SalaPosto?.Numero ?? 0,
-                    PrezzoTotale = b.PrezzoTotale,
+                    PrezzoTotale = TicketPriceNormalizer.NormalizeUnitPrice(b.PrezzoTotale),
                     Stato = b.Stato.ToString(),
                     ValidatoAtUtc = b.ValidatoAtUtc
                 })
@@ -232,7 +233,7 @@ public class CheckoutService : ICheckoutService
             Settore = ticket.SalaPosto?.Settore ?? string.Empty,
             Fila = ticket.SalaPosto?.Fila ?? 0,
             Numero = ticket.SalaPosto?.Numero ?? 0,
-            PrezzoTotale = ticket.PrezzoTotale,
+            PrezzoTotale = TicketPriceNormalizer.NormalizeUnitPrice(ticket.PrezzoTotale),
             Stato = ticket.Stato.ToString(),
             ValidatoAtUtc = ticket.ValidatoAtUtc
         };
@@ -257,8 +258,8 @@ public class CheckoutService : ICheckoutService
             PrezzoTotale = summary.PrezzoTotale,
             Stato = summary.Stato,
             BarcodeValue = ticket.BarcodeValue,
-            PrezzoBase = ticket.PrezzoBase,
-            Supplemento = ticket.Supplemento,
+            PrezzoBase = TicketPriceNormalizer.NormalizeUnitPrice(ticket.PrezzoBase),
+            Supplemento = TicketPriceNormalizer.NormalizeUnitPrice(ticket.Supplemento),
             ValidatoDaUserId = ticket.ValidatoDaUserId,
             ValidatoCinemaId = ticket.ValidatoCinemaId
         };

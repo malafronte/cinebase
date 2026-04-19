@@ -97,8 +97,8 @@ public class SeatHoldService : ISeatHoldService
             CinemaNome = show.Cinema!.Nome,
             SalaNome = show.Sala!.Nome ?? $"Sala {show.Sala.NumeroProgressivo}",
             StartAtUtc = show.StartAtUtc,
-            PrezzoBase = show.PrezzoBase,
-            SupplementoSala = show.SupplementoSala,
+            PrezzoBase = TicketPriceNormalizer.NormalizeUnitPrice(show.PrezzoBase),
+            SupplementoSala = TicketPriceNormalizer.NormalizeUnitPrice(show.SupplementoSala),
             ScadeAtUtc = myScadeAtUtc,
             Posti = seatInfos
         };

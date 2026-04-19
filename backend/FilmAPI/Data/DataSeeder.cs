@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using FilmAPI.Data;
 using FilmAPI.Model;
 
+using System.Globalization;
+
 namespace FilmAPI.Data;
 
 public class DataSeeder
@@ -244,9 +246,13 @@ public class DataSeeder
         if (_context.Shows.Any())
             return;
 
-        var defaultTicketPrice = decimal.TryParse(
-            Environment.GetEnvironmentVariable("DEFAULT_TICKET_PRICE"), out var price)
-            ? price : 8.50m;
+        var rawDefaultTicketPrice = Environment.GetEnvironmentVariable("DEFAULT_TICKET_PRICE");
+        var defaultTicketPrice = !string.IsNullOrWhiteSpace(rawDefaultTicketPrice)
+            && (decimal.TryParse(rawDefaultTicketPrice, NumberStyles.Number, CultureInfo.InvariantCulture, out var price)
+                || decimal.TryParse(rawDefaultTicketPrice, NumberStyles.Number, CultureInfo.GetCultureInfo("it-IT"), out price)
+                || decimal.TryParse(rawDefaultTicketPrice, out price))
+            ? price
+            : 8.50m;
 
         var cinemaRoma = await _context.Cinemas.FirstAsync(c => c.CodiceLocale == "CBR001");
         var cinemaMilano = await _context.Cinemas.FirstAsync(c => c.CodiceLocale == "CBM001");

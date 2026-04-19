@@ -12,7 +12,10 @@ var RouteGuard = (function () {
     '/cinemas.html': { roles: ['poweruser', 'admin'], authRequired: true },
     '/proiezioni.html': { roles: ['poweruser', 'admin'], authRequired: true },
     '/categorie.html': { roles: ['poweruser', 'admin'], authRequired: true },
-    '/profilo.html': { roles: ['user', 'poweruser', 'admin'], authRequired: true }
+    '/profilo.html': { roles: ['user', 'poweruser', 'admin'], authRequired: true },
+    '/acquista.html': { roles: ['user', 'poweruser', 'admin'], authRequired: true },
+    '/pagamento.html': { roles: ['user', 'poweruser', 'admin'], authRequired: true },
+    '/esito-acquisto.html': { roles: ['user', 'poweruser', 'admin'], authRequired: true }
   };
 
   var ACCESS_TOKEN_KEY = 'cb_access_token';

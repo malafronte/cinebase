@@ -20,7 +20,7 @@ Data aggiornamento: 2026-04-19
 | FASE 9 - Frontend `programmazione.html` v2 + modale scelta cinema | **Completata** | 2026-04-19 | Pagina film-centric con tabs, search, filtro categoria, modale cinema, persistenza cinema preferito, affinamenti UX/performance (geolocalizzazione non bloccante, caroselli, load more) e paginazione backend |
 | FASE 9.1 - Progetto `FilmApiSeeder` e seed realistico database | **Completata** | 2026-04-18 | Creato progetto console standalone sotto `backend/scripts/FilmApiSeeder`, integrato con `backend/.env`, TMDB, reset sicuri, 64 film, 20 cinema, 83 sale, show e piantine posti verificati |
 | FASE 10 - Frontend `scheda-film.html` + `my-cinemas.html` | **Completata** | 2026-04-19 | Rail date orizzontale riusabile, show raggruppati per tipologia sala, bottoni orario auth-aware, route guard e template loader aggiornati |
-| FASE 11 - Frontend `acquista.html`, `pagamento.html`, `esito-acquisto.html`, `profilo.html` v2 | Pending | - | - |
+| FASE 11 - Frontend `acquista.html`, `pagamento.html`, `esito-acquisto.html`, `profilo.html` v2 | **Completata** | 2026-04-19 | Seat-map interattiva con countdown, keep-alive, layout desktop compatto e zoom avanzato; Stripe Elements embedded con pagamento credito/carta/misto, finalizzazione backend post-Stripe, annullamento ordine pendente, prezzi coerenti lato backend e profilo evoluto al nuovo dominio |
 | FASE 12 - Frontend admin: sale, show, ricarica credito, validazione ticket | Pending | - | - |
 | FASE 13 - Test finali, cleanup legacy, hardening e documentazione | Pending | - | - |
 
@@ -38,10 +38,36 @@ Data aggiornamento: 2026-04-19
 - Iterazione 3 Fase 9 (Programmazione pubblica + gestione categorie admin): **completata**
 - Iterazione 3 Fase 10 (Area Personale utente - profilo + prenotazioni): **completata**
 - Iterazione 3 Fase 11 (Verifica finale, hardening e documentazione): **completata**
-- Backend API: **stabile**, 216/216 test automatici verdi
+- Backend API: **stabile**, 218/218 test automatici verdi
 - Backend pagamento, credito e ticketing digitale: **stabile**, PDF/email e validazione biglietti operativi, invio SMTP reale collaudato
-- Frontend: **stabile**, dual-theme light/dark funzionante, responsive mobile, auth reale con token lifecycle, route guard attivi e navigazione role-aware, programmazione pubblica film-centric con caroselli e paginazione, pagine `scheda-film.html` e `my-cinemas.html` operative, listing admin con ricerca + paginazione server-side
+- Frontend: **stabile**, dual-theme light/dark funzionante, responsive mobile, auth reale con token lifecycle, route guard attivi e navigazione role-aware, programmazione pubblica film-centric con caroselli e paginazione, pagine `scheda-film.html` e `my-cinemas.html` operative, flusso acquisto completo (`acquista.html` → `pagamento.html` → `esito-acquisto.html`) operativo con seat-map interattiva, countdown, keep-alive, sidebar sticky, zoom `+`/`-`/`Reset`, supporto `Ctrl + wheel` o pinch-trackpad, Stripe Elements embedded, pagamento misto, configurazione Stripe runtime dal backend, finalizzazione ordine post-Stripe, annullamento ordine pendente e riepilogo ordine/ticket, `profilo.html` evoluto al nuovo dominio ordini/biglietti/credito/cinema preferito, listing admin con ricerca + paginazione server-side
 - RBAC backend/frontend: **verificato**, tutti i redirect coerenti con matrice permessi
+
+## Completato in sessione 2026-04-19 (Iterazione 4 — Fase 11 refinement: checkout reale, Stripe runtime config e fix prezzi)
+
+### Backend — Checkout, pagamento e configurazione runtime
+- `backend/FilmAPI/Program.cs`: bootstrap `.env` corretto per caricare in modo affidabile `backend/.env` e aggiunto endpoint `GET /config/frontend` per esporre al frontend la publishable key Stripe runtime
+- `backend/FilmAPI/Services/PagamentoService.cs` + `backend/FilmAPI/Services/IPagamentoService.cs`: aggiunta cancellazione ordine `Pending` con rilascio posti e consolidata la finalizzazione del pagamento nel flusso reale post-Stripe
+- `backend/FilmAPI/Endpoints/CheckoutEndpoints.cs`: aggiunto `POST /checkout/orders/{orderId}/cancel` per annullare un ordine pendente e liberare i posti
+
+### Backend — Prezzi coerenti lato server
+- `backend/FilmAPI/Services/TicketPriceNormalizer.cs`: nuovo helper centralizzato per normalizzare prezzi show/ticket espressi in formato valido anche quando i seed arrivano in centesimi
+- `backend/FilmAPI/Data/DataSeeder.cs` + `backend/scripts/FilmApiSeeder/Program.cs`: parsing robusto di `DEFAULT_TICKET_PRICE` e correzione del seed prezzi, evitando workaround lato frontend
+- `backend/FilmAPI/Services/ShowService.cs`, `SeatHoldService.cs`, `CheckoutService.cs`, `BigliettoService.cs`: allineati a usare prezzi backend coerenti come source of truth
+
+### Frontend — Acquisto, pagamento ed esperienza seat-map
+- `frontend/CineBase.Web/wwwroot/acquista.html` + `wwwroot/js/pages/acquista.js`: nuova pagina acquisto con seat-map a blocchi, countdown, keep-alive, polling, sidebar sticky e controlli zoom desktop `+`/`-`/`Reset` con supporto `Ctrl + wheel` o pinch-trackpad
+- `frontend/CineBase.Web/wwwroot/pagamento.html` + `wwwroot/js/pages/pagamento.js`: Stripe Elements embedded, pagamento solo credito, solo carta o misto, recupero publishable key solo da `/config/frontend`, finalizzazione backend dopo `stripe.confirmCardPayment(...)` e annullamento ordine pendente dal bottone di ritorno
+- `frontend/CineBase.Web/wwwroot/esito-acquisto.html` + `wwwroot/js/pages/esito-acquisto.js`: esito finale ordine con riepilogo ticket
+- `frontend/CineBase.Web/wwwroot/profilo.html` + `wwwroot/js/pages/profilo.js`: area personale aggiornata a ordini, biglietti, credito e cinema preferito
+- `frontend/CineBase.Web/wwwroot/js/api.js`, `route-guard.js`, `template-loader.js`, `css/styles.css`: supporto alle nuove pagine e al nuovo layout checkout
+- `frontend/CineBase.Web/.env.example`: rimosso per evitare duplicazione della configurazione Stripe lato frontend
+
+### Test e verifiche
+- `tests/backend/Integration/ShowIntegrationTests.cs`: aggiunto test di normalizzazione prezzo show (`SH8B`)
+- `tests/backend/Integration/PagamentoCreditoIntegrationTests.cs`: aggiunto test annullamento ordine pendente con rilascio posti (`PG7`)
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **218/218 PASS**
+- Build frontend `CineBase.Web`: **OK**
 
 ## Completato in sessione 2026-04-19 (Iterazione 4 — Fase 10: Frontend `scheda-film.html` + `my-cinemas.html`)
 

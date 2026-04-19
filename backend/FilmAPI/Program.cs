@@ -10,8 +10,15 @@ using FilmAPI.Services;
 
 QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
 
-var backendEnvPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", ".env"));
-if (File.Exists(backendEnvPath))
+var envCandidates = new[]
+{
+    Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".env")),
+    Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "backend", ".env")),
+    Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), ".env"))
+};
+
+var backendEnvPath = envCandidates.FirstOrDefault(File.Exists);
+if (!string.IsNullOrWhiteSpace(backendEnvPath))
 {
     Env.Load(backendEnvPath);
 }
@@ -21,6 +28,11 @@ else
 }
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddSingleton(new FrontendRuntimeConfig(
+    Environment.GetEnvironmentVariable("STRIPE_PUBLISHABLE_API_KEY")
+    ?? Environment.GetEnvironmentVariable("STRIPE_PUBLISHABLE_KEY")
+    ?? string.Empty));
 
 var dbHost = Environment.GetEnvironmentVariable("DB_HOST") ?? "localhost";
 var dbPort = Environment.GetEnvironmentVariable("DB_PORT") ?? "3306";
@@ -179,6 +191,11 @@ app.MapCreditoEndpoints();
 app.MapPagamentoEndpoints();
 app.MapValidazioneBigliettiEndpoints();
 
+app.MapGet("/config/frontend", (FrontendRuntimeConfig config) => Results.Ok(new
+{
+    stripePublishableKey = config.StripePublishableKey
+})).AllowAnonymous();
+
 using (var scope = app.Services.CreateScope())
 {
     var seeder = new DataSeeder(scope.ServiceProvider.GetRequiredService<FilmDbContext>());
@@ -188,3 +205,5 @@ using (var scope = app.Services.CreateScope())
 app.Run();
 
 public partial class Program;
+
+public sealed record FrontendRuntimeConfig(string StripePublishableKey);

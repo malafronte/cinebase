@@ -188,6 +188,51 @@ public class PagamentoService : IPagamentoService
         }
     }
 
+    public async Task<OrdineSummaryDTO> CancelPendingOrdineAsync(int userId, int orderId)
+    {
+        await using var transaction = await _db.Database.BeginTransactionAsync();
+
+        var ordine = await _db.Ordini
+            .Include(o => o.Show!)
+                .ThenInclude(s => s!.Film)
+            .Include(o => o.Show!)
+                .ThenInclude(s => s!.Cinema)
+            .Include(o => o.Show!)
+                .ThenInclude(s => s!.Sala)
+            .Include(o => o.Biglietti)
+                .ThenInclude(b => b.SalaPosto)
+            .FirstOrDefaultAsync(o => o.Id == orderId && o.UserId == userId);
+
+        if (ordine is null)
+            throw new KeyNotFoundException("Ordine non trovato.");
+
+        if (ordine.Stato == OrdineState.Paid)
+            throw new InvalidOperationException("L'ordine e gia stato pagato e non puo essere annullato da questa schermata.");
+
+        if (ordine.Stato != OrdineState.Pending)
+            throw new InvalidOperationException("L'ordine non e annullabile nello stato corrente.");
+
+        var holdStates = await _db.ShowPostiStato
+            .Where(s => s.OrdineId == orderId)
+            .ToListAsync();
+
+        var now = DateTime.UtcNow;
+        foreach (var holdState in holdStates)
+        {
+            _db.ShowPostiStato.Remove(holdState);
+        }
+
+        ordine.Stato = OrdineState.Cancelled;
+        ordine.StripePaymentIntentId = null;
+        ordine.ImportoCarta = 0m;
+        ordine.ImportoCredito = 0m;
+        await _db.SaveChangesAsync();
+        await transaction.CommitAsync();
+
+        return await GetOrderSummaryAsync(orderId, userId)
+            ?? throw new KeyNotFoundException("Ordine non trovato dopo annullamento.");
+    }
+
     private async Task FinalizePaidOrderAsync(int orderId, string? paymentIntentId)
     {
         await using var transaction = await _db.Database.BeginTransactionAsync();
@@ -375,7 +420,8 @@ public class PagamentoService : IPagamentoService
 
     private static decimal CalculateTotal(Show show, int numberOfSeats)
     {
-        return (show.PrezzoBase + show.SupplementoSala) * numberOfSeats;
+        return (TicketPriceNormalizer.NormalizeUnitPrice(show.PrezzoBase)
+            + TicketPriceNormalizer.NormalizeUnitPrice(show.SupplementoSala)) * numberOfSeats;
     }
 
     private static bool IsSucceeded(string? status)

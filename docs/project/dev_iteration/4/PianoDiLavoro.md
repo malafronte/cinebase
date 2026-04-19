@@ -23,7 +23,7 @@ Branch target suggerito: `dev_iteration_4`
 | FASE 9 - Frontend `programmazione.html` v2 + modale scelta cinema | **Completata** | 2026-04-19 | Pagina film-centric con tabs, search, filtro categoria, modale cinema, persistenza cinema preferito, affinamenti UX/performance (geolocalizzazione non bloccante, caroselli, load more) e paginazione backend |
 | FASE 9.1 - Progetto `FilmApiSeeder` e seed realistico database | **Completata** | 2026-04-18 | Progetto console standalone in `backend/scripts/FilmApiSeeder`, integrazione TMDB, seed film/cinema/sale/posti/show, reset sicuri e configurazione condivisa via `backend/.env` |
 | FASE 10 - Frontend `scheda-film.html` + `my-cinemas.html` | **Completata** | 2026-04-19 | Rail date orizzontale riusabile, show raggruppati per tipologia sala, bottoni orario auth-aware, route guard e template loader aggiornati |
-| FASE 11 - Frontend `acquista.html`, `pagamento.html`, `esito-acquisto.html`, `profilo.html` v2 | Pending | - | - |
+| FASE 11 - Frontend `acquista.html`, `pagamento.html`, `esito-acquisto.html`, `profilo.html` v2 | **Completata** | 2026-04-19 | Seat-map interattiva con countdown, keep-alive, layout desktop compatto e zoom avanzato; Stripe Elements embedded con finalizzazione sincrona, annullamento ordine pendente, configurazione Stripe runtime dal backend e prezzi confermati lato backend |
 | FASE 12 - Frontend admin: sale, show, ricarica credito, validazione ticket | Pending | - | - |
 | FASE 13 - Test finali, cleanup legacy, hardening e documentazione | Pending | - | - |
 
@@ -1623,20 +1623,33 @@ Nota importante:
 5. Disattivare gradualmente la UI di creazione prenotazioni legacy.
 6. Aggiornare `route-guard.js`, `template-loader.js`, `api.js` per le nuove pagine protette.
 
+**Scostamenti implementativi gestiti in collaudo**:
+
+- la publishable key Stripe resta solo nel backend ed e esposta al frontend via endpoint runtime `GET /config/frontend`
+- dopo `stripe.confirmCardPayment(...)` il frontend richiama esplicitamente il backend per finalizzare in modo sincrono l'ordine e non lasciare lo stato `Pending`
+- il flusso di annullamento da `pagamento.html` cancella l'ordine pendente e rilascia i posti tramite endpoint dedicato
+- i prezzi restano source of truth del backend; eventuali valori seed espressi in centesimi vengono normalizzati lato server e nel seeder, non nel frontend
+- la seat-map desktop e stata rifinita con sidebar sticky, pulsanti posto piu compatti, controlli `+`/`-`/`Reset` e supporto `Ctrl + wheel` o pinch-trackpad
+
 **Verifica fase**:
 
 - selezione posti funzionante con timer
-- pagamento completo funzionante
+- pagamento completo funzionante con finalizzazione backend post-Stripe e annullamento ordine pendente
 - profilo mostra ordini, ticket e credito
+- configurazione Stripe frontend risolta via backend senza variabili duplicate lato web
+- calcolo prezzi coerente tra show, checkout, biglietti e seed dati
 
 **Checklist fase**:
 
-- [ ] `acquista.html`/`acquista.js` completati
-- [ ] `pagamento.html`/`pagamento.js` completati
-- [ ] `esito-acquisto.html`/`esito-acquisto.js` completati
-- [ ] `profilo.html`/`profilo.js` evoluti al nuovo dominio
-- [ ] Route guard/template loader/api aggiornati
-- [ ] UI prenotazioni legacy dismessa o marcata come deprecata
+- [x] `acquista.html`/`acquista.js` completati
+- [x] `pagamento.html`/`pagamento.js` completati
+- [x] `esito-acquisto.html`/`esito-acquisto.js` completati
+- [x] `profilo.html`/`profilo.js` evoluti al nuovo dominio
+- [x] Route guard/template loader/api aggiornati
+- [x] UI prenotazioni legacy dismessa o marcata come deprecata
+- [x] Configurazione Stripe frontend centralizzata sul backend via `GET /config/frontend`
+- [x] Finalizzazione ordine post-Stripe e annullamento ordine pendente coperti dal flusso reale
+- [x] Affinamenti UX seat-map desktop e controlli zoom completati
 
 ---
 
@@ -1729,8 +1742,11 @@ Nota importante:
 ```env
 # Stripe
 STRIPE_SECRET_API_KEY=sk_test_...
-STRIPE_PUBLISHABLE_API_KEY=pk_test_...
 STRIPE_WEBHOOK_SECRET=whsec_...
+
+# La publishable key Stripe resta solo nel backend e viene esposta al frontend
+# tramite configurazione runtime (`GET /config/frontend`). Nessuna chiave Stripe
+# va duplicata in file `.env` del frontend.
 
 # SMTP provider-agnostic
 # Caso baseline Fase 8: Google SMTP

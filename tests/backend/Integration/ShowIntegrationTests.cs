@@ -148,6 +148,29 @@ public class ShowIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     }
 
     [Fact]
+    public async Task SH8B_CreateShow_NormalizesCentBasedPrezzoBase()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedCinemaSalaFilmAsync(db));
+        var client = _factory.CreateAdminClient();
+
+        var dto = new ShowCreateDTO
+        {
+            CinemaId = 1,
+            SalaId = 1,
+            FilmId = 1,
+            StartAtUtc = new DateTime(2026, 5, 2, 20, 0, 0, DateTimeKind.Utc),
+            PrezzoBase = 850m
+        };
+
+        var response = await client.PostAsJsonAsync("/shows", dto);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var payload = await response.Content.ReadFromJsonAsync<ShowDTO>();
+        Assert.NotNull(payload);
+        Assert.Equal(8.50m, payload.PrezzoBase);
+    }
+
+    [Fact]
     public async Task SH9_CreateShow_UsesFilmDurataWhenNotSpecified()
     {
         await _factory.ResetDatabaseAsync(db => SeedCinemaSalaFilmAsync(db));

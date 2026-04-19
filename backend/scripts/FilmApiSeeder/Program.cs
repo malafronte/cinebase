@@ -421,7 +421,11 @@ internal static class Program
     {
         var cinemas = await dbContext.Cinemas.AsNoTracking().ToListAsync(cancellationToken);
         var existingShows = await dbContext.Shows.ToListAsync(cancellationToken);
-        var defaultTicketPrice = decimal.TryParse(Environment.GetEnvironmentVariable("DEFAULT_TICKET_PRICE"), out var parsed)
+        var rawDefaultTicketPrice = Environment.GetEnvironmentVariable("DEFAULT_TICKET_PRICE");
+        var defaultTicketPrice = !string.IsNullOrWhiteSpace(rawDefaultTicketPrice)
+            && (decimal.TryParse(rawDefaultTicketPrice, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var parsed)
+                || decimal.TryParse(rawDefaultTicketPrice, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.GetCultureInfo("it-IT"), out parsed)
+                || decimal.TryParse(rawDefaultTicketPrice, out parsed))
             ? parsed
             : 8.50m;
 

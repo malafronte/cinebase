@@ -57,9 +57,10 @@ public class BigliettoService : IBigliettoService
                 UserId = ordine.UserId,
                 CodiceBiglietto = ticketCode,
                 BarcodeValue = ticketCode,
-                PrezzoBase = ordine.Show?.PrezzoBase ?? 0m,
-                Supplemento = ordine.Show?.SupplementoSala ?? 0m,
-                PrezzoTotale = (ordine.Show?.PrezzoBase ?? 0m) + (ordine.Show?.SupplementoSala ?? 0m),
+                PrezzoBase = TicketPriceNormalizer.NormalizeUnitPrice(ordine.Show?.PrezzoBase ?? 0m),
+                Supplemento = TicketPriceNormalizer.NormalizeUnitPrice(ordine.Show?.SupplementoSala ?? 0m),
+                PrezzoTotale = TicketPriceNormalizer.NormalizeUnitPrice(ordine.Show?.PrezzoBase ?? 0m)
+                    + TicketPriceNormalizer.NormalizeUnitPrice(ordine.Show?.SupplementoSala ?? 0m),
                 Stato = BigliettoState.Issued
             });
         }
@@ -105,7 +106,7 @@ public class BigliettoService : IBigliettoService
             SalaNome = show.Sala?.Nome ?? $"Sala {show.Sala?.NumeroProgressivo}",
             StartAtUtc = show.StartAtUtc,
             NumeroBiglietti = ordine.NumeroBiglietti,
-            TotaleLordo = ordine.TotaleLordo,
+            TotaleLordo = TicketPriceNormalizer.NormalizeTotal(ordine.TotaleLordo, ordine.NumeroBiglietti),
             PaidAtUtc = ordine.PaidAtUtc,
             Tickets = ordine.Biglietti
                 .OrderBy(b => b.SalaPosto?.Settore)
@@ -168,9 +169,9 @@ public class BigliettoService : IBigliettoService
             Settore = seat?.Settore ?? string.Empty,
             Fila = seat?.Fila ?? 0,
             Numero = seat?.Numero ?? 0,
-            PrezzoBase = ticket.PrezzoBase,
-            Supplemento = ticket.Supplemento,
-            PrezzoTotale = ticket.PrezzoTotale
+            PrezzoBase = TicketPriceNormalizer.NormalizeUnitPrice(ticket.PrezzoBase),
+            Supplemento = TicketPriceNormalizer.NormalizeUnitPrice(ticket.Supplemento),
+            PrezzoTotale = TicketPriceNormalizer.NormalizeUnitPrice(ticket.PrezzoTotale)
         };
     }
 
@@ -199,9 +200,9 @@ public class BigliettoService : IBigliettoService
             Settore = seat?.Settore ?? string.Empty,
             Fila = seat?.Fila ?? 0,
             Numero = seat?.Numero ?? 0,
-            PrezzoBase = ticket.PrezzoBase,
-            Supplemento = ticket.Supplemento,
-            PrezzoTotale = ticket.PrezzoTotale,
+            PrezzoBase = TicketPriceNormalizer.NormalizeUnitPrice(ticket.PrezzoBase),
+            Supplemento = TicketPriceNormalizer.NormalizeUnitPrice(ticket.Supplemento),
+            PrezzoTotale = TicketPriceNormalizer.NormalizeUnitPrice(ticket.PrezzoTotale),
             Stato = ticket.Stato.ToString(),
             ValidatoAtUtc = ticket.ValidatoAtUtc,
             ValidatoDaUserId = ticket.ValidatoDaUserId,
