@@ -4,7 +4,7 @@ namespace FilmAPI.Services;
 
 public interface IProgrammazioneService
 {
-    Task<List<ProgrammazioneFilmDTO>> GetFilmsAsync(string? tab, string? search, int? categoriaId, int? cinemaId);
+    Task<ProgrammazioneFilmPagedResultDTO> GetFilmsAsync(string? tab, string? search, int? categoriaId, int? cinemaId, int page = 1, int pageSize = 20);
     Task<List<CinemaCardDTO>> GetCinemasAsync(double? lat, double? lng);
     Task<FilmSchedaDTO?> GetFilmSchedaAsync(int filmId, int? cinemaId);
     Task<List<CinemaCardDTO>> GetMyCinemasAsync();

@@ -2,6 +2,8 @@ var RouteGuard = (function () {
   var PAGE_PERMISSIONS = {
     '/index.html': { roles: ['anonimo', 'user', 'poweruser', 'admin'], authRequired: false },
     '/programmazione.html': { roles: ['anonimo', 'user', 'poweruser', 'admin'], authRequired: false },
+    '/scheda-film.html': { roles: ['anonimo', 'user', 'poweruser', 'admin'], authRequired: false },
+    '/my-cinemas.html': { roles: ['anonimo', 'user', 'poweruser', 'admin'], authRequired: false },
     '/login.html': { roles: ['anonimo'], authRequired: false, anonymousOnly: true },
     '/registrazione.html': { roles: ['anonimo'], authRequired: false, anonymousOnly: true },
     '/dashboard.html': { roles: ['poweruser', 'admin'], authRequired: true },

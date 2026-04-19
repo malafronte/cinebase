@@ -1,6 +1,6 @@
 # Stato Progetto
 
-Data aggiornamento: 2026-04-18
+Data aggiornamento: 2026-04-19
 
 ## Branch di lavoro
 - `dev_iteration_4` (iterazione 4 - cinema multisala e ticketing)
@@ -17,9 +17,9 @@ Data aggiornamento: 2026-04-18
 | FASE 6 - Backend seat map, hold posti e ordine pendente | **Completata** | 2026-04-17 | DTO checkout, SeatHoldService su ShowPostoStato, CheckoutService, 7 endpoint, background cleanup, limite 10 posti, 20 test (inclusi concorrenza) |
 | FASE 7 - Backend pagamento, credito piattaforma e finalizzazione checkout | **Completata** | 2026-04-18 | Stripe.net integrato, finalizzazione ordine idempotente, webhook replay-safe, credito piattaforma e liste ordini/ticket |
 | FASE 8 - Backend ticketing digitale, PDF/email e validazione biglietti | **Completata** | 2026-04-18 | Ticketing digitale backend completato: emissione ticket, PDF multipagina, email SMTP provider-agnostic, download PDF ordine, validazione biglietti, 6 test integrazione e smoke test SMTP reale |
-| FASE 9 - Frontend `programmazione.html` v2 + modale scelta cinema | **Completata** | 2026-04-18 | Pagina film-centric con tabs, search, filtro categoria, modale cinema, persistenza cinema preferito (localStorage + backend sync), navbar aggiornata |
+| FASE 9 - Frontend `programmazione.html` v2 + modale scelta cinema | **Completata** | 2026-04-19 | Pagina film-centric con tabs, search, filtro categoria, modale cinema, persistenza cinema preferito, affinamenti UX/performance (geolocalizzazione non bloccante, caroselli, load more) e paginazione backend |
 | FASE 9.1 - Progetto `FilmApiSeeder` e seed realistico database | **Completata** | 2026-04-18 | Creato progetto console standalone sotto `backend/scripts/FilmApiSeeder`, integrato con `backend/.env`, TMDB, reset sicuri, 64 film, 20 cinema, 83 sale, show e piantine posti verificati |
-| FASE 10 - Frontend `scheda-film.html` + `my-cinemas.html` | Pending | - | - |
+| FASE 10 - Frontend `scheda-film.html` + `my-cinemas.html` | **Completata** | 2026-04-19 | Rail date orizzontale riusabile, show raggruppati per tipologia sala, bottoni orario auth-aware, route guard e template loader aggiornati |
 | FASE 11 - Frontend `acquista.html`, `pagamento.html`, `esito-acquisto.html`, `profilo.html` v2 | Pending | - | - |
 | FASE 12 - Frontend admin: sale, show, ricarica credito, validazione ticket | Pending | - | - |
 | FASE 13 - Test finali, cleanup legacy, hardening e documentazione | Pending | - | - |
@@ -38,10 +38,48 @@ Data aggiornamento: 2026-04-18
 - Iterazione 3 Fase 9 (Programmazione pubblica + gestione categorie admin): **completata**
 - Iterazione 3 Fase 10 (Area Personale utente - profilo + prenotazioni): **completata**
 - Iterazione 3 Fase 11 (Verifica finale, hardening e documentazione): **completata**
-- Backend API: **stabile**, 213/213 test automatici verdi
+- Backend API: **stabile**, 216/216 test automatici verdi
 - Backend pagamento, credito e ticketing digitale: **stabile**, PDF/email e validazione biglietti operativi, invio SMTP reale collaudato
-- Frontend: **stabile**, dual-theme light/dark funzionante, responsive mobile, auth reale con token lifecycle, route guard attivi e navigazione role-aware, area personale con profilo e prenotazioni, listing admin con ricerca + paginazione server-side
+- Frontend: **stabile**, dual-theme light/dark funzionante, responsive mobile, auth reale con token lifecycle, route guard attivi e navigazione role-aware, programmazione pubblica film-centric con caroselli e paginazione, pagine `scheda-film.html` e `my-cinemas.html` operative, listing admin con ricerca + paginazione server-side
 - RBAC backend/frontend: **verificato**, tutti i redirect coerenti con matrice permessi
+
+## Completato in sessione 2026-04-19 (Iterazione 4 — Fase 10: Frontend `scheda-film.html` + `my-cinemas.html`)
+
+### Frontend — Nuove pagine pubbliche
+- `wwwroot/scheda-film.html`: pagina dettaglio film con hero, metadati, descrizione, cast, rail date orizzontale e gruppi show per tipologia sala
+- `wwwroot/js/pages/scheda-film.js`: caricamento scheda via `GET /films/{id}/scheda?cinemaId=`, gestione cinema selezionato, date locali e bottoni orario auth-aware con redirect a login o acquisto
+- `wwwroot/my-cinemas.html`: pagina cinema-centric con vista elenco cinema e vista dettaglio `?IdCinema=`
+- `wwwroot/js/pages/my-cinemas.js`: caricamento cinema da `GET /my-cinemas`, dettaglio giornaliero da `GET /my-cinemas/{cinemaId}/schedule?date=`, rail date e rendering programmazione per film e tipologia sala
+- `wwwroot/js/date-rail.js`: componente riusabile per rail date orizzontale condiviso tra scheda film e my-cinemas
+
+### Frontend — Routing e integrazioni
+- `wwwroot/js/api.js`: aggiunti metodi `getFilmScheda`, `getMyCinemas`, `getCinemaSchedule`
+- `wwwroot/js/route-guard.js`: aggiunte `/scheda-film.html` e `/my-cinemas.html` come pagine pubbliche
+- `wwwroot/js/template-loader.js`: aggiunte le nuove pagine ai landing paths
+- `wwwroot/css/styles.css`: aggiunti stili per rail date, badge tipologia sala, bottoni orario e schedule cards
+
+### Verifiche
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **216/216 PASS**
+- Build frontend `CineBase.Web`: **OK**
+
+## Completato in sessione 2026-04-19 (Iterazione 4 — Fase 9 refinement: programmazione, paginazione e tutorial)
+
+### Backend — Programmazione pubblica
+- `backend/FilmAPI/DTO/ProgrammazioneDTO.cs`: introdotto `ProgrammazioneFilmPagedResultDTO` per il payload paginato del listing film
+- `backend/FilmAPI/Endpoints/ProgrammazioneEndpoints.cs`: `GET /programmazione/films` esteso con `page` e `pageSize`
+- `backend/FilmAPI/Services/IProgrammazioneService.cs` + `backend/FilmAPI/Services/ProgrammazioneService.cs`: listing film reso realmente paginato e logica `In uscita` corretta per escludere film con show già attivi oggi o già disponibili nel cinema selezionato
+
+### Frontend — Programmazione UX/performance
+- `wwwroot/programmazione.html` + `wwwroot/js/pages/programmazione.js`: tabs rifinite con caroselli orizzontali per `In evidenza` e `In uscita`, caricamento incrementale, `Carica altri film` per `Tutti i film`, contatore elementi e frecce contestuali
+- geolocalizzazione resa non bloccante rispetto al caricamento iniziale dei film
+- caricamento film allineato alla paginazione backend con page size differenziata per grid e caroselli
+
+### Test e documentazione
+- `tests/backend/Integration/ProgrammazioneIntegrationTests.cs`: aggiunti test per paginazione `GET /programmazione/films` e per la logica corretta della tab `In uscita`
+- `docs/tutorials/TUTORIAL_INDEX_PROGRAMMAZIONE_FRONTEND_CINEBASE.md`: nuovo tutorial dettagliato in italiano su `index.html`, `home.js`, `programmazione.html`, geolocalizzazione, cinema preferito, caroselli, card film, filtri e paginazione
+
+### Verifiche
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **216/216 PASS**
 
 ## Completato in sessione 2026-04-18 (Iterazione 4 — Fase 9: Frontend programmazione.html v2 + modale scelta cinema)
 

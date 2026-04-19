@@ -1,5 +1,64 @@
 # Changelog Progetto
 
+## 2026-04-19
+
+### Iterazione 4 - Fase 9 refinement: `programmazione.html`, paginazione backend e tutorial frontend
+
+#### Added
+- `backend/FilmAPI/DTO/ProgrammazioneDTO.cs`: nuovo `ProgrammazioneFilmPagedResultDTO` per il listing film paginato di `GET /programmazione/films`
+- `docs/tutorials/TUTORIAL_INDEX_PROGRAMMAZIONE_FRONTEND_CINEBASE.md`: tutorial dettagliato in terza persona su `index.html`, `home.js`, `programmazione.html`, geolocalizzazione, ordinamento cinema per distanza, cinema preferito, caroselli, card film, filtri categoria e paginazione
+
+#### Changed
+- `backend/FilmAPI/Endpoints/ProgrammazioneEndpoints.cs`: endpoint `GET /programmazione/films` esteso con query `page` e `pageSize`
+- `backend/FilmAPI/Services/IProgrammazioneService.cs` + `backend/FilmAPI/Services/ProgrammazioneService.cs`: `GetFilmsAsync(...)` aggiornato per restituire un payload paginato e per correggere la logica `In uscita` in presenza di show attivi oggi o disponibilita nel cinema selezionato
+- `wwwroot/programmazione.html` + `wwwroot/js/pages/programmazione.js`: UX evoluta con caroselli orizzontali per `In evidenza` e `In uscita`, caricamento incrementale automatico, `Carica altri film` per `Tutti i film`, contatore elementi e uso coerente della paginazione backend
+- `wwwroot/js/api.js`: `getProgrammazioneFilms` aggiornato per inviare `page` e `pageSize`
+- `wwwroot/css/styles.css`: aggiunti stili per caroselli, controlli di navigazione e stati della nuova programmazione pubblica
+
+#### Fixed
+- `programmazione.html`: geolocalizzazione browser resa non bloccante rispetto al bootstrap iniziale della pagina
+- `scheda-film.html` e `programmazione.html`: risolto il disallineamento delle date causato da conversioni UTC/local time basate su `toISOString()`
+
+#### Verified
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **216/216 PASS**
+- Build frontend `CineBase.Web`: **OK**
+
+### Iterazione 4 - Fase 10: Frontend `scheda-film.html` + `my-cinemas.html`
+
+#### Added
+- `wwwroot/scheda-film.html`: nuova pagina dettaglio film con copertina, metadati, descrizione, cast, regista, rail date orizzontale e show raggruppati per tipologia sala
+- `wwwroot/js/pages/scheda-film.js`: logica completa per scheda film con:
+  - caricamento dati da `GET /films/{id}/scheda?cinemaId=`
+  - rail date orizzontale riusabile con frecce e selezione data
+  - raggruppamento show per `TipoSala -> orari` con ordinamento 2D/3D/ISENSE/XL
+  - bottoni orario auth-aware (autenticato -> acquista, anonimo -> login con redirect)
+  - badge `Sala #N` per show allo stesso orario su sale diverse
+  - modale selezione cinema con sincronizzazione cinema preferito
+- `wwwroot/my-cinemas.html`: nuova pagina cinema-centric con due viste:
+  - vista lista cinema: card con nome, citta, indirizzo, tipologie sala, distanza
+  - vista dettaglio cinema: header con info cinema, rail date, lista film del giorno con show raggruppati
+- `wwwroot/js/pages/my-cinemas.js`: logica completa per lista e dettaglio cinema con:
+  - caricamento cinema da `GET /my-cinemas`
+  - caricamento programmazione da `GET /my-cinemas/{cinemaId}/schedule?date=`
+  - rail date con caricamento dinamico programmazione per data selezionata
+  - bottoni orario auth-aware come scheda-film
+- `wwwroot/js/date-rail.js`: componente riusabile per rail date orizzontale con:
+  - generazione dinamica giorni (oggi + N giorni)
+  - frecce sinistra/destra per scroll
+  - selezione data con evento callback
+  - stile coerente con design system CineBase
+- `wwwroot/js/api.js`: aggiunti metodi `getFilmScheda`, `getMyCinemas`, `getCinemaSchedule`
+- `wwwroot/css/styles.css`: aggiunti stili per date rail, show time buttons, tipo sala badges, film schedule cards
+
+#### Changed
+- `wwwroot/js/route-guard.js`: aggiunte `/scheda-film.html` e `/my-cinemas.html` come pagine pubbliche (anonimo/user/poweruser/admin)
+- `wwwroot/js/template-loader.js`: aggiunte nuove pagine ai landing paths per caricamento navbar/footer landing
+
+#### Verified
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK**
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK**
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **216/216 PASS**
+
 ## 2026-04-18
 
 ### Iterazione 4 - Fase 9.1: Progetto `FilmApiSeeder` e seed realistico database

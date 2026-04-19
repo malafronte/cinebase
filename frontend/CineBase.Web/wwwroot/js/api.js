@@ -355,6 +355,8 @@ deleteFilm: (id) => apiFetch(`/films/${id}`, { method: 'DELETE' }),
     if (params.search) query.set('search', params.search);
     if (params.categoriaId) query.set('categoriaId', String(params.categoriaId));
     if (params.cinemaId) query.set('cinemaId', String(params.cinemaId));
+    if (params.page != null) query.set('page', String(params.page));
+    if (params.pageSize != null) query.set('pageSize', String(params.pageSize));
     const queryString = query.toString();
     return apiFetch(`/programmazione/films${queryString ? `?${queryString}` : ''}`);
   },
@@ -371,5 +373,20 @@ deleteFilm: (id) => apiFetch(`/films/${id}`, { method: 'DELETE' }),
       return apiFetch('/profilo/cinema-preferito', { method: 'PUT' });
     }
     return apiFetch(`/profilo/cinema-preferito/${cinemaId}`, { method: 'PUT' });
+  },
+
+  // Scheda film
+  getFilmScheda: (filmId, cinemaId) => {
+    const query = cinemaId ? `?cinemaId=${cinemaId}` : '';
+    return apiFetch(`/films/${filmId}/scheda${query}`);
+  },
+
+  // My cinemas - lista cinema
+  getMyCinemas: () => apiFetch('/my-cinemas'),
+
+  // My cinemas - programmazione giornaliera cinema
+  getCinemaSchedule: (cinemaId, date) => {
+    const query = date ? `?date=${date}` : '';
+    return apiFetch(`/my-cinemas/${cinemaId}/schedule${query}`);
   }
 };

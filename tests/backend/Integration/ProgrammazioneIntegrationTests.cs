@@ -23,9 +23,9 @@ public class ProgrammazioneIntegrationTests : IClassFixture<CustomWebApplication
         var response = await client.GetAsync("/programmazione/films");
 
         response.EnsureSuccessStatusCode();
-        var payload = await response.Content.ReadFromJsonAsync<List<ProgrammazioneFilmDTO>>();
+        var payload = await response.Content.ReadFromJsonAsync<ProgrammazioneFilmPagedResultDTO>();
         Assert.NotNull(payload);
-        Assert.Empty(payload);
+        Assert.Empty(payload.Items);
     }
 
     [Fact]
@@ -37,10 +37,10 @@ public class ProgrammazioneIntegrationTests : IClassFixture<CustomWebApplication
         var response = await client.GetAsync("/programmazione/films?tab=evidenza");
 
         response.EnsureSuccessStatusCode();
-        var payload = await response.Content.ReadFromJsonAsync<List<ProgrammazioneFilmDTO>>();
+        var payload = await response.Content.ReadFromJsonAsync<ProgrammazioneFilmPagedResultDTO>();
         Assert.NotNull(payload);
-        Assert.All(payload, f => Assert.True(f.InEvidenza));
-        Assert.All(payload, f => Assert.True(f.ShowCountNext7Days > 0));
+        Assert.All(payload.Items, f => Assert.True(f.InEvidenza));
+        Assert.All(payload.Items, f => Assert.True(f.ShowCountNext7Days > 0));
     }
 
     [Fact]
@@ -52,9 +52,39 @@ public class ProgrammazioneIntegrationTests : IClassFixture<CustomWebApplication
         var response = await client.GetAsync("/programmazione/films?tab=uscita");
 
         response.EnsureSuccessStatusCode();
-        var payload = await response.Content.ReadFromJsonAsync<List<ProgrammazioneFilmDTO>>();
+        var payload = await response.Content.ReadFromJsonAsync<ProgrammazioneFilmPagedResultDTO>();
         Assert.NotNull(payload);
-        Assert.All(payload, f => Assert.True(f.InUscita));
+        Assert.Single(payload.Items);
+        Assert.Equal("Film Futuro", payload.Items[0].Titolo);
+        Assert.All(payload.Items, f => Assert.True(f.InUscita));
+    }
+
+    [Fact]
+    public async Task PG3B_GetProgrammazioneFilms_TabUscita_ExcludesFilmsWithShowsToday()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedUpcomingFilmsWithShowTodayAsync(db));
+
+        var client = _factory.CreateAnonymousClient();
+        var response = await client.GetAsync("/programmazione/films?tab=uscita");
+
+        response.EnsureSuccessStatusCode();
+        var payload = await response.Content.ReadFromJsonAsync<ProgrammazioneFilmPagedResultDTO>();
+        Assert.NotNull(payload);
+        Assert.Empty(payload.Items);
+    }
+
+    [Fact]
+    public async Task PG3C_GetProgrammazioneFilms_TabUscita_WithCinemaId_ExcludesFilmsAlreadyAvailableInSelectedCinema()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedUpcomingFilmsAvailableInSelectedCinemaAsync(db));
+
+        var client = _factory.CreateAnonymousClient();
+        var response = await client.GetAsync("/programmazione/films?tab=uscita&cinemaId=1");
+
+        response.EnsureSuccessStatusCode();
+        var payload = await response.Content.ReadFromJsonAsync<ProgrammazioneFilmPagedResultDTO>();
+        Assert.NotNull(payload);
+        Assert.Empty(payload.Items);
     }
 
     [Fact]
@@ -66,9 +96,9 @@ public class ProgrammazioneIntegrationTests : IClassFixture<CustomWebApplication
         var response = await client.GetAsync("/programmazione/films?tab=tutti");
 
         response.EnsureSuccessStatusCode();
-        var payload = await response.Content.ReadFromJsonAsync<List<ProgrammazioneFilmDTO>>();
+        var payload = await response.Content.ReadFromJsonAsync<ProgrammazioneFilmPagedResultDTO>();
         Assert.NotNull(payload);
-        Assert.NotEmpty(payload);
+        Assert.NotEmpty(payload.Items);
     }
 
     [Fact]
@@ -80,9 +110,9 @@ public class ProgrammazioneIntegrationTests : IClassFixture<CustomWebApplication
         var response = await client.GetAsync("/programmazione/films?search=Avatar");
 
         response.EnsureSuccessStatusCode();
-        var payload = await response.Content.ReadFromJsonAsync<List<ProgrammazioneFilmDTO>>();
+        var payload = await response.Content.ReadFromJsonAsync<ProgrammazioneFilmPagedResultDTO>();
         Assert.NotNull(payload);
-        Assert.All(payload, f => Assert.Contains("Avatar", f.Titolo, StringComparison.OrdinalIgnoreCase));
+        Assert.All(payload.Items, f => Assert.Contains("Avatar", f.Titolo, StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
@@ -94,9 +124,9 @@ public class ProgrammazioneIntegrationTests : IClassFixture<CustomWebApplication
         var response = await client.GetAsync($"/programmazione/films?categoriaId={SeedDataCategoriaId}");
 
         response.EnsureSuccessStatusCode();
-        var payload = await response.Content.ReadFromJsonAsync<List<ProgrammazioneFilmDTO>>();
+        var payload = await response.Content.ReadFromJsonAsync<ProgrammazioneFilmPagedResultDTO>();
         Assert.NotNull(payload);
-        Assert.All(payload, f => Assert.Contains(f.Categorie, c => c.Id == SeedDataCategoriaId));
+        Assert.All(payload.Items, f => Assert.Contains(f.Categorie, c => c.Id == SeedDataCategoriaId));
     }
 
     [Fact]
@@ -280,9 +310,9 @@ public class ProgrammazioneIntegrationTests : IClassFixture<CustomWebApplication
         var response = await client.GetAsync("/programmazione/films?cinemaId=1");
 
         response.EnsureSuccessStatusCode();
-        var payload = await response.Content.ReadFromJsonAsync<List<ProgrammazioneFilmDTO>>();
+        var payload = await response.Content.ReadFromJsonAsync<ProgrammazioneFilmPagedResultDTO>();
         Assert.NotNull(payload);
-        var filmUno = payload.FirstOrDefault(f => f.Id == 1);
+        var filmUno = payload.Items.FirstOrDefault(f => f.Id == 1);
         Assert.NotNull(filmUno);
         Assert.True(filmUno.DisponibileNelCinemaSelezionato);
     }
@@ -296,9 +326,29 @@ public class ProgrammazioneIntegrationTests : IClassFixture<CustomWebApplication
         var response = await client.GetAsync("/programmazione/films?tab=evidenza");
 
         response.EnsureSuccessStatusCode();
-        var payload = await response.Content.ReadFromJsonAsync<List<ProgrammazioneFilmDTO>>();
+        var payload = await response.Content.ReadFromJsonAsync<ProgrammazioneFilmPagedResultDTO>();
         Assert.NotNull(payload);
-        Assert.True(payload[0].ShowCountNext7Days >= payload[payload.Count - 1].ShowCountNext7Days);
+        Assert.True(payload.Items[0].ShowCountNext7Days >= payload.Items[payload.Items.Count - 1].ShowCountNext7Days);
+    }
+
+    [Fact]
+    public async Task PG21_GetProgrammazioneFilms_WithPagination_ReturnsPagedResult()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedManyRelevantFilmsAsync(db, 25));
+
+        var client = _factory.CreateAnonymousClient();
+        var response = await client.GetAsync("/programmazione/films?tab=tutti&page=2&pageSize=10");
+
+        response.EnsureSuccessStatusCode();
+        var payload = await response.Content.ReadFromJsonAsync<ProgrammazioneFilmPagedResultDTO>();
+        Assert.NotNull(payload);
+        Assert.Equal(2, payload.Page);
+        Assert.Equal(10, payload.PageSize);
+        Assert.Equal(25, payload.TotalCount);
+        Assert.Equal(3, payload.TotalPages);
+        Assert.True(payload.HasNextPage);
+        Assert.True(payload.HasPreviousPage);
+        Assert.Equal(10, payload.Items.Count);
     }
 
     private int SeedDataCategoriaId { get; set; }
@@ -377,6 +427,82 @@ public class ProgrammazioneIntegrationTests : IClassFixture<CustomWebApplication
             DataRilascio = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-30))
         };
         db.Films.AddRange(upcomingFilm, oldFilm);
+        await db.SaveChangesAsync();
+    }
+
+    private async Task SeedUpcomingFilmsWithShowTodayAsync(FilmAPI.Data.FilmDbContext db)
+    {
+        var regista = new Regista { Nome = "Regista", Cognome = "Test", Nazionalita = "IT" };
+        db.Registi.Add(regista);
+        await db.SaveChangesAsync();
+
+        var cinema = new Cinema { Nome = "Cinema Test", Indirizzo = "Via Test 1", Citta = "Roma" };
+        db.Cinemas.Add(cinema);
+        await db.SaveChangesAsync();
+
+        var sala = new Sala { CinemaId = cinema.Id, NumeroProgressivo = 1, TipoSala = TipoSala.DueD, Nome = "Sala 1", Supplemento = 0, IsAttiva = true };
+        db.Sale.Add(sala);
+        await db.SaveChangesAsync();
+
+        var upcomingFilm = new Film
+        {
+            Titolo = "Film Futuro Con Show Oggi",
+            DataProduzione = new DateTime(2025, 1, 1),
+            RegistaId = regista.Id,
+            Durata = 120,
+            DataRilascio = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(7))
+        };
+        db.Films.Add(upcomingFilm);
+        await db.SaveChangesAsync();
+
+        db.Shows.Add(new Show
+        {
+            CinemaId = cinema.Id,
+            SalaId = sala.Id,
+            FilmId = upcomingFilm.Id,
+            StartAtUtc = DateTime.UtcNow.Date.AddHours(20),
+            DurataMinutiSnapshot = 120,
+            PrezzoBase = 10,
+            SupplementoSala = 0
+        });
+        await db.SaveChangesAsync();
+    }
+
+    private async Task SeedUpcomingFilmsAvailableInSelectedCinemaAsync(FilmAPI.Data.FilmDbContext db)
+    {
+        var regista = new Regista { Nome = "Regista", Cognome = "Test", Nazionalita = "IT" };
+        db.Registi.Add(regista);
+        await db.SaveChangesAsync();
+
+        var cinema = new Cinema { Nome = "Cinema Selezionato", Indirizzo = "Via Test 1", Citta = "Roma" };
+        db.Cinemas.Add(cinema);
+        await db.SaveChangesAsync();
+
+        var sala = new Sala { CinemaId = cinema.Id, NumeroProgressivo = 1, TipoSala = TipoSala.DueD, Nome = "Sala 1", Supplemento = 0, IsAttiva = true };
+        db.Sale.Add(sala);
+        await db.SaveChangesAsync();
+
+        var upcomingFilm = new Film
+        {
+            Titolo = "Film Futuro Gia Disponibile",
+            DataProduzione = new DateTime(2025, 1, 1),
+            RegistaId = regista.Id,
+            Durata = 120,
+            DataRilascio = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(7))
+        };
+        db.Films.Add(upcomingFilm);
+        await db.SaveChangesAsync();
+
+        db.Shows.Add(new Show
+        {
+            CinemaId = cinema.Id,
+            SalaId = sala.Id,
+            FilmId = upcomingFilm.Id,
+            StartAtUtc = DateTime.UtcNow.AddDays(2),
+            DurataMinutiSnapshot = 120,
+            PrezzoBase = 10,
+            SupplementoSala = 0
+        });
         await db.SaveChangesAsync();
     }
 
@@ -527,6 +653,27 @@ public class ProgrammazioneIntegrationTests : IClassFixture<CustomWebApplication
             new Show { CinemaId = cinema.Id, SalaId = sala.Id, FilmId = film2.Id, StartAtUtc = now.AddHours(2), DurataMinutiSnapshot = 90, PrezzoBase = 10, SupplementoSala = 0 },
         };
         db.Shows.AddRange(shows);
+        await db.SaveChangesAsync();
+    }
+
+    private async Task SeedManyRelevantFilmsAsync(FilmAPI.Data.FilmDbContext db, int count)
+    {
+        var regista = new Regista { Nome = "Regista", Cognome = "Bulk", Nazionalita = "IT" };
+        db.Registi.Add(regista);
+        await db.SaveChangesAsync();
+
+        for (var i = 1; i <= count; i++)
+        {
+            db.Films.Add(new Film
+            {
+                Titolo = $"Film Bulk {i:D2}",
+                DataProduzione = new DateTime(2024, 1, 1),
+                RegistaId = regista.Id,
+                Durata = 100,
+                DataRilascio = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-i))
+            });
+        }
+
         await db.SaveChangesAsync();
     }
 }

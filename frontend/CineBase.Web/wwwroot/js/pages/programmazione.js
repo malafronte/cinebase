@@ -79,6 +79,15 @@ function normalizeCollection(data) {
   return [];
 }
 
+function formatTipoSalaLabel(tipoSala) {
+  const normalized = String(tipoSala || '').trim().toUpperCase();
+  if (normalized === 'TRED' || normalized === '3D') return '3D';
+  if (normalized === 'DUED' || normalized === '2D') return '2D';
+  if (normalized === 'ISENSE') return 'ISENSE';
+  if (normalized === 'XL') return 'XL';
+  return tipoSala || '';
+}
+
 // State
 let currentTab = 'evidenza';
 let currentSearch = '';
@@ -87,29 +96,42 @@ let selectedCinemaId = null;
 let allCategorie = [];
 let allCinemas = [];
 let userLocation = null;
+let cinemasLoaded = false;
+let modalSearchTerm = '';
+let currentFilms = [];
+const FILMS_PAGE_SIZE = 20;
+const CAROUSEL_PAGE_SIZE = 8;
+let currentPage = 1;
+let currentPagedResult = null;
+let isLoadingMoreCarousel = false;
 
 document.addEventListener('DOMContentLoaded', async () => {
   selectedCinemaId = await CinemaManager.syncCinemaPreferito();
-
-  try {
-    userLocation = await getUserLocation();
-  } catch {
-    // geolocation not available
-  }
 
   setupTabs();
   setupSearch();
   setupCategoriaFilter();
   setupCinemaModal();
+  setupCarouselControls();
+  setupLoadMore();
+
+  renderCinemaHeader();
+
+  // Prioritize the visible content first.
+  const filmsPromise = loadFilms();
+  const categoriePromise = loadCategorie().then(populateCategoriaFilter);
+  const cinemasPromise = loadCinemas().then(() => {
+    cinemasLoaded = true;
+    renderCinemaHeader();
+  });
+
+  requestUserLocationInBackground();
 
   await Promise.all([
-    loadCategorie(),
-    loadCinemas()
+    filmsPromise,
+    categoriePromise,
+    cinemasPromise
   ]);
-
-  populateCategoriaFilter();
-  renderCinemaHeader();
-  await loadFilms();
 });
 
 function setupTabs() {
@@ -118,6 +140,7 @@ function setupTabs() {
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active-tab'));
       btn.classList.add('active-tab');
       currentTab = btn.dataset.tab;
+      currentPage = 1;
       loadFilms();
     });
   });
@@ -130,6 +153,7 @@ function setupSearch() {
     clearTimeout(debounceTimer);
     debounceTimer = setTimeout(() => {
       currentSearch = e.target.value.trim();
+      currentPage = 1;
       loadFilms();
     }, 300);
   });
@@ -139,7 +163,47 @@ function setupCategoriaFilter() {
   const select = document.getElementById('categoria-filter');
   select?.addEventListener('change', (e) => {
     currentCategoriaId = e.target.value;
+    currentPage = 1;
     loadFilms();
+  });
+}
+
+function setupCarouselControls() {
+  const prevBtn = document.getElementById('carousel-prev-btn');
+  const nextBtn = document.getElementById('carousel-next-btn');
+
+  prevBtn?.addEventListener('click', () => {
+    const track = document.getElementById('films-carousel-track');
+    if (!track) return;
+    const card = track.querySelector('.programmazione-carousel-card');
+    const step = card ? card.getBoundingClientRect().width + 24 : 320;
+    track.scrollBy({ left: -step, behavior: 'smooth' });
+  });
+
+  nextBtn?.addEventListener('click', () => {
+    const track = document.getElementById('films-carousel-track');
+    if (!track) return;
+    const card = track.querySelector('.programmazione-carousel-card');
+    const step = card ? card.getBoundingClientRect().width + 24 : 320;
+    track.scrollBy({ left: step, behavior: 'smooth' });
+  });
+
+  window.addEventListener('resize', () => {
+    const track = document.getElementById('films-carousel-track');
+    if (track) {
+      updateCarouselUI(track, currentFilms.length);
+    }
+  });
+}
+
+function setupLoadMore() {
+  const btn = document.getElementById('load-more-btn');
+  btn?.addEventListener('click', async () => {
+    if (currentTab !== 'tutti') return;
+    if (!currentPagedResult?.hasNextPage) return;
+
+    currentPage += 1;
+    await loadFilms({ append: true });
   });
 }
 
@@ -205,8 +269,15 @@ function renderCinemaHeader() {
     }
     updateNavbarCinemaDisplay(cinema.nome);
   } else {
-    if (nameEl) nameEl.textContent = 'Cinema selezionato';
-    if (detailEl) detailEl.classList.add('hidden');
+    if (nameEl) nameEl.textContent = cinemasLoaded ? 'Cinema selezionato' : 'Caricamento cinema...';
+    if (detailEl) {
+      if (cinemasLoaded) {
+        detailEl.classList.add('hidden');
+      } else {
+        detailEl.textContent = 'Aggiornamento dettagli in corso';
+        detailEl.classList.remove('hidden');
+      }
+    }
     updateNavbarCinemaDisplay(null);
   }
 }
@@ -217,22 +288,30 @@ function updateNavbarCinemaDisplay(cinemaName) {
   }
 }
 
-async function loadFilms() {
+async function loadFilms(options = {}) {
   const grid = document.getElementById('films-grid');
   const emptyState = document.getElementById('empty-state');
   const noCinemaState = document.getElementById('no-cinema-state');
+  const filmsHeader = document.getElementById('films-header');
+  const loadMore = document.getElementById('films-load-more');
+  const carouselControls = document.getElementById('carousel-controls');
+  const append = options.append === true;
 
   if (selectedCinemaId == null) {
     if (grid) grid.classList.add('hidden');
     if (emptyState) emptyState.classList.add('hidden');
     if (noCinemaState) noCinemaState.classList.remove('hidden');
+    if (filmsHeader) filmsHeader.classList.add('hidden');
+    if (loadMore) loadMore.classList.add('hidden');
+    if (carouselControls) carouselControls.classList.add('hidden');
     return;
   }
 
   if (noCinemaState) noCinemaState.classList.add('hidden');
   if (grid) grid.classList.remove('hidden');
+  if (filmsHeader) filmsHeader.classList.remove('hidden');
 
-  if (grid) {
+  if (grid && !append) {
     grid.innerHTML = `
       <div class="col-span-full text-center py-16 text-brand-on-surface-variant">
         <i class="fa-solid fa-spinner fa-spin text-4xl mb-4"></i>
@@ -244,13 +323,24 @@ async function loadFilms() {
   try {
     const params = {
       tab: currentTab,
-      cinemaId: selectedCinemaId
+      cinemaId: selectedCinemaId,
+      page: currentPage,
+      pageSize: currentTab === 'tutti' ? FILMS_PAGE_SIZE : CAROUSEL_PAGE_SIZE
     };
     if (currentSearch) params.search = currentSearch;
     if (currentCategoriaId) params.categoriaId = parseInt(currentCategoriaId, 10);
 
-    const films = normalizeCollection(await API.getProgrammazioneFilms(params));
-    renderFilms(films);
+    const result = await API.getProgrammazioneFilms(params);
+    currentPagedResult = result;
+    const films = normalizeCollection(result?.items);
+
+    if (append) {
+      currentFilms = [...currentFilms, ...films];
+    } else {
+      currentFilms = films;
+    }
+
+    renderFilms(currentFilms);
   } catch (error) {
     handleApiError(error);
     if (grid) {
@@ -267,55 +357,132 @@ async function loadFilms() {
 function renderFilms(films) {
   const grid = document.getElementById('films-grid');
   const emptyState = document.getElementById('empty-state');
+  const titleEl = document.getElementById('films-section-title');
+  const carouselControls = document.getElementById('carousel-controls');
+  const carouselCounter = document.getElementById('carousel-counter');
+  const loadMore = document.getElementById('films-load-more');
 
   if (!grid) return;
+
+  if (titleEl) {
+    titleEl.textContent = currentTab === 'evidenza'
+      ? 'Film in evidenza'
+      : currentTab === 'uscita'
+        ? 'In uscita'
+        : 'Tutti i film';
+  }
 
   if (!films.length) {
     grid.innerHTML = '';
     if (emptyState) emptyState.classList.remove('hidden');
+    if (carouselControls) carouselControls.classList.add('hidden');
+    if (loadMore) loadMore.classList.add('hidden');
     return;
   }
 
   if (emptyState) emptyState.classList.add('hidden');
 
-  grid.innerHTML = films.map(film => {
-    const categorie = film.categorie || [];
-    const categorieBadges = categorie.slice(0, 3).map(c =>
-      `<span class="inline-block bg-brand-surface-container text-brand-on-surface text-xs px-2 py-0.5 rounded-full">${c.nome}</span>`
-    ).join('');
-
-    let availabilityBadge;
-    if (film.disponibileNelCinemaSelezionato) {
-      const prossimoShow = film.prossimoShowNelCinemaSelezionato;
-      availabilityBadge = `
-        <div class="flex items-center gap-1 text-emerald-600 dark:text-emerald-400 text-xs font-medium">
-          <i class="fa-solid fa-circle-check"></i>
-          <span>Disponibile${prossimoShow ? ` - Prossimo: ${formatDateTimeLocal(prossimoShow)}` : ''}</span>
-        </div>
-      `;
-    } else if (film.inUscita) {
-      availabilityBadge = `
-        <div class="flex items-center gap-1 text-amber-600 dark:text-amber-400 text-xs font-medium">
-          <i class="fa-solid fa-clock"></i>
-          <span>In uscita${film.dataRilascio ? ` - ${formatDateOnly(film.dataRilascio)}` : ''}</span>
-        </div>
-      `;
-    } else {
-      availabilityBadge = `
-        <div class="flex items-center gap-1 text-brand-on-surface-variant text-xs">
-          <i class="fa-solid fa-circle-xmark"></i>
-          <span>Non disponibile in questo cinema</span>
-        </div>
-      `;
+  if (currentTab === 'tutti') {
+    renderFilmsGridWithLoadMore(films, currentPagedResult);
+    if (carouselControls) {
+      carouselControls.classList.add('hidden');
+      carouselControls.classList.remove('flex');
     }
+    return;
+  }
 
-    return `
-    <div class="card-elevated overflow-hidden card-hover cursor-pointer group" onclick="goToSchedaFilm(${film.id})">
+  renderFilmsCarousel(films);
+  if (loadMore) loadMore.classList.add('hidden');
+  if (carouselControls) {
+    carouselControls.classList.remove('hidden');
+    carouselControls.classList.add('flex');
+  }
+  if (carouselCounter) {
+    const visibleCount = Math.min(films.length, getCarouselVisibleEstimate());
+    carouselCounter.textContent = `${visibleCount} / ${films.length}`;
+  }
+}
+
+function renderFilmsGridWithLoadMore(films, pagedResult) {
+  const grid = document.getElementById('films-grid');
+  const loadMore = document.getElementById('films-load-more');
+
+  grid.className = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6';
+  grid.innerHTML = films.map(renderFilmCard).join('');
+
+  if (loadMore) {
+    if (pagedResult?.hasNextPage) {
+      loadMore.classList.remove('hidden');
+    } else {
+      loadMore.classList.add('hidden');
+    }
+  }
+}
+
+function renderFilmsCarousel(films) {
+  const grid = document.getElementById('films-grid');
+
+  grid.className = 'programmazione-carousel-shell';
+  grid.innerHTML = `
+    <div id="films-carousel-track" class="programmazione-carousel-track">
+      ${films.map(film => `
+        <div class="programmazione-carousel-card">
+          ${renderFilmCard(film)}
+        </div>
+      `).join('')}
+    </div>
+  `;
+
+  const track = document.getElementById('films-carousel-track');
+  if (track) {
+    const sync = () => updateCarouselUI(track, films.length);
+    track.addEventListener('scroll', sync, { passive: true });
+    track.addEventListener('scroll', handleCarouselInfiniteLoad, { passive: true });
+    requestAnimationFrame(sync);
+  }
+}
+
+function renderFilmCard(film) {
+  const categorie = film.categorie || [];
+  const categorieBadges = categorie.slice(0, 3).map(c =>
+    `<span class="inline-block bg-brand-surface-container text-brand-on-surface text-xs px-2 py-0.5 rounded-full">${c.nome}</span>`
+  ).join('');
+
+  let availabilityBadge;
+  if (film.disponibileNelCinemaSelezionato) {
+    const prossimoShow = film.prossimoShowNelCinemaSelezionato;
+    availabilityBadge = `
+      <div class="flex items-center gap-1 text-emerald-600 dark:text-emerald-400 text-xs font-medium">
+        <i class="fa-solid fa-circle-check"></i>
+        <span>Disponibile${prossimoShow ? ` - Prossimo: ${formatDateTimeLocal(prossimoShow)}` : ''}</span>
+      </div>
+    `;
+  } else if (film.inUscita) {
+    availabilityBadge = `
+      <div class="flex items-center gap-1 text-amber-600 dark:text-amber-400 text-xs font-medium">
+        <i class="fa-solid fa-clock"></i>
+        <span>In uscita${film.dataRilascio ? ` - ${formatDateOnly(film.dataRilascio)}` : ''}</span>
+      </div>
+    `;
+  } else {
+    availabilityBadge = `
+      <div class="flex items-center gap-1 text-brand-on-surface-variant text-xs">
+        <i class="fa-solid fa-circle-xmark"></i>
+        <span>Non disponibile in questo cinema</span>
+      </div>
+    `;
+  }
+
+  return `
+    <div class="card-elevated overflow-hidden card-hover cursor-pointer group h-full" onclick="goToSchedaFilm(${film.id})">
       <div class="aspect-[2/3] bg-slate-700 relative overflow-hidden">
         <img src="${getCoverImage(film.copertinaPath)}"
               alt="${film.titolo}"
               class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-              loading="lazy">
+              loading="lazy"
+              decoding="async"
+              fetchpriority="low"
+              referrerpolicy="no-referrer">
         <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent"></div>
         <div class="absolute top-3 left-3 right-3 flex flex-wrap gap-1">
           ${categorieBadges}
@@ -330,7 +497,77 @@ function renderFilms(films) {
       </div>
     </div>
   `;
-  }).join('');
+}
+
+function getCarouselVisibleEstimate(track) {
+  const carouselTrack = track || document.getElementById('films-carousel-track');
+  if (!carouselTrack) return 1;
+  const card = carouselTrack.querySelector('.programmazione-carousel-card');
+  if (!card) return 1;
+  const cardWidth = card.getBoundingClientRect().width;
+  if (!cardWidth) return 1;
+  const style = window.getComputedStyle(carouselTrack);
+  const gap = parseFloat(style.columnGap || style.gap || '0') || 0;
+  return Math.max(1, Math.floor((carouselTrack.clientWidth + gap) / (cardWidth + gap)));
+}
+
+function getCarouselCurrentIndex(track) {
+  const card = track.querySelector('.programmazione-carousel-card');
+  if (!card) return 0;
+  const style = window.getComputedStyle(track);
+  const gap = parseFloat(style.columnGap || style.gap || '0') || 0;
+  const step = card.getBoundingClientRect().width + gap;
+  if (!step) return 0;
+  return Math.round(track.scrollLeft / step);
+}
+
+function updateCarouselUI(track, totalFilms) {
+  const carouselCounter = document.getElementById('carousel-counter');
+  const prevBtn = document.getElementById('carousel-prev-btn');
+  const nextBtn = document.getElementById('carousel-next-btn');
+  const carouselControls = document.getElementById('carousel-controls');
+
+  if (!track || !carouselCounter || !prevBtn || !nextBtn || !carouselControls) return;
+
+  const visibleCount = Math.min(totalFilms, getCarouselVisibleEstimate(track));
+  const currentIndex = Math.min(getCarouselCurrentIndex(track), Math.max(0, totalFilms - visibleCount));
+  const shownFrom = totalFilms === 0 ? 0 : currentIndex + 1;
+  const shownUntil = Math.min(totalFilms, currentIndex + visibleCount);
+
+  carouselCounter.textContent = `${shownFrom}-${shownUntil} / ${totalFilms}`;
+
+  const canScroll = totalFilms > visibleCount;
+  if (!canScroll) {
+    carouselControls.classList.add('hidden');
+    carouselControls.classList.remove('flex');
+    return;
+  }
+
+  carouselControls.classList.remove('hidden');
+  carouselControls.classList.add('flex');
+
+  prevBtn.disabled = track.scrollLeft <= 4;
+  nextBtn.disabled = track.scrollLeft + track.clientWidth >= track.scrollWidth - 4;
+}
+
+async function handleCarouselInfiniteLoad() {
+  if (currentTab === 'tutti') return;
+  if (isLoadingMoreCarousel) return;
+  if (!currentPagedResult?.hasNextPage) return;
+
+  const track = document.getElementById('films-carousel-track');
+  if (!track) return;
+
+  const remaining = track.scrollWidth - (track.scrollLeft + track.clientWidth);
+  if (remaining > 240) return;
+
+  isLoadingMoreCarousel = true;
+  try {
+    currentPage += 1;
+    await loadFilms({ append: true });
+  } finally {
+    isLoadingMoreCarousel = false;
+  }
 }
 
 function goToSchedaFilm(filmId) {
@@ -364,7 +601,19 @@ function setupCinemaModal() {
     if (modal) {
       modal.classList.remove('hidden');
       document.body.style.overflow = 'hidden';
-      renderCinemaList();
+      if (!cinemasLoaded) {
+        const list = document.getElementById('cinema-list');
+        if (list) {
+          list.innerHTML = `
+            <div class="text-center py-8 text-brand-on-surface-variant">
+              <i class="fa-solid fa-spinner fa-spin text-2xl mb-2"></i>
+              <p>Caricamento cinema...</p>
+            </div>
+          `;
+        }
+      } else {
+        renderCinemaList(modalSearchTerm);
+      }
     }
   };
 
@@ -393,9 +642,28 @@ function setupCinemaModal() {
   searchInput?.addEventListener('input', (e) => {
     clearTimeout(debounceTimer);
     debounceTimer = setTimeout(() => {
-      renderCinemaList(e.target.value.trim());
+      modalSearchTerm = e.target.value.trim();
+      if (cinemasLoaded) {
+        renderCinemaList(modalSearchTerm);
+      }
     }, 200);
   });
+}
+
+async function requestUserLocationInBackground() {
+  try {
+    userLocation = await getUserLocation();
+    await loadCinemas();
+    cinemasLoaded = true;
+    renderCinemaHeader();
+
+    const modal = document.getElementById('cinema-modal');
+    if (modal && !modal.classList.contains('hidden')) {
+      renderCinemaList(modalSearchTerm);
+    }
+  } catch {
+    // geolocation not available or denied
+  }
 }
 
 function renderCinemaList(search = '') {
@@ -427,7 +695,7 @@ function renderCinemaList(search = '') {
     const isSelected = Number(cinema.id) === Number(selectedCinemaId);
     const distance = cinema.distanzaKm != null ? `${cinema.distanzaKm.toFixed(1)} km` : '';
     const tipologie = (cinema.tipologieSalePresenti || []).slice(0, 4).map(t =>
-      `<span class="inline-block bg-brand-surface-container text-brand-on-surface text-xs px-2 py-0.5 rounded-full">${t}</span>`
+      `<span class="inline-block bg-brand-surface-container text-brand-on-surface text-xs px-2 py-0.5 rounded-full">${formatTipoSalaLabel(t)}</span>`
     ).join('');
 
     return `

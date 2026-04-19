@@ -20,9 +20,11 @@ public static class ProgrammazioneEndpoints
             string? search,
             int? categoriaId,
             int? cinemaId,
+            int? page,
+            int? pageSize,
             IProgrammazioneService service) =>
         {
-            var results = await service.GetFilmsAsync(tab, search, categoriaId, cinemaId);
+            var results = await service.GetFilmsAsync(tab, search, categoriaId, cinemaId, page ?? 1, pageSize ?? 20);
             return Results.Ok(results);
         }).AllowAnonymous();
     }

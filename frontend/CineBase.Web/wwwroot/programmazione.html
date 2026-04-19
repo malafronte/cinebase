@@ -64,11 +64,34 @@
       </div>
     </div>
 
-    <!-- Films Grid -->
-    <div id="films-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-      <div class="col-span-full text-center py-16 text-brand-on-surface-variant">
-        <i class="fa-solid fa-spinner fa-spin text-4xl mb-4"></i>
-        <p>Caricamento film...</p>
+    <!-- Films Section -->
+    <div id="films-section">
+      <div id="films-header" class="hidden mb-4 flex items-center justify-between gap-4">
+        <h2 id="films-section-title" class="text-2xl font-bold text-brand-on-surface"></h2>
+        <div id="carousel-controls" class="hidden items-center gap-3">
+          <span id="carousel-counter" class="text-sm text-brand-on-surface-variant"></span>
+          <div class="flex items-center gap-2">
+            <button id="carousel-prev-btn" type="button" class="programmazione-carousel-arrow" aria-label="Scorri a sinistra">
+              <i class="fa-solid fa-chevron-left"></i>
+            </button>
+            <button id="carousel-next-btn" type="button" class="programmazione-carousel-arrow" aria-label="Scorri a destra">
+              <i class="fa-solid fa-chevron-right"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="films-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+        <div class="col-span-full text-center py-16 text-brand-on-surface-variant">
+          <i class="fa-solid fa-spinner fa-spin text-4xl mb-4"></i>
+          <p>Caricamento film...</p>
+        </div>
+      </div>
+
+      <div id="films-load-more" class="hidden mt-8 text-center">
+        <button id="load-more-btn" type="button" class="btn-outline-brand">
+          <i class="fa-solid fa-plus mr-2"></i>Carica altri film
+        </button>
       </div>
     </div>
 

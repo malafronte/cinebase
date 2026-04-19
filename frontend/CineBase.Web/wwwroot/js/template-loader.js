@@ -36,7 +36,7 @@ async function loadLayoutComponents() {
 
   if (!navbarContainer && !footerContainer) return;
 
-  const landingPaths = new Set(['/', '/index.html', '/programmazione.html', '/login.html', '/registrazione.html', '/profilo.html']);
+  const landingPaths = new Set(['/', '/index.html', '/programmazione.html', '/scheda-film.html', '/my-cinemas.html', '/login.html', '/registrazione.html', '/profilo.html']);
   const adminShellPaths = new Set(['/films.html', '/registi.html', '/cinemas.html', '/proiezioni.html', '/categorie.html']);
   if (adminShellPaths.has(window.location.pathname)) {
     document.dispatchEvent(new Event('components:loaded'));

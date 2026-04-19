@@ -20,9 +20,9 @@ Branch target suggerito: `dev_iteration_4`
 | FASE 6 - Backend seat map, hold posti e ordine pendente | **Completata** | 2026-04-17 | DTO checkout, SeatHoldService su ShowPostoStato, CheckoutService, 7 endpoint, background cleanup, limite 10 posti, 20 test (inclusi concorrenza) |
 | FASE 7 - Backend pagamento, credito piattaforma e finalizzazione checkout | **Completata** | 2026-04-18 | Stripe.net integrato con gateway astratto, Pagamento/Credito services, finalizzazione idempotente ordine, webhook replay-safe, liste ordini/ticket e 6 test integrazione dedicati |
 | FASE 8 - Backend ticketing digitale, PDF/email e validazione biglietti | **Completata** | 2026-04-18 | `BigliettoService`, `PdfService`, `EmailService`, `ValidazioneBigliettoService`, endpoint PDF/validazione, 6 test integrazione dedicati e smoke test SMTP reale |
-| FASE 9 - Frontend `programmazione.html` v2 + modale scelta cinema | **Completata** | 2026-04-18 | Pagina film-centric con tabs (In evidenza/In uscita/Tutti), search, filtro categoria, modale selezione cinema, persistenza cinema preferito (localStorage + backend), sincronizzazione login, aggiornamento navbar |
+| FASE 9 - Frontend `programmazione.html` v2 + modale scelta cinema | **Completata** | 2026-04-19 | Pagina film-centric con tabs, search, filtro categoria, modale cinema, persistenza cinema preferito, affinamenti UX/performance (geolocalizzazione non bloccante, caroselli, load more) e paginazione backend |
 | FASE 9.1 - Progetto `FilmApiSeeder` e seed realistico database | **Completata** | 2026-04-18 | Progetto console standalone in `backend/scripts/FilmApiSeeder`, integrazione TMDB, seed film/cinema/sale/posti/show, reset sicuri e configurazione condivisa via `backend/.env` |
-| FASE 10 - Frontend `scheda-film.html` + `my-cinemas.html` | Pending | - | - |
+| FASE 10 - Frontend `scheda-film.html` + `my-cinemas.html` | **Completata** | 2026-04-19 | Rail date orizzontale riusabile, show raggruppati per tipologia sala, bottoni orario auth-aware, route guard e template loader aggiornati |
 | FASE 11 - Frontend `acquista.html`, `pagamento.html`, `esito-acquisto.html`, `profilo.html` v2 | Pending | - | - |
 | FASE 12 - Frontend admin: sale, show, ricarica credito, validazione ticket | Pending | - | - |
 | FASE 13 - Test finali, cleanup legacy, hardening e documentazione | Pending | - | - |
@@ -1518,12 +1518,12 @@ Nota importante:
 
 **Checklist fase**:
 
-- [ ] `api.js` aggiornato
-- [ ] `programmazione.html` ridisegnata
-- [ ] `programmazione.js` implementato
-- [ ] Modale cinema implementato
-- [ ] Persistenza cinema preferito implementata
-- [ ] Navbar/home aggiornate
+- [x] `api.js` aggiornato
+- [x] `programmazione.html` ridisegnata
+- [x] `programmazione.js` implementato
+- [x] Modale cinema implementato
+- [x] Persistenza cinema preferito implementata
+- [x] Navbar/home aggiornate
 
 ---
 
@@ -1595,12 +1595,12 @@ Nota importante:
 
 **Checklist fase**:
 
-- [ ] `scheda-film.html` creata
-- [ ] `scheda-film.js` implementato
-- [ ] Rail date riusabile implementata
-- [ ] `my-cinemas.html` creata
-- [ ] `my-cinemas.js` implementato
-- [ ] Route guard/template loader aggiornati
+- [x] `scheda-film.html` creata
+- [x] `scheda-film.js` implementato
+- [x] Rail date riusabile implementata
+- [x] `my-cinemas.html` creata
+- [x] `my-cinemas.js` implementato
+- [x] Route guard/template loader aggiornati
 
 ---
 

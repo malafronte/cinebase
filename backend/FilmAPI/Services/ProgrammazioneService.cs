@@ -16,8 +16,11 @@ public class ProgrammazioneService : IProgrammazioneService
         _defaultCoverPath = Environment.GetEnvironmentVariable("DEFAULT_COVER_IMAGE_PATH") ?? "/media/defaults/cover-default.jpg";
     }
 
-    public async Task<List<ProgrammazioneFilmDTO>> GetFilmsAsync(string? tab, string? search, int? categoriaId, int? cinemaId)
+    public async Task<ProgrammazioneFilmPagedResultDTO> GetFilmsAsync(string? tab, string? search, int? categoriaId, int? cinemaId, int page = 1, int pageSize = 20)
     {
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+
         var nowUtc = DateTime.UtcNow;
         var next7DaysUtc = nowUtc.AddDays(7);
         var today = DateOnly.FromDateTime(nowUtc);
@@ -50,6 +53,13 @@ public class ProgrammazioneService : IProgrammazioneService
             .Select(g => new { FilmId = g.Key, Count = g.Count() })
             .ToDictionaryAsync(g => g.FilmId, g => g.Count);
 
+        var endOfTodayUtc = nowUtc.Date.AddDays(1);
+        var hasShowTodayByFilm = await _context.Shows
+            .Where(s => filmIds.Contains(s.FilmId) && s.StartAtUtc >= nowUtc.Date && s.StartAtUtc < endOfTodayUtc)
+            .Select(s => s.FilmId)
+            .Distinct()
+            .ToDictionaryAsync(fid => fid, _ => true);
+
         Dictionary<int, DateTime?> prossimoShowByFilm = new();
         Dictionary<int, bool> disponibileNelCinemaByFilm = new();
 
@@ -74,10 +84,13 @@ public class ProgrammazioneService : IProgrammazioneService
         {
             var showCount = showCountsByFilm.GetValueOrDefault(film.Id, 0);
             var isInEvidenza = showCount > 0;
+            var hasShowToday = hasShowTodayByFilm.GetValueOrDefault(film.Id, false);
+            var availableInSelectedCinema = cinemaId.HasValue && disponibileNelCinemaByFilm.GetValueOrDefault(film.Id, false);
             var isInUscita = film.DataRilascio.HasValue
                 && film.DataRilascio.Value >= today
                 && film.DataRilascio.Value <= todayPlus14
-                && !(cinemaId.HasValue && disponibileNelCinemaByFilm.GetValueOrDefault(film.Id, false));
+                && !hasShowToday
+                && !availableInSelectedCinema;
 
             bool includeInTab = tab switch
             {
@@ -104,7 +117,7 @@ public class ProgrammazioneService : IProgrammazioneService
                 InEvidenza = isInEvidenza,
                 InUscita = isInUscita,
                 ShowCountNext7Days = showCount,
-                DisponibileNelCinemaSelezionato = cinemaId.HasValue && disponibileNelCinemaByFilm.GetValueOrDefault(film.Id, false),
+                DisponibileNelCinemaSelezionato = availableInSelectedCinema,
                 ProssimoShowNelCinemaSelezionato = cinemaId.HasValue ? prossimoShowByFilm.GetValueOrDefault(film.Id) : null
             };
 
@@ -129,7 +142,24 @@ public class ProgrammazioneService : IProgrammazioneService
             _ => results
         };
 
-        return results;
+        var totalCount = results.Count;
+        var pagedItems = results
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToList();
+
+        var totalPages = totalCount == 0 ? 0 : (int)Math.Ceiling(totalCount / (double)pageSize);
+
+        return new ProgrammazioneFilmPagedResultDTO
+        {
+            Items = pagedItems,
+            Page = page,
+            PageSize = pageSize,
+            TotalCount = totalCount,
+            TotalPages = totalPages,
+            HasNextPage = page < totalPages,
+            HasPreviousPage = page > 1 && totalPages > 0
+        };
     }
 
     public async Task<List<CinemaCardDTO>> GetCinemasAsync(double? lat, double? lng)
