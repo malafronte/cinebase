@@ -21,7 +21,7 @@ Data aggiornamento: 2026-04-19
 | FASE 9.1 - Progetto `FilmApiSeeder` e seed realistico database | **Completata** | 2026-04-18 | Creato progetto console standalone sotto `backend/scripts/FilmApiSeeder`, integrato con `backend/.env`, TMDB, reset sicuri, 64 film, 20 cinema, 83 sale, show e piantine posti verificati |
 | FASE 10 - Frontend `scheda-film.html` + `my-cinemas.html` | **Completata** | 2026-04-19 | Rail date orizzontale riusabile, show raggruppati per tipologia sala, bottoni orario auth-aware, route guard e template loader aggiornati |
 | FASE 11 - Frontend `acquista.html`, `pagamento.html`, `esito-acquisto.html`, `profilo.html` v2 | **Completata** | 2026-04-19 | Seat-map interattiva con countdown, keep-alive, layout desktop compatto e zoom avanzato; Stripe Elements embedded con pagamento credito/carta/misto, finalizzazione backend post-Stripe, annullamento ordine pendente, prezzi coerenti lato backend e profilo evoluto al nuovo dominio |
-| FASE 11.1 - Migrazione da Stripe Elements a Stripe Checkout hosted | Planned | - | Fase pianificata per introdurre Checkout Session hosted, lock d'ordine con scadenza, webhook come source of truth, solo credito senza Stripe e pagamento misto con riserva/rilascio credito |
+| FASE 11.1 - Migrazione da Stripe Elements a Stripe Checkout hosted | **Completata** | 2026-04-19 | Checkout Session hosted con webhook come source of truth, supporto robusto a credito piattaforma, pagamento misto con credito riservato/rilasciato, cleanup automatico ordini hosted scaduti, riconciliazione backend al ritorno da Stripe e 13 test integrazione dedicati |
 | FASE 12 - Frontend admin: sale, show, ricarica credito, validazione ticket | Pending | - | - |
 | FASE 13 - Test finali, cleanup legacy, hardening e documentazione | Pending | - | - |
 
@@ -39,11 +39,35 @@ Data aggiornamento: 2026-04-19
 - Iterazione 3 Fase 9 (Programmazione pubblica + gestione categorie admin): **completata**
 - Iterazione 3 Fase 10 (Area Personale utente - profilo + prenotazioni): **completata**
 - Iterazione 3 Fase 11 (Verifica finale, hardening e documentazione): **completata**
-- Backend API: **stabile**, 218/218 test automatici verdi
+- Backend API: **stabile**, 231/231 test automatici verdi
 - Backend pagamento, credito e ticketing digitale: **stabile**, PDF/email e validazione biglietti operativi, invio SMTP reale collaudato
-- Frontend: **stabile**, dual-theme light/dark funzionante, responsive mobile, auth reale con token lifecycle, route guard attivi e navigazione role-aware, programmazione pubblica film-centric con caroselli e paginazione, pagine `scheda-film.html` e `my-cinemas.html` operative, flusso acquisto completo (`acquista.html` → `pagamento.html` → `esito-acquisto.html`) operativo con seat-map interattiva, countdown, keep-alive, sidebar sticky, zoom `+`/`-`/`Reset`, supporto `Ctrl + wheel` o pinch-trackpad, Stripe Elements embedded, pagamento misto, configurazione Stripe runtime dal backend, finalizzazione ordine post-Stripe, annullamento ordine pendente e riepilogo ordine/ticket, `profilo.html` evoluto al nuovo dominio ordini/biglietti/credito/cinema preferito, listing admin con ricerca + paginazione server-side
+- Frontend: **stabile**, dual-theme light/dark funzionante, responsive mobile, auth reale con token lifecycle, route guard attivi e navigazione role-aware, programmazione pubblica film-centric con caroselli e paginazione, pagine `scheda-film.html` e `my-cinemas.html` operative, flusso acquisto completo (`acquista.html` → `pagamento.html` → `esito-acquisto.html`) operativo con seat-map interattiva, countdown, keep-alive, sidebar sticky, zoom `+`/`-`/`Reset`, supporto `Ctrl + wheel` o pinch-trackpad, Stripe Checkout hosted per carta e misto, pagamento solo credito lato backend, riconciliazione ordine al ritorno da Stripe, annullamento ordine pendente e riepilogo ordine/ticket, `profilo.html` evoluto al nuovo dominio ordini/biglietti/credito/cinema preferito, listing admin con ricerca + paginazione server-side
 - RBAC backend/frontend: **verificato**, tutti i redirect coerenti con matrice permessi
-- Prossima fase pianificata: **FASE 11.1**, migrazione del checkout carta da `Stripe Elements` a `Stripe Checkout` hosted con supporto robusto a solo credito, pagamento misto, lock d'ordine temporaneo e riconciliazione webhook-driven
+- Prossima fase pianificata: **FASE 12**, completamento frontend admin per sale, show, ricarica credito e validazione ticket
+
+## Completato in sessione 2026-04-19 (Iterazione 4 — Fase 11.1: Stripe Checkout hosted, credito riservato e hardening finale)
+
+### Backend — Checkout hosted e riconciliazione
+- `backend/FilmAPI/Model/OrdineState.cs`: aggiunto stato `CheckoutInProgress`
+- `backend/FilmAPI/Model/Ordine.cs`: aggiunti `StripeCheckoutSessionId`, `CheckoutExpiresAtUtc`, `CheckoutCompletedAtUtc`, `LastPaymentError`, `CreditoRiservato`
+- `backend/FilmAPI/Services/StripeGateway.cs`: creazione/lettura `Checkout Session` hosted e parsing webhook `checkout.session.*`
+- `backend/FilmAPI/Services/PagamentoService.cs`: creazione sessione Stripe hosted, pagamento misto con credito riservato, riconciliazione backend, finalizzazione idempotente da webhook/session status, rilascio credito su expire/cancel, fix handling `payment_intent.failed/canceled` durante sessione hosted aperta
+- `backend/FilmAPI/Services/CreditoService.cs`: aggiunti metodi `ReserveOrderCreditAsync` e `ReleaseReservedOrderCreditAsync`
+- `backend/FilmAPI/Services/ExpiredHoldCleanupService.cs`: esteso per scadere automaticamente anche ordini `CheckoutInProgress` e rilasciare il credito riservato
+- `backend/FilmAPI/Endpoints/CheckoutEndpoints.cs`: aggiunti `POST /checkout/orders/{orderId}/stripe-checkout-session`, `GET /checkout/orders/{orderId}/checkout-status`, `POST /checkout/orders/{orderId}/reconcile-checkout-session`
+
+### Frontend — Pagamento ed esito
+- `frontend/CineBase.Web/wwwroot/js/pages/pagamento.js`: rimosso flusso `Stripe Elements`; carta e misto ora creano `Checkout Session` e reindirizzano a Stripe hosted, solo credito resta backend-only
+- `frontend/CineBase.Web/wwwroot/pagamento.html`: rimossa form embedded Stripe, aggiunta UX informativa sul redirect hosted
+- `frontend/CineBase.Web/wwwroot/js/pages/esito-acquisto.js`: riconciliazione automatica al ritorno da Stripe con `?success=true`, polling backend fino a convergenza ordine, fix listener duplicati sul download PDF
+- `frontend/CineBase.Web/wwwroot/js/api.js`: aggiunti metodi API `createStripeCheckoutSession`, `getCheckoutStatus`, `reconcileCheckoutSession`
+- `frontend/CineBase.Web/wwwroot/pagamento.html` e `esito-acquisto.html`: aggiunto cache-busting querystring sugli asset JS coinvolti nel nuovo flusso
+
+### Test e verifiche
+- `tests/backend/Integration/CheckoutHostedIntegrationTests.cs`: aggiunti 13 test dedicati per sessione hosted carta/misto, webhook completed/expired, riconciliazione, duplicate webhook, cancel, rilascio credito, no double debit e regressioni `payment_intent.failed/canceled`
+- `tests/backend/Integration/CustomWebApplicationFactory.cs`: fake Stripe esteso con `Checkout Session` hosted
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **231/231 PASS**
+- verifica manuale reale del flusso hosted: **OK** per solo carta e per misto credito + carta
 
 ## Pianificato in sessione 2026-04-19 (Iterazione 4 — Fase 11.1: migrazione da Stripe Elements a Stripe Checkout hosted)
 

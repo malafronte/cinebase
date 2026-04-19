@@ -12,6 +12,8 @@ public interface ICreditoService
     Task<List<MovimentoCreditoDTO>> GetTopUpsAsync(string? email);
     Task<CreditoTopUpResultDTO> TopUpAsync(int operatorUserId, CreditoTopUpRequestDTO dto);
     Task<MovimentoCredito> ApplyOrderDebitAsync(int userId, int orderId, decimal importo, string? note = null);
+    Task<MovimentoCredito> ReserveOrderCreditAsync(int userId, int orderId, decimal importo, string? note = null);
+    Task<MovimentoCredito?> ReleaseReservedOrderCreditAsync(int userId, int orderId, string? note = null);
 }
 
 public class CreditoService : ICreditoService
@@ -187,6 +189,83 @@ public class CreditoService : ICreditoService
             OrdineId = orderId,
             CreatedAtUtc = DateTime.UtcNow,
             Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim()
+        };
+
+        user.CreditoResiduo = saldoPost;
+        _db.MovimentiCredito.Add(movimento);
+        await _db.SaveChangesAsync();
+        return movimento;
+    }
+
+    public async Task<MovimentoCredito> ReserveOrderCreditAsync(int userId, int orderId, decimal importo, string? note = null)
+    {
+        if (importo <= 0)
+            throw new ArgumentException("L'importo da riservare deve essere maggiore di zero.");
+
+        var existing = await _db.MovimentiCredito
+            .FirstOrDefaultAsync(m => m.UserId == userId && m.OrdineId == orderId && m.Tipo == MovimentoCreditoTipo.Adjustment && m.Note != null && m.Note.StartsWith("RESERVE:"));
+
+        if (existing is not null)
+            return existing;
+
+        var user = await _db.Users.FindAsync(userId);
+        if (user is null)
+            throw new InvalidOperationException("Utente non trovato.");
+
+        if (user.CreditoResiduo < importo)
+            throw new InvalidOperationException("Credito insufficiente per riservare l'importo richiesto.");
+
+        var saldoPre = user.CreditoResiduo;
+        var saldoPost = saldoPre - importo;
+        var movimento = new MovimentoCredito
+        {
+            UserId = userId,
+            Tipo = MovimentoCreditoTipo.Adjustment,
+            Importo = -importo,
+            SaldoPre = saldoPre,
+            SaldoPost = saldoPost,
+            OrdineId = orderId,
+            CreatedAtUtc = DateTime.UtcNow,
+            Note = $"RESERVE:{(string.IsNullOrWhiteSpace(note) ? "Riserva credito checkout hosted" : note.Trim())}"
+        };
+
+        user.CreditoResiduo = saldoPost;
+        _db.MovimentiCredito.Add(movimento);
+        await _db.SaveChangesAsync();
+        return movimento;
+    }
+
+    public async Task<MovimentoCredito?> ReleaseReservedOrderCreditAsync(int userId, int orderId, string? note = null)
+    {
+        var reserveMovement = await _db.MovimentiCredito
+            .FirstOrDefaultAsync(m => m.UserId == userId && m.OrdineId == orderId && m.Tipo == MovimentoCreditoTipo.Adjustment && m.Note != null && m.Note.StartsWith("RESERVE:"));
+
+        if (reserveMovement is null)
+            return null;
+
+        var alreadyReleased = await _db.MovimentiCredito
+            .AnyAsync(m => m.UserId == userId && m.OrdineId == orderId && m.Tipo == MovimentoCreditoTipo.Refund && m.Note != null && m.Note.StartsWith("RELEASE:"));
+
+        if (alreadyReleased)
+            return null;
+
+        var user = await _db.Users.FindAsync(userId);
+        if (user is null)
+            throw new InvalidOperationException("Utente non trovato.");
+
+        var importo = Math.Abs(reserveMovement.Importo);
+        var saldoPre = user.CreditoResiduo;
+        var saldoPost = saldoPre + importo;
+        var movimento = new MovimentoCredito
+        {
+            UserId = userId,
+            Tipo = MovimentoCreditoTipo.Refund,
+            Importo = importo,
+            SaldoPre = saldoPre,
+            SaldoPost = saldoPost,
+            OrdineId = orderId,
+            CreatedAtUtc = DateTime.UtcNow,
+            Note = $"RELEASE:{(string.IsNullOrWhiteSpace(note) ? "Rilascio credito riservato checkout hosted" : note.Trim())}"
         };
 
         user.CreditoResiduo = saldoPost;

@@ -1,8 +1,6 @@
 let orderId = null;
 let ordine = null;
 let creditoData = null;
-let stripe = null;
-let cardElement = null;
 let frontendConfig = null;
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -20,7 +18,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   await Promise.all([loadOrdine(), loadCredito(), loadFrontendConfig()]);
-  await initStripe();
+
+  if (!ordine) return;
+  if (ordine.stato !== 'Pending') {
+    window.location.href = `/esito-acquisto.html?orderId=${ordine.id}`;
+    return;
+  }
+
   renderOrderSummary();
   setupPaymentOptions();
   setupActions();
@@ -41,10 +45,6 @@ async function loadOrdine() {
       showError('Ordine non trovato');
       return;
     }
-    if (ordine.stato !== 'Pending') {
-      window.location.href = `/esito-acquisto.html?orderId=${ordine.id}`;
-      return;
-    }
   } catch (error) {
     showError(error.message || 'Errore caricamento ordine');
   }
@@ -56,53 +56,6 @@ async function loadCredito() {
   } catch {
     creditoData = { saldoAttuale: 0 };
   }
-}
-
-async function initStripe() {
-  const pkKey = getStripePublishableKey();
-  if (!pkKey) {
-    const stripeSection = document.getElementById('stripe-form-section');
-    const errorEl = document.getElementById('stripe-error');
-    if (stripeSection && errorEl) {
-      errorEl.textContent = 'Configurazione Stripe publishable key mancante. Controlla STRIPE_PUBLISHABLE_API_KEY nel backend.';
-      errorEl.classList.remove('hidden');
-    }
-    return;
-  }
-
-  stripe = Stripe(pkKey);
-  const elements = stripe.elements();
-  cardElement = elements.create('card', {
-    style: {
-      base: {
-        fontFamily: 'Inter, sans-serif',
-        fontSize: '16px',
-        color: 'var(--brand-on-surface)',
-        '::placeholder': { color: 'var(--brand-on-surface-variant)' }
-      },
-      invalid: { color: 'var(--brand-error)' }
-    }
-  });
-
-  const mountTarget = document.getElementById('stripe-card-element');
-  if (!mountTarget) return;
-  mountTarget.innerHTML = '';
-  cardElement.mount(mountTarget);
-  cardElement.on('change', (event) => {
-    const errorEl = document.getElementById('stripe-error');
-    if (event.error) {
-      errorEl.textContent = event.error.message;
-      errorEl.classList.remove('hidden');
-    } else {
-      errorEl.classList.add('hidden');
-    }
-  });
-}
-
-function getStripePublishableKey() {
-  const configKey = frontendConfig?.stripePublishableKey;
-  if (configKey) return configKey;
-  return '';
 }
 
 function renderOrderSummary() {
@@ -182,22 +135,23 @@ function setupPaymentOptions() {
 }
 
 function onPaymentMethodChange(method) {
-  const stripeSection = document.getElementById('stripe-form-section');
+  const stripeInfoSection = document.getElementById('stripe-info-section');
   const sliderSection = document.getElementById('credit-slider-section');
   const saldo = creditoData?.saldoAttuale || 0;
   const totale = ordine?.totaleLordo || 0;
 
   sliderSection.classList.add('hidden');
-  stripeSection.classList.remove('hidden');
+  stripeInfoSection.classList.add('hidden');
 
   switch (method) {
     case 'carta':
+      stripeInfoSection.classList.remove('hidden');
       break;
     case 'credito':
-      stripeSection.classList.add('hidden');
       break;
     case 'misto':
       sliderSection.classList.remove('hidden');
+      stripeInfoSection.classList.remove('hidden');
       const slider = document.getElementById('credit-slider');
       slider.max = Math.min(saldo, totale);
       slider.value = Math.min(saldo, totale);
@@ -217,20 +171,12 @@ function updateSplitDisplay() {
   document.getElementById('credit-amount-label').textContent = `Credito: ${formatCurrency(creditAmount)}`;
   document.getElementById('card-amount-label').textContent = `Carta: ${formatCurrency(cardAmount)}`;
 
-  const stripeSection = document.getElementById('stripe-form-section');
-  if (cardAmount <= 0) {
-    stripeSection.classList.add('hidden');
-  } else {
-    stripeSection.classList.remove('hidden');
-  }
-
   updatePayButtonText();
 }
 
 function updatePayButtonText() {
   const method = document.querySelector('input[name="payment-method"]:checked')?.value || 'carta';
   const totale = ordine?.totaleLordo || 0;
-  const saldo = creditoData?.saldoAttuale || 0;
   let amount = totale;
 
   if (method === 'credito') {
@@ -290,55 +236,51 @@ async function handlePayment() {
       importoCreditoRichiesto = parseFloat(slider.value);
     }
 
-    const metodoPagamento = method === 'carta' ? 'Carta' :
-                            method === 'credito' ? 'Credito' : 'Misto';
+    if (method === 'credito' && (creditoData?.saldoAttuale || 0) >= ordine.totaleLordo) {
+      const metodoPagamento = 'Credito';
+      const idempotencyKey = `pay-${orderId}-${Date.now()}`;
+      const result = await API.payOrdine(orderId, metodoPagamento, importoCreditoRichiesto, idempotencyKey);
 
-    const idempotencyKey = `pay-${orderId}-${Date.now()}`;
-    const result = await API.payOrdine(orderId, metodoPagamento, importoCreditoRichiesto, idempotencyKey);
-
-    if ((method === 'carta' || method === 'misto') && !stripe && (result.requiresCardAction || result.stripeClientSecret)) {
-      throw { status: 500, message: 'Stripe non inizializzato correttamente. Verifica la publishable key esposta dal backend.' };
+      if (result.statoPagamento === 'Paid' || result.ordine?.stato === 'Paid') {
+        window.location.href = `/esito-acquisto.html?orderId=${orderId}&success=true`;
+      } else {
+        showToast(result.messaggio || 'Pagamento in elaborazione', 'info');
+        setTimeout(() => {
+          window.location.href = `/esito-acquisto.html?orderId=${orderId}`;
+        }, 2000);
+      }
+      return;
     }
 
-    if (result.requiresCardAction && result.stripeClientSecret && stripe) {
-      const { error, paymentIntent } = await stripe.confirmCardPayment(result.stripeClientSecret, {
-        payment_method: { card: cardElement }
-      });
+    if (method === 'misto' && importoCreditoRichiesto > 0 && (creditoData?.saldoAttuale || 0) >= importoCreditoRichiesto) {
+      const idempotencyKey = `checkout-${orderId}-${Date.now()}`;
+      const session = await API.createStripeCheckoutSession(orderId, {
+        metodoPagamento: 'Misto',
+        importoCreditoRichiesto
+      }, idempotencyKey);
 
-      if (error) {
-        showToast(error.message || 'Errore nel pagamento con carta', 'danger');
-        btnPay.disabled = false;
-        btnPay.innerHTML = '<i class="fa-solid fa-lock mr-2"></i><span id="pay-button-text">Riprova</span>';
+      if (session?.stripeCheckoutUrl) {
+        window.location.href = session.stripeCheckoutUrl;
         return;
       }
 
-      if (paymentIntent.status === 'succeeded' || paymentIntent.status === 'requires_capture') {
-        const finalizeResult = await API.payOrdine(orderId, metodoPagamento, importoCreditoRichiesto);
-
-        if (finalizeResult.statoPagamento === 'Paid' || finalizeResult.ordine?.stato === 'Paid') {
-          window.location.href = `/esito-acquisto.html?orderId=${orderId}&success=true`;
-          return;
-        }
-
-        showToast(finalizeResult.messaggio || 'Pagamento confermato, ordine in sincronizzazione...', 'info');
-        window.location.href = `/esito-acquisto.html?orderId=${orderId}`;
-        return;
-      }
-
-      if (paymentIntent.status === 'processing') {
-        showToast('Pagamento in elaborazione. Verifica esito tra pochi secondi.', 'info');
-        window.location.href = `/esito-acquisto.html?orderId=${orderId}`;
-        return;
-      }
+      showToast('Errore nella creazione della sessione Stripe Checkout', 'danger');
+      btnPay.disabled = false;
+      btnPay.innerHTML = '<i class="fa-solid fa-lock mr-2"></i><span id="pay-button-text">Riprova pagamento</span>';
+      return;
     }
 
-    if (result.statoPagamento === 'Paid' || result.ordine?.stato === 'Paid') {
-      window.location.href = `/esito-acquisto.html?orderId=${orderId}&success=true`;
+    const idempotencyKey = `checkout-${orderId}-${Date.now()}`;
+    const session = await API.createStripeCheckoutSession(orderId, {
+      metodoPagamento: 'Carta'
+    }, idempotencyKey);
+
+    if (session?.stripeCheckoutUrl) {
+      window.location.href = session.stripeCheckoutUrl;
     } else {
-      showToast(result.messaggio || 'Pagamento in elaborazione', 'info');
-      setTimeout(() => {
-        window.location.href = `/esito-acquisto.html?orderId=${orderId}`;
-      }, 2000);
+      showToast('Errore nella creazione della sessione di pagamento', 'danger');
+      btnPay.disabled = false;
+      btnPay.innerHTML = '<i class="fa-solid fa-lock mr-2"></i><span id="pay-button-text">Riprova pagamento</span>';
     }
   } catch (error) {
     handleApiError(error);
@@ -346,6 +288,12 @@ async function handlePayment() {
     btnPay.innerHTML = '<i class="fa-solid fa-lock mr-2"></i><span id="pay-button-text">Riprova pagamento</span>';
     updatePayButtonText();
   }
+}
+
+function getStripePublishableKey() {
+  const configKey = frontendConfig?.stripePublishableKey;
+  if (configKey) return configKey;
+  return '';
 }
 
 function formatCurrency(amount) {

@@ -446,6 +446,25 @@ deleteFilm: (id) => apiFetch(`/films/${id}`, { method: 'DELETE' }),
     method: 'POST'
   }),
 
+  // Checkout - Crea sessione Stripe Checkout hosted
+  createStripeCheckoutSession: (orderId, payload, idempotencyKey) => {
+    const headers = {};
+    if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
+    return apiFetch(`/checkout/orders/${orderId}/stripe-checkout-session`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload || {})
+    });
+  },
+
+  // Checkout - Stato checkout hosted
+  getCheckoutStatus: (orderId) => apiFetch(`/checkout/orders/${orderId}/checkout-status`),
+
+  // Checkout - Riconcilia sessione Stripe
+  reconcileCheckoutSession: (orderId) => apiFetch(`/checkout/orders/${orderId}/reconcile-checkout-session`, {
+    method: 'POST'
+  }),
+
   // Frontend runtime config
   getFrontendConfig: () => apiFetch('/config/frontend'),
 

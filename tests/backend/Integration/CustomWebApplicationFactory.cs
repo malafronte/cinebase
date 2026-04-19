@@ -170,6 +170,7 @@ public sealed class FakeStripePaymentGateway : IStripePaymentGateway
 {
     private readonly object _lock = new();
     private readonly Dictionary<string, StripePaymentIntentSnapshot> _paymentIntents = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, StripeCheckoutSessionSnapshot> _checkoutSessions = new(StringComparer.Ordinal);
     private int _sequence;
     private const string ExpectedSignature = "test-stripe-signature";
 
@@ -210,6 +211,45 @@ public sealed class FakeStripePaymentGateway : IStripePaymentGateway
         }
     }
 
+    public Task<StripeCheckoutSessionSnapshot> CreateCheckoutSessionAsync(StripeCreateCheckoutSessionRequest request, string? idempotencyKey, CancellationToken cancellationToken = default)
+    {
+        lock (_lock)
+        {
+            var id = $"cs_test_{++_sequence:D6}";
+            var snapshot = new StripeCheckoutSessionSnapshot
+            {
+                Id = id,
+                Url = $"https://checkout.stripe.com/test/{id}",
+                Status = "open",
+                AmountTotal = checked((long)decimal.Round(request.Amount * 100m, 0, MidpointRounding.AwayFromZero)),
+                Currency = request.Currency,
+                PaymentIntentId = null,
+                ExpiresAt = DateTime.UtcNow.AddHours(1),
+                Metadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["orderId"] = request.OrderId.ToString(),
+                    ["orderCode"] = request.OrderCode,
+                    ["userId"] = request.UserId.ToString(),
+                    ["showId"] = request.ShowId.ToString()
+                }
+            };
+
+            _checkoutSessions[id] = CloneCheckout(snapshot);
+            return Task.FromResult(CloneCheckout(snapshot));
+        }
+    }
+
+    public Task<StripeCheckoutSessionSnapshot> GetCheckoutSessionAsync(string sessionId, CancellationToken cancellationToken = default)
+    {
+        lock (_lock)
+        {
+            if (!_checkoutSessions.TryGetValue(sessionId, out var snapshot))
+                throw new InvalidOperationException("CheckoutSession non trovata nel fake gateway.");
+
+            return Task.FromResult(CloneCheckout(snapshot));
+        }
+    }
+
     public StripeWebhookEvent ParseWebhookEvent(string payload, string? signatureHeader)
     {
         if (!string.Equals(signatureHeader, ExpectedSignature, StringComparison.Ordinal))
@@ -220,7 +260,10 @@ public sealed class FakeStripePaymentGateway : IStripePaymentGateway
             PropertyNameCaseInsensitive = true
         });
 
-        if (result is null || string.IsNullOrWhiteSpace(result.EventType) || result.PaymentIntent is null)
+        if (result is null || string.IsNullOrWhiteSpace(result.EventType))
+            throw new InvalidOperationException("Payload webhook non valido.");
+
+        if (result.PaymentIntent is null && result.CheckoutSession is null)
             throw new InvalidOperationException("Payload webhook non valido.");
 
         return result;
@@ -234,6 +277,19 @@ public sealed class FakeStripePaymentGateway : IStripePaymentGateway
                 throw new InvalidOperationException("PaymentIntent non trovato nel fake gateway.");
 
             snapshot.Status = status;
+        }
+    }
+
+    public void SetCheckoutSessionStatus(string sessionId, string status, string? paymentIntentId = null)
+    {
+        lock (_lock)
+        {
+            if (!_checkoutSessions.TryGetValue(sessionId, out var snapshot))
+                throw new InvalidOperationException("CheckoutSession non trovata nel fake gateway.");
+
+            snapshot.Status = status;
+            if (paymentIntentId != null)
+                snapshot.PaymentIntentId = paymentIntentId;
         }
     }
 
@@ -256,11 +312,31 @@ public sealed class FakeStripePaymentGateway : IStripePaymentGateway
         }
     }
 
+    public (string Payload, string Signature) CreateCheckoutWebhook(string eventId, string eventType, string sessionId)
+    {
+        lock (_lock)
+        {
+            if (!_checkoutSessions.TryGetValue(sessionId, out var snapshot))
+                throw new InvalidOperationException("CheckoutSession non trovata nel fake gateway.");
+
+            var webhook = new StripeWebhookEvent
+            {
+                EventId = eventId,
+                EventType = eventType,
+                CheckoutSession = CloneCheckout(snapshot)
+            };
+
+            var payload = JsonSerializer.Serialize(webhook);
+            return (payload, ExpectedSignature);
+        }
+    }
+
     public void Reset()
     {
         lock (_lock)
         {
             _paymentIntents.Clear();
+            _checkoutSessions.Clear();
             _sequence = 0;
         }
     }
@@ -274,6 +350,21 @@ public sealed class FakeStripePaymentGateway : IStripePaymentGateway
             Status = snapshot.Status,
             Amount = snapshot.Amount,
             Currency = snapshot.Currency,
+            Metadata = new Dictionary<string, string>(snapshot.Metadata, StringComparer.OrdinalIgnoreCase)
+        };
+    }
+
+    private static StripeCheckoutSessionSnapshot CloneCheckout(StripeCheckoutSessionSnapshot snapshot)
+    {
+        return new StripeCheckoutSessionSnapshot
+        {
+            Id = snapshot.Id,
+            Url = snapshot.Url,
+            Status = snapshot.Status,
+            AmountTotal = snapshot.AmountTotal,
+            Currency = snapshot.Currency,
+            PaymentIntentId = snapshot.PaymentIntentId,
+            ExpiresAt = snapshot.ExpiresAt,
             Metadata = new Dictionary<string, string>(snapshot.Metadata, StringComparer.OrdinalIgnoreCase)
         };
     }

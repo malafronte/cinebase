@@ -1,5 +1,7 @@
 let orderId = null;
 let ordine = null;
+let pollingInterval = null;
+let returnFlags = { success: false, cancelled: false };
 
 document.addEventListener('DOMContentLoaded', async () => {
   if (!Auth?.isLoggedIn?.()) {
@@ -9,14 +11,30 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const params = new URLSearchParams(window.location.search);
   orderId = parseInt(params.get('orderId'));
+  returnFlags = {
+    success: params.get('success') === 'true',
+    cancelled: params.get('cancelled') === 'true'
+  };
 
   if (!orderId) {
     showError('Parametro orderId mancante');
     return;
   }
 
+  if (returnFlags.success) {
+    await reconcileAfterStripeReturn();
+  }
+
   await loadOrdine();
 });
+
+async function reconcileAfterStripeReturn() {
+  try {
+    await API.reconcileCheckoutSession(orderId);
+  } catch {
+    // Il webhook potrebbe non essere ancora arrivato; il polling sotto gestira la convergenza.
+  }
+}
 
 async function loadOrdine() {
   try {
@@ -34,6 +52,11 @@ async function loadOrdine() {
 function renderEsito() {
   document.getElementById('loading-state').classList.add('hidden');
   document.getElementById('main-content').classList.remove('hidden');
+
+  if (pollingInterval) {
+    clearInterval(pollingInterval);
+    pollingInterval = null;
+  }
 
   renderHeader();
   renderOrderDetails();
@@ -54,9 +77,54 @@ function renderHeader() {
 
   if (stato === 'Paid') {
     successHeader.classList.remove('hidden');
-  } else if (stato === 'Pending') {
+  } else if (stato === 'Pending' || stato === 'CheckoutInProgress') {
     pendingHeader.classList.remove('hidden');
-    setTimeout(() => { loadOrdine(); }, 5000);
+
+    if (stato === 'CheckoutInProgress') {
+      const h1 = pendingHeader.querySelector('h1');
+      const p = pendingHeader.querySelector('p');
+      if (h1) h1.textContent = 'Verifica pagamento in corso...';
+      if (p) p.textContent = 'Stiamo verificando il pagamento con Stripe';
+    } else {
+      const h1 = pendingHeader.querySelector('h1');
+      const p = pendingHeader.querySelector('p');
+      if (h1) h1.textContent = 'Pagamento in elaborazione';
+      if (p) p.textContent = 'Attendi la conferma del pagamento';
+    }
+
+    pollingInterval = setInterval(async () => {
+      try {
+        let updatedOrdine;
+
+        if (returnFlags.success) {
+          const checkoutStatus = await API.reconcileCheckoutSession(orderId);
+          updatedOrdine = checkoutStatus?.ordine || await API.getOrdine(orderId);
+        } else {
+          updatedOrdine = await API.getOrdine(orderId);
+        }
+
+        if (updatedOrdine && updatedOrdine.stato !== ordine.stato) {
+          ordine = updatedOrdine;
+          renderEsito();
+        } else if (updatedOrdine && updatedOrdine.stato === 'Paid' && ordine.stato === 'Paid') {
+          ordine = updatedOrdine;
+          renderEsito();
+        }
+      } catch {
+      }
+    }, 3000);
+  } else if (stato === 'Cancelled') {
+    failedHeader.classList.remove('hidden');
+    const h1 = failedHeader.querySelector('h1');
+    const p = failedHeader.querySelector('p');
+    if (h1) h1.textContent = 'Pagamento annullato';
+    if (p) p.textContent = 'L\'ordine e stato annullato. Puoi riprovare.';
+  } else if (stato === 'Expired') {
+    failedHeader.classList.remove('hidden');
+    const h1 = failedHeader.querySelector('h1');
+    const p = failedHeader.querySelector('p');
+    if (h1) h1.textContent = 'Ordine scaduto';
+    if (p) p.textContent = 'Il tempo per completare il pagamento e scaduto.';
   } else {
     failedHeader.classList.remove('hidden');
   }
@@ -165,7 +233,7 @@ function renderEmailStatus() {
 
 function setupActions() {
   const btnPdf = document.getElementById('btn-download-pdf');
-  btnPdf.addEventListener('click', async () => {
+  btnPdf.onclick = async () => {
     btnPdf.disabled = true;
     btnPdf.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i>Download in corso...';
 
@@ -185,7 +253,7 @@ function setupActions() {
       btnPdf.disabled = false;
       btnPdf.innerHTML = '<i class="fa-solid fa-file-pdf mr-2"></i>Scarica PDF';
     }
-  });
+  };
 }
 
 function getStatoBadge(stato) {
@@ -194,6 +262,8 @@ function getStatoBadge(stato) {
       return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-500"><i class="fa-solid fa-check text-[10px]"></i>Pagato</span>';
     case 'Pending':
       return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-500"><i class="fa-solid fa-clock text-[10px]"></i>In attesa</span>';
+    case 'CheckoutInProgress':
+      return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-500/15 text-blue-500"><i class="fa-solid fa-spinner fa-spin text-[10px]"></i>Checkout in corso</span>';
     case 'Failed':
       return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-red-500/15 text-red-500"><i class="fa-solid fa-xmark text-[10px]"></i>Fallito</span>';
     case 'Cancelled':

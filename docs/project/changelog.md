@@ -2,6 +2,35 @@
 
 ## 2026-04-19
 
+### Iterazione 4 - Fase 11.1: migrazione da Stripe Elements a Stripe Checkout hosted
+
+#### Added
+- `backend/FilmAPI/Model/OrdineState.cs`: aggiunto stato `CheckoutInProgress = 5` per distinguere il checkout hosted dal pending tradizionale
+- `backend/FilmAPI/Model/Ordine.cs`: nuovi campi `StripeCheckoutSessionId`, `CheckoutExpiresAtUtc`, `CheckoutCompletedAtUtc`, `LastPaymentError`, `CreditoRiservato`
+- `backend/FilmAPI/Services/StripeGateway.cs`: metodi `CreateCheckoutSessionAsync`, `GetCheckoutSessionAsync`, snapshot `StripeCheckoutSessionSnapshot`, parsing webhook per `checkout.session.*`
+- `backend/FilmAPI/Services/IPagamentoService.cs` + `Services/PagamentoService.cs`: `CreateCheckoutSessionAsync`, `GetCheckoutStatusAsync`, `ReconcileCheckoutSessionAsync`, handler webhook `checkout.session.completed`, `checkout.session.expired`, `payment_intent.*` aggiornati per supportare `CheckoutInProgress`
+- `backend/FilmAPI/Endpoints/CheckoutEndpoints.cs`: nuovi endpoint `POST /checkout/orders/{orderId}/stripe-checkout-session`, `GET /checkout/orders/{orderId}/checkout-status`, `POST /checkout/orders/{orderId}/reconcile-checkout-session`
+- `backend/FilmAPI/DTO/OrdineDTO.cs`: DTO `CreateCheckoutSessionRequestDTO`, `CreateCheckoutSessionResponseDTO`, `CheckoutStatusDTO`
+- `backend/FilmAPI/DTO/CheckoutDTO.cs`: `OrdineSummaryDTO` esteso con `StripeCheckoutSessionId`, `CheckoutExpiresAtUtc`, `CheckoutCompletedAtUtc`, `CreditoRiservato`, `LastPaymentError`
+- `backend/FilmAPI/Migrations/20260419152609_AddStripeCheckoutFieldsToOrdine.cs`: migration per nuovi campi Ordine
+- `frontend/CineBase.Web/wwwroot/js/pages/pagamento.js`: riscritto per flusso hosted — solo credito finalizza direttamente, carta e misto creano sessione Stripe e redirect a pagina hosted, rimossi Stripe Elements embedded
+- `frontend/CineBase.Web/wwwroot/js/pages/esito-acquisto.js`: polling stato ordine ogni 3s per `Pending` e `CheckoutInProgress`, header distinti per annullato/scaduto, badge `CheckoutInProgress`, riconciliazione automatica al ritorno da Stripe e fix listener duplicati sul download PDF
+- `frontend/CineBase.Web/wwwroot/pagamento.html`: rimosso Stripe Elements card form, semplificato a scelta metodo di pagamento
+- `tests/backend/Integration/CheckoutHostedIntegrationTests.cs`: 13 test integrazione per checkout hosted (creazione sessione carta e mista, stato, webhook completed, webhook expired, riconciliazione, duplicati webhook, cancellazione checkout in corso, rilascio credito, finalizzazione senza doppio addebito e regressioni `payment_intent.failed/canceled`)
+- `tests/backend/Integration/CustomWebApplicationFactory.cs`: `FakeStripePaymentGateway` esteso con `CreateCheckoutSessionAsync`, `GetCheckoutSessionAsync`, `SetCheckoutSessionStatus`, `CreateCheckoutWebhook`
+
+#### Changed
+- `backend/FilmAPI/Services/PagamentoService.cs`: `HandleStripeWebhookAsync` ora gestisce sia `PaymentIntent` che `CheckoutSession` come source of truth, transizioni stato `CheckoutInProgress -> Paid/Cancelled/Expired/Failed`, validazione hold rilassata per `CheckoutInProgress` (nessun TTL check durante checkout hosted), supporto reale al pagamento misto hosted con credito riservato/rilasciato e `CheckoutCompletedAtUtc`, `CancelPendingOrdineAsync` gestisce anche `CheckoutInProgress` con rilascio credito riservato, fix regressioni su `payment_intent.failed/canceled` durante sessione hosted aperta e corretto rilascio posti nel ramo legacy `canceled`
+- `backend/FilmAPI/Services/CreditoService.cs`: aggiunti metodi di riserva e rilascio credito per checkout hosted (`ReserveOrderCreditAsync`, `ReleaseReservedOrderCreditAsync`)
+- `backend/FilmAPI/Services/ExpiredHoldCleanupService.cs`: oltre agli hold scaduti ora scade automaticamente anche gli ordini hosted `CheckoutInProgress`, rilascia i posti e ripristina il credito riservato
+- `backend/FilmAPI/Services/CheckoutService.cs`: `MapToSummary` esteso con nuovi campi checkout
+- `frontend/CineBase.Web/wwwroot/js/api.js`, `pagamento.html`, `esito-acquisto.html`: aggiunti metodi hosted e cache-busting querystring sugli asset per evitare runtime con vecchie versioni cached del browser; `CheckoutEndpoints` ora restituisce `400` corretto sui payload hosted invalidi
+
+#### Verified
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **231/231 PASS** (218 esistenti + 13 nuovi)
+- Build frontend `CineBase.Web`: **OK**
+- verifica manuale reale del flusso Stripe Checkout hosted: **OK** per solo carta e per pagamento misto credito + carta
+
 ### Iterazione 4 - Pianificazione Fase 11.1: migrazione da Stripe Elements a Stripe Checkout hosted
 
 #### Added

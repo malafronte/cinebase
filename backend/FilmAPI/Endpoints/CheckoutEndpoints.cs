@@ -251,5 +251,77 @@ public static class CheckoutEndpoints
             var result = await service.GetTicketByIdAsync(ticketId, userId);
             return result is null ? Results.NotFound() : Results.Ok(result);
         }).RequireAuthorization("Authenticated");
+
+        checkoutGroup.MapPost("/orders/{orderId}/stripe-checkout-session", async (
+            int orderId,
+            CreateCheckoutSessionRequestDTO dto,
+            HttpContext httpContext,
+            ClaimsPrincipal user,
+            IPagamentoService service) =>
+        {
+            var userId = int.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier) ?? "0");
+            if (userId == 0)
+                return Results.Unauthorized();
+
+            var idempotencyKey = httpContext.Request.Headers["Idempotency-Key"].FirstOrDefault();
+
+            try
+            {
+                var result = await service.CreateCheckoutSessionAsync(userId, orderId, dto, idempotencyKey);
+                return Results.Ok(result);
+            }
+            catch (ArgumentException ex)
+            {
+                return Results.BadRequest(ex.Message);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(ex.Message);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.Conflict(ex.Message);
+            }
+        }).RequireAuthorization("Authenticated");
+
+        checkoutGroup.MapGet("/orders/{orderId}/checkout-status", async (
+            int orderId,
+            ClaimsPrincipal user,
+            IPagamentoService service) =>
+        {
+            var userId = int.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier) ?? "0");
+            if (userId == 0)
+                return Results.Unauthorized();
+
+            try
+            {
+                var result = await service.GetCheckoutStatusAsync(userId, orderId);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(ex.Message);
+            }
+        }).RequireAuthorization("Authenticated");
+
+        checkoutGroup.MapPost("/orders/{orderId}/reconcile-checkout-session", async (
+            int orderId,
+            ClaimsPrincipal user,
+            IPagamentoService service) =>
+        {
+            var userId = int.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier) ?? "0");
+            if (userId == 0)
+                return Results.Unauthorized();
+
+            try
+            {
+                var result = await service.ReconcileCheckoutSessionAsync(userId, orderId);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(ex.Message);
+            }
+        }).RequireAuthorization("Authenticated");
     }
 }

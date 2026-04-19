@@ -65,6 +65,9 @@ public class Ordine
     public string? StripePaymentIntentId { get; set; }
 
     [MaxLength(120)]
+    public string? StripeCheckoutSessionId { get; set; }
+
+    [MaxLength(120)]
     public string? IdempotencyKey { get; set; }
 
     [Required]
@@ -75,10 +78,20 @@ public class Ordine
 
     public DateTime? PaidAtUtc { get; set; }
 
+    public DateTime? CheckoutExpiresAtUtc { get; set; }
+
+    public DateTime? CheckoutCompletedAtUtc { get; set; }
+
     public DateTime? TicketEmailSentAtUtc { get; set; }
 
     [MaxLength(1000)]
     public string? TicketEmailLastError { get; set; }
+
+    [MaxLength(1000)]
+    public string? LastPaymentError { get; set; }
+
+    [Column(TypeName = "decimal(10,2)")]
+    public decimal CreditoRiservato { get; set; }
 
     public ICollection<Biglietto> Biglietti { get; set; } = new List<Biglietto>();
 }

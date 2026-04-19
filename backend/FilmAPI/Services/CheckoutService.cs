@@ -193,11 +193,16 @@ public class CheckoutService : ICheckoutService
             ImportoCredito = TicketPriceNormalizer.NormalizeTotal(ordine.ImportoCredito, ordine.NumeroBiglietti),
             ImportoCarta = TicketPriceNormalizer.NormalizeTotal(ordine.ImportoCarta, ordine.NumeroBiglietti),
             StripePaymentIntentId = ordine.StripePaymentIntentId,
+            StripeCheckoutSessionId = ordine.StripeCheckoutSessionId,
             Stato = ordine.Stato.ToString(),
             CreatedAtUtc = ordine.CreatedAtUtc,
             PaidAtUtc = ordine.PaidAtUtc,
+            CheckoutExpiresAtUtc = ordine.CheckoutExpiresAtUtc,
+            CheckoutCompletedAtUtc = ordine.CheckoutCompletedAtUtc,
+            CreditoRiservato = ordine.CreditoRiservato,
             TicketEmailSentAtUtc = ordine.TicketEmailSentAtUtc,
             TicketEmailLastError = ordine.TicketEmailLastError,
+            LastPaymentError = ordine.LastPaymentError,
             Biglietti = ordine.Biglietti
                 .OrderBy(b => b.SalaPosto?.Settore)
                 .ThenBy(b => b.SalaPosto?.Fila)

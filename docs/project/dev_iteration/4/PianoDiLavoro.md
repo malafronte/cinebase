@@ -24,7 +24,7 @@ Branch target suggerito: `dev_iteration_4`
 | FASE 9.1 - Progetto `FilmApiSeeder` e seed realistico database | **Completata** | 2026-04-18 | Progetto console standalone in `backend/scripts/FilmApiSeeder`, integrazione TMDB, seed film/cinema/sale/posti/show, reset sicuri e configurazione condivisa via `backend/.env` |
 | FASE 10 - Frontend `scheda-film.html` + `my-cinemas.html` | **Completata** | 2026-04-19 | Rail date orizzontale riusabile, show raggruppati per tipologia sala, bottoni orario auth-aware, route guard e template loader aggiornati |
 | FASE 11 - Frontend `acquista.html`, `pagamento.html`, `esito-acquisto.html`, `profilo.html` v2 | **Completata** | 2026-04-19 | Seat-map interattiva con countdown, keep-alive, layout desktop compatto e zoom avanzato; Stripe Elements embedded con finalizzazione sincrona, annullamento ordine pendente, configurazione Stripe runtime dal backend e prezzi confermati lato backend |
-| FASE 11.1 - Migrazione da Stripe Elements a Stripe Checkout hosted | Pending | - | Checkout Session hosted con webhook come source of truth, supporto robusto a credito piattaforma, pagamento misto, scadenza ordine in checkout e ritorno controllato su `esito-acquisto.html` |
+| FASE 11.1 - Migrazione da Stripe Elements a Stripe Checkout hosted | **Completata** | 2026-04-19 | Checkout Session hosted con webhook come source of truth, supporto robusto a credito piattaforma, pagamento misto con credito riservato/rilasciato, cleanup automatico ordini hosted scaduti, riconciliazione backend al ritorno da Stripe e 13 test integrazione |
 | FASE 12 - Frontend admin: sale, show, ricarica credito, validazione ticket | Pending | - | - |
 | FASE 13 - Test finali, cleanup legacy, hardening e documentazione | Pending | - | - |
 
@@ -1787,19 +1787,32 @@ Nota importante:
 
 **Checklist fase**:
 
-- [ ] Modello `Ordine` esteso per sessione hosted, scadenza checkout e credito riservato
-- [ ] Endpoint creazione `Checkout Session` implementato
-- [ ] Endpoint stato checkout / riconciliazione implementato
-- [ ] Pagamento solo credito senza Stripe implementato
-- [ ] Pagamento misto con riserva e rilascio credito implementato
-- [ ] Webhook Stripe Checkout replay-safe implementato
-- [ ] Cleanup ordini hosted scaduti con rilascio posti e credito implementato
-- [ ] `pagamento.html` migrata da Elements a redirect hosted
-- [ ] `esito-acquisto.html` aggiornata con polling stato backend
-- [ ] Endpoint riconciliazione sessione Stripe implementato
-- [ ] Feature flag o strategia di rollout graduale documentata
-- [ ] Test integrazione checkout hosted verdi
-- [ ] Tutorial comparativo Elements vs Checkout scritto e referenziato
+- [x] Modello `Ordine` esteso per sessione hosted, scadenza checkout e credito riservato
+- [x] Endpoint creazione `Checkout Session` implementato
+- [x] Endpoint stato checkout / riconciliazione implementato
+- [x] Pagamento solo credito senza Stripe implementato
+- [x] Pagamento misto con riserva e rilascio credito implementato
+- [x] Webhook Stripe Checkout replay-safe implementato
+- [x] Cleanup ordini hosted scaduti con rilascio posti e credito implementato
+- [x] `pagamento.html` migrata da Elements a redirect hosted
+- [x] `esito-acquisto.html` aggiornata con polling stato backend
+- [x] Endpoint riconciliazione sessione Stripe implementato
+- [x] Feature flag o strategia di rollout graduale documentata
+- [x] Test integrazione checkout hosted verdi
+- [x] Tutorial comparativo Elements vs Checkout scritto e referenziato
+
+**Esito reale della fase**:
+
+- ordine transita a `CheckoutInProgress` alla creazione della sessione Stripe hosted
+- webhook `checkout.session.completed` finalizza l'ordine, vende posti ed emette biglietti in modo idempotente
+- webhook duplicati non generano biglietti o addebiti duplicati
+- webhook `checkout.session.expired` rilascia posti e marca ordine come `Expired`
+- nel pagamento misto il credito viene riservato all'avvio del checkout hosted, finalizzato senza doppio addebito al successo e rilasciato su expire/cancel/failure
+- riconciliazione manuale tramite `POST /checkout/orders/{orderId}/reconcile-checkout-session` aggiorna stato da Stripe quando il webhook e in ritardo
+- `esito-acquisto.html` mostra polling per `CheckoutInProgress` e distingue annullato/scaduto
+- frontend `pagamento.html` non usa piu Stripe Elements; carta e misto creano sessione hosted, solo credito finalizza direttamente
+- cleanup periodico backend gestisce anche ordini hosted scaduti senza ritorno browser
+- suite backend verificata verde con `231/231 PASS`
 
 ---
 

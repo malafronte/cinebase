@@ -118,15 +118,12 @@
         </div>
       </div>
 
-      <!-- Stripe Elements Card Form -->
-      <div id="stripe-form-section" class="card-elevated p-6 mb-6">
-        <h2 class="text-lg font-bold text-brand-on-surface mb-4">Dati Carta</h2>
-        <p id="stripe-help" class="text-sm text-brand-on-surface-variant mb-3">
-          Inserisci i dati della carta di test Stripe. Esempio: <code>4242 4242 4242 4242</code>, data futura, CVC qualsiasi.
+      <!-- Stripe Card Info (for mixed payment) -->
+      <div id="stripe-info-section" class="hidden card-elevated p-6 mb-6">
+        <h2 class="text-lg font-bold text-brand-on-surface mb-4">Pagamento Carta</h2>
+        <p class="text-sm text-brand-on-surface-variant">
+          Verrai reindirizzato alla pagina sicura di Stripe per completare il pagamento con carta.
         </p>
-        <div id="stripe-card-element" class="p-4 rounded-xl border border-brand-outline-variant/50 bg-brand-surface-container">
-        </div>
-        <p id="stripe-error" class="hidden text-brand-error text-sm mt-2"></p>
       </div>
 
       <!-- Pay Button -->
@@ -144,13 +141,12 @@
 
   <div id="toast-container" class="fixed bottom-4 right-4 z-50"></div>
 
-  <script src="/js/utils.js"></script>
-  <script src="/js/api.js"></script>
-  <script src="/js/auth.js"></script>
-  <script src="/js/template-loader.js"></script>
-  <script src="/js/navbar.js"></script>
-  <script src="https://js.stripe.com/v3/"></script>
-  <script src="/js/pages/pagamento.js"></script>
+  <script src="/js/utils.js?v=20260419b"></script>
+  <script src="/js/api.js?v=20260419b"></script>
+  <script src="/js/auth.js?v=20260419b"></script>
+  <script src="/js/template-loader.js?v=20260419b"></script>
+  <script src="/js/navbar.js?v=20260419b"></script>
+  <script src="/js/pages/pagamento.js?v=20260419b"></script>
 </body>
 
 </html>

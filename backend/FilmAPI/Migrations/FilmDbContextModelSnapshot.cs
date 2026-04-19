@@ -280,6 +280,12 @@ namespace FilmAPI.Migrations
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<DateTime?>("CheckoutCompletedAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("CheckoutExpiresAtUtc")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<int>("CinemaId")
                         .HasColumnType("int");
 
@@ -290,6 +296,9 @@ namespace FilmAPI.Migrations
 
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime(6)");
+
+                    b.Property<decimal>("CreditoRiservato")
+                        .HasColumnType("decimal(10,2)");
 
                     b.Property<int>("FilmId")
                         .HasColumnType("int");
@@ -309,6 +318,10 @@ namespace FilmAPI.Migrations
                     b.Property<decimal>("ImportoCredito")
                         .HasColumnType("decimal(10,2)");
 
+                    b.Property<string>("LastPaymentError")
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
                     b.Property<int>("NumeroBiglietti")
                         .HasColumnType("int");
 
@@ -323,6 +336,10 @@ namespace FilmAPI.Migrations
 
                     b.Property<int>("Stato")
                         .HasColumnType("int");
+
+                    b.Property<string>("StripeCheckoutSessionId")
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)");
 
                     b.Property<string>("StripePaymentIntentId")
                         .HasMaxLength(120)

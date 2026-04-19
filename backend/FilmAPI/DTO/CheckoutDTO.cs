@@ -65,10 +65,15 @@ public class OrdineSummaryDTO
     public decimal ImportoCredito { get; set; }
     public decimal ImportoCarta { get; set; }
     public string? StripePaymentIntentId { get; set; }
+    public string? StripeCheckoutSessionId { get; set; }
     public string Stato { get; set; } = string.Empty;
     public DateTime CreatedAtUtc { get; set; }
     public DateTime? PaidAtUtc { get; set; }
+    public DateTime? CheckoutExpiresAtUtc { get; set; }
+    public DateTime? CheckoutCompletedAtUtc { get; set; }
+    public decimal CreditoRiservato { get; set; }
     public DateTime? TicketEmailSentAtUtc { get; set; }
     public string? TicketEmailLastError { get; set; }
+    public string? LastPaymentError { get; set; }
     public List<OrdineTicketSummaryDTO> Biglietti { get; set; } = new();
 }
