@@ -25,7 +25,7 @@ Branch target suggerito: `dev_iteration_4`
 | FASE 10 - Frontend `scheda-film.html` + `my-cinemas.html` | **Completata** | 2026-04-19 | Rail date orizzontale riusabile, show raggruppati per tipologia sala, bottoni orario auth-aware, route guard e template loader aggiornati |
 | FASE 11 - Frontend `acquista.html`, `pagamento.html`, `esito-acquisto.html`, `profilo.html` v2 | **Completata** | 2026-04-19 | Seat-map interattiva con countdown, keep-alive, layout desktop compatto e zoom avanzato; Stripe Elements embedded con finalizzazione sincrona, annullamento ordine pendente, configurazione Stripe runtime dal backend e prezzi confermati lato backend |
 | FASE 11.1 - Migrazione da Stripe Elements a Stripe Checkout hosted | **Completata** | 2026-04-19 | Checkout Session hosted con webhook come source of truth, supporto robusto a credito piattaforma, pagamento misto con credito riservato/rilasciato, cleanup automatico ordini hosted scaduti, riconciliazione backend al ritorno da Stripe e 13 test integrazione |
-| FASE 12 - Frontend admin: sale, show, ricarica credito, validazione ticket | Pending | - | - |
+| FASE 12 - Frontend admin: sale, show, ricarica credito, validazione ticket | **Completata** | 2026-04-25 | `sale.html` con editor visuale piantina, `proiezioni.html` rifatta come workspace show multi-sala, `ricarica-credito.html` con ricerca utenti e storico, `validazione-biglietti.html` con scanner QR/barcode, aggiornati navigazione admin, sidebar, route guard, template loader e dashboard
 | FASE 13 - Test finali, cleanup legacy, hardening e documentazione | Pending | - | - |
 
 ---
@@ -1837,12 +1837,12 @@ Nota importante:
 
 **Checklist fase**:
 
-- [ ] `sale.html`/`sale.js` completati
-- [ ] `proiezioni.html`/`proiezioni.js` rifatti per show
-- [ ] `ricarica-credito.html`/`ricarica-credito.js` completati
-- [ ] `validazione-biglietti.html`/`validazione-biglietti.js` completati
-- [ ] Navbar admin/dashboard/route guard aggiornati
-- [ ] Scanner QR/barcode funzionante almeno in scenario browser supportato
+- [x] `sale.html`/`sale.js` completati
+- [x] `proiezioni.html`/`proiezioni.js` rifatti per show
+- [x] `ricarica-credito.html`/`ricarica-credito.js` completati
+- [x] `validazione-biglietti.html`/`validazione-biglietti.js` completati
+- [x] Navbar admin/dashboard/route guard aggiornati
+- [x] Scanner QR/barcode funzionante almeno in scenario browser supportato
 
 ---
 

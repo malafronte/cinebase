@@ -1,5 +1,34 @@
 # Changelog Progetto
 
+## 2026-04-25
+
+### Iterazione 4 - Fase 12: Frontend admin per sale, show, ricarica credito e validazione biglietti
+
+#### Added
+- `frontend/CineBase.Web/wwwroot/sale.html`: nuova pagina admin gestione sale con filtro cinema, tabella sale (numero, nome, tipologia, supplemento, stato, posti) e modale crea/modifica sala
+- `frontend/CineBase.Web/wwwroot/js/pages/sale.js`: logica CRUD sale con edit modale, editor visuale piantina posti interattiva (generazione griglia per settore/file/posti, toggle posto disabile, toggle attivo/disattivo, anteprima clickabile, salvataggio completo configurazione posti via `PUT /sale/{salaId}/posti`)
+- `frontend/CineBase.Web/wwwroot/ricarica-credito.html`: nuova pagina admin per PowerUser/Admin con ricerca utente per email, visualizzazione saldo, form ricarica con cinema operativo e note opzionali, storico ricariche recenti
+- `frontend/CineBase.Web/wwwroot/js/pages/ricarica-credito.js`: logica ricerca utenti via `GET /admin/credito/users?email=`, selezione utente, form ricarica con `POST /admin/credito/ricariche`, storico movimenti filtrato
+- `frontend/CineBase.Web/wwwroot/validazione-biglietti.html`: nuova pagina staff per validazione biglietti con selettore cinema operativo (persistito in `sessionStorage`), input manuale codice, scanner QR/barcode via `BarcodeDetector` API con fallback manuale, lookup dettaglio biglietto, validazione con pulsante e feedback visivo
+- `frontend/CineBase.Web/wwwroot/js/pages/validazione-biglietti.js`: logica completa validazione con `GET /admin/tickets/validate/{code}`, `POST /admin/tickets/validate`, supporto `?codice=` query string, scanner via `BarcodeDetector` (con `getSupportedFormats`, `getUserMedia` facingMode environment, detection loop via `requestAnimationFrame`), cronologia validazioni recenti
+
+#### Changed
+- `frontend/CineBase.Web/wwwroot/proiezioni.html`: completamente rifatta da workspace proiezioni legacy a workspace show multi-sala — colonne (ID, Film, Cinema, Sala, Tipologia, Inizio, Prezzo), cascading dropdown cinema→sala nel form crea/modifica, filtri per cinema/sala/film/data, paginazione
+- `frontend/CineBase.Web/wwwroot/js/pages/proiezioni.js`: riscritto per consumare endpoint `/shows` invece di `/proiezioni`, aggiunte `normalizeCollection` e `normalizePaged`, cascading load sale per cinema selezionato, supporto `datetime-local` per `StartAtUtc`, form con durata e prezzo opzionali
+- `frontend/CineBase.Web/wwwroot/dashboard.html`: aggiunti quick link card a Sale, Ricarica Credito e Validazione Biglietti; migrata sezione "Proiezioni in Programma" a "Show in Programma" usando endpoint `/shows`; bottone rapido ora crea show invece di proiezione
+- `frontend/CineBase.Web/wwwroot/js/api.js`: aggiunti 17 nuovi metodi API (gruppi Sale, Shows, Credito Admin, Validazione Biglietti) e aggiornata `isAdminAreaPath` con i nuovi percorsi admin
+- `frontend/CineBase.Web/wwwroot/js/route-guard.js`: aggiunte `/sale.html`, `/ricarica-credito.html`, `/validazione-biglietti.html` con ruoli `['poweruser', 'admin']` e `authRequired: true`
+- `frontend/CineBase.Web/wwwroot/js/template-loader.js`: aggiunte le 3 nuove pagine a `adminShellPaths`
+- `frontend/CineBase.Web/wwwroot/js/admin-shell.js`: aggiunte le 3 nuove pagine a `ADMIN_PATHS` e `PAGE_TITLES`; sidebar estesa con sezione dedicata "Sale", "Ricarica Credito", "Validazione" con icone `fa-chair`, `fa-coins`, `fa-qrcode`
+- `frontend/CineBase.Web/wwwroot/css/styles.css`: aggiunti stili per seat editor (`.seat-btn`, `.seat-available`, `.seat-inactive`, `.seat-wheelchair` con hover effects), scanner area, validazione esito card (successo/errore)
+
+#### Verified
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK** (0 warning, 0 errori)
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **231/231 PASS**
+- Nessuna modifica backend (tutti gli endpoint già esposti dalle fasi precedenti)
+
+---
+
 ## 2026-04-19
 
 ### Iterazione 4 - Fase 11.1: migrazione da Stripe Elements a Stripe Checkout hosted

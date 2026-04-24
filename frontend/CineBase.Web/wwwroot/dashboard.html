@@ -21,10 +21,10 @@
 <body class="bg-brand-surface text-brand-on-surface font-sans">
   <main class="px-4 sm:px-6 lg:px-8 py-8">
     <div class="flex items-center justify-between gap-4 mb-8">
-      <h2 class="text-xl sm:text-2xl font-bold text-brand-on-surface">Overview</h2>
+        <h2 class="text-xl sm:text-2xl font-bold text-brand-on-surface">Overview</h2>
       <button onclick="openProiezioneModal()" class="btn-gold whitespace-nowrap">
-        <span class="hidden sm:inline">Aggiungi Proiezione</span>
-        <span class="sm:hidden">+ Proiezione</span>
+        <span class="hidden sm:inline">Aggiungi Show</span>
+        <span class="sm:hidden">+ Show</span>
       </button>
     </div>
         <!-- Stats Grid -->
@@ -75,7 +75,7 @@
               </div>
               <div class="ml-5 w-0 flex-1">
                 <dl>
-                  <dt class="text-sm font-medium text-brand-on-surface-variant truncate">Proiezioni</dt>
+                  <dt class="text-sm font-medium text-brand-on-surface-variant truncate">Show</dt>
                   <dd class="text-2xl font-semibold text-brand-on-surface" id="stat-screenings">-</dd>
                 </dl>
               </div>
@@ -83,10 +83,41 @@
           </div>
         </div>
 
+        <!-- Quick Links Nuove Funzionalità -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
+          <a href="/sale.html" class="card-elevated p-4 flex items-center gap-3 hover:ring-2 hover:ring-brand-gold/30 transition-all">
+            <div class="w-10 h-10 bg-brand-cyan rounded-lg flex items-center justify-center text-white shrink-0">
+              <i class="fa-solid fa-chair"></i>
+            </div>
+            <div>
+              <p class="text-sm font-medium text-brand-on-surface">Gestione Sale</p>
+              <p class="text-xs text-brand-on-surface-variant">Sale e piantine posti</p>
+            </div>
+          </a>
+          <a href="/ricarica-credito.html" class="card-elevated p-4 flex items-center gap-3 hover:ring-2 hover:ring-brand-gold/30 transition-all">
+            <div class="w-10 h-10 bg-brand-gold rounded-lg flex items-center justify-center text-white shrink-0">
+              <i class="fa-solid fa-coins"></i>
+            </div>
+            <div>
+              <p class="text-sm font-medium text-brand-on-surface">Ricarica Credito</p>
+              <p class="text-xs text-brand-on-surface-variant">Credito utenti piattaforma</p>
+            </div>
+          </a>
+          <a href="/validazione-biglietti.html" class="card-elevated p-4 flex items-center gap-3 hover:ring-2 hover:ring-brand-gold/30 transition-all">
+            <div class="w-10 h-10 bg-brand-emerald rounded-lg flex items-center justify-center text-white shrink-0">
+              <i class="fa-solid fa-qrcode"></i>
+            </div>
+            <div>
+              <p class="text-sm font-medium text-brand-on-surface">Validazione Biglietti</p>
+              <p class="text-xs text-brand-on-surface-variant">Scanner e verifica ingressi</p>
+            </div>
+          </a>
+        </div>
+
         <!-- Proiezioni in Programma -->
         <div class="card-elevated overflow-x-auto mb-8">
           <div class="px-6 py-4 border-b border-brand-outline-variant/10">
-            <h2 class="text-lg font-semibold text-brand-on-surface">Proiezioni in Programma</h2>
+            <h2 class="text-lg font-semibold text-brand-on-surface">Show in Programma</h2>
           </div>
           <table class="min-w-full divide-y divide-brand-outline-variant/10">
             <thead class="bg-brand-surface-container">
@@ -203,17 +234,17 @@
 
     document.addEventListener('DOMContentLoaded', async () => {
       try {
-        const [filmsRaw, registiRaw, cinemasRaw, proiezioniRaw] = await Promise.all([
+        const [filmsRaw, registiRaw, cinemasRaw, showsRaw] = await Promise.all([
           API.getFilms(),
           API.getRegisti(),
           API.getCinemas(),
-          API.getProiezioni()
+          API.getShows()
         ]);
 
         const films = normalizeCollection(filmsRaw);
         const registi = normalizeCollection(registiRaw);
         const cinemas = normalizeCollection(cinemasRaw);
-        const proiezioni = normalizeCollection(proiezioniRaw);
+        const shows = normalizeCollection(showsRaw);
 
         cachedFilms = films;
         cachedCinemas = cinemas;
@@ -221,9 +252,9 @@
         document.getElementById('stat-movies').textContent = films.length;
         document.getElementById('stat-directors').textContent = registi.length;
         document.getElementById('stat-cinemas').textContent = cinemas.length;
-        document.getElementById('stat-screenings').textContent = proiezioni.length;
+        document.getElementById('stat-screenings').textContent = shows.length;
 
-        renderUpcomingScreenings(proiezioni);
+        renderUpcomingShows(shows);
       } catch (error) {
         console.error('Error loading dashboard:', error);
       }
@@ -239,52 +270,30 @@
       return cinema ? cinema.nome : `ID ${cinemaId}`;
     }
 
-    function renderUpcomingScreenings(proiezioni) {
+    function renderUpcomingShows(shows) {
       const tbody = document.getElementById('upcoming-screenings');
-      if (!proiezioni.length) {
-        tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-4 text-center text-brand-on-surface-variant">Nessuna proiezione trovata</td></tr>';
+      if (!shows.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-4 text-center text-brand-on-surface-variant">Nessuno show in programma</td></tr>';
         return;
       }
 
-      // Normalizza la data attuale a mezzanotte per confronto date
       const now = new Date();
-      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 
-      tbody.innerHTML = proiezioni.slice(0, 5).map(p => {
-        // Determina se la proiezione è passata confrontando la data/ora con l'attuale
-        let proiezioneDate = null;
-        if (p.data) {
-          const datePart = p.data.split('T')[0];
-          const [year, month, day] = datePart.split('-').map(Number);
-          proiezioneDate = new Date(year, month - 1, day);
-        }
-        const isPast = proiezioneDate && proiezioneDate < today;
+      tbody.innerHTML = shows.slice(0, 5).map(s => {
+        let showDate = null;
+        if (s.startAtUtc) showDate = new Date(s.startAtUtc);
+        const isPast = showDate && showDate < now;
         const statusClass = isPast ? 'chip-past' : 'chip-active';
-        const statusText = isPast ? 'Passata' : 'In programma';
+        const statusText = isPast ? 'Passato' : 'In programma';
 
-        // Formatta la data/ora correttamente
-        const formattedDate = formatDate(p.data);
-
-        // Estrai l'ora in modo robusto (gestisce vari formati dal backend)
-        let formattedTime = '';
-        if (p.ora && typeof p.ora === 'string') {
-          let oraValue = '';
-          if (p.ora.includes('T')) {
-            oraValue = p.ora.split('T')[1];
-          } else if (p.ora.includes(':')) {
-            oraValue = p.ora;
-          }
-          if (oraValue && oraValue !== '00:00:00') {
-            formattedTime = oraValue.substring(0, 5);
-          }
-        }
-
-        const filmTitle = p.film?.titolo || getDashboardFilmTitle(p.filmId);
-        const cinemaNome = p.cinema?.nome || getDashboardCinemaName(p.cinemaId);
+        const formattedDate = showDate ? formatDate(s.startAtUtc) : '-';
+        const formattedTime = showDate ? formatTime(s.startAtUtc) : '-';
+        const filmTitle = s.filmTitolo || getDashboardFilmTitle(s.filmId);
+        const cinemaNome = s.cinemaNome || getDashboardCinemaName(s.cinemaId);
 
         return `
     <tr class="row-hover">
-      <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${p.id}</td>
+      <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${s.id}</td>
       <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-brand-on-surface">${filmTitle}</td>
       <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface">${cinemaNome}</td>
       <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${formattedDate}</td>
@@ -343,12 +352,13 @@
       }
 
       try {
-        await API.createProiezione(data);
-        showToast('Proiezione creata con successo', 'success');
+        await API.createShow(data);
+        showToast('Show creato con successo', 'success');
         closeProiezioneModal();
         // Ricarica i dati
-        const proiezioni = normalizeCollection(await API.getProiezioni());
-        renderUpcomingScreenings(proiezioni);
+        const shows = normalizeCollection(await API.getShows());
+        document.getElementById('stat-screenings').textContent = shows.length;
+        renderUpcomingShows(shows);
       } catch (error) {
         handleApiError(error);
       }

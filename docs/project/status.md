@@ -1,6 +1,6 @@
 # Stato Progetto
 
-Data aggiornamento: 2026-04-19
+Data aggiornamento: 2026-04-25
 
 ## Branch di lavoro
 - `dev_iteration_4` (iterazione 4 - cinema multisala e ticketing)
@@ -22,7 +22,7 @@ Data aggiornamento: 2026-04-19
 | FASE 10 - Frontend `scheda-film.html` + `my-cinemas.html` | **Completata** | 2026-04-19 | Rail date orizzontale riusabile, show raggruppati per tipologia sala, bottoni orario auth-aware, route guard e template loader aggiornati |
 | FASE 11 - Frontend `acquista.html`, `pagamento.html`, `esito-acquisto.html`, `profilo.html` v2 | **Completata** | 2026-04-19 | Seat-map interattiva con countdown, keep-alive, layout desktop compatto e zoom avanzato; Stripe Elements embedded con pagamento credito/carta/misto, finalizzazione backend post-Stripe, annullamento ordine pendente, prezzi coerenti lato backend e profilo evoluto al nuovo dominio |
 | FASE 11.1 - Migrazione da Stripe Elements a Stripe Checkout hosted | **Completata** | 2026-04-19 | Checkout Session hosted con webhook come source of truth, supporto robusto a credito piattaforma, pagamento misto con credito riservato/rilasciato, cleanup automatico ordini hosted scaduti, riconciliazione backend al ritorno da Stripe e 13 test integrazione dedicati |
-| FASE 12 - Frontend admin: sale, show, ricarica credito, validazione ticket | Pending | - | - |
+| FASE 12 - Frontend admin: sale, show, ricarica credito, validazione ticket | **Completata** | 2026-04-25 | Tutti i workspace admin operativi sul nuovo dominio multisala: `sale.html` con editor visuale piantina, `proiezioni.html` rifatta come workspace show, `ricarica-credito.html` con ricerca e storico, `validazione-biglietti.html` con scanner QR/barcode; navigazione admin estesa con sidebar aggiornata, route guard e template loader allineati; dashboard aggiornata con quick link e migrata a `/shows` |
 | FASE 13 - Test finali, cleanup legacy, hardening e documentazione | Pending | - | - |
 
 ## Stato generale
@@ -43,7 +43,8 @@ Data aggiornamento: 2026-04-19
 - Backend pagamento, credito e ticketing digitale: **stabile**, PDF/email e validazione biglietti operativi, invio SMTP reale collaudato
 - Frontend: **stabile**, dual-theme light/dark funzionante, responsive mobile, auth reale con token lifecycle, route guard attivi e navigazione role-aware, programmazione pubblica film-centric con caroselli e paginazione, pagine `scheda-film.html` e `my-cinemas.html` operative, flusso acquisto completo (`acquista.html` → `pagamento.html` → `esito-acquisto.html`) operativo con seat-map interattiva, countdown, keep-alive, sidebar sticky, zoom `+`/`-`/`Reset`, supporto `Ctrl + wheel` o pinch-trackpad, Stripe Checkout hosted per carta e misto, pagamento solo credito lato backend, riconciliazione ordine al ritorno da Stripe, annullamento ordine pendente e riepilogo ordine/ticket, `profilo.html` evoluto al nuovo dominio ordini/biglietti/credito/cinema preferito, listing admin con ricerca + paginazione server-side
 - RBAC backend/frontend: **verificato**, tutti i redirect coerenti con matrice permessi
-- Prossima fase pianificata: **FASE 12**, completamento frontend admin per sale, show, ricarica credito e validazione ticket
+- Area admin operativa: **completata**, `sale.html` con editor piantina, `proiezioni.html` workspace show multi-sala, `ricarica-credito.html` con ricerca e storico, `validazione-biglietti.html` con scanner QR/barcode, sidebar admin unificata con nuova sezione operativa
+- Prossima fase pianificata: **FASE 13**, test finali, cleanup legacy, hardening e documentazione
 
 ## Completato in sessione 2026-04-19 (Iterazione 4 — Fase 11.1: Stripe Checkout hosted, credito riservato e hardening finale)
 
@@ -68,6 +69,43 @@ Data aggiornamento: 2026-04-19
 - `tests/backend/Integration/CustomWebApplicationFactory.cs`: fake Stripe esteso con `Checkout Session` hosted
 - `dotnet test tests/backend/FilmAPI.Tests.csproj`: **231/231 PASS**
 - verifica manuale reale del flusso hosted: **OK** per solo carta e per misto credito + carta
+
+## Completato in sessione 2026-04-25 (Iterazione 4 — Fase 12: Frontend admin sale, show, ricarica credito, validazione ticket)
+
+### Frontend — Gestione Sale con editor visuale piantina
+- `frontend/CineBase.Web/wwwroot/sale.html`: pagina admin con filtro cinema, tabella sale (numero progressivo, nome, tipologia 2D/3D/ISENSE/XL, supplemento, stato attivo/non attivo, conteggio posti), modale crea/modifica sala con validazione campi
+- `frontend/CineBase.Web/wwwroot/js/pages/sale.js`: CRUD completo via endpoint `SaleEndpoints`, editor piantina interattivo:
+  - generazione griglia per settore (es. PLATEA), numero file, posti per fila
+  - anteprima clickabile con stati visivi (disponibile, disattivato, posto disabile)
+  - pulsanti toggle per attivare/disattivare posti e marcare posti wheelchair
+  - salvataggio completo configurazione via `PUT /sale/{salaId}/posti`
+- `frontend/CineBase.Web/wwwroot/css/styles.css`: stili `.seat-btn`, `.seat-available`, `.seat-inactive`, `.seat-wheelchair` con hover e transizioni
+
+### Frontend — Workspace Show multi-sala
+- `frontend/CineBase.Web/wwwroot/proiezioni.html`: rifatta come workspace show con colonne (ID, Film, Cinema, Sala, Tipologia, Inizio, Prezzo), cascading dropdown cinema→sala nel form, filtri per cinema/sala/film/data, paginazione
+- `frontend/CineBase.Web/wwwroot/js/pages/proiezioni.js`: riscritto per consumare endpoint `/shows` con `normalizeCollection`, `normalizePaged`, `datetime-local` per `StartAtUtc`, durata e prezzo opzionali
+
+### Frontend — Ricarica Credito
+- `frontend/CineBase.Web/wwwroot/ricarica-credito.html`: ricerca utente per email, card risultati con nome/email/saldo, form ricarica con importo/cinema operativo/note, storico ricariche recenti
+- `frontend/CineBase.Web/wwwroot/js/pages/ricarica-credito.js`: `GET /admin/credito/users?email=`, `POST /admin/credito/ricariche`, aggiornamento saldo in tempo reale dopo ricarica
+
+### Frontend — Validazione Biglietti con scanner QR/barcode
+- `frontend/CineBase.Web/wwwroot/validazione-biglietti.html`: selettore cinema operativo (persistito `sessionStorage`), input codice, lookup dettaglio biglietto, validazione con feedback visivo, supporto `?codice=` query string, scanner area con pulsante toggle
+- `frontend/CineBase.Web/wwwroot/js/pages/validazione-biglietti.js`: `GET /admin/tickets/validate/{code}`, `POST /admin/tickets/validate`, scanner via `BarcodeDetector` API (`getSupportedFormats`, `getUserMedia` facingMode environment, detection loop `requestAnimationFrame`), fallback manuale, cronologia validazioni recenti (ultime 10)
+
+### Frontend — Infrastruttura condivisa
+- `frontend/CineBase.Web/wwwroot/js/api.js`: 17 nuovi metodi API (Sale: `getSale`, `getSala`, `createSala`, `updateSala`, `deleteSala`, `getSalaPosti`, `saveSalaPosti`; Shows: `getShows`, `getShow`, `createShow`, `updateShow`, `deleteShow`; Credito Admin: `getUserByEmail`, `getRicariche`, `ricaricaCredito`; Validazione: `lookupTicket`, `validateTicket`); aggiornata `isAdminAreaPath` con `sale.html`, `ricarica-credito.html`, `validazione-biglietti.html`
+- `frontend/CineBase.Web/wwwroot/js/route-guard.js`: aggiunte `/sale.html`, `/ricarica-credito.html`, `/validazione-biglietti.html` con `{ roles: ['poweruser', 'admin'], authRequired: true }`
+- `frontend/CineBase.Web/wwwroot/js/template-loader.js`: aggiunte le 3 nuove pagine a `adminShellPaths`
+- `frontend/CineBase.Web/wwwroot/js/admin-shell.js`: aggiunte a `ADMIN_PATHS`, `PAGE_TITLES` e sidebar con nuova sezione dedicata (icone `fa-chair`, `fa-coins`, `fa-qrcode`), separatore visivo tra sezione classica e operativa
+
+### Frontend — Dashboard aggiornata
+- `frontend/CineBase.Web/wwwroot/dashboard.html`: aggiunte card quick link a Sale/Ricarica Credito/Validazione Biglietti; migrata sezione "Proiezioni in Programma" a "Show in Programma" usando `/shows`; bottone "Aggiungi Show" crea show invece di proiezione
+
+### Verifiche
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK** (0 warning, 0 errori)
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **231/231 PASS**
+- Nessuna modifica backend (tutti gli endpoint già esposti dalle fasi precedenti)
 
 ## Pianificato in sessione 2026-04-19 (Iterazione 4 — Fase 11.1: migrazione da Stripe Elements a Stripe Checkout hosted)
 

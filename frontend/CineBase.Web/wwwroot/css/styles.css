@@ -1527,3 +1527,55 @@ input[type="range"]::-moz-range-thumb {
   cursor: pointer;
   border: 2px solid var(--brand-gold-dark);
 }
+
+/* Seat Editor Styles */
+.seat-btn {
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  font-family: 'Inter', sans-serif;
+}
+.seat-btn:hover {
+  transform: scale(1.15);
+  z-index: 2;
+}
+.seat-available {
+  background-color: var(--brand-surface-container-high);
+  color: var(--brand-on-surface-variant);
+  border-color: var(--brand-outline-variant);
+}
+.seat-available:hover {
+  background-color: var(--brand-gold);
+  color: white;
+  border-color: var(--brand-gold-dark);
+}
+.seat-inactive {
+  background-color: #f0f0f0;
+  color: #bbb;
+  border-color: #ddd;
+}
+.seat-wheelchair {
+  background-color: var(--brand-cyan);
+  color: white;
+  border-color: var(--brand-cyan-light);
+}
+.seat-wheelchair:hover {
+  background-color: var(--brand-cyan-light);
+}
+
+/* Scanner area */
+#scanner-container video {
+  border-radius: 0.75rem;
+  max-width: 100%;
+  max-height: 300px;
+}
+
+/* Validazione esito card */
+.validazione-success {
+  background-color: var(--brand-emerald);
+  color: white;
+}
+.validazione-error {
+  background-color: var(--brand-error);
+  color: white;
+}

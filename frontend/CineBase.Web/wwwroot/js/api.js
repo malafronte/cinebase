@@ -33,7 +33,10 @@ function isAdminAreaPath(pathname) {
     '/registi.html',
     '/cinemas.html',
     '/proiezioni.html',
-    '/categorie.html'
+    '/categorie.html',
+    '/sale.html',
+    '/ricarica-credito.html',
+    '/validazione-biglietti.html'
   ]);
   return adminPaths.has((pathname || '').toLowerCase());
 }
@@ -488,5 +491,63 @@ deleteFilm: (id) => apiFetch(`/films/${id}`, { method: 'DELETE' }),
   getBiglietto: (ticketId) => apiFetch(`/checkout/tickets/${ticketId}`),
 
   // Credito - Saldo e movimenti
-  getCreditoMe: () => apiFetch('/credito/me')
+  getCreditoMe: () => apiFetch('/credito/me'),
+
+  // Sale (admin)
+  getSale: (cinemaId) => apiFetch(`/cinemas/${cinemaId}/sale`),
+  getSala: (salaId) => apiFetch(`/sale/${salaId}`),
+  createSala: (cinemaId, data) => apiFetch(`/cinemas/${cinemaId}/sale`, {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
+  updateSala: (salaId, data) => apiFetch(`/sale/${salaId}`, {
+    method: 'PUT',
+    body: JSON.stringify(data)
+  }),
+  deleteSala: (salaId) => apiFetch(`/sale/${salaId}`, { method: 'DELETE' }),
+  getSalaPosti: (salaId) => apiFetch(`/sale/${salaId}/posti`),
+  saveSalaPosti: (salaId, data) => apiFetch(`/sale/${salaId}/posti`, {
+    method: 'PUT',
+    body: JSON.stringify(data)
+  }),
+
+  // Shows (admin)
+  getShows: (params = {}) => {
+    const query = new URLSearchParams();
+    if (params.page != null) query.set('page', String(params.page));
+    if (params.pageSize != null) query.set('pageSize', String(params.pageSize));
+    if (params.cinemaId) query.set('cinemaId', String(params.cinemaId));
+    if (params.filmId) query.set('filmId', String(params.filmId));
+    if (params.date) query.set('date', params.date);
+    const queryString = query.toString();
+    return apiFetch(`/shows${queryString ? `?${queryString}` : ''}`);
+  },
+  getShow: (id) => apiFetch(`/shows/${id}`),
+  createShow: (data) => apiFetch('/shows', {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
+  updateShow: (id, data) => apiFetch(`/shows/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(data)
+  }),
+  deleteShow: (id) => apiFetch(`/shows/${id}`, { method: 'DELETE' }),
+
+  // Credito Admin
+  getUserByEmail: (email) => apiFetch(`/admin/credito/users?email=${encodeURIComponent(email)}`),
+  getRicariche: (email) => {
+    const query = email ? `?email=${encodeURIComponent(email)}` : '';
+    return apiFetch(`/admin/credito/ricariche${query}`);
+  },
+  ricaricaCredito: (data) => apiFetch('/admin/credito/ricariche', {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
+
+  // Validazione Biglietti
+  lookupTicket: (code) => apiFetch(`/admin/tickets/validate/${encodeURIComponent(code)}`),
+  validateTicket: (data) => apiFetch('/admin/tickets/validate', {
+    method: 'POST',
+    body: JSON.stringify(data)
+  })
 };

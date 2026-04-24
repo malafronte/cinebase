@@ -1,11 +1,13 @@
-// Proiezioni Page JavaScript
 let allCinemas = [];
 let allFilms = [];
+let allSale = [];
 let currentPage = 1;
 const pageSize = 10;
 let totalPages = 1;
-let totalProiezioniCount = 0;
-let currentSearch = '';
+let totalShowsCount = 0;
+let editingShowId = null;
+
+const TIPO_SALA_LABELS = { 0: '2D', 1: '3D', 2: 'ISENSE', 3: 'XL' };
 
 function normalizeCollection(data) {
   if (Array.isArray(data)) return data;
@@ -14,32 +16,16 @@ function normalizeCollection(data) {
   return [];
 }
 
-document.addEventListener('DOMContentLoaded', async () => {
-  bindSearch();
-  await Promise.all([loadCinemasList(), loadFilmsList()]);
-  populateSelects();
-  await loadProiezioni();
-  setupFormSubmit();
-});
-
 function normalizePaged(data) {
   if (Array.isArray(data) || Array.isArray(data?.$values)) {
     const items = normalizeCollection(data);
-    return {
-      items,
-      page: 1,
-      pageSize: items.length || pageSize,
-      totalCount: items.length,
-      totalPages: 1
-    };
+    return { items, page: 1, pageSize: items.length || pageSize, totalCount: items.length, totalPages: 1 };
   }
-
   const items = normalizeCollection(data?.items ?? data?.Items ?? []);
   const resolvedPage = Number(data?.page ?? data?.Page ?? 1);
   const resolvedPageSize = Number(data?.pageSize ?? data?.PageSize ?? pageSize);
   const resolvedTotalCount = Number(data?.totalCount ?? data?.TotalCount ?? items.length);
   const resolvedTotalPages = Number(data?.totalPages ?? data?.TotalPages ?? 1);
-
   return {
     items,
     page: Number.isFinite(resolvedPage) && resolvedPage > 0 ? resolvedPage : 1,
@@ -49,149 +35,206 @@ function normalizePaged(data) {
   };
 }
 
-async function loadProiezioni() {
-  const tableBody = document.getElementById('proiezioni-table-body');
-  if (!tableBody) return;
-  
-  try {
-    const response = await API.getProiezioni({
-      page: currentPage,
-      pageSize,
-      search: currentSearch || undefined
-    });
+document.addEventListener('DOMContentLoaded', async () => {
+  await Promise.all([loadCinemas(), loadFilms()]);
+  populateFilterCinemas();
+  populateShowCinemaSelect();
+  populateShowFilmSelect();
+  setupFilters();
+  setupShowForm();
+  setupCascadingCinema();
+  await loadShows();
+});
 
+async function loadCinemas() {
+  try { allCinemas = normalizeCollection(await API.getCinemas()); } catch (e) { console.error('Error loading cinemas:', e); }
+}
+
+async function loadFilms() {
+  try { allFilms = normalizeCollection(await API.getFilms()); } catch (e) { console.error('Error loading films:', e); }
+}
+
+function populateFilterCinemas() {
+  const select = document.getElementById('filter-cinema');
+  if (!select) return;
+  select.innerHTML = '<option value="">Tutti i cinema</option>' +
+    allCinemas.map(c => `<option value="${c.id}">${c.nome} - ${c.citta}</option>`).join('');
+}
+
+function populateShowCinemaSelect() {
+  const select = document.getElementById('show-cinema');
+  if (!select) return;
+  select.innerHTML = '<option value="">Seleziona Cinema</option>' +
+    allCinemas.map(c => `<option value="${c.id}">${c.nome} - ${c.citta}</option>`).join('');
+}
+
+function populateShowFilmSelect() {
+  const select = document.getElementById('show-film');
+  if (!select) return;
+  select.innerHTML = '<option value="">Seleziona Film</option>' +
+    allFilms.map(f => `<option value="${f.id}">${f.titolo}</option>`).join('');
+}
+
+function populateShowSalaSelect(sale) {
+  const select = document.getElementById('show-sala');
+  if (!select) return;
+  select.innerHTML = '<option value="">Seleziona Sala</option>' +
+    sale.map(s => `<option value="${s.id}">Sala ${s.numeroProgressivo} - ${TIPO_SALA_LABELS[s.tipoSala] || s.tipoSala} (${s.posti ? s.posti.length : 0} posti)</option>`).join('');
+}
+
+function setupCascadingCinema() {
+  const cinemaSelect = document.getElementById('show-cinema');
+  const salaSelect = document.getElementById('show-sala');
+  if (!cinemaSelect || !salaSelect) return;
+
+  cinemaSelect.addEventListener('change', async () => {
+    const cinemaId = cinemaSelect.value;
+    salaSelect.innerHTML = '<option value="">Caricamento sale...</option>';
+    salaSelect.disabled = !cinemaId;
+
+    if (!cinemaId) {
+      salaSelect.innerHTML = '<option value="">Seleziona prima il cinema</option>';
+      return;
+    }
+
+    try {
+      const sale = normalizeCollection(await API.getSale(Number(cinemaId)));
+      populateShowSalaSelect(sale);
+      salaSelect.disabled = false;
+    } catch (e) {
+      salaSelect.innerHTML = '<option value="">Errore caricamento sale</option>';
+    }
+  });
+
+  // Also handle the filter cascading
+  const filterCinema = document.getElementById('filter-cinema');
+  const filterSala = document.getElementById('filter-sala');
+  if (!filterCinema || !filterSala) return;
+
+  filterCinema.addEventListener('change', async () => {
+    const cinemaId = filterCinema.value;
+    if (!cinemaId) {
+      filterSala.innerHTML = '<option value="">Tutte le sale</option>';
+      filterSala.disabled = true;
+    } else {
+      try {
+        const sale = normalizeCollection(await API.getSale(Number(cinemaId)));
+        filterSala.innerHTML = '<option value="">Tutte le sale</option>' +
+          sale.map(s => `<option value="${s.id}">Sala ${s.numeroProgressivo} - ${TIPO_SALA_LABELS[s.tipoSala] || s.tipoSala}</option>`).join('');
+        filterSala.disabled = false;
+      } catch (e) {
+        filterSala.innerHTML = '<option value="">Errore</option>';
+      }
+    }
+    currentPage = 1;
+    await loadShows();
+  });
+}
+
+function setupFilters() {
+  const filterSala = document.getElementById('filter-sala');
+  const filterFilm = document.getElementById('filter-film');
+  const filterDate = document.getElementById('filter-date');
+
+  const populateFilmFilter = () => {
+    if (!filterFilm) return;
+    filterFilm.innerHTML = '<option value="">Tutti i film</option>' +
+      allFilms.map(f => `<option value="${f.id}">${f.titolo}</option>`).join('');
+  };
+  populateFilmFilter();
+
+  if (filterSala) {
+    filterSala.addEventListener('change', async () => { currentPage = 1; await loadShows(); });
+  }
+  if (filterFilm) {
+    filterFilm.addEventListener('change', async () => { currentPage = 1; await loadShows(); });
+  }
+  if (filterDate) {
+    filterDate.addEventListener('change', async () => { currentPage = 1; await loadShows(); });
+  }
+}
+
+async function loadShows() {
+  const tableBody = document.getElementById('shows-table-body');
+  if (!tableBody) return;
+
+  try {
+    const params = { page: currentPage, pageSize };
+    const cinemaId = document.getElementById('filter-cinema')?.value;
+    const salaId = document.getElementById('filter-sala')?.value;
+    const filmId = document.getElementById('filter-film')?.value;
+    const date = document.getElementById('filter-date')?.value;
+
+    if (cinemaId) params.cinemaId = Number(cinemaId);
+    if (salaId) params.cinemaId = params.cinemaId || undefined;
+    if (filmId) params.filmId = Number(filmId);
+    if (date) params.date = date;
+
+    const response = await API.getShows(params);
     const paged = normalizePaged(response);
     totalPages = paged.totalPages;
-    totalProiezioniCount = paged.totalCount;
+    totalShowsCount = paged.totalCount;
     currentPage = paged.page;
 
-    renderProiezioni(paged.items);
-    updateStats(totalProiezioniCount);
+    renderShows(paged.items);
     renderPagination(paged.items.length);
   } catch (error) {
     handleApiError(error);
-    tableBody.innerHTML = '<tr><td colspan="7" class="px-6 py-4 text-center text-brand-error">Errore nel caricamento delle proiezioni</td></tr>';
+    tableBody.innerHTML = '<tr><td colspan="8" class="px-6 py-4 text-center text-brand-error">Errore nel caricamento degli show</td></tr>';
     renderPagination(0);
+    document.getElementById('pagination-info').textContent = 'Nessun risultato';
   }
 }
 
-async function loadCinemasList() {
-  try {
-    allCinemas = normalizeCollection(await API.getCinemas());
-  } catch (error) {
-    console.error('Error loading cinemas:', error);
-  }
+function resolveName(id, collection, nameField) {
+  if (!id) return '-';
+  const item = collection.find(i => Number(i.id) === Number(id));
+  return item ? item[nameField] : `ID ${id}`;
 }
 
-async function loadFilmsList() {
-  try {
-    allFilms = normalizeCollection(await API.getFilms());
-  } catch (error) {
-    console.error('Error loading films:', error);
-  }
-}
-
-function populateSelects() {
-  populateSelect('cinema-select', allCinemas, 'id', ['nome'], 'Seleziona Cinema');
-  populateSelect('film-select', allFilms, 'id', ['titolo'], 'Seleziona Film');
-}
-
-function renderProiezioni(proiezioni) {
-  const tableBody = document.getElementById('proiezioni-table-body');
+function renderShows(shows) {
+  const tableBody = document.getElementById('shows-table-body');
   if (!tableBody) return;
-  
-  if (!proiezioni.length) {
-    tableBody.innerHTML = '<tr><td colspan="7" class="px-6 py-4 text-center text-brand-on-surface-variant">Nessuna proiezione trovata</td></tr>';
+
+  if (!shows.length) {
+    tableBody.innerHTML = '<tr><td colspan="8" class="px-6 py-4 text-center text-brand-on-surface-variant">Nessuno show trovato</td></tr>';
     return;
   }
-  
-  tableBody.innerHTML = proiezioni.map(proiezione => `
-    <tr class="row-hover">
-      <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${proiezione.id}</td>
-      <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface">${getCinemaLabel(proiezione)}</td>
-      <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface">${getFilmLabel(proiezione)}</td>
-      <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${formatDate(proiezione.data)}</td>
-      <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${formatTime(proiezione.ora)}</td>
-      <td class="px-6 py-4 whitespace-nowrap">
-        ${renderProiezioneStatus(proiezione)}
-      </td>
-      <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-        <button onclick="editProiezione(${proiezione.id})" class="text-brand-gold hover:text-brand-gold-dark mr-3">
-          <i class="fa-solid fa-pencil"></i>
-        </button>
-        <button onclick="deleteProiezione(${proiezione.id}, '${getFilmTitle(proiezione.filmId)}')" class="text-red-600 hover:text-red-900">
-          <i class="fa-solid fa-trash"></i>
-        </button>
-      </td>
-    </tr>
-  `).join('');
+
+  tableBody.innerHTML = shows.map(show => {
+    const filmTitle = show.filmTitolo || resolveName(show.filmId, allFilms, 'titolo');
+    const cinemaNome = show.cinemaNome || resolveName(show.cinemaId, allCinemas, 'nome');
+    const salaNome = show.salaNome || `Sala (ID ${show.salaId})`;
+    const tipoLabel = TIPO_SALA_LABELS[show.salaTipo] || '-';
+    const startDate = show.startAtUtc ? formatDate(show.startAtUtc) : '-';
+    const startTime = show.startAtUtc ? formatTime(show.startAtUtc) : '-';
+    const prezzo = show.prezzoBase != null ? `&euro;${Number(show.prezzoBase).toFixed(2)}` : '-';
+
+    return `
+      <tr class="row-hover">
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${show.id}</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface">${filmTitle}</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface">${cinemaNome}</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface">${salaNome}</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${tipoLabel}</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${startDate} ${startTime}</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${prezzo}</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
+          <button onclick="editShow(${show.id})" class="text-brand-gold hover:text-brand-gold-dark mr-3" title="Modifica show">
+            <i class="fa-solid fa-pencil"></i>
+          </button>
+          <button onclick="deleteShow(${show.id}, '${escapeHtml(filmTitle)}')" class="text-red-600 hover:text-red-900" title="Elimina show">
+            <i class="fa-solid fa-trash"></i>
+          </button>
+        </td>
+      </tr>
+    `;
+  }).join('');
 }
 
-function getStatusMeta(proiezione) {
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-
-  let proiezioneDate = null;
-  if (proiezione.data) {
-    const datePart = String(proiezione.data).split('T')[0];
-    const [year, month, day] = datePart.split('-').map(Number);
-    if (year && month && day) {
-      proiezioneDate = new Date(year, month - 1, day);
-    }
-  }
-
-  const isPast = proiezioneDate && proiezioneDate < today;
-  return {
-    className: isPast ? 'chip-past' : 'chip-active',
-    text: isPast ? 'Passata' : 'In programma'
-  };
-}
-
-function renderProiezioneStatus(proiezione) {
-  const status = getStatusMeta(proiezione);
-  return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${status.className}">${status.text}</span>`;
-}
-
-function getCinemaLabel(proiezione) {
-  const cinemaName = proiezione?.cinema?.nome || getCinemaName(proiezione.cinemaId);
-  if (cinemaName.startsWith('ID ')) {
-    return `<span class="text-brand-on-surface-variant text-[11px] font-normal opacity-70">${cinemaName}</span>`;
-  }
-  return `${cinemaName} <span class="ml-1 text-[11px] font-normal text-brand-on-surface-variant opacity-70">(ID ${proiezione.cinemaId})</span>`;
-}
-
-function getFilmLabel(proiezione) {
-  const filmTitle = proiezione?.film?.titolo || getFilmTitle(proiezione.filmId);
-  if (filmTitle.startsWith('ID ')) {
-    return `<span class="text-brand-on-surface-variant text-[11px] font-normal opacity-70">${filmTitle}</span>`;
-  }
-  return `${filmTitle} <span class="ml-1 text-[11px] font-normal text-brand-on-surface-variant opacity-70">(ID ${proiezione.filmId})</span>`;
-}
-
-function getCinemaName(cinemaId) {
-  const cinema = allCinemas.find(c => Number(c.id) === Number(cinemaId));
-  return cinema ? cinema.nome : `ID ${cinemaId}`;
-}
-
-function getFilmTitle(filmId) {
-  const film = allFilms.find(f => Number(f.id) === Number(filmId));
-  return film ? film.titolo : `ID ${filmId}`;
-}
-
-function updateStats(totalCount) {
-  const totalProiezioniEl = document.getElementById('total-proiezioni');
-  if (totalProiezioniEl) totalProiezioniEl.textContent = String(totalCount);
-}
-
-function bindSearch() {
-  const searchInput = document.getElementById('search-input');
-  if (!searchInput) return;
-
-  searchInput.addEventListener('input', async (e) => {
-    currentSearch = (e.target.value || '').trim();
-    currentPage = 1;
-    await loadProiezioni();
-  });
+function escapeHtml(text) {
+  if (!text) return '';
+  return String(text).replace(/&/g, '&amp;').replace(/'/g, '&#39;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 function renderPagination(serverItemsCount) {
@@ -204,7 +247,7 @@ function renderPagination(serverItemsCount) {
 
   if (!paginationInfo || !pageIndicator || !firstBtn || !prevBtn || !nextBtn || !lastBtn) return;
 
-  if (totalProiezioniCount === 0 || serverItemsCount === 0) {
+  if (totalShowsCount === 0 || serverItemsCount === 0) {
     paginationInfo.textContent = 'Nessun risultato';
     pageIndicator.textContent = 'Pagina 1 di 1';
     firstBtn.disabled = true;
@@ -215,11 +258,9 @@ function renderPagination(serverItemsCount) {
   }
 
   const startItem = ((currentPage - 1) * pageSize) + 1;
-  const endItem = Math.min(currentPage * pageSize, totalProiezioniCount);
-
-  paginationInfo.textContent = `Mostrando ${startItem}-${endItem} di ${totalProiezioniCount} proiezioni`;
+  const endItem = Math.min(currentPage * pageSize, totalShowsCount);
+  paginationInfo.textContent = `Mostrando ${startItem}-${endItem} di ${totalShowsCount} show`;
   pageIndicator.textContent = `Pagina ${currentPage} di ${totalPages}`;
-
   firstBtn.disabled = currentPage <= 1;
   prevBtn.disabled = currentPage <= 1;
   nextBtn.disabled = currentPage >= totalPages;
@@ -229,101 +270,120 @@ function renderPagination(serverItemsCount) {
 async function goToPage(page) {
   if (page < 1 || page > totalPages || page === currentPage) return;
   currentPage = page;
-  await loadProiezioni();
+  await loadShows();
 }
 
-function goToFirstPage() {
-  goToPage(1);
-}
+function goToFirstPage() { goToPage(1); }
+function goToPrevPage() { goToPage(currentPage - 1); }
+function goToNextPage() { goToPage(currentPage + 1); }
+function goToLastPage() { goToPage(totalPages); }
 
-function goToPrevPage() {
-  goToPage(currentPage - 1);
-}
-
-function goToNextPage() {
-  goToPage(currentPage + 1);
-}
-
-function goToLastPage() {
-  goToPage(totalPages);
-}
-
-function setupFormSubmit() {
-  const form = document.getElementById('proiezione-form');
+function openShowModal() {
+  const form = document.getElementById('show-form');
   if (!form) return;
-  
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    
-    const data = serializeForm('proiezione-form');
-    delete data.postiTotali;
-    if (data.cinemaId) data.cinemaId = Number(data.cinemaId);
-    if (data.filmId) data.filmId = Number(data.filmId);
-
-    if (data.data && data.ora) {
-      data.ora = `${data.data}T${data.ora}:00`;
-    }
-
-    const editId = form.dataset.editId;
-    
-    try {
-      if (editId) {
-        await API.updateProiezione(editId, data);
-        showToast('Proiezione aggiornata con successo');
-      } else {
-        await API.createProiezione(data);
-        showToast('Proiezione creata con successo');
-      }
-      
-      closeModal('proiezione-modal');
-      loadProiezioni();
-    } catch (error) {
-      handleApiError(error);
-    }
-  });
+  form.reset();
+  editingShowId = null;
+  document.getElementById('modal-title').textContent = 'Aggiungi Show';
+  document.getElementById('show-sala').disabled = true;
+  document.getElementById('show-sala').innerHTML = '<option value="">Seleziona prima il cinema</option>';
+  document.getElementById('show-modal').classList.remove('hidden');
 }
 
-async function editProiezione(id) {
+async function editShow(id) {
   try {
-    const proiezione = await API.getProiezione(id);
-    
-    if (!proiezione) {
-      showToast('Proiezione non trovata', 'danger');
-      return;
-    }
-    
-    openModal('proiezione-modal', 'Modifica Proiezione');
+    const show = await API.getShow(id);
+    if (!show) { showToast('Show non trovato', 'danger'); return; }
 
-    const form = document.getElementById('proiezione-form');
+    const form = document.getElementById('show-form');
     if (!form) return;
-    
-    form.dataset.editId = id;
+    editingShowId = id;
 
-    const cinemaIdInput = form.querySelector('[name="cinemaId"]');
-    const filmIdInput = form.querySelector('[name="filmId"]');
-    const dataInput = form.querySelector('[name="data"]');
-    const oraInput = form.querySelector('[name="ora"]');
+    document.getElementById('modal-title').textContent = 'Modifica Show';
+    document.getElementById('show-cinema').value = show.cinemaId || '';
 
-    if (cinemaIdInput) cinemaIdInput.value = proiezione.cinemaId || '';
-    if (filmIdInput) filmIdInput.value = proiezione.filmId || '';
-    if (dataInput) dataInput.value = formatDateForInput(proiezione.data);
-    if (oraInput) oraInput.value = formatTime(proiezione.ora);
+    const salaSelect = document.getElementById('show-sala');
+    const cinemaId = show.cinemaId;
+    if (cinemaId) {
+      const sale = normalizeCollection(await API.getSale(Number(cinemaId)));
+      populateShowSalaSelect(sale);
+      salaSelect.disabled = false;
+      salaSelect.value = show.salaId || '';
+    }
+
+    document.getElementById('show-film').value = show.filmId || '';
+
+    if (show.startAtUtc) {
+      const d = new Date(show.startAtUtc);
+      const pad = (n) => String(n).padStart(2, '0');
+      document.getElementById('show-start').value =
+        `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    document.getElementById('show-durata').value = show.durataMinutiSnapshot || '';
+    document.getElementById('show-prezzo').value = show.prezzoBase != null ? show.prezzoBase : '';
+
+    document.getElementById('show-modal').classList.remove('hidden');
   } catch (error) {
-    console.error('Error in editProiezione:', error);
     handleApiError(error);
   }
 }
 
-async function deleteProiezione(id, title) {
-  openDeleteModal(title, async () => {
+function setupShowForm() {
+  const form = document.getElementById('show-form');
+  if (!form) return;
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const data = {
+      cinemaId: Number(form.cinemaId.value),
+      salaId: Number(form.salaId.value),
+      filmId: Number(form.filmId.value),
+      startAtUtc: form.startAtUtc.value ? new Date(form.startAtUtc.value).toISOString() : null
+    };
+
+    const durata = form.durataMinutiSnapshot.value;
+    if (durata) data.durataMinutiSnapshot = Number(durata);
+
+    const prezzo = form.prezzoBase.value;
+    if (prezzo) data.prezzoBase = Number(prezzo);
+
     try {
-      await API.deleteProiezione(id);
-      showToast('Proiezione eliminata con successo');
-      loadProiezioni();
+      if (editingShowId) {
+        await API.updateShow(editingShowId, {
+          cinemaId: data.cinemaId,
+          salaId: data.salaId,
+          filmId: data.filmId,
+          startAtUtc: data.startAtUtc,
+          durataMinutiSnapshot: data.durataMinutiSnapshot,
+          prezzoBase: data.prezzoBase
+        });
+        showToast('Show aggiornato con successo');
+      } else {
+        await API.createShow(data);
+        showToast('Show creato con successo');
+      }
+      closeShowModal();
+      await loadShows();
     } catch (error) {
       handleApiError(error);
     }
   });
+}
+
+async function deleteShow(id, title) {
+  document.getElementById('delete-message').textContent = `Sei sicuro di voler eliminare lo show "${title}"?`;
+  document.getElementById('delete-modal').classList.remove('hidden');
+  document.getElementById('confirm-delete-btn').onclick = async () => {
+    try {
+      await API.deleteShow(id);
+      showToast('Show eliminato con successo');
+      closeDeleteModal();
+      await loadShows();
+    } catch (error) {
+      handleApiError(error);
+      closeDeleteModal();
+    }
+  };
 }
 
 window.goToPage = goToPage;
