@@ -2,6 +2,25 @@
 
 ## 2026-04-25
 
+### Iterazione 4 - Fase 12.1: Hotfix e UX enhancement validazione biglietti
+
+#### Fixed
+- `frontend/CineBase.Web/wwwroot/ricarica-credito.html`: aggiunti `name="importo"` e `name="note"` mancanti sugli input del form — `form.importo` e `form.note` in JavaScript risolvono per attributo `name`, non `id`; il form era rotto e la ricarica non veniva mai inviata al backend
+- `frontend/CineBase.Web/wwwroot/js/api.js`: `apiFetch` ora gestisce risposte di errore JSON come stringhe pure (es. `"Il biglietto appartiene a un cinema diverso..."` restituite da `Results.Conflict()` in ASP.NET Core Minimal API) — prima cercava `errorJson.message` su una stringa ottenendo `undefined` e mostrando "Errore di rete"
+
+#### Added
+- `frontend/CineBase.Web/wwwroot/validazione-biglietti.html`: aggiunto toggle modalità **Normale** / **Auto Click** con persistenza in `localStorage` (`cb_validation_mode`), banner informativo quando attiva, cambio label pulsante (Verifica→Valida, gold→emerald), descrizione contestuale
+- `frontend/CineBase.Web/wwwroot/js/pages/validazione-biglietti.js`: nuova funzione `autoValidate()` che salta il flusso a due passi (lookup→valida) ed esegue direttamente `POST /admin/tickets/validate`; attivabile da Enter sull'input, scanner barcode (Enter-terminated), o `?codice=` query string; guardia anti-doppio submit; feedback immediato con riepilogo validazione
+
+#### Changed
+- `frontend/CineBase.Web/wwwroot/js/pages/validazione-biglietti.js`: persistenza cinema operativo migrata da `sessionStorage` a `localStorage` per supportare redirect QR code in nuove schede browser (`sessionStorage` è per-tab); `checkQueryCode` reso più robusto con `setTimeout(150ms)` per stabilità DOM e toast warning quando cinema non ancora selezionato in Auto Click mode
+
+#### Verified
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK**
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **231/231 PASS**
+
+---
+
 ### Iterazione 4 - Fase 12: Frontend admin per sale, show, ricarica credito e validazione biglietti
 
 #### Added
