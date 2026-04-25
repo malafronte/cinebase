@@ -23,11 +23,11 @@
     <div class="flex flex-col md:flex-row md:items-center md:justify-between mb-8">
       <div>
         <h1 class="text-2xl font-bold text-brand-on-surface">Validazione Biglietti</h1>
-        <p class="text-sm text-brand-on-surface-variant mt-1">Valida i biglietti all'ingresso del cinema</p>
+        <p class="text-sm text-brand-on-surface-variant mt-1" id="mode-description">Valida i biglietti all'ingresso del cinema</p>
       </div>
     </div>
 
-    <!-- Cinema Operativo -->
+    <!-- Mode Toggle & Cinema -->
     <div class="card-elevated mb-6 p-4">
       <div class="flex flex-col sm:flex-row gap-4 items-end">
         <div class="flex-1">
@@ -36,6 +36,23 @@
             <option value="">Seleziona cinema...</option>
           </select>
         </div>
+        <div class="flex items-center gap-2 bg-brand-surface-container rounded-xl p-2">
+          <span class="text-xs text-brand-on-surface-variant font-medium mr-1">Modalità:</span>
+          <button id="btn-mode-normal" onclick="setValidationMode('normal')"
+            class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors btn-gold">
+            <i class="fa-solid fa-hand-pointer mr-1"></i>Normale
+          </button>
+          <button id="btn-mode-auto" onclick="setValidationMode('auto')"
+            class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors btn-outline-brand">
+            <i class="fa-solid fa-bolt mr-1"></i>Auto Click
+          </button>
+        </div>
+      </div>
+      <div id="auto-mode-hint" class="hidden mt-3 p-3 bg-brand-gold/10 rounded-lg border border-brand-gold/30">
+        <p class="text-xs text-brand-on-surface-variant">
+          <i class="fa-solid fa-circle-info text-brand-gold mr-1"></i>
+          <strong>Modalità Auto Click attiva:</strong> seleziona il cinema e inserisci/scansiona il codice — la validazione parte automaticamente senza click aggiuntivi. Supporta scanner barcode, QR code e redirect via <code class="text-brand-gold">?codice=</code>.
+        </p>
       </div>
     </div>
 
@@ -59,6 +76,12 @@
         </button>
       </div>
 
+      <!-- Auto-validate status -->
+      <div id="auto-validate-status" class="hidden mt-3 p-3 bg-brand-gold/10 rounded-lg flex items-center gap-3">
+        <i class="fa-solid fa-spinner fa-spin text-brand-gold"></i>
+        <span class="text-sm text-brand-on-surface-variant">Validazione automatica in corso...</span>
+      </div>
+
       <!-- Scanner Area -->
       <div id="scanner-container" class="hidden mt-4">
         <div class="relative rounded-xl overflow-hidden bg-brand-surface-container">
@@ -73,7 +96,7 @@
       </div>
     </div>
 
-    <!-- Ticket Lookup Result -->
+    <!-- Ticket Lookup Result (used in Normal mode) -->
     <div id="lookup-result" class="hidden card-elevated p-6 mb-6">
       <h3 class="text-lg font-semibold text-brand-on-surface mb-4">Dettaglio Biglietto</h3>
       <div id="lookup-detail" class="space-y-3"></div>

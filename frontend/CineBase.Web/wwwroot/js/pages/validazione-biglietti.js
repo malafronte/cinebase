@@ -5,6 +5,8 @@ let scannerStream = null;
 let scannerAnimationId = null;
 let scannerActive = false;
 let recentValidations = [];
+let validationMode = 'normal'; // 'normal' | 'auto'
+let autoValidatePending = false;
 
 function normalizeCollection(data) {
   if (Array.isArray(data)) return data;
@@ -14,11 +16,74 @@ function normalizeCollection(data) {
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
+  loadValidationMode();
   await loadCinemas();
   populateCinemaSelect();
   setupInputListeners();
+  updateModeUI();
   checkQueryCode();
 });
+
+function loadValidationMode() {
+  try {
+    const saved = localStorage.getItem('cb_validation_mode');
+    if (saved === 'auto') validationMode = 'auto';
+  } catch (e) { /* ignore */ }
+}
+
+function saveValidationMode() {
+  try {
+    localStorage.setItem('cb_validation_mode', validationMode);
+  } catch (e) { /* ignore */ }
+}
+
+function setValidationMode(mode) {
+  validationMode = mode;
+  saveValidationMode();
+  updateModeUI();
+}
+
+function updateModeUI() {
+  const normalBtn = document.getElementById('btn-mode-normal');
+  const autoBtn = document.getElementById('btn-mode-auto');
+  const hint = document.getElementById('auto-mode-hint');
+  const lookupBtn = document.getElementById('btn-lookup');
+  const description = document.getElementById('mode-description');
+
+  if (normalBtn && autoBtn) {
+    if (validationMode === 'auto') {
+      normalBtn.classList.remove('btn-gold');
+      normalBtn.classList.add('btn-outline-brand');
+      autoBtn.classList.remove('btn-outline-brand');
+      autoBtn.classList.add('btn-gold');
+    } else {
+      normalBtn.classList.remove('btn-outline-brand');
+      normalBtn.classList.add('btn-gold');
+      autoBtn.classList.remove('btn-gold');
+      autoBtn.classList.add('btn-outline-brand');
+    }
+  }
+
+  if (hint) {
+    hint.classList.toggle('hidden', validationMode !== 'auto');
+  }
+
+  if (lookupBtn) {
+    if (validationMode === 'auto') {
+      lookupBtn.innerHTML = '<i class="fa-solid fa-bolt mr-2"></i>Valida';
+      lookupBtn.classList.add('bg-brand-emerald');
+    } else {
+      lookupBtn.innerHTML = '<i class="fa-solid fa-search mr-2"></i>Verifica';
+      lookupBtn.classList.remove('bg-brand-emerald');
+    }
+  }
+
+  if (description) {
+    description.textContent = validationMode === 'auto'
+      ? 'Modalità rapida: inserisci il codice e la validazione parte automaticamente'
+      : 'Valida i biglietti all\'ingresso del cinema';
+  }
+}
 
 async function loadCinemas() {
   try {
@@ -57,7 +122,11 @@ function setupInputListeners() {
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
       e.preventDefault();
-      lookupTicket();
+      if (validationMode === 'auto') {
+        autoValidate();
+      } else {
+        lookupTicket();
+      }
     }
   });
 }
@@ -69,12 +138,99 @@ function checkQueryCode() {
     const input = document.getElementById('ticket-code-input');
     if (input) {
       input.value = code;
-      lookupTicket();
+      if (validationMode === 'auto' && selectedCinemaId) {
+        autoValidate();
+      } else {
+        lookupTicket();
+      }
     }
   }
 }
 
+async function autoValidate() {
+  if (autoValidatePending) return;
+
+  if (!selectedCinemaId) {
+    showToast('Seleziona il cinema operativo prima di validare', 'warning');
+    return;
+  }
+
+  const code = document.getElementById('ticket-code-input')?.value?.trim();
+  if (!code) {
+    showToast('Inserisci un codice biglietto', 'warning');
+    return;
+  }
+
+  autoValidatePending = true;
+  const btn = document.getElementById('btn-lookup');
+  const statusEl = document.getElementById('auto-validate-status');
+  const lookupResult = document.getElementById('lookup-result');
+  const validationResult = document.getElementById('validation-result');
+  const input = document.getElementById('ticket-code-input');
+
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i>Validazione...';
+  }
+  if (statusEl) statusEl.classList.remove('hidden');
+  if (lookupResult) lookupResult.classList.add('hidden');
+  if (validationResult) validationResult.classList.add('hidden');
+
+  try {
+    const result = await API.validateTicket({
+      codiceBiglietto: code,
+      cinemaId: selectedCinemaId
+    });
+
+    if (validationResult) {
+      validationResult.classList.remove('hidden');
+      if (result.success) {
+        const ticket = result.ticket;
+        validationResult.innerHTML = renderValidationSuccess(result, ticket);
+        if (ticket) addRecentValidation({
+          codiceBiglietto: ticket.codiceBiglietto || code,
+          filmTitolo: ticket.filmTitolo,
+          salaNome: ticket.salaNome,
+          fila: ticket.fila,
+          numero: ticket.numero
+        }, true);
+      } else {
+        validationResult.innerHTML = renderValidationError(result);
+      }
+    }
+
+    if (input) {
+      input.value = '';
+      input.focus();
+    }
+    currentLookupData = null;
+  } catch (error) {
+    handleApiError(error);
+    if (validationResult) {
+      validationResult.classList.remove('hidden');
+      validationResult.innerHTML = renderExceptionError(error);
+    }
+  } finally {
+    autoValidatePending = false;
+    if (btn) {
+      if (validationMode === 'auto') {
+        btn.innerHTML = '<i class="fa-solid fa-bolt mr-2"></i>Valida';
+        btn.classList.add('bg-brand-emerald');
+      } else {
+        btn.innerHTML = '<i class="fa-solid fa-search mr-2"></i>Verifica';
+      }
+      btn.disabled = false;
+    }
+    if (statusEl) statusEl.classList.add('hidden');
+  }
+}
+
 async function lookupTicket() {
+  if (validationMode === 'auto' && selectedCinemaId) {
+    await autoValidate();
+    return;
+  }
+
   const code = document.getElementById('ticket-code-input')?.value?.trim();
   if (!code) {
     showToast('Inserisci un codice biglietto', 'warning');
@@ -189,30 +345,10 @@ async function validateTicket() {
     if (validationResult) {
       validationResult.classList.remove('hidden');
       if (result.success) {
-        validationResult.innerHTML = `
-          <div class="card-elevated p-6 mb-6 validazione-success rounded-xl">
-            <div class="flex items-center gap-3">
-              <i class="fa-solid fa-circle-check text-2xl"></i>
-              <div>
-                <p class="text-lg font-bold">Biglietto Validato</p>
-                <p class="text-sm opacity-90">${result.message || 'Validazione completata con successo'}</p>
-              </div>
-            </div>
-          </div>
-        `;
+        validationResult.innerHTML = renderValidationSuccess(result, currentLookupData);
         addRecentValidation(currentLookupData, true);
       } else {
-        validationResult.innerHTML = `
-          <div class="card-elevated p-6 mb-6 validazione-error rounded-xl">
-            <div class="flex items-center gap-3">
-              <i class="fa-solid fa-circle-xmark text-2xl"></i>
-              <div>
-                <p class="text-lg font-bold">Validazione Fallita</p>
-                <p class="text-sm opacity-90">${result.message || 'Impossibile validare il biglietto'}</p>
-              </div>
-            </div>
-          </div>
-        `;
+        validationResult.innerHTML = renderValidationError(result);
       }
     }
 
@@ -229,11 +365,59 @@ async function validateTicket() {
   }
 }
 
+function renderValidationSuccess(result, ticket) {
+  const startDate = ticket?.startAtUtc ? new Date(ticket.startAtUtc).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-';
+  return `
+    <div class="card-elevated p-6 mb-6 validazione-success rounded-xl">
+      <div class="flex items-center gap-3 mb-4">
+        <i class="fa-solid fa-circle-check text-2xl"></i>
+        <div>
+          <p class="text-lg font-bold">Biglietto Validato</p>
+          <p class="text-sm opacity-90">${result.message || 'Validazione completata con successo'}</p>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-sm opacity-90">
+        <div><span class="text-xs opacity-70">Film</span><p class="font-medium">${ticket?.filmTitolo || '-'}</p></div>
+        <div><span class="text-xs opacity-70">Posto</span><p class="font-medium">F${ticket?.fila || '-'} P${ticket?.numero || '-'}</p></div>
+        <div><span class="text-xs opacity-70">Data/Ora</span><p class="font-medium">${startDate}</p></div>
+      </div>
+    </div>
+  `;
+}
+
+function renderValidationError(result) {
+  return `
+    <div class="card-elevated p-6 mb-6 validazione-error rounded-xl">
+      <div class="flex items-center gap-3">
+        <i class="fa-solid fa-circle-xmark text-2xl"></i>
+        <div>
+          <p class="text-lg font-bold">Validazione Fallita</p>
+          <p class="text-sm opacity-90">${result.message || 'Impossibile validare il biglietto'}</p>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderExceptionError(error) {
+  return `
+    <div class="card-elevated p-6 mb-6 validazione-error rounded-xl">
+      <div class="flex items-center gap-3">
+        <i class="fa-solid fa-circle-xmark text-2xl"></i>
+        <div>
+          <p class="text-lg font-bold">Validazione Fallita</p>
+          <p class="text-sm opacity-90">${error.message || 'Impossibile validare il biglietto'}</p>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 function addRecentValidation(ticket, success) {
   recentValidations.unshift({
-    codice: ticket.codiceBiglietto,
-    film: ticket.filmTitolo,
-    posto: `${ticket.salaNome || '-'} - F${ticket.fila} P${ticket.numero}`,
+    codice: ticket.codiceBiglietto || '-',
+    film: ticket.filmTitolo || '-',
+    posto: `${ticket.salaNome || '-'} - F${ticket.fila || '-'} P${ticket.numero || '-'}`,
     time: new Date().toLocaleTimeString('it-IT'),
     success
   });
@@ -256,7 +440,7 @@ function renderRecentValidations() {
       <div class="flex items-center gap-3">
         <i class="fa-solid ${v.success ? 'fa-circle-check text-brand-emerald' : 'fa-circle-xmark text-brand-error'}"></i>
         <div>
-          <p class="text-sm font-medium text-brand-on-surface">${v.film || '-'}</p>
+          <p class="text-sm font-medium text-brand-on-surface">${v.film}</p>
           <p class="text-xs text-brand-on-surface-variant">${v.posto} — ${v.codice}</p>
         </div>
       </div>
@@ -281,7 +465,6 @@ async function startScanner() {
   const toggleBtn = document.getElementById('btn-scan-toggle');
   if (!container || !video) return;
 
-  // Try BarcodeDetector API first
   if ('BarcodeDetector' in window) {
     try {
       const formats = await BarcodeDetector.getSupportedFormats();
@@ -301,7 +484,6 @@ async function startScanner() {
     }
   }
 
-  // Fallback: manual input hint
   showToast('Scanner non supportato su questo browser. Inserisci il codice manualmente.', 'warning');
 }
 
@@ -315,7 +497,11 @@ function startBarcodeDetection(video, detector) {
         const input = document.getElementById('ticket-code-input');
         if (input) input.value = code;
         stopScanner();
-        lookupTicket();
+        if (validationMode === 'auto' && selectedCinemaId) {
+          autoValidate();
+        } else {
+          lookupTicket();
+        }
         return;
       }
     } catch (e) { /* retry */ }
