@@ -64,6 +64,7 @@ builder.Services.AddScoped<IMediaService, MediaService>();
 builder.Services.AddScoped<ICategoriaService, CategoriaService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IProfiloService, ProfiloService>();
+// Prenotazione: deprecated, kept for backward compat. Not exposed via API.
 builder.Services.AddScoped<IPrenotazioneService, PrenotazioneService>();
 builder.Services.AddScoped<IUserAdminService, UserAdminService>();
 builder.Services.AddScoped<IProgrammazioneService, ProgrammazioneService>();
@@ -181,7 +182,7 @@ app.MapMediaEndpoints();
 app.MapCategorieEndpoints();
 app.MapAuthEndpoints();
 app.MapProfiloEndpoints();
-app.MapPrenotazioniEndpoints();
+// app.MapPrenotazioniEndpoints(); // Deprecated — use /checkout/orders and /checkout/tickets
 app.MapAdminUtentiEndpoints();
 app.MapProgrammazioneEndpoints();
 app.MapSaleEndpoints();

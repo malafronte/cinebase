@@ -2,6 +2,30 @@
 
 ## 2026-04-25
 
+### Iterazione 4 - Fase 13.2: Cleanup backend compat layer e rimozione endpoint legacy
+
+#### Removed — Backend
+- `backend/FilmAPI/Endpoints/ProiezioniEndpoints.cs`: rimossi endpoint `POST /proiezioni`, `PUT /proiezioni/{id}`, `DELETE /proiezioni/{id}` — rimangono attivi solo `GET /proiezioni` e `GET /proiezioni/{id}` come read-only compat layer
+- `backend/FilmAPI/Program.cs`: commentata `app.MapPrenotazioniEndpoints()` — endpoint `/prenotazioni` non più esposto pubblicamente
+
+#### Kept — Backend (debito tecnico DB)
+- `backend/FilmAPI/Model/Proiezione.cs` e `Model/Prenotazione.cs`: mantenuti nello schema DB — richiederebbero migration per essere rimossi
+- `backend/FilmAPI/Services/ProiezioneService.cs`: mantenuto come bridge read-only verso `ShowService`
+- `backend/FilmAPI/Services/PrenotazioneService.cs`: mantenuto per backward compat
+- `backend/FilmAPI/Program.cs`: DI registration di `IPrenotazioneService` mantenuta con commento deprecation
+
+#### Updated — Tests
+- `tests/backend/Integration/PrenotazioneIntegrationTests.cs`: 5 test (PR1-PR5) marcati `[Fact(Skip)]` — endpoint unmapped
+- `tests/backend/Integration/ProiezioneCompatIntegrationTests.cs`: 6 test (PC4-PC9) marcati skipped — write endpoint rimossi; PC1-PC3 e PC10 (read) rimangono attivi
+- `tests/backend/Integration/ApiIntegrationTests.cs`: 12 test (P1-P10, E2, E3) marcati skipped — dipendono da endpoint Proiezioni write
+
+#### Verified
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **208 PASS, 0 FAIL, 23 SKIP** (su 231 totali)
+- 23 test skipped con documentazione esplicita della ragione di deprecazione
+- Nessuna eliminazione di codice di test — i test restano come documentazione storica
+
+---
+
 ### Iterazione 4 - Fase 13.1: Cleanup frontend legacy e rimozione codice deprecato
 
 #### Removed

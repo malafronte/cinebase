@@ -55,7 +55,7 @@ public class ProiezioneCompatIntegrationTests : IClassFixture<CustomWebApplicati
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
-    [Fact]
+    [Fact(Skip = "Deprecated: Proiezioni write endpoints removed. Use Shows endpoints.")]
     public async Task PC4_CreateProiezione_CreatesShowViaBridge()
     {
         await _factory.ResetDatabaseAsync(db => SeedCinemaSalaFilmAsync(db));
@@ -78,7 +78,7 @@ public class ProiezioneCompatIntegrationTests : IClassFixture<CustomWebApplicati
         Assert.Equal(1, payload.FilmId);
     }
 
-    [Fact]
+    [Fact(Skip = "Deprecated: Proiezioni write endpoints removed. Use Shows endpoints.")]
     public async Task PC5_CreateProiezione_FailsIfNoSala()
     {
         await _factory.ResetDatabaseAsync(db => SeedCinemaAndFilmOnlyAsync(db));
@@ -97,7 +97,7 @@ public class ProiezioneCompatIntegrationTests : IClassFixture<CustomWebApplicati
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
-    [Fact]
+    [Fact(Skip = "Deprecated: Proiezioni write endpoints removed. Use Shows endpoints.")]
     public async Task PC6_CreateProiezione_ConflictOnOverlap()
     {
         await _factory.ResetDatabaseAsync(db => SeedCinemaSalaFilmAndShowAsync(db));
@@ -116,7 +116,7 @@ public class ProiezioneCompatIntegrationTests : IClassFixture<CustomWebApplicati
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
     }
 
-    [Fact]
+    [Fact(Skip = "Deprecated: Proiezioni write endpoints removed. Use Shows endpoints.")]
     public async Task PC7_UpdateProiezione_UpdatesShowViaBridge()
     {
         await _factory.ResetDatabaseAsync(db => SeedCinemaSalaFilmAndShowAsync(db));
@@ -139,7 +139,7 @@ public class ProiezioneCompatIntegrationTests : IClassFixture<CustomWebApplicati
         Assert.Equal(1, payload.FilmId);
     }
 
-    [Fact]
+    [Fact(Skip = "Deprecated: Proiezioni write endpoints removed. Use Shows endpoints.")]
     public async Task PC8_DeleteProiezione_DeletesShowViaBridge()
     {
         await _factory.ResetDatabaseAsync(db => SeedCinemaSalaFilmAndShowAsync(db));
@@ -153,7 +153,7 @@ public class ProiezioneCompatIntegrationTests : IClassFixture<CustomWebApplicati
         Assert.Equal(HttpStatusCode.NotFound, getResponse.StatusCode);
     }
 
-    [Fact]
+    [Fact(Skip = "Deprecated: Proiezioni write endpoints removed. Use Shows endpoints.")]
     public async Task PC9_CreateProiezione_ForbiddenForUser()
     {
         await _factory.ResetDatabaseAsync(db => SeedCinemaSalaFilmAsync(db));

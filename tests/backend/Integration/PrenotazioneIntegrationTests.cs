@@ -17,7 +17,7 @@ public class PrenotazioneIntegrationTests : IClassFixture<CustomWebApplicationFa
         _factory = factory;
     }
 
-    [Fact]
+    [Fact(Skip = "Deprecated: Prenotazioni endpoints unmapped. Use checkout/orders.")]
     public async Task PR1_CreatePrenotazione_ReturnsCreated_WithValidData()
     {
         await _factory.ResetDatabaseAsync(seed: async db =>
@@ -70,7 +70,7 @@ public class PrenotazioneIntegrationTests : IClassFixture<CustomWebApplicationFa
         Assert.Equal("Test prenotazione", payload.Note);
     }
 
-    [Fact]
+    [Fact(Skip = "Deprecated: Prenotazioni endpoints unmapped. Use checkout/orders.")]
     public async Task PR2_User_SeesOnlyOwnPrenotazioni()
     {
         await _factory.ResetDatabaseAsync(seed: async db =>
@@ -114,7 +114,7 @@ public class PrenotazioneIntegrationTests : IClassFixture<CustomWebApplicationFa
         Assert.Single(payload2);
     }
 
-    [Fact]
+    [Fact(Skip = "Deprecated: Prenotazioni endpoints unmapped. Use checkout/orders.")]
     public async Task PR3_User_CannotDeleteAnotherUsersPrenotazione()
     {
         await _factory.ResetDatabaseAsync(seed: async db =>
@@ -150,7 +150,7 @@ public class PrenotazioneIntegrationTests : IClassFixture<CustomWebApplicationFa
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
-    [Fact]
+    [Fact(Skip = "Deprecated: Prenotazioni endpoints unmapped. Use checkout/orders.")]
     public async Task PR4_Admin_SeesAllPrenotazioni()
     {
         await _factory.ResetDatabaseAsync(seed: async db =>
@@ -190,7 +190,7 @@ public class PrenotazioneIntegrationTests : IClassFixture<CustomWebApplicationFa
         Assert.Equal(2, payload.Count);
     }
 
-    [Fact]
+    [Fact(Skip = "Deprecated: Prenotazioni endpoints unmapped. Use checkout/orders.")]
     public async Task PR5_DeletePrenotazione_ReturnsNotFound_WhenNonExistent()
     {
         await _factory.ResetDatabaseAsync(seed: async db =>

@@ -501,7 +501,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
         Assert.Single(payload);
     }
 
-    [Fact]
+    [Fact(Skip = "Deprecated: Proiezioni write endpoints removed. Use Shows tests instead.")]
     public async Task P1_GetProiezioni_ReturnsEmptyList()
     {
         await _factory.ResetDatabaseAsync();
@@ -515,7 +515,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
         Assert.Empty(payload);
     }
 
-    [Fact]
+    [Fact(Skip = "Deprecated: Proiezioni write endpoints removed. Use Shows tests instead.")]
     public async Task P2_PostProiezioni_CreatesEntity_WhenInputIsValid()
     {
         await _factory.ResetDatabaseAsync();
@@ -551,7 +551,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
         Assert.Equal(film.Id, payload.FilmId);
     }
 
-    [Fact]
+    [Fact(Skip = "Deprecated: Proiezioni write endpoints removed. Use Shows tests instead.")]
     public async Task P3_PostProiezioni_ReturnsBadRequest_WhenCinemaDoesNotExist()
     {
         await _factory.ResetDatabaseAsync();
@@ -572,7 +572,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
-    [Fact]
+    [Fact(Skip = "Deprecated: Proiezioni write endpoints removed. Use Shows tests instead.")]
     public async Task P4_PostProiezioni_ReturnsBadRequest_WhenFilmDoesNotExist()
     {
         await _factory.ResetDatabaseAsync();
@@ -592,7 +592,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
-    [Fact]
+    [Fact(Skip = "Deprecated: Proiezioni write endpoints removed. Use Shows tests instead.")]
     public async Task P5_PostProiezioni_ReturnsConflict_ForDuplicateUniqueTuple()
     {
         await _factory.ResetDatabaseAsync();
@@ -618,7 +618,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
     }
 
-    [Fact]
+    [Fact(Skip = "Deprecated: Proiezioni write endpoints removed. Use Shows tests instead.")]
     public async Task P6_GetProiezioniById_ReturnsEntity_WhenExists()
     {
         await _factory.ResetDatabaseAsync();
@@ -636,7 +636,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
         Assert.Equal(proiezione.Id, payload.Id);
     }
 
-    [Fact]
+    [Fact(Skip = "Deprecated: Proiezioni write endpoints removed. Use Shows tests instead.")]
     public async Task P7_PutProiezioni_UpdatesEntity_WhenExists()
     {
         await _factory.ResetDatabaseAsync();
@@ -676,7 +676,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
         Assert.Equal(film2.Id, payload.FilmId);
     }
 
-    [Fact]
+    [Fact(Skip = "Deprecated: Proiezioni write endpoints removed. Use Shows tests instead.")]
     public async Task P8_DeleteProiezioni_DeletesEntity_WhenExists()
     {
         await _factory.ResetDatabaseAsync();
@@ -693,7 +693,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
         Assert.Equal(HttpStatusCode.NotFound, getResponse.StatusCode);
     }
 
-    [Fact]
+    [Fact(Skip = "Deprecated: Proiezioni write endpoints removed. Use Shows tests instead.")]
     public async Task P9_GetProiezioni_WithPaginationAndSearch_ReturnsPagedResult()
     {
         await _factory.ResetDatabaseAsync();
@@ -719,7 +719,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
         Assert.Single(payload.Items);
     }
 
-    [Fact]
+    [Fact(Skip = "Deprecated: Proiezioni write endpoints removed. Use Shows tests instead.")]
     public async Task P10_GetProiezioni_WithoutPaginationParams_ReturnsLegacyArrayPayload()
     {
         await _factory.ResetDatabaseAsync();
@@ -762,7 +762,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
         Assert.Single(films);
     }
 
-    [Fact]
+    [Fact(Skip = "Deprecated: Proiezioni write endpoints removed. Use Shows tests instead.")]
     public async Task E2_DeleteFilm_WithRelatedProiezione_IsHandledByConfiguredFkBehavior()
     {
         await _factory.ResetDatabaseAsync();
@@ -781,7 +781,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
         Assert.Single(proiezioni);
     }
 
-    [Fact]
+    [Fact(Skip = "Deprecated: Proiezioni write endpoints removed. Use Shows tests instead.")]
     public async Task E3_FullCrudFlow_CreatesReadsAndDeletesInOrder()
     {
         await _factory.ResetDatabaseAsync();

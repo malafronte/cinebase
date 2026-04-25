@@ -26,6 +26,7 @@ Data aggiornamento: 2026-04-25
 | FASE 12.1 - Hotfix e UX enhancement post-FASE 12 | **Completata** | 2026-04-25 | Fix API error parsing, fix form ricarica credito, modalità Auto Click validazione, persistenza cinema via `localStorage` per cross-tab QR |
 | FASE 13 - Test finali, cleanup legacy, hardening e documentazione | **Completata** | 2026-04-25 | Suite 231/231 PASS; RBAC/idempotenza/webhook verificati; fix sicurezza open redirect; legacy Proiezione/Prenotazione mantenute deprecate con debito tecnico documentato |
 | FASE 13.1 - Cleanup frontend legacy e rimozione codice deprecato | **Completata** | 2026-04-25 | Rimossi API metodi e UI prenotazioni legacy da frontend; dashboard semplificata; backend mantenuto intatto come compat layer read-only |
+| FASE 13.2 - Cleanup backend compat layer e rimozione endpoint legacy | **Completata** | 2026-04-25 | Rimossi POST/PUT/DELETE /proiezioni; smontato MapPrenotazioniEndpoints; 23 test skipped con documentazione; 208/231 PASS |
 
 ## Stato generale
 - Iterazione 2.1 media upload: **completata**
@@ -46,8 +47,8 @@ Data aggiornamento: 2026-04-25
 - Frontend: **stabile**, dual-theme light/dark funzionante, responsive mobile, auth reale con token lifecycle, route guard attivi e navigazione role-aware, programmazione pubblica film-centric con caroselli e paginazione, pagine `scheda-film.html` e `my-cinemas.html` operative, flusso acquisto completo (`acquista.html` → `pagamento.html` → `esito-acquisto.html`) operativo con seat-map interattiva, countdown, keep-alive, sidebar sticky, zoom `+`/`-`/`Reset`, supporto `Ctrl + wheel` o pinch-trackpad, Stripe Checkout hosted per carta e misto, pagamento solo credito lato backend, riconciliazione ordine al ritorno da Stripe, annullamento ordine pendente e riepilogo ordine/ticket, `profilo.html` evoluto al nuovo dominio ordini/biglietti/credito/cinema preferito, listing admin con ricerca + paginazione server-side
 - RBAC backend/frontend: **verificato**, tutti i redirect coerenti con matrice permessi
 - Area admin operativa: **completata**, `sale.html` con editor piantina, `proiezioni.html` workspace show multi-sala, `ricarica-credito.html` con ricerca e storico, `validazione-biglietti.html` con scanner QR/barcode e modalità Auto Click per validazione rapida, sidebar admin unificata con nuova sezione operativa
-- **Iterazione 4 completata al 100%** — tutte le 16 fasi (1-13.1 incluse 9.1, 11.1, 12.1, 13.1) completate e verificate
-- **Debito tecnico residuo**: entità backend `Proiezione`/`Prenotazione` mantenute come compat layer read-only (modello, service, endpoint); da rimuovere nella prossima iterazione dopo drop tabelle DB
+- **Iterazione 4 completata al 100%** — tutte le 17 fasi (1-13.2 incluse 9.1, 11.1, 12.1, 13.1, 13.2) completate e verificate
+- **Debito tecnico residuo**: entità backend `Proiezione`/`Prenotazione` mantenute nello schema DB (modello, service, DI); endpoint `GET /proiezioni` ancora attivo come read-only compat; da rimuovere nella prossima iterazione con migration dedicata
 
 ## Completato in sessione 2026-04-19 (Iterazione 4 — Fase 11.1: Stripe Checkout hosted, credito riservato e hardening finale)
 
