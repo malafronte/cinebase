@@ -99,7 +99,7 @@ function populateCinemaSelect() {
   select.innerHTML = '<option value="">Seleziona cinema operativo...</option>' +
     allCinemas.map(c => `<option value="${c.id}">${c.nome} - ${c.citta}</option>`).join('');
 
-  const saved = sessionStorage.getItem('cb_validation_cinema');
+  const saved = localStorage.getItem('cb_validation_cinema');
   if (saved && allCinemas.some(c => String(c.id) === saved)) {
     select.value = saved;
     selectedCinemaId = Number(saved);
@@ -108,9 +108,9 @@ function populateCinemaSelect() {
   select.addEventListener('change', () => {
     selectedCinemaId = select.value ? Number(select.value) : null;
     if (selectedCinemaId) {
-      sessionStorage.setItem('cb_validation_cinema', String(selectedCinemaId));
+      localStorage.setItem('cb_validation_cinema', String(selectedCinemaId));
     } else {
-      sessionStorage.removeItem('cb_validation_cinema');
+      localStorage.removeItem('cb_validation_cinema');
     }
   });
 }
@@ -134,16 +134,23 @@ function setupInputListeners() {
 function checkQueryCode() {
   const params = new URLSearchParams(window.location.search);
   const code = params.get('codice');
-  if (code) {
-    const input = document.getElementById('ticket-code-input');
-    if (input) {
-      input.value = code;
-      if (validationMode === 'auto' && selectedCinemaId) {
-        autoValidate();
-      } else {
-        lookupTicket();
-      }
+  if (!code) return;
+
+  const input = document.getElementById('ticket-code-input');
+  if (!input) return;
+  input.value = code;
+
+  if (validationMode === 'auto') {
+    if (selectedCinemaId) {
+      // Cinema già noto — valida subito con un piccolo delay per stabilità DOM
+      setTimeout(() => autoValidate(), 150);
+    } else {
+      // Auto mode ma cinema non ancora selezionato — avviso chiaro
+      showToast('Seleziona il cinema operativo per attivare la validazione automatica', 'warning');
+      document.getElementById('ticket-code-input')?.focus();
     }
+  } else {
+    lookupTicket();
   }
 }
 
