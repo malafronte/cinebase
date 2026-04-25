@@ -29,6 +29,7 @@ Branch target suggerito: `dev_iteration_4`
 | FASE 12.1 - Hotfix e UX enhancement post-FASE 12 | **Completata** | 2026-04-25 | Fix parsing errori API (stringhe JSON pure da `Results.Conflict`), fix form ricarica credito (`name` mancanti su input), modalità Auto Click validazione biglietti con persistenza cinema via `localStorage`, fix cross-tab QR redirect |
 | FASE 13 - Test finali, cleanup legacy, hardening e documentazione | **Completata** | 2026-04-25 | Suite 231/231 PASS; RBAC verificato; idempotenza a 3 livelli; webhook Stripe con firma HMAC; fix sicurezza open redirect; legacy Proiezione/Prenotazione mantenute deprecate con debito tecnico documentato |
 | FASE 13.1 - Cleanup frontend legacy e rimozione codice deprecato | **Completata** | 2026-04-25 | Rimossi metodi API `createProiezione`/`updateProiezione`/`deleteProiezione`/`getPrenotazioni`/`createPrenotazione`/`deletePrenotazione` da api.js; rimossa sezione "Prenotazioni (legacy)" da profil.html e loadPrenotazioniLegacy/deletePrenotazione da profil.js; rimosso modale duplicato "Aggiungi Proiezione" da dashboard.html; mantenuti endpoint backend `/proiezioni` GET e modelli Proiezione/Prenotazione come compat layer read-only |
+| FASE 13.2 - Cleanup backend compat layer e rimozione endpoint legacy | **Completata** | 2026-04-25 | Rimossi endpoint write `POST/PUT/DELETE /proiezioni`; smontata mappatura `MapPrenotazioniEndpoints()`; mantenuti modelli e service per backward compat DB; 23 test marcati skipped con documentazione; suite risultante 208 PASS 0 FAIL 23 SKIP |
 
 ---
 
