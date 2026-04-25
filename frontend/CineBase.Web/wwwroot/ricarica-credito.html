@@ -68,7 +68,7 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label for="ricarica-importo" class="block text-sm font-medium text-brand-on-surface mb-1">Importo (&euro;)</label>
-              <input id="ricarica-importo" type="number" step="0.01" min="0.01" required class="ghost-input w-full px-4 py-2" placeholder="10.00" title="Importo ricarica">
+              <input id="ricarica-importo" name="importo" type="number" step="0.01" min="0.01" required class="ghost-input w-full px-4 py-2" placeholder="10.00" title="Importo ricarica">
             </div>
             <div>
               <label for="ricarica-cinema" class="block text-sm font-medium text-brand-on-surface mb-1">Cinema operativo (opzionale)</label>
@@ -79,7 +79,7 @@
           </div>
           <div>
             <label for="ricarica-note" class="block text-sm font-medium text-brand-on-surface mb-1">Note (opzionale)</label>
-            <input id="ricarica-note" type="text" maxlength="500" class="ghost-input w-full px-4 py-2" placeholder="Note sulla ricarica" title="Note">
+            <input id="ricarica-note" name="note" type="text" maxlength="500" class="ghost-input w-full px-4 py-2" placeholder="Note sulla ricarica" title="Note">
           </div>
           <button type="submit" class="btn-gold px-6 py-2 rounded-lg text-sm font-medium">
             <i class="fa-solid fa-coins mr-2"></i>Ricarica Credito
