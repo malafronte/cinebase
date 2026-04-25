@@ -22,10 +22,10 @@
   <main class="px-4 sm:px-6 lg:px-8 py-8">
     <div class="flex items-center justify-between gap-4 mb-8">
         <h2 class="text-xl sm:text-2xl font-bold text-brand-on-surface">Overview</h2>
-      <button onclick="openProiezioneModal()" class="btn-gold whitespace-nowrap">
-        <span class="hidden sm:inline">Aggiungi Show</span>
-        <span class="sm:hidden">+ Show</span>
-      </button>
+      <a href="/proiezioni.html" class="btn-gold whitespace-nowrap inline-block">
+        <span class="hidden sm:inline">Gestisci Show</span>
+        <span class="sm:hidden">Show</span>
+      </a>
     </div>
         <!-- Stats Grid -->
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
@@ -159,61 +159,6 @@
         </div>
   </main>
 
-  <!-- Modal per aggiungere/modificare proiezione -->
-  <div id="proiezione-modal" class="fixed inset-0 z-50 hidden">
-    <div class="fixed inset-0 bg-gray-500/75 modal-backdrop" onclick="closeProiezioneModal()"></div>
-    <div class="fixed inset-0 z-10 overflow-y-auto">
-      <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
-        <div
-          class="relative transform overflow-hidden rounded-xl bg-brand-surface-container-lowest text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg">
-          <div class="bg-brand-surface-container-lowest px-6 pt-6 pb-4 flex justify-between items-center">
-            <h3 class="text-lg font-bold text-brand-on-surface" id="modal-title">Aggiungi Proiezione</h3>
-            <button type="button" class="text-brand-on-surface-variant hover:text-brand-on-surface"
-              onclick="closeProiezioneModal()" title="Chiudi" aria-label="Chiudi modal">
-              <i class="fa-solid fa-xmark text-xl"></i>
-            </button>
-          </div>
-          <div class="bg-brand-surface-container-lowest px-6 pb-4">
-            <form id="proiezione-form" class="space-y-4">
-              <input type="hidden" name="id" value="">
-              <div>
-                <label for="cinema-select" class="block text-sm font-medium text-brand-on-surface mb-1">Cinema</label>
-                <select id="cinema-select" name="cinemaId" required class="ghost-input w-full px-4 py-2"
-                  title="Seleziona il cinema">
-                  <option value="">Seleziona Cinema</option>
-                </select>
-              </div>
-              <div>
-                <label for="film-select" class="block text-sm font-medium text-brand-on-surface mb-1">Film</label>
-                <select id="film-select" name="filmId" required class="ghost-input w-full px-4 py-2"
-                  title="Seleziona il film">
-                  <option value="">Seleziona Film</option>
-                </select>
-              </div>
-              <div>
-                <label for="dashboard-proiezione-data"
-                  class="block text-sm font-medium text-brand-on-surface mb-1">Data</label>
-                <input id="dashboard-proiezione-data" type="date" name="data" required
-                  class="ghost-input w-full px-4 py-2" title="Data della proiezione">
-              </div>
-              <div>
-                <label for="dashboard-proiezione-ora"
-                  class="block text-sm font-medium text-brand-on-surface mb-1">Ora</label>
-                <input id="dashboard-proiezione-ora" type="time" name="ora" required
-                  class="ghost-input w-full px-4 py-2" title="Ora della proiezione">
-              </div>
-            </form>
-          </div>
-          <div class="bg-brand-surface-container-low px-6 py-4 flex justify-end gap-3">
-            <button type="button" class="btn-outline-brand px-4 py-2 rounded-lg text-sm font-medium"
-              onclick="closeProiezioneModal()">Annulla</button>
-            <button type="button" onclick="saveProiezione()" class="btn-gold">Salva</button>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <div id="toast-container" class="fixed bottom-4 right-4 z-50"></div>
 
   <script src="/js/utils.js"></script>
@@ -306,63 +251,6 @@
       }).join('');
     }
 
-    // Funzioni per gestire il modal e salvare proiezioni
-    function populateSelect(selectId, items, idField, labelFields, defaultLabel) {
-      const select = document.getElementById(selectId);
-      if (!select) return;
-      select.innerHTML = `<option value="">${defaultLabel}</option>` +
-        items.map(item => {
-          const label = labelFields.map(f => item[f]).filter(Boolean).join(' - ');
-          return `<option value="${item[idField]}">${label}</option>`;
-        }).join('');
-    }
-
-    function openProiezioneModal() {
-      const modal = document.getElementById('proiezione-modal');
-      const form = document.getElementById('proiezione-form');
-      if (!modal || !form) return;
-
-      form.reset();
-      delete form.dataset.editId;
-
-      // Popola i select
-      populateSelect('cinema-select', cachedCinemas, 'id', ['nome'], 'Seleziona Cinema');
-      populateSelect('film-select', cachedFilms, 'id', ['titolo'], 'Seleziona Film');
-
-      modal.classList.remove('hidden');
-    }
-
-    function closeProiezioneModal() {
-      const modal = document.getElementById('proiezione-modal');
-      if (modal) modal.classList.add('hidden');
-    }
-
-    async function saveProiezione() {
-      const form = document.getElementById('proiezione-form');
-      if (!form) return;
-
-      const formData = new FormData(form);
-      const data = Object.fromEntries(formData);
-
-      if (data.cinemaId) data.cinemaId = Number(data.cinemaId);
-      if (data.filmId) data.filmId = Number(data.filmId);
-
-      if (data.data && data.ora) {
-        data.ora = `${data.data}T${data.ora}:00`;
-      }
-
-      try {
-        await API.createShow(data);
-        showToast('Show creato con successo', 'success');
-        closeProiezioneModal();
-        // Ricarica i dati
-        const shows = normalizeCollection(await API.getShows());
-        document.getElementById('stat-screenings').textContent = shows.length;
-        renderUpcomingShows(shows);
-      } catch (error) {
-        handleApiError(error);
-      }
-    }
   </script>
 </body>
 

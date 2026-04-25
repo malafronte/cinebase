@@ -14,7 +14,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     loadCinemaPreferito(),
     loadOrdini(),
     loadBiglietti(),
-    loadPrenotazioniLegacy()
   ]);
 
   setupProfiloForm();
@@ -268,52 +267,6 @@ async function loadBiglietti() {
   }
 }
 
-async function loadPrenotazioniLegacy() {
-  const container = document.getElementById('prenotazioni-list');
-  try {
-    const data = await API.getPrenotazioni();
-    const prenotazioni = normalizeCollection(data);
-
-    if (!prenotazioni.length) {
-      container.innerHTML = `
-        <div class="text-center py-4 text-brand-on-surface-variant">
-          <p class="text-sm">Nessuna prenotazione legacy</p>
-        </div>`;
-      return;
-    }
-
-    container.innerHTML = prenotazioni.map(p => {
-      const oraDisplay = formatTime(p.oraProiezione);
-      return `
-        <div class="border border-brand-outline-variant/10 rounded-xl p-3 mb-2">
-          <div class="flex justify-between items-start">
-            <div class="flex-1 min-w-0">
-              <h3 class="font-semibold text-brand-on-surface text-sm truncate">${p.titoloFilm || 'Film'}</h3>
-              <p class="text-xs text-brand-on-surface-variant">${p.nomeCinema || 'Cinema'} - ${formatDate(p.dataProiezione)}${oraDisplay ? ' alle ' + oraDisplay : ''}</p>
-              <p class="text-xs text-brand-on-surface-variant">${p.numeroPosti} post${p.numeroPosti > 1 ? 'i' : 'o'}</p>
-            </div>
-            <button onclick="window.deletePrenotazione(${p.id})" class="text-brand-error hover:text-red-400 p-1 ml-2" title="Annulla">
-              <i class="fa-solid fa-trash-can text-xs"></i>
-            </button>
-          </div>
-        </div>`;
-    }).join('');
-  } catch {
-    container.innerHTML = `<p class="text-sm text-brand-on-surface-variant text-center py-4">Errore caricamento prenotazioni</p>`;
-  }
-}
-
-async function deletePrenotazione(id) {
-  if (!confirm('Sei sicuro di voler annullare questa prenotazione?')) return;
-  try {
-    await API.deletePrenotazione(id);
-    showToast('Prenotazione annullata');
-    await loadPrenotazioniLegacy();
-  } catch (error) {
-    handleApiError(error);
-  }
-}
-
 async function downloadPdf(orderId) {
   try {
     const blob = await API.getOrdinePdf(orderId);
@@ -367,5 +320,3 @@ function getMovimentoLabel(tipo) {
     default: return tipo;
   }
 }
-
-window.deletePrenotazione = deletePrenotazione;

@@ -25,6 +25,7 @@ Data aggiornamento: 2026-04-25
 | FASE 12 - Frontend admin: sale, show, ricarica credito, validazione ticket | **Completata** | 2026-04-25 | Tutti i workspace admin operativi sul nuovo dominio multisala: `sale.html` con editor visuale piantina, `proiezioni.html` rifatta come workspace show, `ricarica-credito.html` con ricerca e storico, `validazione-biglietti.html` con scanner QR/barcode e modalità Auto Click; navigazione admin estesa con sidebar aggiornata, route guard e template loader allineati; dashboard aggiornata con quick link e migrata a `/shows` |
 | FASE 12.1 - Hotfix e UX enhancement post-FASE 12 | **Completata** | 2026-04-25 | Fix API error parsing, fix form ricarica credito, modalità Auto Click validazione, persistenza cinema via `localStorage` per cross-tab QR |
 | FASE 13 - Test finali, cleanup legacy, hardening e documentazione | **Completata** | 2026-04-25 | Suite 231/231 PASS; RBAC/idempotenza/webhook verificati; fix sicurezza open redirect; legacy Proiezione/Prenotazione mantenute deprecate con debito tecnico documentato |
+| FASE 13.1 - Cleanup frontend legacy e rimozione codice deprecato | **Completata** | 2026-04-25 | Rimossi API metodi e UI prenotazioni legacy da frontend; dashboard semplificata; backend mantenuto intatto come compat layer read-only |
 
 ## Stato generale
 - Iterazione 2.1 media upload: **completata**
@@ -45,8 +46,8 @@ Data aggiornamento: 2026-04-25
 - Frontend: **stabile**, dual-theme light/dark funzionante, responsive mobile, auth reale con token lifecycle, route guard attivi e navigazione role-aware, programmazione pubblica film-centric con caroselli e paginazione, pagine `scheda-film.html` e `my-cinemas.html` operative, flusso acquisto completo (`acquista.html` → `pagamento.html` → `esito-acquisto.html`) operativo con seat-map interattiva, countdown, keep-alive, sidebar sticky, zoom `+`/`-`/`Reset`, supporto `Ctrl + wheel` o pinch-trackpad, Stripe Checkout hosted per carta e misto, pagamento solo credito lato backend, riconciliazione ordine al ritorno da Stripe, annullamento ordine pendente e riepilogo ordine/ticket, `profilo.html` evoluto al nuovo dominio ordini/biglietti/credito/cinema preferito, listing admin con ricerca + paginazione server-side
 - RBAC backend/frontend: **verificato**, tutti i redirect coerenti con matrice permessi
 - Area admin operativa: **completata**, `sale.html` con editor piantina, `proiezioni.html` workspace show multi-sala, `ricarica-credito.html` con ricerca e storico, `validazione-biglietti.html` con scanner QR/barcode e modalità Auto Click per validazione rapida, sidebar admin unificata con nuova sezione operativa
-- **Iterazione 4 completata al 100%** — tutte le 15 fasi (1-13 incluse 9.1, 11.1, 12.1) completate e verificate
-- **Debito tecnico residuo**: entità legacy `Proiezione`/`Prenotazione` mantenute deprecate; `PrenotazioneService` ancora attivo ma bridge rotto per nuovi show; `profilo.html` mostra sezione legacy visivamente deprecata con `opacity-60`; da rimuovere nella prossima iterazione
+- **Iterazione 4 completata al 100%** — tutte le 16 fasi (1-13.1 incluse 9.1, 11.1, 12.1, 13.1) completate e verificate
+- **Debito tecnico residuo**: entità backend `Proiezione`/`Prenotazione` mantenute come compat layer read-only (modello, service, endpoint); da rimuovere nella prossima iterazione dopo drop tabelle DB
 
 ## Completato in sessione 2026-04-19 (Iterazione 4 — Fase 11.1: Stripe Checkout hosted, credito riservato e hardening finale)
 
@@ -131,12 +132,26 @@ Data aggiornamento: 2026-04-25
 - `frontend/CineBase.Web/wwwroot/js/route-guard.js`: corretto open redirect — `?redirect=` ora validato per accettare solo path relativi (`/` senza `//`)
 
 ### Decisione Cleanup Legacy
-- **Proiezione/Prenotazione NON rimosse** — mancavano le condizioni per una rimozione sicura:
-  1. `PrenotazioneService` ancora dipende da tabelle legacy `Proiezioni`/`Prenotazioni`
-  2. `profilo.html` mostra sezione "Prenotazioni (legacy)" deprecata (opacity-60)
-  3. `ProiezioneService` funge da bridge verso `ShowService`
-  4. 22+ test file referenziano le entità legacy
-- **Documentate come debito tecnico residuo** con raccomandazione di rimozione nella prossima iterazione
+- **Proiezione/Prenotazione NON rimosse dal backend** — `PrenotazioneService` ancora dipende da tabelle legacy; 22+ test file referenziano le entità; mantenute come compat layer read-only
+- **Frontend pulito**: sezione "Prenotazioni (legacy)" rimossa da `profilo.html`, metodi API deprecati rimossi da `api.js`, modale duplicato rimosso da `dashboard.html`
+- **Debito tecnico residuo documentato** nel PianoDiLavoro
+
+## Completato in sessione 2026-04-25 (Iterazione 4 — Fase 13.1: Cleanup frontend legacy e rimozione codice deprecato)
+
+### Frontend — Cleanup API methods
+- `frontend/CineBase.Web/wwwroot/js/api.js`: rimossi `createProiezione`, `updateProiezione`, `deleteProiezione`, `getPrenotazioni`, `createPrenotazione`, `deletePrenotazione` — mantenuti solo `getProiezioni` e `getProiezione` in read-only
+
+### Frontend — Profilo pulito
+- `frontend/CineBase.Web/wwwroot/profilo.html`: rimossa sezione "Prenotazioni (legacy)"
+- `frontend/CineBase.Web/wwwroot/js/pages/profilo.js`: rimosse `loadPrenotazioniLegacy()` e `deletePrenotazione()`, rimossa chiamata dal `DOMContentLoaded`
+
+### Frontend — Dashboard semplificata
+- `frontend/CineBase.Web/wwwroot/dashboard.html`: rimosso modale duplicato "Aggiungi Proiezione" e funzioni inline associate; pulsante ora è un link diretto a `/proiezioni.html`
+
+### Verifiche
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK** (0 warning, 0 errori)
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **231/231 PASS**
+- Nessuna modifica backend (tutti i servizi ed endpoint mantenuti)
 
 ## Completato in sessione 2026-04-25 (Iterazione 4 — Fase 12.1: Hotfix e UX enhancement validazione)
 

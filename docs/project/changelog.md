@@ -2,6 +2,28 @@
 
 ## 2026-04-25
 
+### Iterazione 4 - Fase 13.1: Cleanup frontend legacy e rimozione codice deprecato
+
+#### Removed
+- `frontend/CineBase.Web/wwwroot/js/api.js`: rimossi metodi API deprecati `createProiezione`, `updateProiezione`, `deleteProiezione`, `getPrenotazioni`, `createPrenotazione`, `deletePrenotazione` — il frontend non li usava più dopo la migrazione al dominio Show/Ordine
+- `frontend/CineBase.Web/wwwroot/js/pages/profilo.js`: rimossa funzione `loadPrenotazioniLegacy()` e `deletePrenotazione()` — la sezione era già deprecata visivamente (opacity-60) e il flusso prenotazioni legacy era rotto per i nuovi show creati sul dominio `Shows`
+- `frontend/CineBase.Web/wwwroot/profilo.html`: rimossa sezione "Prenotazioni (legacy)" con container `#prenotazioni-list`
+- `frontend/CineBase.Web/wwwroot/dashboard.html`: rimosso modale duplicato "Aggiungi Proiezione" con form e funzioni `openProiezioneModal`/`closeProiezioneModal`/`saveProiezione`/`populateSelect` inline — lo "Aggiungi Show" ora è un link diretto a `/proiezioni.html`
+
+#### Kept (debito tecnico documentato)
+- `backend/FilmAPI/Model/Proiezione.cs` e `Model/Prenotazione.cs`: mantenuti come compat layer read-only
+- `backend/FilmAPI/Services/ProiezioneService.cs`: mantenuto come bridge verso `ShowService` per read compatibility
+- `backend/FilmAPI/Services/PrenotazioneService.cs`: mantenuto per backward compatibility
+- `backend/FilmAPI/Endpoints/ProiezioniEndpoints.cs` e `PrenotazioniEndpoints.cs`: mantenuti registrati in Program.cs
+- `frontend/CineBase.Web/wwwroot/js/api.js`: mantenuti `getProiezioni` e `getProiezione` in sola lettura
+
+#### Verified
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK** (0 warning, 0 errori)
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **231/231 PASS**
+- Nessuna modifica backend (tutti i servizi ed endpoint mantenuti)
+
+---
+
 ### Iterazione 4 - Fase 13: Test finali, cleanup legacy, hardening e documentazione
 
 #### Verified

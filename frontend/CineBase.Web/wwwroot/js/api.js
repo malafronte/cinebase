@@ -298,27 +298,16 @@ deleteFilm: (id) => apiFetch(`/films/${id}`, { method: 'DELETE' }),
   }),
   deleteCinema: (id) => apiFetch(`/cinemas/${id}`, { method: 'DELETE' }),
   
-  // Proiezioni
+  // Proiezioni (deprecated — use Shows endpoints)
   getProiezioni: (params = {}) => {
     const query = new URLSearchParams();
-
     if (params.page != null) query.set('page', String(params.page));
     if (params.pageSize != null) query.set('pageSize', String(params.pageSize));
     if (params.search) query.set('search', String(params.search));
-
     const queryString = query.toString();
     return apiFetch(`/proiezioni${queryString ? `?${queryString}` : ''}`);
   },
   getProiezione: (id) => apiFetch(`/proiezioni/${id}`),
-  createProiezione: (data) => apiFetch('/proiezioni', { 
-    method: 'POST', 
-    body: JSON.stringify(data) 
-  }),
-  updateProiezione: (id, data) => apiFetch(`/proiezioni/${id}`, { 
-    method: 'PUT', 
-    body: JSON.stringify(data) 
-  }),
-  deleteProiezione: (id) => apiFetch(`/proiezioni/${id}`, { method: 'DELETE' }),
 
   // Profilo
   getProfilo: () => apiFetch('/profilo'),
@@ -326,14 +315,6 @@ deleteFilm: (id) => apiFetch(`/films/${id}`, { method: 'DELETE' }),
     method: 'PUT',
     body: JSON.stringify(data)
   }),
-
-  // Prenotazioni
-  getPrenotazioni: () => apiFetch('/prenotazioni'),
-  createPrenotazione: (data) => apiFetch('/prenotazioni', {
-    method: 'POST',
-    body: JSON.stringify(data)
-  }),
-  deletePrenotazione: (id) => apiFetch(`/prenotazioni/${id}`, { method: 'DELETE' }),
 
   // Categorie
   getCategorie: () => apiFetch('/categorie'),
