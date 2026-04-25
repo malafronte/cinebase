@@ -119,7 +119,11 @@ var RouteGuard = (function () {
     if (permission.anonymousOnly && isLoggedIn) {
       var params = new URLSearchParams(window.location.search);
       var redirect = params.get('redirect');
-      window.location.replace(redirect || '/index.html');
+      if (redirect && redirect.indexOf('/') === 0 && redirect.indexOf('//') !== 0) {
+        window.location.replace(redirect);
+      } else {
+        window.location.replace('/index.html');
+      }
       return false;
     }
 
