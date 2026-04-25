@@ -2,6 +2,33 @@
 
 ## 2026-04-25
 
+### Iterazione 4 - Fase 13: Test finali, cleanup legacy, hardening e documentazione
+
+#### Verified
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **231/231 PASS** — suite stabile su tutti i domini (auth, CRUD, checkout, pagamento, Stripe, ticketing, validazione, RBAC, programmazione, sale, show, concorrenza)
+- **Copertura test**: ~197 integration test (14 file) + ~34 unit test (4 file); coperti tutti i domini Iterazione 4 inclusi checkout hosted Stripe, credito riservato, pagamento misto, ticket PDF/email, validazione biglietti, anti-overlap show, seat map concorrenza
+- **RBAC**: verificato tramite 8 test dedicati (`RbacIntegrationTests`) + test aggiuntivi in `ShowIntegrationTests`, `SalaIntegrationTests`, `ProiezioneCompatIntegrationTests`, `PrenotazioneIntegrationTests`; tutte le policy `AdminOnly`, `PowerUserOrAdmin`, `Authenticated` verificate con tutti i ruoli
+- **Idempotenza**: verificata a 3 livelli — applicativo (HoldToken + IdempotencyKey in `CheckoutService.CreateOrdineAsync`), gateway Stripe (`IdempotencyKey` su `PaymentIntent`/`CheckoutSession`), stato ordine (`Paid` detection in `PagamentoService`); 4 test dedicati (CH10, CH18, PG5, CH8F)
+- **Webhook Stripe**: firma HMAC verificata via `EventUtility.ConstructEvent` in `StripeGateway.ParseWebhookEvent` con test dedicato in `CustomWebApplicationFactory.FakeStripePaymentGateway`; `STRIPE_WEBHOOK_SECRET` obbligatorio
+
+#### Fixed — Sicurezza
+- `frontend/CineBase.Web/wwwroot/js/route-guard.js`: corretto **open redirect** nella gestione del parametro `?redirect=` su `login.html` — il valore veniva passato direttamente a `window.location.replace()` senza validazione, permettendo redirect a URL esterni arbitrari. Ora accetta solo path relativi che iniziano con `/` ed escludono `//` (protocol-relative URL)
+
+#### Decisione — Cleanup Legacy
+- **Proiezione** e **Prenotazione**: **NON rimosse** — `PrenotazioneService` ancora dipende dalle tabelle legacy `Proiezioni`/`Prenotazioni`, `profilo.html` mostra sezione "Prenotazioni (legacy)" visivamente deprecata, `ProiezioneService` funge da bridge verso `ShowService`. Le entità restano come **debito tecnico documentato** con raccomandazione di rimozione nella prossima iterazione
+- **Debito tecnico residuo documentato**:
+  1. `PrenotazioneService` legge tabella `Proiezioni` ma i nuovi show vanno nella tabella `Shows` — flusso prenotazioni già rotto per nuovi show
+  2. `profilo.html` — sezione "Prenotazioni (legacy)" da rimuovere quando gli endpoint `/prenotazioni` saranno dismessi
+  3. `dashboard.html` — ID/label HTML usano prefisso `proiezione-*` ma chiamano già endpoint Show
+  4. 22+ test file referenziano Proiezione/Prenotazione — richiederebbero refactoring coordinato
+
+#### Documentation
+- `docs/project/dev_iteration/4/PianoDiLavoro.md`: FASE 13 marcata Completata, checklist spuntata
+- `docs/project/changelog.md`: questa sezione
+- `docs/project/status.md`: aggiornato con completamento Iterazione 4 e debito tecnico residuo
+
+---
+
 ### Iterazione 4 - Fase 12.1: Hotfix e UX enhancement validazione biglietti
 
 #### Fixed

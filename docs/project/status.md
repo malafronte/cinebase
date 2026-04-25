@@ -24,7 +24,7 @@ Data aggiornamento: 2026-04-25
 | FASE 11.1 - Migrazione da Stripe Elements a Stripe Checkout hosted | **Completata** | 2026-04-19 | Checkout Session hosted con webhook come source of truth, supporto robusto a credito piattaforma, pagamento misto con credito riservato/rilasciato, cleanup automatico ordini hosted scaduti, riconciliazione backend al ritorno da Stripe e 13 test integrazione dedicati |
 | FASE 12 - Frontend admin: sale, show, ricarica credito, validazione ticket | **Completata** | 2026-04-25 | Tutti i workspace admin operativi sul nuovo dominio multisala: `sale.html` con editor visuale piantina, `proiezioni.html` rifatta come workspace show, `ricarica-credito.html` con ricerca e storico, `validazione-biglietti.html` con scanner QR/barcode e modalità Auto Click; navigazione admin estesa con sidebar aggiornata, route guard e template loader allineati; dashboard aggiornata con quick link e migrata a `/shows` |
 | FASE 12.1 - Hotfix e UX enhancement post-FASE 12 | **Completata** | 2026-04-25 | Fix API error parsing, fix form ricarica credito, modalità Auto Click validazione, persistenza cinema via `localStorage` per cross-tab QR |
-| FASE 13 - Test finali, cleanup legacy, hardening e documentazione | Pending | - | - |
+| FASE 13 - Test finali, cleanup legacy, hardening e documentazione | **Completata** | 2026-04-25 | Suite 231/231 PASS; RBAC/idempotenza/webhook verificati; fix sicurezza open redirect; legacy Proiezione/Prenotazione mantenute deprecate con debito tecnico documentato |
 
 ## Stato generale
 - Iterazione 2.1 media upload: **completata**
@@ -45,7 +45,8 @@ Data aggiornamento: 2026-04-25
 - Frontend: **stabile**, dual-theme light/dark funzionante, responsive mobile, auth reale con token lifecycle, route guard attivi e navigazione role-aware, programmazione pubblica film-centric con caroselli e paginazione, pagine `scheda-film.html` e `my-cinemas.html` operative, flusso acquisto completo (`acquista.html` → `pagamento.html` → `esito-acquisto.html`) operativo con seat-map interattiva, countdown, keep-alive, sidebar sticky, zoom `+`/`-`/`Reset`, supporto `Ctrl + wheel` o pinch-trackpad, Stripe Checkout hosted per carta e misto, pagamento solo credito lato backend, riconciliazione ordine al ritorno da Stripe, annullamento ordine pendente e riepilogo ordine/ticket, `profilo.html` evoluto al nuovo dominio ordini/biglietti/credito/cinema preferito, listing admin con ricerca + paginazione server-side
 - RBAC backend/frontend: **verificato**, tutti i redirect coerenti con matrice permessi
 - Area admin operativa: **completata**, `sale.html` con editor piantina, `proiezioni.html` workspace show multi-sala, `ricarica-credito.html` con ricerca e storico, `validazione-biglietti.html` con scanner QR/barcode e modalità Auto Click per validazione rapida, sidebar admin unificata con nuova sezione operativa
-- Prossima fase pianificata: **FASE 13**, test finali, cleanup legacy, hardening e documentazione
+- **Iterazione 4 completata al 100%** — tutte le 15 fasi (1-13 incluse 9.1, 11.1, 12.1) completate e verificate
+- **Debito tecnico residuo**: entità legacy `Proiezione`/`Prenotazione` mantenute deprecate; `PrenotazioneService` ancora attivo ma bridge rotto per nuovi show; `profilo.html` mostra sezione legacy visivamente deprecata con `opacity-60`; da rimuovere nella prossima iterazione
 
 ## Completato in sessione 2026-04-19 (Iterazione 4 — Fase 11.1: Stripe Checkout hosted, credito riservato e hardening finale)
 
@@ -107,6 +108,35 @@ Data aggiornamento: 2026-04-25
 - `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK** (0 warning, 0 errori)
 - `dotnet test tests/backend/FilmAPI.Tests.csproj`: **231/231 PASS**
 - Nessuna modifica backend (tutti gli endpoint già esposti dalle fasi precedenti)
+
+## Completato in sessione 2026-04-25 (Iterazione 4 — Fase 13: Test finali, cleanup legacy, hardening e documentazione)
+
+### Verifica Suite Test
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **231/231 PASS**
+- ~197 integration test (14 file) + ~34 unit test (4 file) — copertura completa su tutti i domini Iterazione 4
+
+### Verifica RBAC
+- 8 test dedicati in `RbacIntegrationTests.cs` + test aggiuntivi in `ShowIntegrationTests`, `SalaIntegrationTests`, `ProiezioneCompatIntegrationTests`, `PrenotazioneIntegrationTests`
+- Tutte le policy (`AdminOnly`, `PowerUserOrAdmin`, `Authenticated`) verificate con tutti i ruoli
+
+### Verifica Idempotenza
+- 3 livelli: applicativo (HoldToken + IdempotencyKey in `CheckoutService.CreateOrdineAsync`), gateway Stripe (`IdempotencyKey` su PaymentIntent/CheckoutSession), stato ordine (Paid detection in PagamentoService)
+- 4 test dedicati: CH10, CH18, PG5, CH8F
+
+### Verifica Webhook Stripe
+- Firma HMAC verificata via `EventUtility.ConstructEvent` in `StripeGateway.ParseWebhookEvent`
+- `STRIPE_WEBHOOK_SECRET` obbligatorio all'avvio
+
+### Fix Sicurezza
+- `frontend/CineBase.Web/wwwroot/js/route-guard.js`: corretto open redirect — `?redirect=` ora validato per accettare solo path relativi (`/` senza `//`)
+
+### Decisione Cleanup Legacy
+- **Proiezione/Prenotazione NON rimosse** — mancavano le condizioni per una rimozione sicura:
+  1. `PrenotazioneService` ancora dipende da tabelle legacy `Proiezioni`/`Prenotazioni`
+  2. `profilo.html` mostra sezione "Prenotazioni (legacy)" deprecata (opacity-60)
+  3. `ProiezioneService` funge da bridge verso `ShowService`
+  4. 22+ test file referenziano le entità legacy
+- **Documentate come debito tecnico residuo** con raccomandazione di rimozione nella prossima iterazione
 
 ## Completato in sessione 2026-04-25 (Iterazione 4 — Fase 12.1: Hotfix e UX enhancement validazione)
 

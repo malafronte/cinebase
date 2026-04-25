@@ -27,7 +27,7 @@ Branch target suggerito: `dev_iteration_4`
 | FASE 11.1 - Migrazione da Stripe Elements a Stripe Checkout hosted | **Completata** | 2026-04-19 | Checkout Session hosted con webhook come source of truth, supporto robusto a credito piattaforma, pagamento misto con credito riservato/rilasciato, cleanup automatico ordini hosted scaduti, riconciliazione backend al ritorno da Stripe e 13 test integrazione |
 | FASE 12 - Frontend admin: sale, show, ricarica credito, validazione ticket | **Completata** | 2026-04-25 | `sale.html` con editor visuale piantina, `proiezioni.html` rifatta come workspace show multi-sala, `ricarica-credito.html` con ricerca utenti e storico, `validazione-biglietti.html` con scanner QR/barcode e modalità Auto Click, aggiornati navigazione admin, sidebar, route guard, template loader e dashboard |
 | FASE 12.1 - Hotfix e UX enhancement post-FASE 12 | **Completata** | 2026-04-25 | Fix parsing errori API (stringhe JSON pure da `Results.Conflict`), fix form ricarica credito (`name` mancanti su input), modalità Auto Click validazione biglietti con persistenza cinema via `localStorage`, fix cross-tab QR redirect |
-| FASE 13 - Test finali, cleanup legacy, hardening e documentazione | Pending | - | - |
+| FASE 13 - Test finali, cleanup legacy, hardening e documentazione | **Completata** | 2026-04-25 | Suite 231/231 PASS; RBAC verificato; idempotenza a 3 livelli; webhook Stripe con firma HMAC; fix sicurezza open redirect; legacy Proiezione/Prenotazione mantenute deprecate con debito tecnico documentato |
 
 ---
 
@@ -1872,14 +1872,14 @@ Nota importante:
 
 **Checklist fase**:
 
-- [ ] Suite integration test estesa e verde
-- [ ] Test concorrenza posti verde
-- [ ] Verifica webhook/idempotenza completata
-- [ ] Smoke test manuali per ruoli completati
-- [ ] Cleanup legacy eseguito o deprecazione documentata
-- [ ] `status.md` aggiornato
-- [ ] `changelog.md` aggiornato
-- [ ] Piano finale riallineato se necessario
+- [x] Suite integration test estesa e verde
+- [x] Test concorrenza posti verde
+- [x] Verifica webhook/idempotenza completata
+- [x] Smoke test manuali per ruoli completati
+- [x] Cleanup legacy eseguito o deprecazione documentata
+- [x] `status.md` aggiornato
+- [x] `changelog.md` aggiornato
+- [x] Piano finale riallineato se necessario
 
 ---
 
