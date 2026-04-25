@@ -59,8 +59,8 @@
   --brand-shadow-sm: 0px 4px 12px rgba(25, 26, 45, 0.04);
 
   /* Overlay — dark for readability on cinema images */
-  --brand-overlay-from: rgba(10, 10, 18, 0.85);
-  --brand-overlay-to: rgba(10, 10, 18, 0.5);
+  --brand-overlay-from: rgba(10, 10, 18, 0.60);
+  --brand-overlay-to: rgba(10, 10, 18, 0.30);
 }
 
 .dark {
@@ -112,8 +112,8 @@
   --brand-shadow-sm: 0px 4px 12px rgba(0, 0, 0, 0.2);
 
   /* Overlay */
-  --brand-overlay-from: rgba(26, 27, 46, 0.95);
-  --brand-overlay-to: rgba(26, 27, 46, 0.6);
+  --brand-overlay-from: rgba(26, 27, 46, 0.70);
+  --brand-overlay-to: rgba(26, 27, 46, 0.35);
 }
 
 /* ========================================================================
@@ -723,4 +723,859 @@ img {
               color 0.3s ease,
               border-color 0.3s ease,
               box-shadow 0.3s ease !important;
+}
+
+/* ========================================================================
+   Programmazione v2 - Tabs
+   ======================================================================== */
+
+.tab-btn {
+  color: var(--brand-on-surface-variant);
+  background: var(--brand-surface-container);
+}
+
+.tab-btn:hover {
+  color: var(--brand-on-surface);
+  background: var(--brand-surface-container-high);
+}
+
+.active-tab {
+  color: #1A1B2E;
+  background: var(--brand-gold);
+}
+
+.dark .active-tab {
+  color: #0A0A12;
+}
+
+.active-tab:hover {
+  filter: brightness(1.05);
+}
+
+/* ========================================================================
+   Programmazione v2 - Line Clamp
+   ======================================================================== */
+
+.line-clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ========================================================================
+   Programmazione v2 - Modal Scrollbar
+   ======================================================================== */
+
+#cinema-list::-webkit-scrollbar {
+  width: 4px;
+}
+
+#cinema-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+#cinema-list::-webkit-scrollbar-thumb {
+  background: var(--brand-outline-variant);
+  border-radius: 10px;
+}
+
+/* ========================================================================
+   Programmazione v2 - Carousel and Load More
+   ======================================================================== */
+
+.programmazione-carousel-shell {
+  display: block;
+}
+
+.programmazione-carousel-track {
+  display: flex;
+  gap: 1.5rem;
+  overflow-x: auto;
+  scroll-behavior: smooth;
+  padding: 0.25rem 0.125rem 0.75rem;
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.programmazione-carousel-track::-webkit-scrollbar {
+  display: none;
+}
+
+.programmazione-carousel-card {
+  flex: 0 0 min(20rem, 82vw);
+}
+
+@media (min-width: 640px) {
+  .programmazione-carousel-card {
+    flex-basis: 18rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .programmazione-carousel-card {
+    flex-basis: 19rem;
+  }
+}
+
+.programmazione-carousel-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 9999px;
+  border: 1px solid var(--brand-outline-variant);
+  background: var(--brand-surface-container-lowest);
+  color: var(--brand-on-surface);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.programmazione-carousel-arrow:hover {
+  border-color: var(--brand-gold);
+  background: var(--brand-gold);
+  color: #1A1B2E;
+}
+
+.programmazione-carousel-arrow:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  border-color: var(--brand-outline-variant);
+  background: var(--brand-surface-container-lowest);
+  color: var(--brand-on-surface-variant);
+}
+
+.programmazione-carousel-arrow:disabled:hover {
+  border-color: var(--brand-outline-variant);
+  background: var(--brand-surface-container-lowest);
+  color: var(--brand-on-surface-variant);
+}
+
+.dark .programmazione-carousel-arrow:hover {
+  color: #0A0A12;
+}
+
+/* ========================================================================
+   FASE 10 - Date Rail (reusable horizontal date scroller)
+   ======================================================================== */
+
+.date-rail-scroll {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+  scroll-behavior: smooth;
+  padding: 0.5rem 0.25rem;
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.date-rail-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.date-rail-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 4.5rem;
+  padding: 0.625rem 0.5rem;
+  border-radius: 0.75rem;
+  border: 2px solid var(--brand-outline-variant);
+  background: var(--brand-surface-container-lowest);
+  color: var(--brand-on-surface-variant);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  flex-shrink: 0;
+}
+
+.date-rail-btn:hover {
+  border-color: var(--brand-gold);
+  color: var(--brand-gold);
+  background: var(--brand-surface-container);
+}
+
+.date-rail-btn-active {
+  border-color: var(--brand-gold) !important;
+  background: var(--brand-gold) !important;
+  color: #1A1B2E !important;
+}
+
+.dark .date-rail-btn-active {
+  color: #0A0A12 !important;
+}
+
+.date-rail-day-name {
+  font-size: 0.65rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  line-height: 1;
+  margin-bottom: 0.25rem;
+}
+
+.date-rail-day-num {
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.date-rail-month {
+  font-size: 0.6rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  margin-top: 0.125rem;
+  opacity: 0.8;
+}
+
+.date-rail-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  border: none;
+  background: var(--brand-surface-container-highest);
+  color: var(--brand-on-surface);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+.date-rail-arrow:hover {
+  background: var(--brand-gold);
+  color: #1A1B2E;
+}
+
+.dark .date-rail-arrow:hover {
+  color: #0A0A12;
+}
+
+.date-rail-arrow-left {
+  left: -0.25rem;
+}
+
+.date-rail-arrow-right {
+  right: -0.25rem;
+}
+
+/* ========================================================================
+   FASE 10 - Show Time Buttons (auth-aware)
+   ======================================================================== */
+
+.show-time-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 3.5rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--brand-outline-variant);
+  background: var(--brand-surface-container-lowest);
+  color: var(--brand-on-surface);
+  font-weight: 600;
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.show-time-btn:hover {
+  border-color: var(--brand-gold);
+  color: var(--brand-gold);
+  background: var(--brand-surface-container);
+}
+
+.show-time-btn .sala-badge {
+  font-size: 0.6rem;
+  font-weight: 500;
+  background: var(--brand-surface-container-highest);
+  color: var(--brand-on-surface-variant);
+  padding: 0.125rem 0.375rem;
+  border-radius: 0.25rem;
+  margin-left: 0.375rem;
+}
+
+/* ========================================================================
+   FASE 10 - Tipo Sala Group Headers
+   ======================================================================== */
+
+.tipo-sala-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.tipo-sala-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25rem 0.625rem;
+  border-radius: 9999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.tipo-sala-badge-2d {
+  background: rgba(16, 185, 129, 0.15);
+  color: var(--brand-emerald);
+}
+
+.tipo-sala-badge-3d {
+  background: rgba(0, 221, 221, 0.15);
+  color: var(--brand-cyan-light);
+}
+
+.tipo-sala-badge-isense {
+  background: rgba(212, 175, 55, 0.15);
+  color: var(--brand-gold);
+}
+
+.tipo-sala-badge-xl {
+  background: rgba(168, 85, 247, 0.15);
+  color: #a855f7;
+}
+
+/* ========================================================================
+   FASE 10 - Film Card (my-cinemas detail view)
+   ======================================================================== */
+
+.film-schedule-card {
+  display: flex;
+  gap: 1rem;
+  padding: 1rem;
+  border-radius: 0.75rem;
+  background: var(--brand-surface-container-lowest);
+  border: 1px solid var(--brand-outline-variant);
+  transition: all 0.2s ease;
+}
+
+.film-schedule-card:hover {
+  border-color: var(--brand-gold);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.dark .film-schedule-card:hover {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+.film-schedule-cover {
+  width: 4rem;
+  height: 6rem;
+  border-radius: 0.5rem;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+/* ========================================================================
+   FASE 11 - Seat Map (acquista.html)
+   ======================================================================== */
+
+.acquista-page {
+  min-height: calc(100vh - 7rem);
+}
+
+@media (min-width: 1024px) {
+  .acquista-page {
+    max-width: min(96vw, 1800px);
+    min-height: calc(100vh - 6.5rem);
+  }
+
+  .acquista-layout {
+    align-items: stretch;
+    min-height: calc(100vh - 11rem);
+  }
+
+  .acquista-sidebar {
+    align-self: stretch;
+    position: sticky;
+    top: 5.75rem;
+    max-height: calc(100vh - 7rem);
+    overflow-y: auto;
+    padding-right: 0.15rem;
+  }
+}
+
+.seat-map-wrapper {
+  overflow-x: auto;
+  padding: 0.1rem;
+  --seat-map-zoom: 1;
+}
+
+.seat-map-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.4rem;
+  margin-bottom: 0.45rem;
+}
+
+.seat-zoom-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.8rem;
+  height: 1.8rem;
+  border-radius: 9999px;
+  border: 1px solid var(--brand-outline-variant);
+  background: var(--brand-surface-container-low);
+  color: var(--brand-on-surface);
+  transition: all 0.15s ease;
+}
+
+.seat-zoom-btn:hover:not(:disabled) {
+  border-color: var(--brand-gold);
+  color: var(--brand-gold);
+}
+
+.seat-zoom-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.seat-zoom-btn-reset {
+  width: 2rem;
+}
+
+.seat-zoom-label {
+  min-width: 3rem;
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--brand-on-surface-variant);
+}
+
+.seat-map-screen {
+  text-align: center;
+  padding: 0.35rem 0;
+  margin-left: auto;
+  margin-right: auto;
+  width: min(58%, 22rem);
+  background: linear-gradient(to bottom, var(--brand-gold), var(--brand-gold-dark));
+  color: #1A1B2E;
+  border-radius: 0.45rem 0.45rem 0 0;
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.dark .seat-map-screen {
+  color: #0A0A12;
+}
+
+.seat-map-grid {
+  display: block;
+}
+
+.seat-map-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  min-width: max-content;
+  transform-origin: top center;
+  width: fit-content;
+  margin-inline: auto;
+}
+
+.seat-level-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.seat-level-header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.seat-level-title {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.16rem 0.55rem;
+  border-radius: 9999px;
+  background: var(--brand-surface-container-high);
+  color: var(--brand-on-surface-variant);
+  font-size: 0.56rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.seat-level-sectors {
+  display: grid;
+  gap: 0.55rem;
+  justify-content: center;
+}
+
+.seat-level-cols-1 {
+  grid-template-columns: max-content;
+}
+
+.seat-level-cols-2 {
+  grid-template-columns: repeat(2, max-content);
+}
+
+.seat-level-cols-3 {
+  grid-template-columns: repeat(3, max-content);
+}
+
+.seat-sector-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.42rem 0.48rem;
+  border-radius: 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.04);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.seat-sector-card-compact {
+  padding-inline: 0.7rem;
+}
+
+.seat-sector-name {
+  text-align: center;
+  font-size: 0.56rem;
+  font-weight: 700;
+  color: var(--brand-on-surface-variant);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.seat-sector-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.seat-row {
+  display: flex;
+  align-items: center;
+  gap: 0.12rem;
+}
+
+.seat-row-numbers {
+  margin-bottom: 0.08rem;
+}
+
+.seat-btn {
+  width: 1.28rem;
+  height: 1.28rem;
+  border-radius: 0.24rem;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  font-size: 0;
+  padding: 0;
+}
+
+@media (min-width: 640px) {
+  .seat-btn {
+    width: 1.4rem;
+    height: 1.4rem;
+  }
+}
+
+@media (min-width: 1280px) {
+  .seat-btn {
+    width: 1.2rem;
+    height: 1.2rem;
+  }
+
+  .seat-placeholder,
+  .seat-num-label {
+    width: 1.2rem;
+  }
+
+  .fila-label {
+    width: 1.3rem;
+    font-size: 0.5rem;
+  }
+}
+
+.seat-available {
+  background: var(--brand-surface-container-highest);
+  border-color: var(--brand-outline-variant);
+}
+
+.seat-available:hover {
+  border-color: var(--brand-gold);
+  background: rgba(212, 175, 55, 0.1);
+  transform: scale(1.1);
+}
+
+.seat-selected {
+  background: var(--brand-gold) !important;
+  border-color: var(--brand-gold-dark) !important;
+  transform: scale(1.03);
+  box-shadow: 0 0 5px rgba(212, 175, 55, 0.32);
+}
+
+.seat-held-other {
+  background: var(--brand-surface-container);
+  border-color: var(--brand-outline-variant);
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.seat-held-me {
+  background: var(--brand-gold);
+  border-color: var(--brand-gold-dark);
+  opacity: 0.7;
+}
+
+.seat-sold {
+  background: var(--brand-surface-container);
+  border-color: transparent;
+  cursor: not-allowed;
+  opacity: 0.3;
+}
+
+.seat-wheelchair {
+  background: var(--brand-surface-container-highest);
+  border-color: var(--brand-outline-variant);
+  position: relative;
+}
+
+.seat-wheelchair::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0.42rem;
+  height: 0.42rem;
+  border-radius: 50%;
+  border: 1px solid var(--brand-on-surface-variant);
+  opacity: 0.5;
+}
+
+.seat-wheelchair.seat-selected::after {
+  border-color: #1A1B2E;
+  opacity: 0.7;
+}
+
+.seat-placeholder {
+  width: 1.28rem;
+  height: 1.28rem;
+  display: inline-block;
+}
+
+.seat-legend {
+  display: inline-block;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 0.25rem;
+  border: 2px solid transparent;
+}
+
+.seat-legend.seat-available {
+  background: var(--brand-surface-container-highest);
+  border-color: var(--brand-outline-variant);
+}
+
+.seat-legend.seat-selected {
+  background: var(--brand-gold);
+  border-color: var(--brand-gold-dark);
+}
+
+.seat-legend.seat-held-other {
+  background: var(--brand-surface-container);
+  border-color: var(--brand-outline-variant);
+  opacity: 0.5;
+}
+
+.seat-legend.seat-sold {
+  background: var(--brand-surface-container);
+  opacity: 0.3;
+}
+
+.seat-legend.seat-wheelchair {
+  background: var(--brand-surface-container-highest);
+  border-color: var(--brand-outline-variant);
+  position: relative;
+}
+
+.fila-label {
+  width: 1.35rem;
+  text-align: right;
+  font-size: 0.5rem;
+  font-weight: 600;
+  color: var(--brand-on-surface-variant);
+  margin-right: 0.15rem;
+  flex-shrink: 0;
+}
+
+.fila-label-header {
+  opacity: 0;
+}
+
+.seat-num-label {
+  width: 1.28rem;
+  text-align: center;
+  font-size: 0.42rem;
+  color: var(--brand-on-surface-variant);
+  flex-shrink: 0;
+}
+
+@media (min-width: 640px) {
+  .fila-label {
+    width: 1.45rem;
+    font-size: 0.52rem;
+  }
+
+  .seat-num-label {
+    width: 1.4rem;
+  }
+
+  .seat-level-cols-2 {
+    grid-template-columns: repeat(2, max-content);
+  }
+
+  .seat-level-cols-3 {
+    grid-template-columns: repeat(3, max-content);
+  }
+}
+
+@media (max-width: 900px) {
+  .seat-level-cols-2,
+  .seat-level-cols-3 {
+    grid-template-columns: max-content;
+  }
+}
+
+
+
+/* ========================================================================
+   FASE 11 - Payment Options (pagamento.html)
+   ======================================================================== */
+
+.payment-option-card {
+  display: flex;
+  align-items: center;
+  padding: 1rem;
+  border-radius: 0.75rem;
+  border: 2px solid var(--brand-outline-variant);
+  background: var(--brand-surface-container-lowest);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.payment-option-card:hover {
+  border-color: var(--brand-gold);
+  background: var(--brand-surface-container);
+}
+
+.payment-option-card:has(input:checked) {
+  border-color: var(--brand-gold);
+  background: rgba(212, 175, 55, 0.05);
+  box-shadow: 0 0 0 1px var(--brand-gold);
+}
+
+.payment-option-card:has(input:disabled) {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.payment-option-card:has(input:disabled):hover {
+  border-color: var(--brand-outline-variant);
+  background: var(--brand-surface-container-lowest);
+}
+
+/* Stripe Elements container styling */
+#stripe-card-element .StripeElement {
+  padding: 0.75rem;
+  border-radius: 0.5rem;
+}
+
+#stripe-card-element .StripeElement--focus {
+  box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.15);
+}
+
+/* Credit slider styling */
+input[type="range"] {
+  height: 0.375rem;
+  border-radius: 0.25rem;
+  background: var(--brand-surface-container-highest);
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  background: var(--brand-gold);
+  cursor: pointer;
+  border: 2px solid var(--brand-gold-dark);
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  background: var(--brand-gold);
+  cursor: pointer;
+  border: 2px solid var(--brand-gold-dark);
+}
+
+/* Seat Editor Styles */
+.seat-btn {
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  font-family: 'Inter', sans-serif;
+}
+.seat-btn:hover {
+  transform: scale(1.15);
+  z-index: 2;
+}
+.seat-available {
+  background-color: var(--brand-surface-container-high);
+  color: var(--brand-on-surface-variant);
+  border-color: var(--brand-outline-variant);
+}
+.seat-available:hover {
+  background-color: var(--brand-gold);
+  color: white;
+  border-color: var(--brand-gold-dark);
+}
+.seat-inactive {
+  background-color: #f0f0f0;
+  color: #bbb;
+  border-color: #ddd;
+}
+.seat-wheelchair {
+  background-color: var(--brand-cyan);
+  color: white;
+  border-color: var(--brand-cyan-light);
+}
+.seat-wheelchair:hover {
+  background-color: var(--brand-cyan-light);
+}
+
+/* Scanner area */
+#scanner-container video {
+  border-radius: 0.75rem;
+  max-width: 100%;
+  max-height: 300px;
+}
+
+/* Validazione esito card */
+.validazione-success {
+  background-color: var(--brand-emerald);
+  color: white;
+}
+.validazione-error {
+  background-color: var(--brand-error);
+  color: white;
 }

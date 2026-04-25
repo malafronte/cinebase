@@ -1,6 +1,6 @@
 let profiloData = null;
-let prenotazioni = [];
-let projectionsCache = null;
+let creditoData = null;
+let cinemaPreferito = null;
 
 document.addEventListener('DOMContentLoaded', async () => {
   if (!Auth?.isLoggedIn?.()) {
@@ -10,13 +10,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   await Promise.all([
     loadProfilo(),
-    loadPrenotazioni()
+    loadCredito(),
+    loadCinemaPreferito(),
+    loadOrdini(),
+    loadBiglietti(),
   ]);
 
   setupProfiloForm();
-  setupPrenotaForm();
-  handlePrenotaParam();
-  handleHashScroll();
 });
 
 async function loadProfilo() {
@@ -56,9 +56,7 @@ function setupProfiloForm() {
         Auth.saveUser(user);
       }
       showToast('Profilo aggiornato con successo');
-      if (typeof window.updateAuthUI === 'function') {
-        window.updateAuthUI();
-      }
+      if (typeof window.updateAuthUI === 'function') window.updateAuthUI();
       const savedEl = document.getElementById('profilo-saved');
       if (savedEl) {
         savedEl.classList.remove('hidden');
@@ -70,21 +68,218 @@ function setupProfiloForm() {
   });
 }
 
-async function loadPrenotazioni() {
+async function loadCinemaPreferito() {
+  const container = document.getElementById('cinema-preferito-content');
   try {
-    const data = await API.getPrenotazioni();
-    prenotazioni = normalizeCollection(data);
-    renderPrenotazioni();
-  } catch (error) {
-    handleApiError(error);
-    const container = document.getElementById('prenotazioni-list');
-    if (container) {
+    const result = await API.getCinemaPreferito();
+    cinemaPreferito = result;
+
+    if (!result || !result.cinemaId) {
       container.innerHTML = `
-        <div class="text-center py-8 text-brand-error">
-          <i class="fa-solid fa-circle-exclamation text-3xl mb-3"></i>
-          <p>Errore nel caricamento delle prenotazioni</p>
+        <div class="text-center py-4">
+          <p class="text-sm text-brand-on-surface-variant mb-3">Nessun cinema preferito impostato</p>
+          <a href="/my-cinemas.html" class="btn-gold-sm">
+            <i class="fa-solid fa-location-dot mr-1"></i>Scegli cinema
+          </a>
         </div>`;
+      return;
     }
+
+    const cinema = result.cinema;
+    container.innerHTML = `
+      <div class="flex items-start gap-4">
+        <div class="flex-shrink-0 w-12 h-12 rounded-xl bg-brand-gold/15 flex items-center justify-center">
+          <i class="fa-solid fa-location-dot text-brand-gold text-xl"></i>
+        </div>
+        <div class="flex-1 min-w-0">
+          <h3 class="font-semibold text-brand-on-surface truncate">${cinema.nome}</h3>
+          <p class="text-sm text-brand-on-surface-variant">${cinema.citta}${cinema.indirizzo ? ` - ${cinema.indirizzo}` : ''}</p>
+          ${cinema.telefono ? `<p class="text-xs text-brand-on-surface-variant mt-1"><i class="fa-solid fa-phone mr-1"></i>${cinema.telefono}</p>` : ''}
+        </div>
+        <a href="/my-cinemas.html" class="btn-ghost text-xs" title="Cambia cinema preferito">
+          <i class="fa-solid fa-pen"></i>
+        </a>
+      </div>`;
+  } catch {
+    container.innerHTML = `<p class="text-sm text-brand-on-surface-variant">Errore caricamento cinema preferito</p>`;
+  }
+}
+
+async function loadCredito() {
+  const container = document.getElementById('credito-content');
+  try {
+    creditoData = await API.getCreditoMe();
+
+    const saldo = creditoData.saldoAttuale || 0;
+    const movimenti = creditoData.movimenti || [];
+
+    let html = `
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <p class="text-sm text-brand-on-surface-variant">Saldo disponibile</p>
+          <p class="text-2xl font-bold text-brand-gold">${formatCurrency(saldo)}</p>
+        </div>
+        <div class="w-12 h-12 rounded-xl bg-brand-gold/15 flex items-center justify-center">
+          <i class="fa-solid fa-wallet text-brand-gold text-xl"></i>
+        </div>
+      </div>`;
+
+    if (movimenti.length > 0) {
+      const recentMov = movimenti.slice(0, 5);
+      html += `<div class="border-t border-brand-outline-variant/20 pt-3 mt-3">
+        <p class="text-xs font-semibold text-brand-on-surface-variant uppercase tracking-wider mb-2">Ultimi movimenti</p>
+        <div class="space-y-2">`;
+
+      recentMov.forEach(m => {
+        const isPositive = m.tipo === 'TopUp' || m.tipo === 'Refund';
+        const icon = isPositive ? 'fa-arrow-down' : 'fa-arrow-up';
+        const color = isPositive ? 'text-emerald-500' : 'text-red-400';
+        const sign = isPositive ? '+' : '';
+        const date = new Date(m.createdAtUtc);
+
+        html += `
+          <div class="flex items-center justify-between text-sm">
+            <div class="flex items-center gap-2">
+              <i class="fa-solid ${icon} ${color} text-xs"></i>
+              <span class="text-brand-on-surface">${getMovimentoLabel(m.tipo)}</span>
+            </div>
+            <div class="text-right">
+              <span class="${color} font-semibold">${sign}${formatCurrency(m.importo)}</span>
+              <p class="text-xs text-brand-on-surface-variant">${date.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' })}</p>
+            </div>
+          </div>`;
+      });
+
+      html += `</div></div>`;
+    }
+
+    container.innerHTML = html;
+  } catch {
+    container.innerHTML = `<p class="text-sm text-brand-on-surface-variant">Errore caricamento credito</p>`;
+  }
+}
+
+async function loadOrdini() {
+  const container = document.getElementById('ordini-list');
+  try {
+    const data = await API.getOrdini();
+    const ordini = normalizeCollection(data);
+
+    if (!ordini.length) {
+      container.innerHTML = `
+        <div class="text-center py-8 text-brand-on-surface-variant">
+          <i class="fa-solid fa-receipt text-4xl mb-3 opacity-40"></i>
+          <p class="font-medium">Nessun ordine</p>
+          <p class="text-sm mt-1">I tuoi ordini appariranno qui</p>
+        </div>`;
+      return;
+    }
+
+    container.innerHTML = ordini.map(o => {
+      const startDate = new Date(o.startAtUtc);
+      const dateStr = startDate.toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+      const statoBadge = getStatoBadge(o.stato);
+
+      return `
+        <div class="border border-brand-outline-variant/20 rounded-xl p-4 mb-3 hover:bg-brand-surface-container-high/50 transition-colors">
+          <div class="flex justify-between items-start">
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-2 mb-1">
+                <h3 class="font-semibold text-brand-on-surface truncate">${o.filmTitolo}</h3>
+                ${statoBadge}
+              </div>
+              <p class="text-sm text-brand-on-surface-variant">
+                <i class="fa-solid fa-location-dot mr-1"></i>${o.cinemaNome} - ${o.salaNome}
+              </p>
+              <p class="text-sm text-brand-on-surface-variant">
+                <i class="fa-regular fa-calendar mr-1"></i>${dateStr}
+              </p>
+              <div class="flex flex-wrap gap-3 mt-2 text-sm">
+                <span class="text-brand-on-surface-variant">
+                  <i class="fa-solid fa-ticket mr-1"></i>${o.numeroBiglietti} bigliett${o.numeroBiglietti === 1 ? 'o' : 'i'}
+                </span>
+                <span class="text-brand-gold font-semibold">${formatCurrency(o.totaleLordo)}</span>
+              </div>
+              <p class="text-xs text-brand-on-surface-variant mt-1 font-mono">${o.codiceOrdine}</p>
+            </div>
+            <div class="flex flex-col gap-1 ml-2 flex-shrink-0">
+              ${o.stato === 'Paid' ? `<button onclick="downloadPdf(${o.id})" class="btn-ghost text-xs" title="Scarica PDF"><i class="fa-solid fa-file-pdf mr-1"></i>PDF</button>` : ''}
+              <a href="/esito-acquisto.html?orderId=${o.id}" class="btn-ghost text-xs" title="Dettagli"><i class="fa-solid fa-eye mr-1"></i>Dettagli</a>
+            </div>
+          </div>
+        </div>`;
+    }).join('');
+  } catch {
+    container.innerHTML = `<p class="text-sm text-brand-error text-center py-4">Errore caricamento ordini</p>`;
+  }
+}
+
+async function loadBiglietti() {
+  const container = document.getElementById('biglietti-list');
+  try {
+    const data = await API.getBiglietti();
+    const biglietti = normalizeCollection(data);
+
+    if (!biglietti.length) {
+      container.innerHTML = `
+        <div class="text-center py-8 text-brand-on-surface-variant">
+          <i class="fa-solid fa-ticket text-4xl mb-3 opacity-40"></i>
+          <p class="font-medium">Nessun biglietto</p>
+          <p class="text-sm mt-1">I tuoi biglietti appariranno qui dopo l'acquisto</p>
+        </div>`;
+      return;
+    }
+
+    container.innerHTML = biglietti.map(b => {
+      const startDate = new Date(b.startAtUtc);
+      const dateStr = startDate.toLocaleDateString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+      const statoClass = b.stato === 'Issued' ? 'text-emerald-500' : b.stato === 'Validated' ? 'text-blue-500' : 'text-brand-on-surface-variant';
+      const statoLabel = b.stato === 'Issued' ? 'Emesso' : b.stato === 'Validated' ? 'Validato' : b.stato === 'Cancelled' ? 'Annullato' : b.stato;
+
+      return `
+        <div class="border border-brand-outline-variant/20 rounded-xl p-4 mb-3 hover:bg-brand-surface-container-high/50 transition-colors">
+          <div class="flex justify-between items-start">
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-2 mb-1">
+                <h3 class="font-semibold text-brand-on-surface truncate">${b.filmTitolo}</h3>
+                <span class="${statoClass} text-xs font-semibold">${statoLabel}</span>
+              </div>
+              <p class="text-sm text-brand-on-surface-variant">
+                <i class="fa-solid fa-location-dot mr-1"></i>${b.cinemaNome} - ${b.salaNome}
+              </p>
+              <p class="text-sm text-brand-on-surface-variant">
+                <i class="fa-regular fa-calendar mr-1"></i>${dateStr}
+              </p>
+              <div class="flex flex-wrap gap-3 mt-2 text-sm">
+                <span class="text-brand-on-surface-variant">
+                  <i class="fa-solid fa-chair mr-1"></i>${b.settore} - Fila ${b.fila}, Posto ${b.numero}
+                </span>
+                <span class="text-brand-gold font-semibold">${formatCurrency(b.prezzoTotale)}</span>
+              </div>
+              <p class="text-xs text-brand-on-surface-variant mt-1 font-mono">${b.codiceBiglietto}</p>
+              ${b.validatoAtUtc ? `<p class="text-xs text-blue-500 mt-1"><i class="fa-solid fa-check mr-1"></i>Validato il ${new Date(b.validatoAtUtc).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>` : ''}
+            </div>
+          </div>
+        </div>`;
+    }).join('');
+  } catch {
+    container.innerHTML = `<p class="text-sm text-brand-error text-center py-4">Errore caricamento biglietti</p>`;
+  }
+}
+
+async function downloadPdf(orderId) {
+  try {
+    const blob = await API.getOrdinePdf(orderId);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `biglietti.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  } catch {
+    showToast('Errore nel download del PDF', 'danger');
   }
 }
 
@@ -95,293 +290,33 @@ function normalizeCollection(data) {
   return [];
 }
 
-function renderPrenotazioni() {
-  const container = document.getElementById('prenotazioni-list');
-  if (!container) return;
-
-  if (!prenotazioni.length) {
-    container.innerHTML = `
-      <div class="text-center py-8 text-brand-on-surface-variant">
-        <i class="fa-solid fa-ticket text-4xl mb-3 opacity-40"></i>
-        <p class="font-medium">Nessuna prenotazione</p>
-        <p class="text-sm mt-1">Le tue prenotazioni appariranno qui</p>
-      </div>`;
-    return;
-  }
-
-  container.innerHTML = prenotazioni.map(p => {
-    const oraDisplay = formatTime(p.oraProiezione);
-    return `
-    <div class="border border-brand-outline-variant/20 rounded-xl p-4 mb-3 hover:bg-brand-surface-container-high/50 transition-colors">
-      <div class="flex justify-between items-start">
-        <div class="flex-1 min-w-0">
-          <h3 class="font-semibold text-brand-on-surface truncate">${p.titoloFilm || 'Film'}</h3>
-          <p class="text-sm text-brand-on-surface-variant mt-1">
-            <i class="fa-solid fa-location-dot mr-1"></i>${p.nomeCinema || 'Cinema'}
-          </p>
-          <p class="text-sm text-brand-on-surface-variant mt-1">
-            <i class="fa-regular fa-calendar mr-1"></i>${formatDate(p.dataProiezione)}${oraDisplay ? ' alle ' + oraDisplay : ''}
-          </p>
-          <div class="flex flex-wrap gap-4 mt-2 text-sm">
-            <span class="text-brand-on-surface-variant">
-              <i class="fa-solid fa-chair mr-1"></i>${p.numeroPosti} post${p.numeroPosti > 1 ? 'i' : 'o'}
-            </span>
-            ${p.note ? `<span class="text-brand-on-surface-variant"><i class="fa-solid fa-note-sticky mr-1"></i>${truncateText(p.note, 40)}</span>` : ''}
-          </div>
-          <p class="text-xs text-brand-on-surface-variant mt-2">
-            Prenotato il ${formatDate(p.dataPrenotazione)}
-          </p>
-        </div>
-        <button onclick="window.deletePrenotazione(${p.id})" class="text-brand-error hover:text-red-400 p-2 ml-2 flex-shrink-0" title="Annulla prenotazione">
-          <i class="fa-solid fa-trash-can"></i>
-        </button>
-      </div>
-    </div>`;
-  }).join('');
+function formatCurrency(amount) {
+  return new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' }).format(amount);
 }
 
-async function deletePrenotazione(id) {
-  if (!confirm('Sei sicuro di voler annullare questa prenotazione?')) return;
-  try {
-    await API.deletePrenotazione(id);
-    showToast('Prenotazione annullata con successo');
-    await loadPrenotazioni();
-  } catch (error) {
-    handleApiError(error);
+function getStatoBadge(stato) {
+  switch (stato) {
+    case 'Paid':
+      return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-500"><i class="fa-solid fa-check text-[10px]"></i>Pagato</span>';
+    case 'Pending':
+      return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-500"><i class="fa-solid fa-clock text-[10px]"></i>In attesa</span>';
+    case 'Failed':
+      return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-red-500/15 text-red-500"><i class="fa-solid fa-xmark text-[10px]"></i>Fallito</span>';
+    case 'Cancelled':
+      return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-brand-on-surface-variant/15 text-brand-on-surface-variant"><i class="fa-solid fa-ban text-[10px]"></i>Annullato</span>';
+    case 'Expired':
+      return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-brand-on-surface-variant/15 text-brand-on-surface-variant"><i class="fa-solid fa-hourglass-end text-[10px]"></i>Scaduto</span>';
+    default:
+      return `<span class="text-xs">${stato}</span>`;
   }
 }
 
-function setupPrenotaForm() {
-  const form = document.getElementById('prenota-form');
-  const closeBtn = document.getElementById('prenota-close');
-  const cancelBtn = document.getElementById('prenota-cancel');
-  const newBtn = document.getElementById('new-prenotazione-btn');
-  const selectEl = document.getElementById('prenota-proiezione-select');
-
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const proiezioneId = parseInt(document.getElementById('prenota-proiezione-id').value);
-    const posti = parseInt(document.getElementById('prenota-posti').value);
-    const note = document.getElementById('prenota-note').value.trim();
-
-    if (!proiezioneId) {
-      const selectedId = selectEl?.value;
-      if (!selectedId) {
-        showToast('Seleziona una proiezione', 'warning');
-        return;
-      }
-    }
-
-    const finalProiezioneId = proiezioneId || parseInt(selectEl?.value);
-    if (!finalProiezioneId) {
-      showToast('Seleziona una proiezione', 'warning');
-      return;
-    }
-
-    try {
-      await API.createPrenotazione({
-        proiezioneId: finalProiezioneId,
-        numeroPosti: posti,
-        note: note || null
-      });
-      showToast('Prenotazione creata con successo!');
-      hidePrenotaSection();
-      await loadPrenotazioni();
-      if (window.location.search.includes('prenota=')) {
-        window.history.replaceState({}, '', '/profilo.html');
-      }
-    } catch (error) {
-      handleApiError(error);
-    }
-  });
-
-  closeBtn.addEventListener('click', hidePrenotaSection);
-  cancelBtn.addEventListener('click', hidePrenotaSection);
-  newBtn.addEventListener('click', () => showPrenotaSectionManual());
-
-  if (selectEl) {
-    selectEl.addEventListener('change', () => {
-      document.getElementById('prenota-proiezione-id').value = selectEl.value;
-    });
+function getMovimentoLabel(tipo) {
+  switch (tipo) {
+    case 'TopUp': return 'Ricarica';
+    case 'DebitOrder': return 'Acquisto';
+    case 'Refund': return 'Rimborso';
+    case 'Adjustment': return 'Rettifica';
+    default: return tipo;
   }
 }
-
-async function showPrenotaSectionManual() {
-  const section = document.getElementById('prenota-section');
-  const infoEl = document.getElementById('prenota-proiezione-info');
-  const idEl = document.getElementById('prenota-proiezione-id');
-  const selectContainer = document.getElementById('prenota-select-container');
-  const selectEl = document.getElementById('prenota-proiezione-select');
-
-  section.classList.remove('hidden');
-  idEl.value = '';
-  infoEl.textContent = 'Seleziona una proiezione dalla lista';
-  selectContainer.classList.remove('hidden');
-
-  if (!projectionsCache) {
-    selectEl.innerHTML = '<option value="">Caricamento proiezioni...</option>';
-    await loadProjectionsForSelect();
-  } else {
-    populateProjectionsSelect();
-  }
-
-  document.getElementById('prenota-posti').value = 1;
-  document.getElementById('prenota-note').value = '';
-  section.scrollIntoView({ behavior: 'smooth' });
-}
-
-function showPrenotaSectionDirect(proiezioneId, infoText) {
-  const section = document.getElementById('prenota-section');
-  const infoEl = document.getElementById('prenota-proiezione-info');
-  const idEl = document.getElementById('prenota-proiezione-id');
-  const selectContainer = document.getElementById('prenota-select-container');
-
-  section.classList.remove('hidden');
-  idEl.value = proiezioneId;
-  infoEl.textContent = infoText;
-  selectContainer.classList.add('hidden');
-
-  document.getElementById('prenota-posti').value = 1;
-  document.getElementById('prenota-note').value = '';
-  section.scrollIntoView({ behavior: 'smooth' });
-}
-
-function hidePrenotaSection() {
-  const section = document.getElementById('prenota-section');
-  section.classList.add('hidden');
-  document.getElementById('prenota-proiezione-id').value = '';
-  document.getElementById('prenota-posti').value = 1;
-  document.getElementById('prenota-note').value = '';
-}
-
-async function handlePrenotaParam() {
-  const params = new URLSearchParams(window.location.search);
-  const prenotaId = params.get('prenota');
-  if (!prenotaId) return;
-
-  const infoEl = document.getElementById('prenota-proiezione-info');
-  showPrenotaSectionDirect(parseInt(prenotaId), 'Caricamento dettagli proiezione...');
-
-  try {
-    const proiezione = await API.getProiezione(prenotaId);
-    if (!proiezione) {
-      infoEl.textContent = 'Proiezione non trovata';
-      return;
-    }
-
-    const [filmData, cinemaData] = await Promise.all([
-      API.getFilm(proiezione.filmId),
-      API.getCinema(proiezione.cinemaId)
-    ]);
-
-    const filmTitle = filmData?.titolo || 'Film';
-    const cinemaName = cinemaData?.nome || 'Cinema';
-    const cinemaCity = cinemaData?.citta || '';
-    const dataStr = formatDate(proiezione.data);
-    const oraStr = proiezione.ora || '';
-
-    const info = `${filmTitle} - ${cinemaName}${cinemaCity ? ', ' + cinemaCity : ''} - ${dataStr}${oraStr ? ' alle ' + oraStr : ''}`;
-    infoEl.textContent = info;
-  } catch (error) {
-    infoEl.textContent = 'Errore nel caricamento dei dettagli della proiezione';
-    console.error('Error loading projection details:', error);
-  }
-}
-
-async function loadProjectionsForSelect() {
-  try {
-    const [proiezioniData, filmsData, cinemasData] = await Promise.all([
-      API.getProiezioni(),
-      loadAllFilms(),
-      API.getCinemas()
-    ]);
-
-    const proiezioni = normalizeCollection(proiezioniData);
-    const films = Array.isArray(filmsData) ? filmsData : normalizeCollection(filmsData?.items ?? filmsData);
-    const cinemas = normalizeCollection(cinemasData);
-
-    projectionsCache = { proiezioni, films, cinemas };
-    populateProjectionsSelect();
-  } catch (error) {
-    console.error('Error loading projections:', error);
-    const selectEl = document.getElementById('prenota-proiezione-select');
-    if (selectEl) selectEl.innerHTML = '<option value="">Errore caricamento</option>';
-  }
-}
-
-function populateProjectionsSelect() {
-  const selectEl = document.getElementById('prenota-proiezione-select');
-  if (!selectEl || !projectionsCache) return;
-
-  const { proiezioni, films, cinemas } = projectionsCache;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-
-  const futureProiez = proiezioni
-    .filter(p => {
-      try {
-        const d = new Date(p.data);
-        d.setHours(0, 0, 0, 0);
-        return d >= today;
-      } catch { return false; }
-    })
-    .sort((a, b) => {
-      const da = new Date(a.data);
-      const db = new Date(b.data);
-      return da - db;
-    });
-
-  if (!futureProiez.length) {
-    selectEl.innerHTML = '<option value="">Nessuna proiezione disponibile</option>';
-    return;
-  }
-
-  selectEl.innerHTML = '<option value="">Seleziona una proiezione...</option>' +
-    futureProiez.map(p => {
-      const film = films.find(f => Number(f.id) === Number(p.filmId));
-      const cinema = cinemas.find(c => Number(c.id) === Number(p.cinemaId));
-      const label = `${film?.titolo || 'Film'} - ${cinema?.nome || 'Cinema'} - ${formatDate(p.data)}${p.ora ? ' alle ' + p.ora : ''}`;
-      return `<option value="${p.id}">${label}</option>`;
-    }).join('');
-}
-
-async function loadAllFilms() {
-  try {
-    const firstPageResponse = await API.getFilms({ page: 1, pageSize: 100 });
-    const firstPage = normalizePaged(firstPageResponse);
-    const items = [...firstPage.items];
-    for (let page = 2; page <= firstPage.totalPages; page++) {
-      const pageResponse = await API.getFilms({ page, pageSize: 100 });
-      const pageData = normalizePaged(pageResponse);
-      items.push(...pageData.items);
-    }
-    return items;
-  } catch (error) {
-    console.error('Error loading films:', error);
-    return [];
-  }
-}
-
-function normalizePaged(data) {
-  if (Array.isArray(data) || Array.isArray(data?.$values)) {
-    const items = normalizeCollection(data);
-    return { items, totalPages: 1 };
-  }
-  const items = normalizeCollection(data?.items ?? data?.Items ?? []);
-  const totalPages = Number(data?.totalPages ?? data?.TotalPages ?? 1);
-  return {
-    items,
-    totalPages: Number.isFinite(totalPages) && totalPages > 0 ? totalPages : 1
-  };
-}
-
-function handleHashScroll() {
-  if (window.location.hash === '#prenotazioni') {
-    setTimeout(() => {
-      const el = document.getElementById('prenotazioni');
-      if (el) el.scrollIntoView({ behavior: 'smooth' });
-    }, 300);
-  }
-}
-
-window.deletePrenotazione = deletePrenotazione;

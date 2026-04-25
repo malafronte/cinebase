@@ -24,51 +24,11 @@
   <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
     <div class="mb-8">
       <h1 class="text-3xl font-bold text-brand-on-surface">Il Mio Profilo</h1>
-      <p class="text-sm text-brand-on-surface-variant mt-1">Gestisci i tuoi dati e le tue prenotazioni</p>
-    </div>
-
-    <div id="prenota-section" class="hidden card-elevated mb-8 p-6 border-l-4 border-brand-gold">
-      <div class="flex justify-between items-start mb-4">
-        <div>
-          <h2 class="text-xl font-bold text-brand-on-surface">
-            <i class="fa-solid fa-ticket text-brand-gold mr-2"></i>Prenota Posti
-          </h2>
-          <p id="prenota-proiezione-info" class="text-brand-on-surface-variant mt-1"></p>
-        </div>
-        <button id="prenota-close" class="text-brand-on-surface-variant hover:text-brand-on-surface" title="Chiudi">
-          <i class="fa-solid fa-xmark text-xl"></i>
-        </button>
-      </div>
-      <form id="prenota-form" class="space-y-4">
-        <input type="hidden" id="prenota-proiezione-id">
-        <div id="prenota-select-container" class="hidden">
-          <label for="prenota-proiezione-select" class="block text-sm font-medium text-brand-on-surface mb-1">Proiezione</label>
-          <select id="prenota-proiezione-select" class="ghost-input px-4 py-2 w-full" title="Seleziona una proiezione">
-            <option value="">Caricamento proiezioni...</option>
-          </select>
-        </div>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label for="prenota-posti" class="block text-sm font-medium text-brand-on-surface mb-1">Numero Posti</label>
-            <input type="number" id="prenota-posti" min="1" max="100" value="1"
-              class="ghost-input w-full px-4 py-2" required>
-          </div>
-          <div>
-            <label for="prenota-note" class="block text-sm font-medium text-brand-on-surface mb-1">Note (opzionale)</label>
-            <textarea id="prenota-note" class="ghost-input w-full px-4 py-2" rows="1" maxlength="500"
-              placeholder="Aggiungi note alla prenotazione..."></textarea>
-          </div>
-        </div>
-        <div class="flex gap-3">
-          <button type="submit" class="btn-gold px-6 py-2">
-            <i class="fa-solid fa-check mr-2"></i>Conferma Prenotazione
-          </button>
-          <button type="button" id="prenota-cancel" class="btn-outline-brand px-6 py-2">Annulla</button>
-        </div>
-      </form>
+      <p class="text-sm text-brand-on-surface-variant mt-1">Gestisci i tuoi dati, biglietti, ordini e credito</p>
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+      <!-- Dati Personali -->
       <div class="card-elevated p-6">
         <h2 class="text-xl font-bold text-brand-on-surface mb-6">
           <i class="fa-solid fa-user text-brand-gold mr-2"></i>Dati Personali
@@ -104,23 +64,66 @@
         </form>
       </div>
 
-      <div class="card-elevated p-6" id="prenotazioni">
-        <div class="flex justify-between items-center mb-6">
-          <h2 class="text-xl font-bold text-brand-on-surface">
-            <i class="fa-solid fa-ticket text-brand-gold mr-2"></i>Le Mie Prenotazioni
+      <!-- Cinema Preferito + Credito -->
+      <div class="space-y-8">
+        <!-- Cinema Preferito -->
+        <div class="card-elevated p-6">
+          <h2 class="text-xl font-bold text-brand-on-surface mb-4">
+            <i class="fa-solid fa-location-dot text-brand-gold mr-2"></i>Cinema Preferito
           </h2>
-          <button id="new-prenotazione-btn" class="btn-gold-sm px-3 py-1.5 text-sm">
-            <i class="fa-solid fa-plus mr-1"></i>Nuova
-          </button>
+          <div id="cinema-preferito-content">
+            <div class="text-center py-4 text-brand-on-surface-variant">
+              <i class="fa-solid fa-spinner fa-spin text-xl mb-2"></i>
+              <p class="text-sm">Caricamento...</p>
+            </div>
+          </div>
         </div>
-        <div id="prenotazioni-list">
-          <div class="text-center py-8 text-brand-on-surface-variant">
-            <i class="fa-solid fa-spinner fa-spin text-3xl mb-3"></i>
-            <p>Caricamento prenotazioni...</p>
+
+        <!-- Credito -->
+        <div class="card-elevated p-6">
+          <h2 class="text-xl font-bold text-brand-on-surface mb-4">
+            <i class="fa-solid fa-wallet text-brand-gold mr-2"></i>Credito Piattaforma
+          </h2>
+          <div id="credito-content">
+            <div class="text-center py-4 text-brand-on-surface-variant">
+              <i class="fa-solid fa-spinner fa-spin text-xl mb-2"></i>
+              <p class="text-sm">Caricamento...</p>
+            </div>
           </div>
         </div>
       </div>
     </div>
+
+    <!-- Ordini -->
+    <div class="mt-8 card-elevated p-6">
+      <div class="flex items-center justify-between mb-6">
+        <h2 class="text-xl font-bold text-brand-on-surface">
+          <i class="fa-solid fa-receipt text-brand-gold mr-2"></i>I Miei Ordini
+        </h2>
+      </div>
+      <div id="ordini-list">
+        <div class="text-center py-8 text-brand-on-surface-variant">
+          <i class="fa-solid fa-spinner fa-spin text-3xl mb-3"></i>
+          <p>Caricamento ordini...</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Biglietti -->
+    <div class="mt-8 card-elevated p-6">
+      <div class="flex items-center justify-between mb-6">
+        <h2 class="text-xl font-bold text-brand-on-surface">
+          <i class="fa-solid fa-ticket text-brand-gold mr-2"></i>I Miei Biglietti
+        </h2>
+      </div>
+      <div id="biglietti-list">
+        <div class="text-center py-8 text-brand-on-surface-variant">
+          <i class="fa-solid fa-spinner fa-spin text-3xl mb-3"></i>
+          <p>Caricamento biglietti...</p>
+        </div>
+      </div>
+    </div>
+
   </main>
 
   <div id="footer-container"></div>
@@ -136,4 +139,3 @@
 </body>
 
 </html>
-

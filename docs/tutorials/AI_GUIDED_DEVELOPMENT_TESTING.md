@@ -2,7 +2,8 @@
 
 **Autore:** Claude AI Assistant
 **Data:** 10 Marzo 2026
-**Versione:** 1.0
+**Ultimo aggiornamento:** 17 Aprile 2026
+**Versione:** 2.0
 **Contesto:** Sviluppo Software con Assistenze AI
 
 ---
@@ -155,7 +156,35 @@ public async Task CreateAsync_WhenRegistaDoesNotExist_ThrowsException()
 
 ## 3. Il Testing come Sistema di Verifica
 
-### 3.1 I Test come "Guardiano del Codice AI"
+### 3.1 Come Funziona l'Esecuzione dei Test
+
+Prima di approfondire il ciclo di sviluppo, è importante capire come partono i test nel progetto FilmAPI.
+
+**Non esiste un `Main` o un file di ingresso esplicito.** Il motore di esecuzione è il comando `dotnet test`:
+
+```
+dotnet test
+    │
+    ▼
+Microsoft.NET.Test.Sdk → scopre l'assembly compilato
+    │
+    ▼
+xUnit Runner → trova metodi con [Fact] e [Theory]
+    │
+    ▼
+Per ogni classe di test:
+  1. Crea istanza (costruttore)
+  2. Se IClassFixture → crea e inietta la fixture
+  3. Esegue ogni [Fact] in parallelo
+  4. Chiama DisposeAsync()
+    │
+    ▼
+Output: Passed: 143, Failed: 0
+```
+
+Ogni `[Fact]` è un **entry point indipendente**. Nel progetto attuale ci sono **143 test** (unitari + integrazione), tutti eseguiti automaticamente con un solo comando.
+
+### 3.2 I Test come "Guardiano del Codice AI"
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────┐
@@ -208,7 +237,7 @@ public async Task CreateAsync_WhenRegistaDoesNotExist_ThrowsException()
 └─────────────────────────────────────────────────────────────────────────┘
 ```
 
-### 3.2 I Quattro Livelli di Protezione
+### 3.3 I Quattro Livelli di Protezione
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────┐
@@ -662,6 +691,33 @@ VANTAGGI:
 
 ### 6.3 Checkpoint di Verifica
 
+```
+┌─────────────────────────────────────────────────────────────────────────┐
+│                    CHECKPOINT DI VERIFICA AI-CODE                         │
+├─────────────────────────────────────────────────────────────────────────┤
+│                                                                          │
+│  Dopo ogni ciclo di generazione codice AI, verifica:                   │
+│                                                                          │
+│  ☐ STEP 1: COMPILAZIONE                                               │
+│     dotnet build backend/FilmAPI/FilmAPI.csproj                         │
+│     └─> Il codice compila senza errori?                             │
+│                                                                          │
+│  ☐ STEP 2: UNIT TESTS                                                 │
+│     dotnet test --filter "FullyQualifiedName~Unit"                      │
+│     └─> Tutti i test passano?                                        │
+│                                                                          │
+│  ☐ STEP 3: INTEGRATION TESTS                                          │
+│     dotnet test --filter "FullyQualifiedName~Integration"               │
+│     └─> Gli endpoint HTTP funzionano correttamente?                   │
+│                                                                          │
+│  ☐ STEP 4: CODE REVIEW (MANUALE)                                      │
+│     └─> Il codice è pulito, sicuro, manutenibile?                    │
+│                                                                          │
+│  Se qualsiasi step FALLISCE → Itera con l'AI                           │
+│                                                                          │
+│  Solo se TUTTI passano → Puoi fare commit/push                         │
+│                                                                          │
+└─────────────────────────────────────────────────────────────────────────┘
 ```
 ┌─────────────────────────────────────────────────────────────────────────┐
 │                    CHECKPOINT DI VERIFICA AI-CODE                         │

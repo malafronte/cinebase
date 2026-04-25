@@ -5,35 +5,31 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FilmAPI.Services;
 
-public interface IProiezioneService
-{
-    Task<List<ProiezioneDTO>> GetAllAsync();
-    Task<ProiezionePagedResultDTO> GetPagedAsync(int page, int pageSize, string? search);
-    Task<ProiezioneDTO?> GetByIdAsync(int id);
-    Task<ProiezioneDTO> CreateAsync(ProiezioneCreateDTO dto);
-    Task<ProiezioneDTO?> UpdateAsync(int id, ProiezioneUpdateDTO dto);
-    Task<bool> DeleteAsync(int id);
-}
-
 public class ProiezioneService : IProiezioneService
 {
     private readonly FilmDbContext _context;
+    private readonly IShowService _showService;
 
-    public ProiezioneService(FilmDbContext context)
+    public ProiezioneService(FilmDbContext context, IShowService showService)
     {
         _context = context;
+        _showService = showService;
     }
 
     public async Task<List<ProiezioneDTO>> GetAllAsync()
     {
-        return await _context.Proiezioni
-            .Select(p => new ProiezioneDTO
+        return await _context.Shows
+            .Include(s => s.Film)
+            .Include(s => s.Cinema)
+            .Include(s => s.Sala)
+            .OrderBy(s => s.StartAtUtc)
+            .Select(s => new ProiezioneDTO
             {
-                Id = p.Id,
-                CinemaId = p.CinemaId,
-                FilmId = p.FilmId,
-                Data = p.Data,
-                Ora = p.Ora
+                Id = s.Id,
+                CinemaId = s.CinemaId,
+                FilmId = s.FilmId,
+                Data = s.StartAtUtc,
+                Ora = s.StartAtUtc
             })
             .ToListAsync();
     }
@@ -43,21 +39,21 @@ public class ProiezioneService : IProiezioneService
         var normalizedPage = page < 1 ? 1 : page;
         var normalizedPageSize = pageSize < 1 ? 10 : pageSize;
 
-        var query = _context.Proiezioni
-            .Include(p => p.Cinema)
-            .Include(p => p.Film)
+        var query = _context.Shows
+            .Include(s => s.Cinema)
+            .Include(s => s.Film)
             .AsNoTracking()
             .AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(search))
         {
             var likePattern = $"%{search.Trim()}%";
-            query = query.Where(p =>
-                EF.Functions.Like(p.Id.ToString(), likePattern) ||
-                EF.Functions.Like(p.CinemaId.ToString(), likePattern) ||
-                EF.Functions.Like(p.FilmId.ToString(), likePattern) ||
-                (p.Cinema != null && EF.Functions.Like(p.Cinema.Nome, likePattern)) ||
-                (p.Film != null && EF.Functions.Like(p.Film.Titolo, likePattern)));
+            query = query.Where(s =>
+                EF.Functions.Like(s.Id.ToString(), likePattern) ||
+                EF.Functions.Like(s.CinemaId.ToString(), likePattern) ||
+                EF.Functions.Like(s.FilmId.ToString(), likePattern) ||
+                (s.Cinema != null && EF.Functions.Like(s.Cinema.Nome, likePattern)) ||
+                (s.Film != null && EF.Functions.Like(s.Film.Titolo, likePattern)));
         }
 
         var totalCount = await query.CountAsync();
@@ -71,16 +67,16 @@ public class ProiezioneService : IProiezioneService
         }
 
         var items = await query
-            .OrderBy(p => p.Id)
+            .OrderBy(s => s.StartAtUtc)
             .Skip((normalizedPage - 1) * normalizedPageSize)
             .Take(normalizedPageSize)
-            .Select(p => new ProiezioneDTO
+            .Select(s => new ProiezioneDTO
             {
-                Id = p.Id,
-                CinemaId = p.CinemaId,
-                FilmId = p.FilmId,
-                Data = p.Data,
-                Ora = p.Ora
+                Id = s.Id,
+                CinemaId = s.CinemaId,
+                FilmId = s.FilmId,
+                Data = s.StartAtUtc,
+                Ora = s.StartAtUtc
             })
             .ToListAsync();
 
@@ -96,113 +92,99 @@ public class ProiezioneService : IProiezioneService
 
     public async Task<ProiezioneDTO?> GetByIdAsync(int id)
     {
-        var proiezione = await _context.Proiezioni.FindAsync(id);
-        if (proiezione is null) return null;
+        var show = await _context.Shows.FindAsync(id);
+        if (show is null) return null;
 
-        return new ProiezioneDTO
-        {
-            Id = proiezione.Id,
-            CinemaId = proiezione.CinemaId,
-            FilmId = proiezione.FilmId,
-            Data = proiezione.Data,
-            Ora = proiezione.Ora
-        };
+        return MapToShowDTO(show);
     }
 
     public async Task<ProiezioneDTO> CreateAsync(ProiezioneCreateDTO dto)
     {
-        var film = await _context.Films.FindAsync(dto.FilmId);
-        if (film is null)
-        {
-            throw new ArgumentException("Film non trovato");
-        }
-
-        var cinema = await _context.Cinemas.FindAsync(dto.CinemaId);
-        if (cinema is null)
-        {
-            throw new ArgumentException("Cinema non trovato");
-        }
-
-        var proiezione = new Proiezione
+        var showDto = new ShowCreateDTO
         {
             CinemaId = dto.CinemaId,
+            SalaId = await GetDefaultSalaIdAsync(dto.CinemaId),
             FilmId = dto.FilmId,
-            Data = dto.Data,
-            Ora = dto.Ora
+            StartAtUtc = CombineDateTime(dto.Data, dto.Ora)
         };
 
-        var existing = await _context.Proiezioni
-            .AnyAsync(p => p.CinemaId == dto.CinemaId 
-                && p.FilmId == dto.FilmId 
-                && p.Data == dto.Data 
-                && p.Ora == dto.Ora);
-        
-        if (existing)
-        {
-            throw new InvalidOperationException("Esiste già una proiezione per questo cinema, film, data e ora");
-        }
-
-        _context.Proiezioni.Add(proiezione);
-        await _context.SaveChangesAsync();
-
-        return new ProiezioneDTO
-        {
-            Id = proiezione.Id,
-            CinemaId = proiezione.CinemaId,
-            FilmId = proiezione.FilmId,
-            Data = proiezione.Data,
-            Ora = proiezione.Ora
-        };
+        var createdShow = await _showService.CreateAsync(showDto);
+        return MapToProiezioneDTO(createdShow);
     }
 
     public async Task<ProiezioneDTO?> UpdateAsync(int id, ProiezioneUpdateDTO dto)
     {
-        var proiezione = await _context.Proiezioni.FindAsync(id);
-        if (proiezione is null) return null;
+        var show = await _context.Shows.FindAsync(id);
+        if (show is null) return null;
 
-        var film = await _context.Films.FindAsync(dto.FilmId);
-        if (film is null)
-        {
-            throw new ArgumentException("Film non trovato");
-        }
+        var targetCinemaId = dto.CinemaId ?? show.CinemaId;
+        var targetSalaId = dto.CinemaId.HasValue && dto.CinemaId.Value != show.CinemaId
+            ? await GetDefaultSalaIdAsync(targetCinemaId)
+            : show.SalaId;
 
-        var cinema = await _context.Cinemas.FindAsync(dto.CinemaId);
-        if (cinema is null)
-        {
-            throw new ArgumentException("Cinema non trovato");
-        }
+        var newData = dto.Data ?? show.StartAtUtc.Date;
+        var newOra = dto.Ora ?? show.StartAtUtc;
 
-        proiezione.CinemaId = dto.CinemaId;
-        proiezione.FilmId = dto.FilmId;
-        proiezione.Data = dto.Data;
-        proiezione.Ora = dto.Ora;
-
-        try
+        var showDto = new ShowUpdateDTO
         {
-            await _context.SaveChangesAsync();
-        }
-        catch (DbUpdateException)
-        {
-            throw new InvalidOperationException("Esiste già una proiezione per questo cinema, film, data e ora");
-        }
-
-        return new ProiezioneDTO
-        {
-            Id = proiezione.Id,
-            CinemaId = proiezione.CinemaId,
-            FilmId = proiezione.FilmId,
-            Data = proiezione.Data,
-            Ora = proiezione.Ora
+            CinemaId = targetCinemaId,
+            SalaId = targetSalaId,
+            FilmId = dto.FilmId,
+            StartAtUtc = CombineDateTime(newData, newOra)
         };
+
+        var updatedShow = await _showService.UpdateAsync(id, showDto);
+        return updatedShow is null ? null : MapToProiezioneDTO(updatedShow);
     }
 
     public async Task<bool> DeleteAsync(int id)
     {
-        var proiezione = await _context.Proiezioni.FindAsync(id);
-        if (proiezione is null) return false;
+        return await _showService.DeleteAsync(id);
+    }
 
-        _context.Proiezioni.Remove(proiezione);
-        await _context.SaveChangesAsync();
-        return true;
+    private static ProiezioneDTO MapToShowDTO(Show show)
+    {
+        return new ProiezioneDTO
+        {
+            Id = show.Id,
+            CinemaId = show.CinemaId,
+            FilmId = show.FilmId,
+            Data = show.StartAtUtc,
+            Ora = show.StartAtUtc
+        };
+    }
+
+    private static ProiezioneDTO MapToProiezioneDTO(ShowDTO showDto)
+    {
+        return new ProiezioneDTO
+        {
+            Id = showDto.Id,
+            CinemaId = showDto.CinemaId,
+            FilmId = showDto.FilmId,
+            Data = showDto.StartAtUtc,
+            Ora = showDto.StartAtUtc
+        };
+    }
+
+    private async Task<int> GetDefaultSalaIdAsync(int cinemaId)
+    {
+        var sala = await _context.Sale
+            .Where(s => s.CinemaId == cinemaId && s.IsAttiva)
+            .OrderBy(s => s.NumeroProgressivo)
+            .FirstOrDefaultAsync();
+
+        if (sala is null)
+            throw new ArgumentException(
+                $"Nessuna sala attiva trovata per il cinema {cinemaId}. Creare prima una sala.");
+
+        return sala.Id;
+    }
+
+    private static DateTime CombineDateTime(DateTime date, DateTime time)
+    {
+        return new DateTime(
+            date.Year, date.Month, date.Day,
+            time.Hour, time.Minute, time.Second,
+            DateTimeKind.Utc);
     }
 }

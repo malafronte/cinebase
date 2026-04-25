@@ -33,7 +33,10 @@ function isAdminAreaPath(pathname) {
     '/registi.html',
     '/cinemas.html',
     '/proiezioni.html',
-    '/categorie.html'
+    '/categorie.html',
+    '/sale.html',
+    '/ricarica-credito.html',
+    '/validazione-biglietti.html'
   ]);
   return adminPaths.has((pathname || '').toLowerCase());
 }
@@ -174,8 +177,12 @@ async function apiFetch(endpoint, options = {}) {
     if (contentType.includes('application/json')) {
       const errorJson = await response.json().catch(() => null);
       if (errorJson) {
-        message = errorJson.message || errorJson.title || message;
-        errors = errorJson.errors;
+        if (typeof errorJson === 'string') {
+          message = errorJson;
+        } else {
+          message = errorJson.message || errorJson.title || message;
+          errors = errorJson.errors;
+        }
       }
     } else {
       const errorText = await response.text().catch(() => '');
@@ -291,27 +298,16 @@ deleteFilm: (id) => apiFetch(`/films/${id}`, { method: 'DELETE' }),
   }),
   deleteCinema: (id) => apiFetch(`/cinemas/${id}`, { method: 'DELETE' }),
   
-  // Proiezioni
+  // Proiezioni (deprecated — use Shows endpoints)
   getProiezioni: (params = {}) => {
     const query = new URLSearchParams();
-
     if (params.page != null) query.set('page', String(params.page));
     if (params.pageSize != null) query.set('pageSize', String(params.pageSize));
     if (params.search) query.set('search', String(params.search));
-
     const queryString = query.toString();
     return apiFetch(`/proiezioni${queryString ? `?${queryString}` : ''}`);
   },
   getProiezione: (id) => apiFetch(`/proiezioni/${id}`),
-  createProiezione: (data) => apiFetch('/proiezioni', { 
-    method: 'POST', 
-    body: JSON.stringify(data) 
-  }),
-  updateProiezione: (id, data) => apiFetch(`/proiezioni/${id}`, { 
-    method: 'PUT', 
-    body: JSON.stringify(data) 
-  }),
-  deleteProiezione: (id) => apiFetch(`/proiezioni/${id}`, { method: 'DELETE' }),
 
   // Profilo
   getProfilo: () => apiFetch('/profilo'),
@@ -319,14 +315,6 @@ deleteFilm: (id) => apiFetch(`/films/${id}`, { method: 'DELETE' }),
     method: 'PUT',
     body: JSON.stringify(data)
   }),
-
-  // Prenotazioni
-  getPrenotazioni: () => apiFetch('/prenotazioni'),
-  createPrenotazione: (data) => apiFetch('/prenotazioni', {
-    method: 'POST',
-    body: JSON.stringify(data)
-  }),
-  deletePrenotazione: (id) => apiFetch(`/prenotazioni/${id}`, { method: 'DELETE' }),
 
   // Categorie
   getCategorie: () => apiFetch('/categorie'),
@@ -345,6 +333,206 @@ deleteFilm: (id) => apiFetch(`/films/${id}`, { method: 'DELETE' }),
   getUtenti: () => apiFetch('/admin/utenti'),
   updateRuolo: (id, data) => apiFetch(`/admin/utenti/${id}/ruolo`, {
     method: 'PUT',
+    body: JSON.stringify(data)
+  }),
+
+  // Programmazione v2 (film-centric)
+  getProgrammazioneFilms: (params = {}) => {
+    const query = new URLSearchParams();
+    if (params.tab) query.set('tab', params.tab);
+    if (params.search) query.set('search', params.search);
+    if (params.categoriaId) query.set('categoriaId', String(params.categoriaId));
+    if (params.cinemaId) query.set('cinemaId', String(params.cinemaId));
+    if (params.page != null) query.set('page', String(params.page));
+    if (params.pageSize != null) query.set('pageSize', String(params.pageSize));
+    const queryString = query.toString();
+    return apiFetch(`/programmazione/films${queryString ? `?${queryString}` : ''}`);
+  },
+  getProgrammazioneCinemas: (params = {}) => {
+    const query = new URLSearchParams();
+    if (params.lat != null) query.set('lat', String(params.lat));
+    if (params.lng != null) query.set('lng', String(params.lng));
+    const queryString = query.toString();
+    return apiFetch(`/programmazione/cinemas${queryString ? `?${queryString}` : ''}`);
+  },
+  getCinemaPreferito: () => apiFetch('/profilo/cinema-preferito'),
+  setCinemaPreferito: (cinemaId) => {
+    if (cinemaId == null) {
+      return apiFetch('/profilo/cinema-preferito', { method: 'PUT' });
+    }
+    return apiFetch(`/profilo/cinema-preferito/${cinemaId}`, { method: 'PUT' });
+  },
+
+  // Scheda film
+  getFilmScheda: (filmId, cinemaId) => {
+    const query = cinemaId ? `?cinemaId=${cinemaId}` : '';
+    return apiFetch(`/films/${filmId}/scheda${query}`);
+  },
+
+  // My cinemas - lista cinema
+  getMyCinemas: () => apiFetch('/my-cinemas'),
+
+  // My cinemas - programmazione giornaliera cinema
+  getCinemaSchedule: (cinemaId, date) => {
+    const query = date ? `?date=${date}` : '';
+    return apiFetch(`/my-cinemas/${cinemaId}/schedule${query}`);
+  },
+
+  // Checkout - Seat map
+  getSeatMap: (showId) => apiFetch(`/checkout/shows/${showId}/seat-map`),
+
+  // Checkout - Hold posti
+  createHold: (showId, salaPostoIds) => apiFetch('/checkout/holds', {
+    method: 'POST',
+    body: JSON.stringify({ showId, salaPostoIds })
+  }),
+
+  // Checkout - Refresh hold (keep-alive)
+  refreshHold: (holdToken) => apiFetch(`/checkout/holds/${encodeURIComponent(holdToken)}/refresh`, {
+    method: 'POST'
+  }),
+
+  // Checkout - Release hold
+  releaseHold: (holdToken) => apiFetch(`/checkout/holds/${encodeURIComponent(holdToken)}`, {
+    method: 'DELETE'
+  }),
+
+  // Checkout - Crea ordine pendente
+  createOrdine: (holdToken, idempotencyKey) => {
+    const headers = {};
+    if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
+    return apiFetch('/checkout/orders', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ holdToken, idempotencyKey: idempotencyKey || undefined })
+    });
+  },
+
+  // Checkout - Lista ordini utente
+  getOrdini: () => apiFetch('/checkout/orders'),
+
+  // Checkout - Dettaglio ordine
+  getOrdine: (orderId) => apiFetch(`/checkout/orders/${orderId}`),
+
+  // Checkout - Paga ordine
+  payOrdine: (orderId, metodoPagamento, importoCreditoRichiesto, idempotencyKey) => {
+    const headers = {};
+    if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
+    return apiFetch(`/checkout/orders/${orderId}/pay`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        metodoPagamento,
+        importoCreditoRichiesto: importoCreditoRichiesto || null,
+        idempotencyKey: idempotencyKey || undefined
+      })
+    });
+  },
+
+  // Checkout - Annulla ordine pendente
+  cancelOrdine: (orderId) => apiFetch(`/checkout/orders/${orderId}/cancel`, {
+    method: 'POST'
+  }),
+
+  // Checkout - Crea sessione Stripe Checkout hosted
+  createStripeCheckoutSession: (orderId, payload, idempotencyKey) => {
+    const headers = {};
+    if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
+    return apiFetch(`/checkout/orders/${orderId}/stripe-checkout-session`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload || {})
+    });
+  },
+
+  // Checkout - Stato checkout hosted
+  getCheckoutStatus: (orderId) => apiFetch(`/checkout/orders/${orderId}/checkout-status`),
+
+  // Checkout - Riconcilia sessione Stripe
+  reconcileCheckoutSession: (orderId) => apiFetch(`/checkout/orders/${orderId}/reconcile-checkout-session`, {
+    method: 'POST'
+  }),
+
+  // Frontend runtime config
+  getFrontendConfig: () => apiFetch('/config/frontend'),
+
+  // Checkout - Download PDF ordine
+  getOrdinePdf: async (orderId) => {
+    const auth = getAuthSafe();
+    const accessToken = auth?.getAccessToken?.();
+    const response = await fetch(`${API_BASE_URL}/checkout/orders/${orderId}/pdf`, {
+      headers: {
+        'Authorization': `Bearer ${accessToken}`
+      }
+    });
+    if (!response.ok) throw { status: response.status, message: 'Errore download PDF' };
+    return response.blob();
+  },
+
+  // Checkout - Lista biglietti utente
+  getBiglietti: () => apiFetch('/checkout/tickets'),
+
+  // Checkout - Dettaglio biglietto
+  getBiglietto: (ticketId) => apiFetch(`/checkout/tickets/${ticketId}`),
+
+  // Credito - Saldo e movimenti
+  getCreditoMe: () => apiFetch('/credito/me'),
+
+  // Sale (admin)
+  getSale: (cinemaId) => apiFetch(`/cinemas/${cinemaId}/sale`),
+  getSala: (salaId) => apiFetch(`/sale/${salaId}`),
+  createSala: (cinemaId, data) => apiFetch(`/cinemas/${cinemaId}/sale`, {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
+  updateSala: (salaId, data) => apiFetch(`/sale/${salaId}`, {
+    method: 'PUT',
+    body: JSON.stringify(data)
+  }),
+  deleteSala: (salaId) => apiFetch(`/sale/${salaId}`, { method: 'DELETE' }),
+  getSalaPosti: (salaId) => apiFetch(`/sale/${salaId}/posti`),
+  saveSalaPosti: (salaId, data) => apiFetch(`/sale/${salaId}/posti`, {
+    method: 'PUT',
+    body: JSON.stringify(data)
+  }),
+
+  // Shows (admin)
+  getShows: (params = {}) => {
+    const query = new URLSearchParams();
+    if (params.page != null) query.set('page', String(params.page));
+    if (params.pageSize != null) query.set('pageSize', String(params.pageSize));
+    if (params.cinemaId) query.set('cinemaId', String(params.cinemaId));
+    if (params.filmId) query.set('filmId', String(params.filmId));
+    if (params.date) query.set('date', params.date);
+    const queryString = query.toString();
+    return apiFetch(`/shows${queryString ? `?${queryString}` : ''}`);
+  },
+  getShow: (id) => apiFetch(`/shows/${id}`),
+  createShow: (data) => apiFetch('/shows', {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
+  updateShow: (id, data) => apiFetch(`/shows/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(data)
+  }),
+  deleteShow: (id) => apiFetch(`/shows/${id}`, { method: 'DELETE' }),
+
+  // Credito Admin
+  getUserByEmail: (email) => apiFetch(`/admin/credito/users?email=${encodeURIComponent(email)}`),
+  getRicariche: (email) => {
+    const query = email ? `?email=${encodeURIComponent(email)}` : '';
+    return apiFetch(`/admin/credito/ricariche${query}`);
+  },
+  ricaricaCredito: (data) => apiFetch('/admin/credito/ricariche', {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
+
+  // Validazione Biglietti
+  lookupTicket: (code) => apiFetch(`/admin/tickets/validate/${encodeURIComponent(code)}`),
+  validateTicket: (data) => apiFetch('/admin/tickets/validate', {
+    method: 'POST',
     body: JSON.stringify(data)
   })
 };

@@ -28,8 +28,8 @@ public class ProiezioneCreateDTO
 
 public class ProiezioneUpdateDTO
 {
-    public int CinemaId { get; set; }
-    public int FilmId { get; set; }
-    public DateTime Data { get; set; }
-    public DateTime Ora { get; set; }
+    public int? CinemaId { get; set; }
+    public int? FilmId { get; set; }
+    public DateTime? Data { get; set; }
+    public DateTime? Ora { get; set; }
 }

@@ -780,7 +780,7 @@ Fantascienza, Thriller, Animazione, Documentario, Romantico, Storico
 | `backend/FilmAPI/Model/Film.cs` | Navigation `FilmCategorie` |
 | `backend/FilmAPI/Data/FilmDbContext.cs` | Nuovi DbSet, relazioni, indici |
 | `backend/FilmAPI/Program.cs` | JWT config, middleware auth, policy, DI nuovi servizi, mapping nuovi endpoint |
-| `backend/FilmAPI/.env` + `.env.example` | Variabili JWT e seed |
+| `backend/.env` + `backend/.env.example` | Variabili JWT e seed |
 | `backend/FilmAPI/DTO/FilmDTO.cs` | Campo `Categorie` |
 | `backend/FilmAPI/DTO/FilmCreateDTO.cs` | Campo `CategorieIds` |
 | `backend/FilmAPI/DTO/FilmUpdateDTO.cs` | Campo `CategorieIds` |

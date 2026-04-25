@@ -1,6 +1,7 @@
 using FluentAssertions;
 using FilmAPI.Data;
 using FilmAPI.DTO;
+using FilmAPI.Model;
 using FilmAPI.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -26,6 +27,8 @@ public class ProiezioneServiceTests : IAsyncLifetime
         services.AddScoped<IRegistaService, RegistaService>();
         services.AddScoped<IFilmService, FilmService>();
         services.AddScoped<ICinemaService, CinemaService>();
+        services.AddScoped<ISalaService, SalaService>();
+        services.AddScoped<IShowService, ShowService>();
         services.AddScoped<IProiezioneService, ProiezioneService>();
         
         _serviceProvider = services.BuildServiceProvider();
@@ -42,6 +45,15 @@ public class ProiezioneServiceTests : IAsyncLifetime
         
         var cinemaService = _serviceProvider.GetRequiredService<ICinemaService>();
         await cinemaService.CreateAsync(new CinemaCreateDTO { Nome = "Cinema Odeon", Indirizzo = "Via Roma 10", Citta = "Milano" });
+
+        var salaService = _serviceProvider.GetRequiredService<ISalaService>();
+        await salaService.CreateAsync(new SalaCreateDTO
+        {
+            CinemaId = 1,
+            NumeroProgressivo = 1,
+            TipoSala = TipoSala.DueD,
+            Supplemento = 0
+        });
         
         await Task.CompletedTask;
     }

@@ -13,6 +13,10 @@ public class RefreshToken
     public string Token { get; set; } = string.Empty;
 
     [Required]
+    [MaxLength(128)]
+    public string DeviceId { get; set; } = string.Empty;
+
+    [Required]
     public int UserId { get; set; }
 
     [ForeignKey(nameof(UserId))]

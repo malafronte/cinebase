@@ -29,44 +29,8 @@ public static class ProiezioniEndpoints
             return result is null ? Results.NotFound() : Results.Ok(result);
         }).AllowAnonymous();
 
-        group.MapPost("", async (ProiezioneCreateDTO dto, IProiezioneService service) =>
-        {
-            try
-            {
-                var result = await service.CreateAsync(dto);
-                return Results.Created($"/proiezioni/{result.Id}", result);
-            }
-            catch (ArgumentException ex)
-            {
-                return Results.BadRequest(ex.Message);
-            }
-            catch (InvalidOperationException ex)
-            {
-                return Results.Conflict(ex.Message);
-            }
-        }).RequireAuthorization("PowerUserOrAdmin");
-
-        group.MapPut("/{id}", async (int id, ProiezioneUpdateDTO dto, IProiezioneService service) =>
-        {
-            try
-            {
-                var result = await service.UpdateAsync(id, dto);
-                return result is null ? Results.NotFound() : Results.Ok(result);
-            }
-            catch (ArgumentException ex)
-            {
-                return Results.BadRequest(ex.Message);
-            }
-            catch (InvalidOperationException ex)
-            {
-                return Results.Conflict(ex.Message);
-            }
-        }).RequireAuthorization("PowerUserOrAdmin");
-
-        group.MapDelete("/{id}", async (int id, IProiezioneService service) =>
-        {
-            var result = await service.DeleteAsync(id);
-            return result ? Results.NoContent() : Results.NotFound();
-        }).RequireAuthorization("PowerUserOrAdmin");
+        // POST /proiezioni — deprecated: use POST /shows instead
+        // PUT /proiezioni/{id} — deprecated: use PUT /shows/{id} instead
+        // DELETE /proiezioni/{id} — deprecated: use DELETE /shows/{id} instead
     }
 }

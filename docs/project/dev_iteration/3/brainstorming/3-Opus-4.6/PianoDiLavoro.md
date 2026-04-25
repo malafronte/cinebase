@@ -231,7 +231,7 @@ Fantascienza, Thriller, Animazione, Documentario, Romantico, Storico
    - Fluent API: PK composita `FilmCategoria(FilmId, CategoriaId)`
    - Fluent API: unique index su `Categoria.Nome`, `User.Email`, `RefreshToken.Token`
    - Relazioni: Film-Categoria (M-N), User-RefreshToken (cascade), User-Prenotazione (cascade), Proiezione-Prenotazione (restrict)
-10. Aggiornare `backend/FilmAPI/.env` e `backend/FilmAPI/.env.example`
+10. Aggiornare `backend/.env` e `backend/.env.example`
 11. Configurare JWT in `backend/FilmAPI/Program.cs`:
     - `AddAuthentication(...).AddJwtBearer(...)`
     - leggere chiave/issuer/audience da env
@@ -563,7 +563,7 @@ dotnet test tests/backend/FilmAPI.Tests.csproj
 | `backend/FilmAPI/Model/Film.cs` | Navigation `FilmCategorie` |
 | `backend/FilmAPI/Program.cs` | JWT config, middleware auth, policy, mapping endpoint |
 | `backend/FilmAPI/Data/FilmDbContext.cs` | Nuovi DbSet, relazioni, indici |
-| `backend/FilmAPI/.env` e `.env.example` | Variabili JWT e seed admin |
+| `backend/.env` e `backend/.env.example` | Variabili JWT e seed admin |
 | `backend/FilmAPI/DTO/FilmDTO.cs` | Campo `Categorie` |
 | `backend/FilmAPI/DTO/FilmCreateDTO.cs` | Campo `CategorieIds` |
 | `backend/FilmAPI/DTO/FilmUpdateDTO.cs` | Campo `CategorieIds` |

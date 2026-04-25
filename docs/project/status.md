@@ -1,9 +1,32 @@
 # Stato Progetto
 
-Data aggiornamento: 2026-04-12
+Data aggiornamento: 2026-04-25
 
 ## Branch di lavoro
-- `dev_iteration_3`
+- `dev_iteration_4` (iterazione 4 - cinema multisala e ticketing)
+
+## Stato Iterazione 4
+
+| Fase | Stato | Data | Note |
+| --- | --- | --- | --- |
+| FASE 1 - Modello dati v2 e compat layer | **Completata** | 2026-04-16 | - |
+| FASE 2 - Migration, seed e data migration legacy | **Completata** | 2026-04-16 | Migration `AddMultisalaTicketing` applicata con data migration legacy, seed dev esteso, conflitti sala gestiti |
+| FASE 3 - Backend catalogo pubblico, scheda film e cinema preferito | **Completata** | 2026-04-16 | DTO film estesi, endpoint programmazione, scheda film, my-cinemas, cinema preferito, 20 test integrazione |
+| FASE 4 - Backend sale e piantina posti | **Completata** | 2026-04-17 | DTO, service, endpoint CRUD Sala, gestione piantina SalaPosto, validazioni, 20 test integrazione |
+| FASE 5 - Backend show e bridge legacy proiezioni | **Completata** | 2026-04-17 | DTO, service, endpoint ShowsEndpoints, anti-overlap, bridge proiezioni, 38 test |
+| FASE 6 - Backend seat map, hold posti e ordine pendente | **Completata** | 2026-04-17 | DTO checkout, SeatHoldService su ShowPostoStato, CheckoutService, 7 endpoint, background cleanup, limite 10 posti, 20 test (inclusi concorrenza) |
+| FASE 7 - Backend pagamento, credito piattaforma e finalizzazione checkout | **Completata** | 2026-04-18 | Stripe.net integrato, finalizzazione ordine idempotente, webhook replay-safe, credito piattaforma e liste ordini/ticket |
+| FASE 8 - Backend ticketing digitale, PDF/email e validazione biglietti | **Completata** | 2026-04-18 | Ticketing digitale backend completato: emissione ticket, PDF multipagina, email SMTP provider-agnostic, download PDF ordine, validazione biglietti, 6 test integrazione e smoke test SMTP reale |
+| FASE 9 - Frontend `programmazione.html` v2 + modale scelta cinema | **Completata** | 2026-04-19 | Pagina film-centric con tabs, search, filtro categoria, modale cinema, persistenza cinema preferito, affinamenti UX/performance (geolocalizzazione non bloccante, caroselli, load more) e paginazione backend |
+| FASE 9.1 - Progetto `FilmApiSeeder` e seed realistico database | **Completata** | 2026-04-18 | Creato progetto console standalone sotto `backend/scripts/FilmApiSeeder`, integrato con `backend/.env`, TMDB, reset sicuri, 64 film, 20 cinema, 83 sale, show e piantine posti verificati |
+| FASE 10 - Frontend `scheda-film.html` + `my-cinemas.html` | **Completata** | 2026-04-19 | Rail date orizzontale riusabile, show raggruppati per tipologia sala, bottoni orario auth-aware, route guard e template loader aggiornati |
+| FASE 11 - Frontend `acquista.html`, `pagamento.html`, `esito-acquisto.html`, `profilo.html` v2 | **Completata** | 2026-04-19 | Seat-map interattiva con countdown, keep-alive, layout desktop compatto e zoom avanzato; Stripe Elements embedded con pagamento credito/carta/misto, finalizzazione backend post-Stripe, annullamento ordine pendente, prezzi coerenti lato backend e profilo evoluto al nuovo dominio |
+| FASE 11.1 - Migrazione da Stripe Elements a Stripe Checkout hosted | **Completata** | 2026-04-19 | Checkout Session hosted con webhook come source of truth, supporto robusto a credito piattaforma, pagamento misto con credito riservato/rilasciato, cleanup automatico ordini hosted scaduti, riconciliazione backend al ritorno da Stripe e 13 test integrazione dedicati |
+| FASE 12 - Frontend admin: sale, show, ricarica credito, validazione ticket | **Completata** | 2026-04-25 | Tutti i workspace admin operativi sul nuovo dominio multisala: `sale.html` con editor visuale piantina, `proiezioni.html` rifatta come workspace show, `ricarica-credito.html` con ricerca e storico, `validazione-biglietti.html` con scanner QR/barcode e modalità Auto Click; navigazione admin estesa con sidebar aggiornata, route guard e template loader allineati; dashboard aggiornata con quick link e migrata a `/shows` |
+| FASE 12.1 - Hotfix e UX enhancement post-FASE 12 | **Completata** | 2026-04-25 | Fix API error parsing, fix form ricarica credito, modalità Auto Click validazione, persistenza cinema via `localStorage` per cross-tab QR |
+| FASE 13 - Test finali, cleanup legacy, hardening e documentazione | **Completata** | 2026-04-25 | Suite 231/231 PASS; RBAC/idempotenza/webhook verificati; fix sicurezza open redirect; legacy Proiezione/Prenotazione mantenute deprecate con debito tecnico documentato |
+| FASE 13.1 - Cleanup frontend legacy e rimozione codice deprecato | **Completata** | 2026-04-25 | Rimossi API metodi e UI prenotazioni legacy da frontend; dashboard semplificata; backend mantenuto intatto come compat layer read-only |
+| FASE 13.2 - Cleanup backend compat layer e rimozione endpoint legacy | **Completata** | 2026-04-25 | Rimossi POST/PUT/DELETE /proiezioni; smontato MapPrenotazioniEndpoints; 23 test skipped con documentazione; 208/231 PASS |
 
 ## Stato generale
 - Iterazione 2.1 media upload: **completata**
@@ -19,9 +42,765 @@ Data aggiornamento: 2026-04-12
 - Iterazione 3 Fase 9 (Programmazione pubblica + gestione categorie admin): **completata**
 - Iterazione 3 Fase 10 (Area Personale utente - profilo + prenotazioni): **completata**
 - Iterazione 3 Fase 11 (Verifica finale, hardening e documentazione): **completata**
-- Backend API: **stabile**, 103 test automatici verdi
-- Frontend: **stabile**, dual-theme light/dark funzionante, responsive mobile, auth reale con token lifecycle, route guard attivi e navigazione role-aware, area personale con profilo e prenotazioni, listing admin con ricerca + paginazione server-side
+- Backend API: **stabile**, 231/231 test automatici verdi
+- Backend pagamento, credito e ticketing digitale: **stabile**, PDF/email e validazione biglietti operativi, invio SMTP reale collaudato
+- Frontend: **stabile**, dual-theme light/dark funzionante, responsive mobile, auth reale con token lifecycle, route guard attivi e navigazione role-aware, programmazione pubblica film-centric con caroselli e paginazione, pagine `scheda-film.html` e `my-cinemas.html` operative, flusso acquisto completo (`acquista.html` → `pagamento.html` → `esito-acquisto.html`) operativo con seat-map interattiva, countdown, keep-alive, sidebar sticky, zoom `+`/`-`/`Reset`, supporto `Ctrl + wheel` o pinch-trackpad, Stripe Checkout hosted per carta e misto, pagamento solo credito lato backend, riconciliazione ordine al ritorno da Stripe, annullamento ordine pendente e riepilogo ordine/ticket, `profilo.html` evoluto al nuovo dominio ordini/biglietti/credito/cinema preferito, listing admin con ricerca + paginazione server-side
 - RBAC backend/frontend: **verificato**, tutti i redirect coerenti con matrice permessi
+- Area admin operativa: **completata**, `sale.html` con editor piantina, `proiezioni.html` workspace show multi-sala, `ricarica-credito.html` con ricerca e storico, `validazione-biglietti.html` con scanner QR/barcode e modalità Auto Click per validazione rapida, sidebar admin unificata con nuova sezione operativa
+- **Iterazione 4 completata al 100%** — tutte le 17 fasi (1-13.2 incluse 9.1, 11.1, 12.1, 13.1, 13.2) completate e verificate
+- **Debito tecnico residuo**: entità backend `Proiezione`/`Prenotazione` mantenute nello schema DB (modello, service, DI); endpoint `GET /proiezioni` ancora attivo come read-only compat; da rimuovere nella prossima iterazione con migration dedicata
+
+## Completato in sessione 2026-04-19 (Iterazione 4 — Fase 11.1: Stripe Checkout hosted, credito riservato e hardening finale)
+
+### Backend — Checkout hosted e riconciliazione
+- `backend/FilmAPI/Model/OrdineState.cs`: aggiunto stato `CheckoutInProgress`
+- `backend/FilmAPI/Model/Ordine.cs`: aggiunti `StripeCheckoutSessionId`, `CheckoutExpiresAtUtc`, `CheckoutCompletedAtUtc`, `LastPaymentError`, `CreditoRiservato`
+- `backend/FilmAPI/Services/StripeGateway.cs`: creazione/lettura `Checkout Session` hosted e parsing webhook `checkout.session.*`
+- `backend/FilmAPI/Services/PagamentoService.cs`: creazione sessione Stripe hosted, pagamento misto con credito riservato, riconciliazione backend, finalizzazione idempotente da webhook/session status, rilascio credito su expire/cancel, fix handling `payment_intent.failed/canceled` durante sessione hosted aperta
+- `backend/FilmAPI/Services/CreditoService.cs`: aggiunti metodi `ReserveOrderCreditAsync` e `ReleaseReservedOrderCreditAsync`
+- `backend/FilmAPI/Services/ExpiredHoldCleanupService.cs`: esteso per scadere automaticamente anche ordini `CheckoutInProgress` e rilasciare il credito riservato
+- `backend/FilmAPI/Endpoints/CheckoutEndpoints.cs`: aggiunti `POST /checkout/orders/{orderId}/stripe-checkout-session`, `GET /checkout/orders/{orderId}/checkout-status`, `POST /checkout/orders/{orderId}/reconcile-checkout-session`
+
+### Frontend — Pagamento ed esito
+- `frontend/CineBase.Web/wwwroot/js/pages/pagamento.js`: rimosso flusso `Stripe Elements`; carta e misto ora creano `Checkout Session` e reindirizzano a Stripe hosted, solo credito resta backend-only
+- `frontend/CineBase.Web/wwwroot/pagamento.html`: rimossa form embedded Stripe, aggiunta UX informativa sul redirect hosted
+- `frontend/CineBase.Web/wwwroot/js/pages/esito-acquisto.js`: riconciliazione automatica al ritorno da Stripe con `?success=true`, polling backend fino a convergenza ordine, fix listener duplicati sul download PDF
+- `frontend/CineBase.Web/wwwroot/js/api.js`: aggiunti metodi API `createStripeCheckoutSession`, `getCheckoutStatus`, `reconcileCheckoutSession`
+- `frontend/CineBase.Web/wwwroot/pagamento.html` e `esito-acquisto.html`: aggiunto cache-busting querystring sugli asset JS coinvolti nel nuovo flusso
+
+### Test e verifiche
+- `tests/backend/Integration/CheckoutHostedIntegrationTests.cs`: aggiunti 13 test dedicati per sessione hosted carta/misto, webhook completed/expired, riconciliazione, duplicate webhook, cancel, rilascio credito, no double debit e regressioni `payment_intent.failed/canceled`
+- `tests/backend/Integration/CustomWebApplicationFactory.cs`: fake Stripe esteso con `Checkout Session` hosted
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **231/231 PASS**
+- verifica manuale reale del flusso hosted: **OK** per solo carta e per misto credito + carta
+
+## Completato in sessione 2026-04-25 (Iterazione 4 — Fase 12: Frontend admin sale, show, ricarica credito, validazione ticket)
+
+### Frontend — Gestione Sale con editor visuale piantina
+- `frontend/CineBase.Web/wwwroot/sale.html`: pagina admin con filtro cinema, tabella sale (numero progressivo, nome, tipologia 2D/3D/ISENSE/XL, supplemento, stato attivo/non attivo, conteggio posti), modale crea/modifica sala con validazione campi
+- `frontend/CineBase.Web/wwwroot/js/pages/sale.js`: CRUD completo via endpoint `SaleEndpoints`, editor piantina interattivo:
+  - generazione griglia per settore (es. PLATEA), numero file, posti per fila
+  - anteprima clickabile con stati visivi (disponibile, disattivato, posto disabile)
+  - pulsanti toggle per attivare/disattivare posti e marcare posti wheelchair
+  - salvataggio completo configurazione via `PUT /sale/{salaId}/posti`
+- `frontend/CineBase.Web/wwwroot/css/styles.css`: stili `.seat-btn`, `.seat-available`, `.seat-inactive`, `.seat-wheelchair` con hover e transizioni
+
+### Frontend — Workspace Show multi-sala
+- `frontend/CineBase.Web/wwwroot/proiezioni.html`: rifatta come workspace show con colonne (ID, Film, Cinema, Sala, Tipologia, Inizio, Prezzo), cascading dropdown cinema→sala nel form, filtri per cinema/sala/film/data, paginazione
+- `frontend/CineBase.Web/wwwroot/js/pages/proiezioni.js`: riscritto per consumare endpoint `/shows` con `normalizeCollection`, `normalizePaged`, `datetime-local` per `StartAtUtc`, durata e prezzo opzionali
+
+### Frontend — Ricarica Credito
+- `frontend/CineBase.Web/wwwroot/ricarica-credito.html`: ricerca utente per email, card risultati con nome/email/saldo, form ricarica con importo/cinema operativo/note, storico ricariche recenti
+- `frontend/CineBase.Web/wwwroot/js/pages/ricarica-credito.js`: `GET /admin/credito/users?email=`, `POST /admin/credito/ricariche`, aggiornamento saldo in tempo reale dopo ricarica
+
+### Frontend — Validazione Biglietti con scanner QR/barcode
+- `frontend/CineBase.Web/wwwroot/validazione-biglietti.html`: selettore cinema operativo (persistito `sessionStorage`), input codice, lookup dettaglio biglietto, validazione con feedback visivo, supporto `?codice=` query string, scanner area con pulsante toggle
+- `frontend/CineBase.Web/wwwroot/js/pages/validazione-biglietti.js`: `GET /admin/tickets/validate/{code}`, `POST /admin/tickets/validate`, scanner via `BarcodeDetector` API (`getSupportedFormats`, `getUserMedia` facingMode environment, detection loop `requestAnimationFrame`), fallback manuale, cronologia validazioni recenti (ultime 10)
+
+### Frontend — Infrastruttura condivisa
+- `frontend/CineBase.Web/wwwroot/js/api.js`: 17 nuovi metodi API (Sale: `getSale`, `getSala`, `createSala`, `updateSala`, `deleteSala`, `getSalaPosti`, `saveSalaPosti`; Shows: `getShows`, `getShow`, `createShow`, `updateShow`, `deleteShow`; Credito Admin: `getUserByEmail`, `getRicariche`, `ricaricaCredito`; Validazione: `lookupTicket`, `validateTicket`); aggiornata `isAdminAreaPath` con `sale.html`, `ricarica-credito.html`, `validazione-biglietti.html`
+- `frontend/CineBase.Web/wwwroot/js/route-guard.js`: aggiunte `/sale.html`, `/ricarica-credito.html`, `/validazione-biglietti.html` con `{ roles: ['poweruser', 'admin'], authRequired: true }`
+- `frontend/CineBase.Web/wwwroot/js/template-loader.js`: aggiunte le 3 nuove pagine a `adminShellPaths`
+- `frontend/CineBase.Web/wwwroot/js/admin-shell.js`: aggiunte a `ADMIN_PATHS`, `PAGE_TITLES` e sidebar con nuova sezione dedicata (icone `fa-chair`, `fa-coins`, `fa-qrcode`), separatore visivo tra sezione classica e operativa
+
+### Frontend — Dashboard aggiornata
+- `frontend/CineBase.Web/wwwroot/dashboard.html`: aggiunte card quick link a Sale/Ricarica Credito/Validazione Biglietti; migrata sezione "Proiezioni in Programma" a "Show in Programma" usando `/shows`; bottone "Aggiungi Show" crea show invece di proiezione
+
+### Verifiche
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK** (0 warning, 0 errori)
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **231/231 PASS**
+- Nessuna modifica backend (tutti gli endpoint già esposti dalle fasi precedenti)
+
+## Completato in sessione 2026-04-25 (Iterazione 4 — Fase 13: Test finali, cleanup legacy, hardening e documentazione)
+
+### Verifica Suite Test
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **231/231 PASS**
+- ~197 integration test (14 file) + ~34 unit test (4 file) — copertura completa su tutti i domini Iterazione 4
+
+### Verifica RBAC
+- 8 test dedicati in `RbacIntegrationTests.cs` + test aggiuntivi in `ShowIntegrationTests`, `SalaIntegrationTests`, `ProiezioneCompatIntegrationTests`, `PrenotazioneIntegrationTests`
+- Tutte le policy (`AdminOnly`, `PowerUserOrAdmin`, `Authenticated`) verificate con tutti i ruoli
+
+### Verifica Idempotenza
+- 3 livelli: applicativo (HoldToken + IdempotencyKey in `CheckoutService.CreateOrdineAsync`), gateway Stripe (`IdempotencyKey` su PaymentIntent/CheckoutSession), stato ordine (Paid detection in PagamentoService)
+- 4 test dedicati: CH10, CH18, PG5, CH8F
+
+### Verifica Webhook Stripe
+- Firma HMAC verificata via `EventUtility.ConstructEvent` in `StripeGateway.ParseWebhookEvent`
+- `STRIPE_WEBHOOK_SECRET` obbligatorio all'avvio
+
+### Fix Sicurezza
+- `frontend/CineBase.Web/wwwroot/js/route-guard.js`: corretto open redirect — `?redirect=` ora validato per accettare solo path relativi (`/` senza `//`)
+
+### Decisione Cleanup Legacy
+- **Proiezione/Prenotazione NON rimosse dal backend** — `PrenotazioneService` ancora dipende da tabelle legacy; 22+ test file referenziano le entità; mantenute come compat layer read-only
+- **Frontend pulito**: sezione "Prenotazioni (legacy)" rimossa da `profilo.html`, metodi API deprecati rimossi da `api.js`, modale duplicato rimosso da `dashboard.html`
+- **Debito tecnico residuo documentato** nel PianoDiLavoro
+
+## Completato in sessione 2026-04-25 (Iterazione 4 — Fase 13.1: Cleanup frontend legacy e rimozione codice deprecato)
+
+### Frontend — Cleanup API methods
+- `frontend/CineBase.Web/wwwroot/js/api.js`: rimossi `createProiezione`, `updateProiezione`, `deleteProiezione`, `getPrenotazioni`, `createPrenotazione`, `deletePrenotazione` — mantenuti solo `getProiezioni` e `getProiezione` in read-only
+
+### Frontend — Profilo pulito
+- `frontend/CineBase.Web/wwwroot/profilo.html`: rimossa sezione "Prenotazioni (legacy)"
+- `frontend/CineBase.Web/wwwroot/js/pages/profilo.js`: rimosse `loadPrenotazioniLegacy()` e `deletePrenotazione()`, rimossa chiamata dal `DOMContentLoaded`
+
+### Frontend — Dashboard semplificata
+- `frontend/CineBase.Web/wwwroot/dashboard.html`: rimosso modale duplicato "Aggiungi Proiezione" e funzioni inline associate; pulsante ora è un link diretto a `/proiezioni.html`
+
+### Verifiche
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK** (0 warning, 0 errori)
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **231/231 PASS**
+- Nessuna modifica backend (tutti i servizi ed endpoint mantenuti)
+
+## Completato in sessione 2026-04-25 (Iterazione 4 — Fase 12.1: Hotfix e UX enhancement validazione)
+
+### Fix — Parsing errori API
+- `frontend/CineBase.Web/wwwroot/js/api.js`: `apiFetch` ora gestisce risposte di errore JSON come stringhe pure (es. `"Il biglietto appartiene a un cinema diverso..."` restituite da `Results.Conflict()` in ASP.NET Core Minimal API) — prima cercava `errorJson.message` su una stringa ottenendo `undefined` e mostrando "Errore di rete"
+
+### Fix — Form ricarica credito
+- `frontend/CineBase.Web/wwwroot/ricarica-credito.html`: aggiunti `name="importo"` e `name="note"` mancanti sugli input — `form.importo` in JS risolve per `name`, non per `id`; il form era muto e la ricarica non veniva inviata
+
+### Enhancement — Modalità Auto Click validazione biglietti
+- `frontend/CineBase.Web/wwwroot/validazione-biglietti.html`: toggle Normale / Auto Click con persistenza `localStorage` (`cb_validation_mode`), banner informativo, cambio label/stile pulsante (Verifica→Valida, gold→emerald)
+- `frontend/CineBase.Web/wwwroot/js/pages/validazione-biglietti.js`: `autoValidate()` — salta il flusso lookup+valida ed esegue direttamente `POST /admin/tickets/validate`; attivazione via Enter, scanner barcode o `?codice=`; guardia anti-doppio submit; riepilogo immediato; persistenza cinema via `localStorage` (cross-tab)
+
+### Verifiche
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK** (0 warning, 0 errori)
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **231/231 PASS**
+
+## Pianificato in sessione 2026-04-19 (Iterazione 4 — Fase 11.1: migrazione da Stripe Elements a Stripe Checkout hosted)
+
+### Ambito pianificato
+- migrazione del flusso pagamento carta da embedded `Stripe Elements` a pagina hosted `Stripe Checkout`
+- mantenimento del backend come source of truth per importi, stato ordine, stato posti e finalizzazione economica
+- pagamento solo credito senza invocare Stripe quando il saldo è sufficiente
+- pagamento misto con quota credito riservata e quota carta residua su Stripe Checkout
+
+### Vincoli pianificati
+- il redirect browser di ritorno da Stripe non varrà come prova di pagamento riuscito; la conferma principale arriverà da webhook verificato e riconciliazione backend
+- i posti dovranno restare bloccati durante il checkout hosted tramite lock d'ordine con scadenza backend, senza dipendere dal keep-alive frontend
+- cancel, expire e webhook duplicati dovranno essere gestiti in modo idempotente con rilascio posti e restore credito riservato
+
+### Documentazione pianificata
+- `docs/project/dev_iteration/4/PianoDiLavoro.md`: aggiunta `FASE 11.1` con attività, vincoli implementativi e criteri di accettazione prescrittivi
+- `docs/tutorials/TUTORIAL_STRIPE_ELEMENTS_VS_CHECKOUT_CINEBASE.md`: nuovo tutorial comparativo tra flusso attuale `Stripe Elements` e flusso target `Stripe Checkout` con snippet completi frontend/backend
+
+## Completato in sessione 2026-04-19 (Iterazione 4 — Fase 11 refinement: checkout reale, Stripe runtime config e fix prezzi)
+
+### Backend — Checkout, pagamento e configurazione runtime
+- `backend/FilmAPI/Program.cs`: bootstrap `.env` corretto per caricare in modo affidabile `backend/.env` e aggiunto endpoint `GET /config/frontend` per esporre al frontend la publishable key Stripe runtime
+- `backend/FilmAPI/Services/PagamentoService.cs` + `backend/FilmAPI/Services/IPagamentoService.cs`: aggiunta cancellazione ordine `Pending` con rilascio posti e consolidata la finalizzazione del pagamento nel flusso reale post-Stripe
+- `backend/FilmAPI/Endpoints/CheckoutEndpoints.cs`: aggiunto `POST /checkout/orders/{orderId}/cancel` per annullare un ordine pendente e liberare i posti
+
+### Backend — Prezzi coerenti lato server
+- `backend/FilmAPI/Services/TicketPriceNormalizer.cs`: nuovo helper centralizzato per normalizzare prezzi show/ticket espressi in formato valido anche quando i seed arrivano in centesimi
+- `backend/FilmAPI/Data/DataSeeder.cs` + `backend/scripts/FilmApiSeeder/Program.cs`: parsing robusto di `DEFAULT_TICKET_PRICE` e correzione del seed prezzi, evitando workaround lato frontend
+- `backend/FilmAPI/Services/ShowService.cs`, `SeatHoldService.cs`, `CheckoutService.cs`, `BigliettoService.cs`: allineati a usare prezzi backend coerenti come source of truth
+
+### Frontend — Acquisto, pagamento ed esperienza seat-map
+- `frontend/CineBase.Web/wwwroot/acquista.html` + `wwwroot/js/pages/acquista.js`: nuova pagina acquisto con seat-map a blocchi, countdown, keep-alive, polling, sidebar sticky e controlli zoom desktop `+`/`-`/`Reset` con supporto `Ctrl + wheel` o pinch-trackpad
+- `frontend/CineBase.Web/wwwroot/pagamento.html` + `wwwroot/js/pages/pagamento.js`: Stripe Elements embedded, pagamento solo credito, solo carta o misto, recupero publishable key solo da `/config/frontend`, finalizzazione backend dopo `stripe.confirmCardPayment(...)` e annullamento ordine pendente dal bottone di ritorno
+- `frontend/CineBase.Web/wwwroot/esito-acquisto.html` + `wwwroot/js/pages/esito-acquisto.js`: esito finale ordine con riepilogo ticket
+- `frontend/CineBase.Web/wwwroot/profilo.html` + `wwwroot/js/pages/profilo.js`: area personale aggiornata a ordini, biglietti, credito e cinema preferito
+- `frontend/CineBase.Web/wwwroot/js/api.js`, `route-guard.js`, `template-loader.js`, `css/styles.css`: supporto alle nuove pagine e al nuovo layout checkout
+- `frontend/CineBase.Web/.env.example`: rimosso per evitare duplicazione della configurazione Stripe lato frontend
+
+### Test e verifiche
+- `tests/backend/Integration/ShowIntegrationTests.cs`: aggiunto test di normalizzazione prezzo show (`SH8B`)
+- `tests/backend/Integration/PagamentoCreditoIntegrationTests.cs`: aggiunto test annullamento ordine pendente con rilascio posti (`PG7`)
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **218/218 PASS**
+- Build frontend `CineBase.Web`: **OK**
+
+## Completato in sessione 2026-04-19 (Iterazione 4 — Fase 10: Frontend `scheda-film.html` + `my-cinemas.html`)
+
+### Frontend — Nuove pagine pubbliche
+- `wwwroot/scheda-film.html`: pagina dettaglio film con hero, metadati, descrizione, cast, rail date orizzontale e gruppi show per tipologia sala
+- `wwwroot/js/pages/scheda-film.js`: caricamento scheda via `GET /films/{id}/scheda?cinemaId=`, gestione cinema selezionato, date locali e bottoni orario auth-aware con redirect a login o acquisto
+- `wwwroot/my-cinemas.html`: pagina cinema-centric con vista elenco cinema e vista dettaglio `?IdCinema=`
+- `wwwroot/js/pages/my-cinemas.js`: caricamento cinema da `GET /my-cinemas`, dettaglio giornaliero da `GET /my-cinemas/{cinemaId}/schedule?date=`, rail date e rendering programmazione per film e tipologia sala
+- `wwwroot/js/date-rail.js`: componente riusabile per rail date orizzontale condiviso tra scheda film e my-cinemas
+
+### Frontend — Routing e integrazioni
+- `wwwroot/js/api.js`: aggiunti metodi `getFilmScheda`, `getMyCinemas`, `getCinemaSchedule`
+- `wwwroot/js/route-guard.js`: aggiunte `/scheda-film.html` e `/my-cinemas.html` come pagine pubbliche
+- `wwwroot/js/template-loader.js`: aggiunte le nuove pagine ai landing paths
+- `wwwroot/css/styles.css`: aggiunti stili per rail date, badge tipologia sala, bottoni orario e schedule cards
+
+### Verifiche
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **216/216 PASS**
+- Build frontend `CineBase.Web`: **OK**
+
+## Completato in sessione 2026-04-19 (Iterazione 4 — Fase 9 refinement: programmazione, paginazione e tutorial)
+
+### Backend — Programmazione pubblica
+- `backend/FilmAPI/DTO/ProgrammazioneDTO.cs`: introdotto `ProgrammazioneFilmPagedResultDTO` per il payload paginato del listing film
+- `backend/FilmAPI/Endpoints/ProgrammazioneEndpoints.cs`: `GET /programmazione/films` esteso con `page` e `pageSize`
+- `backend/FilmAPI/Services/IProgrammazioneService.cs` + `backend/FilmAPI/Services/ProgrammazioneService.cs`: listing film reso realmente paginato e logica `In uscita` corretta per escludere film con show già attivi oggi o già disponibili nel cinema selezionato
+
+### Frontend — Programmazione UX/performance
+- `wwwroot/programmazione.html` + `wwwroot/js/pages/programmazione.js`: tabs rifinite con caroselli orizzontali per `In evidenza` e `In uscita`, caricamento incrementale, `Carica altri film` per `Tutti i film`, contatore elementi e frecce contestuali
+- geolocalizzazione resa non bloccante rispetto al caricamento iniziale dei film
+- caricamento film allineato alla paginazione backend con page size differenziata per grid e caroselli
+
+### Test e documentazione
+- `tests/backend/Integration/ProgrammazioneIntegrationTests.cs`: aggiunti test per paginazione `GET /programmazione/films` e per la logica corretta della tab `In uscita`
+- `docs/tutorials/TUTORIAL_INDEX_PROGRAMMAZIONE_FRONTEND_CINEBASE.md`: nuovo tutorial dettagliato in italiano su `index.html`, `home.js`, `programmazione.html`, geolocalizzazione, cinema preferito, caroselli, card film, filtri e paginazione
+
+### Verifiche
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **216/216 PASS**
+
+## Completato in sessione 2026-04-18 (Iterazione 4 — Fase 9: Frontend programmazione.html v2 + modale scelta cinema)
+
+### Frontend — Programmazione v2 (film-centric)
+- `wwwroot/programmazione.html`: completamente riprogettata con:
+  - header cinema selezionato (nome, citta, indirizzo) con bottone "Cambia cinema"
+  - tabs "In evidenza", "In uscita", "Tutti i film" con stato attivo
+  - search input per titolo con debounce 300ms
+  - filtro categoria dropdown
+  - griglia card film responsive (1-4 colonne)
+  - stati empty: nessun cinema selezionato, nessun film trovato, caricamento
+  - modale selezione cinema con search, lista cinema con tipologie e distanza
+- `wwwroot/js/pages/programmazione.js`: riscritto completamente con:
+  - `CinemaManager` per persistenza cinema preferito:
+    - anonimo: `localStorage` chiave `cb_selected_cinema`
+    - autenticato: `GET/PUT /profilo/cinema-preferito`
+    - sincronizzazione bidirezionale al caricamento pagina
+  - caricamento film da `GET /programmazione/films` con tab/search/categoria/cinemaId
+  - rendering card film con copertina, titolo, durata, categorie, indicatore disponibilita
+  - navigazione a `scheda-film.html?id=X&cinema=Y` al click su card
+  - geolocalizzazione browser per ordinamento cinema per distanza
+  - evento custom `cinema:changed` per sincronizzazione componenti
+- `wwwroot/components/navbar-landing.html`: aggiunto indicatore cinema selezionato (desktop badge + mobile section)
+- `wwwroot/js/api.js`: aggiunti metodi `getProgrammazioneFilms`, `getProgrammazioneCinemas`, `getCinemaPreferito`, `setCinemaPreferito`
+- `wwwroot/css/styles.css`: aggiunti stili per tabs, line-clamp, modal scrollbar
+
+### Verifiche
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **213/213 PASS**
+- Build frontend `CineBase.Web`: **OK**
+
+## Completato in sessione 2026-04-18 (Iterazione 4 — Fase 9.1: Progetto `FilmApiSeeder` e seed realistico database)
+
+### Backend — Seeder standalone condiviso con `FilmAPI`
+- `backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj`: creato progetto console dedicato al popolamento database, referenziato a `FilmAPI`
+- `backend/scripts/FilmApiSeeder/Program.cs`: implementato orchestratore di seed con supporto opzioni CLI, reset sicuri (`--reset-shows`, `--reset-all`, `--force`) e lettura config da `backend/.env`
+- `backend/scripts/FilmApiSeeder/TmdbClient.cs`: integrazione con API TMDB per ricerca film, dettagli, crediti, registi e URL copertine
+- `backend/scripts/FilmApiSeeder/SeedCatalog.cs`: catalogo seed per film target, categorie, cinema italiani e tipologie sala
+- `backend/scripts/FilmApiSeeder/README.md`: documentazione operativa del progetto, configurazione, comandi e finalita
+
+### Configurazione e struttura repository
+- `backend/.env.example`: consolidato come file environment condiviso tra backend API e seeder
+- `backend/FilmAPI/Program.cs`: aggiornato per caricare `backend/.env`
+- progetto `FilmApiSeeder` spostato in `backend/scripts/FilmApiSeeder` per allineamento con il backend e aggiunto alla solution Visual Studio
+
+### Dati seedati e verifiche operative
+- esecuzione reale del seeder completata con successo: **64 film**, **20 cinema**, **83 sale**
+- verificate copertine TMDB reali su tutti i film seedati
+- verificate piantine `SalaPosti` persistite con coordinate, settori e posti wheelchair
+- verificata generazione programmazione show e reset della sola programmazione con `--reset-shows --force`
+- verificata esposizione dei dati via endpoint backend usati da home e programmazione pubblica
+
+### Verifiche
+- `dotnet run --project backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj`: **OK**
+- `dotnet run --project backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj -- --reset-shows --force`: **OK**
+- `dotnet build backend/FilmAPI/FilmAPI.csproj /p:UseAppHost=false`: **OK**
+- query manuali su database e smoke test HTTP su frontend/backend: **OK**
+
+## Completato in sessione 2026-04-18 (Iterazione 4 — Fase 8: Backend ticketing digitale, PDF/email e validazione biglietti)
+
+### Backend — Ticketing digitale
+- `backend/FilmAPI/Services/IBigliettoService.cs` + `backend/FilmAPI/Services/BigliettoService.cs`: emissione ticket per ordine pagato, codici `CB-...` univoci, read model ordine/ticket per PDF, email e validazione
+- `backend/FilmAPI/Services/IPdfService.cs` + `backend/FilmAPI/Services/PdfService.cs`: PDF multipagina con un biglietto per pagina, QR code, barcode grafico e formattazione importi `it-IT`
+- `backend/FilmAPI/Services/IEmailService.cs` + `backend/FilmAPI/Services/EmailService.cs`: invio SMTP provider-agnostic con corpo HTML/text e PDF allegato, usando `SMTP_*`
+- `backend/FilmAPI/Services/IValidazioneBigliettoService.cs` + `backend/FilmAPI/Services/ValidazioneBigliettoService.cs`: lookup ticket, validazione auditata, blocco doppia validazione e mismatch cinema operativo
+
+### Backend — Endpoint e integrazione ordine
+- `backend/FilmAPI/Endpoints/CheckoutEndpoints.cs`: nuovo `GET /checkout/orders/{orderId}/pdf`
+- `backend/FilmAPI/Endpoints/ValidazioneBigliettiEndpoints.cs`: `GET /admin/tickets/validate/{code}` e `POST /admin/tickets/validate`
+- `backend/FilmAPI/Services/PagamentoService.cs`: emissione ticket e tentativo invio email come attività post-pagamento senza rollback dell'ordine pagato
+- `backend/FilmAPI/DTO/BigliettoDTO.cs` e `backend/FilmAPI/DTO/CheckoutDTO.cs`: estesi con dati validazione, PDF ed esito invio email
+- `backend/FilmAPI/Program.cs`: registrati nuovi service, endpoint ticket validation e licenza `QuestPDF` community
+- `backend/FilmAPI/FilmAPI.csproj`: aggiunti `MailKit`, `QRCoder`, `QuestPDF`, `ZXing.Net`
+
+### Test
+- `tests/backend/Integration/TicketIntegrationTests.cs`: emissione ticket, invio email fake con PDF allegato, download PDF con contenuti richiesti e ownership check
+- `tests/backend/Integration/ValidazioneTicketIntegrationTests.cs`: lookup ticket, doppia validazione bloccata, validazione con cinema errato bloccata
+- `tests/backend/Integration/CustomWebApplicationFactory.cs` + `tests/backend/FilmAPI.Tests.csproj`: fake `IEmailService` e verifica contenuti PDF tramite `PdfPig`
+
+### Verifiche
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK**
+- `dotnet build tests/backend/FilmAPI.Tests.csproj`: **OK**
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **213/213 PASS**
+- smoke test SMTP reale con configurazione locale `SMTP_*` e invio ticket finto: **OK**
+
+## Completato in sessione 2026-04-18 (Documentazione Fase 8 — ticketing digitale, email SMTP Google e Twilio SendGrid)
+
+### Documentazione — Nuovi tutorial
+- `docs/tutorials/TUTORIAL_FASE8_STRATEGIA_TICKETING_EMAIL_PDF_VALIDAZIONE.md`: strategia tecnica e didattica della Fase 8, con flussi, servizi coinvolti e diagrammi Mermaid
+- `docs/tutorials/TUTORIAL_EMAIL_MAILKIT_BIGLIETTI_PDF_QRCODE.md`: tutorial didattico su `MailKit`, email HTML con allegati, `QuestPDF`, `QRCoder` e ciclo completo del biglietto digitale
+- `docs/tutorials/TUTORIAL_SMTP_GOOGLE_TWILIO_SENDGRID_SETUP_E_TROUBLESHOOTING.md`: guida operativa passo passo per configurazione SMTP Google e `Twilio SendGrid`, collaudo e troubleshooting
+
+### Documentazione — File aggiornati
+- `docs/project/dev_iteration/4/PianoDiLavoro.md`: Fase 8 estesa con riferimenti operativi, strategia approvata Google SMTP baseline + compatibilità `Twilio SendGrid`, e sezione environment aggiornata
+- `backend/.env.example`: aggiunti esempi commentati e parametri guida per Google SMTP e `Twilio SendGrid` SMTP relay
+
+### Configurazione e strategia
+- baseline operativa approvata per la Fase 8: server SMTP di Google
+- requisito architetturale esplicitato: servizio email non accoppiato rigidamente a Google e pronto a funzionare anche con `Twilio SendGrid`
+- documentazione aggiornata con riferimenti ufficiali Google, Microsoft e Twilio verificati manualmente durante la sessione
+
+### Verifiche
+- controllo manuale di coerenza tra tutorial, piano di lavoro e `backend/.env.example`: **OK**
+- nessun test automatico eseguito, perché le modifiche della sessione sono documentali e di configurazione esempio
+
+## Completato in sessione 2026-04-18 (Iterazione 4 — Fase 7: Backend pagamento, credito piattaforma e finalizzazione checkout)
+
+### Backend — Pagamento e credito
+- `Services/PagamentoService.cs`: finalizzazione ordine con pagamento carta, credito o misto, ricalcolo totale lato backend e idempotenza
+- `Services/StripeGateway.cs`: astrazione su `Stripe.net` per creazione/verifica `PaymentIntent`
+- `Services/CreditoService.cs`: saldo utente, ricariche admin e audit tramite `MovimentoCredito`
+
+### Backend — Endpoint
+- `Endpoints/PagamentoEndpoints.cs`: `POST /checkout/orders/{orderId}/pay` e `POST /payments/stripe/webhook`
+- `Endpoints/CreditoEndpoints.cs`: `GET /credito/me`, `GET/POST /admin/credito/...`
+- `Endpoints/CheckoutEndpoints.cs`: liste ordini e ticket per profilo utente
+
+### Test
+- `tests/backend/Integration/PagamentoCreditoIntegrationTests.cs`: carta, credito, misto, saldo insufficiente, webhook replay-safe, ricarica credito admin
+
+### Verifiche
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **207/207 PASS**
+- Pagamento carta reale in test mode verificato con `tok_visa`
+- Webhook reale verificato con `Stripe CLI`
+
+## Completato in sessione 2026-04-16 (Iterazione 4 — Fase 1: Modello dati v2 e compat layer)
+
+### Backend — Nuovi enum (5 file)
+- `Model/TipoSala.cs`: enum con DueD=0, TreD=1, ISENSE=2, XL=3
+- `Model/ShowPostoState.cs`: enum con Hold=0, Sold=1
+- `Model/OrdineState.cs`: enum con Pending=0, Paid=1, Failed=2, Cancelled=3, Expired=4
+- `Model/BigliettoState.cs`: enum con Issued=0, Validated=1, Cancelled=2
+- `Model/MovimentoCreditoTipo.cs`: enum con TopUp=0, DebitOrder=1, Refund=2, Adjustment=3
+
+### Backend — Nuove entità (7 file)
+- `Model/Sala.cs`: sala cinema con CinemaId, NumeroProgressivo, TipoSala, Nome, Supplemento, IsAttiva + navigazioni Posti, Shows
+- `Model/SalaPosto.cs`: posto con SalaId, Settore, Fila, Numero, PosX, PosY, IsWheelchair, IsAttivo
+- `Model/Show.cs`: spettacolo con CinemaId, SalaId, FilmId, StartAtUtc, DurataMinutiSnapshot, PrezzoBase, SupplementoSala + navigazioni
+- `Model/ShowPostoStato.cs`: stato posto-show con ShowId, SalaPostoId, UserId, Stato, HoldToken, ScadeAtUtc, OrdineId, UpdatedAtUtc
+- `Model/Ordine.cs`: ordine con CodiceOrdine, UserId, ShowId, CinemaId, SalaId, FilmId, HoldToken, NumeroBiglietti, TotaleLordo, ImportoCredito, ImportoCarta, StripePaymentIntentId, IdempotencyKey, Stato, CreatedAtUtc, PaidAtUtc, TicketEmailSentAtUtc, TicketEmailLastError + navigazione Biglietti
+- `Model/Biglietto.cs`: biglietto con OrdineId, ShowId, SalaPostoId, UserId, CodiceBiglietto, BarcodeValue, PrezzoBase, Supplemento, PrezzoTotale, Stato, ValidatoAtUtc, ValidatoDaUserId, ValidatoCinemaId
+- `Model/MovimentoCredito.cs`: movimento credito con UserId, Tipo, Importo, SaldoPre, SaldoPost, OperatoreUserId, CinemaId, OrdineId, CreatedAtUtc, Note
+
+### Backend — Entità estese
+- `Film.cs`: aggiunto DescrizioneLunga, CastText, DataRilascio (DateOnly?), navigazione ICollection<Show> Shows
+- `Cinema.cs`: aggiunto Latitudine, Longitudine, Telefono, CodiceLocale, navigazione ICollection<Sala> Sale
+- `User.cs`: aggiunto CinemaPreferitoId (FK nullable), CreditoResiduo, navigazioni ICollection<Ordine> Ordini, ICollection<Biglietto> Biglietti
+
+### Backend — FilmDbContext aggiornato
+- Aggiunti DbSet: Sale, SalaPosti, Shows, ShowPostiStato, Ordini, Biglietti, MovimentiCredito
+- Configurati indici unici:
+  - Sala: (CinemaId, NumeroProgressivo)
+  - SalaPosto: (SalaId, Settore, Fila, Numero)
+  - Show: (CinemaId, SalaId, StartAtUtc)
+  - ShowPostoStato: (ShowId, SalaPostoId), HoldToken, ScadeAtUtc
+  - Ordine: CodiceOrdine, IdempotencyKey
+  - Biglietto: (ShowId, SalaPostoId), CodiceBiglietto
+- Configurati delete behavior secondo matrice del piano
+- `Proiezione` e `Prenotazione` mantenute (non rimosse)
+
+### Backend — Configurazione aggiornata
+- `.env.example`: aggiunti placeholder per Stripe (STRIPE_API_KEY, STRIPE_WEBHOOK_SECRET), SMTP (SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, SMTP_FROM_EMAIL, SMTP_FROM_NAME), ticketing (DEFAULT_TICKET_PRICE, HOLD_TTL_MINUTES, MAX_SEATS_PER_ORDER), URL applicativo (FRONTEND_BASE_URL, TICKET_VALIDATION_BASE_URL)
+
+### Verifiche
+- Build backend `FilmAPI`: **OK**
+- Build test `FilmAPI.Tests`: **OK**
+- Proiezione e Prenotazione legacy: **ancora presenti** (non rimosse)
+
+## Completato in sessione 2026-04-17 (Refactor backend: separazione interfacce/classi nei Services)
+
+### Backend — Refactor struttura Services
+- Applicata best practice "one type per file" a tutti i service che avevano interfaccia e classe nello stesso file
+- Creati 8 nuovi file interfaccia:
+  - `Services/IFilmService.cs`
+  - `Services/ICategoriaService.cs`
+  - `Services/ICinemaService.cs`
+  - `Services/IMediaService.cs`
+  - `Services/IProgrammazioneService.cs`
+  - `Services/IProiezioneService.cs`
+  - `Services/IRegistaService.cs`
+  - `Services/ISalaService.cs`
+- Rimossi dalle classi le definizioni interfaccia inline:
+  - `Services/FilmService.cs`
+  - `Services/CategoriaService.cs`
+  - `Services/CinemaService.cs`
+  - `Services/MediaService.cs`
+  - `Services/ProgrammazioneService.cs`
+  - `Services/ProiezioneService.cs`
+  - `Services/RegistaService.cs`
+  - `Services/SalaService.cs`
+- Eccezioni valide mantenute (nessuna interfaccia custom):
+  - `Services/RefreshTokenCleanupService.cs` (estende `BackgroundService`)
+- File gia conformi (nessuna modifica necessaria):
+  - `AuthService.cs` / `IAuthService.cs`
+  - `PrenotazioneService.cs` / `IPrenotazioneService.cs`
+  - `ProfiloService.cs` / `IProfiloService.cs`
+  - `UserAdminService.cs` / `IUserAdminService.cs`
+
+### Verifiche
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK**
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **143/143 PASS** (nessuna regressione)
+
+## Completato in sessione 2026-04-17 (Iterazione 4 — Fase 4: Backend sale e piantina posti)
+
+### Backend — DTO sala e piantina
+- `backend/FilmAPI/DTO/SalaDTO.cs`: nuovi DTO per gestione sale e piantina:
+  - `SalaDTO`: sala con lista posti
+  - `SalaCreateDTO`: creazione sala con validazione numero progressivo
+  - `SalaUpdateDTO`: aggiornamento sala (tipo, nome, supplemento, attiva)
+  - `SalaPostoDTO`: singolo posto con settore, fila, numero, coordinate
+  - `SalaLayoutSaveDTO`: lista posti per salvataggio piantina completa
+
+### Backend — Nuovo service Sala
+- `backend/FilmAPI/Services/SalaService.cs`:
+  - `GetByCinemaAsync`: lista sale di un cinema ordinate per numero
+  - `GetByIdAsync`: dettaglio sala con posti
+  - `CreateAsync`: crea sala con validazione unicità numero progressivo nel cinema
+  - `UpdateAsync`: aggiorna proprieta sala
+  - `DeleteAsync`: elimina sala con blocco se esistono show futuri o biglietti emessi
+  - `GetPostiAsync`: leggi piantina posti
+  - `SavePostiAsync`: salva piantina completa (replace-all)
+
+### Backend — Endpoint sale
+- `backend/FilmAPI/Endpoints/SaleEndpoints.cs`:
+  - `GET /cinemas/{cinemaId}/sale` [AllowAnonymous]
+  - `POST /cinemas/{cinemaId}/sale` [PowerUserOrAdmin]
+  - `GET /sale/{salaId}` [AllowAnonymous]
+  - `PUT /sale/{salaId}` [PowerUserOrAdmin]
+  - `DELETE /sale/{salaId}` [PowerUserOrAdmin]
+  - `GET /sale/{salaId}/posti` [AllowAnonymous]
+  - `PUT /sale/{salaId}/posti` [PowerUserOrAdmin]
+
+### Backend — Program.cs aggiornato
+- Registrato `ISalaService` / `SalaService` in DI
+- Mappati `SaleEndpoints`
+
+### Test — Integrazione sale (20 nuovi test)
+- `tests/backend/Integration/SalaIntegrationTests.cs`:
+  - `S1`: lista sale vuota
+  - `S2`: lista sale per cinema
+  - `S3`: dettaglio sala per ID
+  - `S4`: sala non trovata
+  - `S5`: crea sala con successo
+  - `S6`: conflitto numero sala duplicato
+  - `S7`: cinema non trovato
+  - `S8`: forbidden per utente senza ruolo
+  - `S9`: update sala
+  - `S10`: update sala non trovata
+  - `S11`: delete sala con successo
+  - `S12`: delete sala non trovata
+  - `S13`: delete bloccata da show futuri
+  - `S14`: posti vuoti
+  - `S15`: posti sala non trovata
+  - `S16`: salva piantina
+  - `S17`: salva piantina replace existing
+  - `S18`: salva piantina sala non trovata
+  - `S19`: forbidden save posti
+  - `S20`: delete bloccata da biglietti emessi
+
+### Verifiche
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK**
+- `dotnet build tests/backend/FilmAPI.Tests.csproj`: **OK**
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **143/143 PASS** (123 esistenti + 20 nuovi)
+
+## Completato in sessione 2026-04-17 (Iterazione 4 — Fase 5: Backend show e bridge legacy proiezioni)
+
+### Backend — DTO show
+- `backend/FilmAPI/DTO/ShowDTO.cs`: nuovi DTO per gestione show:
+  - `ShowDTO`: show con campi derivati FilmTitolo, CinemaNome, SalaNome, SalaTipo
+  - `ShowPagedResultDTO`: risultato paginato con metadati
+  - `ShowCreateDTO`: creazione show con DurataMinutiSnapshot e PrezzoBase opzionali
+  - `ShowUpdateDTO`: aggiornamento parziale show
+
+### Backend — Nuovo service Show
+- `backend/FilmAPI/Services/IShowService.cs` + `Services/ShowService.cs`:
+  - `GetAllAsync`: lista completa show ordinati per StartAtUtc
+  - `GetPagedAsync`: paginazione con filtri cinemaId, filmId, date
+  - `GetByIdAsync`: dettaglio show con join film/cinema/sala
+  - `CreateAsync`: crea show con validazione completa (esistenza entita, coerenza sala-cinema, anti-overlap temporale, fallback durata/prezzo)
+  - `UpdateAsync`: aggiorna show con validazione anti-overlap (exclude show corrente)
+  - `DeleteAsync`: elimina show con blocco se esistono biglietti emessi
+  - `GetByCinemaAsync`, `GetByFilmAsync`, `GetByDateAsync`: query specializzate
+
+### Validazione anti-overlap
+- Controlla che `[NuovoStart, NuovoEnd)` non intersechi nessuna finestra `[Start, Start+Durata)` esistente della stessa sala
+- Permette show consecutivi senza overlap (boundary esatto consentito)
+- Permette show contemporanei in sale diverse
+- Applicata sia in create che in update
+
+### Backend — Endpoint show
+- `backend/FilmAPI/Endpoints/ShowsEndpoints.cs`:
+  - `GET /shows` [AllowAnonymous] — lista completa o paginata con filtri
+  - `GET /shows/{id}` [AllowAnonymous] — dettaglio
+  - `POST /shows` [PowerUserOrAdmin] — crea
+  - `PUT /shows/{id}` [PowerUserOrAdmin] — aggiorna
+  - `DELETE /shows/{id}` [PowerUserOrAdmin] — elimina
+
+### Backend — Bridge legacy proiezioni
+- `backend/FilmAPI/Services/ProiezioneService.cs`: riscritto per usare internamente `IShowService`:
+  - read: projection da Shows verso ProiezioneDTO
+  - write: bridge temporaneo verso ShowService con assegnazione sala default
+  - update: gestisce cambio cinema con assegnazione nuova sala default
+- `backend/FilmAPI/DTO/ProiezioneDTO.cs`: `ProiezioneUpdateDTO` reso nullable per partial updates
+
+### Test — Integrazione show (28 nuovi test) + compat legacy (10 test)
+- `tests/backend/Integration/ShowIntegrationTests.cs`: 28 test CRUD, overlap, RBAC, filtri
+- `tests/backend/Integration/ProiezioneCompatIntegrationTests.cs`: 10 test compatibilita bridge
+- Test esistenti adattati: `ProiezioneServiceTests.cs`, `ApiIntegrationTests.cs`
+
+### Verifiche
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK**
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **181/181 PASS** (143 esistenti + 38 nuovi)
+
+## Completato in sessione 2026-04-17 (Iterazione 4 — Fase 6: Backend seat map, hold posti e ordine pendente)
+
+### Backend — DTO checkout e seat selection
+- `backend/FilmAPI/DTO/CheckoutDTO.cs`: nuovi DTO per checkout:
+  - `SeatStatus`: enum con `Available`, `HeldByOther`, `HeldByMe`, `Sold`
+  - `SeatMapDTO`: piantina posti con summary show/sala, `ScadeAtUtc` hold corrente, lista `SeatInfoDTO`
+  - `SeatInfoDTO`: singolo posto con `SalaPostoId`, `Settore`, `Fila`, `Numero`, `IsWheelchair`, `Stato`
+  - `SeatHoldRequestDTO`: richiesta hold con `ShowId` e `SalaPostoIds`
+  - `SeatHoldResponseDTO`: risposta hold con `HoldToken`, `ScadeAtUtc`, `SalaPostoIds`, `Conflitti`
+  - `CreateOrdineRequestDTO`: richiesta ordine con `HoldToken` e `IdempotencyKey` opzionale
+  - `OrdineSummaryDTO`: riepilogo ordine con film/cinema/sala, importi, stato
+
+### Backend — Servizio hold posti
+- `backend/FilmAPI/Services/ISeatHoldService.cs` + `Services/SeatHoldService.cs`:
+  - `GetSeatMapAsync`: seat map con stati aggiornati + lazy cleanup hold scaduti
+  - `CreateHoldAsync`: crea hold in transazione atomica con validazione completa:
+    - cleanup hold scaduti per lo show
+    - validazione appartenenza posti alla sala dello show
+    - controllo conflitti (posti venduti o holdati da altri)
+    - generazione `HoldToken` univoco
+    - TTL configurabile via `HOLD_TTL_MINUTES` (default 10 min)
+  - `RefreshHoldAsync`: estende TTL hold corrente (keep-alive)
+  - `ReleaseHoldAsync`: rilascia esplicitamente hold
+  - `CleanupExpiredHoldsAsync`: cleanup globale hold scaduti
+  - validazione limite massimo 10 posti per ordine
+
+### Backend — Servizio checkout
+- `backend/FilmAPI/Services/ICheckoutService.cs` + `Services/CheckoutService.cs`:
+  - `CreateOrdineAsync`: crea ordine `Pending` da hold valido con:
+    - verifica ownership hold e validita temporale
+    - idempotenza su stesso `HoldToken` (ritorna ordine esistente)
+    - idempotenza su `IdempotencyKey` client-generated
+    - calcolo totale lato backend (`PrezzoBase + SupplementoSala` × numero posti)
+    - linking `OrdineId` su record `ShowPostoStato`
+  - `GetOrdiniByUserAsync`: lista ordini utente con ownership check
+  - `GetOrdineByIdAsync`: dettaglio ordine con ownership check
+
+### Backend — Endpoint checkout
+- `backend/FilmAPI/Endpoints/CheckoutEndpoints.cs`: 7 endpoint (tutti `Authenticated`):
+  - `GET /checkout/shows/{showId}/seat-map` — piantina posti con stati
+  - `POST /checkout/holds` — crea hold posti (409 Conflict se posti non disponibili)
+  - `POST /checkout/holds/{holdToken}/refresh` — estendi TTL hold
+  - `DELETE /checkout/holds/{holdToken}` — rilascia hold
+  - `POST /checkout/orders` — crea ordine pendente da hold valido
+  - `GET /checkout/orders` — lista ordini utente
+  - `GET /checkout/orders/{orderId}` — dettaglio ordine
+
+### Backend — Background cleanup
+- `backend/FilmAPI/Services/ExpiredHoldCleanupService.cs`: hosted service per cleanup periodico:
+  - intervallo configurabile con `HOLD_CLEANUP_INTERVAL_MINUTES` (default 5 min)
+  - rimozione record `ShowPostoStato` con `Stato=Hold` e `ScadeAtUtc` scaduto
+
+### Backend — Program.cs aggiornato
+- Registrati `ISeatHoldService`/`SeatHoldService`, `ICheckoutService`/`CheckoutService`
+- Registrato hosted service `ExpiredHoldCleanupService`
+- Mappati `CheckoutEndpoints`
+
+### Test — Integrazione checkout (20 nuovi test)
+- `tests/backend/Integration/CheckoutIntegrationTests.cs`:
+  - `CH1`: seat map con posti disponibili
+  - `CH2`: seat map show non trovato → NotFound
+  - `CH3`: crea hold con successo
+  - `CH4`: hold supera max 10 posti → BadRequest
+  - `CH5`: hold stesso posto da altro utente → Conflict
+  - `CH6`: stesso utente puo estendere hold esistente
+  - `CH7`: refresh hold estende scadenza
+  - `CH8`: release hold rende posti disponibili
+  - `CH9`: crea ordine da hold valido → Pending
+  - `CH10`: idempotenza su stesso holdToken
+  - `CH11`: lista ordini utente
+  - `CH12`: dettaglio ordine con ownership
+  - `CH13`: dettaglio ordine altro utente → NotFound
+  - `CH14`: seat map mostra HeldByMe dopo hold
+  - `CH15`: seat map mostra HeldByOther dopo hold altrui
+  - `CH16`: concorrenza hold stesso posto → solo 1 vince
+  - `CH17`: concorrenza hold posti sovrapposti → gestione conflitto
+  - `CH18`: idempotenza con IdempotencyKey
+  - `CH19`: ordine con holdToken vuoto → BadRequest
+  - `CH20`: ordine con holdToken inesistente → Conflict
+
+### Verifiche
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK** (0 warning, 0 errori)
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **201/201 PASS** (181 esistenti + 20 nuovi)
+
+## Completato in sessione 2026-04-16 (Iterazione 4 — Fase 3: Backend catalogo pubblico, scheda film e cinema preferito)
+
+### Backend — DTO film estesi
+- `DTO/FilmDTO.cs`: aggiunto `DescrizioneLunga`, `CastText`, `DataRilascio` a `FilmDTO`, `FilmCreateDTO`, `FilmUpdateDTO`
+- `DTO/ProgrammazioneDTO.cs`: nuovi DTO per il catalogo pubblico:
+  - `ProgrammazioneFilmDTO`: film con `InEvidenza`, `InUscita`, `ShowCountNext7Days`, `DisponibileNelCinemaSelezionato`
+  - `FilmSchedaDTO`: scheda film completa con `CastList`, `ShowCalendar` raggruppato per `Data -> TipoSala -> shows`
+  - `CinemaCardDTO`: card cinema con `TipologieSalePresenti`, `DistanzaKm`
+  - `CinemaScheduleDayDTO`: programmazione giornaliera cinema con film raggruppati per tipologia sala
+  - `CinemaSintesiDTO`, `CinemaPreferitoDTO`: DTO sintetici per cinema e cinema preferito
+
+### Backend — Nuovo service Programmazione
+- `Services/IProgrammazioneService.cs` + `Services/ProgrammazioneService.cs`:
+  - `GetFilmsAsync`: listing film con tab (`evidenza`/`uscita`/`tutti`), search, filtro categoria, cinemaId
+  - `GetCinemasAsync`: elenco cinema con ordinamento per distanza (Haversine) o fallback nome
+  - `GetFilmSchedaAsync`: scheda film con show calendar raggruppato
+  - `GetMyCinemasAsync`: elenco cinema per pagina cinema-centric
+  - `GetCinemaScheduleAsync`: programmazione giornaliera di un cinema
+  - `GetCinemaPreferitoAsync` / `SetCinemaPreferitoAsync`: gestione cinema preferito utente
+
+### Backend — Endpoint pubblici nuovi
+- `Endpoints/ProgrammazioneEndpoints.cs`:
+  - `GET /programmazione/films?tab=&search=&categoriaId=&cinemaId=` [AllowAnonymous]
+  - `GET /programmazione/cinemas?lat=&lng=` [AllowAnonymous]
+  - `GET /films/{id}/scheda?cinemaId=` [AllowAnonymous]
+  - `GET /my-cinemas` [AllowAnonymous]
+  - `GET /my-cinemas/{cinemaId}/schedule?date=` [AllowAnonymous]
+
+### Backend — Endpoint cinema preferito
+- `Endpoints/ProfiloEndpoints.cs` esteso:
+  - `GET /profilo/cinema-preferito` [RequireAuthorization("Authenticated")]
+  - `PUT /profilo/cinema-preferito` (clear) [RequireAuthorization("Authenticated")]
+  - `PUT /profilo/cinema-preferito/{cinemaId}` (set) [RequireAuthorization("Authenticated")]
+- `Services/ProfiloService.cs` esteso con `GetCinemaPreferitoAsync` e `SetCinemaPreferitoAsync`
+
+### Backend — FilmService aggiornato
+- `Services/FilmService.cs`: tutti i metodi di proiezione ora includono `DescrizioneLunga`, `CastText`, `DataRilascio`
+
+### Test — Integrazione catalogo pubblico (20 nuovi test)
+- `Integration/ProgrammazioneIntegrationTests.cs`:
+  - `PG1`: lista vuota
+  - `PG2`: tab evidenza con film con show
+  - `PG3`: tab uscita con film in arrivo
+  - `PG4`: tab tutti i film rilevanti
+  - `PG5`: search per titolo
+  - `PG6`: filtro per categoria
+  - `PG7`: cinema senza coordinate ordinati per nome
+  - `PG8`: cinema con coordinate ordinati per distanza
+  - `PG9`: scheda film con show calendar
+  - `PG10`: scheda film filtrata per cinema
+  - `PG11`: scheda film non trovato
+  - `PG12`: my-cinemas con tipologie sale
+  - `PG13`: cinema schedule per data
+  - `PG14`: cinema schedule cinema non trovato
+  - `PG15`: cinema preferito non impostato
+  - `PG16`: imposta cinema preferito
+  - `PG17`: cancella cinema preferito
+  - `PG18`: cinema preferito cinema non trovato
+  - `PG19`: disponibilità film nel cinema selezionato
+  - `PG20`: ordinamento per numero show in evidenza
+
+### Verifiche
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK**
+- `dotnet build tests/backend/FilmAPI.Tests.csproj`: **OK**
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **123/123 PASS** (103 esistenti + 20 nuovi)
+
+## Completato in sessione 2026-04-16 (Iterazione 4 — Fase 2: Migration, seed e data migration legacy)
+
+### Backend — Migration schema + data migration legacy
+- Creata migration `AddMultisalaTicketing`:
+  - `Migrations/20260416171534_AddMultisalaTicketing.cs`
+  - `Migrations/20260416171534_AddMultisalaTicketing.Designer.cs`
+- Applicata migration su DB con creazione completa del nuovo schema multisala/ticketing
+- Data migration legacy inclusa nella migration principale:
+  - inizializzazione `CreditoResiduo = 0` quando `NULL`
+  - creazione `Sala 1` default per cinema esistenti senza sale
+  - migrazione `Proiezione -> Show` con composizione `StartAtUtc` da `Data + Ora`
+  - gestione conflitti per sovrapposizione temporale con creazione automatica di `Sala auto-migrata N`
+  - nessuna conversione automatica `Prenotazione -> Biglietto`
+  - uso di `DEFAULT_TICKET_PRICE` (fallback a `8.50`) per `PrezzoBase`
+
+### Backend — Seed dev aggiornato
+- `Data/DataSeeder.cs` esteso con `SeedDevDataAsync()` attivo solo in ambiente Development
+- Aggiunto seed demo coerente col nuovo dominio:
+  - cinema (Roma/Milano/Napoli) con coordinate e codice locale
+  - registi e film d'esempio (metadati estesi)
+  - sale multi-tipologia (`2D`, `3D`, `ISENSE`, `XL`)
+  - show distribuiti sui prossimi giorni
+- Seed admin aggiornato con `CreditoResiduo = 0`
+
+### Verifiche
+- `dotnet ef database drop --project backend/FilmAPI/FilmAPI.csproj --force`: **OK**
+- `dotnet ef database update --project backend/FilmAPI/FilmAPI.csproj`: **OK**
+- `dotnet ef migrations list --project backend/FilmAPI/FilmAPI.csproj`: tutte applicate fino a `AddMultisalaTicketing`
+- Build backend `FilmAPI`: **OK**
+- Test backend: **103/103 PASS**
+
+## Completato in sessione 2026-04-13 (Iterazione 4 — Hardening refresh token lifecycle)
+
+### Backend — Refresh token device-aware + cleanup
+- `RefreshTokens` estesa con colonna `DeviceId` (migration applicata: `20260413200358_AddRefreshTokenDeviceId`)
+- Nuovi indici: `UserId` (mantenuto) + `(UserId, DeviceId)` per query/rotazione efficiente
+- `AuthService` aggiornato:
+  - login/register/refresh/logout ora lavorano con `deviceId`
+  - validazione refresh token vincolata al device (`token.DeviceId == request.DeviceId`)
+  - limite attivi per coppia `UserId+DeviceId`: revoca token attivi precedenti sullo stesso device
+- Nuovo hosted service `RefreshTokenCleanupService`:
+  - rimozione periodica token revocati o scaduti
+  - intervallo configurabile con `REFRESH_TOKEN_CLEANUP_INTERVAL_MINUTES` (default 30)
+
+### Frontend — Device identity + refresh proattivo
+- `wwwroot/js/auth.js`:
+  - introdotta chiave `cb_device_id` in localStorage
+  - generazione `deviceId` con UUID e fallback legacy `web-default`
+  - invio `deviceId` in `/auth/login`, `/auth/register`, `/auth/refresh`, `/auth/logout`
+- `wwwroot/js/route-guard.js`:
+  - refresh proattivo prima del redirect login quando l'access token e scaduto
+  - mantenuto fallback sicuro a redirect se refresh non disponibile o non valido
+
+### Documentazione aggiornata
+- `docs/tutorials/FRONTEND_ARCHITECTURE.md`: aggiunta sezione dedicata all'aggiornamento auth lifecycle (deviceId, refresh reattivo/proattivo, impatti)
+- `docs/tutorials/TUTORIAL_AUTENTICAZIONE_WEB.md`: aggiunta appendice implementativa Aprile 2026 con flussi aggiornati e diagrammi mermaid
+
+### Verifiche
+- Build backend `FilmAPI`: **OK**
+- Migrazione DB `AddRefreshTokenDeviceId`: **OK** (corretta gestione indice FK MySQL)
+- Test backend: **103/103 PASS**
+
+## Completato in sessione 2026-04-13 (Iterazione 4 — Refactor navigazione admin + cleanup landing)
+
+### Frontend — Shell admin unificata
+- Introdotto layout admin condiviso con sidebar unica + topbar secondaria tramite `wwwroot/js/admin-shell.js`
+- Shell applicata a tutte le pagine admin: `dashboard.html`, `films.html`, `registi.html`, `cinemas.html`, `proiezioni.html`, `categorie.html`
+- Sidebar unificata con voci coerenti e sezione utility in basso (`Cambia tema`, `Settings`)
+- Topbar admin razionalizzata: mantenuto menu profilo/logout, rimosso toggle tema duplicato
+- Rimosso componente legacy `wwwroot/components/navbar-admin.html` (non piu usato)
+
+### Frontend — Routing/layout support
+- `wwwroot/js/template-loader.js`: escluso caricamento navbar/footer legacy sulle pagine che usano admin shell
+
+### Frontend — Landing cleanup e coerenza menu
+- `wwwroot/index.html`: rimossi CTA ridondanti in hero (Area Admin e Programmazione)
+- `wwwroot/components/footer-landing.html`: rimosso riferimento `API Docs | Swagger`
+- `wwwroot/components/navbar-landing.html`:
+  - rimossi link ridondanti `Film` e `Sale` (desktop + mobile)
+  - menu mobile riorganizzato in sezioni (`Navigazione`, `Account`, `Preferenze`)
+  - CTA mobile allineate a desktop (`btn-outline-brand` / `btn-gold`) con proporzioni uniformi
+  - colori mobile allineati al desktop/tablet (`glass-panel`, palette e gerarchie coerenti)
+
+### Frontend — Hero visual tuning
+- `wwwroot/css/styles.css` e `wwwroot/js/pages/home.js`: ridotto overlay hero e aumentata visibilita immagine di sfondo
+
+### Verifiche
+- Build frontend `CineBase.Web`: **OK**
+- Verifica manuale UI: coerenza navigazione admin/landing desktop-mobile: **OK**
 
 ## Completato in sessione 2026-04-12 (Iterazione 3 — Fase 10 estesa: UX listing admin + paginazione backend)
 

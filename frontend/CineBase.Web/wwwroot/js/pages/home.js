@@ -186,10 +186,10 @@ function renderHeroCard(film, score) {
       <div class="absolute inset-0 bg-slate-950">
         <img src="${getCoverImage(film.copertinaPath)}"
              alt="${film.titolo}"
-             class="w-full h-full object-contain sm:object-cover object-top group-hover:scale-105 transition-transform duration-700 ease-out opacity-78">
-        <!-- Gradiente scuro sul fondo per leggibilità migliorata anche col tema chiaro -->
-        <div class="absolute inset-0 bg-gradient-to-t from-gray-950 via-gray-950/60 to-transparent lg:via-transparent lg:bg-gradient-to-r lg:from-gray-950 lg:to-transparent opacity-82"></div>
-        <div class="absolute inset-0 bg-gradient-to-t from-gray-950/85 via-gray-950/40 to-transparent opacity-70"></div>
+              class="w-full h-full object-contain sm:object-cover object-top group-hover:scale-105 transition-transform duration-700 ease-out opacity-90">
+        <!-- Gradiente scuro sul fondo per leggibilita migliorata anche col tema chiaro -->
+        <div class="absolute inset-0 bg-gradient-to-t from-gray-950 via-gray-950/30 to-transparent lg:via-transparent lg:bg-gradient-to-r lg:from-gray-950 lg:to-transparent opacity-50"></div>
+        <div class="absolute inset-0 bg-gradient-to-t from-gray-950/50 via-gray-950/20 to-transparent opacity-40"></div>
       </div>
       
       <div class="absolute top-4 left-4 right-4 flex items-center justify-between z-10">

@@ -6,7 +6,7 @@ public interface IAuthService
 {
     Task<AuthResponseDTO> RegisterAsync(RegisterRequestDTO dto);
     Task<AuthResponseDTO> LoginAsync(LoginRequestDTO dto);
-    Task<AuthResponseDTO> RefreshAsync(string refreshToken);
-    Task<bool> LogoutAsync(string refreshToken);
+    Task<AuthResponseDTO> RefreshAsync(string refreshToken, string? deviceId);
+    Task<bool> LogoutAsync(string refreshToken, string? deviceId);
     Task<UserInfoDTO?> GetUserByIdAsync(int id);
 }

@@ -8,9 +8,31 @@ using FilmAPI.Data;
 using FilmAPI.Endpoints;
 using FilmAPI.Services;
 
-Env.Load();
+QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
+
+var envCandidates = new[]
+{
+    Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".env")),
+    Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "backend", ".env")),
+    Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), ".env"))
+};
+
+var backendEnvPath = envCandidates.FirstOrDefault(File.Exists);
+if (!string.IsNullOrWhiteSpace(backendEnvPath))
+{
+    Env.Load(backendEnvPath);
+}
+else
+{
+    Env.Load();
+}
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddSingleton(new FrontendRuntimeConfig(
+    Environment.GetEnvironmentVariable("STRIPE_PUBLISHABLE_API_KEY")
+    ?? Environment.GetEnvironmentVariable("STRIPE_PUBLISHABLE_KEY")
+    ?? string.Empty));
 
 var dbHost = Environment.GetEnvironmentVariable("DB_HOST") ?? "localhost";
 var dbPort = Environment.GetEnvironmentVariable("DB_PORT") ?? "3306";
@@ -42,8 +64,23 @@ builder.Services.AddScoped<IMediaService, MediaService>();
 builder.Services.AddScoped<ICategoriaService, CategoriaService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IProfiloService, ProfiloService>();
+// Prenotazione: deprecated, kept for backward compat. Not exposed via API.
 builder.Services.AddScoped<IPrenotazioneService, PrenotazioneService>();
 builder.Services.AddScoped<IUserAdminService, UserAdminService>();
+builder.Services.AddScoped<IProgrammazioneService, ProgrammazioneService>();
+builder.Services.AddScoped<ISalaService, SalaService>();
+builder.Services.AddScoped<IShowService, ShowService>();
+builder.Services.AddScoped<ISeatHoldService, SeatHoldService>();
+builder.Services.AddScoped<ICheckoutService, CheckoutService>();
+builder.Services.AddScoped<ICreditoService, CreditoService>();
+builder.Services.AddScoped<IBigliettoService, BigliettoService>();
+builder.Services.AddScoped<IPdfService, PdfService>();
+builder.Services.AddScoped<IEmailService, EmailService>();
+builder.Services.AddScoped<IValidazioneBigliettoService, ValidazioneBigliettoService>();
+builder.Services.AddScoped<IStripePaymentGateway, StripePaymentGateway>();
+builder.Services.AddScoped<IPagamentoService, PagamentoService>();
+builder.Services.AddHostedService<RefreshTokenCleanupService>();
+builder.Services.AddHostedService<ExpiredHoldCleanupService>();
 
 builder.Services.AddOpenApi();
 builder.Services.AddEndpointsApiExplorer();
@@ -145,8 +182,20 @@ app.MapMediaEndpoints();
 app.MapCategorieEndpoints();
 app.MapAuthEndpoints();
 app.MapProfiloEndpoints();
-app.MapPrenotazioniEndpoints();
+// app.MapPrenotazioniEndpoints(); // Deprecated — use /checkout/orders and /checkout/tickets
 app.MapAdminUtentiEndpoints();
+app.MapProgrammazioneEndpoints();
+app.MapSaleEndpoints();
+app.MapShowsEndpoints();
+app.MapCheckoutEndpoints();
+app.MapCreditoEndpoints();
+app.MapPagamentoEndpoints();
+app.MapValidazioneBigliettiEndpoints();
+
+app.MapGet("/config/frontend", (FrontendRuntimeConfig config) => Results.Ok(new
+{
+    stripePublishableKey = config.StripePublishableKey
+})).AllowAnonymous();
 
 using (var scope = app.Services.CreateScope())
 {
@@ -157,3 +206,5 @@ using (var scope = app.Services.CreateScope())
 app.Run();
 
 public partial class Program;
+
+public sealed record FrontendRuntimeConfig(string StripePublishableKey);

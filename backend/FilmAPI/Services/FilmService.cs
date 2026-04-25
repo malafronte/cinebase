@@ -5,16 +5,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FilmAPI.Services;
 
-public interface IFilmService
-{
-    Task<List<FilmDTO>> GetAllAsync();
-    Task<FilmPagedResultDTO> GetPagedAsync(int page, int pageSize, string? search);
-    Task<FilmDTO?> GetByIdAsync(int id);
-    Task<FilmDTO> CreateAsync(FilmCreateDTO dto);
-    Task<FilmDTO?> UpdateAsync(int id, FilmUpdateDTO dto);
-    Task<bool> DeleteAsync(int id);
-}
-
 public class FilmService : IFilmService
 {
     private readonly FilmDbContext _context;
@@ -43,6 +33,9 @@ public class FilmService : IFilmService
                 Durata = f.Durata,
                 CopertinaPath = f.CopertinaPath ?? _defaultCoverPath,
                 FilmatoPath = f.FilmatoPath,
+                DescrizioneLunga = f.DescrizioneLunga,
+                CastText = f.CastText,
+                DataRilascio = f.DataRilascio,
                 Categorie = f.FilmCategorie.Select(fc => new CategoriaDTO
                 {
                     Id = fc.Categoria!.Id,
@@ -100,6 +93,9 @@ public class FilmService : IFilmService
                 Durata = f.Durata,
                 CopertinaPath = f.CopertinaPath ?? _defaultCoverPath,
                 FilmatoPath = f.FilmatoPath,
+                DescrizioneLunga = f.DescrizioneLunga,
+                CastText = f.CastText,
+                DataRilascio = f.DataRilascio,
                 Categorie = f.FilmCategorie.Select(fc => new CategoriaDTO
                 {
                     Id = fc.Categoria!.Id,
@@ -148,7 +144,10 @@ public class FilmService : IFilmService
             RegistaId = dto.RegistaId,
             Durata = dto.Durata,
             CopertinaPath = string.IsNullOrEmpty(dto.CopertinaPath) ? _defaultCoverPath : dto.CopertinaPath,
-            FilmatoPath = dto.FilmatoPath
+            FilmatoPath = dto.FilmatoPath,
+            DescrizioneLunga = dto.DescrizioneLunga,
+            CastText = dto.CastText,
+            DataRilascio = dto.DataRilascio
         };
 
         if (dto.CategorieIds != null && dto.CategorieIds.Count > 0)
@@ -181,6 +180,9 @@ public class FilmService : IFilmService
         film.Durata = dto.Durata;
         film.CopertinaPath = string.IsNullOrEmpty(dto.CopertinaPath) ? _defaultCoverPath : dto.CopertinaPath;
         film.FilmatoPath = dto.FilmatoPath;
+        film.DescrizioneLunga = dto.DescrizioneLunga;
+        film.CastText = dto.CastText;
+        film.DataRilascio = dto.DataRilascio;
 
         if (dto.CategorieIds != null)
         {
@@ -257,6 +259,9 @@ public class FilmService : IFilmService
             Durata = film.Durata,
             CopertinaPath = film.CopertinaPath ?? _defaultCoverPath,
             FilmatoPath = film.FilmatoPath,
+            DescrizioneLunga = film.DescrizioneLunga,
+            CastText = film.CastText,
+            DataRilascio = film.DataRilascio,
             Categorie = film.FilmCategorie.Select(fc => new CategoriaDTO
             {
                 Id = fc.Categoria!.Id,
@@ -283,6 +288,9 @@ public class FilmService : IFilmService
             Durata = film.Durata,
             CopertinaPath = film.CopertinaPath,
             FilmatoPath = film.FilmatoPath,
+            DescrizioneLunga = film.DescrizioneLunga,
+            CastText = film.CastText,
+            DataRilascio = film.DataRilascio,
             Categorie = filmWithCategories?.FilmCategorie.Select(fc => new CategoriaDTO
             {
                 Id = fc.Categoria!.Id,
