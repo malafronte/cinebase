@@ -177,8 +177,12 @@ async function apiFetch(endpoint, options = {}) {
     if (contentType.includes('application/json')) {
       const errorJson = await response.json().catch(() => null);
       if (errorJson) {
-        message = errorJson.message || errorJson.title || message;
-        errors = errorJson.errors;
+        if (typeof errorJson === 'string') {
+          message = errorJson;
+        } else {
+          message = errorJson.message || errorJson.title || message;
+          errors = errorJson.errors;
+        }
       }
     } else {
       const errorText = await response.text().catch(() => '');
