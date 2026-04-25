@@ -2295,3 +2295,147 @@ Implementa la FASE 13 del PianoDiLavoro Iterazione 4.
 Estendi tutte le suite di test, esegui smoke test ed end-to-end per anonimo/user/poweruser/admin, verifica hardening sicurezza (redirect, rate limit, idempotenza, webhook), e aggiorna `status.md` e `changelog.md`.
 Se il legacy `Proiezione`/`Prenotazione` non è più usato, rimuovilo; altrimenti lascialo deprecato e documenta chiaramente il debito tecnico residuo.
 ```
+
+---
+
+## 13) Piano Rimozione Definitiva Legacy Proiezione/Prenotazione (Iterazione Futura)
+
+### Contesto
+
+A fine Iterazione 4, le entità `Proiezione` e `Prenotazione` sono ancora presenti nel backend ma **completamente isolate** dal runtime:
+
+- **Nessun endpoint esposto**: `POST/PUT/DELETE /proiezioni` rimossi, `MapPrenotazioniEndpoints()` smontata. Solo `GET /proiezioni` ancora attivo come read-only bridge.
+- **Nessun frontend attivo**: tutti i riferimenti UI rimossi (sezione legacy profil, modale dashboard, metodi API deprecati).
+- **DI registration mantenuta**: `IProiezioneService` e `IPrenotazioneService` ancora nel container per evitare errori di compilazione nei test.
+- **Tabelle DB ancora presenti**: `Proiezioni` e `Prenotazioni` con i loro dati storici.
+
+### Obiettivo
+
+Rimuovere completamente dal codice e dal database ogni traccia del dominio legacy.
+
+### Prerequisiti
+
+- **DB pulito o migrabile**: il database deve essere in uno stato dove le tabelle legacy possono essere droppate senza rompere FK constraints da altre tabelle (es. `Prenotazioni` ha FK verso `Proiezioni`).
+- **Nuova iterazione**: eseguire questa procedura all'inizio di una nuova iterazione, quando un reset completo del DB di sviluppo è accettabile.
+- **Backup dati**: se i dati storici di `Proiezioni`/`Prenotazioni` hanno valore, esportarli prima della rimozione.
+
+### Procedura Dettagliata
+
+#### Step 1 — Rimozione file Model (2 file)
+
+| File | Azione |
+|------|--------|
+| `backend/FilmAPI/Model/Proiezione.cs` | Eliminare |
+| `backend/FilmAPI/Model/Prenotazione.cs` | Eliminare |
+
+#### Step 2 — Pulizia navigation properties in entità correlate (3 file)
+
+| File | Riga | Azione |
+|------|------|--------|
+| `backend/FilmAPI/Model/Cinema.cs` | ~32 | Rimuovere `ICollection<Proiezione> Proiezioni` |
+| `backend/FilmAPI/Model/Film.cs` | ~41 | Rimuovere `ICollection<Proiezione> Proiezioni` |
+| `backend/FilmAPI/Model/User.cs` | ~45 | Rimuovere `ICollection<Prenotazione> Prenotazioni` |
+
+#### Step 3 — Rimozione Service e Interface (4 file)
+
+| File | Azione |
+|------|--------|
+| `backend/FilmAPI/Services/IProiezioneService.cs` | Eliminare |
+| `backend/FilmAPI/Services/ProiezioneService.cs` | Eliminare |
+| `backend/FilmAPI/Services/IPrenotazioneService.cs` | Eliminare |
+| `backend/FilmAPI/Services/PrenotazioneService.cs` | Eliminare |
+
+#### Step 4 — Rimozione Endpoint (2 file)
+
+| File | Azione |
+|------|--------|
+| `backend/FilmAPI/Endpoints/ProiezioniEndpoints.cs` | Eliminare |
+| `backend/FilmAPI/Endpoints/PrenotazioniEndpoints.cs` | Eliminare |
+
+#### Step 5 — Rimozione DTO (2 file)
+
+| File | Azione |
+|------|--------|
+| `backend/FilmAPI/DTO/ProiezioneDTO.cs` | Eliminare |
+| `backend/FilmAPI/DTO/ProfiloPrenotazioniAdminDTO.cs` | Eliminare |
+
+#### Step 6 — Pulizia Program.cs (4 righe)
+
+| Riga | Azione |
+|------|--------|
+| `builder.Services.AddScoped<IProiezioneService, ProiezioneService>();` | Rimuovere |
+| `builder.Services.AddScoped<IPrenotazioneService, PrenotazioneService>();` | Rimuovere |
+| `app.MapProiezioniEndpoints();` | Rimuovere |
+| `app.MapPrenotazioniEndpoints();` (o commento) | Rimuovere |
+
+#### Step 7 — Pulizia FilmDbContext (2 DbSet + OnModelCreating)
+
+| Elemento | Azione |
+|----------|--------|
+| `DbSet<Proiezione> Proiezioni` | Rimuovere |
+| `DbSet<Prenotazione> Prenotazioni` | Rimuovere |
+| Configurazioni `modelBuilder.Entity<Proiezione>()` in `OnModelCreating` | Rimuovere |
+| Configurazioni `modelBuilder.Entity<Prenotazione>()` in `OnModelCreating` | Rimuovere |
+
+#### Step 8 — Creazione migration EF
+
+```bash
+dotnet ef migrations add DropLegacyProiezionePrenotazioneTables --project backend/FilmAPI/FilmAPI.csproj
+```
+
+**Rischio**: La migration dropperà le tabelle `Proiezioni` e `Prenotazioni` dal database. Verificare che:
+- Nessun'altra tabella abbia FK verso queste due (dopo la pulizia degli Step 1-7)
+- I dati contenuti non siano necessari (erano già stati migrati a `Shows`)
+
+#### Step 9 — Applicazione migration
+
+```bash
+dotnet ef database update --project backend/FilmAPI/FilmAPI.csproj
+```
+
+#### Step 10 — Pulizia test (5-6 file)
+
+| File | Azione |
+|------|--------|
+| `tests/backend/Unit/ProiezioneServiceTests.cs` | Eliminare |
+| `tests/backend/Integration/ProiezioneCompatIntegrationTests.cs` | Eliminare |
+| `tests/backend/Integration/PrenotazioneIntegrationTests.cs` | Eliminare |
+| `tests/backend/Integration/ApiIntegrationTests.cs` | Rimuovere metodi P1-P10, E2, E3 (già in `[Fact(Skip)]`) e helper `CreateProiezioneAsync` |
+| `tests/backend/Integration/RbacIntegrationTests.cs` | Verificare che nessun test usi endpoint `/proiezioni` o `/prenotazioni` |
+
+#### Step 11 — Pulizia frontend residuo
+
+| File | Azione |
+|------|--------|
+| `frontend/CineBase.Web/wwwroot/js/api.js` | Rimuovere `getProiezioni` e `getProiezione` (già gli unici rimasti) |
+
+### Valutazione Rischi
+
+| Rischio | Probabilità | Impatto | Mitigazione |
+|---------|-------------|---------|-------------|
+| FK constraint violati durante la migration | Media | Alto — migration fallisce | Verificare tutte le FK nel DB prima di creare la migration |
+| Test che referenziano entità legacy compilano ma falliscono a runtime | Alta | Medio — suite rossa | Rimuovere TUTTI i file di test elencati prima di compilare |
+| Dati storici persi irreversibilmente | Alta se non gestita | Basso — sono dati fittizi di sviluppo | Esportare i dati in CSV se necessario, altrimenti ignorare |
+| Rollback impossibile dopo `database update` | Certa | Alto | Eseguire solo su ambiente di sviluppo; in produzione richiederebbe migration inverse |
+| `ProiezioneService` usato da altri service non ovvi | Bassa | Alto — compilation error | Verificare con `rg "ProiezioneService\|IProiezioneService" --include "*.cs"` prima di eliminare |
+| `PrenotazioneService` usato da ProfiloService o altri | Bassa | Alto | Verificare dependency graph completo prima della rimozione |
+
+### Stima effort
+
+| Attività | Tempo stimato |
+|----------|---------------|
+| Step 1-7 (rimozione codice) | 30 min |
+| Step 8 (creazione migration) | 10 min |
+| Step 9 (applicazione migration) | 5 min |
+| Step 10-11 (pulizia test e frontend) | 20 min |
+| Verifica compilazione + test suite | 15 min |
+| Aggiornamento documentazione | 15 min |
+| **Totale** | **~1.5 ore** |
+
+### Verifica completamento
+
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK**, nessun riferimento a Proiezione/Prenotazione
+- `dotnet build tests/backend/FilmAPI.Tests.csproj`: **OK**
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: tutti i test PASS (nessuno skipped per legacy)
+- `rg "Proiezione\|Prenotazione" --include "*.cs" backend/`: nessun match
+- Tabelle `Proiezioni` e `Prenotazioni` non più presenti nel DB
