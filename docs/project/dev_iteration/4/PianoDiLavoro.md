@@ -2300,7 +2300,653 @@ Se il legacy `Proiezione`/`Prenotazione` non è più usato, rimuovilo; altriment
 
 ## 13) Piano Rimozione Definitiva Legacy Proiezione/Prenotazione (Iterazione Futura)
 
-### Contesto
+### Piano aggiornato e vincolante per la prossima iterazione
+
+Questa sottosezione sostituisce operativamente il piano sintetico precedente. Il contenuto successivo marcato come "piano precedente" va considerato solo come storico: non deve essere usato come checklist esecutiva principale.
+
+Il piano e scritto per un agente AI che dovra eseguire la prossima iterazione in autonomia, con verifiche rigorose su codice, frontend, seeder, test, migration e documentazione.
+
+### Stato reale di partenza
+
+A fine Iterazione 4 il dominio legacy e quasi spento, ma non e ancora eliminabile con una semplice cancellazione di file.
+
+Backend:
+
+- `POST /proiezioni`, `PUT /proiezioni/{id}`, `DELETE /proiezioni/{id}` sono stati rimossi.
+- `MapPrenotazioniEndpoints()` e smontata da `Program.cs`; gli endpoint `/prenotazioni` non sono piu esposti.
+- `GET /proiezioni` e `GET /proiezioni/{id}` sono ancora attivi come bridge read-only verso `Shows`.
+- `IProiezioneService`/`ProiezioneService` sono ancora registrati e usati dal bridge read-only.
+- `IPrenotazioneService`/`PrenotazioneService` sono ancora registrati per compatibilita di compilazione.
+- `FilmDbContext` contiene ancora `DbSet<Proiezione>` e `DbSet<Prenotazione>`.
+- Le tabelle `Proiezioni` e `Prenotazioni` sono ancora nello schema DB.
+
+Frontend:
+
+- La UI di prenotazione legacy e stata rimossa da `profilo.html`.
+- I metodi write legacy sono stati rimossi da `api.js`.
+- Rimangono ancora `API.getProiezioni()` e `API.getProiezione()`.
+- `home.js` usa ancora `API.getProiezioni()` per calcolare i film in evidenza.
+- Alcuni link/testi possono ancora usare "Prenotazioni" come nome storico dell'area profilo, pur non usando piu endpoint legacy.
+
+Test:
+
+- Alcuni test legacy sono marcati `Skip`.
+- Esistono ancora test e helper che referenziano `Proiezione`, `Prenotazione`, `/proiezioni` o `/prenotazioni`.
+- Obiettivo della prossima iterazione: nessun test skipped per legacy.
+
+Tooling:
+
+- `backend/scripts/FilmApiSeeder` usa ancora `dbContext.Proiezioni` e `dbContext.Prenotazioni` nei reset.
+- Il seeder va aggiornato prima di rimuovere i `DbSet`, altrimenti non compila.
+
+### Obiettivo finale
+
+Al termine della prossima iterazione devono essere vere tutte queste condizioni:
+
+1. Nessun endpoint `/proiezioni` o `/prenotazioni` e piu mappato.
+2. Nessun metodo frontend chiama `/proiezioni` o `/prenotazioni`.
+3. Nessun service, DTO, model o navigation property legacy resta nel codice runtime.
+4. `FilmDbContext` non conosce piu `Proiezione` o `Prenotazione`.
+5. `FilmApiSeeder` compila e non usa piu tabelle legacy.
+6. I test legacy skipped sono rimossi o riscritti sul nuovo dominio.
+7. La suite backend passa senza skip dovuti al legacy.
+8. La migration EF dedicata elimina le tabelle `Prenotazioni` e `Proiezioni` nell'ordine corretto.
+9. Il database aggiornato non contiene piu le tabelle `Prenotazioni` e `Proiezioni`.
+10. `status.md` e `changelog.md` dichiarano chiuso il debito tecnico legacy.
+
+### Regole operative per l'agente AI
+
+- Non iniziare eliminando i model. Prima rimuovere o migrare i riferimenti runtime ancora attivi.
+- Non lasciare test `[Fact(Skip)]` o `[Theory(Skip)]` come documentazione storica del legacy.
+- Non modificare migration storiche gia applicate, salvo decisione esplicita di rebaseline delle migration.
+- Non usare `rg "Proiezione|Prenotazione" backend/` come criterio assoluto se include `Migrations/`: le migration storiche possono legittimamente contenere riferimenti al vecchio dominio.
+- Non rimuovere o rinominare automaticamente la pagina `proiezioni.html` se viene mantenuta come workspace show; in quel caso il nome file resta una scelta di compatibilita frontend/navigazione, ma il codice interno deve usare `/shows`.
+- Se un dato storico di `Prenotazioni` ha valore reale, esportarlo prima della migration. In ambiente sviluppo/demo, se il dato e fittizio e gia non rappresentabile come biglietto pagato, si puo droppare.
+
+### Fase 0 - Preflight e mappa dipendenze
+
+Prima di modificare file, l'agente deve produrre una mappa aggiornata dei riferimenti.
+
+Comandi consigliati:
+
+```bash
+rg -n "Proiezione|Prenotazione|Proiezioni|Prenotazioni|/proiezioni|/prenotazioni|getProiezioni|getProiezione|getPrenotazioni|MapProiezioni|MapPrenotazioni|IProiezioneService|IPrenotazioneService" backend frontend tests --glob "!**/bin/**" --glob "!**/obj/**"
+```
+
+```bash
+rg -n "Proiezione|Prenotazione" backend/FilmAPI --glob "!Migrations/**" --glob "!bin/**" --glob "!obj/**"
+```
+
+```bash
+rg -n "/proiezioni|/prenotazioni|getProiezioni|getProiezione|getPrenotazioni|Prenotazioni|proiezioni" frontend/CineBase.Web/wwwroot
+```
+
+```bash
+rg -n "Proiezione|Prenotazione|/proiezioni|/prenotazioni|CreateProiezioneAsync|Fact\\(Skip|Theory\\(Skip" tests/backend
+```
+
+Output atteso prima della rimozione:
+
+- riferimenti in `Program.cs`;
+- riferimenti in `FilmDbContext.cs`;
+- riferimenti nei model/service/endpoint/DTO legacy;
+- riferimenti in `home.js`;
+- riferimenti in `api.js`;
+- riferimenti nel seeder;
+- riferimenti nei test legacy/skipped;
+- riferimenti nelle migration storiche, da non usare come blocker salvo rebaseline.
+
+### Fase 1 - Migrazione frontend residuo da `/proiezioni` a dominio nuovo
+
+Questa fase deve essere completata prima di rimuovere il bridge backend `/proiezioni`.
+
+#### 1.1 `api.js`
+
+File: `frontend/CineBase.Web/wwwroot/js/api.js`
+
+Azioni:
+
+- Rimuovere `getProiezioni`.
+- Rimuovere `getProiezione`.
+- Verificare che le pagine admin usino solo `getShows`, `getShow`, `createShow`, `updateShow`, `deleteShow`.
+- Verificare che le pagine pubbliche usino `getProgrammazioneFilms`, `getFilmScheda`, `getMyCinemas`, `getCinemaSchedule` o endpoint checkout/show appropriati.
+
+#### 1.2 `home.js`
+
+File: `frontend/CineBase.Web/wwwroot/js/pages/home.js`
+
+Problema attuale:
+
+- `loadFeaturedFilms()` chiama `API.getProiezioni()`.
+- `buildFeaturedSelection(films, proiezioni)` calcola score e badge sulla risposta legacy.
+- Il testo `${score} proiezioni` e ancora legacy.
+
+Azioni consigliate:
+
+- Sostituire `API.getProiezioni()` con una fonte dati v2:
+  - opzione preferita: `API.getShows({ page: 1, pageSize: 100 })`, se basta contare gli show futuri per film;
+  - opzione alternativa: `API.getProgrammazioneFilms({ tab: "featured", page: 1, pageSize: 100 })`, se il DTO contiene gia le informazioni utili per evidenza/disponibilita;
+  - opzione piu pulita ma richiede backend: creare un endpoint esplicito per home/featured, solo se coerente con il disegno dell'app.
+- Rinominare variabili locali da `proiezioni` a `shows`.
+- Aggiornare `buildFeaturedSelection(films, shows)`.
+- Calcolare la data da `show.startAtUtc` o dal campo reale del `ShowDTO`, non da `p.data || p.ora`.
+- Cambiare label utente da `proiezioni` a `show`, `spettacoli` o `orari`.
+
+Verifiche specifiche:
+
+- Home anonima carica senza chiamate 404.
+- Home utente autenticato carica senza chiamate 404.
+- I film in evidenza restano ordinati in modo coerente.
+- La CTA continua a portare a `programmazione.html`.
+
+#### 1.3 Link e copy residui
+
+File da verificare:
+
+- `frontend/CineBase.Web/wwwroot/components/navbar-landing.html`
+- `frontend/CineBase.Web/wwwroot/components/footer-landing.html`
+- `frontend/CineBase.Web/wwwroot/js/admin-shell.js`
+- eventuali pagine che mostrano "Prenotazioni" come voce profilo
+
+Azioni:
+
+- Se il link punta a `profilo.html#prenotazioni` ma la sezione non esiste piu, sostituire con anchor reale o link a `profilo.html`.
+- Rinominare "Prenotazioni" in "Biglietti", "Ordini" o "Area personale" secondo la UI corrente.
+- Non introdurre nuove pagine legacy come `prenotazioni.html`.
+
+Verifica:
+
+```bash
+rg -n "Prenotazioni|prenotazioni|Proiezioni|proiezioni|getProiezioni|getProiezione|/proiezioni|/prenotazioni" frontend/CineBase.Web/wwwroot
+```
+
+Sono accettabili solo:
+
+- il nome file `proiezioni.html`, se mantenuto come workspace show;
+- testi documentali non runtime, se presenti fuori da `wwwroot`;
+- eventuali label "Proiezioni" solo se si decide esplicitamente di tenerle come etichetta UI storica, ma e preferibile rinominarle a "Show" o "Programmazione".
+
+### Fase 2 - Aggiornamento `FilmApiSeeder`
+
+File: `backend/scripts/FilmApiSeeder/Program.cs`
+
+Problema attuale:
+
+- `ResetShowsAsync` rimuove ancora `dbContext.Proiezioni`.
+- `ResetShowsAsync` rimuove ancora `dbContext.Prenotazioni`.
+
+Azioni:
+
+- Rimuovere ogni accesso a `dbContext.Proiezioni`.
+- Rimuovere ogni accesso a `dbContext.Prenotazioni`.
+- Verificare l'ordine di reset del nuovo dominio:
+  1. `MovimentiCredito`;
+  2. `Biglietti`;
+  3. `ShowPostiStato`;
+  4. `Ordini`;
+  5. `Shows`;
+  6. `SalaPosti`;
+  7. `Sale`;
+  8. dati catalogo/cinema/film se `ResetAllAsync`.
+- Se il seeder contiene log o messaggi con "proiezioni/prenotazioni", rinominarli.
+
+Verifiche:
+
+```bash
+dotnet build backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj
+```
+
+```bash
+rg -n "Proiezione|Prenotazione|Proiezioni|Prenotazioni" backend/scripts/FilmApiSeeder --glob "!bin/**" --glob "!obj/**"
+```
+
+Output atteso:
+
+- nessun riferimento legacy nel codice sorgente del seeder.
+
+### Fase 3 - Rimozione endpoint e DI legacy
+
+File: `backend/FilmAPI/Program.cs`
+
+Azioni:
+
+- Rimuovere `builder.Services.AddScoped<IProiezioneService, ProiezioneService>();`.
+- Rimuovere `builder.Services.AddScoped<IPrenotazioneService, PrenotazioneService>();`.
+- Rimuovere `app.MapProiezioniEndpoints();`.
+- Rimuovere anche il commento `app.MapPrenotazioniEndpoints()` se ancora presente.
+- Verificare che `app.MapShowsEndpoints()`, `app.MapCheckoutEndpoints()`, `app.MapProgrammazioneEndpoints()`, `app.MapPagamentoEndpoints()`, `app.MapValidazioneBigliettiEndpoints()` restino invariati.
+
+File da eliminare:
+
+- `backend/FilmAPI/Endpoints/ProiezioniEndpoints.cs`
+- `backend/FilmAPI/Endpoints/PrenotazioniEndpoints.cs`
+
+Verifica:
+
+```bash
+rg -n "MapProiezioni|MapPrenotazioni|IProiezioneService|IPrenotazioneService|ProiezioneService|PrenotazioneService" backend/FilmAPI --glob "!Migrations/**" --glob "!bin/**" --glob "!obj/**"
+```
+
+Output atteso dopo la fase:
+
+- nessun riferimento, salvo file non ancora eliminati se l'agente procede a commit intermedi.
+
+### Fase 4 - Rimozione service, DTO e model legacy
+
+#### 4.1 Service e interface
+
+Eliminare:
+
+- `backend/FilmAPI/Services/IProiezioneService.cs`
+- `backend/FilmAPI/Services/ProiezioneService.cs`
+- `backend/FilmAPI/Services/IPrenotazioneService.cs`
+- `backend/FilmAPI/Services/PrenotazioneService.cs`
+
+#### 4.2 DTO
+
+Eliminare:
+
+- `backend/FilmAPI/DTO/ProiezioneDTO.cs`
+
+Gestione di `backend/FilmAPI/DTO/ProfiloPrenotazioniAdminDTO.cs`:
+
+- Non eliminarlo meccanicamente senza controllare il contenuto.
+- Se contiene anche DTO ancora usati da `ProfiloService`, `AdminUtentiEndpoints` o altre parti non legacy, dividerlo prima:
+  - spostare `ProfiloUpdateDTO` in `ProfiloDTO.cs` o file gia coerente;
+  - spostare `UserAdminDTO`/`UpdateRuoloDTO` in DTO admin utenti dedicato se ancora usati;
+  - eliminare solo `PrenotazioneCreateDTO` e `PrenotazioneDTO`.
+- Dopo lo split, eliminare `ProfiloPrenotazioniAdminDTO.cs` se non contiene piu nulla di utile.
+
+Verifica mirata prima di eliminare `ProfiloPrenotazioniAdminDTO.cs`:
+
+```bash
+rg -n "ProfiloUpdateDTO|UserAdminDTO|UpdateRuoloDTO|PrenotazioneCreateDTO|PrenotazioneDTO" backend/FilmAPI tests/backend --glob "!bin/**" --glob "!obj/**"
+```
+
+#### 4.3 Model
+
+Eliminare:
+
+- `backend/FilmAPI/Model/Proiezione.cs`
+- `backend/FilmAPI/Model/Prenotazione.cs`
+
+Pulire navigation property:
+
+- `backend/FilmAPI/Model/Cinema.cs`: rimuovere `ICollection<Proiezione> Proiezioni`.
+- `backend/FilmAPI/Model/Film.cs`: rimuovere `ICollection<Proiezione> Proiezioni`.
+- `backend/FilmAPI/Model/User.cs`: rimuovere `ICollection<Prenotazione> Prenotazioni`.
+
+Verifica:
+
+```bash
+rg -n "Proiezione|Prenotazione|Proiezioni|Prenotazioni" backend/FilmAPI/Model backend/FilmAPI/DTO backend/FilmAPI/Services backend/FilmAPI/Endpoints --glob "!bin/**" --glob "!obj/**"
+```
+
+Output atteso:
+
+- nessun riferimento legacy.
+
+### Fase 5 - Pulizia `FilmDbContext`
+
+File: `backend/FilmAPI/Data/FilmDbContext.cs`
+
+Azioni:
+
+- Rimuovere `public DbSet<Proiezione> Proiezioni { get; set; }`.
+- Rimuovere `public DbSet<Prenotazione> Prenotazioni { get; set; }`.
+- Rimuovere il blocco `modelBuilder.Entity<Proiezione>` con indice unique.
+- Rimuovere il blocco `modelBuilder.Entity<Proiezione>` con relazioni verso `Cinema` e `Film`.
+- Rimuovere il blocco `modelBuilder.Entity<Prenotazione>` con relazioni verso `User` e `Proiezione`.
+- Verificare che le configurazioni di `Film`, `Cinema`, `User`, `Show`, `Ordine`, `Biglietto`, `MovimentoCredito` restino intatte.
+
+Verifica:
+
+```bash
+rg -n "Proiezione|Prenotazione|Proiezioni|Prenotazioni" backend/FilmAPI/Data/FilmDbContext.cs
+```
+
+Output atteso:
+
+- nessun match.
+
+### Fase 6 - Migration EF di drop tabelle legacy
+
+Nome migration consigliato:
+
+```bash
+dotnet ef migrations add DropLegacyProiezionePrenotazioneTables --project backend/FilmAPI/FilmAPI.csproj --startup-project backend/FilmAPI/FilmAPI.csproj
+```
+
+Controlli obbligatori sulla migration generata:
+
+- `Up()` deve droppare prima `Prenotazioni`, poi `Proiezioni`, per rispettare la FK `Prenotazioni.ProiezioneId -> Proiezioni.Id`.
+- `Up()` non deve droppare colonne o tabelle del nuovo dominio (`Shows`, `Ordini`, `Biglietti`, `ShowPostiStato`, `Sale`, `SalaPosti`, `MovimentiCredito`).
+- `Down()` puo ricreare `Proiezioni` e `Prenotazioni` come rollback strutturale, ma non recuperera i dati storici.
+- `FilmDbContextModelSnapshot.cs` non deve piu contenere entita `FilmAPI.Model.Proiezione` o `FilmAPI.Model.Prenotazione`.
+
+Verifica snapshot:
+
+```bash
+rg -n "FilmAPI.Model.Proiezione|FilmAPI.Model.Prenotazione|ToTable\\(\"Proiezioni\"|ToTable\\(\"Prenotazioni\"" backend/FilmAPI/Migrations/FilmDbContextModelSnapshot.cs
+```
+
+Output atteso:
+
+- nessun match nello snapshot.
+- match nelle migration storiche precedenti sono accettabili.
+
+Script SQL facoltativo da generare e ispezionare:
+
+```bash
+dotnet ef migrations script --project backend/FilmAPI/FilmAPI.csproj --startup-project backend/FilmAPI/FilmAPI.csproj
+```
+
+Controllo DB prima di applicare la migration, se si lavora su MariaDB/MySQL:
+
+```sql
+SELECT TABLE_NAME, CONSTRAINT_NAME, REFERENCED_TABLE_NAME
+FROM information_schema.KEY_COLUMN_USAGE
+WHERE TABLE_SCHEMA = DATABASE()
+  AND REFERENCED_TABLE_NAME IN ('Proiezioni', 'Prenotazioni');
+```
+
+Output atteso:
+
+- solo la FK da `Prenotazioni` a `Proiezioni`, oppure nessuna FK se il DB e gia parzialmente pulito.
+- nessuna FK dal nuovo dominio verso `Proiezioni` o `Prenotazioni`.
+
+Applicazione migration:
+
+```bash
+dotnet ef database update --project backend/FilmAPI/FilmAPI.csproj --startup-project backend/FilmAPI/FilmAPI.csproj
+```
+
+Verifica DB dopo migration:
+
+```sql
+SHOW TABLES LIKE 'Proiezioni';
+SHOW TABLES LIKE 'Prenotazioni';
+```
+
+Output atteso:
+
+- zero righe per entrambe.
+
+### Fase 7 - Pulizia test e sostituzione copertura
+
+Obiettivo: non devono rimanere test legacy skipped. Dove un test copriva un comportamento ancora importante, deve essere sostituito da test sul dominio nuovo.
+
+Eliminare:
+
+- `tests/backend/Unit/ProiezioneServiceTests.cs`
+- `tests/backend/Integration/ProiezioneCompatIntegrationTests.cs`
+- `tests/backend/Integration/PrenotazioneIntegrationTests.cs`
+
+Pulire:
+
+- `tests/backend/Integration/ApiIntegrationTests.cs`
+  - rimuovere test `P1`-`P10` se ancora presenti;
+  - rimuovere test `E2`, `E3` se dipendono da `/proiezioni`;
+  - rimuovere helper `CreateProiezioneAsync`;
+  - rimuovere using DTO/model non piu esistenti.
+- `tests/backend/Integration/RbacIntegrationTests.cs`
+  - rimuovere `/proiezioni` e `/prenotazioni` dalla matrice RBAC legacy;
+  - se necessario, aggiungere o confermare copertura su `/shows`, `/checkout`, `/admin/tickets/validate`, `/admin/credito`.
+- `tests/backend/Integration/CustomWebApplicationFactory.cs`
+  - verificare che non semini o manipoli `Proiezioni`/`Prenotazioni`.
+
+Copertura sostitutiva minima da confermare o aggiungere:
+
+- `GET /shows` pubblico.
+- `GET /shows/{id}` pubblico.
+- `POST /shows` consentito a `PowerUser`/`Admin`.
+- `POST /shows` vietato a `User` e anonimo.
+- `PUT /shows/{id}` consentito a `PowerUser`/`Admin`.
+- `DELETE /shows/{id}` consentito a `PowerUser`/`Admin` se non ci sono dipendenze bloccanti.
+- anti-overlap show nella stessa sala.
+- show contemporanei permessi in sale diverse.
+- profilo utente non dipende da prenotazioni legacy e continua a esporre ordini/biglietti/credito.
+
+Verifica:
+
+```bash
+rg -n "Fact\\(Skip|Theory\\(Skip|Proiezione|Prenotazione|/proiezioni|/prenotazioni|CreateProiezioneAsync" tests/backend --glob "!bin/**" --glob "!obj/**"
+```
+
+Output atteso:
+
+- nessun riferimento legacy nei test.
+- nessuno skip legacy.
+- eventuali skip non legacy vanno giustificati separatamente.
+
+### Fase 8 - Build e test automatici rigorosi
+
+Eseguire in quest'ordine.
+
+```bash
+dotnet build backend/FilmAPI/FilmAPI.csproj
+```
+
+Pass condition:
+
+- 0 errori.
+- Nessun errore da model/DTO/service legacy mancanti.
+
+```bash
+dotnet build backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj
+```
+
+Pass condition:
+
+- 0 errori.
+- Nessun riferimento a `DbSet<Proiezione>` o `DbSet<Prenotazione>`.
+
+```bash
+dotnet build frontend/CineBase.Web/CineBase.Web.csproj
+```
+
+Pass condition:
+
+- 0 errori.
+- Nessun asset JS mancante.
+
+```bash
+dotnet build tests/backend/FilmAPI.Tests.csproj
+```
+
+Pass condition:
+
+- 0 errori.
+- Nessun DTO/model legacy referenziato.
+
+```bash
+dotnet test tests/backend/FilmAPI.Tests.csproj
+```
+
+Pass condition:
+
+- tutti i test PASS.
+- 0 FAIL.
+- 0 SKIP dovuti a legacy.
+- Se restano skip per motivi non legacy, devono essere documentati in `status.md`.
+
+### Fase 9 - Smoke test runtime consigliati
+
+Se il tempo della prossima iterazione lo consente, eseguire anche smoke test manuali o browser:
+
+- Home (`index.html`):
+  - carica film in evidenza;
+  - non chiama `/proiezioni`;
+  - non mostra errori console;
+  - CTA verso programmazione funziona.
+- Programmazione pubblica:
+  - tabs e filtri funzionano;
+  - scheda film raggiungibile;
+  - scelta cinema non regressa.
+- Admin `proiezioni.html`:
+  - continua a gestire `Show` via `/shows`;
+  - crea/modifica/elimina show con ruoli corretti;
+  - nessuna chiamata a `/proiezioni`.
+- Profilo:
+  - mostra ordini/biglietti/credito;
+  - non cerca `/prenotazioni`;
+  - link navbar/footer puntano a sezioni esistenti.
+- Checkout:
+  - seat map carica;
+  - hold posti funziona;
+  - ordine pending creato;
+  - pagamento solo credito o flusso hosted gia testato non regressa.
+- Validazione biglietti:
+  - lookup codice;
+  - validazione con cinema operativo corretto;
+  - mismatch cinema continua a fallire.
+
+### Fase 10 - Ricerca finale riferimenti
+
+Runtime backend senza migration storiche:
+
+```bash
+rg -n "Proiezione|Prenotazione|Proiezioni|Prenotazioni|/proiezioni|/prenotazioni|MapProiezioni|MapPrenotazioni|IProiezioneService|IPrenotazioneService" backend/FilmAPI --glob "!Migrations/**" --glob "!bin/**" --glob "!obj/**"
+```
+
+Seeder:
+
+```bash
+rg -n "Proiezione|Prenotazione|Proiezioni|Prenotazioni" backend/scripts/FilmApiSeeder --glob "!bin/**" --glob "!obj/**"
+```
+
+Frontend runtime:
+
+```bash
+rg -n "/proiezioni|/prenotazioni|getProiezioni|getProiezione|getPrenotazioni|createPrenotazione|deletePrenotazione|Prenotazione|Prenotazioni" frontend/CineBase.Web/wwwroot
+```
+
+Test:
+
+```bash
+rg -n "Proiezione|Prenotazione|Proiezioni|Prenotazioni|/proiezioni|/prenotazioni|Fact\\(Skip|Theory\\(Skip" tests/backend --glob "!bin/**" --glob "!obj/**"
+```
+
+Migration snapshot:
+
+```bash
+rg -n "FilmAPI.Model.Proiezione|FilmAPI.Model.Prenotazione|ToTable\\(\"Proiezioni\"|ToTable\\(\"Prenotazioni\"" backend/FilmAPI/Migrations/FilmDbContextModelSnapshot.cs
+```
+
+Regola di interpretazione:
+
+- Nessun match deve restare in backend runtime, seeder, frontend runtime, test e snapshot.
+- Sono accettabili match nelle migration storiche precedenti alla nuova migration.
+- Sono accettabili match nella documentazione, purche `status.md` e `changelog.md` dichiarino che il debito e chiuso.
+
+### Fase 11 - Aggiornamento documentazione
+
+Aggiornare:
+
+- `docs/project/status.md`
+- `docs/project/changelog.md`
+- eventuale `docs/project/dev_iteration/5/PianoDiLavoro.md` o piano della nuova iterazione, se creato.
+
+`status.md` deve indicare:
+
+- debito tecnico `Proiezione`/`Prenotazione`: chiuso;
+- endpoint `/proiezioni` e `/prenotazioni`: rimossi;
+- tabelle legacy: droppate da migration dedicata;
+- test backend: numero PASS/SKIP/FAIL aggiornato;
+- nessuno skip legacy residuo.
+
+`changelog.md` deve indicare:
+
+- file rimossi;
+- frontend migrato da `/proiezioni` a `/shows`/programmazione v2;
+- seeder aggiornato;
+- migration aggiunta;
+- test legacy rimossi o sostituiti;
+- verifiche eseguite.
+
+### Valutazione rischi aggiornata
+
+| Rischio | Probabilita | Impatto | Mitigazione |
+| --- | --- | --- | --- |
+| `home.js` continua a chiamare `/proiezioni` dopo rimozione endpoint | Alta se non gestito | Medio/Alto - home rotta | Fase 1 obbligatoria prima della rimozione backend |
+| `FilmApiSeeder` non compila dopo rimozione DbSet legacy | Alta se non gestito | Alto - tooling seed rotto | Fase 2 obbligatoria prima della pulizia `FilmDbContext` |
+| `ProfiloPrenotazioniAdminDTO.cs` contiene DTO non legacy ancora usati | Media | Alto - build rossa | Split DTO prima di eliminare il file |
+| Migration drop in ordine sbagliato | Media | Alto - FK error | Controllare che `Prenotazioni` sia droppata prima di `Proiezioni` |
+| Nuova migration tocca tabelle del dominio nuovo | Bassa/Media | Alto - perdita dati funzionali | Ispezionare migration e script SQL prima di `database update` |
+| Test skipped legacy lasciati in suite | Alta | Medio - debito non chiuso | Ricerca finale su `Fact(Skip)`/`Theory(Skip)` e rimozione test storici |
+| Riferimenti legacy nascosti in frontend copy/link | Media | Basso/Medio - UX incoerente o anchor rotte | Ricerca su `wwwroot`, smoke test profilo/navbar/home |
+| Ricerca finale fallisce per migration storiche | Certa se si usa rg globale | Basso - falso positivo | Escludere `Migrations/**` dai controlli runtime |
+| Dati storici persi | Certa se tabelle droppate | Variabile | Backup/export se i dati hanno valore reale |
+| Rollback non recupera dati droppati | Certa | Alto in ambienti non dev | Eseguire solo su dev/demo o predisporre backup e piano DBA per produzione |
+
+### Stima effort aggiornata
+
+| Attivita | Tempo stimato |
+| --- | --- |
+| Preflight e mappa dipendenze | 20-30 min |
+| Migrazione frontend residua (`home.js`, `api.js`, link/copy) | 45-75 min |
+| Aggiornamento `FilmApiSeeder` | 20-40 min |
+| Rimozione backend endpoint/service/DTO/model/context | 60-90 min |
+| Migration EF + ispezione SQL/snapshot | 30-60 min |
+| Pulizia test legacy e copertura sostitutiva | 60-120 min |
+| Build/test completi | 30-60 min |
+| Smoke test manuali mirati | 30-60 min |
+| Aggiornamento documentazione | 20-40 min |
+| **Totale realistico** | **mezza giornata / una giornata breve** |
+
+La stima precedente di circa 1.5 ore e troppo ottimistica per una chiusura rigorosa, perche non includeva home frontend, seeder, split DTO, test skipped e verifica migration/snapshot.
+
+### Criteri di accettazione definitivi
+
+La prossima iterazione puo essere marcata completata solo se:
+
+1. `GET /proiezioni` non e piu disponibile.
+2. `/prenotazioni` non e piu disponibile.
+3. `Program.cs` non registra ne mappa alcun service/endpoint legacy.
+4. `backend/FilmAPI/Model/Proiezione.cs` e `backend/FilmAPI/Model/Prenotazione.cs` sono rimossi.
+5. `backend/FilmAPI/Services/*Proiezione*` e `backend/FilmAPI/Services/*Prenotazione*` sono rimossi.
+6. `backend/FilmAPI/Endpoints/*Proiezioni*` e `backend/FilmAPI/Endpoints/*Prenotazioni*` sono rimossi.
+7. `backend/FilmAPI/DTO/ProiezioneDTO.cs` e rimosso.
+8. I DTO profilo/admin ancora utili sono stati spostati fuori da `ProfiloPrenotazioniAdminDTO.cs` oppure il file e stato eliminato senza rompere il dominio profilo/admin.
+9. `FilmDbContext` non contiene `DbSet` o configurazioni legacy.
+10. `FilmApiSeeder` compila e non usa `Proiezioni`/`Prenotazioni`.
+11. `api.js` non espone `getProiezioni`/`getProiezione`.
+12. `home.js` non usa piu `/proiezioni` e calcola i film in evidenza da dominio `Show`/programmazione v2.
+13. I link frontend non puntano a sezioni legacy inesistenti.
+14. La migration `DropLegacyProiezionePrenotazioneTables` esiste.
+15. La migration droppa `Prenotazioni` prima di `Proiezioni`.
+16. `FilmDbContextModelSnapshot.cs` non contiene piu le entita legacy.
+17. Il database aggiornato non contiene piu le tabelle `Prenotazioni` e `Proiezioni`.
+18. I test legacy skipped sono rimossi o riscritti.
+19. La suite test backend passa.
+20. Non ci sono skip legacy.
+21. Build backend, frontend, seeder e test passano.
+22. Le ricerche finali non trovano riferimenti legacy in runtime backend, frontend, seeder, test e snapshot.
+23. `status.md` e `changelog.md` sono aggiornati.
+
+### Prompt operativo consigliato per la prossima iterazione
+
+```text
+Implementa la prossima iterazione di cleanup definitivo legacy descritta nella sezione 13 di `docs/project/dev_iteration/4/PianoDiLavoro.md`.
+
+Obiettivo: rimuovere completamente il dominio legacy `Proiezione`/`Prenotazione` da runtime backend, frontend, seeder, test e database, consolidando l'app sul dominio `Show`/`Ordine`/`Biglietto`.
+
+Segui rigorosamente le fasi:
+1. preflight con `rg` per mappare tutti i riferimenti legacy;
+2. migrazione frontend residua (`api.js`, `home.js`, link/copy) da `/proiezioni` a `/shows` o programmazione v2;
+3. aggiornamento `backend/scripts/FilmApiSeeder`;
+4. rimozione endpoint, DI, service, DTO, model e navigation legacy;
+5. pulizia `FilmDbContext`;
+6. creazione e ispezione migration `DropLegacyProiezionePrenotazioneTables`;
+7. rimozione o riscrittura dei test legacy skipped;
+8. build e test completi;
+9. smoke test mirati;
+10. aggiornamento `status.md` e `changelog.md`.
+
+Non lasciare test skipped per legacy. Non modificare migration storiche gia applicate. Non considerare completata la fase finche backend, frontend, seeder e test non compilano, la suite backend non passa, e le ricerche finali non trovano piu riferimenti legacy fuori dalle migration storiche e dalla documentazione.
+```
+
+### Piano precedente (superato; mantenuto solo come storico)
 
 A fine Iterazione 4, le entità `Proiezione` e `Prenotazione` sono ancora presenti nel backend ma **completamente isolate** dal runtime:
 
