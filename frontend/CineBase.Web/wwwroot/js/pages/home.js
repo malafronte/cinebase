@@ -21,9 +21,9 @@ async function loadFeaturedFilms() {
   if (!featuredGrid) return;
 
   try {
-    const [filmsResponse, proiezioniResponse] = await Promise.all([
+    const [filmsResponse, showsResponse] = await Promise.all([
       API.getFilms({ page: 1, pageSize: 100 }),
-      API.getProiezioni()
+      API.getShows({ page: 1, pageSize: 100 })
     ]);
 
     const films = Array.isArray(filmsResponse)
@@ -34,15 +34,15 @@ async function loadFeaturedFilms() {
           ? filmsResponse.$values
           : [];
 
-    const proiezioni = Array.isArray(proiezioniResponse)
-      ? proiezioniResponse
-      : Array.isArray(proiezioniResponse?.items)
-        ? proiezioniResponse.items
-        : Array.isArray(proiezioniResponse?.$values)
-          ? proiezioniResponse.$values
+    const shows = Array.isArray(showsResponse)
+      ? showsResponse
+      : Array.isArray(showsResponse?.items)
+        ? showsResponse.items
+        : Array.isArray(showsResponse?.$values)
+          ? showsResponse.$values
           : [];
 
-    const featured = buildFeaturedSelection(films, proiezioni);
+    const featured = buildFeaturedSelection(films, shows);
     initFeaturedFilms(featured);
   } catch (error) {
     handleApiError(error);
@@ -51,18 +51,18 @@ async function loadFeaturedFilms() {
   }
 }
 
-function buildFeaturedSelection(films, proiezioni) {
+function buildFeaturedSelection(films, shows) {
   const next7Days = new Date();
   next7Days.setDate(next7Days.getDate() + 7);
 
-  const upcoming = proiezioni.filter((p) => {
-    const date = new Date(p.data || p.ora);
+  const upcoming = shows.filter((show) => {
+    const date = new Date(show.startAtUtc);
     return Number.isFinite(date.getTime()) && date >= new Date() && date <= next7Days;
   });
 
   const countByFilm = new Map();
-  upcoming.forEach((p) => {
-    const filmId = Number(p.filmId);
+  upcoming.forEach((show) => {
+    const filmId = Number(show.filmId);
     countByFilm.set(filmId, (countByFilm.get(filmId) || 0) + 1);
   });
 
@@ -170,7 +170,7 @@ function updateFeaturedDisplay(activeIndex) {
 
 function renderHeroCard(film, score) {
   const badge = score > 0 ? "Top della Settimana" : "Nuovo Arrivo";
-  const subBadge = score > 0 ? `${score} proiezioni` : "";
+  const subBadge = score > 0 ? `${score} spettacoli` : "";
   const categorie = film.categorie || [];
   const badgeHtml = categorie.length
     ? categorie.map(c => `<span class="bg-brand-surface/80 backdrop-blur-sm text-brand-on-surface text-xs px-2 py-0.5 rounded">${c.nome}</span>`).join('')

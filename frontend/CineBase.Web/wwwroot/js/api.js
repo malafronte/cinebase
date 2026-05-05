@@ -32,7 +32,7 @@ function isAdminAreaPath(pathname) {
     '/films.html',
     '/registi.html',
     '/cinemas.html',
-    '/proiezioni.html',
+    '/shows.html',
     '/categorie.html',
     '/sale.html',
     '/ricarica-credito.html',
@@ -298,17 +298,6 @@ deleteFilm: (id) => apiFetch(`/films/${id}`, { method: 'DELETE' }),
   }),
   deleteCinema: (id) => apiFetch(`/cinemas/${id}`, { method: 'DELETE' }),
   
-  // Proiezioni (deprecated — use Shows endpoints)
-  getProiezioni: (params = {}) => {
-    const query = new URLSearchParams();
-    if (params.page != null) query.set('page', String(params.page));
-    if (params.pageSize != null) query.set('pageSize', String(params.pageSize));
-    if (params.search) query.set('search', String(params.search));
-    const queryString = query.toString();
-    return apiFetch(`/proiezioni${queryString ? `?${queryString}` : ''}`);
-  },
-  getProiezione: (id) => apiFetch(`/proiezioni/${id}`),
-
   // Profilo
   getProfilo: () => apiFetch('/profilo'),
   updateProfilo: (data) => apiFetch('/profilo', {

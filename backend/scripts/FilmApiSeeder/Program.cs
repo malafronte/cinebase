@@ -507,18 +507,6 @@ internal static class Program
             dbContext.Shows.RemoveRange(shows);
         }
 
-        var proiezioni = await dbContext.Proiezioni.ToListAsync(cancellationToken);
-        if (proiezioni.Count > 0)
-        {
-            dbContext.Proiezioni.RemoveRange(proiezioni);
-        }
-
-        var prenotazioni = await dbContext.Prenotazioni.ToListAsync(cancellationToken);
-        if (prenotazioni.Count > 0)
-        {
-            dbContext.Prenotazioni.RemoveRange(prenotazioni);
-        }
-
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
     }

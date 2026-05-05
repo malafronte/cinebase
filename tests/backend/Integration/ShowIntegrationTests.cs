@@ -326,6 +326,25 @@ public class ShowIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     }
 
     [Fact]
+    public async Task SH16B_CreateShow_UnauthorizedForAnonymous()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedCinemaSalaFilmAsync(db));
+        var client = _factory.CreateAnonymousClient();
+
+        var dto = new ShowCreateDTO
+        {
+            CinemaId = 1,
+            SalaId = 1,
+            FilmId = 1,
+            StartAtUtc = new DateTime(2026, 5, 1, 20, 0, 0, DateTimeKind.Utc)
+        };
+
+        var response = await client.PostAsJsonAsync("/shows", dto);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
     public async Task SH17_UpdateShow_UpdatesFields()
     {
         await _factory.ResetDatabaseAsync(db => SeedCinemaSalaFilmAndShowAsync(db));

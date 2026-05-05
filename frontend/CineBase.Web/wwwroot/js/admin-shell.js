@@ -4,7 +4,7 @@
     '/films.html',
     '/registi.html',
     '/cinemas.html',
-    '/proiezioni.html',
+    '/shows.html',
     '/categorie.html',
     '/sale.html',
     '/ricarica-credito.html',
@@ -16,7 +16,7 @@
     '/films.html': 'Film',
     '/registi.html': 'Registi',
     '/cinemas.html': 'Cinema',
-    '/proiezioni.html': 'Proiezioni',
+    '/shows.html': 'Show',
     '/categorie.html': 'Categorie',
     '/sale.html': 'Sale',
     '/ricarica-credito.html': 'Ricarica Credito',
@@ -121,7 +121,7 @@
             <a data-admin-link href="/films.html" class="flex items-center gap-3 px-4 py-3 rounded-xl"><i class="fa-solid fa-film"></i>Film</a>
             <a data-admin-link href="/registi.html" class="flex items-center gap-3 px-4 py-3 rounded-xl"><i class="fa-solid fa-user"></i>Registi</a>
             <a data-admin-link href="/cinemas.html" class="flex items-center gap-3 px-4 py-3 rounded-xl"><i class="fa-solid fa-building"></i>Cinema</a>
-            <a data-admin-link href="/proiezioni.html" class="flex items-center gap-3 px-4 py-3 rounded-xl"><i class="fa-solid fa-clock"></i>Proiezioni</a>
+            <a data-admin-link href="/shows.html" class="flex items-center gap-3 px-4 py-3 rounded-xl"><i class="fa-solid fa-clock"></i>Show</a>
             <a data-admin-link href="/categorie.html" class="flex items-center gap-3 px-4 py-3 rounded-xl"><i class="fa-solid fa-tags"></i>Categorie</a>
             <div class="my-2 border-t border-slate-800/50"></div>
             <a data-admin-link href="/sale.html" class="flex items-center gap-3 px-4 py-3 rounded-xl"><i class="fa-solid fa-chair"></i>Sale</a>
@@ -159,7 +159,7 @@
                   <div id="admin-user-menu" class="hidden absolute right-0 mt-2 w-56 bg-brand-surface-container rounded-xl shadow-lg border border-brand-outline-variant/10 py-2">
                     <p id="admin-user-menu-name" class="px-4 py-2 text-xs text-brand-on-surface-variant"></p>
                     <a href="/profilo.html" class="block px-4 py-2 text-sm text-brand-on-surface hover:text-brand-gold hover:bg-brand-surface-container-high"><i class="fa-solid fa-user mr-2"></i>Profilo</a>
-                    <a href="/profilo.html#prenotazioni" class="block px-4 py-2 text-sm text-brand-on-surface hover:text-brand-gold hover:bg-brand-surface-container-high"><i class="fa-solid fa-ticket mr-2"></i>Prenotazioni</a>
+                    <a href="/profilo.html" class="block px-4 py-2 text-sm text-brand-on-surface hover:text-brand-gold hover:bg-brand-surface-container-high"><i class="fa-solid fa-ticket mr-2"></i>Biglietti</a>
                     <hr class="my-1 border-brand-outline-variant/20">
                     <button id="admin-logout-btn" class="w-full text-left px-4 py-2 text-sm text-red-500 hover:bg-brand-surface-container-high"><i class="fa-solid fa-sign-out-alt mr-2"></i>Logout</button>
                   </div>

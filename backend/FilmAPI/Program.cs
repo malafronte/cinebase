@@ -59,13 +59,10 @@ builder.Services.AddDbContext<FilmDbContext>(
 builder.Services.AddScoped<IRegistaService, RegistaService>();
 builder.Services.AddScoped<IFilmService, FilmService>();
 builder.Services.AddScoped<ICinemaService, CinemaService>();
-builder.Services.AddScoped<IProiezioneService, ProiezioneService>();
 builder.Services.AddScoped<IMediaService, MediaService>();
 builder.Services.AddScoped<ICategoriaService, CategoriaService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IProfiloService, ProfiloService>();
-// Prenotazione: deprecated, kept for backward compat. Not exposed via API.
-builder.Services.AddScoped<IPrenotazioneService, PrenotazioneService>();
 builder.Services.AddScoped<IUserAdminService, UserAdminService>();
 builder.Services.AddScoped<IProgrammazioneService, ProgrammazioneService>();
 builder.Services.AddScoped<ISalaService, SalaService>();
@@ -177,12 +174,10 @@ if (app.Environment.IsDevelopment())
 app.MapRegistiEndpoints();
 app.MapFilmsEndpoints();
 app.MapCinemasEndpoints();
-app.MapProiezioniEndpoints();
 app.MapMediaEndpoints();
 app.MapCategorieEndpoints();
 app.MapAuthEndpoints();
 app.MapProfiloEndpoints();
-// app.MapPrenotazioniEndpoints(); // Deprecated — use /checkout/orders and /checkout/tickets
 app.MapAdminUtentiEndpoints();
 app.MapProgrammazioneEndpoints();
 app.MapSaleEndpoints();

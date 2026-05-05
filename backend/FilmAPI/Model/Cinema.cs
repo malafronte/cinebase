@@ -29,6 +29,5 @@ public class Cinema
     [MaxLength(50)]
     public string? CodiceLocale { get; set; }
 
-    public ICollection<Proiezione> Proiezioni { get; set; } = new List<Proiezione>();
     public ICollection<Sala> Sale { get; set; } = new List<Sala>();
 }

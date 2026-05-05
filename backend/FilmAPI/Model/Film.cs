@@ -38,7 +38,6 @@ public class Film
 
     public DateOnly? DataRilascio { get; set; }
 
-    public ICollection<Proiezione> Proiezioni { get; set; } = new List<Proiezione>();
     public ICollection<FilmCategoria> FilmCategorie { get; set; } = new List<FilmCategoria>();
     public ICollection<Show> Shows { get; set; } = new List<Show>();
 }

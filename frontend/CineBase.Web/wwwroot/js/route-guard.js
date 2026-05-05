@@ -10,7 +10,7 @@ var RouteGuard = (function () {
     '/films.html': { roles: ['poweruser', 'admin'], authRequired: true },
     '/registi.html': { roles: ['poweruser', 'admin'], authRequired: true },
     '/cinemas.html': { roles: ['poweruser', 'admin'], authRequired: true },
-    '/proiezioni.html': { roles: ['poweruser', 'admin'], authRequired: true },
+    '/shows.html': { roles: ['poweruser', 'admin'], authRequired: true },
     '/categorie.html': { roles: ['poweruser', 'admin'], authRequired: true },
     '/sale.html': { roles: ['poweruser', 'admin'], authRequired: true },
     '/ricarica-credito.html': { roles: ['poweruser', 'admin'], authRequired: true },
