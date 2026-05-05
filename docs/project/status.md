@@ -1,9 +1,24 @@
 # Stato Progetto
 
-Data aggiornamento: 2026-04-25
+Data aggiornamento: 2026-05-05
 
 ## Branch di lavoro
-- `dev_iteration_4` (iterazione 4 - cinema multisala e ticketing)
+- `dev_iteration_4_1` (iterazione 4.1 - rimozione definitiva legacy Proiezione/Prenotazione)
+
+## Stato Iterazione 4.1
+
+| Fase | Stato | Data | Note |
+| --- | --- | --- | --- |
+| FASE 0 - Preflight e mappa dipendenze legacy | **Completata** | 2026-05-05 | Riferimenti legacy mappati in backend, frontend, seeder, test e snapshot |
+| FASE 1 - Migrazione frontend residuo | **Completata** | 2026-05-05 | Home migrata a `/shows`, API legacy rimosse da `api.js`, workspace admin rinominato a `shows.html`/`shows.js` |
+| FASE 2 - Aggiornamento `FilmApiSeeder` | **Completata** | 2026-05-05 | Rimossi reset su `dbContext.Proiezioni` e `dbContext.Prenotazioni`; seeder build OK |
+| FASE 3-5 - Rimozione backend runtime legacy | **Completata** | 2026-05-05 | Rimossi endpoint, DI, service, DTO, model, navigation property e configurazioni EF legacy |
+| FASE 6 - Migration drop tabelle legacy | **Completata** | 2026-05-05 | Migration `DropLegacyProiezionePrenotazioneTables` creata e applicata; `Prenotazioni` droppata prima di `Proiezioni`; snapshot pulito; assenza tabelle verificata con `mysqlsh` |
+| FASE 7 - Pulizia test legacy | **Completata** | 2026-05-05 | Rimossi test legacy/skipped e aggiunta copertura `POST /shows` anonimo non autorizzato |
+| FASE 8 - Build e test completi | **Completata** | 2026-05-05 | Backend, frontend, seeder e test project build OK; `198/198 PASS`, `0 FAIL`, `0 SKIP` |
+| FASE 9 - Smoke runtime mirato | **Completata** | 2026-05-05 | Pagine `index`, `programmazione`, `shows`, `profilo`, `acquista`, `validazione-biglietti` 200; API `/shows` 200, `/proiezioni` 404, `/prenotazioni` 404; test manuale admin/user OK |
+| FASE 10 - Ricerca finale riferimenti | **Completata** | 2026-05-05 | Nessun riferimento legacy in runtime backend, frontend, seeder, test e snapshot; migration storiche escluse |
+| FASE 11 - Documentazione | **Completata** | 2026-05-05 | `status.md`, `changelog.md` e piano 4.1 aggiornati |
 
 ## Stato Iterazione 4
 
@@ -42,13 +57,14 @@ Data aggiornamento: 2026-04-25
 - Iterazione 3 Fase 9 (Programmazione pubblica + gestione categorie admin): **completata**
 - Iterazione 3 Fase 10 (Area Personale utente - profilo + prenotazioni): **completata**
 - Iterazione 3 Fase 11 (Verifica finale, hardening e documentazione): **completata**
-- Backend API: **stabile**, 231/231 test automatici verdi
+- Backend API: **stabile**, 198/198 test automatici verdi, 0 skip legacy
 - Backend pagamento, credito e ticketing digitale: **stabile**, PDF/email e validazione biglietti operativi, invio SMTP reale collaudato
 - Frontend: **stabile**, dual-theme light/dark funzionante, responsive mobile, auth reale con token lifecycle, route guard attivi e navigazione role-aware, programmazione pubblica film-centric con caroselli e paginazione, pagine `scheda-film.html` e `my-cinemas.html` operative, flusso acquisto completo (`acquista.html` → `pagamento.html` → `esito-acquisto.html`) operativo con seat-map interattiva, countdown, keep-alive, sidebar sticky, zoom `+`/`-`/`Reset`, supporto `Ctrl + wheel` o pinch-trackpad, Stripe Checkout hosted per carta e misto, pagamento solo credito lato backend, riconciliazione ordine al ritorno da Stripe, annullamento ordine pendente e riepilogo ordine/ticket, `profilo.html` evoluto al nuovo dominio ordini/biglietti/credito/cinema preferito, listing admin con ricerca + paginazione server-side
 - RBAC backend/frontend: **verificato**, tutti i redirect coerenti con matrice permessi
-- Area admin operativa: **completata**, `sale.html` con editor piantina, `proiezioni.html` workspace show multi-sala, `ricarica-credito.html` con ricerca e storico, `validazione-biglietti.html` con scanner QR/barcode e modalità Auto Click per validazione rapida, sidebar admin unificata con nuova sezione operativa
+- Area admin operativa: **completata**, `sale.html` con editor piantina, `shows.html` workspace show multi-sala, `ricarica-credito.html` con ricerca e storico, `validazione-biglietti.html` con scanner QR/barcode e modalità Auto Click per validazione rapida, sidebar admin unificata con nuova sezione operativa
 - **Iterazione 4 completata al 100%** — tutte le 17 fasi (1-13.2 incluse 9.1, 11.1, 12.1, 13.1, 13.2) completate e verificate
-- **Debito tecnico residuo**: entità backend `Proiezione`/`Prenotazione` mantenute nello schema DB (modello, service, DI); endpoint `GET /proiezioni` ancora attivo come read-only compat; da rimuovere nella prossima iterazione con migration dedicata
+- **Iterazione 4.1 completata al 100%** — debito tecnico `Proiezione`/`Prenotazione` chiuso: endpoint `/proiezioni` e `/prenotazioni` rimossi, codice runtime rimosso, tabelle legacy droppate da migration dedicata, zero skip legacy residui
+- Database locale `film-api-db`: verificato con `mysqlsh`; tabelle `Proiezioni` e `Prenotazioni` assenti
 
 ## Completato in sessione 2026-04-19 (Iterazione 4 — Fase 11.1: Stripe Checkout hosted, credito riservato e hardening finale)
 

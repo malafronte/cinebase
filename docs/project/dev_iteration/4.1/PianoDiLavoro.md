@@ -12,18 +12,20 @@ Branch target suggerito: `dev_iteration_4_1`
 
 | Fase | Stato | Data | Note |
 | --- | --- | --- | --- |
-| FASE 0 - Preflight e mappa dipendenze legacy | Da fare | - | Ricerca completa riferimenti legacy in backend, frontend, seeder, test e migration snapshot |
-| FASE 1 - Migrazione frontend residuo da `/proiezioni` al dominio nuovo | Da fare | - | `api.js`, `home.js`, link/copy e chiamate runtime verso `/shows` o programmazione v2 |
-| FASE 2 - Aggiornamento `FilmApiSeeder` | Da fare | - | Rimozione accessi a `dbContext.Proiezioni` e `dbContext.Prenotazioni`, verifica ordine reset dominio nuovo |
-| FASE 3 - Rimozione endpoint e DI legacy | Da fare | - | Smontaggio definitivo `/proiezioni`, registrazioni service legacy e file endpoint |
-| FASE 4 - Rimozione service, DTO, model e navigation legacy | Da fare | - | Eliminazione codice runtime `Proiezione`/`Prenotazione`, con split DTO profilo/admin se necessario |
-| FASE 5 - Pulizia `FilmDbContext` | Da fare | - | Rimozione `DbSet`, configurazioni EF e relazioni legacy dal context |
-| FASE 6 - Migration EF drop tabelle legacy | Da fare | - | Migration `DropLegacyProiezionePrenotazioneTables`, snapshot pulito, drop `Prenotazioni` prima di `Proiezioni` |
-| FASE 7 - Pulizia test legacy e copertura sostitutiva | Da fare | - | Nessun test skipped per legacy; copertura su `/shows`, profilo v2 e RBAC nuovo dominio |
-| FASE 8 - Build e test automatici completi | Da fare | - | Build backend, frontend, seeder, test project e `dotnet test` senza fail e senza skip legacy |
-| FASE 9 - Smoke test runtime mirati | Da fare | - | Home, programmazione, admin show, profilo, checkout e validazione senza chiamate legacy |
-| FASE 10 - Ricerca finale riferimenti residui | Da fare | - | Nessun match legacy in runtime backend, frontend, seeder, test e snapshot; migration storiche escluse |
-| FASE 11 - Aggiornamento documentazione | Da fare | - | `status.md`, `changelog.md` e questo piano aggiornati con chiusura debito tecnico |
+| FASE 0 - Preflight e mappa dipendenze legacy | **Completata** | 2026-05-05 | Riferimenti legacy mappati in backend, frontend, seeder, test e snapshot |
+| FASE 1 - Migrazione frontend residuo da `/proiezioni` al dominio nuovo | **Completata** | 2026-05-05 | `api.js` e `home.js` migrati; workspace admin rinominato a `shows.html`/`shows.js`; nessuna chiamata runtime legacy |
+| FASE 2 - Aggiornamento `FilmApiSeeder` | **Completata** | 2026-05-05 | Rimossi accessi a `dbContext.Proiezioni` e `dbContext.Prenotazioni`; seeder build OK |
+| FASE 3 - Rimozione endpoint e DI legacy | **Completata** | 2026-05-05 | Smontati endpoint `/proiezioni` e `/prenotazioni`; registrazioni DI legacy rimosse |
+| FASE 4 - Rimozione service, DTO, model e navigation legacy | **Completata** | 2026-05-05 | Eliminato codice runtime legacy; DTO profilo/admin splittati in file non legacy |
+| FASE 5 - Pulizia `FilmDbContext` | **Completata** | 2026-05-05 | Rimossi `DbSet`, configurazioni EF e relazioni legacy dal context |
+| FASE 6 - Migration EF drop tabelle legacy | **Completata** | 2026-05-05 | Migration creata e applicata; `Prenotazioni` droppata prima di `Proiezioni`; snapshot pulito; DB verificato con `mysqlsh` |
+| FASE 7 - Pulizia test legacy e copertura sostitutiva | **Completata** | 2026-05-05 | Rimossi test legacy/skipped; aggiunta copertura `POST /shows` anonimo non autorizzato |
+| FASE 8 - Build e test automatici completi | **Completata** | 2026-05-05 | Build backend/frontend/seeder/test OK; suite `198 PASS`, `0 FAIL`, `0 SKIP` |
+| FASE 9 - Smoke test runtime mirati | **Completata** | 2026-05-05 | Pagine `index`, `programmazione`, `shows`, `profilo`, `acquista`, `validazione-biglietti` 200; API `/shows` 200, `/proiezioni` 404, `/prenotazioni` 404; verifica manuale admin/user OK |
+| FASE 10 - Ricerca finale riferimenti residui | **Completata** | 2026-05-05 | Nessun match legacy in runtime backend, frontend, seeder, test e snapshot; migration storiche escluse |
+| FASE 11 - Aggiornamento documentazione | **Completata** | 2026-05-05 | `status.md`, `changelog.md` e questo piano aggiornati con chiusura debito tecnico |
+
+Esito finale: Iterazione 4.1 completata. Il dominio legacy `Proiezione`/`Prenotazione` è rimosso da runtime backend, frontend, seeder, test, snapshot EF e database locale aggiornato. Il database `film-api-db` è stato verificato con `mysqlsh`: `SHOW TABLES LIKE 'Proiezioni'` e `SHOW TABLES LIKE 'Prenotazioni'` non restituiscono righe. Rimangono riferimenti solo nelle migration storiche e nella documentazione.
 
 ---
 
@@ -118,7 +120,7 @@ Migration:
 - Rework UI non necessario al cleanup legacy.
 - Rebaseline delle migration storiche.
 - Migrazione semantica delle vecchie `Prenotazioni` in `Biglietti`, perché mancano posto reale, pagamento e ordine.
-- Rimozione o rename automatico del file `proiezioni.html` se resta la pagina admin per gestire gli `Show`.
+- Nuove pagine admin oltre al rename del workspace show esistente.
 
 ## 1.4 Architettura repository
 
@@ -140,7 +142,7 @@ repo-root/
 | `Ordine` | Source of truth dell'acquisto |
 | `Biglietto` | Source of truth del posto acquistato/validabile |
 | `Prenotazione` | Termine legacy da rimuovere dal runtime |
-| `proiezioni.html` | Può restare come path storico admin, ma deve usare dominio `/shows` |
+| `shows.html` | Path admin canonico per il workspace show multisala |
 
 Regola pratica: se un file runtime usa ancora `Proiezione` o `Prenotazione`, deve essere rimosso, rinominato o migrato, salvo migration storiche o documentazione.
 
@@ -150,7 +152,7 @@ Regola pratica: se un file runtime usa ancora `Proiezione` o `Prenotazione`, dev
 - Non lasciare test `[Fact(Skip)]` o `[Theory(Skip)]` come documentazione storica del legacy.
 - Non modificare migration storiche già applicate.
 - Non usare una ricerca globale su `Proiezione|Prenotazione` come criterio assoluto se include `Migrations/`: le migration storiche possono contenere riferimenti legittimi.
-- Non rinominare automaticamente `proiezioni.html` se è mantenuta come workspace show per compatibilità navigazione/frontend.
+- La pagina admin show è stata rinominata a `shows.html` per azzerare anche i riferimenti nominali legacy nel frontend runtime.
 - Se i dati storici in `Prenotazioni` hanno valore reale, esportarli prima della migration di drop.
 - In ambiente sviluppo/demo, se i dati sono fittizi e non rappresentabili come biglietti pagati, possono essere droppati con la migration dedicata.
 - La nuova migration deve essere ispezionata prima dell'applicazione al database.
@@ -255,11 +257,11 @@ rg -n "Proiezione|Prenotazione|/proiezioni|/prenotazioni|CreateProiezioneAsync|F
 
 **Checklist fase**:
 
-- [ ] Ricerca globale eseguita
-- [ ] Ricerca backend runtime eseguita
-- [ ] Ricerca frontend runtime eseguita
-- [ ] Ricerca test eseguita
-- [ ] File impattati annotati
+- [x] Ricerca globale eseguita
+- [x] Ricerca backend runtime eseguita
+- [x] Ricerca frontend runtime eseguita
+- [x] Ricerca test eseguita
+- [x] File impattati annotati
 
 ---
 
@@ -294,16 +296,16 @@ rg -n "Prenotazioni|prenotazioni|Proiezioni|proiezioni|getProiezioni|getProiezio
 
 Sono accettabili solo:
 
-- il nome file `proiezioni.html`, se mantenuto come workspace show;
+- nessun nome file legacy nel frontend runtime;
 - eventuali label storiche scelte esplicitamente, anche se è preferibile usare `Show` o `Programmazione`.
 
 **Checklist fase**:
 
-- [ ] `api.js` senza metodi legacy
-- [ ] `home.js` migrato a `Show`/programmazione v2
-- [ ] Link profilo/navbar/footer verificati
-- [ ] Nessuna chiamata frontend a `/proiezioni` o `/prenotazioni`
-- [ ] Home anonima e autenticata senza chiamate 404 legacy
+- [x] `api.js` senza metodi legacy
+- [x] `home.js` migrato a `Show`/programmazione v2
+- [x] Link profilo/navbar/footer verificati
+- [x] Nessuna chiamata frontend a `/proiezioni` o `/prenotazioni`
+- [x] Home anonima e autenticata senza chiamate 404 legacy
 
 ---
 
@@ -340,10 +342,10 @@ rg -n "Proiezione|Prenotazione|Proiezioni|Prenotazioni" backend/scripts/FilmApiS
 
 **Checklist fase**:
 
-- [ ] Nessun accesso del seeder a `Proiezioni`
-- [ ] Nessun accesso del seeder a `Prenotazioni`
-- [ ] Ordine reset nuovo dominio verificato
-- [ ] Seeder build verde
+- [x] Nessun accesso del seeder a `Proiezioni`
+- [x] Nessun accesso del seeder a `Prenotazioni`
+- [x] Ordine reset nuovo dominio verificato
+- [x] Seeder build verde
 
 ---
 
@@ -377,11 +379,11 @@ rg -n "MapProiezioni|MapPrenotazioni|IProiezioneService|IPrenotazioneService|Pro
 
 **Checklist fase**:
 
-- [ ] Registrazione `IProiezioneService` rimossa
-- [ ] Registrazione `IPrenotazioneService` rimossa
-- [ ] Mapping `/proiezioni` rimosso
-- [ ] Mapping/commento `/prenotazioni` rimosso
-- [ ] File endpoint legacy eliminati
+- [x] Registrazione `IProiezioneService` rimossa
+- [x] Registrazione `IPrenotazioneService` rimossa
+- [x] Mapping `/proiezioni` rimosso
+- [x] Mapping/commento `/prenotazioni` rimosso
+- [x] File endpoint legacy eliminati
 
 ---
 
@@ -440,12 +442,12 @@ rg -n "Proiezione|Prenotazione|Proiezioni|Prenotazioni" backend/FilmAPI/Model ba
 
 **Checklist fase**:
 
-- [ ] Service/interface legacy eliminati
-- [ ] `ProiezioneDTO.cs` eliminato
-- [ ] DTO profilo/admin splittati se necessario
-- [ ] Model legacy eliminati
-- [ ] Navigation property legacy rimosse
-- [ ] Nessun riferimento legacy in Model/DTO/Services/Endpoints
+- [x] Service/interface legacy eliminati
+- [x] `ProiezioneDTO.cs` eliminato
+- [x] DTO profilo/admin splittati se necessario
+- [x] Model legacy eliminati
+- [x] Navigation property legacy rimosse
+- [x] Nessun riferimento legacy in Model/DTO/Services/Endpoints
 
 ---
 
@@ -479,11 +481,11 @@ rg -n "Proiezione|Prenotazione|Proiezioni|Prenotazioni" backend/FilmAPI/Data/Fil
 
 **Checklist fase**:
 
-- [ ] `DbSet<Proiezione>` rimosso
-- [ ] `DbSet<Prenotazione>` rimosso
-- [ ] Configurazioni EF legacy rimosse
-- [ ] Configurazioni nuovo dominio preservate
-- [ ] `FilmDbContext.cs` senza match legacy
+- [x] `DbSet<Proiezione>` rimosso
+- [x] `DbSet<Prenotazione>` rimosso
+- [x] Configurazioni EF legacy rimosse
+- [x] Configurazioni nuovo dominio preservate
+- [x] `FilmDbContext.cs` senza match legacy
 
 ---
 
@@ -552,13 +554,25 @@ SHOW TABLES LIKE 'Prenotazioni';
 
 **Checklist fase**:
 
-- [ ] Migration creata
-- [ ] `Up()` ispezionato
-- [ ] Drop `Prenotazioni` prima di `Proiezioni` verificato
-- [ ] Nessun drop del nuovo dominio
-- [ ] Snapshot senza entità legacy
-- [ ] Migration applicata in ambiente target
-- [ ] Tabelle legacy assenti dal DB aggiornato
+- [x] Migration creata
+- [x] `Up()` ispezionato
+- [x] Drop `Prenotazioni` prima di `Proiezioni` verificato
+- [x] Nessun drop del nuovo dominio
+- [x] Snapshot senza entità legacy
+- [x] Migration applicata in ambiente target
+- [x] Tabelle legacy assenti dal DB aggiornato
+
+Verifica DB finale eseguita con:
+
+```bash
+mysqlsh --sql --uri "root:root@localhost:3306/film-api-db" -e "SELECT DATABASE() AS db_name; SHOW TABLES LIKE 'Proiezioni'; SHOW TABLES LIKE 'Prenotazioni';"
+```
+
+Output rilevante:
+
+- `db_name = film-api-db`
+- nessuna riga per `Proiezioni`
+- nessuna riga per `Prenotazioni`
 
 ---
 
@@ -605,11 +619,11 @@ rg -n "Fact\(Skip|Theory\(Skip|Proiezione|Prenotazione|/proiezioni|/prenotazioni
 
 **Checklist fase**:
 
-- [ ] Test legacy rimossi o riscritti
-- [ ] Helper legacy rimossi
-- [ ] RBAC legacy sostituito da RBAC nuovo dominio
-- [ ] Nessun riferimento legacy nei test
-- [ ] Nessuno skip legacy residuo
+- [x] Test legacy rimossi o riscritti
+- [x] Helper legacy rimossi
+- [x] RBAC legacy sostituito da RBAC nuovo dominio
+- [x] Nessun riferimento legacy nei test
+- [x] Nessuno skip legacy residuo
 
 ---
 
@@ -668,12 +682,12 @@ Pass condition:
 
 **Checklist fase**:
 
-- [ ] Build backend verde
-- [ ] Build seeder verde
-- [ ] Build frontend verde
-- [ ] Build test project verde
-- [ ] Test backend verdi
-- [ ] Nessuno skip legacy
+- [x] Build backend verde
+- [x] Build seeder verde
+- [x] Build frontend verde
+- [x] Build test project verde
+- [x] Test backend verdi
+- [x] Nessuno skip legacy
 
 ---
 
@@ -692,7 +706,7 @@ Smoke test consigliati:
   - tabs e filtri funzionano;
   - scheda film raggiungibile;
   - scelta cinema non regressa.
-- Admin `proiezioni.html`:
+- Admin `shows.html`:
   - continua a gestire `Show` via `/shows`;
   - crea/modifica/elimina show con ruoli corretti;
   - nessuna chiamata a `/proiezioni`.
@@ -712,12 +726,17 @@ Smoke test consigliati:
 
 **Checklist fase**:
 
-- [ ] Home verificata
-- [ ] Programmazione verificata
-- [ ] Admin show verificato
-- [ ] Profilo verificato
-- [ ] Checkout verificato
-- [ ] Validazione biglietti verificata
+- [x] Home verificata
+- [x] Programmazione verificata
+- [x] Admin show verificato
+- [x] Profilo verificato
+- [x] Checkout verificato
+- [x] Validazione biglietti verificata
+
+Nota verifica manuale:
+
+- pagine admin verificate manualmente: OK
+- pagine utente normale verificate manualmente: OK
 
 ---
 
@@ -763,11 +782,11 @@ Regola di interpretazione:
 
 **Checklist fase**:
 
-- [ ] Backend runtime senza match legacy
-- [ ] Seeder senza match legacy
-- [ ] Frontend runtime senza chiamate legacy
-- [ ] Test senza match legacy/skipped legacy
-- [ ] Snapshot senza entità/tabelle legacy
+- [x] Backend runtime senza match legacy
+- [x] Seeder senza match legacy
+- [x] Frontend runtime senza chiamate legacy
+- [x] Test senza match legacy/skipped legacy
+- [x] Snapshot senza entità/tabelle legacy
 
 ---
 
@@ -806,10 +825,10 @@ Questo piano deve essere aggiornato:
 
 **Checklist fase**:
 
-- [ ] `status.md` aggiornato
-- [ ] `changelog.md` aggiornato
-- [ ] Piano 4.1 aggiornato con esiti reali
-- [ ] Eventuali skip non legacy documentati
+- [x] `status.md` aggiornato
+- [x] `changelog.md` aggiornato
+- [x] Piano 4.1 aggiornato con esiti reali
+- [x] Eventuali skip non legacy documentati
 
 ---
 
@@ -848,8 +867,8 @@ File da controllare:
 
 - `js/api.js`
 - `js/pages/home.js`
-- `js/pages/proiezioni.js`
-- `proiezioni.html`
+- `js/pages/shows.js`
+- `shows.html`
 - `profilo.html`
 - `js/pages/profilo.js`
 - `components/navbar-landing.html`

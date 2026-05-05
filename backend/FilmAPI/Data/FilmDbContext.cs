@@ -12,10 +12,8 @@ public class FilmDbContext : DbContext
     public DbSet<Regista> Registi { get; set; }
     public DbSet<Film> Films { get; set; }
     public DbSet<Cinema> Cinemas { get; set; }
-    public DbSet<Proiezione> Proiezioni { get; set; }
     public DbSet<User> Users { get; set; }
     public DbSet<RefreshToken> RefreshTokens { get; set; }
-    public DbSet<Prenotazione> Prenotazioni { get; set; }
     public DbSet<Categoria> Categorie { get; set; }
     public DbSet<FilmCategoria> FilmCategorie { get; set; }
     public DbSet<Sala> Sale { get; set; }
@@ -30,30 +28,11 @@ public class FilmDbContext : DbContext
     {
         base.OnModelCreating(modelBuilder);
 
-        modelBuilder.Entity<Proiezione>(entity =>
-        {
-            entity.HasIndex(e => new { e.CinemaId, e.FilmId, e.Data, e.Ora })
-                  .IsUnique();
-        });
-
         modelBuilder.Entity<Film>(entity =>
         {
             entity.HasOne(f => f.Regista)
                   .WithMany(r => r.Films)
                   .HasForeignKey(f => f.RegistaId)
-                  .OnDelete(DeleteBehavior.Restrict);
-        });
-
-        modelBuilder.Entity<Proiezione>(entity =>
-        {
-            entity.HasOne(p => p.Cinema)
-                  .WithMany(c => c.Proiezioni)
-                  .HasForeignKey(p => p.CinemaId)
-                  .OnDelete(DeleteBehavior.Restrict);
-
-            entity.HasOne(p => p.Film)
-                  .WithMany(f => f.Proiezioni)
-                  .HasForeignKey(p => p.FilmId)
                   .OnDelete(DeleteBehavior.Restrict);
         });
 
@@ -87,19 +66,6 @@ public class FilmDbContext : DbContext
                   .WithMany(u => u.RefreshTokens)
                   .HasForeignKey(rt => rt.UserId)
                   .OnDelete(DeleteBehavior.Cascade);
-        });
-
-        modelBuilder.Entity<Prenotazione>(entity =>
-        {
-            entity.HasOne(p => p.User)
-                  .WithMany(u => u.Prenotazioni)
-                  .HasForeignKey(p => p.UserId)
-                  .OnDelete(DeleteBehavior.Cascade);
-
-            entity.HasOne(p => p.Proiezione)
-                  .WithMany()
-                  .HasForeignKey(p => p.ProiezioneId)
-                  .OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<Categoria>(entity =>

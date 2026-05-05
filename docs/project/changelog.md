@@ -1,5 +1,47 @@
 # Changelog Progetto
 
+## 2026-05-05
+
+### Iterazione 4.1 - Rimozione definitiva legacy Proiezione/Prenotazione
+
+#### Removed — Backend runtime
+- Rimossi definitivamente endpoint e mapping `/proiezioni` e `/prenotazioni` da `Program.cs`.
+- Eliminati endpoint, service, interface, DTO e model legacy `Proiezione`/`Prenotazione`.
+- Rimossi `DbSet<Proiezione>`, `DbSet<Prenotazione>`, configurazioni EF e navigation property legacy da `FilmDbContext`, `Cinema`, `Film` e `User`.
+- Separati i DTO ancora validi in `DTO/ProfiloDTO.cs` e `DTO/UserAdminDTO.cs`; rimosso `ProfiloPrenotazioniAdminDTO.cs`.
+
+#### Changed — Frontend
+- `frontend/CineBase.Web/wwwroot/js/api.js`: rimossi `getProiezioni` e `getProiezione`.
+- `frontend/CineBase.Web/wwwroot/js/pages/home.js`: film in evidenza calcolati da `/shows`, non più da `/proiezioni`.
+- Workspace admin rinominato da `proiezioni.html`/`js/pages/proiezioni.js` a `shows.html`/`js/pages/shows.js`.
+- Aggiornati dashboard, admin shell, route guard e template loader al nuovo path `shows.html`.
+- Rimossi link/copy residui verso prenotazioni/proiezioni legacy; profilo e menu usano Biglietti/Show.
+
+#### Changed — Seeder
+- `backend/scripts/FilmApiSeeder/Program.cs`: rimossi reset su `dbContext.Proiezioni` e `dbContext.Prenotazioni`; il reset programmazione usa solo il nuovo dominio show/ordini/biglietti/stati posto/credito.
+
+#### Added — Database
+- Aggiunta e applicata migration `DropLegacyProiezionePrenotazioneTables`.
+- La migration droppa `Prenotazioni` prima di `Proiezioni`; `FilmDbContextModelSnapshot.cs` non contiene più entità o tabelle legacy.
+
+#### Changed — Tests
+- Rimossi test legacy/skipped: `ProiezioneServiceTests`, `ProiezioneCompatIntegrationTests`, `PrenotazioneIntegrationTests`.
+- Pulito `ApiIntegrationTests` da blocchi P1-P10, E2/E3 e helper `CreateProiezioneAsync`.
+- Aggiunta copertura `ShowIntegrationTests.SH16B_CreateShow_UnauthorizedForAnonymous`.
+
+#### Verified
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK**.
+- `dotnet build backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj`: **OK**.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK**.
+- `dotnet build tests/backend/FilmAPI.Tests.csproj`: **OK**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **198 PASS, 0 FAIL, 0 SKIP**.
+- Smoke runtime: pagine `index.html`, `programmazione.html`, `shows.html`, `profilo.html`, `acquista.html?showId=1`, `validazione-biglietti.html` **200**; API `/shows` **200**, `/proiezioni` **404**, `/prenotazioni` **404**.
+- Verifica manuale browser: pagine admin e pagine utente normale controllate manualmente, esito **OK**.
+- Verifica DB con `mysqlsh`: connessione a `film-api-db` riuscita; `SHOW TABLES LIKE 'Proiezioni'` e `SHOW TABLES LIKE 'Prenotazioni'` non restituiscono righe.
+- Ricerche finali senza match legacy in runtime backend, frontend runtime, seeder, test e snapshot EF; riferimenti nelle migration storiche e nella documentazione restano accettabili.
+
+---
+
 ## 2026-04-25
 
 ### Iterazione 4 - Fase 13.2: Cleanup backend compat layer e rimozione endpoint legacy

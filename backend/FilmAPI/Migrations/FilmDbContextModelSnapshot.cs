@@ -379,69 +379,6 @@ namespace FilmAPI.Migrations
                     b.ToTable("Ordini");
                 });
 
-            modelBuilder.Entity("FilmAPI.Model.Prenotazione", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<DateTime>("DataPrenotazione")
-                        .HasColumnType("datetime(6)");
-
-                    b.Property<string>("Note")
-                        .HasMaxLength(500)
-                        .HasColumnType("varchar(500)");
-
-                    b.Property<int>("NumeroPosti")
-                        .HasColumnType("int");
-
-                    b.Property<int>("ProiezioneId")
-                        .HasColumnType("int");
-
-                    b.Property<int>("UserId")
-                        .HasColumnType("int");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ProiezioneId");
-
-                    b.HasIndex("UserId");
-
-                    b.ToTable("Prenotazioni");
-                });
-
-            modelBuilder.Entity("FilmAPI.Model.Proiezione", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<int>("CinemaId")
-                        .HasColumnType("int");
-
-                    b.Property<DateTime>("Data")
-                        .HasColumnType("datetime(6)");
-
-                    b.Property<int>("FilmId")
-                        .HasColumnType("int");
-
-                    b.Property<DateTime>("Ora")
-                        .HasColumnType("datetime(6)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("FilmId");
-
-                    b.HasIndex("CinemaId", "FilmId", "Data", "Ora")
-                        .IsUnique();
-
-                    b.ToTable("Proiezioni");
-                });
-
             modelBuilder.Entity("FilmAPI.Model.RefreshToken", b =>
                 {
                     b.Property<int>("Id")
@@ -888,44 +825,6 @@ namespace FilmAPI.Migrations
                     b.Navigation("User");
                 });
 
-            modelBuilder.Entity("FilmAPI.Model.Prenotazione", b =>
-                {
-                    b.HasOne("FilmAPI.Model.Proiezione", "Proiezione")
-                        .WithMany()
-                        .HasForeignKey("ProiezioneId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("FilmAPI.Model.User", "User")
-                        .WithMany("Prenotazioni")
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Proiezione");
-
-                    b.Navigation("User");
-                });
-
-            modelBuilder.Entity("FilmAPI.Model.Proiezione", b =>
-                {
-                    b.HasOne("FilmAPI.Model.Cinema", "Cinema")
-                        .WithMany("Proiezioni")
-                        .HasForeignKey("CinemaId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("FilmAPI.Model.Film", "Film")
-                        .WithMany("Proiezioni")
-                        .HasForeignKey("FilmId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("Cinema");
-
-                    b.Navigation("Film");
-                });
-
             modelBuilder.Entity("FilmAPI.Model.RefreshToken", b =>
                 {
                     b.HasOne("FilmAPI.Model.User", "User")
@@ -1037,16 +936,12 @@ namespace FilmAPI.Migrations
 
             modelBuilder.Entity("FilmAPI.Model.Cinema", b =>
                 {
-                    b.Navigation("Proiezioni");
-
                     b.Navigation("Sale");
                 });
 
             modelBuilder.Entity("FilmAPI.Model.Film", b =>
                 {
                     b.Navigation("FilmCategorie");
-
-                    b.Navigation("Proiezioni");
 
                     b.Navigation("Shows");
                 });
@@ -1082,8 +977,6 @@ namespace FilmAPI.Migrations
                     b.Navigation("Biglietti");
 
                     b.Navigation("Ordini");
-
-                    b.Navigation("Prenotazioni");
 
                     b.Navigation("RefreshTokens");
                 });

@@ -42,7 +42,6 @@ public class User
     public decimal CreditoResiduo { get; set; }
 
     public ICollection<RefreshToken> RefreshTokens { get; set; } = new List<RefreshToken>();
-    public ICollection<Prenotazione> Prenotazioni { get; set; } = new List<Prenotazione>();
     public ICollection<Ordine> Ordini { get; set; } = new List<Ordine>();
     public ICollection<Biglietto> Biglietti { get; set; } = new List<Biglietto>();
 }
