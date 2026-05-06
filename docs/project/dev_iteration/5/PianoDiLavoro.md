@@ -16,13 +16,13 @@ Branch target suggerito: `dev_iteration_5`
 | FASE 1 - Modello dati credenziali, provider esterni e audit | **Pianificata** | - | Migration per password nullable controllata, external login, token azione, state OAuth, audit e auth version |
 | FASE 2 - Infrastruttura email account e token temporanei | **Pianificata** | - | Token hashati single-use, email recupero password/invito/setup password, rate limit e template |
 | FASE 3 - Backend cambio password e recupero password | **Pianificata** | - | `change-password`, `forgot-password`, `reset-password`, revoca sessioni e test automatici |
-| FASE 4 - Backend social login Google/Microsoft per utenti `User` | **Pianificata** | - | OIDC Authorization Code + PKCE; Google aperto a email verificate, Microsoft limitato a `issgreppi.it`; exchange code e blocco ruoli elevati |
+| FASE 4 - Backend social login Google/Microsoft per utenti `User` | **Pianificata** | - | OIDC Authorization Code + PKCE; Google aperto a email verificate, Microsoft aperto ad account personali e work/school; exchange code e blocco ruoli elevati |
 | FASE 5 - Backend admin utenti: creazione, invito, elevazione e hardening ruoli | **Pianificata** | - | Admin-only, promozione controllata, blocco social-only elevati, audit e invalidazione token |
 | FASE 6 - Frontend login, recupero password e sicurezza profilo | **Pianificata** | - | Bottoni social, pagine recupero/reset, sezione cambio password in profilo e redirect sicuri |
 | FASE 7 - Frontend admin gestione utenti elevati | **Pianificata** | - | Nuova pagina `utenti.html`, creazione Power/Admin, elevazione utenti esistenti e indicatori sicurezza |
-| FASE 8 - Test automatici estesi auth/security | **Pianificata** | - | Integration test per password, social, admin utenti, RBAC, audit, token replay e dominio Microsoft |
+| FASE 8 - Test automatici estesi auth/security | **Pianificata** | - | Integration test per password, social, admin utenti, RBAC, audit, token replay e validazione Microsoft multi-audience |
 | FASE 9 - Smoke test runtime e verifica manuale sicurezza | **Pianificata** | - | Verifica browser completa Admin/Power/User/anonimo, provider reali dove possibile, email reale opzionale |
-| FASE 10 - Documentazione finale | **Pianificata** | - | Aggiornamento `status.md`, `changelog.md`, `.env.example` e checklist piano |
+| FASE 10 - Documentazione finale | **Pianificata** | - | Aggiornamento `status.md`, `changelog.md`, `.env.example`, tutorial social login e checklist piano |
 
 ---
 
@@ -30,7 +30,7 @@ Branch target suggerito: `dev_iteration_5`
 
 L'Iterazione 5 consolida la gestione dell'identità e delle credenziali di CineBase introducendo:
 
-- accesso social per utenti normali `User` tramite Google e Microsoft, con Google aperto agli account Google con email verificata e Microsoft limitato al dominio/tenant scolastico `issgreppi.it`;
+- accesso social per utenti normali `User` tramite Google e Microsoft, con Google aperto agli account Google con email verificata e Microsoft aperto sia ad account personali Microsoft sia ad account work/school, incluso `issgreppi.it`;
 - gestione completa delle credenziali locali per tutti gli utenti, inclusi `PowerUser` e `Admin`;
 - cambio password autenticato;
 - recupero password tramite email con link e token temporaneo single-use;
@@ -75,10 +75,10 @@ Da `docs/project/status.md` e `docs/project/changelog.md`:
 ### In scope
 
 - Social login Google per utenti normali `User` con qualunque account Google per cui Google restituisca un ID token valido e il claim `email_verified = true`, senza alcun vincolo sul dominio email (`gmail.com`, `issgreppi.it` o altri domini).
-- Social login Microsoft Entra ID per utenti normali `User` del dominio/tenant scolastico `issgreppi.it`.
-- Validazione backend dei token OIDC e, solo per Microsoft, del dominio/tenant.
-- Collegamento sicuro di un provider esterno a un account `User` esistente con email verificata.
-- Autocreazione account `User` da social login se l'email verificata non è ancora registrata e il provider soddisfa le proprie regole.
+- Social login Microsoft identity platform per utenti normali `User`, consentendo account personali Microsoft (`outlook.com`, `hotmail.com`, `live.com`, `live.it`, ecc.) e account work/school Microsoft Entra ID, incluso `issgreppi.it`.
+- Validazione backend dei token OIDC e dei claim provider-specifici: per Google email verificata; per Microsoft issuer/audience/tenant/identificatore stabile e disponibilità di un indirizzo email utilizzabile come contatto applicativo.
+- Collegamento sicuro di un provider esterno a un account `User` esistente solo dopo validazione provider-specifica dell'identità e dell'indirizzo usato per il linking.
+- Autocreazione account `User` da social login se l'indirizzo applicativo non è ancora registrato e il provider soddisfa le proprie regole: email verificata per Google, identità stabile più email-like disponibile per Microsoft.
 - Blocco del social login per account `PowerUser` e `Admin`.
 - Cambio password per utenti con credenziali locali.
 - Recupero password via email con token temporaneo, hashato e single-use.
@@ -99,7 +99,7 @@ Da `docs/project/status.md` e `docs/project/changelog.md`:
 - Invio SMS o recupero password via telefono.
 - Migrazione a cookie HttpOnly per l'intero modello auth frontend.
 - Rework grafico esteso delle pagine auth oltre agli elementi necessari.
-- Accesso Microsoft consumer/generico o tramite tenant Microsoft diversi da quello scolastico.
+- Uso di Microsoft Graph o permessi Microsoft oltre i soli scope OIDC minimi (`openid`, `profile`, `email`) per leggere dati organizzativi, gruppi, ruoli directory o profili estesi.
 
 ## 1.3 Vincoli di sicurezza vincolanti
 
@@ -113,7 +113,7 @@ Da `docs/project/status.md` e `docs/project/changelog.md`:
 8. Il flusso `forgot-password` deve restituire sempre una risposta generica per evitare enumerazione email.
 9. Tutti i redirect da login, reset, social callback e route guard devono accettare solo path relativi interni.
 10. Provider token e access token esterni non devono essere persistiti, salvo esplicita necessità futura.
-11. Per Microsoft il dominio/tenant `issgreppi.it` deve essere validato lato backend usando claim attendibili del provider, non input frontend; per Google si richiede email verificata senza vincolo di dominio.
+11. Per Microsoft il backend deve validare firma, `aud`, `iss`, `exp`, `nonce`, `tid` e identificatore stabile (`oid` quando disponibile, altrimenti `sub`) usando metadata OIDC attendibili; l'email Microsoft non deve essere usata come identificatore primario perché `email` e `preferred_username` sono claim mutabili e non sempre presenti.
 12. Ogni operazione admin su ruoli/credenziali deve essere auditata.
 
 ## 1.4 Nomenclatura canonica
@@ -142,7 +142,52 @@ Adattamento per CineBase:
 
 - EducationalGames usa autenticazione esterna dentro un'app unificata con cookie; CineBase mantiene l'architettura attuale JWT + refresh token opaco.
 - Rimane valido il principio di separare provider Google e Microsoft, gestire callback/failure provider-specifici e creare/collegare l'utente locale solo dopo validazione server-side.
-- Per CineBase Google è un provider pubblico per utenti `User`: sono ammessi account Google con qualunque dominio email, purché Google certifichi quell'indirizzo con `email_verified = true`. Microsoft è invece un provider scolastico vincolato a `issgreppi.it`/tenant Entra ID.
+- Per CineBase Google è un provider pubblico per utenti `User`: sono ammessi account Google con qualunque dominio email, purché Google certifichi quell'indirizzo con `email_verified = true`. Microsoft è anch'esso un provider pubblico per utenti `User`: sono ammessi account personali Microsoft e account work/school Microsoft Entra ID, incluso `issgreppi.it`, purché il token OIDC sia valido e produca un'identità stabile collegabile all'account applicativo.
+
+## 1.6 Decisione aggiornata su Microsoft identity platform
+
+La restrizione precedente a `issgreppi.it` non è più considerata un requisito funzionale. Dopo verifica della documentazione ufficiale Microsoft, l'Iterazione 5 deve supportare Microsoft come provider generalista, in modo analogo a Google per gli utenti normali, ma con regole di validazione diverse.
+
+Riferimenti Microsoft rilevanti:
+
+- `https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app`
+- `https://learn.microsoft.com/en-us/entra/identity-platform/single-and-multi-tenant-apps`
+- `https://learn.microsoft.com/en-us/entra/identity-platform/v2-protocols-oidc`
+- `https://learn.microsoft.com/en-us/entra/identity-platform/id-token-claims-reference`
+- `https://learn.microsoft.com/en-us/entra/identity-platform/publisher-verification-overview`
+- `https://learn.microsoft.com/en-us/entra/identity-platform/scopes-oidc`
+
+Conclusione tecnica:
+
+- Microsoft identity platform consente registrazioni applicative per account personali Microsoft e account work/school configurando l'audience `Accounts in any organizational directory and personal Microsoft accounts` (`AzureADandPersonalMicrosoftAccount`).
+- L'authority OIDC consigliata per questo scenario è `https://login.microsoftonline.com/common/v2.0`, perché accetta sia account personali sia account work/school.
+- Per un login base con scope OIDC minimi (`openid`, `profile`, `email`) non emerge un obbligo generale di publisher verification. La publisher verification resta consigliata per fiducia e adozione, ma diventa più rilevante per app multitenant che chiedono permessi oltre il profilo base o per tenant con policy di consenso restrittive.
+- Alcuni tenant Microsoft Entra ID possono comunque impedire il consenso utente o richiedere consenso amministrativo per policy interne. Il sistema deve gestire questi errori in modo chiaro, senza considerarli difetti del flusso applicativo.
+
+Specifiche vincolanti per Microsoft in CineBase:
+
+- La app registration Microsoft deve supportare account personali e account work/school.
+- Il backend deve usare Authorization Code Flow + PKCE e validare server-side l'ID token.
+- Il backend deve validare firma, `aud`, `iss`, `exp`, `nonce` e coerenza `tid`/issuer secondo metadata OIDC Microsoft.
+- Il backend deve conservare come identificatore provider primario `Provider = Microsoft` + `ProviderTenantId = tid` + `ProviderUserId = oid` quando `oid` è presente; se `oid` manca, usare `sub` documentando che è pairwise per client/app.
+- Per account personali Microsoft, il `tid` atteso è il tenant consumer Microsoft `9188040d-6c67-4c5b-b112-36a304b66dad`; per account work/school il `tid` identifica il tenant dell'organizzazione.
+- `email` e `preferred_username` possono essere usati per mostrare l'indirizzo all'utente e per valorizzare l'email applicativa iniziale, ma non devono essere usati come identificatore stabile o come unica prova di autorizzazione.
+- Se Microsoft non restituisce un claim email-like utilizzabile (`email` oppure `preferred_username` in formato email), l'autocreazione deve essere rifiutata con messaggio chiaro o rimandata a un flusso esplicito futuro di raccolta/verifica email.
+- Il linking automatico a un account locale esistente con la stessa email è ammesso solo per account `User`, non disabilitati e non ambigui; deve essere auditato. Se si vuole un livello di sicurezza superiore, il piano consente di sostituire il linking automatico Microsoft con una conferma email locale, ma questa conferma non è obbligatoria nell'Iterazione 5 salvo decisione esplicita.
+- Il social login Microsoft non deve mai autenticare account applicativi `PowerUser` o `Admin`.
+
+Parti da controllare durante l'implementazione:
+
+- configurazione `signInAudience` dell'app Microsoft su `AzureADandPersonalMicrosoftAccount`;
+- uso dell'authority `common` e non di un tenant specifico;
+- validazione issuer multi-tenant con metadata tenant-independent;
+- gestione della chiave di firma con `kid` e key rollover;
+- mapping stabile `tid + oid/sub` nella tabella `UserExternalLogin`;
+- comportamento quando l'email Microsoft non è presente;
+- comportamento quando un tenant work/school blocca il consenso utente;
+- assenza di qualunque filtro hard-coded su `issgreppi.it` nel provider Microsoft, salvo eventuali filtri opzionali configurati esplicitamente in futuro;
+- test con account personale Microsoft (`outlook.com`/`hotmail.com`/`live.*`) e account work/school (`issgreppi.it` o altro tenant disponibile);
+- messaggi frontend per errori Microsoft centrati sulla causa reale: token non valido, consenso negato, policy tenant, email assente o account elevato.
 
 ---
 
@@ -153,23 +198,24 @@ Adattamento per CineBase:
 Il login social deve supportare:
 
 - Google OpenID Connect.
-- Microsoft OpenID Connect per tenant/dominio scolastico.
+- Microsoft OpenID Connect per account personali Microsoft e account work/school Microsoft Entra ID.
 - Creazione automatica di un account `User` quando il login avviene con Google, l'ID token Google è valido e contiene una email con `email_verified = true`, indipendentemente dal dominio dell'indirizzo.
-- Creazione automatica di un account `User` quando l'email Microsoft verificata `@issgreppi.it` non esiste.
-- Collegamento al profilo esistente se l'email verificata appartiene a un account `User`.
-- Rifiuto esplicito del login Microsoft se l'email/tenant non appartiene a `issgreppi.it`.
+- Creazione automatica di un account `User` quando il login avviene con Microsoft, l'ID token Microsoft è valido, contiene un'identità stabile (`tid` + `oid`/`sub`) e fornisce un indirizzo email-like utilizzabile come email applicativa.
+- Collegamento al profilo esistente se l'indirizzo restituito dal provider corrisponde a un account `User` e soddisfa le regole provider-specifiche: email verificata per Google, email-like disponibile e identità stabile validata per Microsoft.
+- Collegamento al profilo esistente da Microsoft solo se l'account applicativo è `User`, non disabilitato, non ambiguo e la policy di linking basata su email è accettata per l'Iterazione 5.
+- Rifiuto esplicito del login Microsoft se il token non è valido, l'issuer non è coerente con il tenant, manca un identificatore stabile, manca un indirizzo email-like necessario alla creazione/linking, il consenso viene negato o il tenant esterno applica policy che impediscono il flusso.
 - Rifiuto esplicito se l'account applicativo esistente è `PowerUser` o `Admin`.
 - Emissione di JWT e refresh token applicativi esattamente come il login locale, passando da exchange code one-time.
-- Conservazione minima dei dati provider: provider, subject/oid, tenant id quando disponibile, email verificata, timestamp collegamento e ultimo accesso.
+- Conservazione minima dei dati provider: provider, subject/oid, tenant id quando disponibile, email usata nel login/linking, timestamp collegamento e ultimo accesso.
 
 Regole provider:
 
 - Google: validare `iss`, `aud`, firma, `exp`, `email` ed `email_verified == true`; non applicare vincoli su `hd` o sul dominio email. In pratica sono ammessi account Google con `gmail.com`, `issgreppi.it` o altri domini, purché Google dichiari l'email verificata. Se `hd` è presente, può essere registrato a scopo diagnostico ma non deve essere requisito di accesso.
-- Microsoft: validare `iss`, `aud`, firma, `exp`, `tid`, `oid`/`sub`, `preferred_username` o `email`; configurare e validare tenant/dominio scolastico `issgreppi.it`. Non accettare account consumer personali o tenant esterni.
+- Microsoft: validare `iss`, `aud`, firma, `exp`, `nonce`, `tid`, `oid`/`sub`, `preferred_username` o `email`; usare l'authority `common` per accettare account personali Microsoft e account work/school. Non imporre vincoli di dominio o tenant in modo predefinito. Usare `tid + oid` o `tid + sub` come identità stabile del provider; usare `email`/`preferred_username` solo come email applicativa e dato di contatto, non come identificatore primario.
 
 Nota Microsoft:
 
-- Il vincolo `issgreppi.it` è intenzionale solo per Microsoft/Entra ID: evita il caso multi-tenant/generico che richiederebbe configurazioni e trust publisher più complessi. Google resta invece disponibile per normali account Google con email verificata.
+- Il provider Microsoft deve essere configurato come multi-audience (`AzureADandPersonalMicrosoftAccount`). La publisher verification non è un prerequisito generale per un login OIDC base con scope minimi, ma resta consigliata per aumentare fiducia e ridurre attriti di consenso in tenant esterni. I tenant work/school possono applicare policy locali che richiedono admin consent o bloccano l'app: il frontend deve mostrare un errore comprensibile e il backend deve auditare il rifiuto.
 
 ## 2.2 Credenziali locali
 
@@ -230,10 +276,10 @@ Le pagine auth devono evolvere così:
   - login locale esistente;
   - link "Ho dimenticato la password";
   - bottoni "Continua con Google" e "Continua con Microsoft";
-  - messaggi chiari per dominio Microsoft non autorizzato o account elevato che deve usare password locale.
+  - messaggi chiari per consenso Microsoft negato, policy tenant, email Microsoft assente/non utilizzabile o account elevato che deve usare password locale.
 - `registrazione.html`:
   - resta registrazione locale solo `User`;
-  - può offrire gli stessi bottoni social, specificando che Google è aperto agli account Google verificati e Microsoft è riservato agli account scolastici.
+  - può offrire gli stessi bottoni social, specificando che Google è aperto agli account Google verificati e Microsoft è aperto ad account personali e account work/school.
 - `recupera-password.html`:
   - form email;
   - messaggio generico dopo submit.
@@ -260,7 +306,7 @@ Nuova pagina `utenti.html` protetta da `AdminOnly`:
 - promozione/degradazione ruolo con conferma;
 - blocco visivo per utenti social-only non promuovibili;
 - azione "Invia link imposta password";
-- messaggi chiari per ultimo admin, account elevato, dominio Microsoft non scolastico e sessioni revocate.
+- messaggi chiari per ultimo admin, account elevato, errori di consenso/policy Microsoft e sessioni revocate.
 
 ---
 
@@ -274,7 +320,7 @@ Motivazione:
 
 - il frontend attuale è statico e salva i token applicativi in `localStorage`;
 - non bisogna mettere access token applicativi direttamente nella query string;
-- il backend deve essere l'unico punto che valida provider, email verificata, tenant Microsoft e linking account;
+- il backend deve essere l'unico punto che valida provider, email verificata Google, issuer/tenant/subject Microsoft e linking account;
 - il pattern si integra con l'attuale `AuthResponseDTO` e refresh token applicativo.
 
 Flusso:
@@ -284,7 +330,7 @@ Flusso:
 3. Backend crea `ExternalAuthState` con state hash, provider, redirect, nonce, code verifier PKCE e scadenza.
 4. Backend reindirizza al provider.
 5. Provider richiama `/auth/external/{provider}/callback`.
-6. Backend valida state, scambia code e valida ID token secondo le regole del provider: Google richiede email verificata, Microsoft richiede dominio/tenant scolastico.
+6. Backend valida state, scambia code e valida ID token secondo le regole del provider: Google richiede email verificata, Microsoft richiede issuer/audience/tenant/identificatore stabile coerenti e un indirizzo email-like se serve creare o collegare l'utente locale.
 7. Backend crea/collega l'utente `User` oppure rifiuta.
 8. Backend genera `ExternalAuthExchangeCode` one-time e redirect a `FRONTEND_BASE_URL/social-login-complete.html?code=...`.
 9. Frontend chiama `POST /auth/external/exchange` con il code.
@@ -297,7 +343,7 @@ Non usare Google/Microsoft SDK lato frontend come source of truth auth applicati
 Motivi:
 
 - il provider token non contiene i ruoli applicativi CineBase;
-- le regole provider devono essere verificate lato backend: email verificata per Google, dominio/tenant scolastico per Microsoft;
+- le regole provider devono essere verificate lato backend: email verificata per Google, issuer/tenant/subject coerenti per Microsoft;
 - il linking con account esistenti deve consultare il DB;
 - bisogna impedire che provider esterni autentichino account elevati;
 - il ciclo di refresh token applicativo è già custom e deve restare coerente.
@@ -306,7 +352,7 @@ Motivi:
 
 Decisione vincolante:
 
-- `User` può autenticarsi con password locale, Google o Microsoft; Microsoft è limitato agli account scolastici, mentre Google è consentito su qualunque dominio email se Google restituisce un'identità valida con `email_verified = true`.
+- `User` può autenticarsi con password locale, Google o Microsoft; Google è consentito su qualunque dominio email se Google restituisce un'identità valida con `email_verified = true`, mentre Microsoft è consentito per account personali e work/school se il token OIDC è valido e contiene un'identità stabile collegabile.
 - `PowerUser` e `Admin` possono autenticarsi solo con password locale.
 - Se un account `User` social viene promosso, i provider collegati restano in storico ma non sono più utilizzabili per login finché il ruolo è elevato.
 - La promozione incrementa `AuthVersion` e revoca refresh token.
@@ -629,13 +675,21 @@ GOOGLE_REQUIRE_EMAIL_VERIFIED=true
 MICROSOFT_OAUTH_CLIENT_ID=<microsoft_client_id>
 MICROSOFT_OAUTH_CLIENT_SECRET=<microsoft_client_secret>
 MICROSOFT_OAUTH_REDIRECT_URI=http://localhost:5000/auth/external/microsoft/callback
-MICROSOFT_TENANT_ID=<tenant_id_or_organizations>
-MICROSOFT_ALLOWED_TENANT_ID=<school_tenant_id>
-MICROSOFT_ALLOWED_DOMAIN=issgreppi.it
+MICROSOFT_AUTHORITY=common
+MICROSOFT_ACCEPT_PERSONAL_ACCOUNTS=true
+MICROSOFT_ACCEPT_WORK_SCHOOL_ACCOUNTS=true
+MICROSOFT_REQUIRE_EMAIL_CLAIM=true
 
 # Frontend URL already present but now required for reset/social links
 FRONTEND_BASE_URL=http://localhost:5001
 ```
+
+Note configurazione Microsoft:
+
+- `MICROSOFT_AUTHORITY=common` indica l'endpoint Microsoft che accetta sia account personali sia account work/school.
+- `MICROSOFT_ACCEPT_PERSONAL_ACCOUNTS` e `MICROSOFT_ACCEPT_WORK_SCHOOL_ACCOUNTS` devono restare entrambi `true` per soddisfare il requisito aggiornato.
+- `MICROSOFT_REQUIRE_EMAIL_CLAIM=true` significa che, se Microsoft non restituisce `email` o `preferred_username` in formato email, CineBase non autocrea un utente perché non avrebbe un indirizzo locale affidabile da salvare.
+- Non introdurre filtri `MICROSOFT_ALLOWED_TENANT_*` o `MICROSOFT_ALLOWED_DOMAIN_*` nell'Iterazione 5: il requisito aggiornato è Microsoft generalista con validazione token, non allowlist di tenant o domini.
 
 ---
 
@@ -872,7 +926,7 @@ dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~Pass
 
 ### FASE 4 - Backend social login Google/Microsoft per utenti `User`
 
-**Obiettivo**: aggiungere accesso social sicuro per utenti normali, con Google aperto agli account Google verificati e Microsoft limitato al dominio/tenant scolastico.
+**Obiettivo**: aggiungere accesso social sicuro per utenti normali, con Google aperto agli account Google verificati e Microsoft aperto ad account personali Microsoft e account work/school Microsoft Entra ID.
 
 **Attività backend**:
 
@@ -903,7 +957,7 @@ dotnet add backend/FilmAPI/FilmAPI.csproj package Microsoft.IdentityModel.Protoc
    - scambia authorization code con token endpoint provider;
    - valida ID token con metadata OIDC;
    - per Google, valida `email_verified == true` e non applica vincoli di dominio;
-   - per Microsoft, valida dominio `issgreppi.it` e tenant Microsoft se configurato;
+   - per Microsoft, valida `iss`, `aud`, firma, `exp`, `nonce`, `tid`, `oid`/`sub`, coerenza issuer/tenant e indirizzo email-like se necessario a creazione o linking;
    - crea/collega account `User`;
    - rifiuta account esistente `PowerUser`/`Admin`;
    - crea exchange code one-time;
@@ -927,11 +981,15 @@ dotnet build backend/FilmAPI/FilmAPI.csproj
 - fake Google valido `utente@gmail.com`: crea `User`;
 - fake Google valido `utente@outlook.com` con account Google e `email_verified = true`: crea `User`;
 - fake Google valido `utente@issgreppi.it`: crea `User`;
-- fake Microsoft valido `utente@issgreppi.it`: crea `User`;
-- Google valido con dominio non scolastico: accettato se `email_verified == true`;
-- Microsoft con email/tenant non `issgreppi.it`: rifiutato;
+- fake Microsoft valido account personale `utente@outlook.com`: crea `User`;
+- fake Microsoft valido account work/school `utente@issgreppi.it`: crea `User`;
+- fake Microsoft valido account work/school di tenant diverso: crea `User` se il token è valido e contiene email-like utilizzabile;
+- Google valido con dominio generico: accettato se `email_verified == true`;
 - email Google non verificata: rifiutata;
-- tenant Microsoft non ammesso: rifiutato;
+- Microsoft con issuer non coerente con `tid`: rifiutato;
+- Microsoft senza `oid` e senza `sub`: rifiutato;
+- Microsoft senza `email`/`preferred_username` email-like: rifiutato per autocreazione/linking;
+- Microsoft con consenso negato o policy tenant che blocca l'app: rifiutato con errore gestibile;
 - account `PowerUser` esistente con stessa email: social login rifiutato;
 - account `Admin` esistente con stessa email: social login rifiutato;
 - account `User` locale esistente: provider collegato;
@@ -948,7 +1006,9 @@ dotnet build backend/FilmAPI/FilmAPI.csproj
 - [ ] Start/callback/exchange implementati
 - [ ] Email Google verificata validata backend senza vincolo dominio
 - [ ] Casi Google espliciti coperti con `gmail.com`, `outlook.com` e `issgreppi.it`
-- [ ] Dominio/tenant Microsoft `issgreppi.it` validato backend
+- [ ] Microsoft personale e work/school coperti senza filtro hard-coded su dominio/tenant
+- [ ] Issuer/tenant/subject Microsoft validati backend
+- [ ] Casi Microsoft con email assente, consenso negato e policy tenant gestiti
 - [ ] Ruoli elevati bloccati da social login
 - [ ] State/exchange single-use implementati
 - [ ] Test social verdi
@@ -1187,10 +1247,14 @@ Social:
 - Google valido con email verificata su dominio generico, ad esempio `gmail.com`;
 - Google valido con email verificata su dominio generico esterno, ad esempio `outlook.com`, purché sia un account Google valido;
 - Google valido con email verificata su dominio `issgreppi.it`;
-- Microsoft valido dominio `issgreppi.it`;
+- Microsoft valido con account personale, ad esempio `outlook.com`, `hotmail.com` o `live.*`;
+- Microsoft valido con account work/school `issgreppi.it`;
+- Microsoft valido con account work/school di tenant diverso;
 - Google con email non verificata rifiutato;
-- Microsoft con dominio esterno rifiutato;
-- tenant Microsoft errato rifiutato;
+- Microsoft con issuer non coerente con `tid` rifiutato;
+- Microsoft senza identificatore stabile rifiutato;
+- Microsoft senza email-like utilizzabile rifiutato per autocreazione/linking;
+- Microsoft con consenso negato o policy tenant bloccante gestito con errore chiaro;
 - account elevato rifiutato;
 - linking account `User` esistente;
 - exchange code single-use;
@@ -1279,8 +1343,10 @@ dotnet test tests/backend/FilmAPI.Tests.csproj
 - social login Google reale con account `gmail.com`, se credenziali provider disponibili;
 - social login Google reale con account Google verificato su dominio esterno, ad esempio `outlook.com`, se credenziali provider disponibili;
 - social login Google reale con account `@issgreppi.it`, se credenziali provider disponibili;
-- social login Microsoft reale con account `@issgreppi.it`, se tenant/config disponibili;
-- social login Microsoft con dominio/tenant non ammesso rifiutato, se testabile;
+- social login Microsoft reale con account personale, ad esempio `outlook.com`, se credenziali provider disponibili;
+- social login Microsoft reale con account work/school `@issgreppi.it`, se tenant/config disponibili;
+- social login Microsoft reale con account work/school di altro tenant, se testabile;
+- social login Microsoft con consenso negato o policy tenant bloccante mostra errore chiaro, se testabile;
 - open redirect: `login.html?redirect=https://evil.example` non deve uscire dal sito;
 - open redirect: callback social con redirect esterno non deve uscire dal sito.
 
@@ -1315,13 +1381,14 @@ Aggiornare:
 - `docs/project/changelog.md`
 - `docs/project/dev_iteration/5/PianoDiLavoro.md`
 - `backend/.env.example`
+- `docs/tutorials/TUTORIAL_SOCIAL_LOGIN_GOOGLE_MICROSOFT.md`
 
 `status.md` deve indicare:
 
 - fasi Iterazione 5 completate;
 - numero test aggiornato;
 - provider social supportati;
-- regole provider applicate: Google email verificata, Microsoft dominio/tenant ammesso;
+- regole provider applicate: Google email verificata, Microsoft personale/work-school con issuer, tenant e subject validati;
 - stato verifica SMTP/provider reali;
 - eventuali limiti residui.
 
@@ -1347,6 +1414,7 @@ Questo piano deve essere aggiornato:
 - [ ] `status.md` aggiornato
 - [ ] `changelog.md` aggiornato
 - [ ] `.env.example` aggiornato
+- [ ] Tutorial social login Google/Microsoft aggiornato
 - [ ] Piano Iterazione 5 aggiornato con esiti reali
 - [ ] Eventuali limiti o test non eseguiti documentati
 
@@ -1445,7 +1513,7 @@ Nuovi file:
 - `backend/.env.example`
 - `docs/project/status.md`
 - `docs/project/changelog.md`
-- eventuale tutorial futuro su setup Google/Microsoft OAuth, se richiesto.
+- `docs/tutorials/TUTORIAL_SOCIAL_LOGIN_GOOGLE_MICROSOFT.md`
 
 ---
 
@@ -1454,16 +1522,17 @@ Nuovi file:
 | Rischio | Probabilità | Impatto | Mitigazione |
 | --- | --- | --- | --- |
 | Social login assegna o conserva privilegi elevati | Media senza vincoli | Critico | Social login solo `User`; rifiuto runtime per `PowerUser`/`Admin`; test dedicati |
-| Email/domain spoofing provider | Media | Alto | Validare ID token provider; per Google richiedere `email_verified`, per Microsoft validare tenant/dominio esatto |
-| Account takeover tramite linking email non verificata | Media | Alto | Collegare solo email verificata e provider attendibile; Microsoft vincolato a tenant scolastico |
+| Email/domain spoofing provider | Media | Alto | Validare ID token provider; per Google richiedere `email_verified`, per Microsoft validare firma, issuer, tenant e subject stabile senza fidarsi del dominio email |
+| Account takeover tramite linking email non verificata | Media | Alto | Collegare solo dopo validazione provider-specifica; Google richiede email verificata; Microsoft richiede identità stabile e linking auditato, con eventuale conferma email se si decide di rafforzare il flusso |
 | Open redirect su login o social callback | Media | Alto | Helper unico per redirect relativi; test automatici e manuali con URL esterni |
 | Token reset salvati in chiaro | Bassa se progettato bene | Critico | Salvare solo hash; non loggare token; test su DB |
 | Enumerazione utenti da forgot password | Alta se non curata | Medio/Alto | Risposta sempre generica; rate limiting; audit |
 | Vecchio JWT resta admin dopo downgrade | Alta con JWT stateless attuale | Alto | `AuthVersion`/`SecurityStamp` validato e refresh token revocati |
 | Promozione social-only a ruolo elevato | Media | Alto | Blocco backend + UI; setup password obbligatorio prima della promozione |
 | Password locale mancante rompe login esistente | Media | Alto | Migrazione con default per utenti esistenti; test regressione login |
-| Microsoft claim email non uniforme | Media | Medio | Usare `preferred_username`, tenant ID e `oid`; documentare claim supportati; test fake |
-| Google aperto a domini non scolastici crea utenti esterni | Media | Medio | Consentito dal requisito: assegnare sempre e solo ruolo `User`, nessuna elevazione senza password locale e audit su provider |
+| Microsoft claim email non uniforme | Media | Medio | Usare `email`/`preferred_username` solo come indirizzo applicativo, non come identificatore stabile; identificare il provider con `tid + oid/sub`; documentare claim supportati; test fake |
+| Google aperto a domini generici crea utenti esterni | Media | Medio | Consentito dal requisito: assegnare sempre e solo ruolo `User`, nessuna elevazione senza password locale e audit su provider |
+| Microsoft aperto ad account personali e work/school crea utenti esterni | Media | Medio | Consentito dal requisito: assegnare sempre e solo ruolo `User`, nessuna elevazione senza password locale, audit provider e gestione chiara di tenant policy/consenso negato |
 | Provider reali non configurabili in locale | Alta | Medio | Test automatici con provider fake; smoke reale opzionale ma documentato |
 | Email SMTP non configurata | Media | Medio | Fake test automatico; messaggi chiari; verifica reale opzionale; `.env.example` aggiornato |
 | Aumento complessità auth | Alta | Medio | Fasi piccole, servizi separati, test mirati, nessun cambio cookie/token storage globale |
@@ -1481,7 +1550,7 @@ Nuovi file:
 | Forgot/reset | no enumeration, token valido, token riuso, token scaduto, email fake, hash token |
 | Setup password | account social-only imposta password e diventa promuovibile |
 | Google social | email verificata su `gmail.com`, su dominio esterno tipo `outlook.com`, su `issgreppi.it`, email non verificata rifiutata, linking, ruolo User |
-| Microsoft social | dominio `issgreppi.it`, tenant valido, tenant errato, account consumer rifiutato |
+| Microsoft social | account personale valido, account work/school `issgreppi.it`, account work/school altro tenant, issuer/tenant incoerente rifiutato, subject mancante rifiutato, email-like assente rifiutata per autocreazione/linking, consenso negato gestito |
 | Social security | Power/Admin rifiutati, exchange code one-time, state replay bloccato |
 | Admin invite | create Admin/Power, duplicate email, non-admin forbidden, invito completato |
 | Role management | promozione User locale, blocco social-only, blocco ultimo admin, revoca token |
@@ -1541,8 +1610,8 @@ L'Iterazione 5 può essere marcata completata solo se:
 
 1. La registrazione pubblica locale crea sempre `User`.
 2. Social login Google crea o collega solo utenti `User` quando Google restituisce un ID token valido con `email_verified = true`, senza alcun vincolo sul dominio email.
-3. Social login Microsoft crea o collega solo utenti `User` con email `@issgreppi.it` e tenant/dominio validato.
-4. Social login Microsoft con dominio/tenant non ammesso viene rifiutato.
+3. Social login Microsoft crea o collega solo utenti `User` con account personali Microsoft o account work/school quando il token OIDC è valido, issuer/tenant/subject sono coerenti e l'indirizzo email-like richiesto dal modello applicativo è disponibile.
+4. Social login Microsoft con token non valido, issuer/tenant incoerente, subject assente, email-like assente per autocreazione/linking, consenso negato o policy tenant bloccante viene rifiutato con errore gestibile.
 5. Social login per account `PowerUser` viene rifiutato.
 6. Social login per account `Admin` viene rifiutato.
 7. `PowerUser` e `Admin` possono accedere con credenziali locali.
@@ -1577,14 +1646,14 @@ L'Iterazione 5 può essere marcata completata solo se:
 ```text
 Implementa l'Iterazione 5 descritta in `docs/project/dev_iteration/5/PianoDiLavoro.md`.
 
-Obiettivo: aggiungere gestione credenziali completa, recupero password via email, social login Google aperto agli account Google verificati, social login Microsoft limitato agli utenti normali del dominio/tenant `issgreppi.it`, e strumenti Admin per creare o promuovere PowerUser/Admin in modo sicuro.
+Obiettivo: aggiungere gestione credenziali completa, recupero password via email, social login Google aperto agli account Google verificati, social login Microsoft aperto agli account personali Microsoft e agli account work/school, e strumenti Admin per creare o promuovere PowerUser/Admin in modo sicuro.
 
 Segui rigorosamente le fasi:
 1. preflight auth e mappa superfici di sicurezza;
 2. modello dati per password opzionale, provider esterni, token temporanei, state OAuth e audit;
 3. infrastruttura token/email account;
 4. cambio password e forgot/reset password backend;
-5. social login backend Google/Microsoft con OIDC, Google senza vincolo dominio, Microsoft con dominio scolastico e blocco ruoli elevati;
+5. social login backend Google/Microsoft con OIDC, Google senza vincolo dominio, Microsoft senza filtro dominio/tenant predefinito ma con validazione issuer/tenant/subject e blocco ruoli elevati;
 6. gestione admin utenti con inviti e promozioni controllate;
 7. frontend login/reset/profilo/social complete;
 8. frontend `utenti.html` AdminOnly;
