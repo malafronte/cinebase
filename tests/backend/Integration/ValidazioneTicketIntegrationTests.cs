@@ -156,6 +156,7 @@ public class ValidazioneTicketIntegrationTests : IClassFixture<CustomWebApplicat
             {
                 Id = 1,
                 Email = "customer@cinebase.it",
+                NormalizedEmail = "CUSTOMER@CINEBASE.IT",
                 PasswordHash = "hash",
                 Nome = "Customer",
                 Cognome = "One",
@@ -167,6 +168,7 @@ public class ValidazioneTicketIntegrationTests : IClassFixture<CustomWebApplicat
             {
                 Id = 10,
                 Email = "poweruser@cinebase.it",
+                NormalizedEmail = "POWERUSER@CINEBASE.IT",
                 PasswordHash = "hash",
                 Nome = "Power",
                 Cognome = "User",

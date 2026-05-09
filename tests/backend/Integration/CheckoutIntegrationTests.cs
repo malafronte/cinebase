@@ -598,6 +598,7 @@ public class CheckoutIntegrationTests : IClassFixture<CustomWebApplicationFactor
         var user1 = new User
         {
             Email = "user1@checkout.com",
+            NormalizedEmail = "USER1@CHECKOUT.COM",
             PasswordHash = "hash",
             Nome = "User",
             Cognome = "One",
@@ -610,6 +611,7 @@ public class CheckoutIntegrationTests : IClassFixture<CustomWebApplicationFactor
         var user2 = new User
         {
             Email = "user2@checkout.com",
+            NormalizedEmail = "USER2@CHECKOUT.COM",
             PasswordHash = "hash",
             Nome = "User",
             Cognome = "Two",

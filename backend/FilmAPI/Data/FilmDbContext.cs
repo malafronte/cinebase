@@ -23,6 +23,11 @@ public class FilmDbContext : DbContext
     public DbSet<Ordine> Ordini { get; set; }
     public DbSet<Biglietto> Biglietti { get; set; }
     public DbSet<MovimentoCredito> MovimentiCredito { get; set; }
+    public DbSet<UserExternalLogin> UserExternalLogins { get; set; }
+    public DbSet<AccountActionToken> AccountActionTokens { get; set; }
+    public DbSet<ExternalAuthState> ExternalAuthStates { get; set; }
+    public DbSet<ExternalAuthExchangeCode> ExternalAuthExchangeCodes { get; set; }
+    public DbSet<UserSecurityAuditLog> UserSecurityAuditLogs { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -54,6 +59,7 @@ public class FilmDbContext : DbContext
         modelBuilder.Entity<User>(entity =>
         {
             entity.HasIndex(e => e.Email).IsUnique();
+            entity.HasIndex(e => e.NormalizedEmail).IsUnique();
         });
 
         modelBuilder.Entity<RefreshToken>(entity =>
@@ -236,6 +242,66 @@ public class FilmDbContext : DbContext
                   .WithMany()
                   .HasForeignKey(mc => mc.OrdineId)
                   .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<UserExternalLogin>(entity =>
+        {
+            entity.HasIndex(e => new { e.Provider, e.ProviderUserId }).IsUnique();
+            entity.HasIndex(e => new { e.UserId, e.Provider });
+            entity.HasIndex(e => e.EmailAtLogin);
+
+            entity.HasOne(el => el.User)
+                  .WithMany(u => u.ExternalLogins)
+                  .HasForeignKey(el => el.UserId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<AccountActionToken>(entity =>
+        {
+            entity.HasIndex(e => e.TokenHash).IsUnique();
+            entity.HasIndex(e => new { e.UserId, e.Purpose, e.ExpiresAtUtc });
+
+            entity.HasOne(t => t.User)
+                  .WithMany(u => u.AccountActionTokens)
+                  .HasForeignKey(t => t.UserId)
+                  .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(t => t.CreatedByUser)
+                  .WithMany()
+                  .HasForeignKey(t => t.CreatedByUserId)
+                  .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ExternalAuthState>(entity =>
+        {
+            entity.HasIndex(e => e.StateHash).IsUnique();
+        });
+
+        modelBuilder.Entity<ExternalAuthExchangeCode>(entity =>
+        {
+            entity.HasIndex(e => e.CodeHash).IsUnique();
+
+            entity.HasOne(ec => ec.User)
+                  .WithMany()
+                  .HasForeignKey(ec => ec.UserId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<UserSecurityAuditLog>(entity =>
+        {
+            entity.HasIndex(e => new { e.UserId, e.CreatedAtUtc });
+            entity.HasIndex(e => new { e.ActorUserId, e.CreatedAtUtc });
+            entity.HasIndex(e => new { e.EventType, e.CreatedAtUtc });
+
+            entity.HasOne(al => al.User)
+                  .WithMany(u => u.SecurityAuditLogs)
+                  .HasForeignKey(al => al.UserId)
+                  .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(al => al.ActorUser)
+                  .WithMany()
+                  .HasForeignKey(al => al.ActorUserId)
+                  .OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<User>(entity =>

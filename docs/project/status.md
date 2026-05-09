@@ -3,15 +3,33 @@
 Data aggiornamento: 2026-05-09
 
 ## Branch di lavoro
-- `dev_iteration_4_1` (iterazione 4.1 - rimozione definitiva legacy Proiezione/Prenotazione)
+- `dev_iteration_5` (iterazione 5 - autenticazione e identità)
 
 ## Stato Iterazione 5
 
 | Fase | Stato | Data | Note |
 | --- | --- | --- | --- |
-| FASE 0 - Preflight auth e mappa superfici di sicurezza | **Completata** | 2026-05-09 | Inventario completato; baseline test 198/198 PASS; trovati 3 open redirect (HIGH) in `auth.js:220`, `login.js:25`, `login.js:89-90` |
+| FASE 1 - Modello dati credenziali, provider esterni e audit | **Completata** | 2026-05-09 | Migration `AddAccountSecurityAndExternalLogins`; User esteso (PasswordHash nullable, NormalizedEmail, AuthVersion, IsDisabled); 5 nuove entità; 2 nuovi enum; migration applicata al DB reale; 198/198 PASS |
 
-### Riepilogo FASE 0 — Preflight auth e superfici di sicurezza
+### Riepilogo FASE 1 — Modello dati credenziali, provider esterni e audit
+
+**Nuovi file (9)**:
+- `Model/ExternalLoginProvider.cs` — enum `Google`, `Microsoft`
+- `Model/AccountActionTokenPurpose.cs` — enum `PasswordReset`, `SetPassword`, `AdminInvite`
+- `Model/UserExternalLogin.cs` — login esterni collegati con unique (Provider, ProviderUserId)
+- `Model/AccountActionToken.cs` — token temporanei hashati single-use
+- `Model/ExternalAuthState.cs` — stato OAuth con PKCE code verifier
+- `Model/ExternalAuthExchangeCode.cs` — scambio social → app token
+- `Model/UserSecurityAuditLog.cs` — audit sicurezza con indici per UserId, ActorUserId, EventType
+- `Migrations/20260509071409_AddAccountSecurityAndExternalLogins.cs` — migration con backfill dati esistenti
+
+**User.cs esteso**: 11 nuovi campi: `PasswordHash` nullable, `NormalizedEmail` unique, `LocalCredentialsEnabled`, `EmailVerifiedAtUtc`, `PasswordChangedAtUtc`, `MustChangePassword`, `AuthVersion`, `LastLoginAtUtc`, `LastLoginProvider`, `IsDisabled` + 3 navigation property.
+
+**AuthService.cs**: `LoginAsync` verifica `IsDisabled`, `LocalCredentialsEnabled`, `PasswordHash` null; claim `auth_version` aggiunto al JWT.
+
+**DataSeeder.cs**: admin seed con `NormalizedEmail`, `LocalCredentialsEnabled`, `AuthVersion`.
+
+**Verifica**: Build OK, 198/198 PASS, migration applicata al DB reale con backfill automatico.
 
 **Baseline test**: 198/198 PASS, 0 FAIL, 0 SKIP.
 

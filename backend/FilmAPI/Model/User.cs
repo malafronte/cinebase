@@ -13,7 +13,31 @@ public class User
     public string Email { get; set; } = string.Empty;
 
     [Required]
-    public string PasswordHash { get; set; } = string.Empty;
+    [MaxLength(255)]
+    public string NormalizedEmail { get; set; } = string.Empty;
+
+    public string? PasswordHash { get; set; }
+
+    [Required]
+    public bool LocalCredentialsEnabled { get; set; } = true;
+
+    public DateTime? EmailVerifiedAtUtc { get; set; }
+
+    public DateTime? PasswordChangedAtUtc { get; set; }
+
+    [Required]
+    public bool MustChangePassword { get; set; } = false;
+
+    [Required]
+    public int AuthVersion { get; set; } = 0;
+
+    public DateTime? LastLoginAtUtc { get; set; }
+
+    [MaxLength(30)]
+    public string? LastLoginProvider { get; set; }
+
+    [Required]
+    public bool IsDisabled { get; set; } = false;
 
     [Required]
     [MaxLength(100)]
@@ -44,4 +68,7 @@ public class User
     public ICollection<RefreshToken> RefreshTokens { get; set; } = new List<RefreshToken>();
     public ICollection<Ordine> Ordini { get; set; } = new List<Ordine>();
     public ICollection<Biglietto> Biglietti { get; set; } = new List<Biglietto>();
+    public ICollection<UserExternalLogin> ExternalLogins { get; set; } = new List<UserExternalLogin>();
+    public ICollection<AccountActionToken> AccountActionTokens { get; set; } = new List<AccountActionToken>();
+    public ICollection<UserSecurityAuditLog> SecurityAuditLogs { get; set; } = new List<UserSecurityAuditLog>();
 }

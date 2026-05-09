@@ -41,6 +41,7 @@ public class AuthService : IAuthService
         var user = new User
         {
             Email = dto.Email,
+            NormalizedEmail = dto.Email.ToUpperInvariant(),
             PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password),
             Nome = dto.Nome,
             Cognome = dto.Cognome,
@@ -68,7 +69,13 @@ public class AuthService : IAuthService
     public async Task<AuthResponseDTO> LoginAsync(LoginRequestDTO dto)
     {
         var user = await _context.Users.FirstOrDefaultAsync(u => u.Email == dto.Email);
-        if (user is null || !BCrypt.Net.BCrypt.Verify(dto.Password, user.PasswordHash))
+        if (user is null)
+            throw new UnauthorizedAccessException("Credenziali non valide");
+
+        if (user.IsDisabled || !user.LocalCredentialsEnabled || user.PasswordHash == null)
+            throw new UnauthorizedAccessException("Credenziali non valide");
+
+        if (!BCrypt.Net.BCrypt.Verify(dto.Password, user.PasswordHash))
         {
             throw new UnauthorizedAccessException("Credenziali non valide");
         }
@@ -150,7 +157,8 @@ public class AuthService : IAuthService
             new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
             new Claim(JwtRegisteredClaimNames.Email, user.Email),
             new Claim("role", user.Ruolo.ToString()),
-            new Claim("nome", user.Nome)
+            new Claim("nome", user.Nome),
+            new Claim("auth_version", user.AuthVersion.ToString())
         };
 
         var token = new JwtSecurityToken(

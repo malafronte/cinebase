@@ -436,6 +436,7 @@ public class SalaIntegrationTests : IClassFixture<CustomWebApplicationFactory>
         var user = new User
         {
             Email = "ticket@test.com",
+            NormalizedEmail = "TICKET@TEST.COM",
             PasswordHash = "hash",
             Nome = "Test",
             Cognome = "User",

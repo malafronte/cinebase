@@ -592,6 +592,7 @@ public class ProgrammazioneIntegrationTests : IClassFixture<CustomWebApplication
         var user = new User
         {
             Email = "test@test.com",
+            NormalizedEmail = "TEST@TEST.COM",
             PasswordHash = "hash",
             Nome = "Test",
             Cognome = "User",
@@ -611,6 +612,7 @@ public class ProgrammazioneIntegrationTests : IClassFixture<CustomWebApplication
         var user = new User
         {
             Email = "test@test.com",
+            NormalizedEmail = "TEST@TEST.COM",
             PasswordHash = "hash",
             Nome = "Test",
             Cognome = "User",

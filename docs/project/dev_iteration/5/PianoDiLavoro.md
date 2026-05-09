@@ -13,7 +13,7 @@ Branch target suggerito: `dev_iteration_5`
 | Fase | Stato | Data | Note |
 | --- | --- | --- | --- |
 | FASE 0 - Preflight auth e mappa superfici di sicurezza | **Completata** | 2026-05-09 | Inventario completato; baseline test 198/198 PASS; trovati 3 open redirect (HIGH) in `auth.js:220`, `login.js:25`, `login.js:89-90` |
-| FASE 1 - Modello dati credenziali, provider esterni e audit | **Pianificata** | - | Migration per password nullable controllata, external login, token azione, state OAuth, audit e auth version |
+| FASE 1 - Modello dati credenziali, provider esterni e audit | **Completata** | 2026-05-09 | Migration `AddAccountSecurityAndExternalLogins`; User esteso (PasswordHash nullable, NormalizedEmail, AuthVersion, IsDisabled); 5 nuove entità; 2 nuovi enum; 198/198 PASS |
 | FASE 2 - Infrastruttura email account e token temporanei | **Pianificata** | - | Token hashati single-use, email recupero password/invito/setup password, rate limit e template |
 | FASE 3 - Backend cambio password e recupero password | **Pianificata** | - | `change-password`, `forgot-password`, `reset-password`, revoca sessioni e test automatici |
 | FASE 4 - Backend social login Google/Microsoft per utenti `User` | **Pianificata** | - | OIDC Authorization Code + PKCE; Google aperto a email verificate, Microsoft aperto ad account personali e work/school; exchange code e blocco ruoli elevati |
@@ -789,12 +789,12 @@ dotnet ef migrations script --project backend/FilmAPI/FilmAPI.csproj --startup-p
 
 **Checklist fase**:
 
-- [ ] `User` esteso
-- [ ] Model external login/token/state/audit creati
-- [ ] `FilmDbContext` aggiornato
-- [ ] Migration creata e ispezionata
-- [ ] Seeder aggiornato se necessario
-- [ ] Build backend verde
+- [x] `User` esteso
+- [x] Model external login/token/state/audit creati
+- [x] `FilmDbContext` aggiornato
+- [x] Migration creata e ispezionata
+- [x] Seeder aggiornato se necessario
+- [x] Build backend verde
 
 ---
 

@@ -200,6 +200,7 @@ public class TicketIntegrationTests : IClassFixture<CustomWebApplicationFactory>
         {
             Id = 1,
             Email = "user1@checkout.com",
+            NormalizedEmail = "USER1@CHECKOUT.COM",
             PasswordHash = "hash",
             Nome = "User",
             Cognome = "One",
@@ -212,6 +213,7 @@ public class TicketIntegrationTests : IClassFixture<CustomWebApplicationFactory>
         {
             Id = 2,
             Email = "user2@checkout.com",
+            NormalizedEmail = "USER2@CHECKOUT.COM",
             PasswordHash = "hash",
             Nome = "User",
             Cognome = "Two",

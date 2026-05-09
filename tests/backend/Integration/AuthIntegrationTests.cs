@@ -215,6 +215,7 @@ public class AuthIntegrationTests : IClassFixture<CustomWebApplicationFactory>
             db.Users.Add(new User
             {
                 Email = "me@test.com",
+                NormalizedEmail = "ME@TEST.COM",
                 PasswordHash = "hash",
                 Nome = "MeUser",
                 Cognome = "Test",

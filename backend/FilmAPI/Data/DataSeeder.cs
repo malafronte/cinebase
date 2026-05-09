@@ -33,12 +33,15 @@ public class DataSeeder
         var admin = new User
         {
             Email = adminEmail,
+            NormalizedEmail = adminEmail.ToUpperInvariant(),
             PasswordHash = BCrypt.Net.BCrypt.HashPassword(adminPassword),
             Nome = "Admin",
             Cognome = "CineBase",
             Ruolo = UserRole.Admin,
             DataRegistrazione = DateTime.UtcNow,
-            CreditoResiduo = 0
+            CreditoResiduo = 0,
+            LocalCredentialsEnabled = true,
+            AuthVersion = 0
         };
 
         _context.Users.Add(admin);

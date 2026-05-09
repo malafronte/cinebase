@@ -23,6 +23,51 @@
 
 ---
 
+### Iterazione 5 — FASE 1: Modello dati credenziali, provider esterni e audit
+
+#### Added — Model
+- `backend/FilmAPI/Model/ExternalLoginProvider.cs`: enum `Google = 0`, `Microsoft = 1`
+- `backend/FilmAPI/Model/AccountActionTokenPurpose.cs`: enum `PasswordReset = 0`, `SetPassword = 1`, `AdminInvite = 2`
+- `backend/FilmAPI/Model/UserExternalLogin.cs`: entità login esterno con unique (Provider, ProviderUserId) e FK cascade
+- `backend/FilmAPI/Model/AccountActionToken.cs`: entità token temporaneo con hash univoco, scadenza, one-time use
+- `backend/FilmAPI/Model/ExternalAuthState.cs`: entità stato OAuth con state hash, PKCE code verifier, nonce
+- `backend/FilmAPI/Model/ExternalAuthExchangeCode.cs`: entità exchange code temporaneo provider→app
+- `backend/FilmAPI/Model/UserSecurityAuditLog.cs`: entità audit sicurezza con indici UserId/ActorUserId/EventType
+
+#### Changed — User.cs
+- `PasswordHash`: reso nullable (`string?`) per account social-only
+- Aggiunti `NormalizedEmail` (unique), `LocalCredentialsEnabled` (default true), `EmailVerifiedAtUtc`, `PasswordChangedAtUtc`, `MustChangePassword`, `AuthVersion` (default 0), `LastLoginAtUtc`, `LastLoginProvider`, `IsDisabled` (default false)
+- Aggiunte navigation: `ExternalLogins`, `AccountActionTokens`, `SecurityAuditLogs`
+
+#### Changed — FilmDbContext
+- Aggiunti `DbSet`: `UserExternalLogins`, `AccountActionTokens`, `ExternalAuthStates`, `ExternalAuthExchangeCodes`, `UserSecurityAuditLogs`
+- Indice unique su `NormalizedEmail`
+- Configurate tutte le FK con delete behavior appropriato
+
+#### Changed — AuthService
+- `LoginAsync`: verifica `IsDisabled`, `LocalCredentialsEnabled`, `PasswordHash` null prima del BCrypt verify
+- `RegisterAsync`: valorizza `NormalizedEmail = email.ToUpperInvariant()`
+- `GenerateAccessToken`: aggiunto claim `auth_version`
+
+#### Changed — DataSeeder
+- Admin seed valorizzato con `NormalizedEmail`, `LocalCredentialsEnabled = true`, `AuthVersion = 0`
+
+#### Added — Database
+- Migration `20260509071409_AddAccountSecurityAndExternalLogins` con backfill SQL
+- Migration applicata al database reale `film-api-db`
+
+#### Changed — Tests
+- 15 costruttori `new User` in 7 file test aggiornati con `NormalizedEmail`
+
+#### Verified
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK**
+- `dotnet build tests/backend/FilmAPI.Tests.csproj`: **OK**
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **198/198 PASS**
+- `dotnet ef database update`: migration applicata con successo
+- Login admin e utente normale verificati manualmente: **OK**
+
+---
+
 ## 2026-05-05
 
 ### Iterazione 4.1 - Rimozione definitiva legacy Proiezione/Prenotazione
