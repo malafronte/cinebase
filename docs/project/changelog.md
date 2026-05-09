@@ -1,5 +1,28 @@
 # Changelog Progetto
 
+## 2026-05-09
+
+### Iterazione 5 — FASE 0: Preflight auth e mappa superfici di sicurezza
+
+#### Added — Documentazione
+- `docs/project/dev_iteration/5/PianoDiLavoro.md`: FASE 0 completata con checklist spuntata, baseline test 198/198 PASS, 3 open redirect annotati
+- `docs/project/status.md`: aggiunta sezione Stato Iterazione 5 con riepilogo FASE 0
+- `docs/project/changelog.md`: questa sezione
+
+#### Verified
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **198/198 PASS, 0 FAIL, 0 SKIP**
+- Inventario backend auth: `AuthService`, JWT simmetrico, RBAC 3 policy, `UserAdminService`, `PasswordHash` NOT NULL, nessun `AuthVersion`
+- Inventario frontend auth: 22 pagine in `PAGE_PERMISSIONS`, token lifecycle completo, `route-guard.js` con validazione redirect corretta
+- Inventario email/SMTP: `IEmailService` solo per ticket, `SMTP_*` già configurati, nessun servizio email account
+
+#### Security — Open redirect residui annotati
+- `auth.js:220` (HIGH): `redirectAfterLogin()` usa `window.location.href = redirect` senza validazione path
+- `login.js:25` (HIGH): redirect utente già autenticato senza validazione
+- `login.js:89-90` (HIGH): redirect post-login senza validazione
+- `route-guard.js:122` già corretto con validazione `redirect.indexOf('/') === 0 && redirect.indexOf('//') !== 0`
+
+---
+
 ## 2026-05-05
 
 ### Iterazione 4.1 - Rimozione definitiva legacy Proiezione/Prenotazione

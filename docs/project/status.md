@@ -1,9 +1,46 @@
 # Stato Progetto
 
-Data aggiornamento: 2026-05-05
+Data aggiornamento: 2026-05-09
 
 ## Branch di lavoro
 - `dev_iteration_4_1` (iterazione 4.1 - rimozione definitiva legacy Proiezione/Prenotazione)
+
+## Stato Iterazione 5
+
+| Fase | Stato | Data | Note |
+| --- | --- | --- | --- |
+| FASE 0 - Preflight auth e mappa superfici di sicurezza | **Completata** | 2026-05-09 | Inventario completato; baseline test 198/198 PASS; trovati 3 open redirect (HIGH) in `auth.js:220`, `login.js:25`, `login.js:89-90` |
+
+### Riepilogo FASE 0 — Preflight auth e superfici di sicurezza
+
+**Baseline test**: 198/198 PASS, 0 FAIL, 0 SKIP.
+
+**Inventario backend auth**:
+- `IAuthService` / `AuthService`: register, login, refresh, logout, GenerateJwt, GenerateRefreshToken
+- JWT simmetrico con `JWT_SECRET`, 15-min access token, 7-day refresh token
+- `RefreshToken` model con `DeviceId`, rotation e cleanup service
+- RBAC 3 policy: `AdminOnly`, `PowerUserOrAdmin`, `Authenticated`
+- `UserRole` enum: User=0, PowerUser=1, Admin=2
+- `UserAdminService.UpdateUserRoleAsync` con protezione ultimo admin
+- `PasswordHash` attualmente NOT NULL (string con default `string.Empty`)
+- Nessun `AuthVersion` o meccanismo di invalidazione token su cambio ruolo
+
+**Inventario frontend auth**:
+- `route-guard.js`: 22 pagine in `PAGE_PERMISSIONS`, validazione redirect corretta
+- `auth.js`: token lifecycle completo (`login`, `register`, `refresh`, `logout`, JWT parsing)
+- `login.js`, `registrazione.js`, `profilo.js`: pagine auth funzionanti
+- `api.js`: `apiFetch` con auto-refresh token, redirect a login su 401
+
+**Inventario email/SMTP**:
+- `IEmailService` / `EmailService`: solo `SendOrderTicketsAsync` per biglietti
+- `SMTP_*` variabili configurate in `backend/.env.example`
+- `FRONTEND_BASE_URL` già usato in `BigliettoService` e `PagamentoService`
+
+**Open redirect residui (HIGH)**:
+1. `auth.js:220` — `redirectAfterLogin()` senza validazione path
+2. `login.js:25` — redirect utente già autenticato senza validazione
+3. `login.js:89-90` — redirect post-login senza validazione
+`route-guard.js:122` valida correttamente con `redirect.indexOf('/') === 0 && redirect.indexOf('//') !== 0`.
 
 ## Stato Iterazione 4.1
 

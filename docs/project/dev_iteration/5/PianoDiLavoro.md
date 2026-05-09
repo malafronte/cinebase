@@ -12,7 +12,7 @@ Branch target suggerito: `dev_iteration_5`
 
 | Fase | Stato | Data | Note |
 | --- | --- | --- | --- |
-| FASE 0 - Preflight auth e mappa superfici di sicurezza | **Pianificata** | - | Inventario codice auth, RBAC, frontend login/profilo/admin, env e test esistenti |
+| FASE 0 - Preflight auth e mappa superfici di sicurezza | **Completata** | 2026-05-09 | Inventario completato; baseline test 198/198 PASS; trovati 3 open redirect (HIGH) in `auth.js:220`, `login.js:25`, `login.js:89-90` |
 | FASE 1 - Modello dati credenziali, provider esterni e audit | **Pianificata** | - | Migration per password nullable controllata, external login, token azione, state OAuth, audit e auth version |
 | FASE 2 - Infrastruttura email account e token temporanei | **Pianificata** | - | Token hashati single-use, email recupero password/invito/setup password, rate limit e template |
 | FASE 3 - Backend cambio password e recupero password | **Pianificata** | - | `change-password`, `forgot-password`, `reset-password`, revoca sessioni e test automatici |
@@ -738,11 +738,11 @@ dotnet test tests/backend/FilmAPI.Tests.csproj
 
 **Checklist fase**:
 
-- [ ] Ricerca backend auth eseguita
-- [ ] Ricerca frontend auth/redirect eseguita
-- [ ] Ricerca email/SMTP eseguita
-- [ ] Baseline test backend eseguita
-- [ ] Open redirect residui annotati
+- [x] Ricerca backend auth eseguita
+- [x] Ricerca frontend auth/redirect eseguita
+- [x] Ricerca email/SMTP eseguita
+- [x] Baseline test backend eseguita (198/198 PASS)
+- [x] Open redirect residui annotati (3 trovati: `auth.js:220`, `login.js:25`, `login.js:89-90`)
 
 ---
 
