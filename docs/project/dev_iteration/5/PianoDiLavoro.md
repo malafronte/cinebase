@@ -15,7 +15,7 @@ Branch target suggerito: `dev_iteration_5`
 | FASE 0 - Preflight auth e mappa superfici di sicurezza | **Completata** | 2026-05-09 | Inventario completato; baseline test 198/198 PASS; trovati 3 open redirect (HIGH) in `auth.js:220`, `login.js:25`, `login.js:89-90` |
 | FASE 1 - Modello dati credenziali, provider esterni e audit | **Completata** | 2026-05-09 | Migration `AddAccountSecurityAndExternalLogins`; User esteso (PasswordHash nullable, NormalizedEmail, AuthVersion, IsDisabled); 5 nuove entità; 2 nuovi enum; 198/198 PASS |
 | FASE 2 - Infrastruttura email account e token temporanei | **Completata** | 2026-05-09 | `AccountTokenService` SHA-256, `AccountEmailService` SMTP, `UserSecurityAuditService`, `RedirectUrlValidator`, 29 nuovi test; 227/227 PASS |
-| FASE 3 - Backend cambio password e recupero password | **Pianificata** | - | `change-password`, `forgot-password`, `reset-password`, revoca sessioni e test automatici |
+| FASE 3 - Backend cambio password e recupero password | **Completata** | 2026-05-09 | `change-password`, `forgot-password`, `reset-password`, `set-password/request`, `security/me`; rate limiting; revoca sessioni e incremento AuthVersion; 28 nuovi test; 255/255 PASS |
 | FASE 4 - Backend social login Google/Microsoft per utenti `User` | **Pianificata** | - | OIDC Authorization Code + PKCE; Google aperto a email verificate, Microsoft aperto ad account personali e work/school; exchange code e blocco ruoli elevati |
 | FASE 5 - Backend admin utenti: creazione, invito, elevazione e hardening ruoli | **Pianificata** | - | Admin-only, promozione controllata, blocco social-only elevati, audit e invalidazione token |
 | FASE 6 - Frontend login, recupero password e sicurezza profilo | **Pianificata** | - | Bottoni social, pagine recupero/reset, sezione cambio password in profilo e redirect sicuri |
@@ -914,13 +914,13 @@ dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~Pass
 
 **Checklist fase**:
 
-- [ ] DTO credenziali creati
-- [ ] Endpoint password mappati
-- [ ] Cambio password implementato
-- [ ] Forgot/reset password implementati
-- [ ] Revoca sessioni implementata
-- [ ] Rate limiting aggiunto
-- [ ] Test password/reset verdi
+- [x] DTO credenziali creati
+- [x] Endpoint password mappati
+- [x] Cambio password implementato
+- [x] Forgot/reset password implementati
+- [x] Revoca sessioni implementata
+- [x] Rate limiting aggiunto
+- [x] Test password/reset verdi
 
 ---
 

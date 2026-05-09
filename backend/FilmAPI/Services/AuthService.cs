@@ -2,6 +2,7 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using FilmAPI.Data;
 using FilmAPI.DTO;
 using FilmAPI.Model;
@@ -10,9 +11,12 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace FilmAPI.Services;
 
-public class AuthService : IAuthService
+public partial class AuthService : IAuthService
 {
     private readonly FilmDbContext _context;
+    private readonly IAccountTokenService _tokenService;
+    private readonly IAccountEmailService _emailService;
+    private readonly IUserSecurityAuditService _auditService;
     private readonly string _jwtSecret;
     private readonly string _jwtIssuer;
     private readonly string _jwtAudience;
@@ -20,9 +24,12 @@ public class AuthService : IAuthService
     private readonly int _refreshTokenExpiryDays;
     private const string DefaultDeviceId = "web-default";
 
-    public AuthService(FilmDbContext context)
+    public AuthService(FilmDbContext context, IAccountTokenService tokenService, IAccountEmailService emailService, IUserSecurityAuditService auditService)
     {
         _context = context;
+        _tokenService = tokenService;
+        _emailService = emailService;
+        _auditService = auditService;
         _jwtSecret = Environment.GetEnvironmentVariable("JWT_SECRET") ?? "SuperSecretKeyForCineBaseJWTAuth2026!";
         _jwtIssuer = Environment.GetEnvironmentVariable("JWT_ISSUER") ?? "CineBaseAPI";
         _jwtAudience = Environment.GetEnvironmentVariable("JWT_AUDIENCE") ?? "CineBaseWeb";
@@ -204,6 +211,193 @@ public class AuthService : IAuthService
             ? DefaultDeviceId
             : deviceId.Trim();
     }
+
+    public async Task ChangePasswordAsync(int userId, ChangePasswordRequestDTO dto)
+    {
+        var user = await _context.Users.FindAsync(userId)
+            ?? throw new UnauthorizedAccessException("Utente non trovato");
+
+        if (!user.LocalCredentialsEnabled || user.PasswordHash == null)
+            throw new InvalidOperationException("L'account non ha una password locale. Usa il link per impostare la password.");
+
+        if (!BCrypt.Net.BCrypt.Verify(dto.CurrentPassword, user.PasswordHash))
+            throw new UnauthorizedAccessException("La password attuale non è corretta");
+
+        ValidateNewPassword(dto.NewPassword);
+
+        if (BCrypt.Net.BCrypt.Verify(dto.NewPassword, user.PasswordHash))
+            throw new InvalidOperationException("La nuova password non può essere uguale a quella attuale");
+
+        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.NewPassword);
+        user.PasswordChangedAtUtc = DateTime.UtcNow;
+        user.MustChangePassword = false;
+        user.AuthVersion++;
+
+        await RevokeAllUserRefreshTokensAsync(userId);
+
+        var ip = user.Email;
+        await _auditService.LogAsync("PasswordChanged", userId, userId, ipAddress: ip);
+        await _context.SaveChangesAsync();
+
+        _ = Task.Run(() => _emailService.SendPasswordChangedAsync(user.Email, $"{user.Nome} {user.Cognome}"));
+    }
+
+    public async Task ForgotPasswordAsync(ForgotPasswordRequestDTO dto, TokenCreationContext context)
+    {
+        var user = await _context.Users.FirstOrDefaultAsync(u => u.Email == dto.Email);
+
+        if (user is null || user.IsDisabled)
+            return;
+
+        var purpose = user.LocalCredentialsEnabled
+            ? AccountActionTokenPurpose.PasswordReset
+            : AccountActionTokenPurpose.SetPassword;
+
+        var ttl = TimeSpan.FromMinutes(GetTokenTtlMinutes(purpose));
+        var rawToken = await _tokenService.CreateTokenAsync(user.Id, purpose, ttl, null, context);
+
+        var frontendUrl = GetFrontendBaseUrl();
+        var resetUrl = $"{frontendUrl}/reimposta-password.html?token={Uri.EscapeDataString(rawToken)}";
+
+        await _auditService.LogAsync("PasswordResetRequested", user.Id, actorUserId: user.Id,
+            ipAddress: context.RequestIp, userAgent: context.UserAgent);
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                if (purpose == AccountActionTokenPurpose.SetPassword)
+                    await _emailService.SendSetPasswordAsync(user.Email, $"{user.Nome} {user.Cognome}", resetUrl);
+                else
+                    await _emailService.SendPasswordResetAsync(user.Email, $"{user.Nome} {user.Cognome}", resetUrl);
+            }
+            catch
+            {
+            }
+        });
+    }
+
+    public async Task ResetPasswordAsync(ResetPasswordRequestDTO dto, TokenCreationContext context)
+    {
+        ValidateNewPassword(dto.NewPassword);
+
+        var entity = await _tokenService.ConsumeTokenAsync(dto.Token, AccountActionTokenPurpose.PasswordReset)
+                     ?? await _tokenService.ConsumeTokenAsync(dto.Token, AccountActionTokenPurpose.SetPassword);
+
+        if (entity is null)
+            throw new InvalidOperationException("Token non valido, scaduto o già utilizzato");
+
+        var user = await _context.Users.FindAsync(entity.UserId)
+            ?? throw new InvalidOperationException("Utente non trovato");
+
+        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.NewPassword);
+        user.LocalCredentialsEnabled = true;
+        user.PasswordChangedAtUtc = DateTime.UtcNow;
+        user.MustChangePassword = false;
+        user.AuthVersion++;
+
+        await RevokeAllUserRefreshTokensAsync(entity.UserId);
+
+        await _auditService.LogAsync("PasswordResetCompleted", entity.UserId, actorUserId: entity.UserId,
+            ipAddress: context.RequestIp, userAgent: context.UserAgent);
+        await _context.SaveChangesAsync();
+    }
+
+    public async Task RequestSetPasswordAsync(int userId, TokenCreationContext context)
+    {
+        var user = await _context.Users.FindAsync(userId)
+            ?? throw new InvalidOperationException("Utente non trovato");
+
+        var ttl = TimeSpan.FromMinutes(GetTokenTtlMinutes(AccountActionTokenPurpose.SetPassword));
+        var rawToken = await _tokenService.CreateTokenAsync(user.Id, AccountActionTokenPurpose.SetPassword, ttl, null, context);
+
+        var frontendUrl = GetFrontendBaseUrl();
+        var setupUrl = $"{frontendUrl}/reimposta-password.html?token={Uri.EscapeDataString(rawToken)}";
+
+        await _emailService.SendSetPasswordAsync(user.Email, $"{user.Nome} {user.Cognome}", setupUrl);
+        await _auditService.LogAsync("SetPasswordRequested", userId, actorUserId: userId,
+            ipAddress: context.RequestIp, userAgent: context.UserAgent);
+    }
+
+    public async Task<AccountSecurityDTO> GetAccountSecurityAsync(int userId)
+    {
+        var user = await _context.Users
+            .Include(u => u.ExternalLogins.Where(el => el.RevokedAtUtc == null))
+            .FirstOrDefaultAsync(u => u.Id == userId)
+            ?? throw new InvalidOperationException("Utente non trovato");
+
+        return new AccountSecurityDTO
+        {
+            LocalCredentialsEnabled = user.LocalCredentialsEnabled,
+            PasswordChangedAtUtc = user.PasswordChangedAtUtc,
+            MustChangePassword = user.MustChangePassword,
+            AuthVersion = user.AuthVersion,
+            IsDisabled = user.IsDisabled,
+            EmailVerifiedAtUtc = user.EmailVerifiedAtUtc,
+            LastLoginAtUtc = user.LastLoginAtUtc,
+            LastLoginProvider = user.LastLoginProvider,
+            ExternalLogins = user.ExternalLogins.Select(el => new ExternalLoginInfoDTO
+            {
+                Provider = el.Provider.ToString(),
+                ProviderTenantId = el.ProviderTenantId,
+                LinkedAtUtc = el.LinkedAtUtc,
+                LastLoginAtUtc = el.LastLoginAtUtc
+            }).ToList()
+        };
+    }
+
+    private async Task RevokeAllUserRefreshTokensAsync(int userId)
+    {
+        var activeTokens = await _context.RefreshTokens
+            .Where(rt => rt.UserId == userId && rt.RevokedAt == null)
+            .ToListAsync();
+
+        var now = DateTime.UtcNow;
+        foreach (var t in activeTokens)
+        {
+            t.RevokedAt = now;
+        }
+    }
+
+    private static int GetTokenTtlMinutes(AccountActionTokenPurpose purpose)
+    {
+        return purpose switch
+        {
+            AccountActionTokenPurpose.PasswordReset => int.Parse(Environment.GetEnvironmentVariable("PASSWORD_RESET_TOKEN_TTL_MINUTES") ?? "30"),
+            AccountActionTokenPurpose.SetPassword => int.Parse(Environment.GetEnvironmentVariable("SET_PASSWORD_TOKEN_TTL_MINUTES") ?? "60"),
+            AccountActionTokenPurpose.AdminInvite => int.Parse(Environment.GetEnvironmentVariable("ADMIN_INVITE_TOKEN_TTL_HOURS") ?? "24") * 60,
+            _ => 30
+        };
+    }
+
+    private static string GetFrontendBaseUrl()
+    {
+        return (Environment.GetEnvironmentVariable("FRONTEND_BASE_URL") ?? "http://localhost:5001").TrimEnd('/');
+    }
+
+    public static void ValidateNewPassword(string password)
+    {
+        if (string.IsNullOrWhiteSpace(password) || password.Length < 8)
+            throw new InvalidOperationException("La password deve contenere almeno 8 caratteri");
+
+        if (!UpperCaseRegex().IsMatch(password))
+            throw new InvalidOperationException("La password deve contenere almeno una lettera maiuscola");
+
+        if (!LowerCaseRegex().IsMatch(password))
+            throw new InvalidOperationException("La password deve contenere almeno una lettera minuscola");
+
+        if (!DigitRegex().IsMatch(password))
+            throw new InvalidOperationException("La password deve contenere almeno un numero");
+    }
+
+    [GeneratedRegex(@"[A-Z]")]
+    private static partial Regex UpperCaseRegex();
+
+    [GeneratedRegex(@"[a-z]")]
+    private static partial Regex LowerCaseRegex();
+
+    [GeneratedRegex(@"[0-9]")]
+    private static partial Regex DigitRegex();
 
     private static UserInfoDTO MapUserInfo(User user)
     {

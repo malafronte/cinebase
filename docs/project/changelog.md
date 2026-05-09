@@ -2,6 +2,32 @@
 
 ## 2026-05-09
 
+### Iterazione 5 — FASE 3: Backend cambio password e recupero password
+
+#### Added — Auth Endpoints
+- `POST /auth/forgot-password` [Anonymous]: risposta sempre generica, invia email con token hashato single-use
+- `POST /auth/reset-password` [Anonymous]: reimposta password via token (PasswordReset o SetPassword), aggiorna BCrypt, incrementa AuthVersion, revoca refresh token
+- `POST /auth/change-password` [Authenticated]: verifica password attuale, valida nuova password (min 8, maiuscola, minuscola, numero), blocco uguale, revoca sessioni
+- `POST /auth/set-password/request` [Authenticated]: invia link setup password per social-only
+- `GET /auth/security/me` [Authenticated]: stato sicurezza account, provider collegati, credenziali locali
+
+#### Added — Rate Limiting
+- Fixed window: login 10/min, forgot-password 3/5min, configurabili via env vars `LOGIN_RATE_LIMIT_*`, `FORGOT_PASSWORD_RATE_LIMIT_*`
+
+#### Changed — AuthService
+- Aggiunta iniezione `IAccountTokenService`, `IAccountEmailService`, `IUserSecurityAuditService`
+- Token creato in modo sincrono (solo invio email resta fire-and-forget)
+- `ValidateNewPassword`: regex per maiuscola, minuscola, numero, minimo 8 caratteri
+
+#### Added — Tests
+- `tests/backend/Integration/PasswordCredentialsIntegrationTests.cs`: 28 test (cambio password, forgot/reset, revoca sessioni, AuthVersion, social-only, autorizzazione, validazione password)
+
+#### Verified
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK** (0 warning, 0 errori)
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **255/255 PASS, 0 FAIL, 0 SKIP**
+
+---
+
 ### Iterazione 5 — FASE 2: Infrastruttura email account e token temporanei
 
 #### Added — Services

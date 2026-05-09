@@ -35,7 +35,7 @@ public static class AuthEndpoints
             {
                 return Results.Unauthorized();
             }
-        }).AllowAnonymous();
+        }).AllowAnonymous().RequireRateLimiting("LoginRateLimit");
 
         group.MapPost("/refresh", async (RefreshTokenRequestDTO dto, IAuthService service) =>
         {
@@ -69,6 +69,101 @@ public static class AuthEndpoints
 
             var userInfo = await service.GetUserByIdAsync(userId);
             return userInfo is null ? Results.Unauthorized() : Results.Ok(userInfo);
+        }).RequireAuthorization("Authenticated");
+
+        group.MapPost("/forgot-password", async (ForgotPasswordRequestDTO dto, HttpContext context, IAuthService service) =>
+        {
+            var tokenContext = new TokenCreationContext(
+                context.Connection.RemoteIpAddress?.ToString(),
+                context.Request.Headers.UserAgent.ToString());
+
+            await service.ForgotPasswordAsync(dto, tokenContext);
+            return Results.Ok(new { message = "Se l'email è registrata, riceverai un link per reimpostare la password." });
+        }).AllowAnonymous().RequireRateLimiting("ForgotPasswordRateLimit");
+
+        group.MapPost("/reset-password", async (ResetPasswordRequestDTO dto, HttpContext context, IAuthService service) =>
+        {
+            try
+            {
+                var tokenContext = new TokenCreationContext(
+                    context.Connection.RemoteIpAddress?.ToString(),
+                    context.Request.Headers.UserAgent.ToString());
+
+                await service.ResetPasswordAsync(dto, tokenContext);
+                return Results.Ok(new { message = "Password reimpostata con successo." });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.BadRequest(ex.Message);
+            }
+        }).AllowAnonymous();
+
+        group.MapPost("/change-password", async (ChangePasswordRequestDTO dto, HttpContext context, IAuthService service) =>
+        {
+            var userIdClaim = context.User.FindFirst("sub")?.Value
+                ?? context.User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value
+                ?? context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+            if (string.IsNullOrEmpty(userIdClaim) || !int.TryParse(userIdClaim, out var userId))
+                return Results.Unauthorized();
+
+            try
+            {
+                await service.ChangePasswordAsync(userId, dto);
+                return Results.Ok(new { message = "Password modificata con successo. Effettua di nuovo il login." });
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Results.Unauthorized();
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.BadRequest(ex.Message);
+            }
+        }).RequireAuthorization("Authenticated");
+
+        group.MapPost("/set-password/request", async (HttpContext context, IAuthService service) =>
+        {
+            var userIdClaim = context.User.FindFirst("sub")?.Value
+                ?? context.User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value
+                ?? context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+            if (string.IsNullOrEmpty(userIdClaim) || !int.TryParse(userIdClaim, out var userId))
+                return Results.Unauthorized();
+
+            try
+            {
+                var tokenContext = new TokenCreationContext(
+                    context.Connection.RemoteIpAddress?.ToString(),
+                    context.Request.Headers.UserAgent.ToString());
+
+                await service.RequestSetPasswordAsync(userId, tokenContext);
+                return Results.Ok(new { message = "Link per impostare la password inviato via email." });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.BadRequest(ex.Message);
+            }
+        }).RequireAuthorization("Authenticated");
+
+        group.MapGet("/security/me", async (HttpContext context, IAuthService service) =>
+        {
+            var userIdClaim = context.User.FindFirst("sub")?.Value
+                ?? context.User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value
+                ?? context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+            if (string.IsNullOrEmpty(userIdClaim) || !int.TryParse(userIdClaim, out var userId))
+                return Results.Unauthorized();
+
+            try
+            {
+                var security = await service.GetAccountSecurityAsync(userId);
+                return Results.Ok(security);
+            }
+            catch (InvalidOperationException)
+            {
+                return Results.Unauthorized();
+            }
         }).RequireAuthorization("Authenticated");
     }
 }

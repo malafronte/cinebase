@@ -11,6 +11,7 @@ Data aggiornamento: 2026-05-09
 | --- | --- | --- | --- |
 | FASE 1 - Modello dati credenziali, provider esterni e audit | **Completata** | 2026-05-09 | Migration `AddAccountSecurityAndExternalLogins`; User esteso (PasswordHash nullable, NormalizedEmail, AuthVersion, IsDisabled); 5 nuove entità; 2 nuovi enum; migration applicata al DB reale; 198/198 PASS |
 | FASE 2 - Infrastruttura email account e token temporanei | **Completata** | 2026-05-09 | `AccountTokenService` con SHA-256; `AccountEmailService` SMTP; `UserSecurityAuditService`; `RedirectUrlValidator`; fake email nei test; 227/227 PASS |
+| FASE 3 - Backend cambio password e recupero password | **Completata** | 2026-05-09 | `POST /auth/change-password`, `forgot-password`, `reset-password`, `set-password/request`, `GET /auth/security/me`; rate limiting; revoca sessioni; 28 nuovi test; 255/255 PASS |
 
 ### Riepilogo FASE 1 — Modello dati credenziali, provider esterni e audit
 
@@ -32,7 +33,7 @@ Data aggiornamento: 2026-05-09
 
 **Verifica**: Build OK, 227/227 PASS, migration applicata al DB reale con backfill automatico.
 
-**Baseline test**: 227/227 PASS, 0 FAIL, 0 SKIP.
+**Baseline test**: 255/255 PASS, 0 FAIL, 0 SKIP.
 
 ### Riepilogo FASE 2 — Infrastruttura email account e token temporanei
 
@@ -58,6 +59,38 @@ Data aggiornamento: 2026-05-09
 - 3 test audit (A1-A3): log eventi, actor, provider
 
 **Verifica**: Build OK (0 warning, 0 errori), 227/227 PASS (198 originali + 29 nuovi), 0 FAIL, 0 SKIP.
+
+### Riepilogo FASE 3 — Backend cambio password e recupero password
+
+**Nuovi endpoint**:
+- `POST /auth/change-password` [Authenticated] — cambio password con verifica password attuale, validazione robustezza, revoca sessioni
+- `POST /auth/forgot-password` [Anonymous] — richiesta recupero, risposta sempre generica, invio email con token
+- `POST /auth/reset-password` [Anonymous] — reimposta password via token single-use (PasswordReset o SetPassword)
+- `POST /auth/set-password/request` [Authenticated] — invia link setup password per account social-only
+- `GET /auth/security/me` [Authenticated] — stato sicurezza: credenziali locali, provider collegati, ultimo cambio password
+
+**Modificati**:
+- `IAuthService` / `AuthService`: estesi con `ChangePasswordAsync`, `ForgotPasswordAsync`, `ResetPasswordAsync`, `RequestSetPasswordAsync`, `GetAccountSecurityAsync`; ora inietta `IAccountTokenService`, `IAccountEmailService`, `IUserSecurityAuditService`
+- `AuthEndpoints`: 4 nuovi endpoint mappati
+- `Program.cs`: rate limiting (fixed window) su login (10/min) e forgot-password (3/5min), configurabile via env vars
+
+**Feature**:
+- Validazione password: min 8 caratteri, almeno 1 maiuscola, 1 minuscola, 1 numero
+- Blocco password uguale alla precedente
+- Revoca automatica refresh token su cambio/reset password
+- Incremento `AuthVersion` per invalidare JWT esistenti
+- Token creato in modo sincrono (solo l'invio email resta fire-and-forget)
+- Audit per `PasswordChanged`, `PasswordResetRequested`, `PasswordResetCompleted`, `SetPasswordRequested`
+
+**Test**: 28 nuovi test in `PasswordCredentialsIntegrationTests.cs`:
+- PC1-PC7: cambio password (successo, password errata, social-only rifiutato, vecchia password non funziona più, nuova password funziona, revoca refresh token, auth version incrementato)
+- PC8-PC11, PC27-PC28: forgot password (email esistente/inesistente stessa risposta, utente disabilitato nessuna email, invio email con URL corretto, non-enumerazione, token creato in DB)
+- PC12-PC18: reset password (token valido, login con nuova password, token riusato rifiutato, token invalido, token scaduto, revoca refresh, auth version)
+- PC19: social-only imposta password e abilita credenziali
+- PC20-PC22: autorizzazione (anonimo bloccato, set-password email inviata)
+- PC23-PC26: security info, password uguale, password debole
+
+**Verifica**: Build OK, 255/255 PASS (227 originali + 28 nuovi), 0 FAIL, 0 SKIP.
 
 **Inventario backend auth**:
 - `IAuthService` / `AuthService`: register, login, refresh, logout, GenerateJwt, GenerateRefreshToken

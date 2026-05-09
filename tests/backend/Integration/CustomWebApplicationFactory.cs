@@ -29,6 +29,10 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
     {
         Environment.SetEnvironmentVariable("DB_USE_AUTODETECT", "false");
         Environment.SetEnvironmentVariable("DB_SERVER_VERSION", "10.11.0-mariadb");
+        Environment.SetEnvironmentVariable("LOGIN_RATE_LIMIT_PERMITS", "10000");
+        Environment.SetEnvironmentVariable("LOGIN_RATE_LIMIT_WINDOW_SECONDS", "1");
+        Environment.SetEnvironmentVariable("FORGOT_PASSWORD_RATE_LIMIT_PERMITS", "10000");
+        Environment.SetEnvironmentVariable("FORGOT_PASSWORD_RATE_LIMIT_WINDOW_SECONDS", "1");
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
