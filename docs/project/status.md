@@ -10,6 +10,7 @@ Data aggiornamento: 2026-05-09
 | Fase | Stato | Data | Note |
 | --- | --- | --- | --- |
 | FASE 1 - Modello dati credenziali, provider esterni e audit | **Completata** | 2026-05-09 | Migration `AddAccountSecurityAndExternalLogins`; User esteso (PasswordHash nullable, NormalizedEmail, AuthVersion, IsDisabled); 5 nuove entità; 2 nuovi enum; migration applicata al DB reale; 198/198 PASS |
+| FASE 2 - Infrastruttura email account e token temporanei | **Completata** | 2026-05-09 | `AccountTokenService` con SHA-256; `AccountEmailService` SMTP; `UserSecurityAuditService`; `RedirectUrlValidator`; fake email nei test; 227/227 PASS |
 
 ### Riepilogo FASE 1 — Modello dati credenziali, provider esterni e audit
 
@@ -29,9 +30,34 @@ Data aggiornamento: 2026-05-09
 
 **DataSeeder.cs**: admin seed con `NormalizedEmail`, `LocalCredentialsEnabled`, `AuthVersion`.
 
-**Verifica**: Build OK, 198/198 PASS, migration applicata al DB reale con backfill automatico.
+**Verifica**: Build OK, 227/227 PASS, migration applicata al DB reale con backfill automatico.
 
-**Baseline test**: 198/198 PASS, 0 FAIL, 0 SKIP.
+**Baseline test**: 227/227 PASS, 0 FAIL, 0 SKIP.
+
+### Riepilogo FASE 2 — Infrastruttura email account e token temporanei
+
+**Nuovi file (8)**:
+- `Services/IAccountTokenService.cs` — interfaccia per create, validate, consume, revoke token
+- `Services/AccountTokenService.cs` — implementazione con SHA-256 hashing, token single-use, revoca automatica
+- `Services/IAccountEmailService.cs` — interfaccia email per reset, setup password, inviti admin, notifica cambio
+- `Services/AccountEmailService.cs` — implementazione SMTP MailKit con template HTML reattivi
+- `Services/IUserSecurityAuditService.cs` — interfaccia audit sicurezza leggero
+- `Services/UserSecurityAuditService.cs` — implementazione persistenza `UserSecurityAuditLog`
+- `Services/RedirectUrlValidator.cs` — validatore path relativi interni (anti open-redirect backend)
+- `DTO/AccountSecurityDTO.cs` — DTO (`TokenCreationContext`, `ForgotPasswordRequestDTO`, `ResetPasswordRequestDTO`, `ChangePasswordRequestDTO`, `SetPasswordRequestDTO`, `AccountSecurityDTO`, `ExternalLoginInfoDTO`)
+
+**Modificati**:
+- `Program.cs`: registrati `IAccountTokenService`, `IAccountEmailService`, `IUserSecurityAuditService` in DI
+- `tests/backend/Integration/CustomWebApplicationFactory.cs`: aggiunto `FakeAccountEmailService` + `AccountEmailRecord`
+- `backend/.env.example`: aggiunte variabili `PASSWORD_RESET_TOKEN_TTL_MINUTES`, `SET_PASSWORD_TOKEN_TTL_MINUTES`, `ADMIN_INVITE_TOKEN_TTL_HOURS`, `AUTH_EXTERNAL_STATE_TTL_MINUTES`, `AUTH_EXTERNAL_EXCHANGE_TTL_MINUTES`, Google OIDC, Microsoft OIDC
+
+**Test**: 29 nuovi test in `AccountTokenIntegrationTests.cs`:
+- 15 test token (T1-T15): hashing SHA-256, creazione, validazione, consume single-use, revoca, scadenza, wrong purpose, actorUserId, context IP/UA
+- 6 test email (E1-E6): invio email reset/setup/invite/notifica, force failure, tracciamento multiplo
+- 5 test redirect (R1-R5): validazione path interni, rifiuto URL esterni/protocol-relative, empty, normalizzazione
+- 3 test audit (A1-A3): log eventi, actor, provider
+
+**Verifica**: Build OK (0 warning, 0 errori), 227/227 PASS (198 originali + 29 nuovi), 0 FAIL, 0 SKIP.
 
 **Inventario backend auth**:
 - `IAuthService` / `AuthService`: register, login, refresh, logout, GenerateJwt, GenerateRefreshToken

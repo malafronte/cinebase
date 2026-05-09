@@ -2,6 +2,35 @@
 
 ## 2026-05-09
 
+### Iterazione 5 — FASE 2: Infrastruttura email account e token temporanei
+
+#### Added — Services
+- `backend/FilmAPI/Services/IAccountTokenService.cs` + `AccountTokenService.cs`: creazione, validazione, consume e revoca token temporanei con SHA-256 hashing e URL-safe encoding
+- `backend/FilmAPI/Services/IAccountEmailService.cs` + `AccountEmailService.cs`: invio email SMTP per reset password, setup password, inviti admin e notifica cambio password con template HTML MailKit
+- `backend/FilmAPI/Services/IUserSecurityAuditService.cs` + `UserSecurityAuditService.cs`: audit leggero su `UserSecurityAuditLog`
+- `backend/FilmAPI/Services/RedirectUrlValidator.cs`: validatore backend path relativi interni (anti open-redirect)
+
+#### Added — DTO
+- `backend/FilmAPI/DTO/AccountSecurityDTO.cs`: `TokenCreationContext`, `ForgotPasswordRequestDTO`, `ResetPasswordRequestDTO`, `ChangePasswordRequestDTO`, `SetPasswordRequestDTO`, `AccountSecurityDTO`, `ExternalLoginInfoDTO`
+
+#### Added — Tests
+- `tests/backend/Integration/AccountTokenIntegrationTests.cs`: 29 test (15 token lifecycle, 6 email fake, 5 redirect validator, 3 audit)
+
+#### Changed — Program.cs
+- Registrati `IAccountTokenService`, `IAccountEmailService`, `IUserSecurityAuditService` in DI
+
+#### Changed — CustomWebApplicationFactory
+- Aggiunto `FakeAccountEmailService` + `AccountEmailRecord` per test isolati senza SMTP reale
+
+#### Changed — Environment
+- `backend/.env.example`: aggiunte variabili account security TTL e placeholder OIDC Google/Microsoft
+
+#### Verified
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK** (0 warning, 0 errori)
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **227/227 PASS, 0 FAIL, 0 SKIP**
+
+---
+
 ### Iterazione 5 — FASE 0: Preflight auth e mappa superfici di sicurezza
 
 #### Added — Documentazione

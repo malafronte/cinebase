@@ -23,6 +23,7 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
     private readonly SqliteConnection _connection = new("DataSource=:memory:");
     private readonly FakeStripePaymentGateway _stripeGateway = new();
     private readonly FakeEmailService _emailService = new();
+    private readonly FakeAccountEmailService _accountEmailService = new();
 
     public CustomWebApplicationFactory()
     {
@@ -41,11 +42,13 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
             services.RemoveAll<FilmDbContext>();
             services.RemoveAll<IStripePaymentGateway>();
             services.RemoveAll<IEmailService>();
+            services.RemoveAll<IAccountEmailService>();
 
             services.AddDbContext<FilmDbContext>(options =>
             options.UseSqlite(_connection));
             services.AddSingleton<IStripePaymentGateway>(_stripeGateway);
             services.AddSingleton<IEmailService>(_emailService);
+            services.AddSingleton<IAccountEmailService>(_accountEmailService);
 
             services.RemoveAll<IConfigureOptions<AuthenticationOptions>>();
 
@@ -72,6 +75,7 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
     {
         _stripeGateway.Reset();
         _emailService.Reset();
+        _accountEmailService.Reset();
 
         using var scope = Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<FilmDbContext>();
@@ -126,6 +130,7 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
 
     public FakeStripePaymentGateway StripeGateway => _stripeGateway;
     public FakeEmailService EmailService => _emailService;
+    public FakeAccountEmailService AccountEmailService => _accountEmailService;
 }
 
 public class TestAuthHandler : AuthenticationHandler<AuthenticationSchemeOptions>
@@ -437,4 +442,85 @@ public sealed class SentEmailRecord
     public string FileName { get; set; } = string.Empty;
     public byte[] PdfBytes { get; set; } = Array.Empty<byte>();
     public List<string> TicketCodes { get; set; } = new();
+}
+
+public sealed class AccountEmailRecord
+{
+    public string RecipientEmail { get; set; } = string.Empty;
+    public string RecipientName { get; set; } = string.Empty;
+    public string Subject { get; set; } = string.Empty;
+    public string? ActionUrl { get; set; }
+    public string Tipo { get; set; } = string.Empty;
+}
+
+public sealed class FakeAccountEmailService : IAccountEmailService
+{
+    private readonly object _lock = new();
+    private readonly List<AccountEmailRecord> _sentEmails = new();
+
+    public bool ForceFailure { get; set; }
+    public string FailureMessage { get; set; } = "SMTP fake failure";
+
+    public IReadOnlyList<AccountEmailRecord> SentEmails
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _sentEmails.ToList();
+            }
+        }
+    }
+
+    public Task<EmailSendResult> SendPasswordResetAsync(string toEmail, string toName, string resetUrl, CancellationToken cancellationToken = default)
+    {
+        return SendFakeAsync(toEmail, toName, "CineBase - Recupero password", resetUrl, "PasswordReset");
+    }
+
+    public Task<EmailSendResult> SendSetPasswordAsync(string toEmail, string toName, string setupUrl, CancellationToken cancellationToken = default)
+    {
+        return SendFakeAsync(toEmail, toName, "CineBase - Imposta la tua password", setupUrl, "SetPassword");
+    }
+
+    public Task<EmailSendResult> SendAdminInviteAsync(string toEmail, string toName, string inviteUrl, string ruolo, CancellationToken cancellationToken = default)
+    {
+        return SendFakeAsync(toEmail, toName, $"CineBase - Invito account {ruolo}", inviteUrl, "AdminInvite");
+    }
+
+    public Task<EmailSendResult> SendPasswordChangedAsync(string toEmail, string toName, CancellationToken cancellationToken = default)
+    {
+        return SendFakeAsync(toEmail, toName, "CineBase - Password modificata", null, "PasswordChanged");
+    }
+
+    private Task<EmailSendResult> SendFakeAsync(string toEmail, string toName, string subject, string? actionUrl, string tipo)
+    {
+        if (ForceFailure)
+        {
+            return Task.FromResult(new EmailSendResult { Success = false, ErrorMessage = FailureMessage });
+        }
+
+        lock (_lock)
+        {
+            _sentEmails.Add(new AccountEmailRecord
+            {
+                RecipientEmail = toEmail,
+                RecipientName = toName,
+                Subject = subject,
+                ActionUrl = actionUrl,
+                Tipo = tipo
+            });
+        }
+
+        return Task.FromResult(new EmailSendResult { Success = true, SentAtUtc = DateTime.UtcNow });
+    }
+
+    public void Reset()
+    {
+        lock (_lock)
+        {
+            _sentEmails.Clear();
+            ForceFailure = false;
+            FailureMessage = "SMTP fake failure";
+        }
+    }
 }
