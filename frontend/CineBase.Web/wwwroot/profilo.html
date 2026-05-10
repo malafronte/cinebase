@@ -22,120 +22,189 @@
   <div id="navbar-container"></div>
 
   <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-    <div class="mb-8">
-      <h1 class="text-3xl font-bold text-brand-on-surface">Il Mio Profilo</h1>
-      <p class="text-sm text-brand-on-surface-variant mt-1">Gestisci i tuoi dati, biglietti, ordini e credito</p>
+    <div class="mb-8 rounded-3xl border border-brand-outline-variant/20 bg-brand-surface-container/40 p-6 lg:p-8">
+      <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <p class="text-sm font-semibold uppercase tracking-[0.2em] text-brand-gold">Dashboard account</p>
+          <h1 class="mt-2 text-3xl font-bold text-brand-on-surface">Il Mio Profilo</h1>
+          <p class="mt-2 max-w-2xl text-sm text-brand-on-surface-variant">Apri solo la sezione che ti serve: dati personali, sicurezza, preferenze, ordini e biglietti restano separati e più facili da consultare.</p>
+        </div>
+        <a href="/my-cinemas.html" class="btn-gold-sm self-start lg:self-auto">
+          <i class="fa-solid fa-location-dot mr-1"></i>Gestisci cinema preferito
+        </a>
+      </div>
     </div>
 
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
-      <!-- Dati Personali -->
-      <div class="card-elevated p-6">
-        <h2 class="text-xl font-bold text-brand-on-surface mb-6">
-          <i class="fa-solid fa-user text-brand-gold mr-2"></i>Dati Personali
-        </h2>
-        <form id="profilo-form" class="space-y-4">
-          <div>
-            <label for="profilo-email" class="block text-sm font-medium text-brand-on-surface mb-1">Email</label>
-            <input type="email" id="profilo-email"
-              class="ghost-input w-full px-4 py-2 bg-brand-surface-container/50 cursor-not-allowed" readonly
-              aria-readonly="true">
-          </div>
-          <div>
-            <label for="profilo-nome" class="block text-sm font-medium text-brand-on-surface mb-1">Nome</label>
-            <input type="text" id="profilo-nome" class="ghost-input w-full px-4 py-2" required maxlength="100">
-          </div>
-          <div>
-            <label for="profilo-cognome" class="block text-sm font-medium text-brand-on-surface mb-1">Cognome</label>
-            <input type="text" id="profilo-cognome" class="ghost-input w-full px-4 py-2" required maxlength="100">
-          </div>
-          <div>
-            <label for="profilo-telefono" class="block text-sm font-medium text-brand-on-surface mb-1">Telefono</label>
-            <input type="tel" id="profilo-telefono" class="ghost-input w-full px-4 py-2" maxlength="20"
-              placeholder="Opzionale">
-          </div>
-          <div class="flex items-center gap-4 pt-2">
-            <button type="submit" class="btn-gold px-6 py-2">
-              <i class="fa-solid fa-floppy-disk mr-2"></i>Salva Modifiche
-            </button>
-            <span id="profilo-saved" class="hidden text-emerald-500 text-sm">
-              <i class="fa-solid fa-check mr-1"></i>Salvato
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-[280px,1fr] lg:items-start">
+      <aside class="card-elevated p-5 lg:sticky lg:top-24" aria-label="Menu profilo">
+        <div class="mb-4">
+          <h2 class="text-lg font-bold text-brand-on-surface">Menu profilo</h2>
+          <p class="mt-1 text-xs text-brand-on-surface-variant">Seleziona una voce per aprire il pannello corrispondente.</p>
+        </div>
+        <nav class="space-y-2">
+          <button type="button" data-open-section="personal-section" class="profile-menu-item flex w-full items-center gap-3 rounded-2xl border border-brand-outline-variant/20 px-4 py-3 text-left transition hover:border-brand-gold/50 hover:bg-brand-gold/10">
+            <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-brand-gold/15 text-brand-gold"><i class="fa-solid fa-user"></i></span>
+            <span><span class="block font-semibold text-brand-on-surface">Dati personali</span><span class="block text-xs text-brand-on-surface-variant">Nome, cognome, telefono</span></span>
+          </button>
+          <button type="button" data-open-section="security-section" class="profile-menu-item flex w-full items-center gap-3 rounded-2xl border border-brand-outline-variant/20 px-4 py-3 text-left transition hover:border-brand-gold/50 hover:bg-brand-gold/10">
+            <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-brand-gold/15 text-brand-gold"><i class="fa-solid fa-shield-halved"></i></span>
+            <span><span class="block font-semibold text-brand-on-surface">Accesso e password</span><span class="block text-xs text-brand-on-surface-variant">Provider e cambio password</span></span>
+          </button>
+          <button type="button" data-open-section="preferences-section" class="profile-menu-item flex w-full items-center gap-3 rounded-2xl border border-brand-outline-variant/20 px-4 py-3 text-left transition hover:border-brand-gold/50 hover:bg-brand-gold/10">
+            <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-brand-gold/15 text-brand-gold"><i class="fa-solid fa-star"></i></span>
+            <span><span class="block font-semibold text-brand-on-surface">Preferenze e credito</span><span class="block text-xs text-brand-on-surface-variant">Cinema preferito e saldo</span></span>
+          </button>
+          <button type="button" data-open-section="orders-section" class="profile-menu-item flex w-full items-center gap-3 rounded-2xl border border-brand-outline-variant/20 px-4 py-3 text-left transition hover:border-brand-gold/50 hover:bg-brand-gold/10">
+            <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-brand-gold/15 text-brand-gold"><i class="fa-solid fa-receipt"></i></span>
+            <span><span class="block font-semibold text-brand-on-surface">I miei ordini</span><span class="block text-xs text-brand-on-surface-variant">Ricevute e dettagli acquisto</span></span>
+          </button>
+          <button type="button" data-open-section="tickets-section" class="profile-menu-item flex w-full items-center gap-3 rounded-2xl border border-brand-outline-variant/20 px-4 py-3 text-left transition hover:border-brand-gold/50 hover:bg-brand-gold/10">
+            <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-brand-gold/15 text-brand-gold"><i class="fa-solid fa-ticket"></i></span>
+            <span><span class="block font-semibold text-brand-on-surface">I miei biglietti</span><span class="block text-xs text-brand-on-surface-variant">Codici, posti e stato</span></span>
+          </button>
+        </nav>
+      </aside>
+
+      <div class="space-y-4">
+        <section id="personal-section" class="profile-accordion card-elevated overflow-hidden scroll-mt-24">
+          <button type="button" class="profile-accordion-trigger flex w-full items-center justify-between gap-4 p-5 text-left" data-section-target="personal-section" aria-expanded="false" aria-controls="personal-panel">
+            <span class="flex items-center gap-4">
+              <span class="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-2xl bg-brand-gold/15 text-brand-gold"><i class="fa-solid fa-user text-lg"></i></span>
+              <span><span class="block text-lg font-bold text-brand-on-surface">Dati personali</span><span class="block text-sm text-brand-on-surface-variant">Aggiorna le informazioni principali del tuo account.</span></span>
             </span>
+            <i class="fa-solid fa-chevron-down text-brand-on-surface-variant transition-transform" aria-hidden="true"></i>
+          </button>
+          <div id="personal-panel" class="profile-accordion-panel hidden border-t border-brand-outline-variant/20 p-5 lg:p-6">
+            <form id="profilo-form" class="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div class="md:col-span-2">
+                <label for="profilo-email" class="block text-sm font-medium text-brand-on-surface mb-1">Email</label>
+                <input type="email" id="profilo-email" class="ghost-input w-full px-4 py-2 bg-brand-surface-container/50 cursor-not-allowed" readonly aria-readonly="true">
+              </div>
+              <div>
+                <label for="profilo-nome" class="block text-sm font-medium text-brand-on-surface mb-1">Nome</label>
+                <input type="text" id="profilo-nome" class="ghost-input w-full px-4 py-2" required maxlength="100">
+              </div>
+              <div>
+                <label for="profilo-cognome" class="block text-sm font-medium text-brand-on-surface mb-1">Cognome</label>
+                <input type="text" id="profilo-cognome" class="ghost-input w-full px-4 py-2" required maxlength="100">
+              </div>
+              <div class="md:col-span-2">
+                <label for="profilo-telefono" class="block text-sm font-medium text-brand-on-surface mb-1">Telefono</label>
+                <input type="tel" id="profilo-telefono" class="ghost-input w-full px-4 py-2" maxlength="20" placeholder="Opzionale">
+              </div>
+              <div class="md:col-span-2 flex items-center gap-4 pt-2">
+                <button type="submit" class="btn-gold px-6 py-2">
+                  <i class="fa-solid fa-floppy-disk mr-2"></i>Salva modifiche
+                </button>
+                <span id="profilo-saved" class="hidden text-emerald-500 text-sm"><i class="fa-solid fa-check mr-1"></i>Salvato</span>
+              </div>
+            </form>
           </div>
-        </form>
-      </div>
+        </section>
 
-      <!-- Sicurezza Account -->
-      <div class="space-y-8">
-        <div class="card-elevated p-6">
-          <h2 class="text-xl font-bold text-brand-on-surface mb-4">
-            <i class="fa-solid fa-shield-halved text-brand-gold mr-2"></i>Sicurezza Account
-          </h2>
-          <div id="security-content">
-            <div class="text-center py-4 text-brand-on-surface-variant">
-              <i class="fa-solid fa-spinner fa-spin text-xl mb-2"></i>
-              <p class="text-sm">Caricamento...</p>
+        <section id="security-section" class="profile-accordion card-elevated overflow-hidden scroll-mt-24">
+          <button type="button" class="profile-accordion-trigger flex w-full items-center justify-between gap-4 p-5 text-left" data-section-target="security-section" aria-expanded="false" aria-controls="security-panel">
+            <span class="flex items-center gap-4">
+              <span class="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-2xl bg-brand-gold/15 text-brand-gold"><i class="fa-solid fa-shield-halved text-lg"></i></span>
+              <span><span class="block text-lg font-bold text-brand-on-surface">Accesso e password</span><span class="block text-sm text-brand-on-surface-variant">Controlla i provider collegati e cambia la password.</span></span>
+            </span>
+            <i class="fa-solid fa-chevron-down text-brand-on-surface-variant transition-transform" aria-hidden="true"></i>
+          </button>
+          <div id="security-panel" class="profile-accordion-panel hidden border-t border-brand-outline-variant/20 p-5 lg:p-6">
+            <div id="security-content">
+              <div class="text-center py-4 text-brand-on-surface-variant">
+                <i class="fa-solid fa-spinner fa-spin text-xl mb-2"></i>
+                <p class="text-sm">Caricamento...</p>
+              </div>
             </div>
           </div>
-        </div>
+        </section>
 
-        <!-- Cinema Preferito -->
-        <div class="card-elevated p-6">
-          <h2 class="text-xl font-bold text-brand-on-surface mb-4">
-            <i class="fa-solid fa-location-dot text-brand-gold mr-2"></i>Cinema Preferito
-          </h2>
-          <div id="cinema-preferito-content">
-            <div class="text-center py-4 text-brand-on-surface-variant">
-              <i class="fa-solid fa-spinner fa-spin text-xl mb-2"></i>
-              <p class="text-sm">Caricamento...</p>
+        <section id="preferences-section" class="profile-accordion card-elevated overflow-hidden scroll-mt-24">
+          <button type="button" class="profile-accordion-trigger flex w-full items-center justify-between gap-4 p-5 text-left" data-section-target="preferences-section" aria-expanded="false" aria-controls="preferences-panel">
+            <span class="flex items-center gap-4">
+              <span class="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-2xl bg-brand-gold/15 text-brand-gold"><i class="fa-solid fa-star text-lg"></i></span>
+              <span><span class="block text-lg font-bold text-brand-on-surface">Preferenze e credito</span><span class="block text-sm text-brand-on-surface-variant">Cinema preferito, saldo disponibile e ultimi movimenti.</span></span>
+            </span>
+            <i class="fa-solid fa-chevron-down text-brand-on-surface-variant transition-transform" aria-hidden="true"></i>
+          </button>
+          <div id="preferences-panel" class="profile-accordion-panel hidden border-t border-brand-outline-variant/20 p-5 lg:p-6">
+            <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
+              <div class="rounded-2xl border border-brand-outline-variant/20 p-5">
+                <h3 class="mb-4 text-base font-bold text-brand-on-surface"><i class="fa-solid fa-location-dot text-brand-gold mr-2"></i>Cinema preferito</h3>
+                <div id="cinema-preferito-content">
+                  <div class="text-center py-4 text-brand-on-surface-variant">
+                    <i class="fa-solid fa-spinner fa-spin text-xl mb-2"></i>
+                    <p class="text-sm">Caricamento...</p>
+                  </div>
+                </div>
+              </div>
+              <div class="rounded-2xl border border-brand-outline-variant/20 p-5">
+                <h3 class="mb-4 text-base font-bold text-brand-on-surface"><i class="fa-solid fa-wallet text-brand-gold mr-2"></i>Credito piattaforma</h3>
+                <div id="credito-content">
+                  <div class="text-center py-4 text-brand-on-surface-variant">
+                    <i class="fa-solid fa-spinner fa-spin text-xl mb-2"></i>
+                    <p class="text-sm">Caricamento...</p>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
-        </div>
+        </section>
 
-        <!-- Credito -->
-        <div class="card-elevated p-6">
-          <h2 class="text-xl font-bold text-brand-on-surface mb-4">
-            <i class="fa-solid fa-wallet text-brand-gold mr-2"></i>Credito Piattaforma
-          </h2>
-          <div id="credito-content">
-            <div class="text-center py-4 text-brand-on-surface-variant">
-              <i class="fa-solid fa-spinner fa-spin text-xl mb-2"></i>
-              <p class="text-sm">Caricamento...</p>
+        <section id="orders-section" class="profile-accordion card-elevated overflow-hidden scroll-mt-24">
+          <button type="button" class="profile-accordion-trigger flex w-full items-center justify-between gap-4 p-5 text-left" data-section-target="orders-section" aria-expanded="false" aria-controls="orders-panel">
+            <span class="flex items-center gap-4">
+              <span class="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-2xl bg-brand-gold/15 text-brand-gold"><i class="fa-solid fa-receipt text-lg"></i></span>
+              <span><span class="block text-lg font-bold text-brand-on-surface">I miei ordini</span><span class="block text-sm text-brand-on-surface-variant">Storico acquisti e ricevute, paginato per consultazione rapida.</span></span>
+            </span>
+            <span class="flex items-center gap-3"><span id="ordini-count" class="hidden text-sm font-semibold text-brand-gold"></span><i class="fa-solid fa-chevron-down text-brand-on-surface-variant transition-transform" aria-hidden="true"></i></span>
+          </button>
+          <div id="orders-panel" class="profile-accordion-panel hidden border-t border-brand-outline-variant/20 p-5 lg:p-6">
+            <div id="ordini-list">
+              <div class="text-center py-8 text-brand-on-surface-variant">
+                <i class="fa-solid fa-spinner fa-spin text-3xl mb-3"></i>
+                <p>Caricamento ordini...</p>
+              </div>
+            </div>
+            <div id="ordini-pagination" class="hidden mt-6 flex flex-col gap-3 border-t border-brand-outline-variant/20 pt-4 sm:flex-row sm:items-center sm:justify-between">
+              <p id="ordini-pagination-info" class="text-sm text-brand-on-surface-variant"></p>
+              <div class="flex items-center gap-2">
+                <button id="ordini-prev" onclick="goToOrdiniPrevPage()" type="button" class="btn-ghost text-sm" aria-label="Pagina ordini precedente"><i class="fa-solid fa-chevron-left mr-1"></i>Precedente</button>
+                <span id="ordini-page-indicator" class="w-16 text-center text-sm font-semibold text-brand-on-surface"></span>
+                <button id="ordini-next" onclick="goToOrdiniNextPage()" type="button" class="btn-ghost text-sm" aria-label="Pagina ordini successiva">Successiva<i class="fa-solid fa-chevron-right ml-1"></i></button>
+              </div>
             </div>
           </div>
-        </div>
+        </section>
+
+        <section id="tickets-section" class="profile-accordion card-elevated overflow-hidden scroll-mt-24">
+          <button type="button" class="profile-accordion-trigger flex w-full items-center justify-between gap-4 p-5 text-left" data-section-target="tickets-section" aria-expanded="false" aria-controls="tickets-panel">
+            <span class="flex items-center gap-4">
+              <span class="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-2xl bg-brand-gold/15 text-brand-gold"><i class="fa-solid fa-ticket text-lg"></i></span>
+              <span><span class="block text-lg font-bold text-brand-on-surface">I miei biglietti</span><span class="block text-sm text-brand-on-surface-variant">Elenco separato dei biglietti acquistati, con stato e codice.</span></span>
+            </span>
+            <span class="flex items-center gap-3"><span id="biglietti-count" class="hidden text-sm font-semibold text-brand-gold"></span><i class="fa-solid fa-chevron-down text-brand-on-surface-variant transition-transform" aria-hidden="true"></i></span>
+          </button>
+          <div id="tickets-panel" class="profile-accordion-panel hidden border-t border-brand-outline-variant/20 p-5 lg:p-6">
+            <div id="biglietti-list">
+              <div class="text-center py-8 text-brand-on-surface-variant">
+                <i class="fa-solid fa-spinner fa-spin text-3xl mb-3"></i>
+                <p>Caricamento biglietti...</p>
+              </div>
+            </div>
+            <div id="biglietti-pagination" class="hidden mt-6 flex flex-col gap-3 border-t border-brand-outline-variant/20 pt-4 sm:flex-row sm:items-center sm:justify-between">
+              <p id="biglietti-pagination-info" class="text-sm text-brand-on-surface-variant"></p>
+              <div class="flex items-center gap-2">
+                <button id="biglietti-prev" onclick="goToBigliettiPrevPage()" type="button" class="btn-ghost text-sm" aria-label="Pagina biglietti precedente"><i class="fa-solid fa-chevron-left mr-1"></i>Precedente</button>
+                <span id="biglietti-page-indicator" class="w-16 text-center text-sm font-semibold text-brand-on-surface"></span>
+                <button id="biglietti-next" onclick="goToBigliettiNextPage()" type="button" class="btn-ghost text-sm" aria-label="Pagina biglietti successiva">Successiva<i class="fa-solid fa-chevron-right ml-1"></i></button>
+              </div>
+            </div>
+          </div>
+        </section>
       </div>
     </div>
-
-    <!-- Ordini -->
-    <div class="mt-8 card-elevated p-6">
-      <div class="flex items-center justify-between mb-6">
-        <h2 class="text-xl font-bold text-brand-on-surface">
-          <i class="fa-solid fa-receipt text-brand-gold mr-2"></i>I Miei Ordini
-        </h2>
-      </div>
-      <div id="ordini-list">
-        <div class="text-center py-8 text-brand-on-surface-variant">
-          <i class="fa-solid fa-spinner fa-spin text-3xl mb-3"></i>
-          <p>Caricamento ordini...</p>
-        </div>
-      </div>
-    </div>
-
-    <!-- Biglietti -->
-    <div class="mt-8 card-elevated p-6">
-      <div class="flex items-center justify-between mb-6">
-        <h2 class="text-xl font-bold text-brand-on-surface">
-          <i class="fa-solid fa-ticket text-brand-gold mr-2"></i>I Miei Biglietti
-        </h2>
-      </div>
-      <div id="biglietti-list">
-        <div class="text-center py-8 text-brand-on-surface-variant">
-          <i class="fa-solid fa-spinner fa-spin text-3xl mb-3"></i>
-          <p>Caricamento biglietti...</p>
-        </div>
-      </div>
-    </div>
-
   </main>
 
   <div id="footer-container"></div>

@@ -58,7 +58,7 @@
     <div id="cinema-detail-view" class="hidden">
       <!-- Cinema Header -->
       <div class="card-elevated p-6 mb-6">
-        <div class="flex items-start gap-4">
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-start">
           <div class="flex-1">
             <h1 id="cinema-name" class="text-2xl md:text-3xl font-bold text-brand-on-surface mb-1"></h1>
             <p id="cinema-address" class="text-brand-on-surface-variant">
@@ -66,9 +66,14 @@
             </p>
             <div id="cinema-tipologie" class="flex flex-wrap gap-2 mt-3"></div>
           </div>
-          <button onclick="goToCinemaList()" class="btn-outline-brand text-sm">
-            <i class="fa-solid fa-arrow-left mr-1"></i>Torna alla lista
-          </button>
+          <div class="flex flex-col sm:flex-row gap-2 sm:items-start">
+            <button id="preferred-cinema-btn" type="button" class="btn-gold-sm text-sm">
+              <i class="fa-solid fa-star mr-1"></i>Imposta preferito
+            </button>
+            <button onclick="goToCinemaList()" class="btn-outline-brand text-sm">
+              <i class="fa-solid fa-arrow-left mr-1"></i>Torna alla lista
+            </button>
+          </div>
         </div>
       </div>
 

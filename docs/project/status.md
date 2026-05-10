@@ -15,6 +15,7 @@ Data aggiornamento: 2026-05-10
 | FASE 4 - Backend social login Google/Microsoft per utenti `User` | **Completata** | 2026-05-10 | OIDC Authorization Code + PKCE; Google aperto a email verificate; Microsoft aperto ad account personali e work/school; exchange code one-time; 20 nuovi test; 275/275 PASS |
 | FASE 5 - Backend admin utenti: creazione, invito, elevazione e hardening ruoli | **Completata** | 2026-05-10 | `IUserAdminService` esteso; `UserAdminService` con listing paginato/filtrato, inviti PowerUser/Admin, cambio ruolo con validazioni forti, invio setup password; `AuthVersion` incrementato su cambio ruolo; `ResetPasswordAsync` supporta token `AdminInvite`; 30 nuovi test; 305/305 PASS |
 | FASE 6 - Frontend login, recupero password e sicurezza profilo | **Completata** | 2026-05-10 | Bottoni social login/registrazione, pagine recupero/reset/social complete, sezione sicurezza profilo, redirect frontend hardenizzati; fix runtime OIDC reali Google/Microsoft; backend 305/305 PASS; frontend build OK |
+| FASE 6.1 - Fix e miglioramenti profilo, cinema preferito e UX account | **Completata** | 2026-05-10 | Recupero password anti-enumerazione rifinito; cinema preferito persistente da `my-cinemas`; profilo riorganizzato in dashboard con accordion; ordini/biglietti paginati; navbar Biglietti apre la sezione dedicata; backend 305/305 PASS; frontend build OK |
 | FASE 7 - Frontend admin gestione utenti elevati | **Pianificata** | - | Nuova pagina `utenti.html`, creazione Power/Admin, elevazione utenti esistenti e indicatori sicurezza |
 | FASE 7.1 - GDPR: cancellazione account, portabilità dati e anonimizzazione | **Pianificata** | - | Auto-cancellazione con conferma email; cancellazione admin; export dati personali (JSON); anonimizzazione selettiva; toggle IsDisabled |
 | FASE 8 - Test automatici estesi auth/security | **Pianificata** | - | Integration test per password, social, admin utenti, GDPR, RBAC, audit, token replay |
@@ -266,6 +267,35 @@ Data aggiornamento: 2026-05-10
 - Rischi HIGH annotati in FASE 0 chiusi in FASE 6: `auth.js:220`, `login.js:25`, `login.js:89-90` ora usano `Auth.sanitizeRedirectPath`.
 - `social-login-complete.js` accetta solo redirect relativi interni prima del redirect finale.
 - `route-guard.js` mantiene validazione path relativi interni per accesso anonimo e pagine protette.
+
+### Riepilogo FASE 6.1 — Fix e miglioramenti profilo, cinema preferito e UX account
+
+**Obiettivo**: consolidare le funzionalità utente introdotte in FASE 6 con fix mirati e una riorganizzazione visiva del profilo.
+
+**Fix sicurezza/UX recupero password**:
+- `POST /auth/forgot-password` e frontend recupero password allineati su messaggio neutro non enumerativo.
+- `PasswordCredentialsIntegrationTests` aggiornati per verificare il comportamento anti-enumerazione.
+
+**Fix cinema preferito**:
+- `frontend/CineBase.Web/wwwroot/my-cinemas.html` e `js/pages/my-cinemas.js`: aggiunte azioni esplicite "Imposta preferito" in lista e dettaglio cinema.
+- Il click salva realmente via `API.setCinemaPreferito(cinemaId)` e sincronizza `localStorage` (`cb_selected_cinema`).
+- Il profilo aggiorna la cache locale quando carica il cinema preferito backend.
+
+**Profilo dashboard e accordion**:
+- `frontend/CineBase.Web/wwwroot/profilo.html`: riorganizzato in layout dashboard con menu laterale e sezioni separate.
+- Sezioni accordion chiuse di default: Dati personali, Accesso e password, Preferenze e credito, I miei ordini, I miei biglietti.
+- `frontend/CineBase.Web/wwwroot/js/pages/profilo.js`: apertura di un solo pannello alla volta, stato attivo del menu, deep-link via hash e protezione da doppio binding degli event listener dinamici.
+
+**Ordini, biglietti e navigazione**:
+- Ordini e biglietti ora hanno conteggi e paginazione client-side con controlli precedente/successiva.
+- La voce "Biglietti" della navbar landing e della shell admin punta a `profilo.html#tickets-section` e apre direttamente il pannello dei biglietti anche quando l'utente è già su `profilo.html`.
+
+**Verifica**:
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/profilo.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/my-cinemas.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/admin-shell.js`: **OK**.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK** (0 warning, 0 errori).
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **305/305 PASS, 0 FAIL, 0 SKIP**.
 
 ## Stato Iterazione 4.1
 

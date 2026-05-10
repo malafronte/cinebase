@@ -246,10 +246,10 @@ const Auth = {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email })
       });
-      const data = await response.json().catch(() => ({ message: "Se l'email è registrata, riceverai un link per reimpostare la password." }));
+      const data = await response.json().catch(() => ({ message: "Se l'indirizzo è associato a un account, riceverai un link per reimpostare la password." }));
       return data;
     } catch {
-      return { message: "Se l'email è registrata, riceverai un link per reimpostare la password." };
+      return { message: "Se l'indirizzo è associato a un account, riceverai un link per reimpostare la password." };
     }
   },
 

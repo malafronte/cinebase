@@ -79,7 +79,7 @@ public static class AuthEndpoints
                 context.Request.Headers.UserAgent.ToString());
 
             await service.ForgotPasswordAsync(dto, tokenContext);
-            return Results.Ok(new { message = "Se l'email è registrata, riceverai un link per reimpostare la password." });
+            return Results.Ok(new { message = "Se l'indirizzo è associato a un account, riceverai un link per reimpostare la password." });
         }).AllowAnonymous().RequireRateLimiting("ForgotPasswordRateLimit");
 
         group.MapPost("/reset-password", async (ResetPasswordRequestDTO dto, HttpContext context, IAuthService service) =>

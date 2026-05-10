@@ -2,12 +2,28 @@ let profiloData = null;
 let creditoData = null;
 let cinemaPreferito = null;
 let securityData = null;
+let ordiniData = [];
+let bigliettiData = [];
+let ordiniCurrentPage = 1;
+let bigliettiCurrentPage = 1;
+
+const PROFILE_PAGE_SIZE = 5;
+const SELECTED_CINEMA_STORAGE_KEY = 'cb_selected_cinema';
+const PROFILE_SECTION_IDS = [
+  'personal-section',
+  'security-section',
+  'preferences-section',
+  'orders-section',
+  'tickets-section'
+];
 
 document.addEventListener('DOMContentLoaded', async () => {
   if (!Auth?.isLoggedIn?.()) {
     window.location.replace('/login.html?redirect=' + encodeURIComponent(window.location.pathname + window.location.search));
     return;
   }
+
+  setupProfileAccordions();
 
   await Promise.all([
     loadProfilo(),
@@ -22,6 +38,106 @@ document.addEventListener('DOMContentLoaded', async () => {
   setupChangePasswordForm();
   setupSetPasswordButton();
 });
+
+function setupProfileAccordions() {
+  if (document.body.dataset.profileAccordionsBound === 'true') return;
+  document.body.dataset.profileAccordionsBound = 'true';
+
+  document.querySelectorAll('.profile-accordion-trigger').forEach(trigger => {
+    trigger.addEventListener('click', () => {
+      const sectionId = trigger.dataset.sectionTarget;
+      const isOpen = trigger.getAttribute('aria-expanded') === 'true';
+      setProfileSectionOpen(sectionId, !isOpen, true);
+    });
+  });
+
+  document.querySelectorAll('[data-open-section]').forEach(menuItem => {
+    menuItem.addEventListener('click', () => {
+      openProfileSection(menuItem.dataset.openSection, true);
+    });
+  });
+
+  document.addEventListener('click', (event) => {
+    const link = event.target.closest('a[href*="/profilo.html#"], a[href^="#"]');
+    if (!link) return;
+
+    const href = link.getAttribute('href') || '';
+    const sectionId = href.split('#')[1];
+    if (!PROFILE_SECTION_IDS.includes(sectionId)) return;
+
+    event.preventDefault();
+    openProfileSection(sectionId, true);
+  });
+
+  const hashSectionId = window.location.hash ? window.location.hash.slice(1) : null;
+  if (PROFILE_SECTION_IDS.includes(hashSectionId)) {
+    openProfileSection(hashSectionId, false);
+  }
+
+  window.addEventListener('hashchange', () => {
+    const sectionId = window.location.hash ? window.location.hash.slice(1) : null;
+    if (PROFILE_SECTION_IDS.includes(sectionId)) {
+      openProfileSection(sectionId, true);
+    }
+  });
+}
+
+function openProfileSection(sectionId, shouldScroll) {
+  setProfileSectionOpen(sectionId, true, shouldScroll);
+}
+
+function setProfileSectionOpen(sectionId, shouldOpen, shouldScroll) {
+  if (!PROFILE_SECTION_IDS.includes(sectionId)) return;
+
+  if (shouldOpen) {
+    PROFILE_SECTION_IDS.forEach(id => {
+      if (id !== sectionId) setProfileSectionState(id, false);
+    });
+  }
+
+  setProfileSectionState(sectionId, shouldOpen);
+
+  if (shouldOpen) {
+    const section = document.getElementById(sectionId);
+    const targetUrl = `${window.location.pathname}${window.location.search}#${sectionId}`;
+    window.history.replaceState(null, '', targetUrl);
+
+    if (shouldScroll && section) {
+      section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  } else if (window.location.hash === `#${sectionId}`) {
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+  }
+}
+
+function setProfileSectionState(sectionId, isOpen) {
+  const section = document.getElementById(sectionId);
+  if (!section) return;
+
+  const trigger = section.querySelector('.profile-accordion-trigger');
+  const panel = section.querySelector('.profile-accordion-panel');
+  const chevron = trigger?.querySelector('.fa-chevron-down');
+
+  if (trigger) trigger.setAttribute('aria-expanded', String(isOpen));
+  if (panel) panel.classList.toggle('hidden', !isOpen);
+  if (chevron) chevron.classList.toggle('rotate-180', isOpen);
+
+  section.classList.toggle('ring-1', isOpen);
+  section.classList.toggle('ring-brand-gold/40', isOpen);
+  updateProfileMenuState(sectionId, isOpen);
+}
+
+function updateProfileMenuState(sectionId, isActive) {
+  document.querySelectorAll(`[data-open-section="${sectionId}"]`).forEach(item => {
+    if (isActive) {
+      item.setAttribute('aria-current', 'page');
+    } else {
+      item.removeAttribute('aria-current');
+    }
+    item.classList.toggle('border-brand-gold/50', isActive);
+    item.classList.toggle('bg-brand-gold/10', isActive);
+  });
+}
 
 async function loadProfilo() {
   try {
@@ -42,6 +158,9 @@ function fillProfiloForm() {
 
 function setupProfiloForm() {
   const form = document.getElementById('profilo-form');
+  if (!form || form.dataset.bound === 'true') return;
+  form.dataset.bound = 'true';
+
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const data = {
@@ -77,6 +196,10 @@ async function loadCinemaPreferito() {
   try {
     const result = await API.getCinemaPreferito();
     cinemaPreferito = result;
+
+    if (result?.cinemaId) {
+      localStorage.setItem(SELECTED_CINEMA_STORAGE_KEY, String(result.cinemaId));
+    }
 
     if (!result || !result.cinemaId) {
       container.innerHTML = `
@@ -164,111 +287,227 @@ async function loadCredito() {
 }
 
 async function loadOrdini() {
-  const container = document.getElementById('ordini-list');
   try {
     const data = await API.getOrdini();
-    const ordini = normalizeCollection(data);
-
-    if (!ordini.length) {
-      container.innerHTML = `
-        <div class="text-center py-8 text-brand-on-surface-variant">
-          <i class="fa-solid fa-receipt text-4xl mb-3 opacity-40"></i>
-          <p class="font-medium">Nessun ordine</p>
-          <p class="text-sm mt-1">I tuoi ordini appariranno qui</p>
-        </div>`;
-      return;
-    }
-
-    container.innerHTML = ordini.map(o => {
-      const startDate = new Date(o.startAtUtc);
-      const dateStr = startDate.toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-      const statoBadge = getStatoBadge(o.stato);
-
-      return `
-        <div class="border border-brand-outline-variant/20 rounded-xl p-4 mb-3 hover:bg-brand-surface-container-high/50 transition-colors">
-          <div class="flex justify-between items-start">
-            <div class="flex-1 min-w-0">
-              <div class="flex items-center gap-2 mb-1">
-                <h3 class="font-semibold text-brand-on-surface truncate">${o.filmTitolo}</h3>
-                ${statoBadge}
-              </div>
-              <p class="text-sm text-brand-on-surface-variant">
-                <i class="fa-solid fa-location-dot mr-1"></i>${o.cinemaNome} - ${o.salaNome}
-              </p>
-              <p class="text-sm text-brand-on-surface-variant">
-                <i class="fa-regular fa-calendar mr-1"></i>${dateStr}
-              </p>
-              <div class="flex flex-wrap gap-3 mt-2 text-sm">
-                <span class="text-brand-on-surface-variant">
-                  <i class="fa-solid fa-ticket mr-1"></i>${o.numeroBiglietti} bigliett${o.numeroBiglietti === 1 ? 'o' : 'i'}
-                </span>
-                <span class="text-brand-gold font-semibold">${formatCurrency(o.totaleLordo)}</span>
-              </div>
-              <p class="text-xs text-brand-on-surface-variant mt-1 font-mono">${o.codiceOrdine}</p>
-            </div>
-            <div class="flex flex-col gap-1 ml-2 flex-shrink-0">
-              ${o.stato === 'Paid' ? `<button onclick="downloadPdf(${o.id})" class="btn-ghost text-xs" title="Scarica PDF"><i class="fa-solid fa-file-pdf mr-1"></i>PDF</button>` : ''}
-              <a href="/esito-acquisto.html?orderId=${o.id}" class="btn-ghost text-xs" title="Dettagli"><i class="fa-solid fa-eye mr-1"></i>Dettagli</a>
-            </div>
-          </div>
-        </div>`;
-    }).join('');
+    ordiniData = normalizeCollection(data);
+    ordiniCurrentPage = 1;
+    renderOrdini();
   } catch {
+    ordiniData = [];
+    hidePagination('ordini');
+    updateResultCount('ordini-count', 0, 'ordine', 'ordini');
+    const container = document.getElementById('ordini-list');
     container.innerHTML = `<p class="text-sm text-brand-error text-center py-4">Errore caricamento ordini</p>`;
   }
 }
 
 async function loadBiglietti() {
-  const container = document.getElementById('biglietti-list');
   try {
     const data = await API.getBiglietti();
-    const biglietti = normalizeCollection(data);
-
-    if (!biglietti.length) {
-      container.innerHTML = `
-        <div class="text-center py-8 text-brand-on-surface-variant">
-          <i class="fa-solid fa-ticket text-4xl mb-3 opacity-40"></i>
-          <p class="font-medium">Nessun biglietto</p>
-          <p class="text-sm mt-1">I tuoi biglietti appariranno qui dopo l'acquisto</p>
-        </div>`;
-      return;
-    }
-
-    container.innerHTML = biglietti.map(b => {
-      const startDate = new Date(b.startAtUtc);
-      const dateStr = startDate.toLocaleDateString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-      const statoClass = b.stato === 'Issued' ? 'text-emerald-500' : b.stato === 'Validated' ? 'text-blue-500' : 'text-brand-on-surface-variant';
-      const statoLabel = b.stato === 'Issued' ? 'Emesso' : b.stato === 'Validated' ? 'Validato' : b.stato === 'Cancelled' ? 'Annullato' : b.stato;
-
-      return `
-        <div class="border border-brand-outline-variant/20 rounded-xl p-4 mb-3 hover:bg-brand-surface-container-high/50 transition-colors">
-          <div class="flex justify-between items-start">
-            <div class="flex-1 min-w-0">
-              <div class="flex items-center gap-2 mb-1">
-                <h3 class="font-semibold text-brand-on-surface truncate">${b.filmTitolo}</h3>
-                <span class="${statoClass} text-xs font-semibold">${statoLabel}</span>
-              </div>
-              <p class="text-sm text-brand-on-surface-variant">
-                <i class="fa-solid fa-location-dot mr-1"></i>${b.cinemaNome} - ${b.salaNome}
-              </p>
-              <p class="text-sm text-brand-on-surface-variant">
-                <i class="fa-regular fa-calendar mr-1"></i>${dateStr}
-              </p>
-              <div class="flex flex-wrap gap-3 mt-2 text-sm">
-                <span class="text-brand-on-surface-variant">
-                  <i class="fa-solid fa-chair mr-1"></i>${b.settore} - Fila ${b.fila}, Posto ${b.numero}
-                </span>
-                <span class="text-brand-gold font-semibold">${formatCurrency(b.prezzoTotale)}</span>
-              </div>
-              <p class="text-xs text-brand-on-surface-variant mt-1 font-mono">${b.codiceBiglietto}</p>
-              ${b.validatoAtUtc ? `<p class="text-xs text-blue-500 mt-1"><i class="fa-solid fa-check mr-1"></i>Validato il ${new Date(b.validatoAtUtc).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>` : ''}
-            </div>
-          </div>
-        </div>`;
-    }).join('');
+    bigliettiData = normalizeCollection(data);
+    bigliettiCurrentPage = 1;
+    renderBiglietti();
   } catch {
+    bigliettiData = [];
+    hidePagination('biglietti');
+    updateResultCount('biglietti-count', 0, 'biglietto', 'biglietti');
+    const container = document.getElementById('biglietti-list');
     container.innerHTML = `<p class="text-sm text-brand-error text-center py-4">Errore caricamento biglietti</p>`;
   }
+}
+
+function renderOrdini() {
+  const container = document.getElementById('ordini-list');
+  if (!container) return;
+
+  updateResultCount('ordini-count', ordiniData.length, 'ordine', 'ordini');
+
+  if (!ordiniData.length) {
+    hidePagination('ordini');
+    container.innerHTML = `
+      <div class="text-center py-8 text-brand-on-surface-variant">
+        <i class="fa-solid fa-receipt text-4xl mb-3 opacity-40"></i>
+        <p class="font-medium">Nessun ordine</p>
+        <p class="text-sm mt-1">I tuoi ordini appariranno qui</p>
+      </div>`;
+    return;
+  }
+
+  const totalPages = Math.max(1, Math.ceil(ordiniData.length / PROFILE_PAGE_SIZE));
+  ordiniCurrentPage = Math.min(Math.max(ordiniCurrentPage, 1), totalPages);
+  const startIndex = (ordiniCurrentPage - 1) * PROFILE_PAGE_SIZE;
+  const pageItems = ordiniData.slice(startIndex, startIndex + PROFILE_PAGE_SIZE);
+
+  container.innerHTML = pageItems.map(renderOrdineCard).join('');
+  updatePagination('ordini', ordiniCurrentPage, totalPages, ordiniData.length, startIndex + 1, startIndex + pageItems.length, 'ordini');
+}
+
+function renderOrdineCard(o) {
+  const startDate = new Date(o.startAtUtc);
+  const dateStr = startDate.toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const statoBadge = getStatoBadge(o.stato);
+
+  return `
+    <div class="border border-brand-outline-variant/20 rounded-xl p-4 mb-3 hover:bg-brand-surface-container-high/50 transition-colors">
+      <div class="flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-start">
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center gap-2 mb-1">
+            <h3 class="font-semibold text-brand-on-surface truncate">${o.filmTitolo}</h3>
+            ${statoBadge}
+          </div>
+          <p class="text-sm text-brand-on-surface-variant">
+            <i class="fa-solid fa-location-dot mr-1"></i>${o.cinemaNome} - ${o.salaNome}
+          </p>
+          <p class="text-sm text-brand-on-surface-variant">
+            <i class="fa-regular fa-calendar mr-1"></i>${dateStr}
+          </p>
+          <div class="flex flex-wrap gap-3 mt-2 text-sm">
+            <span class="text-brand-on-surface-variant">
+              <i class="fa-solid fa-ticket mr-1"></i>${o.numeroBiglietti} bigliett${o.numeroBiglietti === 1 ? 'o' : 'i'}
+            </span>
+            <span class="text-brand-gold font-semibold">${formatCurrency(o.totaleLordo)}</span>
+          </div>
+          <p class="text-xs text-brand-on-surface-variant mt-1 font-mono">${o.codiceOrdine}</p>
+        </div>
+        <div class="flex gap-1 sm:flex-col sm:ml-2 sm:flex-shrink-0">
+          ${o.stato === 'Paid' ? `<button onclick="downloadPdf(${o.id})" class="btn-ghost text-xs" title="Scarica PDF"><i class="fa-solid fa-file-pdf mr-1"></i>PDF</button>` : ''}
+          <a href="/esito-acquisto.html?orderId=${o.id}" class="btn-ghost text-xs" title="Dettagli"><i class="fa-solid fa-eye mr-1"></i>Dettagli</a>
+        </div>
+      </div>
+    </div>`;
+}
+
+function renderBiglietti() {
+  const container = document.getElementById('biglietti-list');
+  if (!container) return;
+
+  updateResultCount('biglietti-count', bigliettiData.length, 'biglietto', 'biglietti');
+
+  if (!bigliettiData.length) {
+    hidePagination('biglietti');
+    container.innerHTML = `
+      <div class="text-center py-8 text-brand-on-surface-variant">
+        <i class="fa-solid fa-ticket text-4xl mb-3 opacity-40"></i>
+        <p class="font-medium">Nessun biglietto</p>
+        <p class="text-sm mt-1">I tuoi biglietti appariranno qui dopo l'acquisto</p>
+      </div>`;
+    return;
+  }
+
+  const totalPages = Math.max(1, Math.ceil(bigliettiData.length / PROFILE_PAGE_SIZE));
+  bigliettiCurrentPage = Math.min(Math.max(bigliettiCurrentPage, 1), totalPages);
+  const startIndex = (bigliettiCurrentPage - 1) * PROFILE_PAGE_SIZE;
+  const pageItems = bigliettiData.slice(startIndex, startIndex + PROFILE_PAGE_SIZE);
+
+  container.innerHTML = pageItems.map(renderBigliettoCard).join('');
+  updatePagination('biglietti', bigliettiCurrentPage, totalPages, bigliettiData.length, startIndex + 1, startIndex + pageItems.length, 'biglietti');
+}
+
+function renderBigliettoCard(b) {
+  const startDate = new Date(b.startAtUtc);
+  const dateStr = startDate.toLocaleDateString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const statoClass = b.stato === 'Issued' ? 'text-emerald-500' : b.stato === 'Validated' ? 'text-blue-500' : 'text-brand-on-surface-variant';
+  const statoLabel = b.stato === 'Issued' ? 'Emesso' : b.stato === 'Validated' ? 'Validato' : b.stato === 'Cancelled' ? 'Annullato' : b.stato;
+
+  return `
+    <div class="border border-brand-outline-variant/20 rounded-xl p-4 mb-3 hover:bg-brand-surface-container-high/50 transition-colors">
+      <div class="flex justify-between items-start">
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center gap-2 mb-1">
+            <h3 class="font-semibold text-brand-on-surface truncate">${b.filmTitolo}</h3>
+            <span class="${statoClass} text-xs font-semibold">${statoLabel}</span>
+          </div>
+          <p class="text-sm text-brand-on-surface-variant">
+            <i class="fa-solid fa-location-dot mr-1"></i>${b.cinemaNome} - ${b.salaNome}
+          </p>
+          <p class="text-sm text-brand-on-surface-variant">
+            <i class="fa-regular fa-calendar mr-1"></i>${dateStr}
+          </p>
+          <div class="flex flex-wrap gap-3 mt-2 text-sm">
+            <span class="text-brand-on-surface-variant">
+              <i class="fa-solid fa-chair mr-1"></i>${b.settore} - Fila ${b.fila}, Posto ${b.numero}
+            </span>
+            <span class="text-brand-gold font-semibold">${formatCurrency(b.prezzoTotale)}</span>
+          </div>
+          <p class="text-xs text-brand-on-surface-variant mt-1 font-mono">${b.codiceBiglietto}</p>
+          ${b.validatoAtUtc ? `<p class="text-xs text-blue-500 mt-1"><i class="fa-solid fa-check mr-1"></i>Validato il ${new Date(b.validatoAtUtc).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>` : ''}
+        </div>
+      </div>
+    </div>`;
+}
+
+function updateResultCount(elementId, count, singularLabel, pluralLabel) {
+  const el = document.getElementById(elementId);
+  if (!el) return;
+
+  if (!count) {
+    el.classList.add('hidden');
+    return;
+  }
+
+  el.textContent = `${count} ${count === 1 ? singularLabel : pluralLabel}`;
+  el.classList.remove('hidden');
+}
+
+function updatePagination(prefix, currentPage, totalPages, totalItems, startItem, endItem, itemLabel) {
+  const pagination = document.getElementById(`${prefix}-pagination`);
+  if (!pagination) return;
+
+  if (totalPages <= 1) {
+    pagination.classList.add('hidden');
+    return;
+  }
+
+  pagination.classList.remove('hidden');
+
+  const info = document.getElementById(`${prefix}-pagination-info`);
+  const indicator = document.getElementById(`${prefix}-page-indicator`);
+  const prevBtn = document.getElementById(`${prefix}-prev`);
+  const nextBtn = document.getElementById(`${prefix}-next`);
+
+  if (info) info.textContent = `Mostrando ${startItem}-${endItem} di ${totalItems} ${itemLabel}`;
+  if (indicator) indicator.textContent = `${currentPage} / ${totalPages}`;
+
+  setPaginationButtonState(prevBtn, currentPage <= 1);
+  setPaginationButtonState(nextBtn, currentPage >= totalPages);
+}
+
+function hidePagination(prefix) {
+  const pagination = document.getElementById(`${prefix}-pagination`);
+  if (pagination) pagination.classList.add('hidden');
+}
+
+function setPaginationButtonState(button, disabled) {
+  if (!button) return;
+  button.disabled = disabled;
+  button.classList.toggle('opacity-50', disabled);
+  button.classList.toggle('cursor-not-allowed', disabled);
+}
+
+function goToOrdiniPrevPage() {
+  if (ordiniCurrentPage <= 1) return;
+  ordiniCurrentPage -= 1;
+  renderOrdini();
+}
+
+function goToOrdiniNextPage() {
+  const totalPages = Math.max(1, Math.ceil(ordiniData.length / PROFILE_PAGE_SIZE));
+  if (ordiniCurrentPage >= totalPages) return;
+  ordiniCurrentPage += 1;
+  renderOrdini();
+}
+
+function goToBigliettiPrevPage() {
+  if (bigliettiCurrentPage <= 1) return;
+  bigliettiCurrentPage -= 1;
+  renderBiglietti();
+}
+
+function goToBigliettiNextPage() {
+  const totalPages = Math.max(1, Math.ceil(bigliettiData.length / PROFILE_PAGE_SIZE));
+  if (bigliettiCurrentPage >= totalPages) return;
+  bigliettiCurrentPage += 1;
+  renderBiglietti();
 }
 
 async function loadSecurity() {
@@ -405,6 +644,8 @@ async function loadSecurity() {
 function setupChangePasswordForm() {
   const cpBtn = document.getElementById('cp-btn');
   if (!cpBtn) return;
+  if (cpBtn.dataset.bound === 'true') return;
+  cpBtn.dataset.bound = 'true';
 
   const cpCurrent = document.getElementById('cp-current');
   const cpNew = document.getElementById('cp-new');
@@ -474,6 +715,8 @@ function setupSetPasswordButton() {
   const spSuccess = document.getElementById('sp-success');
 
   if (!btn) return;
+  if (btn.dataset.bound === 'true') return;
+  btn.dataset.bound = 'true';
 
   btn.addEventListener('click', async () => {
     btn.disabled = true;

@@ -186,7 +186,7 @@ public class PasswordCredentialsIntegrationTests : IClassFixture<CustomWebApplic
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadAsStringAsync();
-        Assert.Contains("Se l'email", body);
+        Assert.Contains("Se l'indirizzo", body);
     }
 
     [Fact]
@@ -200,7 +200,7 @@ public class PasswordCredentialsIntegrationTests : IClassFixture<CustomWebApplic
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadAsStringAsync();
-        Assert.Contains("Se l'email", body);
+        Assert.Contains("Se l'indirizzo", body);
     }
 
     [Fact]

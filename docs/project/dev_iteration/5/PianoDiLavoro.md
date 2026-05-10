@@ -19,6 +19,7 @@ Branch target suggerito: `dev_iteration_5`
 | FASE 4 - Backend social login Google/Microsoft per utenti `User` | **Completata** | 2026-05-10 | OIDC Authorization Code + PKCE; Google aperto a email verificate senza vincolo dominio; Microsoft aperto ad account personali e work/school (authority `common`, `tid`/`oid`/`sub`); exchange code one-time; 20 nuovi test; 275/275 PASS; smoke test reale OK |
 | FASE 5 - Backend admin utenti: creazione, invito, elevazione e hardening ruoli | **Completata** | 2026-05-10 | `IUserAdminService` esteso; `UserAdminService` con listing paginato/filtrato, inviti, cambio ruolo hardenizzato e invio setup password; `AdminInvite` supportato in `ResetPasswordAsync`; 5 endpoint admin; 30 nuovi test; 305/305 PASS |
 | FASE 6 - Frontend login, recupero password e sicurezza profilo | **Completata** | 2026-05-10 | Bottoni social login/registrazione, pagine recupero/reset/social complete, sezione sicurezza account in profilo, redirect frontend sicuri; fix OIDC reali Google/Microsoft; backend 305/305 PASS; frontend build OK |
+| FASE 6.1 - Fix e miglioramenti profilo, cinema preferito e UX account | **Completata** | 2026-05-10 | Recupero password anti-enumerazione rifinito; cinema preferito persistente da `my-cinemas`; profilo riorganizzato in dashboard con accordion chiusi di default; ordini/biglietti paginati; navbar Biglietti apre la sezione dedicata; backend 305/305 PASS; frontend build OK |
 | FASE 7 - Frontend admin gestione utenti elevati | **Pianificata** | - | Nuova pagina `utenti.html`, creazione Power/Admin, elevazione utenti esistenti e indicatori sicurezza |
 | FASE 7.1 - GDPR: cancellazione account, portabilità dati e anonimizzazione | **Pianificata** | - | Auto-cancellazione con conferma email; cancellazione admin; export dati personali (JSON); anonimizzazione selettiva per transazioni fiscali; toggle IsDisabled |
 | FASE 8 - Test automatici estesi auth/security | **Pianificata** | - | Integration test per password, social, admin utenti, RBAC, audit, token replay e validazione Microsoft multi-audience |
@@ -1164,6 +1165,80 @@ dotnet build frontend/CineBase.Web/CineBase.Web.csproj
 - [x] `api.js` aggiornato
 - [x] `route-guard.js` aggiornato
 - [x] Build frontend verde
+
+---
+
+### FASE 6.1 - Fix e miglioramenti profilo, cinema preferito e UX account
+
+**Obiettivo**: consolidare l'esperienza utente dopo la FASE 6 correggendo i problemi emersi su profilo, recupero password, cinema preferito e navigazione verso ordini/biglietti.
+
+**Attività frontend/backend**:
+
+1. Rifinire il recupero password per evitare qualunque enumerazione email:
+   - messaggi frontend neutrali dopo submit;
+   - risposta backend non distinguibile tra email esistente e non esistente;
+   - test aggiornati sul testo non enumerativo.
+2. Correggere la gestione del cinema preferito:
+   - aggiungere azioni esplicite "Imposta preferito" in `my-cinemas.html` e `js/pages/my-cinemas.js`;
+   - chiamare `API.setCinemaPreferito(cinemaId)` invece di limitarsi ad aprire il dettaglio cinema;
+   - sincronizzare `localStorage` (`cb_selected_cinema`) con il valore salvato nel profilo.
+3. Riorganizzare `profilo.html` per separare le aree funzionali:
+   - dati personali;
+   - accesso e password;
+   - preferenze e credito;
+   - ordini;
+   - biglietti.
+4. Convertire le sezioni profilo in accordion chiusi di default con menu stile dashboard:
+   - menu laterale su desktop;
+   - apertura di un solo pannello alla volta;
+   - stato attivo nel menu;
+   - supporto deep-link via hash, ad esempio `profilo.html#tickets-section`.
+5. Aggiungere paginazione client-side per ordini e biglietti, mantenendo gli endpoint backend esistenti.
+6. Aggiornare la voce "Biglietti" della navbar principale e della shell admin per aprire direttamente la sezione biglietti del profilo.
+7. Proteggere i binding JavaScript dinamici da registrazioni multiple degli event listener dopo il render della sezione sicurezza.
+
+**Verifica fase**:
+
+```bash
+node --check frontend/CineBase.Web/wwwroot/js/pages/profilo.js
+```
+
+```bash
+node --check frontend/CineBase.Web/wwwroot/js/pages/my-cinemas.js
+```
+
+```bash
+node --check frontend/CineBase.Web/wwwroot/js/admin-shell.js
+```
+
+```bash
+dotnet build frontend/CineBase.Web/CineBase.Web.csproj
+```
+
+```bash
+dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal
+```
+
+**Esito implementazione 2026-05-10**:
+
+- Recupero password aggiornato con messaggio neutro/non enumerativo e test `PasswordCredentialsIntegrationTests` allineati.
+- `my-cinemas` ora salva realmente il cinema preferito tramite API, aggiorna lo stato locale e mostra badge/azione coerenti in lista e dettaglio.
+- `profilo.html` riorganizzato come dashboard account con sezioni accordion chiuse di default.
+- `profilo.js` gestisce apertura/chiusura accordion, deep-link con hash, menu attivo e paginazione locale di ordini/biglietti.
+- La voce "Biglietti" della navbar principale e della shell admin punta a `profilo.html#tickets-section` e apre il pannello corretto anche se l'utente è già sulla pagina profilo.
+- Verifica automatica: `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal` → 305/305 PASS, 0 FAIL, 0 SKIP; `dotnet build frontend/CineBase.Web/CineBase.Web.csproj` → OK, 0 warning, 0 errori; `node --check` sugli script modificati → OK.
+
+**Checklist fase**:
+
+- [x] Recupero password anti-enumerazione rifinito
+- [x] Cinema preferito salvato da `my-cinemas`
+- [x] Profilo riorganizzato in dashboard
+- [x] Sezioni profilo trasformate in accordion
+- [x] Ordini e biglietti paginati lato client
+- [x] Link navbar "Biglietti" collegato a `#tickets-section`
+- [x] Binding JavaScript dinamici protetti da duplicazioni
+- [x] Build frontend verde
+- [x] Test backend verdi
 
 ---
 

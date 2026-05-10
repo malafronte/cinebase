@@ -11,6 +11,8 @@ function normalizeCollection(data) {
   return [];
 }
 
+const SELECTED_CINEMA_STORAGE_KEY = 'cb_selected_cinema';
+
 function formatTipoSalaLabel(tipoSala) {
   const normalized = String(tipoSala || '').trim().toUpperCase();
   if (normalized === 'TRED' || normalized === '3D') return '3D';
@@ -33,6 +35,7 @@ let allCinemas = [];
 let scheduleData = null;
 let dateRail = null;
 let userLocation = null;
+let preferredCinemaId = null;
 
 document.addEventListener('DOMContentLoaded', async () => {
   const params = new URLSearchParams(window.location.search);
@@ -52,7 +55,11 @@ async function loadCinemaList() {
   showLoading();
 
   try {
-    allCinemas = normalizeCollection(await API.getMyCinemas());
+    const [cinemas] = await Promise.all([
+      API.getMyCinemas(),
+      loadPreferredCinema()
+    ]);
+    allCinemas = normalizeCollection(cinemas);
 
     hideLoading();
     const listView = document.getElementById('cinema-list-view');
@@ -80,14 +87,18 @@ function renderCinemaList() {
   if (noState) noState.classList.add('hidden');
 
   grid.innerHTML = allCinemas.map(cinema => {
+    const isPreferred = Number(cinema.id) === Number(preferredCinemaId);
     const tipologie = (cinema.tipologieSalePresenti || []).map(t =>
       `<span class="inline-block bg-brand-surface-container text-brand-on-surface text-xs px-2 py-0.5 rounded-full">${formatTipoSalaLabel(t)}</span>`
     ).join('');
 
     const distance = cinema.distanzaKm != null ? `${cinema.distanzaKm.toFixed(1)} km` : '';
+    const preferredAction = isPreferred
+      ? `<span class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-500"><i class="fa-solid fa-star text-[10px]"></i>Preferito</span>`
+      : `<button type="button" onclick="event.stopPropagation(); setPreferredCinema(${cinema.id})" class="btn-gold-sm text-xs"><i class="fa-solid fa-star mr-1"></i>Imposta preferito</button>`;
 
     return `
-      <div class="card-elevated p-5 card-hover cursor-pointer group" onclick="goToCinemaDetail(${cinema.id})">
+      <div class="card-elevated p-5 card-hover cursor-pointer group flex flex-col" onclick="goToCinemaDetail(${cinema.id})">
         <div class="flex items-start gap-3 mb-3">
           <i class="fa-solid fa-film text-brand-gold text-xl mt-1"></i>
           <div class="flex-1 min-w-0">
@@ -99,6 +110,9 @@ function renderCinemaList() {
           </div>
         </div>
         ${tipologie ? `<div class="flex flex-wrap gap-1 mt-3 pt-3 border-t border-brand-outline-variant/20">${tipologie}</div>` : ''}
+        <div class="mt-auto pt-4 flex justify-end">
+          ${preferredAction}
+        </div>
       </div>
     `;
   }).join('');
@@ -117,7 +131,11 @@ async function loadCinemaDetail() {
   showLoading();
 
   try {
-    allCinemas = normalizeCollection(await API.getMyCinemas());
+    const [cinemas] = await Promise.all([
+      API.getMyCinemas(),
+      loadPreferredCinema()
+    ]);
+    allCinemas = normalizeCollection(cinemas);
 
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -162,6 +180,95 @@ function renderCinemaDetail() {
 
   const tipologieEl = document.getElementById('cinema-tipologie');
   if (tipologieEl) tipologieEl.innerHTML = tipologie;
+
+  updatePreferredCinemaButton(cinema.id);
+}
+
+function getLocalPreferredCinemaId() {
+  const value = localStorage.getItem(SELECTED_CINEMA_STORAGE_KEY);
+  const parsed = value ? parseInt(value, 10) : null;
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function setLocalPreferredCinemaId(id) {
+  if (id == null) {
+    localStorage.removeItem(SELECTED_CINEMA_STORAGE_KEY);
+  } else {
+    localStorage.setItem(SELECTED_CINEMA_STORAGE_KEY, String(id));
+  }
+}
+
+async function loadPreferredCinema() {
+  preferredCinemaId = getLocalPreferredCinemaId();
+
+  const auth = getAuthSafe();
+  if (!auth || !auth.isLoggedIn()) return preferredCinemaId;
+
+  try {
+    const result = await API.getCinemaPreferito();
+    const backendCinemaId = result?.cinemaId ? parseInt(result.cinemaId, 10) : null;
+    if (Number.isFinite(backendCinemaId)) {
+      preferredCinemaId = backendCinemaId;
+      setLocalPreferredCinemaId(backendCinemaId);
+    }
+  } catch {
+    // Keep the local selection if the profile endpoint is temporarily unavailable.
+  }
+
+  return preferredCinemaId;
+}
+
+function updatePreferredCinemaButton(id) {
+  const btn = document.getElementById('preferred-cinema-btn');
+  if (!btn) return;
+
+  const isPreferred = Number(id) === Number(preferredCinemaId);
+  btn.disabled = isPreferred;
+  btn.className = isPreferred
+    ? 'inline-flex items-center justify-center gap-1 rounded-full bg-emerald-500/15 px-4 py-2 text-sm font-semibold text-emerald-500 cursor-default'
+    : 'btn-gold-sm text-sm';
+  btn.innerHTML = isPreferred
+    ? '<i class="fa-solid fa-star mr-1"></i>Cinema preferito'
+    : '<i class="fa-solid fa-star mr-1"></i>Imposta preferito';
+  btn.onclick = isPreferred ? null : () => setPreferredCinema(id);
+}
+
+async function setPreferredCinema(id) {
+  const selectedId = parseInt(id, 10);
+  if (!Number.isFinite(selectedId)) return;
+
+  const auth = getAuthSafe();
+  if (!auth || !auth.isLoggedIn()) {
+    const redirectUrl = window.location.pathname + window.location.search;
+    if (auth?.redirectToLogin) {
+      auth.redirectToLogin(redirectUrl);
+    } else {
+      window.location.href = `/login.html?redirect=${encodeURIComponent(redirectUrl)}`;
+    }
+    return;
+  }
+
+  try {
+    await API.setCinemaPreferito(selectedId);
+    preferredCinemaId = selectedId;
+    setLocalPreferredCinemaId(selectedId);
+
+    const cinema = allCinemas.find(c => Number(c.id) === selectedId) || scheduleData?.cinema;
+    showToast(`${cinema?.nome || 'Cinema'} impostato come preferito`);
+
+    if (document.getElementById('cinema-list-view')?.classList.contains('hidden') === false) {
+      renderCinemaList();
+    }
+    if (scheduleData?.cinema) {
+      updatePreferredCinemaButton(scheduleData.cinema.id);
+    }
+
+    window.dispatchEvent(new CustomEvent('cinema:changed', {
+      detail: { cinemaId: selectedId, cinemaName: cinema?.nome || null }
+    }));
+  } catch (error) {
+    showToast(error.message || 'Errore durante il salvataggio del cinema preferito', 'danger');
+  }
 }
 
 function setupDateRail() {
@@ -397,3 +504,4 @@ function getUserLocation() {
 
 window.goToCinemaList = goToCinemaList;
 window.goToCinemaDetail = goToCinemaDetail;
+window.setPreferredCinema = setPreferredCinema;

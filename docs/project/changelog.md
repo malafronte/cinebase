@@ -2,6 +2,39 @@
 
 ## 2026-05-10
 
+### Iterazione 5 — FASE 6.1: Fix e miglioramenti profilo, cinema preferito e UX account
+
+#### Fixed — Recupero password anti-enumerazione
+- `backend/FilmAPI/Endpoints/AuthEndpoints.cs`: risposta `forgot-password` mantenuta neutra per non distinguere email esistenti e non esistenti.
+- `frontend/CineBase.Web/wwwroot/recupera-password.html` e `frontend/CineBase.Web/wwwroot/js/auth.js`: testi UX aggiornati con messaggio generico non enumerativo.
+- `tests/backend/Integration/PasswordCredentialsIntegrationTests.cs`: test aggiornati per verificare la risposta neutra.
+
+#### Fixed — Cinema preferito
+- `frontend/CineBase.Web/wwwroot/my-cinemas.html`: aggiunto pulsante "Imposta preferito" nella vista dettaglio cinema.
+- `frontend/CineBase.Web/wwwroot/js/pages/my-cinemas.js`: aggiunta persistenza reale del cinema preferito via `API.setCinemaPreferito(cinemaId)`, badge "Preferito", sincronizzazione `cb_selected_cinema` e gestione login-required.
+- `frontend/CineBase.Web/wwwroot/js/pages/profilo.js`: sincronizza `cb_selected_cinema` quando carica il cinema preferito dal profilo.
+
+#### Changed — Profilo dashboard e accordion
+- `frontend/CineBase.Web/wwwroot/profilo.html`: pagina profilo riorganizzata in stile dashboard con menu laterale e pannelli accordion chiusi di default.
+- Sezioni separate: Dati personali, Accesso e password, Preferenze e credito, I miei ordini, I miei biglietti.
+- `frontend/CineBase.Web/wwwroot/js/pages/profilo.js`: aggiunta logica accordion con un solo pannello aperto alla volta, menu attivo, supporto deep-link via hash e apertura automatica di `#tickets-section`.
+
+#### Added — Ordini, biglietti e navigazione
+- `frontend/CineBase.Web/wwwroot/js/pages/profilo.js`: aggiunta paginazione client-side per ordini e biglietti con conteggi e controlli precedente/successiva.
+- `frontend/CineBase.Web/wwwroot/components/navbar-landing.html`: la voce "Biglietti" ora punta a `/profilo.html#tickets-section`.
+- `frontend/CineBase.Web/wwwroot/js/admin-shell.js`: anche il menu utente della shell admin punta alla sezione biglietti del profilo.
+
+#### Verified
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/profilo.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/my-cinemas.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/admin-shell.js`: **OK**.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK** (0 warning, 0 errori).
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **305/305 PASS, 0 FAIL, 0 SKIP**.
+
+---
+
+## 2026-05-10
+
 ### Iterazione 5 — FASE 6: Frontend login, recupero password e sicurezza profilo
 
 #### Added — Frontend auth pages
