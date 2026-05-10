@@ -32,7 +32,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (Auth.isLoggedIn()) {
     const safePath = Auth.sanitizeRedirectPath(redirect);
-    window.location.href = safePath || '/index.html';
+    window.location.href = safePath || Auth.getDefaultLandingPath();
     return;
   }
 
@@ -107,7 +107,7 @@ document.addEventListener('DOMContentLoaded', () => {
       await Auth.login(email, password);
 
       const safePath = Auth.sanitizeRedirectPath(redirect);
-      window.location.href = safePath || '/index.html';
+      window.location.href = safePath || Auth.getDefaultLandingPath();
     } catch (err) {
       setLoading(false);
       showError(err.message || 'Credenziali non valide');

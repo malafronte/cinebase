@@ -10,6 +10,7 @@ public interface ICreditoService
     Task<CreditoMeDTO?> GetCreditoMeAsync(int userId);
     Task<List<CreditoUserLookupDTO>> SearchUsersAsync(string? email);
     Task<List<MovimentoCreditoDTO>> GetTopUpsAsync(string? email);
+    Task<List<MovimentoCreditoDTO>> GetTopUpsFilteredAsync(string? email, HashSet<int> authorizedCinemaIds);
     Task<CreditoTopUpResultDTO> TopUpAsync(int operatorUserId, CreditoTopUpRequestDTO dto);
     Task<MovimentoCredito> ApplyOrderDebitAsync(int userId, int orderId, decimal importo, string? note = null);
     Task<MovimentoCredito> ReserveOrderCreditAsync(int userId, int orderId, decimal importo, string? note = null);
@@ -80,6 +81,30 @@ public class CreditoService : ICreditoService
             .Include(m => m.Cinema)
             .Include(m => m.Ordine)
             .Where(m => m.Tipo == MovimentoCreditoTipo.TopUp)
+            .AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(email))
+        {
+            var normalized = email.Trim().ToLowerInvariant();
+            query = query.Where(m => m.User != null && m.User.Email.ToLower().Contains(normalized));
+        }
+
+        var movimenti = await query
+            .OrderByDescending(m => m.CreatedAtUtc)
+            .Take(100)
+            .ToListAsync();
+
+        return movimenti.Select(MapMovimento).ToList();
+    }
+
+    public async Task<List<MovimentoCreditoDTO>> GetTopUpsFilteredAsync(string? email, HashSet<int> authorizedCinemaIds)
+    {
+        var query = _db.MovimentiCredito
+            .Include(m => m.User)
+            .Include(m => m.OperatoreUser)
+            .Include(m => m.Cinema)
+            .Include(m => m.Ordine)
+            .Where(m => m.Tipo == MovimentoCreditoTipo.TopUp && m.CinemaId.HasValue && authorizedCinemaIds.Contains(m.CinemaId.Value))
             .AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(email))

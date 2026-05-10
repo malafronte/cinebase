@@ -18,11 +18,37 @@ Data aggiornamento: 2026-05-10
 | FASE 6.1 - Fix e miglioramenti profilo, cinema preferito e UX account | **Completata** | 2026-05-10 | Recupero password anti-enumerazione rifinito; cinema preferito persistente da `my-cinemas`; profilo riorganizzato in dashboard con accordion; ordini/biglietti paginati; navbar Biglietti apre la sezione dedicata; backend 305/305 PASS; frontend build OK |
 | FASE 7 - Frontend admin gestione utenti elevati | **Completata** | 2026-05-10 | Nuova pagina `utenti.html` con tabella paginata/filtrata, modali invito PowerUser/Admin, cambio ruolo hardenizzato, dettaglio sicurezza, invio setup password; sidebar link visibile solo Admin; route guard AdminOnly; UI theme-aware con brand token; 305/305 PASS; frontend build OK |
 | FASE 7.1 - GDPR: cancellazione account, portabilità dati e anonimizzazione | **Completata** | 2026-05-10 | `AccountDeletionService` con export/anonymize/delete/disable; 7 endpoint (3 self-service + 4 admin); `AnonymizedAtUtc` su User; `DeleteAccount` token purpose; colonna Stato in `utenti.html`; pagina `conferma-cancellazione.html`; 22 nuovi test; 327/327 PASS; smoke test reale Microsoft ri-registrazione OK |
-| FASE 7.2 - CinemaStaff scoped per cinema e permessi operativi | **Pianificata** | - | Nuovo ruolo operativo `CinemaStaff` con assegnazioni per cinema e capability `ValidateTickets`, `TopUpCredit`, `ManageShows`; enforcement backend per cinema; UI admin assegnazioni; route guard operativa |
+| FASE 7.2 - CinemaStaff scoped per cinema e permessi operativi | **Completata** | 2026-05-10 | Nuovo ruolo `CinemaStaff` (enum value 3) senza rinumerare ruoli esistenti; `UserCinemaAssignment` con capability `CanValidateTickets`, `CanTopUpCredit`, `CanManageShows`; `ICinemaAccessService` enforcement backend; policy `CinemaStaffOrPowerUserOrAdmin` + `GlobalBackoffice`; validazione ticket, ricarica credito e show scoped per cinema; `GET /staff/me/cinemas`; endpoint assegnazioni admin; blocco social per CinemaStaff; integrazione GDPR; frontend route guard/sidebar/utenti aggiornati; fix post-smoke su invito staff, ruoli dinamici, redirect, navbar, dropdown cinema e filtro sala show; 11 nuovi test; 338/338 PASS |
 | FASE 7.3 - Hardening frontend pagine protette e UX route guard | **Completata** | 2026-05-10 | `route-guard-pending` globale, attesa `auth:ready`, `RouteGuard.whenReady()` e bootstrap differito di shell/API/template; template statico accettato; no flicker percepibile nei test manuali; frontend build OK |
 | FASE 8 - Test automatici estesi auth/security | **Pianificata** | - | Integration test per password, social, admin utenti, CinemaStaff scoped, GDPR, RBAC, audit, token replay |
 | FASE 9 - Smoke test runtime e verifica manuale sicurezza | **Pianificata** | - | Verifica browser completa Admin/Power/CinemaStaff/User/anonimo, provider reali, email reale |
 | FASE 10 - Documentazione finale | **Pianificata** | - | Aggiornamento `status.md`, `changelog.md`, `.env.example`, tutorial social login |
+
+### Aggiornamenti post-FASE 7.2 — Runtime e UX CinemaStaff
+
+Data: 2026-05-10
+
+**Backend e dati**:
+- Migration `AddCinemaStaffAssignments` applicata al database reale locale.
+- `GET /admin/utenti/roles` espone dal backend i ruoli assegnabili e i metadati UI (`RequiresCinemaAssignments`, `CanInvite`, `CanAssignExisting`), eliminando le liste ruolo hardcoded dai modali admin.
+- `UserAdminService.GetUsersPagedAsync` corretto per evitare query EF non traducibili nel listing utenti con assegnazioni staff.
+- Invito `CinemaStaff` su email social-only già esistente restituisce un messaggio esplicito per usare prima setup password.
+- `GET /shows` e `ShowService.GetPagedAsync` supportano `salaId`, correggendo il filtro sala del workspace show.
+
+**Frontend**:
+- Modale invito utente rifatto: selezione compatta di uno o più cinema via search/dropdown, poi scelta ruolo e capability solo sui cinema selezionati.
+- `api.js` mostra correttamente errori backend in formato `{ error }`.
+- Login `CinemaStaff` redirige a `dashboard.html`; corretto loop su `index.html?forbidden=true` allineando `route-guard.js`, `auth.js`, `login.js` e `api.js`.
+- Navbar/footer mostrano `Area Admin` anche a `CinemaStaff`; i link globali non autorizzati restano nascosti.
+- `shows.html` usa `/staff/me/cinemas` e mostra solo cinema con `CanManageShows`; `validazione-biglietti.html` mostra solo cinema con `CanValidateTickets`.
+- Lookup ticket da frontend passa `cinemaId`, coerente con lo scope richiesto dal backend per `CinemaStaff`.
+- `shows.js` invia `salaId` quando viene selezionata una sala.
+
+**Verifiche**:
+- `node --check` sui file JS modificati: OK.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: OK.
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: OK; possibile warning MSB3026 se `FilmAPI.exe` è bloccato dal server in esecuzione.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **338/338 PASS, 0 FAIL, 0 SKIP**.
 
 ### Riepilogo FASE 1 — Modello dati credenziali, provider esterni e audit
 
@@ -326,6 +352,46 @@ Data aggiornamento: 2026-05-10
 
 **Verifica**:
 - `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **305/305 PASS, 0 FAIL, 0 SKIP**.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK** (0 warning, 0 errori).
+
+### Riepilogo FASE 7.2 — CinemaStaff scoped per cinema e permessi operativi
+
+**Nuovi file backend (3)**:
+- `Model/UserCinemaAssignment.cs` — entità assegnazione staff a cinema
+- `Services/ICinemaAccessService.cs` + `Services/CinemaAccessService.cs` — autorizzazione scoped per cinema
+- `DTO/CinemaStaffDTO.cs` — DTO `CinemaStaffAssignmentDTO`, `OperationalCinemaDTO`, `StaffOperationalCinemasResponseDTO`
+
+**Modificati backend (15)**:
+- `Model/UserRole.cs`: aggiunto `CinemaStaff = 3` senza rinumerare
+- `Model/User.cs`: aggiunta navigation `CinemaAssignments`
+- `Data/FilmDbContext.cs`: aggiunto `DbSet<UserCinemaAssignment>` con unique index e FK configuration
+- `Program.cs`: policy `CinemaStaffOrPowerUserOrAdmin` e `GlobalBackoffice`; registrato `ICinemaAccessService` in DI
+- `Services/IUserAdminService.cs` + `UserAdminService.cs`: estesi con `GetUserCinemaAssignmentsAsync`, `UpdateUserCinemaAssignmentsAsync`, supporto CinemaStaff in inviti e cambio ruolo
+- `DTO/UserAdminDTO.cs`: supporto CinemaStaff in regex ruolo; aggiunti `StaffAssignmentsCount`, `StaffAssignedCinemaNames`, `StaffAssignments`
+- `DTO/UserDataExportDTO.cs`: aggiunto `CinemaStaffAssignments`
+- `Endpoints/AdminUtentiEndpoints.cs`: aggiunti `GET/PUT /admin/utenti/{id}/cinema-assignments` e `GET /staff/me/cinemas`
+- `Endpoints/ValidazioneBigliettiEndpoints.cs`: policy `CinemaStaffOrPowerUserOrAdmin`, scoping `cinemaId` obbligatorio per staff, verifica ticket-cinema
+- `Endpoints/CreditoEndpoints.cs`: policy `CinemaStaffOrPowerUserOrAdmin`, scoping `CinemaId` obbligatorio per staff, storico filtrato
+- `Endpoints/ShowsEndpoints.cs`: policy `CinemaStaffOrPowerUserOrAdmin`, verifica cinema su POST/PUT/DELETE
+- `Services/CreditoService.cs`: aggiunto `GetTopUpsFilteredAsync` per staff
+- `Services/AccountDeletionService.cs`: anonimizzazione revoca assegnazioni staff; export include assegnazioni
+
+**Migrations**:
+- `AddCinemaStaffAssignments`: tabella `UserCinemaAssignments` con unique (UserId, CinemaId) e indici
+
+**Modificati frontend (6)**:
+- `js/route-guard.js`: normalizzato ruolo `cinemastaff`; `PAGE_PERMISSIONS` estese per CinemaStaff
+- `js/api.js`: normalizzato ruolo `cinemastaff`; aggiunti metodi `getOperationalCinemas`, `getUserCinemaAssignments`, `updateUserCinemaAssignments`
+- `js/admin-shell.js`: sidebar con `data-admin-roles` filtrati; Film/Registi/Cinema/Categorie/Sale hidden per CinemaStaff
+- `utenti.html`: filter ruolo include CinemaStaff; modale assegnazioni cinema con capability
+- `js/pages/utenti.js`: badge CinemaStaff, label Staff, azione Gestisci Assegnazioni, modale con checkbox per capability
+
+**Test**:
+- `tests/backend/Integration/CinemaStaffAuthorizationIntegrationTests.cs`: 11 test (CS1-CS11) coprono enum, modello, inviti, assegnazioni, RBAC, endpoint staff
+
+**Verifica**:
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **338/338 PASS, 0 FAIL, 0 SKIP**.
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK** (0 warning, 0 errori).
 - `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK** (0 warning, 0 errori).
 
 ### Riepilogo FASE 7.3 — Hardening frontend pagine protette e UX route guard

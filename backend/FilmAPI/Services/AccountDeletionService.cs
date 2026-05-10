@@ -37,6 +37,8 @@ public class AccountDeletionService : IAccountDeletionService
                 .ThenInclude(b => b.Ordine)
                 .ThenInclude(o => o!.Cinema)
             .Include(u => u.ExternalLogins.Where(el => el.RevokedAtUtc == null))
+            .Include(u => u.CinemaAssignments)
+                .ThenInclude(a => a.Cinema)
             .FirstOrDefaultAsync(u => u.Id == userId)
             ?? throw new InvalidOperationException("Utente non trovato");
 
@@ -120,6 +122,22 @@ public class AccountDeletionService : IAccountDeletionService
                 EmailAtLogin = el.EmailAtLogin,
                 LinkedAtUtc = el.LinkedAtUtc,
                 LastLoginAtUtc = el.LastLoginAtUtc
+            }).ToList(),
+            CinemaStaffAssignments = user.CinemaAssignments.Select(a => new CinemaStaffAssignmentDTO
+            {
+                Id = a.Id,
+                UserId = a.UserId,
+                CinemaId = a.CinemaId,
+                CinemaNome = a.Cinema?.Nome ?? string.Empty,
+                CinemaCitta = a.Cinema?.Citta ?? string.Empty,
+                CanValidateTickets = a.CanValidateTickets,
+                CanTopUpCredit = a.CanTopUpCredit,
+                CanManageShows = a.CanManageShows,
+                IsActive = a.IsActive,
+                CreatedAtUtc = a.CreatedAtUtc,
+                UpdatedAtUtc = a.UpdatedAtUtc,
+                RevokedAtUtc = a.RevokedAtUtc,
+                Notes = a.Notes
             }).ToList(),
             RichiestoIl = DateTime.UtcNow,
             Formato = "JSON"
@@ -321,6 +339,16 @@ public class AccountDeletionService : IAccountDeletionService
         user.MustChangePassword = false;
         user.CinemaPreferitoId = null;
         user.CreditoResiduo = 0;
+
+        var staffAssignments = await _context.UserCinemaAssignments
+            .Where(a => a.UserId == userId && a.IsActive)
+            .ToListAsync();
+        foreach (var a in staffAssignments)
+        {
+            a.IsActive = false;
+            a.RevokedAtUtc = DateTime.UtcNow;
+            a.RevokedByUserId = actorUserId;
+        }
     }
 
     private static int GetDeletionTokenTtlMinutes()

@@ -11,4 +11,7 @@ public interface IUserAdminService
     Task SendPasswordSetupAsync(int userId, int requestingUserId, TokenCreationContext context);
     Task<AdminUserListItemDTO?> UpdateUserRoleAsync(int userId, UpdateRuoloDTO dto, int requestingUserId);
     Task<AdminUserSecurityDTO?> GetUserSecurityAsync(int userId);
+    Task<List<AdminAssignableRoleDTO>> GetAssignableRolesAsync();
+    Task<List<CinemaStaffAssignmentDTO>> GetUserCinemaAssignmentsAsync(int userId);
+    Task<List<CinemaStaffAssignmentDTO>> UpdateUserCinemaAssignmentsAsync(int userId, CinemaStaffAssignmentsUpdateDTO dto, int requestingUserId);
 }

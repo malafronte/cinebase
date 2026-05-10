@@ -6,6 +6,7 @@ const pageSize = 10;
 let totalPages = 1;
 let totalShowsCount = 0;
 let editingShowId = null;
+let currentRole = '';
 
 const TIPO_SALA_LABELS = { 0: '2D', 1: '3D', 2: 'ISENSE', 3: 'XL' };
 
@@ -35,7 +36,32 @@ function normalizePaged(data) {
   };
 }
 
+function getCurrentRole() {
+  if (typeof Auth === 'undefined' || !Auth) return '';
+  if (typeof Auth.normalizeRole === 'function') return Auth.normalizeRole(Auth.getUserRole?.());
+  const value = String(Auth.getUserRole?.() ?? '').trim().toLowerCase();
+  if (value === '3' || value === 'cinemastaff') return 'cinemastaff';
+  if (value === '2' || value === 'admin') return 'admin';
+  if (value === '1' || value === 'poweruser') return 'poweruser';
+  if (value === '0' || value === 'user') return 'user';
+  return value;
+}
+
+function normalizeOperationalCinemas(data, capability) {
+  const cinemas = normalizeCollection(data?.cinemas ?? data?.Cinemas ?? data);
+  const pascalCapability = capability.charAt(0).toUpperCase() + capability.slice(1);
+  return cinemas
+    .filter(c => c && (c[capability] ?? c[pascalCapability]) !== false)
+    .map(c => ({
+      id: c.cinemaId ?? c.CinemaId ?? c.id,
+      nome: c.cinemaNome ?? c.CinemaNome ?? c.nome ?? '',
+      citta: c.cinemaCitta ?? c.CinemaCitta ?? c.citta ?? ''
+    }))
+    .filter(c => c.id != null);
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
+  currentRole = getCurrentRole();
   await Promise.all([loadCinemas(), loadFilms()]);
   populateFilterCinemas();
   populateShowCinemaSelect();
@@ -47,7 +73,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 });
 
 async function loadCinemas() {
-  try { allCinemas = normalizeCollection(await API.getCinemas()); } catch (e) { console.error('Error loading cinemas:', e); }
+  try {
+    if (currentRole === 'cinemastaff') {
+      allCinemas = normalizeOperationalCinemas(await API.getOperationalCinemas(), 'canManageShows');
+      return;
+    }
+
+    allCinemas = normalizeCollection(await API.getCinemas());
+  } catch (e) { console.error('Error loading cinemas:', e); }
 }
 
 async function loadFilms() {
@@ -57,13 +90,29 @@ async function loadFilms() {
 function populateFilterCinemas() {
   const select = document.getElementById('filter-cinema');
   if (!select) return;
-  select.innerHTML = '<option value="">Tutti i cinema</option>' +
+
+  if (allCinemas.length === 0) {
+    select.innerHTML = '<option value="">Nessun cinema autorizzato</option>';
+    select.disabled = true;
+    return;
+  }
+
+  const allLabel = currentRole === 'cinemastaff' ? 'Tutti i cinema autorizzati' : 'Tutti i cinema';
+  select.innerHTML = `<option value="">${allLabel}</option>` +
     allCinemas.map(c => `<option value="${c.id}">${c.nome} - ${c.citta}</option>`).join('');
 }
 
 function populateShowCinemaSelect() {
   const select = document.getElementById('show-cinema');
   if (!select) return;
+
+  if (allCinemas.length === 0) {
+    select.innerHTML = '<option value="">Nessun cinema autorizzato</option>';
+    select.disabled = true;
+    return;
+  }
+
+  select.disabled = false;
   select.innerHTML = '<option value="">Seleziona Cinema</option>' +
     allCinemas.map(c => `<option value="${c.id}">${c.nome} - ${c.citta}</option>`).join('');
 }
@@ -166,9 +215,33 @@ async function loadShows() {
     const date = document.getElementById('filter-date')?.value;
 
     if (cinemaId) params.cinemaId = Number(cinemaId);
-    if (salaId) params.cinemaId = params.cinemaId || undefined;
+    if (salaId) params.salaId = Number(salaId);
     if (filmId) params.filmId = Number(filmId);
     if (date) params.date = date;
+
+    if (currentRole === 'cinemastaff' && allCinemas.length === 0) {
+      totalPages = 1;
+      totalShowsCount = 0;
+      currentPage = 1;
+      renderShows([]);
+      renderPagination(0);
+      document.getElementById('pagination-info').textContent = 'Nessun cinema autorizzato';
+      return;
+    }
+
+    if (currentRole === 'cinemastaff' && !cinemaId) {
+      await loadShowsForAuthorizedCinemas(params);
+      return;
+    }
+
+    if (currentRole === 'cinemastaff' && cinemaId && !allCinemas.some(c => Number(c.id) === Number(cinemaId))) {
+      totalPages = 1;
+      totalShowsCount = 0;
+      currentPage = 1;
+      renderShows([]);
+      renderPagination(0);
+      return;
+    }
 
     const response = await API.getShows(params);
     const paged = normalizePaged(response);
@@ -183,6 +256,34 @@ async function loadShows() {
     tableBody.innerHTML = '<tr><td colspan="8" class="px-6 py-4 text-center text-brand-error">Errore nel caricamento degli show</td></tr>';
     renderPagination(0);
     document.getElementById('pagination-info').textContent = 'Nessun risultato';
+  }
+}
+
+async function loadShowsForAuthorizedCinemas(baseParams) {
+  const tableBody = document.getElementById('shows-table-body');
+  const requests = allCinemas.map(cinema => API.getShows({
+    ...baseParams,
+    page: 1,
+    pageSize: 1000,
+    cinemaId: Number(cinema.id)
+  }));
+
+  const responses = await Promise.all(requests);
+  const shows = responses
+    .flatMap(response => normalizePaged(response).items)
+    .sort((a, b) => new Date(a.startAtUtc || 0) - new Date(b.startAtUtc || 0));
+
+  totalShowsCount = shows.length;
+  totalPages = Math.max(1, Math.ceil(totalShowsCount / pageSize));
+  if (currentPage > totalPages) currentPage = totalPages;
+
+  const start = (currentPage - 1) * pageSize;
+  const pageItems = shows.slice(start, start + pageSize);
+  renderShows(pageItems);
+  renderPagination(pageItems.length);
+
+  if (tableBody && shows.length === 0) {
+    tableBody.innerHTML = '<tr><td colspan="8" class="px-6 py-4 text-center text-brand-on-surface-variant">Nessuno show trovato nei cinema autorizzati</td></tr>';
   }
 }
 
@@ -281,6 +382,12 @@ function goToLastPage() { goToPage(totalPages); }
 function openShowModal() {
   const form = document.getElementById('show-form');
   if (!form) return;
+
+  if (allCinemas.length === 0) {
+    showToast('Non hai cinema autorizzati per gestire gli show', 'warning');
+    return;
+  }
+
   form.reset();
   editingShowId = null;
   document.getElementById('modal-title').textContent = 'Aggiungi Show';

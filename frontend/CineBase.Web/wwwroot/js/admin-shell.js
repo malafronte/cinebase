@@ -81,16 +81,14 @@
 
   function applyRoleVisibility(user) {
     const role = user?.ruolo != null ? String(user.ruolo) : null;
-    const isAdmin = role === 'Admin' || role === 'admin';
+    const normalized = role ? role.toLowerCase() : null;
     document.querySelectorAll('[data-admin-roles]').forEach(function (el) {
-      var allowedRoles = (el.getAttribute('data-admin-roles') || '').split(',').map(function (r) { return r.trim(); });
+      var allowedRoles = (el.getAttribute('data-admin-roles') || '').split(',').map(function (r) { return r.trim().toLowerCase(); });
       if (allowedRoles.length === 0) {
         el.classList.remove('hidden');
         return;
       }
-      var userHasRole = false;
-      if (isAdmin && allowedRoles.indexOf('admin') !== -1) userHasRole = true;
-      if (!isAdmin && role && allowedRoles.indexOf(role) !== -1) userHasRole = true;
+      var userHasRole = normalized !== null && allowedRoles.indexOf(normalized) !== -1;
       if (userHasRole) {
         el.classList.remove('hidden');
       } else {
@@ -153,13 +151,13 @@
           </div>
           <nav class="flex-1 px-4 space-y-1">
             <a data-admin-link href="/dashboard.html" class="flex items-center gap-3 px-4 py-3 rounded-xl"><i class="fa-solid fa-gauge-high"></i>Dashboard</a>
-            <a data-admin-link href="/films.html" class="flex items-center gap-3 px-4 py-3 rounded-xl"><i class="fa-solid fa-film"></i>Film</a>
-            <a data-admin-link href="/registi.html" class="flex items-center gap-3 px-4 py-3 rounded-xl"><i class="fa-solid fa-user"></i>Registi</a>
-            <a data-admin-link href="/cinemas.html" class="flex items-center gap-3 px-4 py-3 rounded-xl"><i class="fa-solid fa-building"></i>Cinema</a>
+            <a data-admin-link href="/films.html" data-admin-roles="poweruser,admin" class="flex items-center gap-3 px-4 py-3 rounded-xl hidden"><i class="fa-solid fa-film"></i>Film</a>
+            <a data-admin-link href="/registi.html" data-admin-roles="poweruser,admin" class="flex items-center gap-3 px-4 py-3 rounded-xl hidden"><i class="fa-solid fa-user"></i>Registi</a>
+            <a data-admin-link href="/cinemas.html" data-admin-roles="admin" class="flex items-center gap-3 px-4 py-3 rounded-xl hidden"><i class="fa-solid fa-building"></i>Cinema</a>
             <a data-admin-link href="/shows.html" class="flex items-center gap-3 px-4 py-3 rounded-xl"><i class="fa-solid fa-clock"></i>Show</a>
-            <a data-admin-link href="/categorie.html" class="flex items-center gap-3 px-4 py-3 rounded-xl"><i class="fa-solid fa-tags"></i>Categorie</a>
+            <a data-admin-link href="/categorie.html" data-admin-roles="poweruser,admin" class="flex items-center gap-3 px-4 py-3 rounded-xl hidden"><i class="fa-solid fa-tags"></i>Categorie</a>
             <div class="my-2 border-t border-slate-800/50"></div>
-            <a data-admin-link href="/sale.html" class="flex items-center gap-3 px-4 py-3 rounded-xl"><i class="fa-solid fa-chair"></i>Sale</a>
+            <a data-admin-link href="/sale.html" data-admin-roles="poweruser,admin" class="flex items-center gap-3 px-4 py-3 rounded-xl hidden"><i class="fa-solid fa-chair"></i>Sale</a>
             <a data-admin-link href="/ricarica-credito.html" class="flex items-center gap-3 px-4 py-3 rounded-xl"><i class="fa-solid fa-coins"></i>Ricarica Credito</a>
             <a data-admin-link href="/validazione-biglietti.html" class="flex items-center gap-3 px-4 py-3 rounded-xl"><i class="fa-solid fa-qrcode"></i>Validazione</a>
             <a data-admin-link href="/utenti.html" data-admin-roles="admin" class="flex items-center gap-3 px-4 py-3 rounded-xl hidden"><i class="fa-solid fa-users-gear"></i>Utenti</a>

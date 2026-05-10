@@ -22,7 +22,7 @@
         <i class="fa-solid fa-sun theme-toggle-icon-sun text-lg" style="display:none"></i>
       </button>
 
-      <!-- Admin entry - shown only for PowerUser/Admin -->
+      <!-- Admin entry - shown only for CinemaStaff/PowerUser/Admin -->
       <a href="/dashboard.html" id="admin-area-btn" class="hidden btn-gold text-sm tracking-widest admin-only">
         Area Admin
       </a>
@@ -79,7 +79,7 @@
       <div class="space-y-1">
         <p class="text-xs uppercase tracking-widest text-brand-on-surface-variant">Navigazione</p>
         <a href="/programmazione.html" class="block py-2 text-center rounded-xl btn-outline-brand">Programmazione</a>
-        <!-- Admin entry mobile - shown only for PowerUser/Admin -->
+        <!-- Admin entry mobile - shown only for CinemaStaff/PowerUser/Admin -->
         <a href="/dashboard.html" id="mobile-admin-area-btn" class="hidden block py-2 text-center rounded-xl btn-gold admin-only">Area Admin</a>
       </div>
 
@@ -131,6 +131,7 @@
     const value = String(role).trim().toLowerCase();
     if (value === '2' || value === 'admin') return 'admin';
     if (value === '1' || value === 'poweruser') return 'poweruser';
+    if (value === '3' || value === 'cinemastaff') return 'cinemastaff';
     if (value === '0' || value === 'user') return 'user';
     return value;
   }
@@ -143,7 +144,7 @@
 
     const isLoggedIn = Auth.isLoggedIn();
     const role = normalizeRole(isLoggedIn ? (Auth.getUserRole() ?? null) : null);
-    const isAdminOrPowerUser = role === 'admin' || role === 'poweruser';
+    const isBackofficeUser = role === 'admin' || role === 'poweruser' || role === 'cinemastaff';
 
     if (isLoggedIn && Auth.getUser()) {
       const user = Auth.getUser();
@@ -167,7 +168,7 @@
     }
 
     document.querySelectorAll('.admin-only').forEach(el => {
-      if (isAdminOrPowerUser) {
+      if (isBackofficeUser) {
         el.classList.remove('hidden');
       } else {
         el.classList.add('hidden');

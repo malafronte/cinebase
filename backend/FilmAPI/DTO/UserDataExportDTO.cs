@@ -8,6 +8,7 @@ public class UserDataExportDTO
     public List<BigliettoExportDTO> Biglietti { get; set; } = new();
     public List<MovimentoCreditoExportDTO> Credito { get; set; } = new();
     public List<ExternalLoginExportDTO> ExternalLogins { get; set; } = new();
+    public List<CinemaStaffAssignmentDTO> CinemaStaffAssignments { get; set; } = new();
     public DateTime RichiestoIl { get; set; }
     public string Formato { get; set; } = "JSON";
 }

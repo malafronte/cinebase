@@ -34,6 +34,7 @@ function normalizeRole(role) {
   const value = String(role).trim().toLowerCase();
   if (value === '2' || value === 'admin') return 'admin';
   if (value === '1' || value === 'poweruser') return 'poweruser';
+  if (value === '3' || value === 'cinemastaff') return 'cinemastaff';
   if (value === '0' || value === 'user') return 'user';
   return value;
 }
@@ -57,7 +58,8 @@ function isAdminAreaPath(pathname) {
 function enforceAdminAreaAccess() {
   const auth = getAuthSafe();
   if (!auth) return true;
-  if (!isAdminAreaPath(window.location.pathname)) return true;
+  const pathname = (window.location.pathname || '').toLowerCase();
+  if (!isAdminAreaPath(pathname)) return true;
 
   if (!auth.isLoggedIn()) {
     const redirectUrl = window.location.pathname + window.location.search;
@@ -66,6 +68,11 @@ function enforceAdminAreaAccess() {
   }
 
   const role = normalizeRole(auth.getUserRole?.());
+  const pagePermissions = window.RouteGuard?.PAGE_PERMISSIONS?.[pathname];
+  if (pagePermissions) {
+    return pagePermissions.roles?.includes(role) === true;
+  }
+
   if (role === 'admin' || role === 'poweruser') {
     return true;
   }
@@ -198,7 +205,7 @@ async function apiFetch(endpoint, options = {}) {
         if (typeof errorJson === 'string') {
           message = errorJson;
         } else {
-          message = errorJson.message || errorJson.title || message;
+          message = errorJson.error || errorJson.message || errorJson.title || message;
           errors = errorJson.errors;
         }
       }
@@ -356,6 +363,7 @@ deleteFilm: (id) => apiFetch(`/films/${id}`, { method: 'DELETE' }),
     const queryString = query.toString();
     return apiFetch(`/admin/utenti${queryString ? `?${queryString}` : ''}`);
   },
+  getAdminAssignableRoles: () => apiFetch('/admin/utenti/roles'),
   createAdminInvite: (data) => apiFetch('/admin/utenti/inviti', {
     method: 'POST',
     body: JSON.stringify(data)
@@ -547,6 +555,7 @@ deleteFilm: (id) => apiFetch(`/films/${id}`, { method: 'DELETE' }),
     if (params.page != null) query.set('page', String(params.page));
     if (params.pageSize != null) query.set('pageSize', String(params.pageSize));
     if (params.cinemaId) query.set('cinemaId', String(params.cinemaId));
+    if (params.salaId) query.set('salaId', String(params.salaId));
     if (params.filmId) query.set('filmId', String(params.filmId));
     if (params.date) query.set('date', params.date);
     const queryString = query.toString();
@@ -575,9 +584,22 @@ deleteFilm: (id) => apiFetch(`/films/${id}`, { method: 'DELETE' }),
   }),
 
   // Validazione Biglietti
-  lookupTicket: (code) => apiFetch(`/admin/tickets/validate/${encodeURIComponent(code)}`),
+  lookupTicket: (code, cinemaId) => {
+    const query = cinemaId ? `?cinemaId=${encodeURIComponent(cinemaId)}` : '';
+    return apiFetch(`/admin/tickets/validate/${encodeURIComponent(code)}${query}`);
+  },
   validateTicket: (data) => apiFetch('/admin/tickets/validate', {
     method: 'POST',
+    body: JSON.stringify(data)
+  }),
+
+  // Staff operational cinemas
+  getOperationalCinemas: () => apiFetch('/staff/me/cinemas'),
+
+  // Admin user cinema assignments
+  getUserCinemaAssignments: (userId) => apiFetch(`/admin/utenti/${userId}/cinema-assignments`),
+  updateUserCinemaAssignments: (userId, data) => apiFetch(`/admin/utenti/${userId}/cinema-assignments`, {
+    method: 'PUT',
     body: JSON.stringify(data)
   })
 };

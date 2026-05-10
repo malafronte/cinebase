@@ -73,4 +73,5 @@ public class User
     public ICollection<UserExternalLogin> ExternalLogins { get; set; } = new List<UserExternalLogin>();
     public ICollection<AccountActionToken> AccountActionTokens { get; set; } = new List<AccountActionToken>();
     public ICollection<UserSecurityAuditLog> SecurityAuditLogs { get; set; } = new List<UserSecurityAuditLog>();
+    public ICollection<UserCinemaAssignment> CinemaAssignments { get; set; } = new List<UserCinemaAssignment>();
 }

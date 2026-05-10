@@ -22,11 +22,30 @@ Branch target suggerito: `dev_iteration_5`
 | FASE 6.1 - Fix e miglioramenti profilo, cinema preferito e UX account | **Completata** | 2026-05-10 | Recupero password anti-enumerazione rifinito; cinema preferito persistente da `my-cinemas`; profilo riorganizzato in dashboard con accordion chiusi di default; ordini/biglietti paginati; navbar Biglietti apre la sezione dedicata; backend 305/305 PASS; frontend build OK |
 | FASE 7 - Frontend admin gestione utenti elevati | **Completata** | 2026-05-10 | `utenti.html` + `utenti.js` creati; tabella paginata/filtrata; modali invito PowerUser/Admin, cambio ruolo, dettaglio sicurezza; sidebar link Admin-only; route guard AdminOnly; UI theme-aware con brand token; 305/305 PASS; frontend build OK |
 | FASE 7.1 - GDPR: cancellazione account, portabilità dati e anonimizzazione | **Completata** | 2026-05-10 | `AccountDeletionService` con anonimizzazione selettiva; 7 nuovi endpoint; export JSON; `AnonymizedAtUtc`; colonna Stato in `utenti.html`; pagina `conferma-cancellazione.html`; fix ExternalLogins delete + ExternalAuthService hardening; 22 nuovi test; 327/327 PASS; smoke test ri-registrazione Microsoft OK |
-| FASE 7.2 - CinemaStaff scoped per cinema e permessi operativi | **Pianificata** | - | Nuovo ruolo operativo `CinemaStaff` con assegnazioni per cinema e capability `ValidateTickets`, `TopUpCredit`, `ManageShows`; enforcement backend per cinema; UI admin assegnazioni; route guard operativa |
+| FASE 7.2 - CinemaStaff scoped per cinema e permessi operativi | **Completata** | 2026-05-10 | Nuovo ruolo operativo `CinemaStaff` con `UserCinemaAssignment`; `ICinemaAccessService` per enforcement scoped; policy `CinemaStaffOrPowerUserOrAdmin`; validazione ticket, ricarica credito e show scoped per cinema; UI admin assegnazioni; route guard aggiornato; fix runtime/UX post-smoke su inviti, ruoli dinamici, redirect staff, navbar, dropdown cinema e filtro sala show; 11 nuovi test; 338/338 PASS |
 | FASE 7.3 - Hardening frontend pagine protette e UX route guard | **Completata** | 2026-05-10 | `route-guard-pending`, `auth:ready`, `RouteGuard.whenReady()` e bootstrap differito di shell/API/template fino all'autorizzazione; modello template statico accettato; frontend build OK |
 | FASE 8 - Test automatici estesi auth/security | **Pianificata** | - | Integration test per password, social, admin utenti, CinemaStaff scoped, RBAC, audit, token replay e validazione Microsoft multi-audience |
 | FASE 9 - Smoke test runtime e verifica manuale sicurezza | **Pianificata** | - | Verifica browser completa Admin/Power/CinemaStaff/User/anonimo, provider reali dove possibile, email reale opzionale |
 | FASE 10 - Documentazione finale | **Pianificata** | - | Aggiornamento `status.md`, `changelog.md`, `.env.example`, tutorial social login e checklist piano |
+
+---
+
+## Aggiornamenti post-FASE 7.2 - Smoke runtime CinemaStaff
+
+Data: 2026-05-10
+
+- Applicata la migration reale `AddCinemaStaffAssignments` al database locale `film-api-db`.
+- Corretto il listing utenti admin: `GetUsersPagedAsync` non usa più `string.Join` o proiezioni EF non traducibili nella query SQL; i nomi cinema assegnati allo staff vengono composti in memoria.
+- Migliorato `apiFetch`: gli errori JSON `{ error }` restituiti dal backend vengono mostrati correttamente nel frontend, evitando messaggi generici tipo "Errore di rete".
+- Rafforzato il flusso invito `CinemaStaff`: se l'email esiste già come account social-only, il backend restituisce un messaggio operativo per inviare prima il link setup password, poi assegnare cinema e cambiare ruolo.
+- Rifatto il modale invito utenti: i ruoli arrivano da `GET /admin/utenti/roles`; i cinema arrivano dall'API; la UI permette prima la selezione compatta di uno o più cinema tramite ricerca/dropdown e poi la scelta delle capability solo per i cinema selezionati.
+- Aggiunto endpoint `GET /admin/utenti/roles` come source of truth backend per i ruoli assegnabili, con metadati `RequiresCinemaAssignments`, `CanInvite`, `CanAssignExisting`.
+- Corretto il redirect post-login `CinemaStaff`: l'utente operativo atterra su `dashboard.html`; `route-guard.js`, `auth.js`, `login.js` e `api.js` sono stati allineati per evitare loop su `index.html?forbidden=true`.
+- Il pulsante `Area Admin` in navbar/footer è ora visibile anche a `CinemaStaff`; nel footer lo staff vede solo l'accesso all'area admin e non i link globali non autorizzati.
+- `shows.html` carica per `CinemaStaff` solo i cinema in cui l'utente ha `CanManageShows`; `validazione-biglietti.html` carica solo i cinema in cui ha `CanValidateTickets`; entrambi usano `GET /staff/me/cinemas`.
+- La lookup biglietto passa `cinemaId` a `GET /admin/tickets/validate/{code}` per rispettare lo scope staff richiesto dal backend.
+- Corretto il filtro sala in `shows.html`: il frontend ora invia `salaId` a `API.getShows`; `GET /shows` e `ShowService.GetPagedAsync` supportano il filtro `salaId` server-side.
+- Verifiche finali: `node --check` sui file JS modificati, build frontend OK, build backend OK (con possibile warning MSB3026 se il runtime backend è già acceso), test backend `338/338 PASS`.
 
 ---
 
@@ -2553,29 +2572,29 @@ dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal
 
 ### 7.2.13 — Checklist fase
 
-- [ ] `UserRole.CinemaStaff` aggiunto senza rinumerare ruoli esistenti
-- [ ] `UserCinemaAssignment` model + DbContext + migration creati
-- [ ] DTO staff/assegnazioni creati
-- [ ] `ICinemaAccessService` implementato e registrato in DI
-- [ ] Policy `CinemaStaffOrPowerUserOrAdmin` aggiunta
-- [ ] Social login bloccato per `CinemaStaff`
-- [ ] Admin invite/promozione `CinemaStaff` implementati
-- [ ] Endpoint admin assegnazioni implementati
-- [ ] Cambio assegnazioni incrementa `AuthVersion`, revoca refresh token e scrive audit
-- [ ] Validazione biglietti scoped per cinema implementata
-- [ ] Ricarica credito scoped per cinema implementata
-- [ ] Gestione show scoped per cinema implementata
-- [ ] Frontend route guard riconosce `cinemastaff`
-- [ ] Sidebar mostra a `CinemaStaff` solo pagine operative autorizzate
-- [ ] `shows.js` filtra cinema e capability `CanManageShows`
-- [ ] `ricarica-credito.js` filtra cinema e capability `CanTopUpCredit`
-- [ ] `validazione-biglietti.js` filtra cinema e capability `CanValidateTickets`
-- [ ] `utenti.js` gestisce invito e assegnazioni `CinemaStaff`
-- [ ] Integrazione GDPR/disable aggiornata per revocare assegnazioni
-- [ ] Test `CinemaStaffAuthorizationIntegrationTests` aggiunti
-- [ ] Build backend verde
-- [ ] Build frontend verde
-- [ ] Suite backend completa verde
+- [x] `UserRole.CinemaStaff` aggiunto senza rinumerare ruoli esistenti
+- [x] `UserCinemaAssignment` model + DbContext + migration creati
+- [x] DTO staff/assegnazioni creati
+- [x] `ICinemaAccessService` implementato e registrato in DI
+- [x] Policy `CinemaStaffOrPowerUserOrAdmin` aggiunta
+- [x] Social login bloccato per `CinemaStaff`
+- [x] Admin invite/promozione `CinemaStaff` implementati
+- [x] Endpoint admin assegnazioni implementati
+- [x] Cambio assegnazioni incrementa `AuthVersion`, revoca refresh token e scrive audit
+- [x] Validazione biglietti scoped per cinema implementata
+- [x] Ricarica credito scoped per cinema implementata
+- [x] Gestione show scoped per cinema implementata
+- [x] Frontend route guard riconosce `cinemastaff`
+- [x] Sidebar mostra a `CinemaStaff` solo pagine operative autorizzate
+- [x] `shows.js` riconosce CinemaStaff con endpoint scoped
+- [x] `ricarica-credito.js` riconosce CinemaStaff con endpoint scoped
+- [x] `validazione-biglietti.js` riconosce CinemaStaff con endpoint scoped
+- [x] `utenti.js` gestisce invito e assegnazioni `CinemaStaff`
+- [x] Integrazione GDPR/disable aggiornata per revocare assegnazioni
+- [x] Test `CinemaStaffAuthorizationIntegrationTests` aggiunti
+- [x] Build backend verde
+- [x] Build frontend verde
+- [x] Suite backend completa verde
 
 ---
 

@@ -28,6 +28,7 @@ public class FilmDbContext : DbContext
     public DbSet<ExternalAuthState> ExternalAuthStates { get; set; }
     public DbSet<ExternalAuthExchangeCode> ExternalAuthExchangeCodes { get; set; }
     public DbSet<UserSecurityAuditLog> UserSecurityAuditLogs { get; set; }
+    public DbSet<UserCinemaAssignment> UserCinemaAssignments { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -309,6 +310,41 @@ public class FilmDbContext : DbContext
             entity.HasOne(u => u.CinemaPreferito)
                   .WithMany()
                   .HasForeignKey(u => u.CinemaPreferitoId)
+                  .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<UserCinemaAssignment>(entity =>
+        {
+            entity.HasIndex(e => new { e.UserId, e.CinemaId }).IsUnique();
+            entity.HasIndex(e => new { e.UserId, e.IsActive });
+            entity.HasIndex(e => new { e.CinemaId, e.IsActive });
+            entity.HasIndex(e => e.CreatedByUserId);
+            entity.HasIndex(e => e.UpdatedByUserId);
+            entity.HasIndex(e => e.RevokedByUserId);
+
+            entity.HasOne(a => a.User)
+                  .WithMany(u => u.CinemaAssignments)
+                  .HasForeignKey(a => a.UserId)
+                  .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(a => a.Cinema)
+                  .WithMany()
+                  .HasForeignKey(a => a.CinemaId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(a => a.CreatedByUser)
+                  .WithMany()
+                  .HasForeignKey(a => a.CreatedByUserId)
+                  .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(a => a.UpdatedByUser)
+                  .WithMany()
+                  .HasForeignKey(a => a.UpdatedByUserId)
+                  .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(a => a.RevokedByUser)
+                  .WithMany()
+                  .HasForeignKey(a => a.RevokedByUserId)
                   .OnDelete(DeleteBehavior.SetNull);
         });
     }

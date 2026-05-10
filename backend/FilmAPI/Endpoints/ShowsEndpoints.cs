@@ -1,5 +1,7 @@
 using FilmAPI.DTO;
+using FilmAPI.Model;
 using FilmAPI.Services;
+using System.Security.Claims;
 
 namespace FilmAPI.Endpoints;
 
@@ -13,11 +15,12 @@ public static class ShowsEndpoints
             int? page,
             int? pageSize,
             int? cinemaId,
+            int? salaId,
             int? filmId,
             DateTime? date,
             IShowService service) =>
         {
-            if (!page.HasValue && !pageSize.HasValue && !cinemaId.HasValue && !filmId.HasValue && !date.HasValue)
+            if (!page.HasValue && !pageSize.HasValue && !cinemaId.HasValue && !salaId.HasValue && !filmId.HasValue && !date.HasValue)
             {
                 return Results.Ok(await service.GetAllAsync());
             }
@@ -26,6 +29,7 @@ public static class ShowsEndpoints
                 page ?? 1,
                 pageSize ?? 10,
                 cinemaId,
+                salaId,
                 filmId,
                 date);
             return Results.Ok(result);
@@ -37,10 +41,17 @@ public static class ShowsEndpoints
             return result is null ? Results.NotFound() : Results.Ok(result);
         }).AllowAnonymous();
 
-        group.MapPost("", async (ShowCreateDTO dto, IShowService service) =>
+        group.MapPost("", async (ShowCreateDTO dto, HttpContext context, IShowService service, ICinemaAccessService accessService) =>
         {
             try
             {
+                var userId = GetUserId(context);
+                var role = GetUserRole(context);
+                if (userId != null && role != null)
+                {
+                    await accessService.EnsureCanManageShowsAsync(userId.Value, role.Value, dto.CinemaId);
+                }
+
                 var result = await service.CreateAsync(dto);
                 return Results.Created($"/shows/{result.Id}", result);
             }
@@ -52,12 +63,31 @@ public static class ShowsEndpoints
             {
                 return Results.Conflict(ex.Message);
             }
-        }).RequireAuthorization("PowerUserOrAdmin");
+            catch (UnauthorizedAccessException ex)
+            {
+                return Results.Problem(statusCode: 403, detail: ex.Message);
+            }
+        }).RequireAuthorization("CinemaStaffOrPowerUserOrAdmin");
 
-        group.MapPut("/{id}", async (int id, ShowUpdateDTO dto, IShowService service) =>
+        group.MapPut("/{id}", async (int id, ShowUpdateDTO dto, HttpContext context, IShowService service, ICinemaAccessService accessService) =>
         {
             try
             {
+                var userId = GetUserId(context);
+                var role = GetUserRole(context);
+                if (userId != null && role != null && role != UserRole.Admin && role != UserRole.PowerUser)
+                {
+                    var existingShow = await service.GetByIdAsync(id);
+                    if (existingShow is not null)
+                    {
+                        await accessService.EnsureCanManageShowsAsync(userId.Value, role.Value, existingShow.CinemaId);
+                        if (dto.CinemaId.HasValue && dto.CinemaId.Value != existingShow.CinemaId)
+                        {
+                            await accessService.EnsureCanManageShowsAsync(userId.Value, role.Value, dto.CinemaId.Value);
+                        }
+                    }
+                }
+
                 var result = await service.UpdateAsync(id, dto);
                 return result is null ? Results.NotFound() : Results.Ok(result);
             }
@@ -69,12 +99,27 @@ public static class ShowsEndpoints
             {
                 return Results.Conflict(ex.Message);
             }
-        }).RequireAuthorization("PowerUserOrAdmin");
+            catch (UnauthorizedAccessException ex)
+            {
+                return Results.Problem(statusCode: 403, detail: ex.Message);
+            }
+        }).RequireAuthorization("CinemaStaffOrPowerUserOrAdmin");
 
-        group.MapDelete("/{id}", async (int id, IShowService service) =>
+        group.MapDelete("/{id}", async (int id, HttpContext context, IShowService service, ICinemaAccessService accessService) =>
         {
             try
             {
+                var userId = GetUserId(context);
+                var role = GetUserRole(context);
+                if (userId != null && role != null && role != UserRole.Admin && role != UserRole.PowerUser)
+                {
+                    var existingShow = await service.GetByIdAsync(id);
+                    if (existingShow is not null)
+                    {
+                        await accessService.EnsureCanManageShowsAsync(userId.Value, role.Value, existingShow.CinemaId);
+                    }
+                }
+
                 var result = await service.DeleteAsync(id);
                 return result ? Results.NoContent() : Results.NotFound();
             }
@@ -82,6 +127,25 @@ public static class ShowsEndpoints
             {
                 return Results.Conflict(ex.Message);
             }
-        }).RequireAuthorization("PowerUserOrAdmin");
+            catch (UnauthorizedAccessException ex)
+            {
+                return Results.Problem(statusCode: 403, detail: ex.Message);
+            }
+        }).RequireAuthorization("CinemaStaffOrPowerUserOrAdmin");
+    }
+
+    private static int? GetUserId(HttpContext context)
+    {
+        var claim = context.User.FindFirst("sub")?.Value
+            ?? context.User.FindFirst(System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Sub)?.Value
+            ?? context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        return int.TryParse(claim, out var id) ? id : null;
+    }
+
+    private static UserRole? GetUserRole(HttpContext context)
+    {
+        var roleStr = context.User.FindFirst("role")?.Value
+            ?? context.User.FindFirst(ClaimTypes.Role)?.Value;
+        return Enum.TryParse<UserRole>(roleStr, out var role) ? role : null;
     }
 }

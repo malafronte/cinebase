@@ -25,7 +25,7 @@ public class ShowService : IShowService
             .ToListAsync();
     }
 
-    public async Task<ShowPagedResultDTO> GetPagedAsync(int page, int pageSize, int? cinemaId = null, int? filmId = null, DateTime? date = null)
+    public async Task<ShowPagedResultDTO> GetPagedAsync(int page, int pageSize, int? cinemaId = null, int? salaId = null, int? filmId = null, DateTime? date = null)
     {
         var normalizedPage = page < 1 ? 1 : page;
         var normalizedPageSize = pageSize < 1 ? 10 : pageSize;
@@ -40,6 +40,11 @@ public class ShowService : IShowService
         if (cinemaId.HasValue)
         {
             query = query.Where(s => s.CinemaId == cinemaId.Value);
+        }
+
+        if (salaId.HasValue)
+        {
+            query = query.Where(s => s.SalaId == salaId.Value);
         }
 
         if (filmId.HasValue)

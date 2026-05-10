@@ -91,6 +91,23 @@ const Auth = {
     return payload?.role || null;
   },
 
+  normalizeRole(role) {
+    if (role == null) return '';
+    const value = String(role).trim().toLowerCase();
+    if (value === '2' || value === 'admin') return 'admin';
+    if (value === '1' || value === 'poweruser') return 'poweruser';
+    if (value === '3' || value === 'cinemastaff') return 'cinemastaff';
+    if (value === '0' || value === 'user') return 'user';
+    return value;
+  },
+
+  getDefaultLandingPath() {
+    const role = this.normalizeRole(this.getUserRole());
+    return role === 'cinemastaff' || role === 'poweruser' || role === 'admin'
+      ? '/dashboard.html'
+      : '/index.html';
+  },
+
   parseJwt(token) {
     try {
       const base64Url = token.split('.')[1];
@@ -229,7 +246,7 @@ const Auth = {
     if (safePath) {
       window.location.href = safePath;
     } else {
-      window.location.href = '/index.html';
+      window.location.href = this.getDefaultLandingPath();
     }
   },
 

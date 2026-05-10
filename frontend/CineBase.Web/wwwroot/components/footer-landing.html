@@ -22,9 +22,9 @@
           <li><a href="/registrazione.html" id="footer-register-link" class="hover:text-brand-gold transition-colors">Registrati</a></li>
           <li><a href="/profilo.html" id="footer-profile-link" class="hidden hover:text-brand-gold transition-colors">Profilo</a></li>
           <li><a href="/profilo.html" id="footer-bookings-link" class="hidden hover:text-brand-gold transition-colors">Biglietti</a></li>
-          <li><a href="/films.html" id="footer-films-link" class="hidden hover:text-brand-gold transition-colors admin-only">Film</a></li>
-          <li><a href="/cinemas.html" id="footer-cinemas-link" class="hidden hover:text-brand-gold transition-colors admin-only">Cinema</a></li>
-          <li><a href="/dashboard.html" id="footer-admin-link" class="hidden hover:text-brand-gold transition-colors admin-only">Area Admin</a></li>
+          <li><a href="/films.html" id="footer-films-link" data-footer-roles="poweruser,admin" class="hidden hover:text-brand-gold transition-colors admin-only">Film</a></li>
+          <li><a href="/cinemas.html" id="footer-cinemas-link" data-footer-roles="admin" class="hidden hover:text-brand-gold transition-colors admin-only">Cinema</a></li>
+          <li><a href="/dashboard.html" id="footer-admin-link" data-footer-roles="cinemastaff,poweruser,admin" class="hidden hover:text-brand-gold transition-colors admin-only">Area Admin</a></li>
         </ul>
       </div>
       
@@ -75,6 +75,7 @@
     const value = String(role).trim().toLowerCase();
     if (value === '2' || value === 'admin') return 'admin';
     if (value === '1' || value === 'poweruser') return 'poweruser';
+    if (value === '3' || value === 'cinemastaff') return 'cinemastaff';
     if (value === '0' || value === 'user') return 'user';
     return value;
   }
@@ -82,7 +83,6 @@
   function updateFooterAuthUI() {
     const isLoggedIn = Auth?.isLoggedIn?.() ?? false;
     const role = normalizeRole(isLoggedIn ? (Auth?.getUserRole?.() ?? null) : null);
-    const isAdminOrPowerUser = role === 'admin' || role === 'poweruser';
 
     if (isLoggedIn) {
       if (loginLink) loginLink.classList.add('hidden');
@@ -97,7 +97,11 @@
     }
 
     document.querySelectorAll('footer .admin-only').forEach((el) => {
-      if (isAdminOrPowerUser) {
+      const allowedRoles = (el.getAttribute('data-footer-roles') || 'poweruser,admin')
+        .split(',')
+        .map((item) => item.trim().toLowerCase())
+        .filter(Boolean);
+      if (isLoggedIn && allowedRoles.includes(role)) {
         el.classList.remove('hidden');
       } else {
         el.classList.add('hidden');

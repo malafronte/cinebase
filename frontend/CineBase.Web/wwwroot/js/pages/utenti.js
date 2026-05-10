@@ -11,16 +11,55 @@
     currentUserId: null
   };
 
+  const INVITE_STATE = {
+    rolesLoaded: false,
+    cinemasLoaded: false,
+    roles: [],
+    cinemas: [],
+    selectedCinemaIds: [],
+    capabilitiesByCinemaId: {}
+  };
+
   function roleBadgeClass(ruolo) {
     if (ruolo === 'Admin') return 'bg-brand-error/10 text-brand-error border border-brand-error/20';
     if (ruolo === 'PowerUser') return 'bg-brand-gold-dark/10 text-brand-gold-dark border border-brand-gold-dark/20';
+    if (ruolo === 'CinemaStaff') return 'bg-purple-600/10 text-purple-600 border border-purple-600/20';
     return 'bg-brand-cyan/10 text-brand-cyan border border-brand-cyan/20';
   }
 
   function roleLabel(ruolo) {
     if (ruolo === 'Admin') return 'Admin';
     if (ruolo === 'PowerUser') return 'Power';
+    if (ruolo === 'CinemaStaff') return 'Staff';
     return 'User';
+  }
+
+  function escapeHtml(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function cinemaLabel(cinema) {
+    var parts = [];
+    if (cinema && cinema.citta) parts.push(cinema.citta);
+    if (cinema && cinema.nome) parts.push(cinema.nome);
+    return parts.length > 0 ? parts.join(' - ') : 'Cinema #' + (cinema ? cinema.id : '');
+  }
+
+  function getRoleDefinition(value) {
+    for (var i = 0; i < INVITE_STATE.roles.length; i++) {
+      if (INVITE_STATE.roles[i].value === value) return INVITE_STATE.roles[i];
+    }
+    return null;
+  }
+
+  function roleRequiresCinemaAssignments(value) {
+    var role = getRoleDefinition(value);
+    return role ? !!role.requiresCinemaAssignments : value === 'CinemaStaff';
   }
 
   function formatDate(iso) {
@@ -111,6 +150,9 @@
       rows += '<td class="px-4 py-3"><div class="flex items-center gap-1">';
       rows += '<button onclick="CineBaseUtenti.cambiaRuolo(' + u.id + ',\'' + u.ruolo + '\',\'' + (u.email || '') + '\',' + u.localCredentialsEnabled + ',' + u.isDisabled + ')" class="p-1.5 text-brand-on-surface-variant hover:text-brand-gold rounded-lg" title="Cambia ruolo" aria-label="Cambia ruolo"><i class="fa-solid fa-user-gear"></i></button>';
       rows += '<button onclick="CineBaseUtenti.apriSecurity(' + u.id + ')" class="p-1.5 text-brand-on-surface-variant hover:text-brand-cyan rounded-lg" title="Dettaglio sicurezza" aria-label="Dettaglio sicurezza"><i class="fa-solid fa-shield-halved"></i></button>';
+      if (u.ruolo === 'CinemaStaff') {
+        rows += '<button onclick="CineBaseUtenti.apriAssegnazioni(' + u.id + ')" class="p-1.5 text-brand-on-surface-variant hover:text-purple-600 rounded-lg" title="Gestisci assegnazioni cinema" aria-label="Gestisci assegnazioni cinema"><i class="fa-solid fa-building-circle-check"></i></button>';
+      }
       if (!u.localCredentialsEnabled && !isAnonymized) {
         rows += '<button onclick="CineBaseUtenti.inviaSetupPassword(' + u.id + ')" class="p-1.5 text-brand-on-surface-variant hover:text-brand-gold-dark rounded-lg" title="Invia link setup password" aria-label="Invia link setup password"><i class="fa-solid fa-paper-plane"></i></button>';
       } else if (!isAnonymized) {
@@ -203,10 +245,296 @@
     document.getElementById('modal-invito').classList.remove('hidden');
     document.getElementById('invito-error').classList.add('hidden');
     document.getElementById('form-invito').reset();
+    resetInviteCinemaSelection();
+    populateInviteRoleSelect();
+    renderInviteCinemaPicker();
+    renderInviteSelectedCinemas();
+    renderInviteStaffSection();
+    loadInviteMetadata();
   }
 
   function closeInviteModal() {
     document.getElementById('modal-invito').classList.add('hidden');
+  }
+
+  function normalizeCinemasResult(result) {
+    if (Array.isArray(result)) return result;
+    if (result && Array.isArray(result.items)) return result.items;
+    return [];
+  }
+
+  function resetInviteCinemaSelection() {
+    INVITE_STATE.selectedCinemaIds = [];
+    INVITE_STATE.capabilitiesByCinemaId = {};
+    var searchInput = document.getElementById('invito-cinema-search');
+    if (searchInput) searchInput.value = '';
+  }
+
+  async function loadInviteMetadata() {
+    var errorEl = document.getElementById('invito-error');
+
+    try {
+      var results = await Promise.all([
+        ensureAdminRolesLoaded(),
+        INVITE_STATE.cinemasLoaded ? Promise.resolve(INVITE_STATE.cinemas) : API.getCinemas()
+      ]);
+
+      INVITE_STATE.cinemas = normalizeCinemasResult(results[1]);
+      INVITE_STATE.cinemasLoaded = true;
+
+      populateInviteRoleSelect();
+      renderInviteCinemaPicker();
+      renderInviteSelectedCinemas();
+      renderInviteStaffSection();
+    } catch (err) {
+      if (errorEl) {
+        errorEl.textContent = 'Errore nel caricamento di ruoli o cinema: ' + (err.message || 'riprova');
+        errorEl.classList.remove('hidden');
+      }
+      populateInviteRoleSelect();
+      renderInviteCinemaPicker();
+    }
+  }
+
+  async function ensureAdminRolesLoaded() {
+    if (INVITE_STATE.rolesLoaded) return INVITE_STATE.roles;
+
+    var roles = await API.getAdminAssignableRoles();
+    INVITE_STATE.roles = Array.isArray(roles) ? roles : [];
+    INVITE_STATE.rolesLoaded = true;
+    return INVITE_STATE.roles;
+  }
+
+  function populateInviteRoleSelect() {
+    var select = document.getElementById('invito-ruolo');
+    if (!select) return;
+
+    var currentValue = select.value;
+    if (!INVITE_STATE.rolesLoaded) {
+      select.innerHTML = '<option value="">Caricamento ruoli...</option>';
+      return;
+    }
+
+    var roles = INVITE_STATE.roles.filter(function (role) { return role.canInvite !== false; });
+    var html = '<option value="">Seleziona ruolo</option>';
+    roles.forEach(function (role) {
+      html += '<option value="' + escapeHtml(role.value) + '">' + escapeHtml(role.label || role.value) + '</option>';
+    });
+    select.innerHTML = html;
+
+    if (roles.some(function (role) { return role.value === currentValue; })) {
+      select.value = currentValue;
+    }
+  }
+
+  function populateRoleChangeSelect(hasLocalPw, isDisabled) {
+    var select = document.getElementById('ruolo-nuovo');
+    if (!select) return;
+
+    var currentValue = select.value;
+    if (!INVITE_STATE.rolesLoaded) {
+      select.innerHTML = '<option value="">Caricamento ruoli...</option>';
+      return;
+    }
+
+    var roles = INVITE_STATE.roles.filter(function (role) { return role.canAssignExisting !== false; });
+    var html = '<option value="">Seleziona ruolo</option>';
+    roles.forEach(function (role) {
+      if (role.value !== 'User' && (!hasLocalPw || isDisabled)) return;
+      html += '<option value="' + escapeHtml(role.value) + '">' + escapeHtml(role.label || role.value) + '</option>';
+    });
+    select.innerHTML = html;
+
+    if (roles.some(function (role) { return role.value === currentValue; })) {
+      select.value = currentValue;
+    }
+  }
+
+  function getSelectedInviteCinemas() {
+    return INVITE_STATE.selectedCinemaIds
+      .map(function (id) {
+        return INVITE_STATE.cinemas.find(function (cinema) { return cinema.id === id; });
+      })
+      .filter(Boolean);
+  }
+
+  function getAvailableInviteCinemas() {
+    var search = (document.getElementById('invito-cinema-search')?.value || '').trim().toLowerCase();
+    return INVITE_STATE.cinemas.filter(function (cinema) {
+      if (INVITE_STATE.selectedCinemaIds.indexOf(cinema.id) !== -1) return false;
+      if (!search) return true;
+      var searchable = [cinema.nome, cinema.citta, cinema.indirizzo].join(' ').toLowerCase();
+      return searchable.indexOf(search) !== -1;
+    });
+  }
+
+  function renderInviteCinemaPicker() {
+    var picker = document.getElementById('invito-cinema-picker');
+    var addButton = document.getElementById('btn-invito-add-cinema');
+    if (!picker) return;
+
+    if (!INVITE_STATE.cinemasLoaded) {
+      picker.innerHTML = '<option value="">Caricamento cinema...</option>';
+      if (addButton) addButton.disabled = true;
+      return;
+    }
+
+    if (INVITE_STATE.cinemas.length === 0) {
+      picker.innerHTML = '<option value="">Nessun cinema disponibile</option>';
+      if (addButton) addButton.disabled = true;
+      return;
+    }
+
+    var cinemas = getAvailableInviteCinemas();
+    if (cinemas.length === 0) {
+      picker.innerHTML = '<option value="">Nessun cinema da aggiungere</option>';
+      if (addButton) addButton.disabled = true;
+      return;
+    }
+
+    var html = '<option value="">Seleziona cinema</option>';
+    cinemas.forEach(function (cinema) {
+      html += '<option value="' + cinema.id + '">' + escapeHtml(cinemaLabel(cinema)) + '</option>';
+    });
+    picker.innerHTML = html;
+    if (addButton) addButton.disabled = false;
+  }
+
+  function addInviteCinema() {
+    var picker = document.getElementById('invito-cinema-picker');
+    if (!picker || !picker.value) return;
+
+    var cinemaId = parseInt(picker.value);
+    if (!cinemaId || INVITE_STATE.selectedCinemaIds.indexOf(cinemaId) !== -1) return;
+
+    INVITE_STATE.selectedCinemaIds.push(cinemaId);
+    INVITE_STATE.capabilitiesByCinemaId[cinemaId] = INVITE_STATE.capabilitiesByCinemaId[cinemaId] || {
+      canValidateTickets: false,
+      canTopUpCredit: false,
+      canManageShows: false
+    };
+    renderInviteCinemaPicker();
+    renderInviteSelectedCinemas();
+    renderInviteStaffSection();
+  }
+
+  function removeInviteCinema(cinemaId) {
+    INVITE_STATE.selectedCinemaIds = INVITE_STATE.selectedCinemaIds.filter(function (id) { return id !== cinemaId; });
+    delete INVITE_STATE.capabilitiesByCinemaId[cinemaId];
+    renderInviteCinemaPicker();
+    renderInviteSelectedCinemas();
+    renderInviteStaffSection();
+  }
+
+  function renderInviteSelectedCinemas() {
+    var container = document.getElementById('invito-selected-cinemas');
+    var count = document.getElementById('invito-cinema-count');
+    if (!container) return;
+
+    var selected = getSelectedInviteCinemas();
+    if (count) {
+      count.textContent = selected.length === 1 ? '1 selezionato' : selected.length + ' selezionati';
+    }
+
+    if (selected.length === 0) {
+      container.innerHTML = '<p class="text-xs text-brand-on-surface-variant">Nessun cinema selezionato.</p>';
+      return;
+    }
+
+    var html = '';
+    selected.forEach(function (cinema) {
+      html += '<span class="inline-flex items-center gap-2 rounded-full border border-brand-outline-variant/20 bg-brand-surface px-3 py-1 text-xs text-brand-on-surface">';
+      html += escapeHtml(cinemaLabel(cinema));
+      html += '<button type="button" class="text-brand-on-surface-variant hover:text-brand-error" data-remove-invite-cinema="' + cinema.id + '" title="Rimuovi cinema" aria-label="Rimuovi cinema"><i class="fa-solid fa-xmark"></i></button>';
+      html += '</span>';
+    });
+    container.innerHTML = html;
+  }
+
+  function syncInviteCapabilitiesFromDom() {
+    document.querySelectorAll('.invite-capability-check').forEach(function (check) {
+      var cinemaId = parseInt(check.getAttribute('data-cinema-id'));
+      var cap = check.getAttribute('data-cap');
+      if (!cinemaId || !cap) return;
+
+      var item = INVITE_STATE.capabilitiesByCinemaId[cinemaId] || {
+        canValidateTickets: false,
+        canTopUpCredit: false,
+        canManageShows: false
+      };
+
+      if (cap === 'validatetickets') item.canValidateTickets = check.checked;
+      if (cap === 'topupcredit') item.canTopUpCredit = check.checked;
+      if (cap === 'manageshows') item.canManageShows = check.checked;
+      INVITE_STATE.capabilitiesByCinemaId[cinemaId] = item;
+    });
+  }
+
+  function renderInviteStaffSection() {
+    syncInviteCapabilitiesFromDom();
+
+    var ruolo = document.getElementById('invito-ruolo')?.value;
+    var section = document.getElementById('invito-staff-section');
+    var body = document.getElementById('invito-staff-assignments');
+    if (!section || !body) return;
+
+    if (!roleRequiresCinemaAssignments(ruolo)) {
+      section.classList.add('hidden');
+      body.innerHTML = '<p class="text-sm text-brand-on-surface-variant text-center py-4">Seleziona i cinema e poi il ruolo CinemaStaff.</p>';
+      return;
+    }
+
+    section.classList.remove('hidden');
+
+    var selected = getSelectedInviteCinemas();
+    if (selected.length === 0) {
+      body.innerHTML = '<p class="text-sm text-brand-error text-center py-4">Seleziona prima almeno un cinema operativo.</p>';
+      return;
+    }
+
+    var html = '';
+    selected.forEach(function (cinema) {
+      var caps = INVITE_STATE.capabilitiesByCinemaId[cinema.id] || {};
+      html += '<div class="border border-brand-outline-variant/20 rounded-lg p-3">';
+      html += '<div class="text-sm font-medium text-brand-on-surface mb-2">' + escapeHtml(cinemaLabel(cinema)) + '</div>';
+      html += '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2">';
+      html += '<label class="text-xs flex items-center gap-2 rounded-lg bg-brand-surface px-3 py-2"><input type="checkbox" class="invite-capability-check" data-cinema-id="' + cinema.id + '" data-cap="validatetickets" ' + (caps.canValidateTickets ? ' checked' : '') + '> Valida biglietti</label>';
+      html += '<label class="text-xs flex items-center gap-2 rounded-lg bg-brand-surface px-3 py-2"><input type="checkbox" class="invite-capability-check" data-cinema-id="' + cinema.id + '" data-cap="topupcredit" ' + (caps.canTopUpCredit ? ' checked' : '') + '> Ricarica credito</label>';
+      html += '<label class="text-xs flex items-center gap-2 rounded-lg bg-brand-surface px-3 py-2"><input type="checkbox" class="invite-capability-check" data-cinema-id="' + cinema.id + '" data-cap="manageshows" ' + (caps.canManageShows ? ' checked' : '') + '> Gestisce show</label>';
+      html += '</div></div>';
+    });
+    body.innerHTML = html;
+  }
+
+  function collectInviteStaffAssignments() {
+    syncInviteCapabilitiesFromDom();
+
+    if (INVITE_STATE.selectedCinemaIds.length === 0) {
+      return { ok: false, message: 'Per CinemaStaff devi assegnare almeno un cinema.' };
+    }
+
+    var assignments = [];
+    var invalidCinema = null;
+    INVITE_STATE.selectedCinemaIds.forEach(function (cinemaId) {
+      var caps = INVITE_STATE.capabilitiesByCinemaId[cinemaId] || {};
+      var item = {
+        cinemaId: cinemaId,
+        canValidateTickets: !!caps.canValidateTickets,
+        canTopUpCredit: !!caps.canTopUpCredit,
+        canManageShows: !!caps.canManageShows,
+        isActive: true
+      };
+      if (!item.canValidateTickets && !item.canTopUpCredit && !item.canManageShows) {
+        invalidCinema = cinemaId;
+      }
+      assignments.push(item);
+    });
+
+    if (invalidCinema != null) {
+      return { ok: false, message: 'Ogni cinema assegnato deve avere almeno una capability attiva.' };
+    }
+
+    return { ok: true, assignments: assignments };
   }
 
   async function submitInvite(e) {
@@ -225,8 +553,19 @@
       return;
     }
 
+    var payload = { email: email, nome: nome, cognome: cognome, ruolo: ruolo };
+    if (roleRequiresCinemaAssignments(ruolo)) {
+      var staffAssignments = collectInviteStaffAssignments();
+      if (!staffAssignments.ok) {
+        errorEl.textContent = staffAssignments.message;
+        errorEl.classList.remove('hidden');
+        return;
+      }
+      payload.assignments = staffAssignments.assignments;
+    }
+
     try {
-      var result = await API.createAdminInvite({ email: email, nome: nome, cognome: cognome, ruolo: ruolo });
+      var result = await API.createAdminInvite(payload);
       showToast('Invito inviato con successo a ' + email, 'success');
       closeInviteModal();
       loadUsers();
@@ -256,12 +595,13 @@
     info.innerHTML = '<strong>' + email + '</strong> &mdash; Ruolo attuale: <span class="px-2 py-0.5 rounded-full text-xs font-medium ' + roleBadgeClass(currentRole) + '">' + roleLabel(currentRole) + '</span>';
 
     var select = document.getElementById('ruolo-nuovo');
-    select.innerHTML = '<option value="">Seleziona ruolo</option>';
-    select.innerHTML += '<option value="User">User</option>';
-    if (hasLocalPw && !isDisabled) {
-      select.innerHTML += '<option value="PowerUser">PowerUser</option>';
-      select.innerHTML += '<option value="Admin">Admin</option>';
-    }
+    populateRoleChangeSelect(hasLocalPw, isDisabled);
+    ensureAdminRolesLoaded()
+      .then(function () { populateRoleChangeSelect(hasLocalPw, isDisabled); })
+      .catch(function () {
+        document.getElementById('ruolo-error').textContent = 'Errore nel caricamento dei ruoli disponibili.';
+        document.getElementById('ruolo-error').classList.remove('hidden');
+      });
 
     document.getElementById('modal-ruolo').classList.remove('hidden');
     document.getElementById('ruolo-error').classList.add('hidden');
@@ -305,14 +645,14 @@
       return;
     }
 
-    if ((nuovoRuolo === 'PowerUser' || nuovoRuolo === 'Admin') && form.dataset.hasLocalPw !== '1') {
+    if (nuovoRuolo !== 'User' && form.dataset.hasLocalPw !== '1') {
       errorEl.textContent = 'Impossibile promuovere un utente senza credenziali locali. Invia prima un link per impostare la password.';
       errorEl.classList.remove('hidden');
       return;
     }
 
-    if ((nuovoRuolo === 'PowerUser' || nuovoRuolo === 'Admin') && form.dataset.isDisabled === '1') {
-      errorEl.textContent = 'Impossibile promuovere un account disabilitato.';
+    if (form.dataset.isDisabled === '1') {
+      errorEl.textContent = 'Impossibile modificare il ruolo di un account disabilitato.';
       errorEl.classList.remove('hidden');
       return;
     }
@@ -451,6 +791,27 @@
     var formInvito = document.getElementById('form-invito');
     if (formInvito) formInvito.addEventListener('submit', submitInvite);
 
+    var invitoRuolo = document.getElementById('invito-ruolo');
+    if (invitoRuolo) invitoRuolo.addEventListener('change', renderInviteStaffSection);
+
+    var invitoCinemaSearch = document.getElementById('invito-cinema-search');
+    if (invitoCinemaSearch) invitoCinemaSearch.addEventListener('input', renderInviteCinemaPicker);
+
+    var btnInvitoAddCinema = document.getElementById('btn-invito-add-cinema');
+    if (btnInvitoAddCinema) btnInvitoAddCinema.addEventListener('click', addInviteCinema);
+
+    var selectedInviteCinemas = document.getElementById('invito-selected-cinemas');
+    if (selectedInviteCinemas) {
+      selectedInviteCinemas.addEventListener('click', function (e) {
+        var button = e.target.closest('[data-remove-invite-cinema]');
+        if (!button) return;
+        removeInviteCinema(parseInt(button.getAttribute('data-remove-invite-cinema')));
+      });
+    }
+
+    var inviteStaffAssignments = document.getElementById('invito-staff-assignments');
+    if (inviteStaffAssignments) inviteStaffAssignments.addEventListener('change', syncInviteCapabilitiesFromDom);
+
     var btnChiudiRuolo = document.getElementById('btn-chiudi-ruolo');
     var btnAnnullaRuolo = document.getElementById('btn-annulla-ruolo');
     var modalRuoloBackdrop = document.getElementById('modal-ruolo-backdrop');
@@ -460,6 +821,15 @@
 
     var formRuolo = document.getElementById('form-ruolo');
     if (formRuolo) formRuolo.addEventListener('submit', submitRoleChange);
+
+    var btnChiudiAssegnazioni = document.getElementById('btn-chiudi-assegnazioni');
+    var btnAnnullaAssegnazioni = document.getElementById('btn-annulla-assegnazioni');
+    var modalAssegnazioniBackdrop = document.getElementById('modal-assegnazioni-backdrop');
+    var formAssegnazioni = document.getElementById('form-assegnazioni');
+    if (btnChiudiAssegnazioni) btnChiudiAssegnazioni.addEventListener('click', closeAssegnazioniModal);
+    if (btnAnnullaAssegnazioni) btnAnnullaAssegnazioni.addEventListener('click', closeAssegnazioniModal);
+    if (modalAssegnazioniBackdrop) modalAssegnazioniBackdrop.addEventListener('click', closeAssegnazioniModal);
+    if (formAssegnazioni) formAssegnazioni.addEventListener('submit', submitAssignments);
 
     var btnChiudiSecurity = document.getElementById('btn-chiudi-security');
     var btnChiudiSecurityBottom = document.getElementById('btn-chiudi-security-bottom');
@@ -589,4 +959,117 @@
       });
     })();
   }
+
+  function apriAssegnazioni(userId) {
+    loadAssegnazioniModal(userId).then(function () {
+      if (document.getElementById('modal-assegnazioni')) {
+        document.getElementById('modal-assegnazioni').classList.remove('hidden');
+        document.getElementById('form-assegnazioni').dataset.userId = userId;
+      }
+    });
+  }
+
+  async function loadAssegnazioniModal(userId) {
+    var container = document.getElementById('assegnazioni-body');
+    if (!container) return;
+
+    container.innerHTML = '<div class="text-center py-8"><i class="fa-solid fa-spinner fa-spin text-2xl mb-2"></i><p class="text-sm">Caricamento assegnazioni...</p></div>';
+
+    try {
+      var [assignments, cinemasResult] = await Promise.all([
+        API.getUserCinemaAssignments(userId),
+        API.getCinemas()
+      ]);
+
+      var cinemas = Array.isArray(cinemasResult) ? cinemasResult : (cinemasResult && cinemasResult.items ? cinemasResult.items : []);
+      var existingMap = {};
+      assignments.forEach(function (a) {
+        existingMap[a.cinemaId] = a;
+      });
+
+      var html = '<div class="space-y-3">';
+      cinemas.forEach(function (cinema) {
+        var assign = existingMap[cinema.id];
+        var isActive = assign ? assign.isActive : false;
+        var label = (cinema.citta || '') + ' - ' + (cinema.nome || '');
+        html += '<div class="border border-brand-outline-variant/20 rounded-lg p-3">';
+        html += '<div class="flex items-center justify-between mb-2">';
+        html += '<span class="text-sm font-medium text-brand-on-surface">' + label + '</span>';
+        html += '<label class="flex items-center gap-1 text-xs"><input type="checkbox" class="assignment-check" data-cinema-id="' + cinema.id + '" ' + (isActive ? ' checked' : '') + ' onchange="document.querySelector(\'.assignment-row-' + cinema.id + '\').classList.toggle(\'hidden\', !this.checked)"> Attiva</label>';
+        html += '</div>';
+        html += '<div class="assignment-row-' + cinema.id + (isActive ? '' : ' hidden') + '">';
+        html += '<div class="flex flex-wrap gap-2">';
+        html += '<label class="text-xs flex items-center gap-1"><input type="checkbox" class="assignment-cap-' + cinema.id + '" data-cap="validatetickets" ' + (assign && assign.canValidateTickets ? ' checked' : '') + '> Valida</label>';
+        html += '<label class="text-xs flex items-center gap-1"><input type="checkbox" class="assignment-cap-' + cinema.id + '" data-cap="topupcredit" ' + (assign && assign.canTopUpCredit ? ' checked' : '') + '> Ricarica</label>';
+        html += '<label class="text-xs flex items-center gap-1"><input type="checkbox" class="assignment-cap-' + cinema.id + '" data-cap="manageshows" ' + (assign && assign.canManageShows ? ' checked' : '') + '> Show</label>';
+        html += '</div></div></div>';
+      });
+
+      if (cinemas.length === 0) {
+        html += '<p class="text-sm text-brand-on-surface-variant text-center py-4">Nessun cinema disponibile</p>';
+      }
+
+      html += '</div>';
+      container.innerHTML = html;
+    } catch (err) {
+      container.innerHTML = '<p class="text-sm text-brand-error text-center py-4">Errore nel caricamento: ' + (err.message || '') + '</p>';
+    }
+  }
+
+  async function submitAssignments(e) {
+    e.preventDefault();
+    var form = document.getElementById('form-assegnazioni');
+    var userId = parseInt(form.dataset.userId);
+    if (!userId) return;
+
+    var assignments = [];
+    document.querySelectorAll('.assignment-check').forEach(function (check) {
+      var cinemaId = parseInt(check.getAttribute('data-cinema-id'));
+      if (check.checked) {
+        var valida = document.querySelector('.assignment-cap-' + cinemaId + '[data-cap="validatetickets"]');
+        var ricarica = document.querySelector('.assignment-cap-' + cinemaId + '[data-cap="topupcredit"]');
+        var show = document.querySelector('.assignment-cap-' + cinemaId + '[data-cap="manageshows"]');
+        assignments.push({
+          cinemaId: cinemaId,
+          canValidateTickets: valida ? valida.checked : false,
+          canTopUpCredit: ricarica ? ricarica.checked : false,
+          canManageShows: show ? show.checked : false,
+          isActive: true
+        });
+      } else {
+        assignments.push({
+          cinemaId: cinemaId,
+          canValidateTickets: false,
+          canTopUpCredit: false,
+          canManageShows: false,
+          isActive: false
+        });
+      }
+    });
+
+    try {
+      await API.updateUserCinemaAssignments(userId, { assignments: assignments });
+      showToast('Assegnazioni aggiornate. Sessioni revocate.', 'success');
+      closeAssegnazioniModal();
+      loadUsers();
+    } catch (err) {
+      var emsg = 'Errore nell\'aggiornamento assegnazioni.';
+      if (err.message) {
+        var parsed = tryParseError(err.message);
+        if (parsed) emsg = parsed;
+        else emsg = err.message;
+      }
+      showToast(emsg, 'error');
+    }
+  }
+
+  function closeAssegnazioniModal() {
+    document.getElementById('modal-assegnazioni').classList.add('hidden');
+  }
+
+  Object.assign(window.CineBaseUtenti, {
+    apriAssegnazioni: apriAssegnazioni,
+    submitAssignments: submitAssignments,
+    closeAssegnazioniModal: closeAssegnazioniModal
+  });
 })();

@@ -1,29 +1,29 @@
 var RouteGuard = (function () {
   var PAGE_PERMISSIONS = {
-    '/index.html': { roles: ['anonimo', 'user', 'poweruser', 'admin'], authRequired: false },
-    '/programmazione.html': { roles: ['anonimo', 'user', 'poweruser', 'admin'], authRequired: false },
-    '/scheda-film.html': { roles: ['anonimo', 'user', 'poweruser', 'admin'], authRequired: false },
-    '/my-cinemas.html': { roles: ['anonimo', 'user', 'poweruser', 'admin'], authRequired: false },
+    '/index.html': { roles: ['anonimo', 'user', 'cinemastaff', 'poweruser', 'admin'], authRequired: false },
+    '/programmazione.html': { roles: ['anonimo', 'user', 'cinemastaff', 'poweruser', 'admin'], authRequired: false },
+    '/scheda-film.html': { roles: ['anonimo', 'user', 'cinemastaff', 'poweruser', 'admin'], authRequired: false },
+    '/my-cinemas.html': { roles: ['anonimo', 'user', 'cinemastaff', 'poweruser', 'admin'], authRequired: false },
     '/login.html': { roles: ['anonimo'], authRequired: false, anonymousOnly: true },
     '/registrazione.html': { roles: ['anonimo'], authRequired: false, anonymousOnly: true },
-    '/dashboard.html': { roles: ['poweruser', 'admin'], authRequired: true },
+    '/dashboard.html': { roles: ['cinemastaff', 'poweruser', 'admin'], authRequired: true },
     '/films.html': { roles: ['poweruser', 'admin'], authRequired: true },
     '/registi.html': { roles: ['poweruser', 'admin'], authRequired: true },
-    '/cinemas.html': { roles: ['poweruser', 'admin'], authRequired: true },
-    '/shows.html': { roles: ['poweruser', 'admin'], authRequired: true },
+    '/cinemas.html': { roles: ['admin'], authRequired: true },
+    '/shows.html': { roles: ['cinemastaff', 'poweruser', 'admin'], authRequired: true },
     '/categorie.html': { roles: ['poweruser', 'admin'], authRequired: true },
     '/sale.html': { roles: ['poweruser', 'admin'], authRequired: true },
-    '/ricarica-credito.html': { roles: ['poweruser', 'admin'], authRequired: true },
-    '/validazione-biglietti.html': { roles: ['poweruser', 'admin'], authRequired: true },
+    '/ricarica-credito.html': { roles: ['cinemastaff', 'poweruser', 'admin'], authRequired: true },
+    '/validazione-biglietti.html': { roles: ['cinemastaff', 'poweruser', 'admin'], authRequired: true },
     '/utenti.html': { roles: ['admin'], authRequired: true },
-    '/profilo.html': { roles: ['user', 'poweruser', 'admin'], authRequired: true },
-    '/acquista.html': { roles: ['user', 'poweruser', 'admin'], authRequired: true },
-    '/pagamento.html': { roles: ['user', 'poweruser', 'admin'], authRequired: true },
-    '/esito-acquisto.html': { roles: ['user', 'poweruser', 'admin'], authRequired: true },
-    '/recupera-password.html': { roles: ['anonimo', 'user', 'poweruser', 'admin'], authRequired: false },
-    '/reimposta-password.html': { roles: ['anonimo', 'user', 'poweruser', 'admin'], authRequired: false },
-    '/social-login-complete.html': { roles: ['anonimo', 'user', 'poweruser', 'admin'], authRequired: false },
-    '/conferma-cancellazione.html': { roles: ['anonimo', 'user', 'poweruser', 'admin'], authRequired: false }
+    '/profilo.html': { roles: ['user', 'cinemastaff', 'poweruser', 'admin'], authRequired: true },
+    '/acquista.html': { roles: ['user', 'cinemastaff', 'poweruser', 'admin'], authRequired: true },
+    '/pagamento.html': { roles: ['user', 'cinemastaff', 'poweruser', 'admin'], authRequired: true },
+    '/esito-acquisto.html': { roles: ['user', 'cinemastaff', 'poweruser', 'admin'], authRequired: true },
+    '/recupera-password.html': { roles: ['anonimo', 'user', 'cinemastaff', 'poweruser', 'admin'], authRequired: false },
+    '/reimposta-password.html': { roles: ['anonimo', 'user', 'cinemastaff', 'poweruser', 'admin'], authRequired: false },
+    '/social-login-complete.html': { roles: ['anonimo', 'user', 'cinemastaff', 'poweruser', 'admin'], authRequired: false },
+    '/conferma-cancellazione.html': { roles: ['anonimo', 'user', 'cinemastaff', 'poweruser', 'admin'], authRequired: false }
   };
 
   var ACCESS_TOKEN_KEY = 'cb_access_token';
@@ -45,6 +45,7 @@ var RouteGuard = (function () {
     var value = String(role).trim().toLowerCase();
     if (value === '2' || value === 'admin') return 'admin';
     if (value === '1' || value === 'poweruser') return 'poweruser';
+    if (value === '3' || value === 'cinemastaff') return 'cinemastaff';
     if (value === '0' || value === 'user') return 'user';
     return 'anonimo';
   }
@@ -218,6 +219,12 @@ var RouteGuard = (function () {
     return payload.role || null;
   }
 
+  function getDefaultLandingPath(role) {
+    return role === 'cinemastaff' || role === 'poweruser' || role === 'admin'
+      ? '/dashboard.html'
+      : '/index.html';
+  }
+
   async function ensureAuthReadyForRefresh(permission) {
     if (!isGuardedPermission(permission)) return;
     if (isTokenValid()) return;
@@ -253,7 +260,7 @@ var RouteGuard = (function () {
         window.location.replace(redirect);
       } else {
         resolveGuard(false);
-        window.location.replace('/index.html');
+        window.location.replace(getDefaultLandingPath(role));
       }
       return false;
     }

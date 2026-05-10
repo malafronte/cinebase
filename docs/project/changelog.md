@@ -2,6 +2,111 @@
 
 ## 2026-05-10
 
+### Iterazione 5 — FASE 7.2.x: Fix runtime e UX CinemaStaff post-smoke
+
+#### Fixed — Admin utenti e inviti CinemaStaff
+- Applicata migration `AddCinemaStaffAssignments` al database reale locale.
+- `UserAdminService.GetUsersPagedAsync`: rimosse proiezioni EF non traducibili (`string.Join`/filtered include nella query SQL); composizione dei nomi cinema staff fatta in memoria.
+- `frontend/CineBase.Web/wwwroot/js/api.js`: parsing errori backend esteso a `{ error }`, oltre a `{ message }` e `{ title }`.
+- Invito `CinemaStaff` con email già esistente social-only: il backend restituisce un messaggio operativo per inviare prima il link setup password, poi assegnare cinema e cambiare ruolo.
+
+#### Changed — Modale invito e ruoli dinamici
+- `GET /admin/utenti/roles`: nuovo endpoint AdminOnly per esporre i ruoli assegnabili dal backend con metadati `RequiresCinemaAssignments`, `CanInvite`, `CanAssignExisting`.
+- `utenti.html` / `js/pages/utenti.js`: rimosse liste ruolo hardcoded dal modale invito; i ruoli arrivano dall'API.
+- Modale invito `CinemaStaff` rifatto: prima selezione compatta di uno o più cinema da API con ricerca/dropdown e chip rimovibili, poi scelta ruolo e capability solo sui cinema selezionati.
+- Modale cambio ruolo aggiornato per usare lo stesso endpoint ruoli.
+
+#### Fixed — Login, route guard e navigazione CinemaStaff
+- `route-guard.js`: aggiunto `cinemastaff` alle pagine pubbliche compatibili e mantenute le pagine operative autorizzate (`dashboard`, `shows`, `ricarica-credito`, `validazione-biglietti`).
+- `auth.js` e `login.js`: redirect predefinito per `CinemaStaff`, `PowerUser` e `Admin` verso `dashboard.html` dopo login.
+- `api.js`: `enforceAdminAreaAccess()` usa le stesse policy pagina esposte da `RouteGuard`, evitando blocchi client non coerenti con i permessi staff.
+- Corretto loop su `index.html?forbidden=true` dopo primo login locale di un `CinemaStaff`.
+- `components/navbar-landing.html` e `components/footer-landing.html`: pulsante/link `Area Admin` visibile anche a `CinemaStaff`; footer limita i link globali in base al ruolo.
+
+#### Changed — Cinema autorizzati nelle pagine operative
+- `shows.html` / `js/pages/shows.js`: per `CinemaStaff`, dropdown e filtro cinema vengono caricati da `GET /staff/me/cinemas` e filtrati su `CanManageShows`.
+- `validazione-biglietti.html` / `js/pages/validazione-biglietti.js`: per `CinemaStaff`, dropdown cinema caricato da `GET /staff/me/cinemas` e filtrato su `CanValidateTickets`.
+- `validazione-biglietti.js` + `api.js`: la lookup biglietto passa `cinemaId` a `GET /admin/tickets/validate/{code}` per rispettare lo scope backend dello staff.
+
+#### Fixed — Filtro sala workspace show
+- `frontend/CineBase.Web/wwwroot/js/pages/shows.js`: il filtro sala ora invia `params.salaId` invece di ignorare il valore selezionato.
+- `frontend/CineBase.Web/wwwroot/js/api.js`: `API.getShows()` serializza `salaId` nella query string.
+- `backend/FilmAPI/Endpoints/ShowsEndpoints.cs`: `GET /shows` accetta `salaId`.
+- `backend/FilmAPI/Services/IShowService.cs` e `ShowService.cs`: `GetPagedAsync` filtra anche per `SalaId`.
+
+#### Verified
+- `node --check` sui file JS modificati: **OK**.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK**.
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK**; warning MSB3026 possibile se il server backend è già in esecuzione e blocca `FilmAPI.exe`.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **338/338 PASS, 0 FAIL, 0 SKIP**.
+
+---
+
+### Iterazione 5 — FASE 7.2: CinemaStaff scoped per cinema e permessi operativi
+
+#### Added — Backend model & migration
+- `Model/UserRole.cs`: aggiunto `CinemaStaff = 3` senza rinumerare `User=0`, `PowerUser=1`, `Admin=2`
+- `Model/UserCinemaAssignment.cs`: entità con `UserId`, `CinemaId`, `CanValidateTickets`, `CanTopUpCredit`, `CanManageShows`, `IsActive`, `CreatedAtUtc`, audit byUser
+- `Migrations/..._AddCinemaStaffAssignments.cs`: tabella `UserCinemaAssignments` con unique (UserId, CinemaId) e indici
+- `Model/User.cs`: navigation `CinemaAssignments`
+
+#### Added — CinemaAccessService
+- `Services/ICinemaAccessService.cs` + `Services/CinemaAccessService.cs`: autorizzazione scoped per cinema — `GetOperationalCinemasAsync`, `CanValidateTicketsAsync`, `CanTopUpCreditAsync`, `CanManageShowsAsync`, metodi `Ensure*`
+- PowerUser/Admin restituiscono sempre autorizzato su tutti i cinema; CinemaStaff consulta `UserCinemaAssignment` attive
+
+#### Added — DTOs
+- `DTO/CinemaStaffDTO.cs`: `CinemaStaffAssignmentDTO`, `CinemaStaffAssignmentUpsertDTO`, `CinemaStaffAssignmentsUpdateDTO`, `OperationalCinemaDTO`, `StaffOperationalCinemasResponseDTO`
+- `DTO/UserDataExportDTO.cs`: aggiunto `CinemaStaffAssignments`
+
+#### Changed — Auth & authorization policies
+- `Program.cs`: aggiunte policy `CinemaStaffOrPowerUserOrAdmin` e `GlobalBackoffice`; registrato `ICinemaAccessService` in DI
+- `ExternalAuthService.cs`: la logica `existingUser.Ruolo != UserRole.User` blocca già `CinemaStaff` dal social login (nessuna modifica necessaria)
+
+#### Added — Endpoints
+- `GET /staff/me/cinemas` [CinemaStaffOrPowerUserOrAdmin]: elenco cinema operativi e capability
+- `GET /admin/utenti/{id}/cinema-assignments` [AdminOnly]: lista assegnazioni staff
+- `PUT /admin/utenti/{id}/cinema-assignments` [AdminOnly]: aggiorna assegnazioni, incrementa AuthVersion, revoca sessioni, audit
+
+#### Changed — Scoped endpoints
+- `ValidazioneBigliettiEndpoints`: policy `CinemaStaffOrPowerUserOrAdmin`; `cinemaId` obbligatorio per staff; verifica ticket-cinema coerente con autorizzazione
+- `CreditoEndpoints`: policy `CinemaStaffOrPowerUserOrAdmin`; `CinemaId` obbligatorio per staff; storico filtrato sui cinema autorizzati; search utenti richiede email per staff
+- `ShowsEndpoints`: policy `CinemaStaffOrPowerUserOrAdmin` su POST/PUT/DELETE; verifica cinema su ogni operazione
+
+#### Changed — UserAdminService
+- `CreateInviteAsync`: supporto `Ruolo = CinemaStaff` con almeno una assegnazione attiva
+- `UpdateUserRoleAsync`: transizioni da/verso CinemaStaff con controllo assegnazioni; downgrade revoca assegnazioni
+- `GetUsersPagedAsync`: include `StaffAssignmentsCount`, `StaffAssignedCinemaNames`
+- `GetUserSecurityAsync`: include `StaffAssignments`
+- Nuovi metodi: `GetUserCinemaAssignmentsAsync`, `UpdateUserCinemaAssignmentsAsync`
+
+#### Changed — DTOs
+- `CreateAdminUserInviteDTO`: ruolo ammette `CinemaStaff`; aggiunta lista opzionale `Assignments`
+- `UpdateRuoloDTO`: regex ammette `CinemaStaff`
+- `AdminUserListItemDTO`: `StaffAssignmentsCount`, `StaffAssignedCinemaNames`
+- `AdminUserSecurityDTO`: `StaffAssignments`
+
+#### Changed — Integration
+- `CreditoService.ICreditoService`: nuovo metodo `GetTopUpsFilteredAsync` per storico filtrato staff
+- `AccountDeletionService.AnonymizeUserInternalAsync`: revoca assegnazioni staff attive
+- `AccountDeletionService.ExportUserDataAsync`: include `CinemaStaffAssignments`
+
+#### Added — Frontend
+- `js/route-guard.js`: ruolo `cinemastaff` normalizzato; PAGE_PERMISSIONS per dashboard/shows/ricarica/validazione/profilo
+- `js/api.js`: ruolo `cinemastaff` normalizzato; metodi `getOperationalCinemas`, `getUserCinemaAssignments`, `updateUserCinemaAssignments`
+- `js/admin-shell.js`: sidebar con `data-admin-roles`; Film/Registi/Cinema/Categorie/Sale visibili solo PowerUser/Admin
+- `utenti.html`: filtro ruolo include CinemaStaff; modale assegnazioni cinema con capability checkbox
+- `js/pages/utenti.js`: badge CinemaStaff, label Staff, azione `apriAssegnazioni`, modale update assegnazioni
+
+#### Added — Tests
+- `tests/backend/Integration/CinemaStaffAuthorizationIntegrationTests.cs`: 11 test (enum, modello, inviti, assegnazioni, RBAC, endpoint staff)
+
+#### Verified
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **338/338 PASS, 0 FAIL, 0 SKIP**.
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK** (0 warning, 0 errori).
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK** (0 warning, 0 errori).
+
+---
+
 ### Iterazione 5 — FASE 7.1: GDPR: cancellazione account, portabilità dati e anonimizzazione
 
 #### Added — Backend models & migration

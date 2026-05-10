@@ -29,6 +29,8 @@ public class AdminUserListItemDTO
     public string? LastLoginProvider { get; set; }
     public DateTime? AnonymizedAtUtc { get; set; }
     public List<string> ExternalProviders { get; set; } = new();
+    public int StaffAssignmentsCount { get; set; }
+    public string? StaffAssignedCinemaNames { get; set; }
 }
 
 public class AdminUserPagedResultDTO
@@ -56,8 +58,10 @@ public class CreateAdminUserInviteDTO
     public string Cognome { get; set; } = string.Empty;
 
     [Required]
-    [RegularExpression("^(PowerUser|Admin)$")]
+    [RegularExpression("^(PowerUser|Admin|CinemaStaff)$")]
     public string Ruolo { get; set; } = string.Empty;
+
+    public List<CinemaStaffAssignmentUpsertDTO>? Assignments { get; set; }
 }
 
 public class AdminUserSecurityDTO
@@ -78,11 +82,21 @@ public class AdminUserSecurityDTO
     public DateTime DataRegistrazione { get; set; }
     public DateTime? AnonymizedAtUtc { get; set; }
     public List<ExternalLoginInfoDTO> ExternalLogins { get; set; } = new();
+    public List<CinemaStaffAssignmentDTO> StaffAssignments { get; set; } = new();
 }
 
 public class UpdateRuoloDTO
 {
     [Required]
-    [RegularExpression("^(User|PowerUser|Admin)$")]
+    [RegularExpression("^(User|PowerUser|Admin|CinemaStaff)$")]
     public string NuovoRuolo { get; set; } = string.Empty;
+}
+
+public class AdminAssignableRoleDTO
+{
+    public string Value { get; set; } = string.Empty;
+    public string Label { get; set; } = string.Empty;
+    public bool RequiresCinemaAssignments { get; set; }
+    public bool CanInvite { get; set; }
+    public bool CanAssignExisting { get; set; }
 }

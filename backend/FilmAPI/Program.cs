@@ -82,6 +82,7 @@ builder.Services.AddScoped<IAccountEmailService, AccountEmailService>();
 builder.Services.AddScoped<IUserSecurityAuditService, UserSecurityAuditService>();
 builder.Services.AddScoped<IExternalAuthService, ExternalAuthService>();
 builder.Services.AddScoped<IAccountDeletionService, AccountDeletionService>();
+builder.Services.AddScoped<ICinemaAccessService, CinemaAccessService>();
 builder.Services.AddScoped<IExternalAuthProvider, GoogleExternalAuthProvider>();
 builder.Services.AddScoped<IExternalAuthProvider, MicrosoftExternalAuthProvider>();
 builder.Services.AddHttpClient<GoogleExternalAuthProvider>();
@@ -135,6 +136,12 @@ builder.Services.AddAuthorization(options =>
         policy.RequireAssertion(context =>
             context.User.HasClaim(c => (c.Type == "role" || c.Type == System.Security.Claims.ClaimTypes.Role) && c.Value == "Admin")));
     options.AddPolicy("PowerUserOrAdmin", policy =>
+        policy.RequireAssertion(context =>
+            context.User.HasClaim(c => (c.Type == "role" || c.Type == System.Security.Claims.ClaimTypes.Role) && (c.Value == "PowerUser" || c.Value == "Admin"))));
+    options.AddPolicy("CinemaStaffOrPowerUserOrAdmin", policy =>
+        policy.RequireAssertion(context =>
+            context.User.HasClaim(c => (c.Type == "role" || c.Type == System.Security.Claims.ClaimTypes.Role) && (c.Value == "CinemaStaff" || c.Value == "PowerUser" || c.Value == "Admin"))));
+    options.AddPolicy("GlobalBackoffice", policy =>
         policy.RequireAssertion(context =>
             context.User.HasClaim(c => (c.Type == "role" || c.Type == System.Security.Claims.ClaimTypes.Role) && (c.Value == "PowerUser" || c.Value == "Admin"))));
     options.AddPolicy("Authenticated", policy =>

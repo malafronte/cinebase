@@ -859,6 +859,72 @@ namespace FilmAPI.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("FilmAPI.Model.UserCinemaAssignment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("CanManageShows")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool>("CanTopUpCredit")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool>("CanValidateTickets")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<int>("CinemaId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int?>("CreatedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<DateTime?>("RevokedAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int?>("RevokedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int?>("UpdatedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("RevokedByUserId");
+
+                    b.HasIndex("UpdatedByUserId");
+
+                    b.HasIndex("CinemaId", "IsActive");
+
+                    b.HasIndex("UserId", "CinemaId")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "IsActive");
+
+                    b.ToTable("UserCinemaAssignments");
+                });
+
             modelBuilder.Entity("FilmAPI.Model.UserExternalLogin", b =>
                 {
                     b.Property<int>("Id")
@@ -1244,6 +1310,46 @@ namespace FilmAPI.Migrations
                     b.Navigation("CinemaPreferito");
                 });
 
+            modelBuilder.Entity("FilmAPI.Model.UserCinemaAssignment", b =>
+                {
+                    b.HasOne("FilmAPI.Model.Cinema", "Cinema")
+                        .WithMany()
+                        .HasForeignKey("CinemaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FilmAPI.Model.User", "CreatedByUser")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("FilmAPI.Model.User", "RevokedByUser")
+                        .WithMany()
+                        .HasForeignKey("RevokedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("FilmAPI.Model.User", "UpdatedByUser")
+                        .WithMany()
+                        .HasForeignKey("UpdatedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("FilmAPI.Model.User", "User")
+                        .WithMany("CinemaAssignments")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Cinema");
+
+                    b.Navigation("CreatedByUser");
+
+                    b.Navigation("RevokedByUser");
+
+                    b.Navigation("UpdatedByUser");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("FilmAPI.Model.UserExternalLogin", b =>
                 {
                     b.HasOne("FilmAPI.Model.User", "User")
@@ -1320,6 +1426,8 @@ namespace FilmAPI.Migrations
                     b.Navigation("AccountActionTokens");
 
                     b.Navigation("Biglietti");
+
+                    b.Navigation("CinemaAssignments");
 
                     b.Navigation("ExternalLogins");
 

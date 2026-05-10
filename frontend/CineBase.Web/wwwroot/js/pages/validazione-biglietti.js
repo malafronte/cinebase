@@ -7,6 +7,7 @@ let scannerActive = false;
 let recentValidations = [];
 let validationMode = 'normal'; // 'normal' | 'auto'
 let autoValidatePending = false;
+let currentRole = '';
 
 function normalizeCollection(data) {
   if (Array.isArray(data)) return data;
@@ -15,7 +16,32 @@ function normalizeCollection(data) {
   return [];
 }
 
+function getCurrentRole() {
+  if (typeof Auth === 'undefined' || !Auth) return '';
+  if (typeof Auth.normalizeRole === 'function') return Auth.normalizeRole(Auth.getUserRole?.());
+  const value = String(Auth.getUserRole?.() ?? '').trim().toLowerCase();
+  if (value === '3' || value === 'cinemastaff') return 'cinemastaff';
+  if (value === '2' || value === 'admin') return 'admin';
+  if (value === '1' || value === 'poweruser') return 'poweruser';
+  if (value === '0' || value === 'user') return 'user';
+  return value;
+}
+
+function normalizeOperationalCinemas(data, capability) {
+  const cinemas = normalizeCollection(data?.cinemas ?? data?.Cinemas ?? data);
+  const pascalCapability = capability.charAt(0).toUpperCase() + capability.slice(1);
+  return cinemas
+    .filter(c => c && (c[capability] ?? c[pascalCapability]) !== false)
+    .map(c => ({
+      id: c.cinemaId ?? c.CinemaId ?? c.id,
+      nome: c.cinemaNome ?? c.CinemaNome ?? c.nome ?? '',
+      citta: c.cinemaCitta ?? c.CinemaCitta ?? c.citta ?? ''
+    }))
+    .filter(c => c.id != null);
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
+  currentRole = getCurrentRole();
   loadValidationMode();
   await loadCinemas();
   populateCinemaSelect();
@@ -87,6 +113,11 @@ function updateModeUI() {
 
 async function loadCinemas() {
   try {
+    if (currentRole === 'cinemastaff') {
+      allCinemas = normalizeOperationalCinemas(await API.getOperationalCinemas(), 'canValidateTickets');
+      return;
+    }
+
     allCinemas = normalizeCollection(await API.getCinemas());
   } catch (e) {
     console.error('Error loading cinemas:', e);
@@ -96,6 +127,16 @@ async function loadCinemas() {
 function populateCinemaSelect() {
   const select = document.getElementById('validazione-cinema');
   if (!select) return;
+
+  if (allCinemas.length === 0) {
+    select.innerHTML = '<option value="">Nessun cinema autorizzato</option>';
+    select.disabled = true;
+    selectedCinemaId = null;
+    localStorage.removeItem('cb_validation_cinema');
+    return;
+  }
+
+  select.disabled = false;
   select.innerHTML = '<option value="">Seleziona cinema operativo...</option>' +
     allCinemas.map(c => `<option value="${c.id}">${c.nome} - ${c.citta}</option>`).join('');
 
@@ -103,6 +144,12 @@ function populateCinemaSelect() {
   if (saved && allCinemas.some(c => String(c.id) === saved)) {
     select.value = saved;
     selectedCinemaId = Number(saved);
+  } else if (currentRole === 'cinemastaff' && allCinemas.length === 1) {
+    select.value = String(allCinemas[0].id);
+    selectedCinemaId = Number(allCinemas[0].id);
+    localStorage.setItem('cb_validation_cinema', String(selectedCinemaId));
+  } else if (saved) {
+    localStorage.removeItem('cb_validation_cinema');
   }
 
   select.addEventListener('change', () => {
@@ -244,6 +291,11 @@ async function lookupTicket() {
     return;
   }
 
+  if (currentRole === 'cinemastaff' && !selectedCinemaId) {
+    showToast('Seleziona il cinema operativo prima di verificare il biglietto', 'warning');
+    return;
+  }
+
   const lookupResult = document.getElementById('lookup-result');
   const lookupDetail = document.getElementById('lookup-detail');
   const lookupActions = document.getElementById('lookup-actions');
@@ -255,7 +307,7 @@ async function lookupTicket() {
   if (lookupResult) lookupResult.classList.remove('hidden');
 
   try {
-    const ticket = await API.lookupTicket(code);
+    const ticket = await API.lookupTicket(code, selectedCinemaId);
     currentLookupData = ticket;
     renderLookupDetail(ticket);
   } catch (error) {
