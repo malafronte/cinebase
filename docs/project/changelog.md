@@ -2,6 +2,33 @@
 
 ## 2026-05-10
 
+### Iterazione 5 — FASE 7: Frontend admin gestione utenti elevati
+
+#### Added — Frontend admin page
+- `frontend/CineBase.Web/wwwroot/utenti.html`: pagina admin di gestione utenti con tabella paginata/filtrata, modale invito PowerUser/Admin, modale cambio ruolo, modale dettaglio sicurezza, modale conferma personalizzato.
+- `frontend/CineBase.Web/wwwroot/js/pages/utenti.js`: logica completa per listing utenti (`API.getUtenti`), creazione inviti (`API.createAdminInvite`), cambio ruolo (`API.updateRuolo`), invio setup password (`API.sendPasswordSetup`), dettaglio sicurezza (`API.getUserSecurity`).
+
+#### Added — UI features
+- Badge ruolo theme-aware: Admin (`brand-error`), PowerUser (`brand-gold-dark`), User (`brand-cyan`).
+- Badge provider: Google (`brand-error`), Microsoft (`fa-microsoft` blu).
+- Badge credenziali: attive (`brand-emerald`), solo social (`brand-gold-dark`).
+- Badge stato disabilitato (`brand-outline`).
+- Filtro per ruolo e ricerca per email/nome con paginazione completa.
+- Modale conferma custom (`showConfirm`) invece di `confirm()` nativo per l'invio link setup password.
+- Tutti i colori usano variabili brand CSS theme-aware (light/dark automatico).
+
+#### Changed — Infrastructure
+- `frontend/CineBase.Web/wwwroot/js/admin-shell.js`: aggiunto link sidebar "Utenti" (`data-admin-roles="admin"`) visibile solo ad Admin; `applyRoleVisibility()` per filtri ruolo sui link sidebar.
+- `frontend/CineBase.Web/wwwroot/js/route-guard.js`: aggiunto `utenti.html` con ruoli `['admin']`.
+- `frontend/CineBase.Web/wwwroot/js/template-loader.js`: aggiunto `utenti.html` a `adminShellPaths`.
+- `frontend/CineBase.Web/wwwroot/js/api.js`: aggiunto `utenti.html` a `isAdminAreaPath`.
+
+#### Verified
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **305/305 PASS, 0 FAIL, 0 SKIP**.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK** (0 warning, 0 errori).
+
+---
+
 ### Iterazione 5 — FASE 6.1: Fix e miglioramenti profilo, cinema preferito e UX account
 
 #### Fixed — Recupero password anti-enumerazione

@@ -20,7 +20,7 @@ Branch target suggerito: `dev_iteration_5`
 | FASE 5 - Backend admin utenti: creazione, invito, elevazione e hardening ruoli | **Completata** | 2026-05-10 | `IUserAdminService` esteso; `UserAdminService` con listing paginato/filtrato, inviti, cambio ruolo hardenizzato e invio setup password; `AdminInvite` supportato in `ResetPasswordAsync`; 5 endpoint admin; 30 nuovi test; 305/305 PASS |
 | FASE 6 - Frontend login, recupero password e sicurezza profilo | **Completata** | 2026-05-10 | Bottoni social login/registrazione, pagine recupero/reset/social complete, sezione sicurezza account in profilo, redirect frontend sicuri; fix OIDC reali Google/Microsoft; backend 305/305 PASS; frontend build OK |
 | FASE 6.1 - Fix e miglioramenti profilo, cinema preferito e UX account | **Completata** | 2026-05-10 | Recupero password anti-enumerazione rifinito; cinema preferito persistente da `my-cinemas`; profilo riorganizzato in dashboard con accordion chiusi di default; ordini/biglietti paginati; navbar Biglietti apre la sezione dedicata; backend 305/305 PASS; frontend build OK |
-| FASE 7 - Frontend admin gestione utenti elevati | **Pianificata** | - | Nuova pagina `utenti.html`, creazione Power/Admin, elevazione utenti esistenti e indicatori sicurezza |
+| FASE 7 - Frontend admin gestione utenti elevati | **Completata** | 2026-05-10 | `utenti.html` + `utenti.js` creati; tabella paginata/filtrata; modali invito PowerUser/Admin, cambio ruolo, dettaglio sicurezza; sidebar link Admin-only; route guard AdminOnly; UI theme-aware con brand token; 305/305 PASS; frontend build OK |
 | FASE 7.1 - GDPR: cancellazione account, portabilità dati e anonimizzazione | **Pianificata** | - | Auto-cancellazione con conferma email; cancellazione admin; export dati personali (JSON); anonimizzazione selettiva per transazioni fiscali; toggle IsDisabled |
 | FASE 8 - Test automatici estesi auth/security | **Pianificata** | - | Integration test per password, social, admin utenti, RBAC, audit, token replay e validazione Microsoft multi-audience |
 | FASE 9 - Smoke test runtime e verifica manuale sicurezza | **Pianificata** | - | Verifica browser completa Admin/Power/User/anonimo, provider reali dove possibile, email reale opzionale |
@@ -1297,14 +1297,14 @@ dotnet build frontend/CineBase.Web/CineBase.Web.csproj
 
 **Checklist fase**:
 
-- [ ] `utenti.html` creato
-- [ ] `utenti.js` creato
-- [ ] Sidebar admin aggiornata
-- [ ] Route guard aggiornata
-- [ ] Listing utenti operativo
-- [ ] Invito Admin/Power operativo
-- [ ] Promozione/degradazione UI operativa
-- [ ] Build frontend verde
+- [x] `utenti.html` creato
+- [x] `utenti.js` creato
+- [x] Sidebar admin aggiornata
+- [x] Route guard aggiornata
+- [x] Listing utenti operativo
+- [x] Invito Admin/Power operativo
+- [x] Promozione/degradazione UI operativa
+- [x] Build frontend verde
 
 ---
 

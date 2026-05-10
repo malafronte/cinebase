@@ -16,7 +16,7 @@ Data aggiornamento: 2026-05-10
 | FASE 5 - Backend admin utenti: creazione, invito, elevazione e hardening ruoli | **Completata** | 2026-05-10 | `IUserAdminService` esteso; `UserAdminService` con listing paginato/filtrato, inviti PowerUser/Admin, cambio ruolo con validazioni forti, invio setup password; `AuthVersion` incrementato su cambio ruolo; `ResetPasswordAsync` supporta token `AdminInvite`; 30 nuovi test; 305/305 PASS |
 | FASE 6 - Frontend login, recupero password e sicurezza profilo | **Completata** | 2026-05-10 | Bottoni social login/registrazione, pagine recupero/reset/social complete, sezione sicurezza profilo, redirect frontend hardenizzati; fix runtime OIDC reali Google/Microsoft; backend 305/305 PASS; frontend build OK |
 | FASE 6.1 - Fix e miglioramenti profilo, cinema preferito e UX account | **Completata** | 2026-05-10 | Recupero password anti-enumerazione rifinito; cinema preferito persistente da `my-cinemas`; profilo riorganizzato in dashboard con accordion; ordini/biglietti paginati; navbar Biglietti apre la sezione dedicata; backend 305/305 PASS; frontend build OK |
-| FASE 7 - Frontend admin gestione utenti elevati | **Pianificata** | - | Nuova pagina `utenti.html`, creazione Power/Admin, elevazione utenti esistenti e indicatori sicurezza |
+| FASE 7 - Frontend admin gestione utenti elevati | **Completata** | 2026-05-10 | Nuova pagina `utenti.html` con tabella paginata/filtrata, modali invito PowerUser/Admin, cambio ruolo hardenizzato, dettaglio sicurezza, invio setup password; sidebar link visibile solo Admin; route guard AdminOnly; UI theme-aware con brand token; 305/305 PASS; frontend build OK |
 | FASE 7.1 - GDPR: cancellazione account, portabilità dati e anonimizzazione | **Pianificata** | - | Auto-cancellazione con conferma email; cancellazione admin; export dati personali (JSON); anonimizzazione selettiva; toggle IsDisabled |
 | FASE 8 - Test automatici estesi auth/security | **Pianificata** | - | Integration test per password, social, admin utenti, GDPR, RBAC, audit, token replay |
 | FASE 9 - Smoke test runtime e verifica manuale sicurezza | **Pianificata** | - | Verifica browser completa Admin/Power/User/anonimo, provider reali, email reale |
@@ -296,6 +296,35 @@ Data aggiornamento: 2026-05-10
 - `node --check frontend/CineBase.Web/wwwroot/js/admin-shell.js`: **OK**.
 - `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK** (0 warning, 0 errori).
 - `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **305/305 PASS, 0 FAIL, 0 SKIP**.
+
+### Riepilogo FASE 7 — Frontend admin gestione utenti elevati
+
+**Nuovi file frontend (2)**:
+- `frontend/CineBase.Web/wwwroot/utenti.html` — pagina admin con tabella utenti (ricerca email/nome, filtro ruolo, paginazione), modale invito PowerUser/Admin, modale cambio ruolo con blocco social-only/disabilitati, modale dettaglio sicurezza, modale conferma personalizzato.
+- `frontend/CineBase.Web/wwwroot/js/pages/utenti.js` — logica completa: caricamento paginato via `API.getUtenti`, creazione inviti via `API.createAdminInvite`, cambio ruolo via `API.updateRuolo`, setup password via `API.sendPasswordSetup`, dettaglio sicurezza via `API.getUserSecurity`, modale conferma custom (`showConfirm`) invece di `confirm()` nativo.
+
+**Modificati (4)**:
+- `frontend/CineBase.Web/wwwroot/js/admin-shell.js`: aggiunto `utenti.html` a `ADMIN_PATHS` e `PAGE_TITLES`; link sidebar con `data-admin-roles="admin"` visibile solo ad Admin tramite `applyRoleVisibility`.
+- `frontend/CineBase.Web/wwwroot/js/route-guard.js`: aggiunto `utenti.html` con `{ roles: ['admin'], authRequired: true }`.
+- `frontend/CineBase.Web/wwwroot/js/template-loader.js`: aggiunto `utenti.html` a `adminShellPaths`.
+- `frontend/CineBase.Web/wwwroot/js/api.js`: aggiunto `utenti.html` a `isAdminAreaPath`.
+
+**Feature implementate**:
+- Tabella utenti con colonne: ID, Email, Nome, Ruolo, Provider, PW Locale, Data Reg., Azioni.
+- Badge ruolo theme-aware (Admin: `brand-error`, PowerUser: `brand-gold-dark`, User: `brand-cyan`).
+- Badge provider: Google (`brand-error`), Microsoft (`fa-microsoft` blu).
+- Badge password locale: credenziali attive (`brand-emerald`), solo social (`brand-gold-dark`).
+- Badge stato account disabilitato (`brand-outline`).
+- Ricerca per email/nome e filtro per ruolo con paginazione completa (prima/precedente/successiva/ultima).
+- Modale "Invita Nuovo Utente": email, nome, cognome, ruolo PowerUser/Admin, validazione campi, gestione errori (email duplicata 409, ruoli invalidi).
+- Modale "Cambia Ruolo": selettore ruoli con blocco automatico per account social-only e disabilitati, warning sessioni revocate, gestione errori (ultimo admin, credenziali mancanti).
+- Modale "Dettaglio Sicurezza": griglia con email, ruolo, credenziali locali, stato account, AuthVersion, ultimo cambio PW, ultimo login, provider, data registrazione, provider esterni collegati.
+- Azione "Invia link setup password" con modale di conferma personalizzato.
+- UI theme-aware: tutti i colori (warning, errori, badge, icone) usano variabili brand CSS (`--brand-error`, `--brand-gold-dark`, `--brand-emerald`, `--brand-cyan`, `--brand-outline`) che cambiano automaticamente tra tema chiaro e scuro.
+
+**Verifica**:
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **305/305 PASS, 0 FAIL, 0 SKIP**.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK** (0 warning, 0 errori).
 
 ## Stato Iterazione 4.1
 

@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="it-IT">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CineBase - Gestione Utenti</title>
+
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script src="/js/tailwind-config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <link href="/css/styles.css" rel="stylesheet">
+  <script src="/js/theme.js"></script>
+  <script src="/js/route-guard.js"></script>
+</head>
+
+<body class="bg-brand-surface text-brand-on-surface font-sans">
+  <div id="navbar-container"></div>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <!-- Page Header -->
+    <div class="flex flex-col md:flex-row md:items-center md:justify-between mb-8">
+      <div>
+        <h1 class="text-2xl font-bold text-brand-on-surface">Gestione Utenti</h1>
+        <p class="text-sm text-brand-on-surface-variant mt-1">Crea e gestisci account PowerUser e Admin</p>
+      </div>
+      <button id="btn-apri-invito" class="btn-gold px-4 py-2 rounded-lg text-sm font-medium mt-4 md:mt-0">
+        <i class="fa-solid fa-user-plus mr-2"></i>Invita Nuovo Utente
+      </button>
+    </div>
+
+    <!-- Search and Filter Bar -->
+    <div class="card-elevated mb-6 p-4">
+      <div class="flex flex-col sm:flex-row gap-3 items-end">
+        <div class="flex-1">
+          <label for="search-input" class="block text-sm font-medium text-brand-on-surface mb-1">Cerca per email o nome</label>
+          <input id="search-input" type="text" placeholder="es. mario@email.com" class="ghost-input w-full px-4 py-2" title="Cerca utenti">
+        </div>
+        <div>
+          <label for="filter-ruolo" class="block text-sm font-medium text-brand-on-surface mb-1">Ruolo</label>
+          <select id="filter-ruolo" class="ghost-input px-4 py-2" title="Filtra per ruolo">
+            <option value="">Tutti</option>
+            <option value="User">User</option>
+            <option value="PowerUser">PowerUser</option>
+            <option value="Admin">Admin</option>
+          </select>
+        </div>
+        <button id="btn-search" class="btn-gold px-4 py-2 rounded-lg text-sm font-medium">
+          <i class="fa-solid fa-search mr-2"></i>Cerca
+        </button>
+      </div>
+    </div>
+
+    <!-- Users Table -->
+    <div class="card-elevated overflow-x-auto">
+      <table class="min-w-full divide-y divide-brand-outline-variant/10">
+        <thead class="bg-brand-surface-container">
+          <tr>
+            <th class="px-4 py-3 text-left text-xs font-medium label-caps">ID</th>
+            <th class="px-4 py-3 text-left text-xs font-medium label-caps">Email</th>
+            <th class="px-4 py-3 text-left text-xs font-medium label-caps">Nome</th>
+            <th class="px-4 py-3 text-left text-xs font-medium label-caps">Ruolo</th>
+            <th class="px-4 py-3 text-left text-xs font-medium label-caps">Provider</th>
+            <th class="px-4 py-3 text-center text-xs font-medium label-caps">PW Locale</th>
+            <th class="px-4 py-3 text-left text-xs font-medium label-caps">Registrato</th>
+            <th class="px-4 py-3 text-left text-xs font-medium label-caps">Azioni</th>
+          </tr>
+        </thead>
+        <tbody id="utenti-table-body" class="divide-y divide-brand-outline-variant/10">
+          <tr>
+            <td colspan="8" class="px-4 py-12 text-center text-brand-on-surface-variant">
+              <i class="fa-solid fa-spinner fa-spin text-2xl mb-2"></i>
+              <p>Caricamento utenti...</p>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <!-- Pagination -->
+      <div id="pagination-area" class="px-6 py-4 border-t border-brand-outline-variant/10 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <span id="pagination-info" class="text-sm text-brand-on-surface-variant"></span>
+        <div id="pagination-controls" class="flex items-center gap-1"></div>
+      </div>
+    </div>
+  </main>
+
+  <div id="footer-container"></div>
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50"></div>
+
+  <!-- Invite Modal -->
+  <div id="modal-invito" class="hidden fixed inset-0 z-50 flex items-center justify-center">
+    <div class="modal-backdrop absolute inset-0" id="modal-invito-backdrop"></div>
+    <div class="relative bg-brand-surface-container rounded-2xl shadow-2xl border border-brand-outline-variant/10 p-6 w-full max-w-lg mx-4">
+      <div class="flex items-center justify-between mb-6">
+        <h2 class="text-lg font-semibold text-brand-on-surface">Invita Nuovo Utente</h2>
+        <button id="btn-chiudi-invito" class="p-2 text-brand-on-surface-variant hover:text-brand-on-surface" title="Chiudi" aria-label="Chiudi modale">
+          <i class="fa-solid fa-times"></i>
+        </button>
+      </div>
+      <form id="form-invito" class="space-y-4">
+        <div>
+          <label for="invito-email" class="block text-sm font-medium text-brand-on-surface mb-1">Email <span class="text-brand-error">*</span></label>
+          <input id="invito-email" type="email" required maxlength="255" class="ghost-input w-full px-4 py-2" placeholder="utente@email.com" title="Email dell'utente">
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label for="invito-nome" class="block text-sm font-medium text-brand-on-surface mb-1">Nome <span class="text-brand-error">*</span></label>
+            <input id="invito-nome" type="text" required maxlength="100" class="ghost-input w-full px-4 py-2" placeholder="Mario" title="Nome">
+          </div>
+          <div>
+            <label for="invito-cognome" class="block text-sm font-medium text-brand-on-surface mb-1">Cognome <span class="text-brand-error">*</span></label>
+            <input id="invito-cognome" type="text" required maxlength="100" class="ghost-input w-full px-4 py-2" placeholder="Rossi" title="Cognome">
+          </div>
+        </div>
+        <div>
+          <label for="invito-ruolo" class="block text-sm font-medium text-brand-on-surface mb-1">Ruolo target <span class="text-brand-error">*</span></label>
+          <select id="invito-ruolo" required class="ghost-input w-full px-4 py-2" title="Ruolo da assegnare">
+            <option value="">Seleziona ruolo</option>
+            <option value="PowerUser">PowerUser</option>
+            <option value="Admin">Admin</option>
+          </select>
+        </div>
+        <div class="bg-brand-gold-dark/10 border border-brand-gold-dark/20 rounded-lg p-3 text-xs text-brand-gold-dark">
+          <i class="fa-solid fa-circle-info mr-1"></i>
+          L'utente riceverà un'email con un link per impostare la password. L'account sarà attivato solo dopo il completamento.
+        </div>
+        <div id="invito-error" class="hidden text-sm text-brand-error bg-brand-error/10 border border-brand-error/20 rounded-lg p-3"></div>
+        <div class="flex justify-end gap-3 pt-2">
+          <button type="button" id="btn-annulla-invito" class="btn-outline-brand px-4 py-2 rounded-lg text-sm">Annulla</button>
+          <button type="submit" class="btn-gold px-6 py-2 rounded-lg text-sm font-medium">
+            <i class="fa-solid fa-paper-plane mr-2"></i>Invia Invito
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Change Role Modal -->
+  <div id="modal-ruolo" class="hidden fixed inset-0 z-50 flex items-center justify-center">
+    <div class="modal-backdrop absolute inset-0" id="modal-ruolo-backdrop"></div>
+    <div class="relative bg-brand-surface-container rounded-2xl shadow-2xl border border-brand-outline-variant/10 p-6 w-full max-w-md mx-4">
+      <div class="flex items-center justify-between mb-6">
+        <h2 class="text-lg font-semibold text-brand-on-surface">Cambia Ruolo</h2>
+        <button id="btn-chiudi-ruolo" class="p-2 text-brand-on-surface-variant hover:text-brand-on-surface" title="Chiudi" aria-label="Chiudi modale">
+          <i class="fa-solid fa-times"></i>
+        </button>
+      </div>
+      <div id="ruolo-info" class="mb-4 text-sm text-brand-on-surface-variant"></div>
+      <form id="form-ruolo" class="space-y-4">
+        <div>
+          <label for="ruolo-nuovo" class="block text-sm font-medium text-brand-on-surface mb-1">Nuovo Ruolo</label>
+          <select id="ruolo-nuovo" required class="ghost-input w-full px-4 py-2" title="Nuovo ruolo">
+            <option value="">Seleziona ruolo</option>
+            <option value="User">User</option>
+            <option value="PowerUser">PowerUser</option>
+            <option value="Admin">Admin</option>
+          </select>
+        </div>
+        <div class="bg-brand-gold-dark/10 border border-brand-gold-dark/20 rounded-lg p-3 text-xs text-brand-gold-dark">
+          <i class="fa-solid fa-triangle-exclamation mr-1"></i>
+          Il cambio ruolo revoca tutte le sessioni attive dell'utente e richiede un nuovo login.
+        </div>
+        <div id="ruolo-error" class="hidden text-sm text-brand-error bg-brand-error/10 border border-brand-error/20 rounded-lg p-3"></div>
+        <div class="flex justify-end gap-3 pt-2">
+          <button type="button" id="btn-annulla-ruolo" class="btn-outline-brand px-4 py-2 rounded-lg text-sm">Annulla</button>
+          <button type="submit" class="btn-gold px-6 py-2 rounded-lg text-sm font-medium">Conferma</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Security Detail Modal -->
+  <div id="modal-security" class="hidden fixed inset-0 z-50 flex items-center justify-center">
+    <div class="modal-backdrop absolute inset-0" id="modal-security-backdrop"></div>
+    <div class="relative bg-brand-surface-container rounded-2xl shadow-2xl border border-brand-outline-variant/10 p-6 w-full max-w-lg mx-4 max-h-[80vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-6">
+        <h2 class="text-lg font-semibold text-brand-on-surface">Dettaglio Sicurezza</h2>
+        <button id="btn-chiudi-security" class="p-2 text-brand-on-surface-variant hover:text-brand-on-surface" title="Chiudi" aria-label="Chiudi modale">
+          <i class="fa-solid fa-times"></i>
+        </button>
+      </div>
+      <div id="security-content" class="space-y-3 text-sm">
+        <p class="text-brand-on-surface-variant">Caricamento...</p>
+      </div>
+      <div class="flex justify-end gap-3 pt-4 border-t border-brand-outline-variant/10 mt-4">
+        <button type="button" id="btn-chiudi-security-bottom" class="btn-outline-brand px-4 py-2 rounded-lg text-sm">Chiudi</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm Action Modal -->
+  <div id="modal-confirm" class="hidden fixed inset-0 z-50 flex items-center justify-center">
+    <div class="modal-backdrop absolute inset-0" id="modal-confirm-backdrop"></div>
+    <div class="relative bg-brand-surface-container rounded-2xl shadow-2xl border border-brand-outline-variant/10 p-6 w-full max-w-md mx-4">
+      <div class="text-center mb-4">
+        <div class="w-12 h-12 mx-auto mb-3 bg-brand-gold-dark/20 rounded-full flex items-center justify-center">
+          <i class="fa-solid fa-question text-brand-gold-dark text-xl"></i>
+        </div>
+        <h2 id="modal-confirm-title" class="text-lg font-semibold text-brand-on-surface">Conferma Azione</h2>
+      </div>
+      <p id="modal-confirm-message" class="text-sm text-brand-on-surface-variant text-center mb-6"></p>
+      <div class="flex justify-center gap-3">
+        <button type="button" id="btn-confirm-annulla" class="btn-outline-brand px-5 py-2 rounded-lg text-sm">Annulla</button>
+        <button type="button" id="btn-confirm-ok" class="btn-gold px-5 py-2 rounded-lg text-sm font-medium">Conferma</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/utils.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/template-loader.js"></script>
+  <script src="/js/admin-shell.js"></script>
+  <script src="/js/navbar.js"></script>
+  <script src="/js/pages/utenti.js"></script>
+</body>
+
+</html>

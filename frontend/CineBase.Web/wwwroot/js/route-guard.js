@@ -15,6 +15,7 @@ var RouteGuard = (function () {
     '/sale.html': { roles: ['poweruser', 'admin'], authRequired: true },
     '/ricarica-credito.html': { roles: ['poweruser', 'admin'], authRequired: true },
     '/validazione-biglietti.html': { roles: ['poweruser', 'admin'], authRequired: true },
+    '/utenti.html': { roles: ['admin'], authRequired: true },
     '/profilo.html': { roles: ['user', 'poweruser', 'admin'], authRequired: true },
     '/acquista.html': { roles: ['user', 'poweruser', 'admin'], authRequired: true },
     '/pagamento.html': { roles: ['user', 'poweruser', 'admin'], authRequired: true },

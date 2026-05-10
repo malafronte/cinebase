@@ -8,7 +8,8 @@
     '/categorie.html',
     '/sale.html',
     '/ricarica-credito.html',
-    '/validazione-biglietti.html'
+    '/validazione-biglietti.html',
+    '/utenti.html'
   ]);
 
   const PAGE_TITLES = {
@@ -20,7 +21,8 @@
     '/categorie.html': 'Categorie',
     '/sale.html': 'Sale',
     '/ricarica-credito.html': 'Ricarica Credito',
-    '/validazione-biglietti.html': 'Validazione Biglietti'
+    '/validazione-biglietti.html': 'Validazione Biglietti',
+    '/utenti.html': 'Gestione Utenti'
   };
 
   function getUser() {
@@ -62,6 +64,27 @@
       userAvatarEl.textContent = `${first}${second}`.toUpperCase();
     }
 
+    applyRoleVisibility(user);
+  }
+
+  function applyRoleVisibility(user) {
+    const role = user?.ruolo != null ? String(user.ruolo) : null;
+    const isAdmin = role === 'Admin' || role === 'admin';
+    document.querySelectorAll('[data-admin-roles]').forEach(function (el) {
+      var allowedRoles = (el.getAttribute('data-admin-roles') || '').split(',').map(function (r) { return r.trim(); });
+      if (allowedRoles.length === 0) {
+        el.classList.remove('hidden');
+        return;
+      }
+      var userHasRole = false;
+      if (isAdmin && allowedRoles.indexOf('admin') !== -1) userHasRole = true;
+      if (!isAdmin && role && allowedRoles.indexOf(role) !== -1) userHasRole = true;
+      if (userHasRole) {
+        el.classList.remove('hidden');
+      } else {
+        el.classList.add('hidden');
+      }
+    });
   }
 
   function bindActions() {
@@ -127,6 +150,7 @@
             <a data-admin-link href="/sale.html" class="flex items-center gap-3 px-4 py-3 rounded-xl"><i class="fa-solid fa-chair"></i>Sale</a>
             <a data-admin-link href="/ricarica-credito.html" class="flex items-center gap-3 px-4 py-3 rounded-xl"><i class="fa-solid fa-coins"></i>Ricarica Credito</a>
             <a data-admin-link href="/validazione-biglietti.html" class="flex items-center gap-3 px-4 py-3 rounded-xl"><i class="fa-solid fa-qrcode"></i>Validazione</a>
+            <a data-admin-link href="/utenti.html" data-admin-roles="admin" class="flex items-center gap-3 px-4 py-3 rounded-xl hidden"><i class="fa-solid fa-users-gear"></i>Utenti</a>
           </nav>
           <div class="p-4 border-t border-slate-800 space-y-1">
             <button onclick="CineBaseTheme.toggle()" class="sidebar-theme-toggle w-full px-4 py-3 rounded-xl text-left">

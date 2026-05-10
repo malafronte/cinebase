@@ -36,7 +36,8 @@ function isAdminAreaPath(pathname) {
     '/categorie.html',
     '/sale.html',
     '/ricarica-credito.html',
-    '/validazione-biglietti.html'
+    '/validazione-biglietti.html',
+    '/utenti.html'
   ]);
   return adminPaths.has((pathname || '').toLowerCase());
 }
