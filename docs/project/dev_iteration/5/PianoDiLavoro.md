@@ -22,8 +22,9 @@ Branch target suggerito: `dev_iteration_5`
 | FASE 6.1 - Fix e miglioramenti profilo, cinema preferito e UX account | **Completata** | 2026-05-10 | Recupero password anti-enumerazione rifinito; cinema preferito persistente da `my-cinemas`; profilo riorganizzato in dashboard con accordion chiusi di default; ordini/biglietti paginati; navbar Biglietti apre la sezione dedicata; backend 305/305 PASS; frontend build OK |
 | FASE 7 - Frontend admin gestione utenti elevati | **Completata** | 2026-05-10 | `utenti.html` + `utenti.js` creati; tabella paginata/filtrata; modali invito PowerUser/Admin, cambio ruolo, dettaglio sicurezza; sidebar link Admin-only; route guard AdminOnly; UI theme-aware con brand token; 305/305 PASS; frontend build OK |
 | FASE 7.1 - GDPR: cancellazione account, portabilità dati e anonimizzazione | **Pianificata** | - | Auto-cancellazione con conferma email; cancellazione admin; export dati personali (JSON); anonimizzazione selettiva per transazioni fiscali; toggle IsDisabled |
-| FASE 8 - Test automatici estesi auth/security | **Pianificata** | - | Integration test per password, social, admin utenti, RBAC, audit, token replay e validazione Microsoft multi-audience |
-| FASE 9 - Smoke test runtime e verifica manuale sicurezza | **Pianificata** | - | Verifica browser completa Admin/Power/User/anonimo, provider reali dove possibile, email reale opzionale |
+| FASE 7.2 - CinemaStaff scoped per cinema e permessi operativi | **Pianificata** | - | Nuovo ruolo operativo `CinemaStaff` con assegnazioni per cinema e capability `ValidateTickets`, `TopUpCredit`, `ManageShows`; enforcement backend per cinema; UI admin assegnazioni; route guard operativa |
+| FASE 8 - Test automatici estesi auth/security | **Pianificata** | - | Integration test per password, social, admin utenti, CinemaStaff scoped, RBAC, audit, token replay e validazione Microsoft multi-audience |
+| FASE 9 - Smoke test runtime e verifica manuale sicurezza | **Pianificata** | - | Verifica browser completa Admin/Power/CinemaStaff/User/anonimo, provider reali dove possibile, email reale opzionale |
 | FASE 10 - Documentazione finale | **Pianificata** | - | Aggiornamento `status.md`, `changelog.md`, `.env.example`, tutorial social login e checklist piano |
 
 ---
@@ -33,11 +34,12 @@ Branch target suggerito: `dev_iteration_5`
 L'Iterazione 5 consolida la gestione dell'identità e delle credenziali di CineBase introducendo:
 
 - accesso social per utenti normali `User` tramite Google e Microsoft, con Google aperto agli account Google con email verificata e Microsoft aperto sia ad account personali Microsoft sia ad account work/school, incluso `issgreppi.it`;
-- gestione completa delle credenziali locali per tutti gli utenti, inclusi `PowerUser` e `Admin`;
+- gestione completa delle credenziali locali per tutti gli utenti, inclusi `CinemaStaff`, `PowerUser` e `Admin`;
 - cambio password autenticato;
 - recupero password tramite email con link e token temporaneo single-use;
-- strumenti amministrativi per creare o promuovere `PowerUser` e `Admin` senza consentire autoregistrazioni privilegiate;
-- hardening di sessioni, token, redirect, audit e cambio ruolo.
+- strumenti amministrativi per creare o promuovere `CinemaStaff`, `PowerUser` e `Admin` senza consentire autoregistrazioni privilegiate;
+- profilo operativo `CinemaStaff` per i dipendenti CineBase, con permessi espliciti per uno o più cinema senza concedere privilegi globali;
+- hardening di sessioni, token, redirect, audit, cambio ruolo e cambio assegnazioni operative per cinema.
 
 L'obiettivo non è sostituire l'RBAC esistente, ma renderlo più robusto nel momento in cui vengono aggiunti provider esterni e flussi di recupero credenziali.
 
@@ -51,6 +53,7 @@ Da `docs/project/status.md` e `docs/project/changelog.md`:
 - Autenticazione attuale basata su JWT access token + refresh token opaco, con rotazione refresh token e `DeviceId`.
 - Ruoli attuali: `User = 0`, `PowerUser = 1`, `Admin = 2`.
 - Registrazione pubblica locale crea sempre `User`.
+- Il modello ruoli attuale non distingue ancora personale operativo locale da backoffice globale: `PowerUser` ha accesso operativo globale su show, sale, catalogo, credito e validazione, mentre `Admin` aggiunge gestione utenti e CRUD cinema.
 - Login locale usa email + password BCrypt.
 - `PasswordHash` è attualmente obbligatoria in `User`.
 - `RefreshToken` è persistito e indicizzato per token, utente e device.
@@ -81,12 +84,15 @@ Da `docs/project/status.md` e `docs/project/changelog.md`:
 - Validazione backend dei token OIDC e dei claim provider-specifici: per Google email verificata; per Microsoft issuer/audience/tenant/identificatore stabile e disponibilità di un indirizzo email utilizzabile come contatto applicativo.
 - Collegamento sicuro di un provider esterno a un account `User` esistente solo dopo validazione provider-specifica dell'identità e dell'indirizzo usato per il linking.
 - Autocreazione account `User` da social login se l'indirizzo applicativo non è ancora registrato e il provider soddisfa le proprie regole: email verificata per Google, identità stabile più email-like disponibile per Microsoft.
-- Blocco del social login per account `PowerUser` e `Admin`.
+- Blocco del social login per account `CinemaStaff`, `PowerUser` e `Admin`.
 - Cambio password per utenti con credenziali locali.
 - Recupero password via email con token temporaneo, hashato e single-use.
 - Possibilità di impostare una password locale per account social-only tramite token email.
 - Revoca refresh token e invalidazione token applicativi su reset password, cambio password e cambio ruolo.
-- Pagina admin `utenti.html` per creazione/invito di `PowerUser`/`Admin` e promozione controllata di utenti esistenti.
+- Pagina admin `utenti.html` per creazione/invito di `CinemaStaff`/`PowerUser`/`Admin`, assegnazioni cinema staff e promozione controllata di utenti esistenti.
+- Ruolo operativo `CinemaStaff` per dipendenti CineBase, assegnabile solo da `Admin`, con autorizzazioni per cinema specifici e capability distinte: validazione biglietti, ricarica credito e gestione show.
+- Enforcement backend dello scope cinema per tutte le operazioni `CinemaStaff`: nessun endpoint deve fidarsi del `CinemaId` inviato dal client senza verificare l'assegnazione attiva dell'operatore.
+- UI admin per assegnare, modificare, revocare e visualizzare le assegnazioni `CinemaStaff` per cinema.
 - Audit delle operazioni sensibili su credenziali e ruoli.
 - Cancellazione account utente con doppia conferma email (GDPR art. 17 — diritto all'oblio / right to erasure).
 - Cancellazione/anomizzazione account da admin con vincoli anti-abuso (nessun admin può cancellare un altro admin; ultimo admin non cancellabile).
@@ -99,7 +105,7 @@ Da `docs/project/status.md` e `docs/project/changelog.md`:
 
 ### Out of scope
 
-- Single Sign-On per `PowerUser` e `Admin` tramite provider esterno.
+- Single Sign-On per `CinemaStaff`, `PowerUser` e `Admin` tramite provider esterno.
 - Assegnazione automatica dei ruoli applicativi da gruppi Google Workspace o Microsoft Entra ID.
 - MFA/TOTP o passkey/WebAuthn.
 - Gestione completa del ciclo di vita HR/scuola, disattivazione automatica account o sincronizzazione directory.
@@ -107,16 +113,19 @@ Da `docs/project/status.md` e `docs/project/changelog.md`:
 - Migrazione a cookie HttpOnly per l'intero modello auth frontend.
 - Rework grafico esteso delle pagine auth oltre agli elementi necessari.
 - Uso di Microsoft Graph o permessi Microsoft oltre i soli scope OIDC minimi (`openid`, `profile`, `email`) per leggere dati organizzativi, gruppi, ruoli directory o profili estesi.
+- Sincronizzazione automatica dipendenti da HR, Active Directory, Google Workspace, Microsoft Entra ID o sistemi paghe/turni.
+- Ruoli operativi specializzati ulteriori come `Cassiere`, `Maschera`, `ResponsabileCinema` o workflow approvativi multi-livello: la FASE 7.2 introduce capability per cinema sufficientemente estendibili, ma non una gerarchia HR completa.
+- Permessi economici avanzati come storni, rettifiche negative, massimali per operatore o approvazione ricariche: la FASE 7.2 copre solo ricariche positive tracciate.
 - Redazione di informativa privacy legale, nomina DPO, registro dei trattamenti, DPIA o data processing agreement — questi sono atti documentali che esulano dallo sviluppo software.
 - Integrazione con sistemi esterni di consenso (CMP, cookie banner) o gestione automatizzata di data subject access request (DSAR) via portale.
 
 ## 1.3 Vincoli di sicurezza vincolanti
 
-1. Il social login non deve mai assegnare `PowerUser` o `Admin`.
-2. Un account `PowerUser` o `Admin` non deve poter entrare tramite Google/Microsoft: deve usare credenziali locali.
+1. Il social login non deve mai assegnare `CinemaStaff`, `PowerUser` o `Admin`.
+2. Un account `CinemaStaff`, `PowerUser` o `Admin` non deve poter entrare tramite Google/Microsoft: deve usare credenziali locali.
 3. Un utente registrato autonomamente, anche via social, nasce sempre `User`.
-4. La promozione a `PowerUser` o `Admin` è solo `AdminOnly`.
-5. Un account social-only non può essere promosso a ruolo elevato finché non ha impostato una password locale.
+4. La promozione a `CinemaStaff`, `PowerUser` o `Admin` è solo `AdminOnly`.
+5. Un account social-only non può essere promosso a ruolo operativo/elevato finché non ha impostato una password locale.
 6. Dopo cambio ruolo, reset password o cambio password, i refresh token devono essere revocati e i JWT esistenti devono diventare non riutilizzabili entro un limite controllato.
 7. I token di reset/invito/setup password non devono essere salvati in chiaro nel database.
 8. Il flusso `forgot-password` deve restituire sempre una risposta generica per evitare enumerazione email.
@@ -124,6 +133,12 @@ Da `docs/project/status.md` e `docs/project/changelog.md`:
 10. Provider token e access token esterni non devono essere persistiti, salvo esplicita necessità futura.
 11. Per Microsoft il backend deve validare firma, `aud`, `iss`, `exp`, `nonce`, `tid` e identificatore stabile (`oid` quando disponibile, altrimenti `sub`) usando metadata OIDC attendibili; l'email Microsoft non deve essere usata come identificatore primario perché `email` e `preferred_username` sono claim mutabili e non sempre presenti.
 12. Ogni operazione admin su ruoli/credenziali deve essere auditata.
+13. Ogni operazione `CinemaStaff` su biglietti, credito o show deve verificare l'assegnazione attiva del dipendente al cinema interessato e la capability richiesta.
+14. `CinemaStaff` non deve poter modificare catalogo globale (`Film`, `Registi`, `Categorie`, `Media`), cinema, sale/layout, utenti, ruoli o assegnazioni.
+15. `PowerUser` e `Admin` mantengono capacità operative globali; `CinemaStaff` non è un `PowerUser` ridotto solo lato frontend, ma un ruolo con autorizzazione scoped lato backend.
+16. Il cambio ruolo da/verso `CinemaStaff` e qualunque modifica alle assegnazioni cinema deve incrementare `AuthVersion`, revocare refresh token attivi e produrre audit.
+17. Le assegnazioni cinema non devono essere incluse come fonte di verità nel JWT: il backend deve leggerle dal database o da cache server-side a TTL breve e invalidabile.
+18. Non confrontare i ruoli usando l'ordine numerico dell'enum: usare policy esplicite. Per compatibilità con dati persistiti, non rinumerare i valori esistenti di `UserRole`.
 
 ## 1.4 Nomenclatura canonica
 
@@ -135,6 +150,10 @@ Da `docs/project/status.md` e `docs/project/changelog.md`:
 | Stato OAuth temporaneo | `ExternalAuthState` |
 | Codice scambio social -> app token | `ExternalAuthExchangeCode` |
 | Audit sicurezza account | `UserSecurityAuditLog` |
+| Ruolo personale operativo cinema | `CinemaStaff` |
+| Assegnazione staff a cinema | `UserCinemaAssignment` |
+| Capability staff | `CanValidateTickets`, `CanTopUpCredit`, `CanManageShows` |
+| Servizio autorizzazione operativa | `ICinemaAccessService` / `CinemaAccessService` |
 | Pagina richiesta recupero password | `recupera-password.html` |
 | Pagina reset password | `reimposta-password.html` |
 | Pagina completamento social login | `social-login-complete.html` |
@@ -183,7 +202,7 @@ Specifiche vincolanti per Microsoft in CineBase:
 - `email` e `preferred_username` possono essere usati per mostrare l'indirizzo all'utente e per valorizzare l'email applicativa iniziale, ma non devono essere usati come identificatore stabile o come unica prova di autorizzazione.
 - Se Microsoft non restituisce un claim email-like utilizzabile (`email` oppure `preferred_username` in formato email), l'autocreazione deve essere rifiutata con messaggio chiaro o rimandata a un flusso esplicito futuro di raccolta/verifica email.
 - Il linking automatico a un account locale esistente con la stessa email è ammesso solo per account `User`, non disabilitati e non ambigui; deve essere auditato. Se si vuole un livello di sicurezza superiore, il piano consente di sostituire il linking automatico Microsoft con una conferma email locale, ma questa conferma non è obbligatoria nell'Iterazione 5 salvo decisione esplicita.
-- Il social login Microsoft non deve mai autenticare account applicativi `PowerUser` o `Admin`.
+- Il social login Microsoft non deve mai autenticare account applicativi `CinemaStaff`, `PowerUser` o `Admin`.
 
 Parti da controllare durante l'implementazione:
 
@@ -196,7 +215,7 @@ Parti da controllare durante l'implementazione:
 - comportamento quando un tenant work/school blocca il consenso utente;
 - assenza di qualunque filtro hard-coded su `issgreppi.it` nel provider Microsoft, salvo eventuali filtri opzionali configurati esplicitamente in futuro;
 - test con account personale Microsoft (`outlook.com`/`hotmail.com`/`live.*`) e account work/school (`issgreppi.it` o altro tenant disponibile);
-- messaggi frontend per errori Microsoft centrati sulla causa reale: token non valido, consenso negato, policy tenant, email assente o account elevato.
+- messaggi frontend per errori Microsoft centrati sulla causa reale: token non valido, consenso negato, policy tenant, email assente o account operativo/elevato.
 
 ---
 
@@ -213,7 +232,7 @@ Il login social deve supportare:
 - Collegamento al profilo esistente se l'indirizzo restituito dal provider corrisponde a un account `User` e soddisfa le regole provider-specifiche: email verificata per Google, email-like disponibile e identità stabile validata per Microsoft.
 - Collegamento al profilo esistente da Microsoft solo se l'account applicativo è `User`, non disabilitato, non ambiguo e la policy di linking basata su email è accettata per l'Iterazione 5.
 - Rifiuto esplicito del login Microsoft se il token non è valido, l'issuer non è coerente con il tenant, manca un identificatore stabile, manca un indirizzo email-like necessario alla creazione/linking, il consenso viene negato o il tenant esterno applica policy che impediscono il flusso.
-- Rifiuto esplicito se l'account applicativo esistente è `PowerUser` o `Admin`.
+- Rifiuto esplicito se l'account applicativo esistente è `CinemaStaff`, `PowerUser` o `Admin`.
 - Emissione di JWT e refresh token applicativi esattamente come il login locale, passando da exchange code one-time.
 - Conservazione minima dei dati provider: provider, subject/oid, tenant id quando disponibile, email usata nel login/linking, timestamp collegamento e ultimo accesso.
 
@@ -235,7 +254,7 @@ Tutti gli utenti con credenziali locali devono poter:
 - reimpostare password con token temporaneo ricevuto via email;
 - essere disconnessi dalle sessioni esistenti dopo un reset o un cambio password.
 
-Gli utenti social-only devono poter impostare una password locale tramite link email. Questo serve anche per rendere promuovibile un utente social-only a `PowerUser` o `Admin`.
+Gli utenti social-only devono poter impostare una password locale tramite link email. Questo serve anche per rendere promuovibile un utente social-only a `CinemaStaff`, `PowerUser` o `Admin`.
 
 ## 2.3 Recupero password
 
@@ -259,23 +278,26 @@ TTL consigliati:
 - exchange code social: 2 minuti;
 - state OAuth: 10 minuti.
 
-## 2.4 Creazione e promozione utenti elevati
+## 2.4 Creazione e promozione utenti operativi/elevati
 
-Nessun utente può registrarsi autonomamente come `PowerUser` o `Admin`.
+Nessun utente può registrarsi autonomamente come `CinemaStaff`, `PowerUser` o `Admin`.
 
 Flussi ammessi:
 
+- `Admin` crea un nuovo account `CinemaStaff` tramite invito email assegnandogli obbligatoriamente uno o più cinema con capability operative esplicite.
 - `Admin` crea un nuovo account `PowerUser` o `Admin` tramite invito email, senza mostrare o inviare password in chiaro.
 - `Admin` promuove un utente `User` già registrato, se quell'utente ha credenziali locali attive.
-- `Admin` può inviare a un utente social-only un link per impostare la password locale; la promozione resta bloccata finché la password non è stata impostata.
+- `Admin` può inviare a un utente social-only un link per impostare la password locale; la promozione a `CinemaStaff`, `PowerUser` o `Admin` resta bloccata finché la password non è stata impostata.
+- `Admin` può modificare le assegnazioni cinema di un `CinemaStaff` senza cambiare ruolo, ma ogni modifica deve invalidare le sessioni attive.
 
 Regole di sicurezza:
 
 - mantenere il vincolo esistente che impedisce la degradazione dell'ultimo admin;
 - impedire che un admin degradi sé stesso se è l'ultimo admin;
 - revocare sessioni e incrementare `AuthVersion` al cambio ruolo;
-- impedire login social a utenti già elevati;
-- registrare audit su creazione, invito, promozione, degradazione e reset password admin-triggered.
+- revocare sessioni e incrementare `AuthVersion` al cambio assegnazioni `CinemaStaff`;
+- impedire login social a utenti già operativi/elevati;
+- registrare audit su creazione, invito, promozione, degradazione, modifica assegnazioni e reset password admin-triggered.
 
 ## 2.5 Frontend utente
 
@@ -285,7 +307,7 @@ Le pagine auth devono evolvere così:
   - login locale esistente;
   - link "Ho dimenticato la password";
   - bottoni "Continua con Google" e "Continua con Microsoft";
-  - messaggi chiari per consenso Microsoft negato, policy tenant, email Microsoft assente/non utilizzabile o account elevato che deve usare password locale.
+  - messaggi chiari per consenso Microsoft negato, policy tenant, email Microsoft assente/non utilizzabile o account operativo/elevato che deve usare password locale.
 - `registrazione.html`:
   - resta registrazione locale solo `User`;
   - può offrire gli stessi bottoni social, specificando che Google è aperto agli account Google verificati e Microsoft è aperto ad account personali e account work/school.
@@ -311,11 +333,55 @@ Nuova pagina `utenti.html` protetta da `AdminOnly`:
 
 - tabella utenti con ricerca email/nome e filtro ruolo;
 - colonne: email, nome, ruolo, provider collegati, password locale presente, data registrazione, ultimo login;
-- creazione/invito nuovo `PowerUser` o `Admin`;
+- creazione/invito nuovo `CinemaStaff`, `PowerUser` o `Admin`;
 - promozione/degradazione ruolo con conferma;
 - blocco visivo per utenti social-only non promuovibili;
 - azione "Invia link imposta password";
-- messaggi chiari per ultimo admin, account elevato, errori di consenso/policy Microsoft e sessioni revocate.
+- gestione assegnazioni `CinemaStaff`: elenco cinema, capability per cinema, stato attivo/disattivo, audit dell'ultima modifica, con vincolo di almeno un cinema attivo finché il ruolo resta `CinemaStaff`;
+- messaggi chiari per ultimo admin, account operativo/elevato, errori di consenso/policy Microsoft e sessioni revocate.
+
+## 2.7 Profilo `CinemaStaff` e permessi per cinema
+
+La piattaforma deve distinguere il backoffice globale dal personale operativo dei singoli cinema.
+
+Gerarchia logica desiderata:
+
+```text
+User
+CinemaStaff + permessi per cinema
+PowerUser globale
+Admin globale
+```
+
+Questa è una gerarchia concettuale, non un ordine numerico dell'enum. Per non rompere dati persistiti, `UserRole.User`, `UserRole.PowerUser` e `UserRole.Admin` devono mantenere i valori numerici già usati dal database; `CinemaStaff` va aggiunto senza rinumerare i valori esistenti.
+
+Responsabilità `CinemaStaff`:
+
+- validare biglietti solo per cinema assegnati e solo se ha capability `CanValidateTickets`;
+- caricare credito solo se ha capability `CanTopUpCredit`, registrando il cinema operativo e l'operatore;
+- gestire show solo per cinema assegnati e solo se ha capability `CanManageShows`;
+- accedere alle pagine operative necessarie (`dashboard.html`, `shows.html`, `ricarica-credito.html`, `validazione-biglietti.html`) con dati filtrati sui cinema autorizzati;
+- visualizzare il proprio profilo e le proprie informazioni di sicurezza come gli altri utenti autenticati.
+
+Limitazioni `CinemaStaff`:
+
+- non può creare, modificare o cancellare film, registi, categorie o media;
+- non può creare, modificare o cancellare cinema;
+- non può creare, modificare o cancellare sale o layout posti;
+- non può accedere a `utenti.html`, creare inviti, cambiare ruoli o assegnare cinema ad altri utenti;
+- non può vedere movimenti credito globali o ricariche di cinema non assegnati;
+- non può validare biglietti di un cinema diverso da quelli assegnati, anche se conosce il codice biglietto;
+- non può usare social login dopo essere stato promosso a `CinemaStaff`.
+
+Regole su capability:
+
+- Un `CinemaStaff` può avere assegnazioni diverse su cinema diversi.
+- Un'assegnazione può essere attiva ma con una sola capability, ad esempio solo validazione biglietti.
+- Un utente con ruolo `CinemaStaff` deve avere sempre almeno una assegnazione attiva valida.
+- Invito, promozione o cambio ruolo verso `CinemaStaff` devono essere rifiutati se non viene fornita almeno una assegnazione attiva.
+- Un aggiornamento assegnazioni non può lasciare un `CinemaStaff` con zero assegnazioni attive; se si vuole rimuovere l'ultimo cinema, l'admin deve prima fare downgrade del ruolo oppure eseguire downgrade e revoca assegnazioni in modo coordinato.
+- `PowerUser` e `Admin` sono considerati operatori globali: hanno implicitamente tutte le capability su tutti i cinema, senza necessità di righe `UserCinemaAssignment`.
+- Il backend deve applicare queste regole anche se il frontend invia manualmente un `CinemaId` non autorizzato.
 
 ---
 
@@ -354,16 +420,16 @@ Motivi:
 - il provider token non contiene i ruoli applicativi CineBase;
 - le regole provider devono essere verificate lato backend: email verificata per Google, issuer/tenant/subject coerenti per Microsoft;
 - il linking con account esistenti deve consultare il DB;
-- bisogna impedire che provider esterni autentichino account elevati;
+- bisogna impedire che provider esterni autentichino account operativi/elevati;
 - il ciclo di refresh token applicativo è già custom e deve restare coerente.
 
-## 3.3 Ruoli elevati e account social
+## 3.3 Ruoli operativi/elevati e account social
 
 Decisione vincolante:
 
 - `User` può autenticarsi con password locale, Google o Microsoft; Google è consentito su qualunque dominio email se Google restituisce un'identità valida con `email_verified = true`, mentre Microsoft è consentito per account personali e work/school se il token OIDC è valido e contiene un'identità stabile collegabile.
-- `PowerUser` e `Admin` possono autenticarsi solo con password locale.
-- Se un account `User` social viene promosso, i provider collegati restano in storico ma non sono più utilizzabili per login finché il ruolo è elevato.
+- `CinemaStaff`, `PowerUser` e `Admin` possono autenticarsi solo con password locale.
+- Se un account `User` social viene promosso, i provider collegati restano in storico ma non sono più utilizzabili per login finché il ruolo è operativo/elevato.
 - La promozione incrementa `AuthVersion` e revoca refresh token.
 
 Ragione:
@@ -372,15 +438,16 @@ Ragione:
 - mantiene controllo locale sulle credenziali privilegiate;
 - evita ambiguità tra ruoli applicativi e identità esterne.
 
-## 3.4 Opzioni valutate per creare `PowerUser` e `Admin`
+## 3.4 Opzioni valutate per creare `CinemaStaff`, `PowerUser` e `Admin`
 
 | Opzione | Valutazione | Decisione |
 | --- | --- | --- |
 | Registrazione pubblica con scelta ruolo | Rischio critico di escalation, anche se nascosta nel frontend | **Vietata** |
+| Admin crea `CinemaStaff` con assegnazioni cinema e capability esplicite | Rispecchia il personale operativo reale e limita blast radius | **Supportata e consigliata** |
 | Admin crea utente con password temporanea mostrata a video | Funziona ma espone segreti e genera abitudini insicure | **Non consigliata** |
-| Admin crea invito email e utente imposta password | Sicura, auditabile, nessuna password in chiaro | **Supportata e consigliata** |
+| Admin crea invito email e utente imposta password | Sicura, auditabile, nessuna password in chiaro | **Supportata e consigliata per CinemaStaff/PowerUser/Admin** |
 | Admin promuove utente esistente con password locale | Utile per utenti già registrati, sicura se auditata | **Supportata** |
-| Admin promuove utente social-only senza password locale | Rischio alto: account elevato dipendente solo da social login | **Vietata** |
+| Admin promuove utente social-only senza password locale | Rischio alto: account operativo/elevato dipendente solo da social login | **Vietata** |
 | Ruoli automatici da gruppi Google/Microsoft | Potente ma richiede governance directory e test specifici | **Out of scope** |
 
 ## 3.5 Password e social-only
@@ -392,7 +459,7 @@ Regole:
 - `PasswordHash == null` significa nessuna credenziale locale attiva.
 - `LocalCredentialsEnabled == true` solo se esiste un hash valido.
 - Login locale rifiuta account senza password con messaggio generico non enumerativo sul backend e messaggio UX utile sul frontend.
-- `PowerUser` e `Admin` richiedono sempre `LocalCredentialsEnabled == true`.
+- `CinemaStaff`, `PowerUser` e `Admin` richiedono sempre `LocalCredentialsEnabled == true`.
 
 ## 3.6 Invalidazione sessioni e token
 
@@ -402,7 +469,7 @@ Soluzione consigliata:
 
 - aggiungere `AuthVersion int` o `SecurityStamp string` su `User`;
 - includere il valore nel JWT come claim, ad esempio `auth_version`;
-- incrementare `AuthVersion` su cambio password, reset password, setup password, cambio ruolo, disabilitazione account o cambio provider critico;
+- incrementare `AuthVersion` su cambio password, reset password, setup password, cambio ruolo, cambio assegnazioni `CinemaStaff`, disabilitazione account o cambio provider critico;
 - in `JwtBearerEvents.OnTokenValidated`, validare che il claim corrisponda al valore DB;
 - usare cache breve in memoria solo se serve contenere il costo DB, con TTL massimo 60 secondi;
 - revocare comunque tutti i refresh token dell'utente per forzare nuovo login.
@@ -436,9 +503,46 @@ Email minime:
 
 - reset password;
 - setup password account social-only;
-- invito `PowerUser`/`Admin`;
+- invito `CinemaStaff`/`PowerUser`/`Admin`, includendo per `CinemaStaff` l'indicazione dei cinema assegnati;
 - notifica cambio password riuscito;
 - notifica cambio ruolo, facoltativa ma consigliata.
+
+## 3.9 Autorizzazione operativa scoped per cinema
+
+La FASE 7.2 deve introdurre un livello di autorizzazione oltre al ruolo JWT. Il ruolo identifica la classe dell'utente; le assegnazioni definiscono dove e cosa può fare.
+
+Decisione vincolante:
+
+- `UserRole` non deve essere usato con confronti numerici (`>= PowerUser`, `> User`, ecc.). Usare sempre policy esplicite o metodi dedicati.
+- Per compatibilità con i dati già persistiti, non cambiare i valori numerici esistenti: `User = 0`, `PowerUser = 1`, `Admin = 2`. Aggiungere `CinemaStaff = 3` oppure un valore nuovo non in conflitto, documentando che l'ordine numerico non rappresenta la gerarchia.
+- `CinemaStaff` è privilegiato: richiede password locale, non social login, audit e invalidazione sessioni su cambio ruolo/permessi.
+- `PowerUser` e `Admin` restano globali per le operazioni già accessibili con `PowerUserOrAdmin`.
+- `CinemaStaff` non eredita `PowerUserOrAdmin`: le policy devono distinguere tra backoffice globale e staff operativo.
+- Le operazioni staff devono passare da un servizio centralizzato, ad esempio `ICinemaAccessService`, per evitare controlli duplicati e incoerenti.
+
+Servizio consigliato:
+
+```text
+ICinemaAccessService
+  Task<bool> CanValidateTicketsAsync(int userId, string role, int cinemaId)
+  Task<bool> CanTopUpCreditAsync(int userId, string role, int cinemaId)
+  Task<bool> CanManageShowsAsync(int userId, string role, int cinemaId)
+  Task<IReadOnlyList<OperationalCinemaDTO>> GetOperationalCinemasAsync(int userId, string role)
+  Task EnsureCanValidateTicketsAsync(...)
+  Task EnsureCanTopUpCreditAsync(...)
+  Task EnsureCanManageShowsAsync(...)
+```
+
+Regola per ruoli globali:
+
+- Se ruolo è `Admin` o `PowerUser`, il servizio restituisce permesso positivo su tutti i cinema attivi.
+- Se ruolo è `CinemaStaff`, il servizio consulta `UserCinemaAssignments` attive.
+- Se ruolo è `User` o anonimo, il servizio restituisce sempre permesso negativo.
+
+Cache:
+
+- È ammessa una cache server-side breve per ridurre query ripetute, ma deve avere TTL massimo 60 secondi e deve essere invalidata logicamente tramite `AuthVersion` quando cambiano assegnazioni o ruolo.
+- Non includere la lista cinema nel JWT come fonte di verità. Se si inseriscono claim di comodo per la UI, il backend deve comunque ricontrollare il database.
 
 ---
 
@@ -470,6 +574,23 @@ Note:
 - `PasswordHash` diventa nullable per account social-only.
 - `IsDisabled` è opzionale ma consigliato perché la gestione utenti admin diventa più completa; se introdotto, tutti i login devono verificarlo.
 - Gli utenti esistenti avranno `LocalCredentialsEnabled = true`, `AuthVersion = 0`, `EmailVerifiedAtUtc = null` salvo scelta di considerarli verificati per migrazione dev.
+- In FASE 7.2 aggiungere navigation property `CinemaAssignments` verso `UserCinemaAssignment` se utile per query e DTO admin.
+
+### 4.1.1 Estensione `UserRole` per `CinemaStaff`
+
+Estendere `backend/FilmAPI/Model/UserRole.cs` senza rinumerare i valori esistenti:
+
+```csharp
+public enum UserRole
+{
+    User = 0,
+    PowerUser = 1,
+    Admin = 2,
+    CinemaStaff = 3
+}
+```
+
+Nota critica: l'ordine numerico è solo compatibilità storage, non gerarchia autorizzativa. Qualunque codice che confronta i ruoli numericamente deve essere sostituito da policy esplicite o helper dedicati.
 
 ## 4.2 `UserExternalLogin`
 
@@ -604,6 +725,92 @@ Eventi minimi:
 - `RoleChanged`
 - `RoleChangeRejected`
 - `RefreshTokensRevoked`
+- `CinemaStaffAssignmentCreated`
+- `CinemaStaffAssignmentUpdated`
+- `CinemaStaffAssignmentRevoked`
+- `CinemaStaffAccessDenied`
+- `CinemaStaffOperationalAction`
+
+## 4.7 `UserCinemaAssignment`
+
+Nuova entità per assegnare dipendenti CineBase a uno o più cinema con capability operative granulari.
+
+```text
+UserCinemaAssignment(
+  Id int PK,
+  UserId int FK required,
+  CinemaId int FK required,
+  CanValidateTickets bool required default false,
+  CanTopUpCredit bool required default false,
+  CanManageShows bool required default false,
+  IsActive bool required default true,
+  CreatedAtUtc datetime required,
+  CreatedByUserId int? FK,
+  UpdatedAtUtc datetime?,
+  UpdatedByUserId int?,
+  RevokedAtUtc datetime?,
+  RevokedByUserId int?,
+  Notes string? max 500
+)
+UNIQUE(UserId, CinemaId)
+INDEX(UserId, IsActive)
+INDEX(CinemaId, IsActive)
+INDEX(CreatedByUserId)
+INDEX(UpdatedByUserId)
+INDEX(RevokedByUserId)
+```
+
+Delete behavior consigliato:
+
+- `UserId` → `Cascade` per coerenza con eventuali cancellazioni fisiche in test/dev; nel flusso GDPR reale l'utente viene anonimizzato e le assegnazioni vanno revocate esplicitamente.
+- `CinemaId` → `Cascade` o `Restrict` sono entrambi accettabili; preferire `Restrict` se si vuole impedire cancellazione cinema con personale assegnato, preferire `Cascade` se il progetto tratta la cancellazione cinema come rimozione totale. La scelta va documentata nella migration.
+- `CreatedByUserId`, `UpdatedByUserId`, `RevokedByUserId` → `SetNull` o `Restrict` coerente con il resto del modello; evitare che la cancellazione/anomizzazione di un admin blocchi le assegnazioni storiche.
+
+Regole dati:
+
+- `UserId` deve riferirsi preferibilmente a un utente con `Ruolo = CinemaStaff`; non è necessario creare righe per `PowerUser` e `Admin` perché sono globali.
+- Se esistono assegnazioni su un utente non `CinemaStaff`, il servizio deve ignorarle salvo uso futuro esplicitamente documentato.
+- Almeno una capability deve essere `true` per considerare l'assegnazione utile; se tutte sono `false`, la UI deve mostrare warning e il backend può rifiutare il salvataggio.
+- `IsActive = false` o `RevokedAtUtc != null` significa assegnazione non valida per autorizzare operazioni.
+- Un utente con ruolo `CinemaStaff` deve avere almeno una riga `UserCinemaAssignment` attiva e valida; il backend deve impedire transizioni o aggiornamenti che lasciano il ruolo `CinemaStaff` senza alcuna assegnazione attiva.
+- Ogni modifica deve incrementare `User.AuthVersion`, revocare refresh token e scrivere audit.
+
+DTO consigliati:
+
+```text
+CinemaStaffAssignmentDTO
+  Id
+  UserId
+  CinemaId
+  CinemaNome
+  CinemaCitta
+  CanValidateTickets
+  CanTopUpCredit
+  CanManageShows
+  IsActive
+  CreatedAtUtc
+  UpdatedAtUtc
+  RevokedAtUtc
+
+CinemaStaffAssignmentUpsertDTO
+  CinemaId
+  CanValidateTickets
+  CanTopUpCredit
+  CanManageShows
+  IsActive
+  Notes?
+
+CinemaStaffAssignmentsUpdateDTO
+  Assignments: List<CinemaStaffAssignmentUpsertDTO>
+
+OperationalCinemaDTO
+  CinemaId
+  CinemaNome
+  CinemaCitta
+  CanValidateTickets
+  CanTopUpCredit
+  CanManageShows
+```
 
 ---
 
@@ -643,26 +850,60 @@ Endpoint esistenti da mantenere:
 | Endpoint | Auth | Scopo |
 | --- | --- | --- |
 | `GET /admin/utenti?page=&pageSize=&search=&role=` | `AdminOnly` | Listing utenti paginato e filtrabile |
-| `POST /admin/utenti/inviti` | `AdminOnly` | Crea invito Power/Admin con link setup password |
+| `POST /admin/utenti/inviti` | `AdminOnly` | Crea invito CinemaStaff/PowerUser/Admin con link setup password |
 | `POST /admin/utenti/{id}/password-setup` | `AdminOnly` | Invia link impostazione password a utente esistente |
 | `PUT /admin/utenti/{id}/ruolo` | `AdminOnly` | Cambio ruolo controllato, estende endpoint esistente |
 | `GET /admin/utenti/{id}/security` | `AdminOnly` | Dettaglio sicurezza utente e provider collegati |
+| `GET /admin/utenti/{id}/cinema-assignments` | `AdminOnly` | Lista assegnazioni cinema/capability di un utente `CinemaStaff` |
+| `PUT /admin/utenti/{id}/cinema-assignments` | `AdminOnly` | Sostituisce o aggiorna assegnazioni cinema/capability, con audit e revoca sessioni |
 
-## 5.4 Matrice pagine frontend aggiornata
+## 5.4 Endpoint operativi `CinemaStaff`
 
-| Pagina | Anonimo | User | PowerUser | Admin |
-| --- | --- | --- | --- | --- |
-| `login.html` | SI | - | - | - |
-| `registrazione.html` | SI | - | - | - |
-| `recupera-password.html` | SI | SI | SI | SI |
-| `reimposta-password.html` | SI | SI | SI | SI |
-| `social-login-complete.html` | SI | SI | SI | SI |
-| `profilo.html` | - | SI | SI | SI |
-| `utenti.html` | - | - | - | SI |
+Questi endpoint possono continuare a vivere nei path esistenti `/admin/...` per minimizzare il refactor frontend, ma l'autorizzazione non deve più essere solo `PowerUserOrAdmin`: deve ammettere `CinemaStaff` e poi verificare lo scope cinema con `ICinemaAccessService`.
 
-Le altre pagine mantengono la matrice dell'Iterazione 4.1.
+| Endpoint | Auth | Scope richiesto | Scopo |
+| --- | --- | --- | --- |
+| `GET /staff/me/cinemas` | `CinemaStaffOrPowerUserOrAdmin` | Nessuno; ritorna scope dell'utente | Elenca cinema operativi disponibili e capability correnti |
+| `GET /admin/tickets/validate/{code}?cinemaId=` | `CinemaStaffOrPowerUserOrAdmin` | `CanValidateTickets` sul cinema indicato | Lookup biglietto per validazione senza esporre ticket di altri cinema |
+| `POST /admin/tickets/validate` | `CinemaStaffOrPowerUserOrAdmin` | `CanValidateTickets` su `dto.CinemaId` | Valida biglietto nel cinema operativo autorizzato |
+| `GET /admin/credito/users?email=` | `CinemaStaffOrPowerUserOrAdmin` | `CanTopUpCredit` su almeno un cinema assegnato per staff | Ricerca utente per ricarica; per staff richiede query non vuota e restituisce dati minimi |
+| `GET /admin/credito/ricariche?cinemaId=&email=` | `CinemaStaffOrPowerUserOrAdmin` | `CanTopUpCredit` sul cinema richiesto; globale per PowerUser/Admin | Storico ricariche filtrato sui cinema autorizzati |
+| `POST /admin/credito/ricariche` | `CinemaStaffOrPowerUserOrAdmin` | `CanTopUpCredit` su `dto.CinemaId` | Ricarica credito positiva tracciata con operatore e cinema |
+| `POST /shows` | `CinemaStaffOrPowerUserOrAdmin` | `CanManageShows` su `dto.CinemaId` | Crea show nel cinema autorizzato |
+| `PUT /shows/{id}` | `CinemaStaffOrPowerUserOrAdmin` | `CanManageShows` su cinema attuale e, se cambia, nuovo cinema | Modifica show senza consentire spostamenti non autorizzati |
+| `DELETE /shows/{id}` | `CinemaStaffOrPowerUserOrAdmin` | `CanManageShows` sul cinema dello show | Elimina show solo se già consentito dalle regole biglietti esistenti |
 
-## 5.5 Variabili environment
+Regole endpoint importanti:
+
+- `GET /admin/tickets/validate/{code}` senza `cinemaId` non deve essere consentito a `CinemaStaff`, perché permetterebbe di scoprire dati di biglietti di altri cinema. Per semplicità si consiglia di richiedere `cinemaId` per tutti i ruoli e aggiornare il frontend.
+- `CreditoTopUpRequestDTO.CinemaId` deve diventare obbligatorio per `CinemaStaff`; per `PowerUser`/`Admin` può restare opzionale solo se serve retrocompatibilità.
+- `GET /admin/credito/users` per `CinemaStaff` non deve mai restituire un listing vuoto-query di tutti gli utenti. Richiedere email/query non vuota, preferibilmente almeno 3 caratteri o formato email completo.
+- Le query di storico credito per `CinemaStaff` devono filtrare per `MovimentoCredito.CinemaId` incluso negli assegnamenti autorizzati.
+- Le operazioni show devono verificare il cinema effettivo sul record DB, non solo il cinema ricevuto nel body.
+- `PowerUser` e `Admin` devono continuare a funzionare come operatori globali per non rompere i flussi esistenti.
+
+## 5.5 Matrice pagine frontend aggiornata
+
+| Pagina | Anonimo | User | CinemaStaff | PowerUser | Admin |
+| --- | --- | --- | --- | --- | --- |
+| `login.html` | SI | - | - | - | - |
+| `registrazione.html` | SI | - | - | - | - |
+| `recupera-password.html` | SI | SI | SI | SI | SI |
+| `reimposta-password.html` | SI | SI | SI | SI | SI |
+| `social-login-complete.html` | SI | SI | SI | SI | SI |
+| `profilo.html` | - | SI | SI | SI | SI |
+| `dashboard.html` | - | - | SI operativa filtrata | SI globale | SI globale |
+| `shows.html` | - | - | SI solo cinema assegnati con `CanManageShows` | SI globale | SI globale |
+| `ricarica-credito.html` | - | - | SI solo cinema assegnati con `CanTopUpCredit` | SI globale | SI globale |
+| `validazione-biglietti.html` | - | - | SI solo cinema assegnati con `CanValidateTickets` | SI globale | SI globale |
+| `films.html`, `registi.html`, `categorie.html`, `media` | - | - | - | SI | SI |
+| `sale.html` | - | - | - | SI | SI |
+| `cinemas.html` | - | - | - | - | SI |
+| `utenti.html` | - | - | - | - | SI |
+
+Le altre pagine pubbliche o utente mantengono la matrice dell'Iterazione 4.1. La UI non è fonte di sicurezza: ogni limitazione per `CinemaStaff` deve essere confermata dal backend.
+
+## 5.6 Variabili environment
 
 Aggiornare `backend/.env.example`:
 
@@ -1050,7 +1291,7 @@ dotnet build backend/FilmAPI/FilmAPI.csproj
    - vietato degradare ultimo admin;
    - cambio a `PowerUser`/`Admin` richiede `LocalCredentialsEnabled = true`;
    - cambio ruolo incrementa `AuthVersion` e revoca refresh token;
-   - social login futuro rifiutato per ruoli elevati.
+   - social login futuro rifiutato per ruoli operativi/elevati.
 5. Creazione invito:
    - admin inserisce email, nome, cognome, ruolo target;
    - email deve essere normalizzata;
@@ -1329,6 +1570,8 @@ dotnet build frontend/CineBase.Web/CineBase.Web.csproj
 | `ShowPostoStato` | `UserId` | **Restrict** | Blocca cancellazione | Eliminare righe (hold temporanei) |
 | `UserSecurityAuditLog` | `UserId` | **SetNull** | Anonimizzazione automatica | Nessuna (già SetNull) |
 | `UserSecurityAuditLog` | `ActorUserId` | **SetNull** | Anonimizzazione automatica | Nessuna (già SetNull) |
+| `UserCinemaAssignment` | `UserId` | **Cascade/Restrict secondo FASE 7.2** | Staff assignment operativo | Disattivare/revocare assegnazioni prima o durante anonimizzazione |
+| `UserCinemaAssignment` | `CreatedBy/UpdatedBy/RevokedByUserId` | **SetNull/Restrict secondo FASE 7.2** | Storico actor admin | Impostare a NULL o gestire coerentemente con FK scelte |
 | `User.CinemaPreferitoId` | → `Cinema` | **SetNull** (lato Cinema) | Nessun blocco | Nessuna (FK uscente, non entrante) |
 
 **Conseguenza architetturale**: NON si può fare `DELETE User` diretto perché le entità con `Restrict` (Ordini, Biglietti, MovimentiCredito) bloccano il DB. La strategia corretta è:
@@ -1351,6 +1594,7 @@ dotnet build frontend/CineBase.Web/CineBase.Web.csproj
 | Ruolo utente da cancellare | Auto-cancellazione | Cancellazione da Admin |
 | --- | --- | --- |
 | `User` | **Consentita**, con doppia conferma email | **Consentita** |
+| `CinemaStaff` | **Consentita**, con doppia conferma email; assegnazioni operative revocate | **Consentita**; assegnazioni operative revocate |
 | `PowerUser` | **Consentita**, con doppia conferma email | **Consentita** |
 | `Admin` | **Consentita**, con doppia conferma email | **Bloccata se ultimo admin**; consentita altrimenti |
 | Qualsiasi ruolo con transazioni attive | **Consentita** (dati anonimizzati, transazioni conservate) | **Consentita** (idem) |
@@ -1399,8 +1643,9 @@ IAccountDeletionService
 3. Annulla `AccountActionToken.CreatedByUserId` dove `CreatedByUserId == userId` (SET NULL).
 4. Annulla `Biglietto.ValidatoDaUserId` dove `ValidatoDaUserId == userId` (SET NULL).
 5. Annulla `MovimentoCredito.OperatoreUserId` dove `OperatoreUserId == userId` (SET NULL).
-6. Revoca tutti i `RefreshToken` attivi.
-7. Sostituisce dati personali:
+6. Se esistono `UserCinemaAssignment`, revoca/disattiva le assegnazioni operative attive.
+7. Revoca tutti i `RefreshToken` attivi.
+8. Sostituisce dati personali:
    - `Email` → `deleted_{userId}@anonymous.invalid`
    - `NormalizedEmail` → `DELETED_{userId}@ANONYMOUS.INVALID`
    - `Nome` → `Utente`
@@ -1411,8 +1656,8 @@ IAccountDeletionService
    - `IsDisabled` → `true`
    - `AuthVersion` → incrementato
    - `AnonymizedAtUtc` → `DateTime.UtcNow` (nuovo campo)
-8. Audit `AccountAnonymized`.
-9. Salva modifiche.
+9. Audit `AccountAnonymized`.
+10. Salva modifiche.
 
 **Nuovo campo su `User`**:
 
@@ -1441,6 +1686,7 @@ UserDataExportDTO
   Biglietti: List<BigliettoSummaryDTO>
   Credito: List<MovimentoCreditoExportDTO>
   ExternalLogins: List<ExternalLoginInfoDTO>
+  CinemaStaffAssignments: List<CinemaStaffAssignmentDTO>
   RichiestoIl: DateTime
   Formato: "JSON" / "CSV"
 ```
@@ -1578,6 +1824,8 @@ ACCOUNT_DELETION_TOKEN_TTL_MINUTES=60
 - AD17: PowerUser non può accedere a endpoint admin cancellazione
 - AD18: User non può accedere a endpoint admin cancellazione
 - AD19: Audit scritto per cancellazione e export
+- AD20: cancellazione/anomizzazione `CinemaStaff` revoca assegnazioni operative attive
+- AD21: export dati `CinemaStaff` include assegnazioni cinema/capability
 
 **Frontend** (manuale/smoke):
 - Profilo: pulsante esporta dati scarica JSON
@@ -1638,9 +1886,10 @@ ACCOUNT_DELETION_TOKEN_TTL_MINUTES=60
 12. Admin può esportare i dati personali di qualsiasi utente.
 13. Ogni operazione di cancellazione, export, disable/enable produce audit log.
 14. Utenti anonimizzati non possono effettuare login né social login.
-15. Build backend e frontend verdi.
-16. Test automatici backend specifici tutti verdi.
-17. `backend/.env.example` aggiornato.
+15. Utenti `CinemaStaff` anonimizzati o disabilitati non mantengono assegnazioni operative attive.
+16. Build backend e frontend verdi.
+17. Test automatici backend specifici tutti verdi.
+18. `backend/.env.example` aggiornato.
 
 ---
 
@@ -1682,6 +1931,649 @@ ACCOUNT_DELETION_TOKEN_TTL_MINUTES=60
 
 ---
 
+### FASE 7.2 - CinemaStaff scoped per cinema e permessi operativi
+
+**Obiettivo**: introdurre un profilo operativo per i dipendenti CineBase che consenta di lavorare solo sui cinema assegnati, senza concedere i privilegi globali di `PowerUser` e senza esporre funzioni amministrative.
+
+Questa fase nasce da una distinzione funzionale importante:
+
+- `User` è cliente finale.
+- `CinemaStaff` è personale operativo locale, vincolato a uno o più cinema e a capability esplicite.
+- `PowerUser` è backoffice globale non amministrativo.
+- `Admin` è amministratore globale con gestione utenti, ruoli, assegnazioni e cinema.
+
+**Decisione vincolante**: `CinemaStaff` non è un `PowerUser` con link nascosti. Deve avere enforcement backend su ogni operazione sensibile.
+
+---
+
+### 7.2.1 — Analisi delle superfici attuali da correggere
+
+| Area | Stato attuale | Rischio | Correzione richiesta |
+| --- | --- | --- | --- |
+| Validazione biglietti | `/admin/tickets/validate` è `PowerUserOrAdmin`; lookup per codice non richiede scope cinema backend | Un operatore ammesso potrebbe vedere o validare ticket di qualunque cinema se conosce il codice o manipola `CinemaId` | Ammettere `CinemaStaff`, ma richiedere `CanValidateTickets` sul cinema e verificare ticket-cinema lato backend |
+| Ricarica credito | `/admin/credito` è `PowerUserOrAdmin`; ricerca utenti e storico sono globali | Un dipendente locale avrebbe visibilità e potere economico troppo ampi | Ammettere `CinemaStaff` solo con `CanTopUpCredit`, `CinemaId` obbligatorio e storico filtrato |
+| Gestione show | `POST/PUT/DELETE /shows` sono `PowerUserOrAdmin` globali | Un dipendente potrebbe creare/modificare show in cinema non propri | Ammettere `CinemaStaff` solo con `CanManageShows` sul cinema effettivo dello show |
+| Sale/layout | `sale.html` e endpoint sale sono `PowerUserOrAdmin` | Layout posti e sale sono configurazione strutturale, non attività base di staff | Lasciare `PowerUserOrAdmin`; `CinemaStaff` può solo leggere sale pubbliche necessarie agli show |
+| Catalogo film/registi/categorie/media | Endpoint globali `PowerUserOrAdmin` | Catalogo condiviso da tutta la piattaforma | Escludere `CinemaStaff` |
+| Cinema CRUD | Backend già `AdminOnly`; frontend oggi va ricontrollato | Creare/modificare cinema è amministrazione piattaforma | Restare `AdminOnly` |
+| Gestione utenti | `utenti.html` e `/admin/utenti` sono `AdminOnly` | Escalation ruoli/assegnazioni | Restare `AdminOnly`, estendendo la pagina per assegnazioni staff |
+| Social login | blocca già `PowerUser/Admin` | `CinemaStaff` sarebbe privilegiato ma potrebbe entrare via provider pubblico | Estendere blocco social anche a `CinemaStaff` |
+| GDPR deletion | anonimizza utente e resetta FK operative | Assegnazioni staff potrebbero restare attive su utente anonimizzato/disabilitato | Revocare o disattivare assegnazioni in anonimizzazione e disabilitazione |
+
+---
+
+### 7.2.2 — Backend: modello dati e migration
+
+**Modifiche obbligatorie**:
+
+1. Estendere `UserRole` senza rinumerare valori esistenti:
+
+```csharp
+public enum UserRole
+{
+    User = 0,
+    PowerUser = 1,
+    Admin = 2,
+    CinemaStaff = 3
+}
+```
+
+2. Creare model `UserCinemaAssignment` come descritto nella sezione 4.7.
+
+3. Aggiornare `User`:
+
+```csharp
+public List<UserCinemaAssignment> CinemaAssignments { get; set; } = new();
+```
+
+4. Aggiornare `Cinema` se utile:
+
+```csharp
+public List<UserCinemaAssignment> StaffAssignments { get; set; } = new();
+```
+
+5. Aggiornare `FilmDbContext`:
+
+- `DbSet<UserCinemaAssignment>`;
+- unique index `(UserId, CinemaId)`;
+- indici `(UserId, IsActive)`, `(CinemaId, IsActive)`;
+- vincoli FK e delete behavior documentati nella migration.
+
+6. Creare migration consigliata:
+
+```text
+AddCinemaStaffAssignments
+```
+
+7. Ispezionare migration verificando:
+
+- nessun cambio ai valori esistenti `UserRole` in DB;
+- nessuna modifica distruttiva a utenti esistenti;
+- nessun impatto su ordini, biglietti, credito e show esistenti;
+- tabella `UserCinemaAssignments` creata con unique constraint e indici.
+
+8. Aggiornare `DataSeeder` solo se utile per sviluppo locale:
+
+- creare un utente `CinemaStaff` demo con password locale;
+- assegnarlo a 1-2 cinema seed con capability differenziate;
+- non rendere obbligatorio il seed se complica test esistenti.
+
+**Nota delicata**: non convertire automaticamente utenti `PowerUser` esistenti a `CinemaStaff`. La fase introduce il nuovo ruolo, ma la classificazione di account reali deve essere decisione amministrativa esplicita.
+
+---
+
+### 7.2.3 — Backend: policy, helper e servizio autorizzazione cinema
+
+**Policy consigliate in `Program.cs`**:
+
+```csharp
+options.AddPolicy("CinemaStaffOrPowerUserOrAdmin", policy =>
+    policy.RequireAssertion(context => HasAnyRole(context, "CinemaStaff", "PowerUser", "Admin")));
+
+options.AddPolicy("GlobalBackoffice", policy =>
+    policy.RequireAssertion(context => HasAnyRole(context, "PowerUser", "Admin")));
+```
+
+`PowerUserOrAdmin` può restare per compatibilità, ma non deve essere riutilizzata per endpoint che ora ammettono `CinemaStaff`.
+
+**Servizio obbligatorio**: `ICinemaAccessService` / `CinemaAccessService`.
+
+Responsabilità:
+
+- leggere ruolo corrente e userId;
+- trattare `PowerUser` e `Admin` come globali;
+- trattare `CinemaStaff` come autorizzato solo se esiste assegnazione attiva sul cinema con la capability richiesta;
+- rifiutare `User`, anonimo, account disabilitati o anonimizzati;
+- fornire lista cinema operativi per la UI;
+- centralizzare messaggi/exception per evitare controlli duplicati nei servizi.
+
+Metodi consigliati:
+
+```text
+Task<IReadOnlyList<OperationalCinemaDTO>> GetOperationalCinemasAsync(int userId, UserRole role)
+Task<bool> CanValidateTicketsAsync(int userId, UserRole role, int cinemaId)
+Task<bool> CanTopUpCreditAsync(int userId, UserRole role, int cinemaId)
+Task<bool> CanManageShowsAsync(int userId, UserRole role, int cinemaId)
+Task EnsureCanValidateTicketsAsync(int userId, UserRole role, int cinemaId)
+Task EnsureCanTopUpCreditAsync(int userId, UserRole role, int cinemaId)
+Task EnsureCanManageShowsAsync(int userId, UserRole role, int cinemaId)
+```
+
+Eccezioni consigliate:
+
+- `UnauthorizedAccessException` o errore applicativo mappato a `403` per permesso mancante;
+- `ArgumentException` mappato a `400` per `CinemaId` invalido;
+- `KeyNotFoundException` mappato a `404` solo quando la risorsa non esiste, non quando esiste ma fuori scope.
+
+Regola anti information disclosure:
+
+- Se una risorsa esiste ma il `CinemaStaff` non è autorizzato, preferire `403` con messaggio generico oppure `404` coerente per non confermare l'esistenza. Scegliere una strategia e testarla.
+- Per validazione ticket, messaggi troppo specifici possono aiutare l'operatore ma anche rivelare dati. Per `CinemaStaff`, evitare di mostrare dettagli del ticket finché il cinema non è autorizzato.
+
+---
+
+### 7.2.4 — Backend: estensione admin utenti e assegnazioni staff
+
+Estendere `UserAdminService` e DTO esistenti.
+
+**DTO da aggiornare/creare**:
+
+- `AdminUserListItemDTO`: aggiungere ruolo `CinemaStaff`, `StaffAssignmentsCount`, `StaffAssignedCinemaNames` sintetico.
+- `AdminUserSecurityDTO`: includere assegnazioni staff attive/revocate.
+- `CreateAdminUserInviteDTO`: consentire `Ruolo = CinemaStaff` e lista assegnazioni iniziali opzionale/obbligatoria secondo decisione UI.
+- `UpdateRuoloDTO`: consentire cambio a/da `CinemaStaff`.
+- `CinemaStaffAssignmentDTO`, `CinemaStaffAssignmentsUpdateDTO`.
+
+**Endpoint admin da aggiungere**:
+
+```text
+GET /admin/utenti/{id}/cinema-assignments
+PUT /admin/utenti/{id}/cinema-assignments
+```
+
+**Regole creazione/invito `CinemaStaff`**:
+
+- Solo `AdminOnly`.
+- Email duplicata → `409` come inviti esistenti.
+- Account creato come `IsDisabled = true`, `LocalCredentialsEnabled = false`, `MustChangePassword = true`, coerente con inviti PowerUser/Admin.
+- Completamento invito via token `AdminInvite` abilita account.
+- Social-only non può essere promosso a `CinemaStaff` finché non imposta password locale.
+- L'invito `CinemaStaff` deve includere obbligatoriamente almeno una assegnazione attiva con almeno una capability.
+- Se il payload non contiene almeno una assegnazione attiva valida, il backend deve rifiutare la richiesta con `400` o `409` coerente.
+
+**Regole modifica ruolo**:
+
+- `User -> CinemaStaff`: richiede `LocalCredentialsEnabled = true`, `IsDisabled = false`, almeno una assegnazione valida o assegnazione contestuale.
+- `CinemaStaff -> User`: revocare o disattivare tutte le assegnazioni staff.
+- `CinemaStaff -> PowerUser/Admin`: le assegnazioni possono restare come storico ma non devono limitare il ruolo globale; documentare se vengono revocate o ignorate.
+- `PowerUser/Admin -> CinemaStaff`: rimuove privilegi globali; richiede assegnazioni staff valide.
+- Ogni cambio ruolo incrementa `AuthVersion`, revoca refresh token e audit `RoleChanged`.
+
+**Regole modifica assegnazioni**:
+
+- Solo `AdminOnly`.
+- Cinema deve esistere.
+- Non permettere duplicati nella lista inviata.
+- Non salvare assegnazione con tutte le capability false, salvo se `IsActive = false` e usata come storico.
+- Se l'utente target ha ruolo `CinemaStaff`, il payload finale deve contenere almeno una assegnazione attiva valida; in caso contrario, rifiutare l'update.
+- Aggiornare righe esistenti invece di eliminarle quando possibile, per mantenere storico audit.
+- Se una assegnazione viene rimossa dalla UI, impostare `IsActive = false`, `RevokedAtUtc`, `RevokedByUserId` invece di cancellare fisicamente.
+- Incrementare `AuthVersion` dell'utente target e revocare refresh token.
+- Audit `CinemaStaffAssignmentCreated`, `CinemaStaffAssignmentUpdated`, `CinemaStaffAssignmentRevoked` con metadata JSON: cinemaId, capability prima/dopo, actor.
+
+---
+
+### 7.2.5 — Backend: validazione biglietti scoped
+
+File coinvolti:
+
+- `Endpoints/ValidazioneBigliettiEndpoints.cs`
+- `Services/ValidazioneBigliettoService.cs`
+- `Services/BigliettoService.cs` se il lookup resta centralizzato lì
+- `DTO/BigliettoDTO.cs`
+
+Modifiche richieste:
+
+1. Cambiare authorization group da `PowerUserOrAdmin` a `CinemaStaffOrPowerUserOrAdmin`.
+2. Modificare lookup per richiedere `cinemaId` almeno per `CinemaStaff`:
+
+```text
+GET /admin/tickets/validate/{code}?cinemaId=123
+```
+
+3. Prima di restituire dettagli ticket, verificare:
+
+- operatore autenticato valido;
+- cinema richiesto valido;
+- operatore ha `CanValidateTickets` su quel cinema;
+- ticket appartiene a quel cinema.
+
+4. In `POST /admin/tickets/validate`, prima di validare:
+
+- normalizzare codice;
+- verificare `dto.CinemaId`;
+- chiamare `EnsureCanValidateTicketsAsync`;
+- poi verificare che il ticket appartenga al cinema richiesto.
+
+5. Scrivere audit operativo facoltativo ma consigliato:
+
+- successo: `CinemaStaffOperationalAction` con action `TicketValidated`;
+- rifiuto scope: `CinemaStaffAccessDenied`.
+
+Test minimi:
+
+- staff con `CanValidateTickets` valida biglietto del proprio cinema: OK;
+- staff senza capability su quel cinema: `403`;
+- staff assegnato a cinema A tenta ticket cinema B: `403` o `409` coerente, ma non deve validare;
+- staff con solo `CanTopUpCredit` non valida ticket: `403`;
+- PowerUser/Admin validano qualunque cinema come prima;
+- User/anonimo bloccati;
+- lookup senza `cinemaId` per staff bloccato;
+- lookup ticket altro cinema non espone dettagli a staff non autorizzato.
+
+---
+
+### 7.2.6 — Backend: credito scoped
+
+File coinvolti:
+
+- `Endpoints/CreditoEndpoints.cs`
+- `Services/CreditoService.cs`
+- `DTO/CreditoDTO.cs`
+
+Modifiche richieste:
+
+1. Cambiare group `/admin/credito` da `PowerUserOrAdmin` a `CinemaStaffOrPowerUserOrAdmin`.
+2. `POST /admin/credito/ricariche`:
+
+- per `CinemaStaff`, `dto.CinemaId` deve essere obbligatorio;
+- verificare `CanTopUpCredit` su `dto.CinemaId`;
+- importo deve restare positivo;
+- movimento credito deve salvare `OperatoreUserId` e `CinemaId`;
+- audit operativo consigliato.
+
+3. `GET /admin/credito/ricariche`:
+
+- per `CinemaStaff`, filtrare sempre per cinema assegnati con `CanTopUpCredit`;
+- se viene passato `cinemaId`, verificare che sia autorizzato;
+- se non viene passato `cinemaId`, restituire solo movimenti dei cinema autorizzati, non globale;
+- PowerUser/Admin mantengono vista globale o filtro opzionale.
+
+4. `GET /admin/credito/users?email=`:
+
+- per `CinemaStaff`, richiedere query email non vuota;
+- preferire almeno 3 caratteri o formato email completo;
+- non restituire listing globale degli utenti;
+- restituire solo campi minimi necessari alla ricarica: id, email, nome, cognome, saldo;
+- PowerUser/Admin possono mantenere comportamento esistente se necessario.
+
+Test minimi:
+
+- staff con `CanTopUpCredit` ricarica utente su cinema assegnato: OK;
+- staff tenta ricarica con `CinemaId = null`: `400`;
+- staff tenta cinema non assegnato: `403`;
+- staff senza capability top-up: `403`;
+- staff vede storico solo dei cinema autorizzati;
+- staff search utenti senza email/query: `400`;
+- PowerUser/Admin ricaricano come prima;
+- movimento credito registra operatore e cinema corretti;
+- audit scritto o, se non implementato, motivazione documentata.
+
+---
+
+### 7.2.7 — Backend: gestione show scoped
+
+File coinvolti:
+
+- `Endpoints/ShowsEndpoints.cs`
+- `Services/ShowService.cs`
+- `DTO/ShowDTO.cs` se serve aggiungere metadata di permesso
+
+Modifiche richieste:
+
+1. Lasciare `GET /shows` e `GET /shows/{id}` pubblici come oggi.
+2. Cambiare `POST/PUT/DELETE /shows` da `PowerUserOrAdmin` a `CinemaStaffOrPowerUserOrAdmin`.
+3. `POST /shows`:
+
+- verificare `CanManageShows` su `dto.CinemaId`;
+- verificare che la sala appartenga al cinema come già avviene;
+- mantenere anti-overlap esistente.
+
+4. `PUT /shows/{id}`:
+
+- caricare lo show esistente prima di applicare update;
+- verificare `CanManageShows` sul cinema attuale dello show;
+- se `dto.CinemaId` cambia, verificare anche `CanManageShows` sul nuovo cinema;
+- impedire a staff di spostare show tra cinema non autorizzati;
+- mantenere controlli sala/cinema e anti-overlap.
+
+5. `DELETE /shows/{id}`:
+
+- caricare show e verificarne il cinema;
+- verificare `CanManageShows`;
+- mantenere blocco se esistono biglietti emessi.
+
+6. Listing UI per `CinemaStaff`:
+
+- il backend pubblico può restare globale, ma la pagina `shows.html` per staff deve usare i cinema autorizzati come filtro;
+- se si introduce un endpoint dedicato filtrato, preferire `GET /staff/me/cinemas` + `GET /shows?cinemaId=`.
+
+Test minimi:
+
+- staff con `CanManageShows` crea show nel proprio cinema: OK;
+- staff tenta cinema non assegnato: `403`;
+- staff con solo validazione non crea show: `403`;
+- staff modifica show del proprio cinema: OK;
+- staff modifica show di altro cinema: `403`;
+- staff tenta di spostare show verso cinema non assegnato: `403`;
+- staff cancella show del proprio cinema senza biglietti: OK;
+- staff non cancella show con biglietti emessi: conflict esistente;
+- PowerUser/Admin comportamento globale invariato;
+- User/anonimo non possono creare/modificare/cancellare show.
+
+---
+
+### 7.2.8 — Frontend: route guard, shell e pagine operative
+
+File coinvolti:
+
+- `frontend/CineBase.Web/wwwroot/js/auth.js`
+- `frontend/CineBase.Web/wwwroot/js/route-guard.js`
+- `frontend/CineBase.Web/wwwroot/js/admin-shell.js`
+- `frontend/CineBase.Web/wwwroot/js/template-loader.js`
+- `frontend/CineBase.Web/wwwroot/js/api.js`
+- `frontend/CineBase.Web/wwwroot/js/pages/shows.js`
+- `frontend/CineBase.Web/wwwroot/js/pages/ricarica-credito.js`
+- `frontend/CineBase.Web/wwwroot/js/pages/validazione-biglietti.js`
+- `frontend/CineBase.Web/wwwroot/js/pages/utenti.js`
+
+Modifiche richieste:
+
+1. Normalizzare ruolo `CinemaStaff`:
+
+- `auth.js` e `route-guard.js` devono riconoscere stringa `CinemaStaff`, eventuale valore numerico `3` e forma normalizzata `cinemastaff`.
+
+2. Aggiornare `PAGE_PERMISSIONS`:
+
+- `dashboard.html`: `cinemastaff`, `poweruser`, `admin`;
+- `shows.html`: `cinemastaff`, `poweruser`, `admin`;
+- `ricarica-credito.html`: `cinemastaff`, `poweruser`, `admin`;
+- `validazione-biglietti.html`: `cinemastaff`, `poweruser`, `admin`;
+- `films.html`, `registi.html`, `categorie.html`, `sale.html`: solo `poweruser`, `admin`;
+- `utenti.html`: solo `admin`;
+- `cinemas.html`: consigliato solo `admin`, coerente con backend `AdminOnly` su CRUD cinema; `CinemaStaff` non deve accedere.
+
+3. Aggiornare `admin-shell.js`:
+
+- nascondere link non autorizzati tramite `data-admin-roles`;
+- mostrare a `CinemaStaff` solo Dashboard, Show, Ricarica Credito, Validazione e Profilo/Biglietti;
+- se `CinemaStaff` non ha capability per una pagina, nascondere link o mostrare stato disabilitato con spiegazione;
+- mantenere `Utenti` solo Admin.
+
+4. Aggiungere API:
+
+```javascript
+API.getOperationalCinemas()
+API.getUserCinemaAssignments(userId)
+API.updateUserCinemaAssignments(userId, assignments)
+```
+
+5. `shows.js`:
+
+- per `CinemaStaff`, caricare cinema operativi da `/staff/me/cinemas`;
+- mostrare solo cinema con `CanManageShows`;
+- pre-selezionare il primo cinema autorizzato;
+- impedire submit se nessun cinema autorizzato;
+- non mostrare dropdown globale dei cinema per staff;
+- gestire `403` mostrando messaggio chiaro.
+
+6. `ricarica-credito.js`:
+
+- per `CinemaStaff`, caricare solo cinema con `CanTopUpCredit`;
+- rendere cinema obbligatorio e non manipolabile fuori elenco;
+- search utente richiede email/query;
+- storico ricariche filtrato sui cinema autorizzati.
+
+7. `validazione-biglietti.js`:
+
+- per `CinemaStaff`, caricare solo cinema con `CanValidateTickets`;
+- inviare sempre `cinemaId` anche nella lookup `GET`;
+- mantenere modalità Auto Click, ma solo dopo cinema autorizzato selezionato;
+- se nessun cinema autorizzato, disabilitare scanner/input e mostrare messaggio.
+
+8. `utenti.js`:
+
+- aggiungere ruolo `CinemaStaff` nei filtri e nelle modali;
+- modale invito staff con selezione cinema/capability;
+- modale gestione assegnazioni per utenti esistenti;
+- dettaglio sicurezza mostra assegnazioni attive/revocate;
+- cambio ruolo verso `CinemaStaff` richiede assegnazioni o mostra warning bloccante;
+- visualizzare badge `CinemaStaff` distinto da `PowerUser`.
+
+Verifiche frontend minime:
+
+- `node --check` sugli script modificati;
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`;
+- smoke manuale con account staff con 0, 1 e più cinema assegnati.
+
+---
+
+### 7.2.9 — Integrazione con GDPR/account deletion
+
+La FASE 7.2 viene dopo la FASE 7.1, quindi deve integrarsi con cancellazione/anomizzazione.
+
+Aggiornare `AccountDeletionService`:
+
+- se target è `CinemaStaff`, disattivare tutte le assegnazioni attive (`IsActive = false`, `RevokedAtUtc`) durante anonimizzazione;
+- se target è actor storico (`CreatedByUserId`, `UpdatedByUserId`, `RevokedByUserId`), gestire `SetNull` o comportamento coerente con FK;
+- export dati personali deve includere assegnazioni staff se l'utente è/era `CinemaStaff`;
+- disabilitazione account deve revocare refresh token e impedire uso operativo, anche se assegnazioni restano in storico.
+
+Aggiornare vincoli admin:
+
+- Admin può cancellare/anomizzare `CinemaStaff` come gli altri utenti non-admin;
+- dopo anonimizzazione, nessuna assegnazione staff deve restare attiva;
+- riabilitare un account disabilitato non deve riattivare automaticamente assegnazioni revocate.
+
+Test minimi:
+
+- cancellazione `CinemaStaff` revoca assegnazioni;
+- export `CinemaStaff` include assegnazioni;
+- staff disabilitato non può usare endpoint operativi;
+- account anonimizzato con vecchie assegnazioni non può autenticarsi né operare.
+
+---
+
+### 7.2.10 — Test automatici minimi
+
+Nuovo file consigliato:
+
+```text
+tests/backend/Integration/CinemaStaffAuthorizationIntegrationTests.cs
+```
+
+Copertura obbligatoria:
+
+**Modello e ruolo**:
+
+- CS1: enum `CinemaStaff` non rinumera `User`, `PowerUser`, `Admin`.
+- CS2: migration crea `UserCinemaAssignments` con unique `(UserId, CinemaId)`.
+- CS3: admin può creare invito `CinemaStaff` con assegnazione iniziale.
+- CS4: invito `CinemaStaff` completato imposta password e abilita login locale.
+- CS5: social-only non può essere promosso a `CinemaStaff`.
+- CS6: social login rifiuta account `CinemaStaff` esistente.
+- CS6B: invito `CinemaStaff` senza almeno una assegnazione attiva valida viene rifiutato.
+
+**Assegnazioni admin**:
+
+- CS7: Admin legge assegnazioni staff.
+- CS8: Admin aggiorna assegnazioni staff e incrementa `AuthVersion`.
+- CS9: aggiornamento assegnazioni revoca refresh token.
+- CS10: non-admin non può modificare assegnazioni.
+- CS11: assegnazione con cinema inesistente rifiutata.
+- CS12: assegnazione con tutte le capability false rifiutata o salvata inattiva secondo decisione documentata.
+- CS13: audit scritto su create/update/revoke assegnazione.
+- CS13B: update assegnazioni che lascerebbe un `CinemaStaff` con zero assegnazioni attive viene rifiutato.
+
+**Validazione biglietti**:
+
+- CS14: staff con `CanValidateTickets` valida ticket del cinema assegnato.
+- CS15: staff senza capability validazione riceve `403`.
+- CS16: staff di cinema A non valida ticket di cinema B.
+- CS17: lookup ticket richiede cinema autorizzato e non espone dettagli fuori scope.
+- CS18: PowerUser/Admin validano globalmente.
+
+**Credito**:
+
+- CS19: staff con `CanTopUpCredit` ricarica credito nel cinema assegnato.
+- CS20: staff non può ricaricare con `CinemaId` null.
+- CS21: staff non può ricaricare cinema non assegnato.
+- CS22: staff vede storico solo dei cinema autorizzati.
+- CS23: staff search utenti senza query rifiutato.
+- CS24: movimento credito contiene operatore e cinema corretti.
+
+**Show**:
+
+- CS25: staff con `CanManageShows` crea show nel cinema assegnato.
+- CS26: staff senza capability show riceve `403`.
+- CS27: staff non crea show in cinema non assegnato.
+- CS28: staff modifica show del proprio cinema.
+- CS29: staff non modifica show di altro cinema.
+- CS30: staff non sposta show verso cinema non assegnato.
+- CS31: staff elimina show autorizzato senza biglietti.
+- CS32: staff non elimina show con biglietti emessi, mantenendo conflict esistente.
+
+**RBAC frontend/backend indiretto**:
+
+- CS33: `CinemaStaff` non accede a endpoint film write.
+- CS34: `CinemaStaff` non accede a endpoint registi/categorie/media write.
+- CS35: `CinemaStaff` non accede a endpoint sale write/layout.
+- CS36: `CinemaStaff` non accede a `/admin/utenti`.
+- CS37: `User` non accede agli endpoint operativi staff.
+- CS38: `PowerUser` conserva accesso globale esistente.
+- CS39: `Admin` conserva accesso globale e gestione assegnazioni.
+
+**GDPR/disable integration**:
+
+- CS40: disabilitare `CinemaStaff` blocca endpoint operativi.
+- CS41: anonimizzare `CinemaStaff` revoca assegnazioni attive.
+- CS42: export dati include assegnazioni staff.
+
+Comandi verifica:
+
+```bash
+dotnet build backend/FilmAPI/FilmAPI.csproj
+dotnet build tests/backend/FilmAPI.Tests.csproj
+dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~CinemaStaff"
+dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal
+```
+
+---
+
+### 7.2.11 — Nuovi file previsti
+
+**Backend**:
+
+- `Model/UserCinemaAssignment.cs`
+- `DTO/CinemaStaffDTO.cs` oppure estensione `DTO/UserAdminDTO.cs`
+- `Services/ICinemaAccessService.cs`
+- `Services/CinemaAccessService.cs`
+- `Migrations/..._AddCinemaStaffAssignments.cs`
+
+**Backend modificati**:
+
+- `Model/UserRole.cs`
+- `Model/User.cs`
+- `Model/Cinema.cs` se si aggiunge navigation
+- `Data/FilmDbContext.cs`
+- `Program.cs`
+- `Services/AuthService.cs`
+- `Services/ExternalAuthService.cs`
+- `Services/UserAdminService.cs`
+- `Services/AccountDeletionService.cs`
+- `Endpoints/AdminUtentiEndpoints.cs`
+- `Endpoints/ValidazioneBigliettiEndpoints.cs`
+- `Endpoints/CreditoEndpoints.cs`
+- `Endpoints/ShowsEndpoints.cs`
+- `Services/ValidazioneBigliettoService.cs`
+- `Services/CreditoService.cs`
+- `Services/ShowService.cs`
+- `DTO/UserAdminDTO.cs`
+- `DTO/CreditoDTO.cs`
+- `DTO/BigliettoDTO.cs`
+
+**Frontend modificati**:
+
+- `js/auth.js`
+- `js/api.js`
+- `js/route-guard.js`
+- `js/admin-shell.js`
+- `js/template-loader.js`
+- `utenti.html`
+- `js/pages/utenti.js`
+- `shows.html`
+- `js/pages/shows.js`
+- `ricarica-credito.html`
+- `js/pages/ricarica-credito.js`
+- `validazione-biglietti.html`
+- `js/pages/validazione-biglietti.js`
+
+**Test**:
+
+- `tests/backend/Integration/CinemaStaffAuthorizationIntegrationTests.cs`
+- `tests/backend/Integration/CustomWebApplicationFactory.cs` (helper utenti staff e assegnazioni)
+
+---
+
+### 7.2.12 — Criteri di accettazione specifici
+
+1. Esiste ruolo `CinemaStaff` senza rinumerare `User`, `PowerUser`, `Admin`.
+2. `CinemaStaff` richiede credenziali locali e non può autenticarsi via Google/Microsoft.
+3. Admin può invitare o promuovere utenti a `CinemaStaff` solo se hanno password locale o completano invito con password.
+4. Admin può assegnare uno o più cinema a `CinemaStaff` con capability distinte.
+5. Un utente con ruolo `CinemaStaff` non può esistere senza almeno una assegnazione cinema attiva valida.
+6. Cambio ruolo e cambio assegnazioni revocano refresh token, incrementano `AuthVersion` e producono audit.
+7. `CinemaStaff` può validare solo biglietti dei cinema assegnati con `CanValidateTickets`.
+8. `CinemaStaff` può ricaricare credito solo indicando un cinema assegnato con `CanTopUpCredit`.
+9. `CinemaStaff` può creare/modificare/cancellare show solo nei cinema assegnati con `CanManageShows`.
+10. `CinemaStaff` non può accedere a gestione utenti, ruoli, assegnazioni, catalogo globale, cinema CRUD, sale/layout o media.
+11. `PowerUser` e `Admin` mantengono accesso globale operativo esistente.
+12. La UI mostra a `CinemaStaff` solo le pagine operative consentite e filtra i cinema selezionabili.
+13. Il backend blocca manipolazioni manuali di `CinemaId` anche se la UI è bypassata.
+14. Account disabilitati o anonimizzati non possono usare assegnazioni staff residue.
+15. Suite backend completa verde.
+16. Build frontend verde.
+
+---
+
+### 7.2.13 — Checklist fase
+
+- [ ] `UserRole.CinemaStaff` aggiunto senza rinumerare ruoli esistenti
+- [ ] `UserCinemaAssignment` model + DbContext + migration creati
+- [ ] DTO staff/assegnazioni creati
+- [ ] `ICinemaAccessService` implementato e registrato in DI
+- [ ] Policy `CinemaStaffOrPowerUserOrAdmin` aggiunta
+- [ ] Social login bloccato per `CinemaStaff`
+- [ ] Admin invite/promozione `CinemaStaff` implementati
+- [ ] Endpoint admin assegnazioni implementati
+- [ ] Cambio assegnazioni incrementa `AuthVersion`, revoca refresh token e scrive audit
+- [ ] Validazione biglietti scoped per cinema implementata
+- [ ] Ricarica credito scoped per cinema implementata
+- [ ] Gestione show scoped per cinema implementata
+- [ ] Frontend route guard riconosce `cinemastaff`
+- [ ] Sidebar mostra a `CinemaStaff` solo pagine operative autorizzate
+- [ ] `shows.js` filtra cinema e capability `CanManageShows`
+- [ ] `ricarica-credito.js` filtra cinema e capability `CanTopUpCredit`
+- [ ] `validazione-biglietti.js` filtra cinema e capability `CanValidateTickets`
+- [ ] `utenti.js` gestisce invito e assegnazioni `CinemaStaff`
+- [ ] Integrazione GDPR/disable aggiornata per revocare assegnazioni
+- [ ] Test `CinemaStaffAuthorizationIntegrationTests` aggiunti
+- [ ] Build backend verde
+- [ ] Build frontend verde
+- [ ] Suite backend completa verde
+
+---
+
 ### FASE 8 - Test automatici estesi auth/security
 
 **Obiettivo**: portare la nuova superficie auth sotto copertura automatica robusta.
@@ -1692,6 +2584,7 @@ ACCOUNT_DELETION_TOKEN_TTL_MINUTES=60
 - `tests/backend/Integration/ExternalAuthIntegrationTests.cs`
 - `tests/backend/Integration/AdminUserSecurityIntegrationTests.cs`
 - `tests/backend/Integration/AccountDeletionIntegrationTests.cs`
+- `tests/backend/Integration/CinemaStaffAuthorizationIntegrationTests.cs`
 - eventuali estensioni a `AuthIntegrationTests.cs` e `RbacIntegrationTests.cs`
 
 **Aggiornare `CustomWebApplicationFactory`**:
@@ -1702,6 +2595,7 @@ ACCOUNT_DELETION_TOKEN_TTL_MINUTES=60
 - helper per creare token reset/invito quando serve;
 - helper per leggere audit log;
 - helper per creare utenti anonimizzati.
+- helper per creare utenti `CinemaStaff` con assegnazioni cinema e capability differenziate.
 
 **Casi test obbligatori**:
 
@@ -1728,7 +2622,7 @@ Social:
 - Microsoft senza identificatore stabile rifiutato;
 - Microsoft senza email-like utilizzabile rifiutato per autocreazione/linking;
 - Microsoft con consenso negato o policy tenant bloccante gestito con errore chiaro;
-- account elevato rifiutato;
+- account operativo/elevato (`CinemaStaff`, `PowerUser`, `Admin`) rifiutato;
 - linking account `User` esistente;
 - exchange code single-use;
 - state replay bloccato;
@@ -1738,12 +2632,25 @@ Admin utenti:
 
 - admin crea invito `PowerUser`;
 - admin crea invito `Admin`;
+- admin crea invito `CinemaStaff` con assegnazioni cinema;
 - non-admin non può creare inviti;
 - promozione utente locale OK;
 - promozione social-only rifiutata;
 - ultimo admin non degradabile;
 - cambio ruolo revoca sessioni;
 - audit presente.
+
+CinemaStaff e permessi cinema:
+
+- enum `CinemaStaff` aggiunto senza rinumerare ruoli esistenti;
+- social login rifiuta `CinemaStaff`;
+- admin crea/aggiorna/revoca assegnazioni cinema;
+- cambio assegnazioni revoca sessioni e incrementa `AuthVersion`;
+- staff valida biglietti solo con `CanValidateTickets` sul cinema corretto;
+- staff ricarica credito solo con `CanTopUpCredit` e `CinemaId` autorizzato;
+- staff gestisce show solo con `CanManageShows` sul cinema corretto;
+- staff non accede a catalogo globale, sale/layout, cinema CRUD e utenti;
+- PowerUser/Admin conservano accesso globale.
 
 Account deletion e GDPR:
 
@@ -1762,6 +2669,7 @@ RBAC e regressione:
 - endpoint `utenti` AdminOnly;
 - login/register/refresh/logout/me esistenti non regrediscono;
 - `User` normale continua ad accedere a checkout/profilo;
+- `CinemaStaff` accede solo a pagine operative e profilo;
 - `PowerUser/Admin` continuano ad accedere alle pagine operative già esistenti.
 
 **Comandi verifica**:
@@ -1780,6 +2688,7 @@ dotnet test tests/backend/FilmAPI.Tests.csproj
 - [ ] Test social aggiunti
 - [ ] Test admin utenti aggiunti
 - [ ] Test account deletion aggiunti
+- [ ] Test CinemaStaff/scoping cinema aggiunti
 - [ ] Test RBAC estesi
 - [ ] Suite backend verde
 
@@ -1807,14 +2716,19 @@ dotnet test tests/backend/FilmAPI.Tests.csproj
 - `social-login-complete.html` 200;
 - `profilo.html` protetta;
 - `utenti.html` AdminOnly;
+- `shows.html`, `ricarica-credito.html`, `validazione-biglietti.html` accessibili a `CinemaStaff` solo se autenticato;
+- `films.html`, `registi.html`, `categorie.html`, `sale.html`, `utenti.html` non accessibili a `CinemaStaff`;
 - `GET /auth/external/providers` 200;
 - `POST /auth/forgot-password` 200 generico;
 - `POST /auth/change-password` 401 da anonimo;
-- `GET /admin/utenti` 401 anonimo, 403 user/power, 200 admin.
+- `GET /staff/me/cinemas` 401 anonimo, 403 user, 200 staff/power/admin;
+- `GET /admin/utenti` 401 anonimo, 403 user/staff/power, 200 admin.
 
 **Verifica manuale browser**:
 
 - login locale User;
+- login locale CinemaStaff con cinema assegnato;
+- login locale CinemaStaff senza cinema assegnato mostra messaggio chiaro e non consente operazioni;
 - login locale PowerUser;
 - login locale Admin;
 - registrazione pubblica crea sempre User;
@@ -1822,7 +2736,14 @@ dotnet test tests/backend/FilmAPI.Tests.csproj
 - reset password User;
 - reset password Admin;
 - apertura diretta `utenti.html` da PowerUser viene bloccata;
+- apertura diretta `utenti.html`, `films.html`, `sale.html` da CinemaStaff viene bloccata;
+- CinemaStaff vede solo cinema assegnati in validazione, ricarica credito e gestione show;
+- CinemaStaff non può validare un biglietto di un altro cinema manipolando URL/body;
+- CinemaStaff non può ricaricare credito su cinema non assegnato manipolando il body;
+- CinemaStaff non può creare o modificare show su cinema non assegnato;
 - Admin crea invito PowerUser;
+- Admin crea invito CinemaStaff e assegna capability per cinema;
+- Admin modifica assegnazioni CinemaStaff e le sessioni vecchie vengono invalidate;
 - utente invitato imposta password e accede;
 - Admin promuove utente locale;
 - Admin non può promuovere social-only senza password;
@@ -1919,10 +2840,19 @@ File da modificare:
 - `Services/IAuthService.cs`
 - `Services/UserAdminService.cs`
 - `Services/IUserAdminService.cs`
+- `Services/ValidazioneBigliettoService.cs`
+- `Services/CreditoService.cs`
+- `Services/ShowService.cs`
 - `Endpoints/AuthEndpoints.cs`
 - `Endpoints/AdminUtentiEndpoints.cs`
+- `Endpoints/ValidazioneBigliettiEndpoints.cs`
+- `Endpoints/CreditoEndpoints.cs`
+- `Endpoints/ShowsEndpoints.cs`
 - `DTO/AuthDTO.cs`
 - `DTO/UserAdminDTO.cs`
+- `DTO/BigliettoDTO.cs`
+- `DTO/CreditoDTO.cs`
+- `DTO/ShowDTO.cs`
 - `Program.cs`
 - `FilmAPI.csproj`
 - `Data/DataSeeder.cs`
@@ -1937,9 +2867,11 @@ Nuovi file probabili:
 - `Model/ExternalAuthState.cs`
 - `Model/ExternalAuthExchangeCode.cs`
 - `Model/UserSecurityAuditLog.cs`
+- `Model/UserCinemaAssignment.cs`
 - `DTO/AuthCredentialsDTO.cs` o estensione `AuthDTO.cs`
 - `DTO/ExternalAuthDTO.cs`
 - `DTO/AdminUserDTO.cs` se si separano i DTO admin estesi
+- `DTO/CinemaStaffDTO.cs` se si separano i DTO staff/assegnazioni
 - `Services/IAccountTokenService.cs`
 - `Services/AccountTokenService.cs`
 - `Services/IAccountEmailService.cs`
@@ -1954,6 +2886,8 @@ Nuovi file probabili:
 - `Services/RedirectUrlValidator.cs`
 - `Services/IAccountDeletionService.cs`
 - `Services/AccountDeletionService.cs`
+- `Services/ICinemaAccessService.cs`
+- `Services/CinemaAccessService.cs`
 - `DTO/UserDataExportDTO.cs`
 
 ## 7.2 Frontend `frontend/CineBase.Web/wwwroot/`
@@ -1970,6 +2904,12 @@ File da modificare:
 - `js/pages/login.js`
 - `js/pages/registrazione.js`
 - `js/pages/profilo.js`
+- `shows.html`
+- `ricarica-credito.html`
+- `validazione-biglietti.html`
+- `js/pages/shows.js`
+- `js/pages/ricarica-credito.js`
+- `js/pages/validazione-biglietti.js`
 - `css/styles.css` solo se necessario
 
 Nuovi file:
@@ -1999,6 +2939,7 @@ Nuovi file:
 - `tests/backend/Integration/ExternalAuthIntegrationTests.cs`
 - `tests/backend/Integration/AdminUserSecurityIntegrationTests.cs`
 - `tests/backend/Integration/AccountDeletionIntegrationTests.cs`
+- `tests/backend/Integration/CinemaStaffAuthorizationIntegrationTests.cs`
 
 ## 7.4 Configurazione e documentazione
 
@@ -2013,18 +2954,23 @@ Nuovi file:
 
 | Rischio | Probabilità | Impatto | Mitigazione |
 | --- | --- | --- | --- |
-| Social login assegna o conserva privilegi elevati | Media senza vincoli | Critico | Social login solo `User`; rifiuto runtime per `PowerUser`/`Admin`; test dedicati |
+| Social login assegna o conserva privilegi operativi/elevati | Media senza vincoli | Critico | Social login solo `User`; rifiuto runtime per `CinemaStaff`/`PowerUser`/`Admin`; test dedicati |
 | Email/domain spoofing provider | Media | Alto | Validare ID token provider; per Google richiedere `email_verified`, per Microsoft validare firma, issuer, tenant e subject stabile senza fidarsi del dominio email |
 | Account takeover tramite linking email non verificata | Media | Alto | Collegare solo dopo validazione provider-specifica; Google richiede email verificata; Microsoft richiede identità stabile e linking auditato, con eventuale conferma email se si decide di rafforzare il flusso |
 | Open redirect su login o social callback | Media | Alto | Helper unico per redirect relativi; test automatici e manuali con URL esterni |
 | Token reset salvati in chiaro | Bassa se progettato bene | Critico | Salvare solo hash; non loggare token; test su DB |
 | Enumerazione utenti da forgot password | Alta se non curata | Medio/Alto | Risposta sempre generica; rate limiting; audit |
 | Vecchio JWT resta admin dopo downgrade | Alta con JWT stateless attuale | Alto | `AuthVersion`/`SecurityStamp` validato e refresh token revocati |
-| Promozione social-only a ruolo elevato | Media | Alto | Blocco backend + UI; setup password obbligatorio prima della promozione |
+| Promozione social-only a ruolo operativo/elevato | Media | Alto | Blocco backend + UI; setup password obbligatorio prima della promozione |
 | Password locale mancante rompe login esistente | Media | Alto | Migrazione con default per utenti esistenti; test regressione login |
 | Microsoft claim email non uniforme | Media | Medio | Usare `email`/`preferred_username` solo come indirizzo applicativo, non come identificatore stabile; identificare il provider con `tid + oid/sub`; documentare claim supportati; test fake |
 | Google aperto a domini generici crea utenti esterni | Media | Medio | Consentito dal requisito: assegnare sempre e solo ruolo `User`, nessuna elevazione senza password locale e audit su provider |
 | Microsoft aperto ad account personali e work/school crea utenti esterni | Media | Medio | Consentito dal requisito: assegnare sempre e solo ruolo `User`, nessuna elevazione senza password locale, audit provider e gestione chiara di tenant policy/consenso negato |
+| `CinemaStaff` aggira lo scope manipolando `CinemaId` nel client | Alta se controllato solo da UI | Alto | Enforcement backend centralizzato in `ICinemaAccessService`; test per validazione, credito e show cross-cinema |
+| Lookup biglietto espone dati di altri cinema | Media | Alto | Richiedere/verificare `cinemaId` nel lookup e non restituire dettagli se staff non autorizzato |
+| Ricarica credito troppo permissiva per staff | Media | Alto | `CinemaId` obbligatorio per staff, storico filtrato, ricerca utenti non globale, audit e test sui movimenti |
+| Rinumero enum `UserRole` rompe utenti persistiti | Media | Critico | Non rinumerare `User=0`, `PowerUser=1`, `Admin=2`; aggiungere `CinemaStaff` con valore nuovo e policy esplicite |
+| Assegnazioni staff cambiate ma sessioni vecchie restano operative | Media | Alto | Incrementare `AuthVersion`, revocare refresh token, controllare DB/cache server-side su ogni operazione scoped |
 | Provider reali non configurabili in locale | Alta | Medio | Test automatici con provider fake; smoke reale opzionale ma documentato |
 | Email SMTP non configurata | Media | Medio | Fake test automatico; messaggi chiari; verifica reale opzionale; `.env.example` aggiornato |
 | Aumento complessità auth | Alta | Medio | Fasi piccole, servizi separati, test mirati, nessun cambio cookie/token storage globale |
@@ -2043,9 +2989,10 @@ Nuovi file:
 | Setup password | account social-only imposta password e diventa promuovibile |
 | Google social | email verificata su `gmail.com`, su dominio esterno tipo `outlook.com`, su `issgreppi.it`, email non verificata rifiutata, linking, ruolo User |
 | Microsoft social | account personale valido, account work/school `issgreppi.it`, account work/school altro tenant, issuer/tenant incoerente rifiutato, subject mancante rifiutato, email-like assente rifiutata per autocreazione/linking, consenso negato gestito |
-| Social security | Power/Admin rifiutati, exchange code one-time, state replay bloccato |
-| Admin invite | create Admin/Power, duplicate email, non-admin forbidden, invito completato |
+| Social security | CinemaStaff/PowerUser/Admin rifiutati, exchange code one-time, state replay bloccato |
+| Admin invite | create CinemaStaff/Admin/Power, duplicate email, non-admin forbidden, invito completato |
 | Role management | promozione User locale, blocco social-only, blocco ultimo admin, revoca token |
+| CinemaStaff scoped | invito/promozione staff, assegnazioni cinema, revoca sessioni su cambio assegnazioni, validazione ticket scoped, ricarica credito scoped, show scoped, blocco catalogo/sale/utenti, PowerUser/Admin globali invariati |
 | Audit | eventi sensibili creati con actor/user corretti |
 | Account deletion | export dati, richiesta/conferma cancellazione, token scaduto/riusato, anonimizzazione preserva transazioni, blocco login post-anonimizzazione, admin delete, admin non può cancellare ultimo admin, toggle IsDisabled, RBAC endpoint admin |
 | Redirect | redirect esterni rifiutati in login/social flow |
@@ -2071,6 +3018,7 @@ Se si decide di introdurre Playwright, limitarsi a smoke essenziali:
 
 - User locale: login, cambio password, forgot/reset.
 - User social: login Google/Microsoft, profilo, checkout base non regressivo.
+- CinemaStaff: login locale, accesso solo a dashboard operativa/show/ricarica/validazione, cinema filtrati per assegnazione, blocco pagine globali e utenti.
 - PowerUser: login locale, accesso dashboard operativa, social login rifiutato.
 - Admin: login locale, accesso `utenti.html`, invito/promozione/degradazione controllata.
 - Anonimo: pagine pubbliche e auth forms.
@@ -2089,13 +3037,15 @@ Se si decide di introdurre Playwright, limitarsi a smoke essenziali:
 | Social login backend Google/Microsoft | 180-300 min |
 | Admin utenti backend | 90-180 min |
 | GDPR: cancellazione, portabilità, anonimizzazione | 480-720 min (1-1.5 giornate) |
+| CinemaStaff backend: modello, policy, assegnazioni e enforcement cinema | 300-480 min |
 | Frontend auth/reset/profilo | 120-210 min |
 | Frontend admin utenti | 120-210 min |
 | Frontend GDPR (profilo privacy, conferma cancellazione, admin azioni) | 120-180 min |
+| Frontend CinemaStaff (route guard, sidebar, pagine operative filtrate, assegnazioni utenti) | 240-360 min |
 | Test automatici backend | 180-300 min |
 | Smoke/manual verification | 60-120 min |
 | Documentazione finale | 30-60 min |
-| **Totale realistico** | **3-6 giornate tecniche**, dipendente dalla disponibilità credenziali Google/Microsoft reali |
+| **Totale realistico** | **4-7 giornate tecniche**, dipendente dalla disponibilità credenziali Google/Microsoft reali e dalla profondità della UI staff |
 
 ---
 
@@ -2107,38 +3057,49 @@ L'Iterazione 5 può essere marcata completata solo se:
 2. Social login Google crea o collega solo utenti `User` quando Google restituisce un ID token valido con `email_verified = true`, senza alcun vincolo sul dominio email.
 3. Social login Microsoft crea o collega solo utenti `User` con account personali Microsoft o account work/school quando il token OIDC è valido, issuer/tenant/subject sono coerenti e l'indirizzo email-like richiesto dal modello applicativo è disponibile.
 4. Social login Microsoft con token non valido, issuer/tenant incoerente, subject assente, email-like assente per autocreazione/linking, consenso negato o policy tenant bloccante viene rifiutato con errore gestibile.
-5. Social login per account `PowerUser` viene rifiutato.
-6. Social login per account `Admin` viene rifiutato.
-7. `PowerUser` e `Admin` possono accedere con credenziali locali.
-8. Gli utenti con password locale possono cambiare password.
-9. Cambio password invalida refresh token e token applicativi precedenti secondo `AuthVersion`/`SecurityStamp`.
-10. Forgot password risponde in modo non enumerativo.
-11. Reset password usa token temporaneo hashato e single-use.
-12. Reset password revoca sessioni esistenti.
-13. Account social-only può impostare password locale tramite link email.
-14. Admin può creare invito `PowerUser` senza password in chiaro.
-15. Admin può creare invito `Admin` senza password in chiaro.
-16. Admin può promuovere un `User` locale a `PowerUser` o `Admin`.
-17. Admin non può promuovere un account social-only finché non ha password locale.
-18. Ultimo admin non può essere degradato.
-19. Cambio ruolo revoca refresh token e invalida JWT precedenti.
-20. Tutte le operazioni sensibili producono audit log.
-21. `utenti.html` è accessibile solo ad `Admin`.
-22. `PowerUser` non vede o non può usare strumenti di gestione utenti.
-23. Tutti i redirect auth/social/reset sono limitati a path interni.
-24. Build backend verde.
-25. Build frontend verde.
-26. Build seeder verde.
-27. Suite backend completa verde.
-28. `backend/.env.example` documenta tutte le variabili nuove.
-29. `status.md` e `changelog.md` sono aggiornati.
-30. Eventuali test provider reali non eseguiti sono dichiarati esplicitamente con motivo.
-31. Utente autenticato può esportare tutti i suoi dati personali in formato JSON strutturato.
-32. Utente può richiedere la cancellazione del proprio account con doppia conferma via email; la cancellazione anonimizza i dati personali ma conserva ordini/biglietti/movimenti credito per obblighi fiscali.
-33. Admin può cancellare/anomizzare account utente; non può cancellare l'ultimo admin né lasciare il sistema senza admin.
-34. Admin può disabilitare e riabilitare account; non può disabilitare l'ultimo admin.
-35. Account anonimizzati non possono effettuare login né social login.
-36. Ogni operazione GDPR (export, cancellazione, disable/enable) produce audit log.
+5. Social login per account `CinemaStaff` viene rifiutato.
+6. Social login per account `PowerUser` viene rifiutato.
+7. Social login per account `Admin` viene rifiutato.
+8. `CinemaStaff`, `PowerUser` e `Admin` possono accedere con credenziali locali.
+9. Gli utenti con password locale possono cambiare password.
+10. Cambio password invalida refresh token e token applicativi precedenti secondo `AuthVersion`/`SecurityStamp`.
+11. Forgot password risponde in modo non enumerativo.
+12. Reset password usa token temporaneo hashato e single-use.
+13. Reset password revoca sessioni esistenti.
+14. Account social-only può impostare password locale tramite link email.
+15. Admin può creare invito `CinemaStaff` senza password in chiaro e con assegnazioni cinema/capability.
+16. Admin può creare invito `PowerUser` senza password in chiaro.
+17. Admin può creare invito `Admin` senza password in chiaro.
+18. Admin può promuovere un `User` locale a `CinemaStaff`, `PowerUser` o `Admin`.
+19. Admin non può promuovere un account social-only finché non ha password locale.
+20. Un account `CinemaStaff` deve avere sempre almeno una assegnazione cinema attiva valida; invito, promozione e update assegnazioni che violano questa regola vengono rifiutati.
+21. Ultimo admin non può essere degradato.
+22. Cambio ruolo revoca refresh token e invalida JWT precedenti.
+23. Cambio assegnazioni `CinemaStaff` revoca refresh token e invalida JWT precedenti.
+24. Tutte le operazioni sensibili producono audit log.
+25. `utenti.html` è accessibile solo ad `Admin`.
+26. `PowerUser` non vede o non può usare strumenti di gestione utenti.
+27. `CinemaStaff` non vede o non può usare strumenti di gestione utenti, catalogo globale, sale/layout, cinema CRUD e media.
+28. `CinemaStaff` può validare biglietti solo per cinema assegnati con `CanValidateTickets`.
+29. `CinemaStaff` può ricaricare credito solo per cinema assegnati con `CanTopUpCredit` e con `CinemaId` tracciato.
+30. `CinemaStaff` può gestire show solo per cinema assegnati con `CanManageShows`.
+31. Il backend blocca manipolazioni manuali di `CinemaId` per validazione, credito e show.
+32. `PowerUser` e `Admin` mantengono accesso operativo globale.
+33. Tutti i redirect auth/social/reset sono limitati a path interni.
+34. Build backend verde.
+35. Build frontend verde.
+36. Build seeder verde.
+37. Suite backend completa verde.
+38. `backend/.env.example` documenta tutte le variabili nuove.
+39. `status.md` e `changelog.md` sono aggiornati.
+40. Eventuali test provider reali non eseguiti sono dichiarati esplicitamente con motivo.
+41. Utente autenticato può esportare tutti i suoi dati personali in formato JSON strutturato.
+42. Utente può richiedere la cancellazione del proprio account con doppia conferma via email; la cancellazione anonimizza i dati personali ma conserva ordini/biglietti/movimenti credito per obblighi fiscali.
+43. Admin può cancellare/anomizzare account utente; non può cancellare l'ultimo admin né lasciare il sistema senza admin.
+44. Admin può disabilitare e riabilitare account; non può disabilitare l'ultimo admin.
+45. Account anonimizzati non possono effettuare login né social login.
+46. Ogni operazione GDPR (export, cancellazione, disable/enable) produce audit log.
+47. Account `CinemaStaff` disabilitati o anonimizzati non conservano assegnazioni operative attive.
 
 ---
 
@@ -2147,20 +3108,22 @@ L'Iterazione 5 può essere marcata completata solo se:
 ```text
 Implementa l'Iterazione 5 descritta in `docs/project/dev_iteration/5/PianoDiLavoro.md`.
 
-Obiettivo: aggiungere gestione credenziali completa, recupero password via email, social login Google aperto agli account Google verificati, social login Microsoft aperto agli account personali Microsoft e agli account work/school, e strumenti Admin per creare o promuovere PowerUser/Admin in modo sicuro.
+Obiettivo: aggiungere gestione credenziali completa, recupero password via email, social login Google aperto agli account Google verificati, social login Microsoft aperto agli account personali Microsoft e agli account work/school, strumenti Admin per creare o promuovere CinemaStaff/PowerUser/Admin in modo sicuro, e autorizzazione operativa CinemaStaff scoped per cinema.
 
 Segui rigorosamente le fasi:
 1. preflight auth e mappa superfici di sicurezza;
 2. modello dati per password opzionale, provider esterni, token temporanei, state OAuth e audit;
 3. infrastruttura token/email account;
 4. cambio password e forgot/reset password backend;
-5. social login backend Google/Microsoft con OIDC, Google senza vincolo dominio, Microsoft senza filtro dominio/tenant predefinito ma con validazione issuer/tenant/subject e blocco ruoli elevati;
+5. social login backend Google/Microsoft con OIDC, Google senza vincolo dominio, Microsoft senza filtro dominio/tenant predefinito ma con validazione issuer/tenant/subject e blocco ruoli operativi/elevati;
 6. gestione admin utenti con inviti e promozioni controllate;
 7. frontend login/reset/profilo/social complete;
 8. frontend `utenti.html` AdminOnly;
-9. test automatici backend estesi;
-10. smoke test runtime e verifica manuale sicurezza;
-11. documentazione finale.
+9. GDPR: cancellazione account, portabilità dati, anonimizzazione e toggle account;
+10. CinemaStaff: ruolo operativo con assegnazioni obbligatorie per almeno un cinema, capability ValidateTickets/TopUpCredit/ManageShows, enforcement backend e UI admin;
+11. test automatici backend estesi;
+12. smoke test runtime e verifica manuale sicurezza;
+13. documentazione finale.
 
-Non consentire mai autoregistrazione come PowerUser/Admin. Non consentire social login per PowerUser/Admin. Non salvare token temporanei in chiaro. Non lasciare redirect non validati. Non considerare completata la fase finché build backend/frontend/seeder e suite backend non sono verdi, oppure finché ogni verifica non eseguita è dichiarata esplicitamente con motivazione.
+Non consentire mai autoregistrazione come CinemaStaff/PowerUser/Admin. Non consentire social login per CinemaStaff/PowerUser/Admin. Un utente con ruolo CinemaStaff deve avere sempre almeno un cinema assegnato attivo e valido. Non salvare token temporanei in chiaro. Non lasciare redirect non validati. Non fidarti mai del CinemaId inviato dal frontend per autorizzare operazioni staff: validazione biglietti, ricarica credito e gestione show devono controllare le assegnazioni attive lato backend. Non rinumerare i valori esistenti di UserRole. Non considerare completata la fase finché build backend/frontend/seeder e suite backend non sono verdi, oppure finché ogni verifica non eseguita è dichiarata esplicitamente con motivazione.
 ```
