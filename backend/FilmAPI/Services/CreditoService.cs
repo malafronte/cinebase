@@ -15,6 +15,7 @@ public interface ICreditoService
     Task<MovimentoCredito> ApplyOrderDebitAsync(int userId, int orderId, decimal importo, string? note = null);
     Task<MovimentoCredito> ReserveOrderCreditAsync(int userId, int orderId, decimal importo, string? note = null);
     Task<MovimentoCredito?> ReleaseReservedOrderCreditAsync(int userId, int orderId, string? note = null);
+    Task<MovimentoCredito> RefundPaidOrderCreditAsync(int userId, int orderId, decimal importo, int operatorUserId, int? cinemaId, string note, CancellationToken ct = default);
 }
 
 public class CreditoService : ICreditoService
@@ -296,6 +297,43 @@ public class CreditoService : ICreditoService
         user.CreditoResiduo = saldoPost;
         _db.MovimentiCredito.Add(movimento);
         await _db.SaveChangesAsync();
+        return movimento;
+    }
+
+    public async Task<MovimentoCredito> RefundPaidOrderCreditAsync(int userId, int orderId, decimal importo, int operatorUserId, int? cinemaId, string note, CancellationToken ct = default)
+    {
+        var existing = await _db.MovimentiCredito
+            .FirstOrDefaultAsync(m => m.UserId == userId && m.OrdineId == orderId && m.Tipo == MovimentoCreditoTipo.Refund && m.Note != null && m.Note.StartsWith("SHOW_CANCEL_REFUND:"), ct);
+
+        if (existing != null)
+            return existing;
+
+        var user = await _db.Users.FindAsync(new object[] { userId }, ct);
+        if (user is null)
+            throw new InvalidOperationException("Utente non trovato.");
+
+        if (importo <= 0)
+            throw new ArgumentException("Importo rimborso credito deve essere positivo.");
+
+        var saldoPre = user.CreditoResiduo;
+        var saldoPost = saldoPre + importo;
+        var movimento = new MovimentoCredito
+        {
+            UserId = userId,
+            Tipo = MovimentoCreditoTipo.Refund,
+            Importo = importo,
+            SaldoPre = saldoPre,
+            SaldoPost = saldoPost,
+            OperatoreUserId = operatorUserId,
+            CinemaId = cinemaId,
+            OrdineId = orderId,
+            CreatedAtUtc = DateTime.UtcNow,
+            Note = note
+        };
+
+        user.CreditoResiduo = saldoPost;
+        _db.MovimentiCredito.Add(movimento);
+        await _db.SaveChangesAsync(ct);
         return movimento;
     }
 

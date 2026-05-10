@@ -39,6 +39,7 @@
       <div id="user-dropdown" class="hidden relative">
         <button id="user-menu-toggle" class="flex items-center gap-2 text-brand-on-surface hover:text-brand-gold transition-colors">
           <span id="user-name" class="font-semibold text-sm"></span>
+          <span id="user-role-badge" class="hidden text-xs px-1.5 py-0.5 rounded-full font-semibold"></span>
           <i class="fa-solid fa-chevron-down text-xs"></i>
         </button>
         <div id="user-menu" class="hidden absolute right-0 mt-2 w-48 bg-brand-surface-container rounded-xl shadow-lg border border-brand-outline-variant/20 py-2">
@@ -95,6 +96,7 @@
         <div id="mobile-user-menu" class="hidden space-y-1">
           <p class="text-xs uppercase tracking-widest text-brand-on-surface-variant">Account</p>
           <p id="mobile-user-name" class="py-1 text-brand-gold font-semibold"></p>
+          <p id="mobile-user-role-badge" class="hidden text-xs"></p>
           <a href="/profilo.html" class="block py-2 text-brand-on-surface hover:text-brand-gold">Profilo</a>
           <a href="/profilo.html#tickets-section" class="block py-2 text-brand-on-surface hover:text-brand-gold">Biglietti</a>
           <button id="mobile-logout-btn" class="nav-menu-danger w-full text-left py-3 rounded-xl mt-2">Logout</button>
@@ -118,12 +120,14 @@
   const registerBtn = document.getElementById('register-btn');
   const userDropdown = document.getElementById('user-dropdown');
   const userName = document.getElementById('user-name');
+  const userRoleBadge = document.getElementById('user-role-badge');
   const userMenuToggle = document.getElementById('user-menu-toggle');
   const userMenu = document.getElementById('user-menu');
   const logoutBtn = document.getElementById('logout-btn');
   const mobileAuthLinks = document.getElementById('mobile-auth-links');
   const mobileUserMenu = document.getElementById('mobile-user-menu');
   const mobileUserName = document.getElementById('mobile-user-name');
+  const mobileUserRoleBadge = document.getElementById('mobile-user-role-badge');
   const mobileLogoutBtn = document.getElementById('mobile-logout-btn');
 
   function normalizeRole(role) {
@@ -134,6 +138,26 @@
     if (value === '3' || value === 'cinemastaff') return 'cinemastaff';
     if (value === '0' || value === 'user') return 'user';
     return value;
+  }
+
+  function renderBadge(element, role) {
+    if (!element) return;
+    element.classList.add('hidden');
+    element.textContent = '';
+    element.className = 'hidden text-xs px-1.5 py-0.5 rounded-full font-semibold';
+    if (role === 'admin') {
+      element.textContent = 'Admin';
+      element.classList.add('text-white', 'bg-red-600');
+    } else if (role === 'poweruser') {
+      element.textContent = 'Power';
+      element.classList.add('text-yellow-900', 'bg-yellow-400', 'dark:text-yellow-100', 'dark:bg-yellow-700');
+    } else if (role === 'cinemastaff') {
+      element.textContent = 'Staff';
+      element.classList.add('text-emerald-900', 'bg-emerald-300', 'dark:text-emerald-100', 'dark:bg-emerald-700');
+    } else {
+      return;
+    }
+    element.classList.remove('hidden');
   }
 
   function updateAuthUI() {
@@ -153,11 +177,13 @@
       if (userDropdown) {
         userDropdown.classList.remove('hidden');
         userName.textContent = user.nome || user.email || 'Utente';
+        renderBadge(userRoleBadge, role);
       }
       if (mobileAuthLinks) mobileAuthLinks.classList.add('hidden');
       if (mobileUserMenu) {
         mobileUserMenu.classList.remove('hidden');
         mobileUserName.textContent = user.nome || user.email || 'Utente';
+        renderBadge(mobileUserRoleBadge, role);
       }
     } else {
       if (loginBtn) loginBtn.classList.remove('hidden');

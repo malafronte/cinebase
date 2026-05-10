@@ -369,6 +369,18 @@ public class PagamentoService : IPagamentoService
         if (ordine is null)
             throw new KeyNotFoundException("Ordine non trovato.");
 
+        if (ordine.Show?.State == ShowState.Cancelled)
+        {
+            ordine.LastPaymentError = "Show annullato. Il pagamento sarà rimborsato.";
+            ordine.StripePaymentIntentId ??= paymentIntentId;
+            ordine.Stato = ordine.Stato == OrdineState.Pending ? OrdineState.Cancelled : ordine.Stato;
+            await ReleaseReservedCreditIfNeededAsync(ordine);
+            await ReleaseOrderHoldsAsync(ordine.Id);
+            await _db.SaveChangesAsync();
+            await transaction.CommitAsync();
+            return;
+        }
+
         if (ordine.Stato == OrdineState.Paid)
         {
             await transaction.CommitAsync();
@@ -607,7 +619,10 @@ public class PagamentoService : IPagamentoService
             throw new KeyNotFoundException("Ordine non trovato.");
 
         if (ordine.Stato != OrdineState.Pending)
-            throw new InvalidOperationException("L'ordine non e in stato Pending e non puo avviare il checkout hosted.");
+            throw new InvalidOperationException("L'ordine non è in stato Pending e non può avviare il checkout hosted.");
+
+        if (ordine.Show?.State == ShowState.Cancelled)
+            throw new InvalidOperationException("Lo spettacolo è stato annullato. Non è possibile avviare un nuovo checkout.");
 
         var metodo = NormalizePaymentMethod(dto.MetodoPagamento);
         if (metodo != "card" && metodo != "mixed")
@@ -655,7 +670,8 @@ public class PagamentoService : IPagamentoService
                 ShowId = ordine.ShowId,
                 Amount = split.ImportoCarta,
                 SuccessUrl = successUrl,
-                CancelUrl = cancelUrl
+                CancelUrl = cancelUrl,
+                CustomerEmail = ordine.User?.Email
             },
             BuildStripeIdempotencyKey(orderId, idempotencyKey));
 

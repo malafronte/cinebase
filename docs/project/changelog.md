@@ -2,6 +2,117 @@
 
 ## 2026-05-10
 
+### Iterazione 5 — FASE 7.5: Annullamento show, rimborsi e notifiche utenti
+
+#### Added — Backend model & migration
+- `Model/ShowState.cs`: enum `Scheduled = 0`, `Cancelled = 1`.
+- `Model/Show.cs`: esteso con `State`, `CancelledAtUtc`, `CancelledByUserId`, `CancellationReason`, `CancellationPublicMessage`.
+- `Model/ShowCancellation.cs`: entità con motivo, messaggio pubblico, note interne, RefundMode, EmailRequested, FK su Show e User.
+- `Model/OrdineRefund.cs`: entità con RefundStatus, Metodo, importi carta/credito, StripeRefundId, FailureMessage, retry count, email tracking.
+- `Model/RefundStatus.cs`: enum `Pending = 0`, `Processing = 1`, `Completed = 2`, `Failed = 3`, `Partial = 4`.
+- `Model/ManualRefundReview.cs`: entità per workspace manuale con ReasonCode, Status, Resolution, FK su ShowCancellation, Ordine, User e reviewed-by.
+- `Model/Biglietto.cs`: esteso con `CancelledAtUtc`, `CancelledByUserId`, `CancellationReason`, `OrdineRefundId`.
+- `Data/FilmDbContext.cs`: 3 nuovi DbSet + configurazioni EF con unique index e FK Restrict/SetNull.
+- `Migrations/20260510184044_AddShowCancellationAndRefunds.cs`: migration creata e applicata al DB reale.
+
+#### Added — DTOs
+- `DTO/ShowCancellationDTO.cs`: 12 nuovi DTO (`ShowCancellationPreviewDTO`, `ShowCancellationRequestDTO`, `ShowCancellationResultDTO`, `ShowCancellationDetailDTO`, `OrdineRefundDTO`, `ManualRefundReviewListDTO`, `ManualRefundReviewItemDTO`, `ResolveManualRefundReviewDTO`, `ManualRefundReviewResultDTO`, `ShowCancellationEmailDTO`).
+- `DTO/ShowDTO.cs`: esteso con `State`, `CancelledAtUtc`, `CancellationReason`, `CancellationPublicMessage`.
+
+#### Added — Stripe gateway
+- `Services/StripeGateway.cs`: nuovi DTO `StripeCreateRefundRequest`, `StripeRefundSnapshot`; campo `CustomerEmail` su `StripeCreateCheckoutSessionRequest`.
+- `IStripePaymentGateway`: aggiunti `CreateRefundAsync`, `GetRefundAsync`, `ExpireCheckoutSessionAsync`.
+- `CreateCheckoutSessionAsync`: valorizza `CustomerEmail` da richiesta quando presente per precompilare il form Stripe hosted.
+- `CreateRefundAsync`: crea refund Stripe su PaymentIntent con metadata `showCancellationId`, idempotency key.
+- `ExpireCheckoutSessionAsync`: fa scadere sessione Checkout hosted via `SessionService.ExpireAsync`.
+
+#### Added — CreditoService
+- `ICreditoService`: aggiunto `RefundPaidOrderCreditAsync` idempotente con note `SHOW_CANCEL_REFUND:{cancellationId}:{orderId}`, verifica doppio rimborso, aggiornamento saldo.
+
+#### Added — EmailService
+- `IEmailService`: aggiunto `SendShowCancellationAsync(ShowCancellationEmailDTO)`.
+- `EmailService`: implementazione con template HTML/text, saluto con nome, dettagli show, elenco biglietti, stato rimborso, messaggio pubblico.
+
+#### Added — ShowCancellationService
+- `Services/IShowCancellationService.cs` + `Services/ShowCancellationService.cs` (~930 righe):
+  - `PreviewCancellationAsync`: conteggio ordini/biglietti, importi carta/credito, warning, blocchi per ticket validati/show iniziati.
+  - `CancelShowAsync`: transazione DB → Show.State=Cancelled, ShowCancellation, OrdineRefund, cancellazione ordini pending/checkout, scadenza sessioni Stripe, rimborsi idempotenti.
+  - `ProcessRefundsAsync`: refund Stripe per quota carta + movimento credito per quota credito.
+  - `RetryFailedRefundsAsync` / `RetryFailedEmailsAsync`: retry idempotente.
+  - `GetManualReviewsAsync` / `ResolveManualReviewAsync`: workspace manuale con decisioni `RefundFullSameMethod`, `NoRefund`, `Defer`.
+- `Program.cs`: registrato `IShowCancellationService` in DI.
+
+#### Added — Endpoints (8 nuovi)
+- `GET /shows/{id}/cancellation-preview` [GlobalBackoffice]: anteprima impatto annullamento.
+- `POST /shows/{id}/cancel` [GlobalBackoffice]: esegue annullamento show.
+- `GET /show-cancellations/{id}` [GlobalBackoffice]: dettaglio cancellazione e refund.
+- `POST /show-cancellations/{id}/refunds/process` [GlobalBackoffice]: processa refund pending.
+- `POST /show-cancellations/{id}/refunds/retry` [GlobalBackoffice]: ritenta refund falliti.
+- `POST /show-cancellations/{id}/emails/retry` [GlobalBackoffice]: ritenta email fallite.
+- `GET /show-cancellations/manual-reviews` [GlobalBackoffice]: lista casi in revisione manuale.
+- `POST /show-cancellations/manual-reviews/{id}/resolve` [GlobalBackoffice]: risolve caso manuale.
+
+#### Changed — Blocchi sicurezza show annullati
+- `SeatHoldService.CreateHoldAsync`: rifiuta `Show.State == Cancelled`.
+- `CheckoutService.CreateOrdineAsync`: rifiuta `Show.State == Cancelled`.
+- `PagamentoService.CreateCheckoutSessionAsync`: rifiuta `Show.State == Cancelled` + prefill `CustomerEmail`.
+- `PagamentoService.FinalizePaidOrderAsync`: se show annullato, blocca emissione biglietti, rilascia hold e credito riservato.
+- `ValidazioneBigliettoService.ValidateAsync`: rifiuta `Show.State == Cancelled` oltre a `BigliettoState.Cancelled`.
+- `ShowService.DeleteAsync`: rifiuta `Show.State == Cancelled` con messaggio operativo; messaggio migliorato per biglietti esistenti.
+- `ShowService.MapToDTO`: include i nuovi campi State, CancelledAtUtc, CancellationReason.
+
+#### Added — Frontend shows.html / shows.js
+- Badge "Annullato" (rosso) accanto al titolo show nella tabella, riga in opacità ridotta.
+- Bottone Annulla (icona 🚫) visibile solo per Admin/PowerUser su show non annullati.
+- Bottone Elimina disabilitato per show annullati (tooltip "Show annullato, usa Annulla").
+- Modale annullamento in due step: anteprima impatto (conteggi, importi, warning) → motivo + opzioni (rimborsa subito, invia email).
+- Funzione `escapeAttr` per escaping JavaScript-safe dei titoli film con apostrofi negli onclick handler.
+
+#### Added — Frontend refund-review.html / refund-review.js
+- Nuova pagina workspace manuale per Admin/PowerUser.
+- KPI cards (in attesa, in revisione, rimborsati, non rimborsati, webhook tardivi, refund falliti).
+- Barra filtri: ricerca testo, select motivo, select stato.
+- Tabella casi con colonne: show, utente, ordine, ticket, importi, motivo, stato.
+- Drawer/modale dettaglio con: dati show/ordine, timeline eventi, importi, Stripe PI/Refund ID.
+- Decision panel: Rimborsa / Non rimborsare / Rinvia, con motivazione obbligatoria e conferma.
+- Badge colorati per ReasonCode e Status.
+
+#### Added — Badge ruolo navbar e admin shell
+- `navbar-landing.html`: badge "Admin" (rosso), "Power" (giallo), "Staff" (verde) accanto al nome utente desktop e mobile.
+- `admin-shell.js`: badge ruolo nell'header admin accanto a `admin-user-name`.
+- Nessun badge per utenti `User`.
+
+#### Changed — Routing e sidebar
+- `route-guard.js`: aggiunto `refund-review.html` con ruoli `['poweruser', 'admin']`.
+- `admin-shell.js`: aggiunto `refund-review.html` a `ADMIN_PATHS` e `PAGE_TITLES`; link sidebar "Rimborsi" con `data-admin-roles="poweruser,admin"`.
+- `template-loader.js`: aggiunto `refund-review.html` a `adminShellPaths`.
+- `api.js`: 8 nuovi metodi (`getCancellationPreview`, `cancelShow`, `getCancellation`, `processRefunds`, `retryFailedRefunds`, `retryFailedEmails`, `getManualReviews`, `resolveManualReview`); fix `getManualReviews` per filtrare parametri undefined.
+
+#### Added — Tests
+- `tests/backend/Integration/ShowCancellationIntegrationTests.cs`: 17 test
+  - Cancel Admin/PowerUser senza biglietti, 403 CinemaStaff/User, 409 già cancellato/secondo cancel, 401 anonimo, 404 show inesistente.
+  - Cancel con ordini pending (cancella ordini e rilascia hold), con ordini paid carta (crea refund Stripe), con ordini paid credito (crea movimento credito), con ordini paid misto.
+  - Preview 403 per User, dettaglio cancellation, lista manual reviews, 403 manual reviews per User, 404 cancellation inesistente.
+- `CustomWebApplicationFactory.cs`: `FakeStripePaymentGateway` esteso con `CreateRefundAsync`, `GetRefundAsync`, `ExpireCheckoutSessionAsync`, `_refunds` dictionary, `GetCheckoutSessions()`; `FakeEmailService` esteso con `SendShowCancellationAsync`.
+
+#### Fixed — Bug in corso d'opera
+- `shows.js`: variabile `currentUserRole` → `currentRole` (typo).
+- `shows.js`: `escapeHtml` → `escapeAttr` negli onclick per gestire apostrofi nei titoli film.
+- `shows.html`: rimosso `closeCancelModal()` inline duplicato che impediva reset `cancelShowId`.
+- `api.js`: `getManualReviews` filtra valori `undefined`/`null`/`''` prima di costruire `URLSearchParams`.
+- `refund-review.html`: sostituito `theme.css` inesistente con `styles.css`; rimosso meccanismo route-guard custom errato; aggiunti `tailwind-config.js`, `theme.js`, `form-handlers.js`, `navbar.js`, footer, toast container.
+- `admin-shell.js`: aggiunto link sidebar "Rimborsi" mancante.
+- `StripeGateway.cs`: fix `RefundCreateOptions.ReasonEnum` → stringa `"requested_by_customer"`.
+
+#### Verified
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **355/355 PASS, 0 FAIL, 0 SKIP** (338 originali + 17 nuovi).
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK** (0 errori).
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK** (0 warning, 0 errori).
+- `node --check` su tutti i file JS modificati: **OK**.
+- `dotnet ef database update`: migration `AddShowCancellationAndRefunds` applicata al DB reale.
+
+---
+
 ### Iterazione 5 — Pianificazione FASE 7.5: annullamento show, rimborsi e notifiche utenti
 
 #### Added — Piano Iterazione 5

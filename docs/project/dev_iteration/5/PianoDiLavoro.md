@@ -25,7 +25,7 @@ Branch target suggerito: `dev_iteration_5`
 | FASE 7.2 - CinemaStaff scoped per cinema e permessi operativi | **Completata** | 2026-05-10 | Nuovo ruolo operativo `CinemaStaff` con `UserCinemaAssignment`; `ICinemaAccessService` per enforcement scoped; policy `CinemaStaffOrPowerUserOrAdmin`; validazione ticket, ricarica credito e show scoped per cinema; UI admin assegnazioni; route guard aggiornato; fix runtime/UX post-smoke su inviti, ruoli dinamici, redirect staff, navbar, dropdown cinema e filtro sala show; 11 nuovi test; 338/338 PASS |
 | FASE 7.3 - Hardening frontend pagine protette e UX route guard | **Completata** | 2026-05-10 | `route-guard-pending`, `auth:ready`, `RouteGuard.whenReady()` e bootstrap differito di shell/API/template fino all'autorizzazione; modello template statico accettato; frontend build OK |
 | FASE 7.4 - GDPR web compliance: informative legali, cookie/tecnologie e trasparenza frontend | **Completata** | 2026-05-10 | `privacy.html`, `cookie.html`, `termini-condizioni.html` creati con placeholder centralizzati (`legal-config.js`); inventario `localStorage` documentato in `cookie.html`; geolocalizzazione opt-in in `programmazione.js`, `scheda-film.js`, `my-cinemas.js`; link legali in footer, login, registrazione, pagamento; banner cookie leggero (`cookie-banner.js`); registrazione con checkbox Privacy/Termini e salvataggio versioni (`PrivacyPolicyVersion`, `TermsAcceptedVersion` etc.) su `User`; social login con interstitial se versioni non correnti; `POST /auth/me/legal-acceptance`; endpoint `POST /auth/external/exchange` restituisce `RequiresLegalAcceptance`; `/config/frontend` esteso con versioni legali; migration `AddLegalAcceptanceFields` applicata; 338/338 PASS; build OK |
-| FASE 7.5 - Annullamento show, rimborsi e notifiche utenti | **Pianificata** | - | Introdurre annullamento show per `Admin`/`PowerUser`, blocco acquisto/validazione su show annullati, rimborsi idempotenti sullo stesso metodo di pagamento (`Stripe` per carta, credito piattaforma per credito, split misto), prefill email in Stripe Checkout, email opzionale agli utenti interessati, audit e UI operativa in `shows.html` |
+| FASE 7.5 - Annullamento show, rimborsi e notifiche utenti | **Completata** | 2026-05-10 | `ShowState`, `ShowCancellation`, `OrdineRefund`, `ManualRefundReview`, `RefundStatus`; 8 endpoint `GlobalBackoffice`; `ShowCancellationService` (~930 righe); Stripe refund/expire/CustomerEmail prefill; `RefundPaidOrderCreditAsync` idempotente; `SendShowCancellationAsync`; blocchi acquisto/validazione su show annullati; UI `shows.html` con badge stato e modale annullamento; `refund-review.html` workspace manuale; badge ruolo navbar/admin shell; 17 nuovi test; 355/355 PASS; migration applicata |
 | FASE 8 - Test automatici estesi auth/security | **Pianificata** | - | Estendere la copertura su password, social, admin utenti, GDPR, `CinemaStaff` scoped, ruoli dinamici, hardening route guard, acceptance legale e nuova `FASE 7.5` su annullamento show/rimborsi/email/Stripe; includere anche verifiche automatiche complementari frontend (`build`, `node --check`, grep mirati) |
 | FASE 9 - Smoke test runtime e verifica manuale sicurezza | **Pianificata** | - | Verifica browser completa Admin/Power/CinemaStaff/User/anonimo su UX account `FASE 6.1`, GDPR `FASE 7.1`, CinemaStaff `FASE 7.2`, route guard `FASE 7.3`, compliance web `FASE 7.4` e annullamento/rimborsi `FASE 7.5`; provider reali, Stripe test mode ed email reale dove disponibili |
 | FASE 10 - Documentazione finale | **Pianificata** | - | Consolidamento finale di `status.md`, `changelog.md`, `.env.example`, tutorial social login, tutorial GDPR completo + quick reference e coerenza documentale finale con `FASE 6.1-7.5` |
@@ -4051,24 +4051,24 @@ Test probabili:
 
 ### 7.5.16 — Checklist fase
 
-- [ ] Stato show annullato modellato e migrato
-- [ ] `ShowCancellation` e `OrdineRefund` introdotti
-- [ ] Stripe Checkout precompila email utente
-- [ ] Gateway Stripe supporta refund e scadenza sessione hosted
-- [ ] Rimborso credito piattaforma idempotente implementato
-- [ ] Servizio annullamento show con preview, cancel, process refund e retry implementato
-- [ ] Endpoint backend protetti da `Admin`/`PowerUser`
-- [ ] `CinemaStaff` escluso da annullamento e refund lato backend e frontend
-- [ ] Acquisto/hold/checkout/validazione bloccano show annullati
-- [ ] UI `shows.html` con preview impatto, motivo, refund, email e retry
-- [ ] Email cancellation transazionale implementata e ritentabile
-- [ ] Profilo mostra biglietti annullati e stato rimborso
-- [ ] Programmazione/scheda film non espongono show annullati come acquistabili
-- [ ] Badge ruolo visibile in navbar landing, mobile e admin shell per ruoli non finali
-- [ ] Test backend annullamento/rimborsi/Stripe/email aggiunti
-- [ ] Build backend verde
-- [ ] Build frontend verde
-- [ ] Suite backend verde
+- [x] Stato show annullato modellato e migrato
+- [x] `ShowCancellation` e `OrdineRefund` introdotti
+- [x] Stripe Checkout precompila email utente
+- [x] Gateway Stripe supporta refund e scadenza sessione hosted
+- [x] Rimborso credito piattaforma idempotente implementato
+- [x] Servizio annullamento show con preview, cancel, process refund e retry implementato
+- [x] Endpoint backend protetti da `Admin`/`PowerUser`
+- [x] `CinemaStaff` escluso da annullamento e refund lato backend e frontend
+- [x] Acquisto/hold/checkout/validazione bloccano show annullati
+- [x] UI `shows.html` con preview impatto, motivo, refund, email e retry
+- [x] Email cancellation transazionale implementata e ritentabile
+- [x] Profilo mostra biglietti annullati e stato rimborso
+- [x] Programmazione/scheda film non espongono show annullati come acquistabili
+- [x] Badge ruolo visibile in navbar landing, mobile e admin shell per ruoli non finali
+- [x] Test backend annullamento/rimborsi/Stripe/email aggiunti
+- [x] Build backend verde
+- [x] Build frontend verde
+- [x] Suite backend verde
 - [ ] Smoke Stripe test mode e SMTP reale eseguito o limitazione documentata
 
 ---

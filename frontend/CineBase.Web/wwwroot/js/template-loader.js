@@ -52,7 +52,7 @@ async function loadLayoutComponents() {
   if (!navbarContainer && !footerContainer) return;
 
   const landingPaths = new Set(['/', '/index.html', '/programmazione.html', '/scheda-film.html', '/my-cinemas.html', '/login.html', '/registrazione.html', '/profilo.html', '/acquista.html', '/pagamento.html', '/esito-acquisto.html', '/recupera-password.html', '/reimposta-password.html', '/social-login-complete.html', '/conferma-cancellazione.html', '/privacy.html', '/cookie.html', '/termini-condizioni.html']);
-  const adminShellPaths = new Set(['/films.html', '/registi.html', '/cinemas.html', '/shows.html', '/categorie.html', '/sale.html', '/ricarica-credito.html', '/validazione-biglietti.html', '/utenti.html']);
+  const adminShellPaths = new Set(['/films.html', '/registi.html', '/cinemas.html', '/shows.html', '/categorie.html', '/sale.html', '/ricarica-credito.html', '/validazione-biglietti.html', '/utenti.html', '/refund-review.html']);
   if (adminShellPaths.has(window.location.pathname)) {
     document.dispatchEvent(new Event('components:loaded'));
     return;

@@ -9,7 +9,8 @@
     '/sale.html',
     '/ricarica-credito.html',
     '/validazione-biglietti.html',
-    '/utenti.html'
+    '/utenti.html',
+    '/refund-review.html'
   ]);
 
   const PAGE_TITLES = {
@@ -22,7 +23,8 @@
     '/sale.html': 'Sale',
     '/ricarica-credito.html': 'Ricarica Credito',
     '/validazione-biglietti.html': 'Validazione Biglietti',
-    '/utenti.html': 'Gestione Utenti'
+    '/utenti.html': 'Gestione Utenti',
+    '/refund-review.html': 'Revisione Rimborsi'
   };
 
   function getUser() {
@@ -67,6 +69,7 @@
     const userNameEl = document.getElementById('admin-user-name');
     const userAvatarEl = document.getElementById('admin-user-avatar');
     const userMenuNameEl = document.getElementById('admin-user-menu-name');
+    const roleBadgeEl = document.getElementById('admin-user-role-badge');
 
     if (userNameEl) userNameEl.textContent = user?.nome || user?.email || 'Utente';
     if (userMenuNameEl) userMenuNameEl.textContent = user?.email || '';
@@ -74,6 +77,25 @@
       const first = (user?.nome || 'U').charAt(0);
       const second = (user?.cognome || 'N').charAt(0);
       userAvatarEl.textContent = `${first}${second}`.toUpperCase();
+    }
+
+    if (roleBadgeEl) {
+      roleBadgeEl.classList.add('hidden');
+      roleBadgeEl.textContent = '';
+      const role = (typeof Auth !== 'undefined' && Auth) ? String(Auth.getUserRole() || '').trim().toLowerCase() : '';
+      if (role === '2' || role === 'admin') {
+        roleBadgeEl.textContent = 'Admin';
+        roleBadgeEl.classList.add('text-white', 'bg-red-600');
+        roleBadgeEl.classList.remove('hidden');
+      } else if (role === '1' || role === 'poweruser') {
+        roleBadgeEl.textContent = 'Power';
+        roleBadgeEl.classList.add('text-yellow-900', 'bg-yellow-400', 'dark:text-yellow-100', 'dark:bg-yellow-700');
+        roleBadgeEl.classList.remove('hidden');
+      } else if (role === '3' || role === 'cinemastaff') {
+        roleBadgeEl.textContent = 'Staff';
+        roleBadgeEl.classList.add('text-emerald-900', 'bg-emerald-300', 'dark:text-emerald-100', 'dark:bg-emerald-700');
+        roleBadgeEl.classList.remove('hidden');
+      }
     }
 
     applyRoleVisibility(user);
@@ -161,6 +183,7 @@
             <a data-admin-link href="/ricarica-credito.html" class="flex items-center gap-3 px-4 py-3 rounded-xl"><i class="fa-solid fa-coins"></i>Ricarica Credito</a>
             <a data-admin-link href="/validazione-biglietti.html" class="flex items-center gap-3 px-4 py-3 rounded-xl"><i class="fa-solid fa-qrcode"></i>Validazione</a>
             <a data-admin-link href="/utenti.html" data-admin-roles="admin" class="flex items-center gap-3 px-4 py-3 rounded-xl hidden"><i class="fa-solid fa-users-gear"></i>Utenti</a>
+            <a data-admin-link href="/refund-review.html" data-admin-roles="poweruser,admin" class="flex items-center gap-3 px-4 py-3 rounded-xl hidden"><i class="fa-solid fa-rotate-left"></i>Rimborsi</a>
           </nav>
           <div class="p-4 border-t border-slate-800 space-y-1">
             <button onclick="CineBaseTheme.toggle()" class="sidebar-theme-toggle w-full px-4 py-3 rounded-xl text-left">
@@ -189,6 +212,7 @@
                   <button id="admin-user-toggle" class="flex items-center gap-2 text-sm font-medium text-brand-on-surface">
                     <div id="admin-user-avatar" class="w-8 h-8 bg-brand-surface-container-highest rounded-full flex items-center justify-center text-brand-on-surface font-semibold">UN</div>
                     <span id="admin-user-name" class="hidden sm:inline">Utente</span>
+                    <span id="admin-user-role-badge" class="hidden text-xs px-1.5 py-0.5 rounded-full font-semibold"></span>
                   </button>
                   <div id="admin-user-menu" class="hidden absolute right-0 mt-2 w-56 bg-brand-surface-container rounded-xl shadow-lg border border-brand-outline-variant/10 py-2">
                     <p id="admin-user-menu-name" class="px-4 py-2 text-xs text-brand-on-surface-variant"></p>

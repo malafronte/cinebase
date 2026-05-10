@@ -29,6 +29,9 @@ public class FilmDbContext : DbContext
     public DbSet<ExternalAuthExchangeCode> ExternalAuthExchangeCodes { get; set; }
     public DbSet<UserSecurityAuditLog> UserSecurityAuditLogs { get; set; }
     public DbSet<UserCinemaAssignment> UserCinemaAssignments { get; set; }
+    public DbSet<ShowCancellation> ShowCancellations { get; set; }
+    public DbSet<OrdineRefund> OrdineRefunds { get; set; }
+    public DbSet<ManualRefundReview> ManualRefundReviews { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -346,6 +349,96 @@ public class FilmDbContext : DbContext
                   .WithMany()
                   .HasForeignKey(a => a.RevokedByUserId)
                   .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<ShowCancellation>(entity =>
+        {
+            entity.HasIndex(sc => sc.ShowId).IsUnique();
+
+            entity.HasOne(sc => sc.Show)
+                  .WithMany()
+                  .HasForeignKey(sc => sc.ShowId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(sc => sc.CancelledByUser)
+                  .WithMany()
+                  .HasForeignKey(sc => sc.CancelledByUserId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasIndex(sc => sc.CancelledAtUtc);
+            entity.HasIndex(sc => sc.CancelledByUserId);
+        });
+
+        modelBuilder.Entity<OrdineRefund>(entity =>
+        {
+            entity.HasIndex(o_r => o_r.OrdineId).IsUnique();
+
+            entity.HasOne(o_r => o_r.ShowCancellation)
+                  .WithMany(sc => sc.Refunds)
+                  .HasForeignKey(o_r => o_r.ShowCancellationId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(o_r => o_r.Ordine)
+                  .WithMany()
+                  .HasForeignKey(o_r => o_r.OrdineId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(o_r => o_r.User)
+                  .WithMany()
+                  .HasForeignKey(o_r => o_r.UserId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(o_r => o_r.CreatedByUser)
+                  .WithMany()
+                  .HasForeignKey(o_r => o_r.CreatedByUserId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(o_r => o_r.CreditRefundMovement)
+                  .WithMany()
+                  .HasForeignKey(o_r => o_r.CreditRefundMovementId)
+                  .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasIndex(o_r => new { o_r.ShowCancellationId, o_r.Status });
+            entity.HasIndex(o_r => new { o_r.UserId, o_r.CreatedAtUtc });
+            entity.HasIndex(o_r => o_r.StripeRefundId);
+        });
+
+        modelBuilder.Entity<ManualRefundReview>(entity =>
+        {
+            entity.HasIndex(mr => new { mr.ShowCancellationId, mr.OrdineId }).IsUnique();
+
+            entity.HasOne(mr => mr.ShowCancellation)
+                  .WithMany(sc => sc.ManualReviews)
+                  .HasForeignKey(mr => mr.ShowCancellationId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(mr => mr.Ordine)
+                  .WithMany()
+                  .HasForeignKey(mr => mr.OrdineId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(mr => mr.User)
+                  .WithMany()
+                  .HasForeignKey(mr => mr.UserId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(mr => mr.CreatedByUser)
+                  .WithMany()
+                  .HasForeignKey(mr => mr.CreatedByUserId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(mr => mr.ReviewedByUser)
+                  .WithMany()
+                  .HasForeignKey(mr => mr.ReviewedByUserId)
+                  .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(mr => mr.ReviewedByOperator)
+                  .WithMany()
+                  .HasForeignKey(mr => mr.ReviewedByOperatorId)
+                  .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasIndex(mr => new { mr.Status, mr.CreatedAtUtc });
+            entity.HasIndex(mr => new { mr.ReasonCode, mr.CreatedAtUtc });
         });
     }
 }

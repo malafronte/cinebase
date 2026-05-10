@@ -23,6 +23,28 @@ public class StripeCreateCheckoutSessionRequest
     public string Currency { get; set; } = "eur";
     public string SuccessUrl { get; set; } = string.Empty;
     public string CancelUrl { get; set; } = string.Empty;
+    public string? CustomerEmail { get; set; }
+}
+
+public class StripeCreateRefundRequest
+{
+    public int OrderId { get; set; }
+    public string OrderCode { get; set; } = string.Empty;
+    public int UserId { get; set; }
+    public int ShowId { get; set; }
+    public int ShowCancellationId { get; set; }
+    public string PaymentIntentId { get; set; } = string.Empty;
+    public decimal Amount { get; set; }
+    public string Currency { get; set; } = "eur";
+}
+
+public class StripeRefundSnapshot
+{
+    public string Id { get; set; } = string.Empty;
+    public string Status { get; set; } = string.Empty;
+    public long Amount { get; set; }
+    public string Currency { get; set; } = "eur";
+    public string? FailureReason { get; set; }
 }
 
 public class StripePaymentIntentSnapshot
@@ -62,6 +84,9 @@ public interface IStripePaymentGateway
     Task<StripeCheckoutSessionSnapshot> CreateCheckoutSessionAsync(StripeCreateCheckoutSessionRequest request, string? idempotencyKey, CancellationToken cancellationToken = default);
     Task<StripeCheckoutSessionSnapshot> GetCheckoutSessionAsync(string sessionId, CancellationToken cancellationToken = default);
     StripeWebhookEvent ParseWebhookEvent(string payload, string? signatureHeader);
+    Task<StripeRefundSnapshot> CreateRefundAsync(StripeCreateRefundRequest request, string? idempotencyKey, CancellationToken cancellationToken = default);
+    Task<StripeRefundSnapshot> GetRefundAsync(string refundId, CancellationToken cancellationToken = default);
+    Task<StripeCheckoutSessionSnapshot> ExpireCheckoutSessionAsync(string sessionId, CancellationToken cancellationToken = default);
 }
 
 public class StripePaymentGateway : IStripePaymentGateway
@@ -204,7 +229,8 @@ public class StripePaymentGateway : IStripePaymentGateway
                     ["userId"] = request.UserId.ToString(),
                     ["showId"] = request.ShowId.ToString()
                 }
-            }
+            },
+            CustomerEmail = string.IsNullOrWhiteSpace(request.CustomerEmail) ? null : request.CustomerEmail
         };
 
         var service = new SessionService(_stripeClient);
@@ -220,6 +246,62 @@ public class StripePaymentGateway : IStripePaymentGateway
     {
         var service = new SessionService(_stripeClient);
         var session = await service.GetAsync(sessionId, null, null, cancellationToken);
+        return MapCheckoutSnapshot(session);
+    }
+
+    public async Task<StripeRefundSnapshot> CreateRefundAsync(StripeCreateRefundRequest request, string? idempotencyKey, CancellationToken cancellationToken = default)
+    {
+        var options = new RefundCreateOptions
+        {
+            PaymentIntent = request.PaymentIntentId,
+            Amount = ToStripeAmount(request.Amount),
+            Reason = "requested_by_customer",
+            Metadata = new Dictionary<string, string>
+            {
+                ["orderId"] = request.OrderId.ToString(),
+                ["orderCode"] = request.OrderCode,
+                ["userId"] = request.UserId.ToString(),
+                ["showId"] = request.ShowId.ToString(),
+                ["showCancellationId"] = request.ShowCancellationId.ToString(),
+                ["source"] = "show_cancellation"
+            }
+        };
+
+        var service = new RefundService(_stripeClient);
+        var refund = await service.CreateAsync(
+            options,
+            new RequestOptions { IdempotencyKey = string.IsNullOrWhiteSpace(idempotencyKey) ? null : idempotencyKey },
+            cancellationToken);
+
+        return new StripeRefundSnapshot
+        {
+            Id = refund.Id,
+            Status = refund.Status,
+            Amount = refund.Amount,
+            Currency = refund.Currency,
+            FailureReason = refund.FailureReason
+        };
+    }
+
+    public async Task<StripeRefundSnapshot> GetRefundAsync(string refundId, CancellationToken cancellationToken = default)
+    {
+        var service = new RefundService(_stripeClient);
+        var refund = await service.GetAsync(refundId, null, null, cancellationToken);
+
+        return new StripeRefundSnapshot
+        {
+            Id = refund.Id,
+            Status = refund.Status,
+            Amount = refund.Amount,
+            Currency = refund.Currency,
+            FailureReason = refund.FailureReason
+        };
+    }
+
+    public async Task<StripeCheckoutSessionSnapshot> ExpireCheckoutSessionAsync(string sessionId, CancellationToken cancellationToken = default)
+    {
+        var service = new SessionService(_stripeClient);
+        var session = await service.ExpireAsync(sessionId, null, null, cancellationToken);
         return MapCheckoutSnapshot(session);
     }
 

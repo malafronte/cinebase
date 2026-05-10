@@ -89,12 +89,25 @@ namespace FilmAPI.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("varchar(100)");
 
+                    b.Property<string>("CancellationReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<DateTime?>("CancelledAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int?>("CancelledByUserId")
+                        .HasColumnType("int");
+
                     b.Property<string>("CodiceBiglietto")
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("varchar(50)");
 
                     b.Property<int>("OrdineId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("OrdineRefundId")
                         .HasColumnType("int");
 
                     b.Property<decimal>("PrezzoBase")
@@ -129,10 +142,14 @@ namespace FilmAPI.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CancelledByUserId");
+
                     b.HasIndex("CodiceBiglietto")
                         .IsUnique();
 
                     b.HasIndex("OrdineId");
+
+                    b.HasIndex("OrdineRefundId");
 
                     b.HasIndex("SalaPostoId");
 
@@ -373,6 +390,78 @@ namespace FilmAPI.Migrations
                     b.ToTable("FilmCategorie");
                 });
 
+            modelBuilder.Entity("FilmAPI.Model.ManualRefundReview", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("CreatedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("OrdineId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("varchar(80)");
+
+                    b.Property<string>("Resolution")
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<string>("ResolutionNotes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<DateTime?>("ReviewedAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int?>("ReviewedByOperatorId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ReviewedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ShowCancellationId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("OrdineId");
+
+                    b.HasIndex("ReviewedByOperatorId");
+
+                    b.HasIndex("ReviewedByUserId");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("ReasonCode", "CreatedAtUtc");
+
+                    b.HasIndex("ShowCancellationId", "OrdineId")
+                        .IsUnique();
+
+                    b.HasIndex("Status", "CreatedAtUtc");
+
+                    b.ToTable("ManualRefundReviews");
+                });
+
             modelBuilder.Entity("FilmAPI.Model.MovimentoCredito", b =>
                 {
                     b.Property<int>("Id")
@@ -532,6 +621,105 @@ namespace FilmAPI.Migrations
                     b.ToTable("Ordini");
                 });
 
+            modelBuilder.Entity("FilmAPI.Model.OrdineRefund", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("CompletedAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("CreatedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("CreditRefundMovementId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("EmailLastError")
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<int>("EmailRetryCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("EmailSentAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("FailureMessage")
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<decimal>("ImportoCarta")
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<decimal>("ImportoCredito")
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<decimal>("ImportoTotale")
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<DateTime?>("LastAttemptAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Metodo")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<int>("OrdineId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("ProcessedAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("RetryCount")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ShowCancellationId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<string>("StripePaymentIntentId")
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)");
+
+                    b.Property<string>("StripeRefundId")
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)");
+
+                    b.Property<string>("StripeRefundStatus")
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("CreditRefundMovementId");
+
+                    b.HasIndex("OrdineId")
+                        .IsUnique();
+
+                    b.HasIndex("StripeRefundId");
+
+                    b.HasIndex("ShowCancellationId", "Status");
+
+                    b.HasIndex("UserId", "CreatedAtUtc");
+
+                    b.ToTable("OrdineRefunds");
+                });
+
             modelBuilder.Entity("FilmAPI.Model.RefreshToken", b =>
                 {
                     b.Property<int>("Id")
@@ -687,6 +875,20 @@ namespace FilmAPI.Migrations
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("CancellationPublicMessage")
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<string>("CancellationReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<DateTime?>("CancelledAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int?>("CancelledByUserId")
+                        .HasColumnType("int");
+
                     b.Property<int>("CinemaId")
                         .HasColumnType("int");
 
@@ -705,10 +907,15 @@ namespace FilmAPI.Migrations
                     b.Property<DateTime>("StartAtUtc")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<int>("State")
+                        .HasColumnType("int");
+
                     b.Property<decimal>("SupplementoSala")
                         .HasColumnType("decimal(10,2)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CancelledByUserId");
 
                     b.HasIndex("FilmId");
 
@@ -718,6 +925,70 @@ namespace FilmAPI.Migrations
                         .IsUnique();
 
                     b.ToTable("Shows");
+                });
+
+            modelBuilder.Entity("FilmAPI.Model.ShowCancellation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CancelledAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("CancelledByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("EmailBody")
+                        .HasMaxLength(4000)
+                        .HasColumnType("varchar(4000)");
+
+                    b.Property<bool>("EmailRequested")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("EmailSubject")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<string>("InternalNotes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<string>("PublicMessage")
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<string>("RefundMode")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<int>("ShowId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CancelledAtUtc");
+
+                    b.HasIndex("CancelledByUserId");
+
+                    b.HasIndex("ShowId")
+                        .IsUnique();
+
+                    b.ToTable("ShowCancellations");
                 });
 
             modelBuilder.Entity("FilmAPI.Model.ShowPostoStato", b =>
@@ -1057,11 +1328,19 @@ namespace FilmAPI.Migrations
 
             modelBuilder.Entity("FilmAPI.Model.Biglietto", b =>
                 {
+                    b.HasOne("FilmAPI.Model.User", "CancelledByUser")
+                        .WithMany()
+                        .HasForeignKey("CancelledByUserId");
+
                     b.HasOne("FilmAPI.Model.Ordine", "Ordine")
                         .WithMany("Biglietti")
                         .HasForeignKey("OrdineId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("FilmAPI.Model.OrdineRefund", "OrdineRefund")
+                        .WithMany()
+                        .HasForeignKey("OrdineRefundId");
 
                     b.HasOne("FilmAPI.Model.SalaPosto", "SalaPosto")
                         .WithMany()
@@ -1091,7 +1370,11 @@ namespace FilmAPI.Migrations
                         .HasForeignKey("ValidatoDaUserId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.Navigation("CancelledByUser");
+
                     b.Navigation("Ordine");
+
+                    b.Navigation("OrdineRefund");
 
                     b.Navigation("SalaPosto");
 
@@ -1143,6 +1426,55 @@ namespace FilmAPI.Migrations
                     b.Navigation("Categoria");
 
                     b.Navigation("Film");
+                });
+
+            modelBuilder.Entity("FilmAPI.Model.ManualRefundReview", b =>
+                {
+                    b.HasOne("FilmAPI.Model.User", "CreatedByUser")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FilmAPI.Model.Ordine", "Ordine")
+                        .WithMany()
+                        .HasForeignKey("OrdineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FilmAPI.Model.User", "ReviewedByOperator")
+                        .WithMany()
+                        .HasForeignKey("ReviewedByOperatorId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("FilmAPI.Model.User", "ReviewedByUser")
+                        .WithMany()
+                        .HasForeignKey("ReviewedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("FilmAPI.Model.ShowCancellation", "ShowCancellation")
+                        .WithMany("ManualReviews")
+                        .HasForeignKey("ShowCancellationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FilmAPI.Model.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CreatedByUser");
+
+                    b.Navigation("Ordine");
+
+                    b.Navigation("ReviewedByOperator");
+
+                    b.Navigation("ReviewedByUser");
+
+                    b.Navigation("ShowCancellation");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("FilmAPI.Model.MovimentoCredito", b =>
@@ -1220,6 +1552,48 @@ namespace FilmAPI.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("FilmAPI.Model.OrdineRefund", b =>
+                {
+                    b.HasOne("FilmAPI.Model.User", "CreatedByUser")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FilmAPI.Model.MovimentoCredito", "CreditRefundMovement")
+                        .WithMany()
+                        .HasForeignKey("CreditRefundMovementId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("FilmAPI.Model.Ordine", "Ordine")
+                        .WithMany()
+                        .HasForeignKey("OrdineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FilmAPI.Model.ShowCancellation", "ShowCancellation")
+                        .WithMany("Refunds")
+                        .HasForeignKey("ShowCancellationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FilmAPI.Model.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CreatedByUser");
+
+                    b.Navigation("CreditRefundMovement");
+
+                    b.Navigation("Ordine");
+
+                    b.Navigation("ShowCancellation");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("FilmAPI.Model.RefreshToken", b =>
                 {
                     b.HasOne("FilmAPI.Model.User", "User")
@@ -1255,6 +1629,10 @@ namespace FilmAPI.Migrations
 
             modelBuilder.Entity("FilmAPI.Model.Show", b =>
                 {
+                    b.HasOne("FilmAPI.Model.User", "CancelledByUser")
+                        .WithMany()
+                        .HasForeignKey("CancelledByUserId");
+
                     b.HasOne("FilmAPI.Model.Cinema", "Cinema")
                         .WithMany()
                         .HasForeignKey("CinemaId")
@@ -1273,11 +1651,32 @@ namespace FilmAPI.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.Navigation("CancelledByUser");
+
                     b.Navigation("Cinema");
 
                     b.Navigation("Film");
 
                     b.Navigation("Sala");
+                });
+
+            modelBuilder.Entity("FilmAPI.Model.ShowCancellation", b =>
+                {
+                    b.HasOne("FilmAPI.Model.User", "CancelledByUser")
+                        .WithMany()
+                        .HasForeignKey("CancelledByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FilmAPI.Model.Show", "Show")
+                        .WithMany()
+                        .HasForeignKey("ShowId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CancelledByUser");
+
+                    b.Navigation("Show");
                 });
 
             modelBuilder.Entity("FilmAPI.Model.ShowPostoStato", b =>
@@ -1433,6 +1832,13 @@ namespace FilmAPI.Migrations
                     b.Navigation("Ordini");
 
                     b.Navigation("PostiStato");
+                });
+
+            modelBuilder.Entity("FilmAPI.Model.ShowCancellation", b =>
+                {
+                    b.Navigation("ManualReviews");
+
+                    b.Navigation("Refunds");
                 });
 
             modelBuilder.Entity("FilmAPI.Model.User", b =>

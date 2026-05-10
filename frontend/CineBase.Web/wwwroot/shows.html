@@ -193,6 +193,56 @@
     </div>
   </div>
 
+  <!-- Cancel Modal -->
+  <div id="cancel-modal" class="fixed inset-0 z-50 hidden">
+    <div class="fixed inset-0 bg-gray-500/75 modal-backdrop"></div>
+    <div class="fixed inset-0 z-10 overflow-y-auto">
+      <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+        <div class="relative transform overflow-hidden rounded-xl bg-brand-surface-container-lowest text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-xl">
+          <div class="bg-brand-surface-container-lowest px-6 pt-6 pb-4">
+            <div class="flex items-center gap-4 mb-4">
+              <div class="flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-orange-100 dark:bg-orange-900">
+                <i class="fa-solid fa-ban text-orange-600 dark:text-orange-400 text-xl"></i>
+              </div>
+              <div>
+                <h3 class="text-lg font-bold text-brand-on-surface">Annulla Show</h3>
+                <p class="text-sm text-brand-on-surface-variant mt-1" id="cancel-show-title"></p>
+              </div>
+            </div>
+            <div id="cancel-preview" class="text-sm space-y-2 max-h-60 overflow-y-auto"></div>
+            <div id="cancel-step2" class="hidden mt-4 space-y-3">
+              <div>
+                <label class="block text-sm font-medium text-brand-on-surface">Motivo annullamento <span class="text-red-500">*</span></label>
+                <input type="text" id="cancel-reason" class="mt-1 block w-full rounded-lg border border-brand-outline-variant bg-brand-surface-container-low px-3 py-2 text-sm text-brand-on-surface" placeholder="Es. Problema tecnico in sala" maxlength="500">
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-brand-on-surface">Messaggio pubblico (opzionale)</label>
+                <textarea id="cancel-public-message" rows="2" class="mt-1 block w-full rounded-lg border border-brand-outline-variant bg-brand-surface-container-low px-3 py-2 text-sm text-brand-on-surface" maxlength="1000"></textarea>
+              </div>
+              <label class="flex items-center gap-2 text-sm">
+                <input type="checkbox" id="cancel-refund-now" checked class="rounded border-brand-outline-variant">
+                <span>Rimborsa subito con lo stesso metodo di pagamento</span>
+              </label>
+              <label class="flex items-center gap-2 text-sm">
+                <input type="checkbox" id="cancel-send-email" class="rounded border-brand-outline-variant">
+                <span>Invia email agli utenti interessati</span>
+              </label>
+              <label class="flex items-center gap-2 text-sm" id="cancel-confirm-check-label">
+                <input type="checkbox" id="cancel-confirm-paid" class="rounded border-brand-outline-variant">
+                <span>Confermo di voler procedere con il rimborso dei biglietti pagati</span>
+              </label>
+            </div>
+          </div>
+          <div class="bg-brand-surface-container-low px-6 py-4 flex justify-end gap-3">
+            <button type="button" class="btn-outline-brand px-4 py-2 rounded-lg text-sm font-medium" onclick="closeCancelModal()">Annulla</button>
+            <button type="button" id="cancel-preview-btn" class="px-4 py-2 bg-orange-600 text-white rounded-lg text-sm font-medium hover:bg-orange-700">Anteprima</button>
+            <button type="button" id="cancel-confirm-btn" class="hidden px-4 py-2 bg-red-600 text-white rounded-lg text-sm font-medium hover:bg-red-700">Conferma Annullamento</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script src="/js/utils.js"></script>
   <script src="/js/api.js"></script>
   <script src="/js/auth.js"></script>

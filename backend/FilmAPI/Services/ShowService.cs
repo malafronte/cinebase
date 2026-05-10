@@ -196,12 +196,16 @@ public class ShowService : IShowService
         var show = await _context.Shows.FindAsync(id);
         if (show is null) return false;
 
+        if (show.State == ShowState.Cancelled)
+            throw new InvalidOperationException(
+                "Impossibile eliminare lo show: è stato annullato. Usare la funzione di annullamento per gestire i rimborsi.");
+
         var hasSoldTickets = await _context.Biglietti
             .AnyAsync(b => b.ShowId == id && b.Stato != BigliettoState.Cancelled);
 
         if (hasSoldTickets)
             throw new InvalidOperationException(
-                "Impossibile eliminare lo show: esistono biglietti emessi.");
+                "Impossibile eliminare lo show: esistono biglietti emessi. Annullare lo show invece di eliminarlo per gestire i rimborsi.");
 
         _context.Shows.Remove(show);
         await _context.SaveChangesAsync();
@@ -285,7 +289,11 @@ public class ShowService : IShowService
             FilmTitolo = show.Film?.Titolo,
             CinemaNome = show.Cinema?.Nome,
             SalaNome = show.Sala?.Nome,
-            SalaTipo = show.Sala?.TipoSala
+            SalaTipo = show.Sala?.TipoSala,
+            State = show.State.ToString(),
+            CancelledAtUtc = show.CancelledAtUtc,
+            CancellationReason = show.CancellationReason,
+            CancellationPublicMessage = show.CancellationPublicMessage
         };
     }
 }

@@ -16,6 +16,10 @@ public class ShowDTO
     public string? CinemaNome { get; set; }
     public string? SalaNome { get; set; }
     public TipoSala? SalaTipo { get; set; }
+    public string State { get; set; } = "Scheduled";
+    public DateTime? CancelledAtUtc { get; set; }
+    public string? CancellationReason { get; set; }
+    public string? CancellationPublicMessage { get; set; }
 }
 
 public class ShowPagedResultDTO

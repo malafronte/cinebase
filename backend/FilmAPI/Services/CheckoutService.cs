@@ -41,6 +41,9 @@ public class CheckoutService : ICheckoutService
 
         var show = primoStato.Show!;
 
+        if (show.State == ShowState.Cancelled)
+            throw new InvalidOperationException("Lo spettacolo è stato annullato. Non è possibile creare un ordine.");
+
         var existingOrdine = await _db.Ordini
             .FirstOrDefaultAsync(o => o.HoldToken == dto.HoldToken && o.UserId == userId && o.Stato == OrdineState.Pending);
 

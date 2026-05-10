@@ -310,11 +310,24 @@ function renderShows(shows) {
     const startDate = show.startAtUtc ? formatDate(show.startAtUtc) : '-';
     const startTime = show.startAtUtc ? formatTime(show.startAtUtc) : '-';
     const prezzo = show.prezzoBase != null ? `&euro;${Number(show.prezzoBase).toFixed(2)}` : '-';
+    const isCancelled = show.state === 'Cancelled';
+    const stateBadge = isCancelled
+      ? '<span class="inline-block px-2 py-0.5 text-xs rounded-full bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200 ml-2">Annullato</span>'
+      : '';
+    const canCancel = !isCancelled && (currentRole === 'admin' || currentRole === 'poweruser');
+    const titleEscaped = escapeAttr(filmTitle);
+    const cancelBtn = canCancel
+      ? `<button onclick="cancelShow(${show.id}, '${titleEscaped}')" class="text-orange-600 hover:text-orange-900 mr-3" title="Annulla show"><i class="fa-solid fa-ban"></i></button>`
+      : '';
+    const deleteDisabled = isCancelled;
+    const deleteBtn = deleteDisabled
+      ? `<button class="text-gray-400 cursor-not-allowed mr-3" title="Show annullato, usa Annulla"><i class="fa-solid fa-trash"></i></button>`
+      : `<button onclick="deleteShow(${show.id}, '${titleEscaped}')" class="text-red-600 hover:text-red-900 mr-3" title="Elimina show"><i class="fa-solid fa-trash"></i></button>`;
 
     return `
-      <tr class="row-hover">
+      <tr class="row-hover ${isCancelled ? 'opacity-60' : ''}">
         <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${show.id}</td>
-        <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface">${filmTitle}</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface">${filmTitle}${stateBadge}</td>
         <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface">${cinemaNome}</td>
         <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface">${salaNome}</td>
         <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${tipoLabel}</td>
@@ -324,9 +337,8 @@ function renderShows(shows) {
           <button onclick="editShow(${show.id})" class="text-brand-gold hover:text-brand-gold-dark mr-3" title="Modifica show">
             <i class="fa-solid fa-pencil"></i>
           </button>
-          <button onclick="deleteShow(${show.id}, '${escapeHtml(filmTitle)}')" class="text-red-600 hover:text-red-900" title="Elimina show">
-            <i class="fa-solid fa-trash"></i>
-          </button>
+          ${cancelBtn}
+          ${deleteBtn}
         </td>
       </tr>
     `;
@@ -336,6 +348,11 @@ function renderShows(shows) {
 function escapeHtml(text) {
   if (!text) return '';
   return String(text).replace(/&/g, '&amp;').replace(/'/g, '&#39;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function escapeAttr(text) {
+  if (!text) return '';
+  return String(text).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 }
 
 function renderPagination(serverItemsCount) {
@@ -493,6 +510,115 @@ async function deleteShow(id, title) {
   };
 }
 
+let cancelShowId = null;
+
+async function cancelShow(id, title) {
+  cancelShowId = id;
+  document.getElementById('cancel-show-title').textContent = title;
+  document.getElementById('cancel-preview').innerHTML = '<p class="text-brand-on-surface-variant">Caricamento anteprima...</p>';
+  document.getElementById('cancel-preview-btn').classList.remove('hidden');
+  document.getElementById('cancel-confirm-btn').classList.add('hidden');
+  document.getElementById('cancel-step2').classList.add('hidden');
+  document.getElementById('cancel-modal').classList.remove('hidden');
+
+  try {
+    const preview = await API.getCancellationPreview(id);
+    renderCancellationPreview(preview);
+  } catch (error) {
+    document.getElementById('cancel-preview').innerHTML = `<p class="text-red-600">Errore: ${error.message || 'Impossibile caricare l\'anteprima.'}</p>`;
+  }
+}
+
+function renderCancellationPreview(preview) {
+  const el = document.getElementById('cancel-preview');
+  if (!preview.canCancel) {
+    el.innerHTML = `
+      <div class="p-3 bg-red-50 dark:bg-red-900/30 rounded-lg text-red-700 dark:text-red-300">
+        <p class="font-semibold">Annullamento non consentito</p>
+        <ul class="list-disc pl-5 mt-1">${preview.blockingReasons.map(r => `<li>${r}</li>`).join('')}</ul>
+      </div>`;
+    document.getElementById('cancel-preview-btn').classList.add('hidden');
+    return;
+  }
+
+  const warnings = preview.warnings.length > 0
+    ? `<div class="p-2 bg-yellow-50 dark:bg-yellow-900/30 rounded text-yellow-800 dark:text-yellow-200 text-xs">${preview.warnings.map(w => `⚠ ${w}`).join('<br>')}</div>`
+    : '';
+
+  el.innerHTML = `
+    ${warnings}
+    <div class="grid grid-cols-2 gap-2 text-xs">
+      <div class="p-2 bg-brand-surface-container rounded"><span class="font-semibold">Ordini pagati:</span> ${preview.paidOrdersCount}</div>
+      <div class="p-2 bg-brand-surface-container rounded"><span class="font-semibold">Ordini in attesa:</span> ${preview.pendingOrdersCount}</div>
+      <div class="p-2 bg-brand-surface-container rounded"><span class="font-semibold">Checkout aperti:</span> ${preview.checkoutInProgressOrdersCount}</div>
+      <div class="p-2 bg-brand-surface-container rounded"><span class="font-semibold">Biglietti emessi:</span> ${preview.issuedTicketsCount}</div>
+      <div class="p-2 bg-brand-surface-container rounded"><span class="font-semibold">Biglietti validati:</span> ${preview.validatedTicketsCount}</div>
+      <div class="p-2 bg-brand-surface-container rounded"><span class="font-semibold">Rimborso carta:</span> &euro;${Number(preview.cardRefundTotal).toFixed(2)}</div>
+      <div class="p-2 bg-brand-surface-container rounded"><span class="font-semibold">Rimborso credito:</span> &euro;${Number(preview.creditRefundTotal).toFixed(2)}</div>
+      <div class="p-2 bg-brand-surface-container rounded col-span-2"><span class="font-semibold">Totale rimborso:</span> &euro;${Number(preview.totalRefundAmount).toFixed(2)}</div>
+    </div>
+    <div class="text-xs text-brand-on-surface-variant">
+      ${preview.emailRecipientsCount} destinatari email | ${preview.manualReviewCount} casi in revisione manuale
+    </div>
+  `;
+
+  document.getElementById('cancel-step2').classList.remove('hidden');
+  document.getElementById('cancel-preview-btn').classList.add('hidden');
+  document.getElementById('cancel-confirm-btn').classList.remove('hidden');
+  document.getElementById('cancel-confirm-check-label').style.display = preview.paidOrdersCount > 0 ? '' : 'none';
+
+  document.getElementById('cancel-confirm-btn').onclick = async () => {
+    const reason = document.getElementById('cancel-reason').value.trim();
+    if (!reason) {
+      showToast('Il motivo dell\'annullamento è obbligatorio', 'warning');
+      return;
+    }
+
+    const confirmPaid = document.getElementById('cancel-confirm-paid');
+    if (preview.paidOrdersCount > 0 && !confirmPaid.checked) {
+      showToast('Conferma il rimborso dei biglietti pagati', 'warning');
+      return;
+    }
+
+    if (preview.validatedTicketsCount > 0) {
+      showToast('Ci sono biglietti già validati. L\'annullamento richiede revisione manuale.', 'warning');
+      return;
+    }
+
+    document.getElementById('cancel-confirm-btn').disabled = true;
+    document.getElementById('cancel-confirm-btn').textContent = 'Annullamento in corso...';
+
+    try {
+      const result = await API.cancelShow(cancelShowId, {
+        reason: reason,
+        publicMessage: document.getElementById('cancel-public-message').value.trim() || null,
+        processRefundsNow: document.getElementById('cancel-refund-now').checked,
+        sendEmail: document.getElementById('cancel-send-email').checked,
+        confirmPaidTickets: preview.paidOrdersCount > 0 ? confirmPaid.checked : true
+      });
+
+      let msg = `Show annullato. ${result.ticketsCancelledCount} biglietti cancellati.`;
+      if (result.refundsCompletedCount > 0) msg += ` ${result.refundsCompletedCount} rimborsi completati.`;
+      if (result.refundsFailedCount > 0) msg += ` ${result.refundsFailedCount} rimborsi falliti.`;
+      if (result.manualReviewCount > 0) msg += ` ${result.manualReviewCount} casi in revisione manuale.`;
+      showToast(msg);
+      closeCancelModal();
+      await loadShows();
+    } catch (error) {
+      showToast(error.message || 'Errore durante l\'annullamento', 'error');
+      document.getElementById('cancel-confirm-btn').disabled = false;
+      document.getElementById('cancel-confirm-btn').textContent = 'Conferma Annullamento';
+    }
+  };
+}
+
+function closeCancelModal() {
+  document.getElementById('cancel-modal').classList.add('hidden');
+  cancelShowId = null;
+}
+
+window.cancelShow = cancelShow;
+window.closeCancelModal = closeCancelModal;
 window.goToPage = goToPage;
 window.goToFirstPage = goToFirstPage;
 window.goToPrevPage = goToPrevPage;

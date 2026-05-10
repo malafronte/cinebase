@@ -321,6 +321,49 @@ public sealed class FakeStripePaymentGateway : IStripePaymentGateway
         }
     }
 
+    public Task<StripeRefundSnapshot> CreateRefundAsync(StripeCreateRefundRequest request, string? idempotencyKey, CancellationToken cancellationToken = default)
+    {
+        lock (_lock)
+        {
+            var id = $"re_test_{++_sequence:D6}";
+            var snapshot = new StripeRefundSnapshot
+            {
+                Id = id,
+                Status = "succeeded",
+                Amount = checked((long)decimal.Round(request.Amount * 100m, 0, MidpointRounding.AwayFromZero)),
+                Currency = request.Currency
+            };
+
+            _refunds[id] = snapshot;
+            return Task.FromResult(snapshot);
+        }
+    }
+
+    public Task<StripeRefundSnapshot> GetRefundAsync(string refundId, CancellationToken cancellationToken = default)
+    {
+        lock (_lock)
+        {
+            if (!_refunds.TryGetValue(refundId, out var snapshot))
+                throw new InvalidOperationException("Refund non trovato nel fake gateway.");
+
+            return Task.FromResult(snapshot);
+        }
+    }
+
+    public Task<StripeCheckoutSessionSnapshot> ExpireCheckoutSessionAsync(string sessionId, CancellationToken cancellationToken = default)
+    {
+        lock (_lock)
+        {
+            if (!_checkoutSessions.TryGetValue(sessionId, out var snapshot))
+                throw new InvalidOperationException("CheckoutSession non trovata nel fake gateway.");
+
+            snapshot.Status = "expired";
+            return Task.FromResult(CloneCheckout(snapshot));
+        }
+    }
+
+    private readonly Dictionary<string, StripeRefundSnapshot> _refunds = new(StringComparer.Ordinal);
+
     public (string Payload, string Signature) CreateWebhook(string eventId, string eventType, string paymentIntentId)
     {
         lock (_lock)
@@ -365,7 +408,16 @@ public sealed class FakeStripePaymentGateway : IStripePaymentGateway
         {
             _paymentIntents.Clear();
             _checkoutSessions.Clear();
+            _refunds.Clear();
             _sequence = 0;
+        }
+    }
+
+    public IReadOnlyList<StripeCheckoutSessionSnapshot> GetCheckoutSessions()
+    {
+        lock (_lock)
+        {
+            return _checkoutSessions.Values.Select(CloneCheckout).ToList();
         }
     }
 
@@ -437,6 +489,33 @@ public sealed class FakeEmailService : IEmailService
                 FileName = fileName,
                 PdfBytes = pdfBytes,
                 TicketCodes = orderDocument.Tickets.Select(t => t.CodiceBiglietto).ToList()
+            });
+        }
+
+        return Task.FromResult(new EmailSendResult
+        {
+            Success = true,
+            SentAtUtc = DateTime.UtcNow
+        });
+    }
+
+    public Task<EmailSendResult> SendShowCancellationAsync(ShowCancellationEmailDTO emailDto, CancellationToken cancellationToken = default)
+    {
+        if (ForceFailure)
+        {
+            return Task.FromResult(new EmailSendResult
+            {
+                Success = false,
+                ErrorMessage = FailureMessage
+            });
+        }
+
+        lock (_lock)
+        {
+            _sentEmails.Add(new SentEmailRecord
+            {
+                RecipientEmail = emailDto.RecipientEmail,
+                TicketCodes = emailDto.TicketCodes
             });
         }
 

@@ -126,6 +126,9 @@ public class SeatHoldService : ISeatHoldService
         if (show == null)
             throw new InvalidOperationException("Show non trovato.");
 
+        if (show.State == ShowState.Cancelled)
+            throw new InvalidOperationException("Lo spettacolo è stato annullato. Non è possibile prenotare posti.");
+
         var postiValidi = await _db.SalaPosti
             .Where(p => salaPostoIds.Contains(p.Id) && p.SalaId == show.SalaId && p.IsAttivo)
             .ToListAsync();

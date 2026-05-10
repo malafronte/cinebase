@@ -48,6 +48,9 @@ public class ValidazioneBigliettoService : IValidazioneBigliettoService
         if (ticket.Stato == BigliettoState.Cancelled)
             throw new InvalidOperationException("Il biglietto risulta annullato e non puo essere validato.");
 
+        if (ticket.Show?.State == ShowState.Cancelled)
+            throw new InvalidOperationException("Lo spettacolo di questo biglietto è stato annullato e non può essere validato.");
+
         if (ticket.Stato == BigliettoState.Validated || ticket.ValidatoAtUtc.HasValue)
             throw new InvalidOperationException("Il biglietto risulta gia validato.");
 

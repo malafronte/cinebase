@@ -606,5 +606,27 @@ deleteFilm: (id) => apiFetch(`/films/${id}`, { method: 'DELETE' }),
   updateUserCinemaAssignments: (userId, data) => apiFetch(`/admin/utenti/${userId}/cinema-assignments`, {
     method: 'PUT',
     body: JSON.stringify(data)
+  }),
+
+  // Show cancellation
+  getCancellationPreview: (showId) => apiFetch(`/shows/${showId}/cancellation-preview`),
+  cancelShow: (showId, data) => apiFetch(`/shows/${showId}/cancel`, {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
+  getCancellation: (id) => apiFetch(`/show-cancellations/${id}`),
+  processRefunds: (id) => apiFetch(`/show-cancellations/${id}/refunds/process`, { method: 'POST' }),
+  retryFailedRefunds: (id) => apiFetch(`/show-cancellations/${id}/refunds/retry`, { method: 'POST' }),
+  retryFailedEmails: (id) => apiFetch(`/show-cancellations/${id}/emails/retry`, { method: 'POST' }),
+  getManualReviews: (params) => {
+    const clean = {};
+    for (const [k, v] of Object.entries(params || {})) {
+      if (v !== undefined && v !== null && v !== '') clean[k] = v;
+    }
+    return apiFetch(`/show-cancellations/manual-reviews?${new URLSearchParams(clean).toString()}`);
+  },
+  resolveManualReview: (id, data) => apiFetch(`/show-cancellations/manual-reviews/${id}/resolve`, {
+    method: 'POST',
+    body: JSON.stringify(data)
   })
 };

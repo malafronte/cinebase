@@ -40,6 +40,22 @@ public class Show
     [Column(TypeName = "decimal(10,2)")]
     public decimal SupplementoSala { get; set; }
 
+    [Required]
+    public ShowState State { get; set; }
+
+    public DateTime? CancelledAtUtc { get; set; }
+
+    public int? CancelledByUserId { get; set; }
+
+    [ForeignKey(nameof(CancelledByUserId))]
+    public User? CancelledByUser { get; set; }
+
+    [MaxLength(500)]
+    public string? CancellationReason { get; set; }
+
+    [MaxLength(1000)]
+    public string? CancellationPublicMessage { get; set; }
+
     public ICollection<ShowPostoStato> PostiStato { get; set; } = new List<ShowPostoStato>();
     public ICollection<Biglietto> Biglietti { get; set; } = new List<Biglietto>();
     public ICollection<Ordine> Ordini { get; set; } = new List<Ordine>();

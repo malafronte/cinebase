@@ -16,6 +16,7 @@ var RouteGuard = (function () {
     '/ricarica-credito.html': { roles: ['cinemastaff', 'poweruser', 'admin'], authRequired: true },
     '/validazione-biglietti.html': { roles: ['cinemastaff', 'poweruser', 'admin'], authRequired: true },
     '/utenti.html': { roles: ['admin'], authRequired: true },
+    '/refund-review.html': { roles: ['poweruser', 'admin'], authRequired: true },
     '/profilo.html': { roles: ['user', 'cinemastaff', 'poweruser', 'admin'], authRequired: true },
     '/acquista.html': { roles: ['user', 'cinemastaff', 'poweruser', 'admin'], authRequired: true },
     '/pagamento.html': { roles: ['user', 'cinemastaff', 'poweruser', 'admin'], authRequired: true },

@@ -66,4 +66,19 @@ public class Biglietto
 
     [ForeignKey(nameof(ValidatoCinemaId))]
     public Cinema? ValidatoCinema { get; set; }
+
+    public DateTime? CancelledAtUtc { get; set; }
+
+    public int? CancelledByUserId { get; set; }
+
+    [ForeignKey(nameof(CancelledByUserId))]
+    public User? CancelledByUser { get; set; }
+
+    [MaxLength(500)]
+    public string? CancellationReason { get; set; }
+
+    public int? OrdineRefundId { get; set; }
+
+    [ForeignKey(nameof(OrdineRefundId))]
+    public OrdineRefund? OrdineRefund { get; set; }
 }
