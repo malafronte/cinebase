@@ -243,6 +243,32 @@
     </div>
   </div>
 
+  <!-- Cancellation Detail Modal -->
+  <div id="cancellation-detail-modal" class="fixed inset-0 z-50 hidden">
+    <div class="fixed inset-0 bg-gray-500/75 modal-backdrop" onclick="closeCancellationDetailModal()"></div>
+    <div class="fixed inset-0 z-10 overflow-y-auto">
+      <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+        <div class="relative transform overflow-hidden rounded-xl bg-brand-surface-container-lowest text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-3xl max-h-[90vh] overflow-y-auto">
+          <div class="bg-brand-surface-container-lowest px-6 pt-6 pb-4">
+            <div class="flex items-center justify-between gap-4 mb-4">
+              <div>
+                <h3 class="text-lg font-bold text-brand-on-surface">Dettaglio annullamento</h3>
+                <p class="text-sm text-brand-on-surface-variant">Rimborsi, email e revisioni manuali collegate allo show</p>
+              </div>
+              <button type="button" class="text-brand-on-surface-variant hover:text-brand-on-surface" onclick="closeCancellationDetailModal()" title="Chiudi" aria-label="Chiudi modal">
+                <i class="fa-solid fa-xmark text-xl"></i>
+              </button>
+            </div>
+            <div id="cancellation-detail-content" class="text-sm space-y-4"></div>
+          </div>
+          <div class="bg-brand-surface-container-low px-6 py-4 flex flex-wrap justify-end gap-3" id="cancellation-detail-actions">
+            <button type="button" class="btn-outline-brand px-4 py-2 rounded-lg text-sm font-medium" onclick="closeCancellationDetailModal()">Chiudi</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script src="/js/utils.js"></script>
   <script src="/js/api.js"></script>
   <script src="/js/auth.js"></script>

@@ -203,6 +203,15 @@ public class ShowCancellationService : IShowCancellationService
             }
         }
 
+        if (showStarted)
+            throw new InvalidOperationException("Lo spettacolo è già iniziato o passato: usa la revisione manuale per gestire annullamento e rimborsi.");
+
+        if (paidManualReview.Count > 0)
+            throw new InvalidOperationException("Sono presenti biglietti validati: usa la revisione manuale per gestire annullamento e rimborsi.");
+
+        if (paidAutoRefundable.Count > 0 && !request.ConfirmPaidTickets)
+            throw new ArgumentException("Conferma obbligatoria: sono presenti ordini pagati che verranno annullati e rimborsati.");
+
         var checkoutSessionIds = show.Ordini
             .Where(o => o.Stato == OrdineState.CheckoutInProgress && !string.IsNullOrEmpty(o.StripeCheckoutSessionId))
             .Select(o => o.StripeCheckoutSessionId!)
@@ -261,6 +270,7 @@ public class ShowCancellationService : IShowCancellationService
                 {
                     await _credito.ReleaseReservedOrderCreditAsync(ordine.UserId, ordine.Id,
                         $"SHOW_CANCEL_RELEASE:{cancellationId}:{ordine.Id}");
+                    ordine.CreditoRiservato = 0m;
                 }
 
                 var holds = await _db.ShowPostiStato
@@ -452,18 +462,18 @@ public class ShowCancellationService : IShowCancellationService
         var result = new ShowCancellationResultDTO { CancellationId = cancellationId };
 
         var refunds = await _db.OrdineRefunds
-            .Include(r => r.Ordine)
+            .Include(r => r.Ordine!)
                 .ThenInclude(o => o.Biglietti)
-            .Include(r => r.Ordine)
+            .Include(r => r.Ordine!)
                 .ThenInclude(o => o.User)
-            .Include(r => r.Ordine)
-                .ThenInclude(o => o.Show)
+            .Include(r => r.Ordine!)
+                .ThenInclude(o => o.Show!)
                     .ThenInclude(s => s.Film)
-            .Include(r => r.Ordine)
-                .ThenInclude(o => o.Show)
+            .Include(r => r.Ordine!)
+                .ThenInclude(o => o.Show!)
                     .ThenInclude(s => s.Cinema)
-            .Include(r => r.Ordine)
-                .ThenInclude(o => o.Show)
+            .Include(r => r.Ordine!)
+                .ThenInclude(o => o.Show!)
                     .ThenInclude(s => s.Sala)
             .Where(r => r.ShowCancellationId == cancellationId
                 && r.EmailSentAtUtc == null
@@ -478,11 +488,11 @@ public class ShowCancellationService : IShowCancellationService
         }
 
         var cancellation = await _db.ShowCancellations
-            .Include(sc => sc.Show)
+            .Include(sc => sc.Show!)
                 .ThenInclude(s => s.Film)
-            .Include(sc => sc.Show)
+            .Include(sc => sc.Show!)
                 .ThenInclude(s => s.Cinema)
-            .Include(sc => sc.Show)
+            .Include(sc => sc.Show!)
                 .ThenInclude(s => s.Sala)
             .FirstOrDefaultAsync(sc => sc.Id == cancellationId);
 
@@ -538,9 +548,9 @@ public class ShowCancellationService : IShowCancellationService
     public async Task<ShowCancellationDetailDTO?> GetCancellationAsync(int cancellationId)
     {
         var cancellation = await _db.ShowCancellations
-            .Include(sc => sc.Show)
+            .Include(sc => sc.Show!)
                 .ThenInclude(s => s.Film)
-            .Include(sc => sc.Show)
+            .Include(sc => sc.Show!)
                 .ThenInclude(s => s.Cinema)
             .Include(sc => sc.CancelledByUser)
             .Include(sc => sc.Refunds)
@@ -599,7 +609,7 @@ public class ShowCancellationService : IShowCancellationService
     }
 
     public async Task<ManualRefundReviewListDTO> GetManualReviewsAsync(
-        int? showCancellationId, string? reasonCode, string? status,
+        int? showCancellationId, string? reasonCode, string? status, string? search,
         int page, int pageSize, int actorUserId, UserRole actorRole)
     {
         if (actorRole != UserRole.Admin && actorRole != UserRole.PowerUser)
@@ -610,13 +620,13 @@ public class ShowCancellationService : IShowCancellationService
         if (pageSize > 100) pageSize = 100;
 
         var query = _db.ManualRefundReviews
-            .Include(r => r.ShowCancellation)
-                .ThenInclude(sc => sc.Show)
+            .Include(r => r.ShowCancellation!)
+                .ThenInclude(sc => sc.Show!)
                     .ThenInclude(s => s.Film)
-            .Include(r => r.ShowCancellation)
-                .ThenInclude(sc => sc.Show)
+            .Include(r => r.ShowCancellation!)
+                .ThenInclude(sc => sc.Show!)
                     .ThenInclude(s => s.Cinema)
-            .Include(r => r.Ordine)
+            .Include(r => r.Ordine!)
                 .ThenInclude(o => o.Biglietti)
             .Include(r => r.User)
             .Include(r => r.CreatedByUser)
@@ -631,6 +641,18 @@ public class ShowCancellationService : IShowCancellationService
 
         if (!string.IsNullOrWhiteSpace(status))
             query = query.Where(r => r.Status == status.Trim());
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var normalizedSearch = search.Trim().ToLowerInvariant();
+            query = query.Where(r =>
+                (r.Ordine != null && r.Ordine.CodiceOrdine.ToLower().Contains(normalizedSearch))
+                || (r.User != null && r.User.Email.ToLower().Contains(normalizedSearch))
+                || (r.ShowCancellation != null
+                    && r.ShowCancellation.Show != null
+                    && r.ShowCancellation.Show.Film != null
+                    && r.ShowCancellation.Show.Film.Titolo.ToLower().Contains(normalizedSearch)));
+        }
 
         var totalCount = await query.CountAsync();
 
@@ -722,19 +744,22 @@ public class ShowCancellationService : IShowCancellationService
         if (!allowedDecisions.Contains(request.Decision))
             throw new ArgumentException($"Decisione non valida. Valori consentiti: {string.Join(", ", allowedDecisions)}");
 
+        if (request.Decision == "NoRefund" && string.IsNullOrWhiteSpace(request.ResolutionNotes))
+            throw new ArgumentException("La motivazione è obbligatoria quando si decide di non rimborsare.");
+
         var review = await _db.ManualRefundReviews
-            .Include(r => r.Ordine)
+            .Include(r => r.Ordine!)
                 .ThenInclude(o => o.Biglietti)
-            .Include(r => r.Ordine)
+            .Include(r => r.Ordine!)
                 .ThenInclude(o => o.User)
-            .Include(r => r.Ordine)
-                .ThenInclude(o => o.Show)
+            .Include(r => r.Ordine!)
+                .ThenInclude(o => o.Show!)
                     .ThenInclude(s => s.Film)
-            .Include(r => r.Ordine)
-                .ThenInclude(o => o.Show)
+            .Include(r => r.Ordine!)
+                .ThenInclude(o => o.Show!)
                     .ThenInclude(s => s.Cinema)
-            .Include(r => r.Ordine)
-                .ThenInclude(o => o.Show)
+            .Include(r => r.Ordine!)
+                .ThenInclude(o => o.Show!)
                     .ThenInclude(s => s.Sala)
             .Include(r => r.ShowCancellation)
             .FirstOrDefaultAsync(r => r.Id == reviewId);
@@ -767,9 +792,6 @@ public class ShowCancellationService : IShowCancellationService
             return result;
         }
 
-        using var transaction = await _db.Database.BeginTransactionAsync();
-        try
-        {
             review.ReviewedByUserId = actorUserId;
             review.ReviewedByOperatorId = actorUserId;
             review.ReviewedAtUtc = now;
@@ -872,7 +894,6 @@ public class ShowCancellationService : IShowCancellationService
             }
 
             await _db.SaveChangesAsync();
-            await transaction.CommitAsync();
 
             await _audit.LogAsync("manual_review_resolved", review.UserId, actorUserId, null, null, null,
                 JsonSerializer.Serialize(new
@@ -883,12 +904,6 @@ public class ShowCancellationService : IShowCancellationService
                     refundStatus = result.RefundStatus,
                     emailStatus = result.EmailStatus
                 }));
-        }
-        catch
-        {
-            await transaction.RollbackAsync();
-            throw;
-        }
 
         return result;
     }
@@ -897,7 +912,7 @@ public class ShowCancellationService : IShowCancellationService
         int cancellationId, int actorUserId, Func<OrdineRefund, bool> statusFilter)
     {
         var refunds = await _db.OrdineRefunds
-            .Include(r => r.Ordine)
+            .Include(r => r.Ordine!)
                 .ThenInclude(o => o.User)
             .Where(r => r.ShowCancellationId == cancellationId)
             .ToListAsync();
@@ -929,7 +944,29 @@ public class ShowCancellationService : IShowCancellationService
         bool cardOk = true;
         bool creditOk = true;
 
-        if (refund.ImportoCarta > 0 && !string.IsNullOrEmpty(refund.StripePaymentIntentId))
+        if (refund.ImportoCarta > 0 && string.IsNullOrEmpty(refund.StripePaymentIntentId) && !string.IsNullOrEmpty(refund.Ordine?.StripeCheckoutSessionId))
+        {
+            try
+            {
+                var session = await _stripe.GetCheckoutSessionAsync(refund.Ordine.StripeCheckoutSessionId);
+                if (!string.IsNullOrWhiteSpace(session.PaymentIntentId))
+                    refund.StripePaymentIntentId = session.PaymentIntentId;
+            }
+            catch (Exception ex)
+            {
+                refund.FailureMessage = $"Stripe payment intent recovery failed: {ex.Message}";
+            }
+        }
+
+        if (refund.ImportoCarta > 0 && string.IsNullOrEmpty(refund.StripePaymentIntentId))
+        {
+            var currentMessage = refund.FailureMessage;
+            refund.FailureMessage = string.IsNullOrEmpty(currentMessage)
+                ? "Stripe card refund failed: PaymentIntent mancante."
+                : $"{currentMessage} | Stripe card refund failed: PaymentIntent mancante.";
+            cardOk = false;
+        }
+        else if (refund.ImportoCarta > 0)
         {
             try
             {
@@ -940,7 +977,7 @@ public class ShowCancellationService : IShowCancellationService
                     UserId = refund.UserId,
                     ShowId = refund.Ordine?.ShowId ?? 0,
                     ShowCancellationId = refund.ShowCancellationId,
-                    PaymentIntentId = refund.StripePaymentIntentId,
+                    PaymentIntentId = refund.StripePaymentIntentId!,
                     Amount = refund.ImportoCarta,
                     Currency = "eur"
                 };
@@ -955,6 +992,11 @@ public class ShowCancellationService : IShowCancellationService
                 if (!string.IsNullOrEmpty(stripeResult.FailureReason))
                 {
                     refund.FailureMessage = stripeResult.FailureReason;
+                    cardOk = false;
+                }
+                else if (!string.Equals(stripeResult.Status, "succeeded", StringComparison.OrdinalIgnoreCase))
+                {
+                    refund.FailureMessage = $"Stripe refund non ancora completato: stato {stripeResult.Status}.";
                     cardOk = false;
                 }
             }
@@ -1012,9 +1054,9 @@ public class ShowCancellationService : IShowCancellationService
         int failed = 0;
 
         var refunds = await _db.OrdineRefunds
-            .Include(r => r.Ordine)
+            .Include(r => r.Ordine!)
                 .ThenInclude(o => o.Biglietti)
-            .Include(r => r.Ordine)
+            .Include(r => r.Ordine!)
                 .ThenInclude(o => o.User)
             .Where(r => r.ShowCancellationId == cancellationId)
             .ToListAsync();

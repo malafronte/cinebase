@@ -165,14 +165,13 @@ public class AccountDeletionService : IAccountDeletionService
         await _auditService.LogAsync("AccountDeletionRequested", userId, actorUserId: userId,
             ipAddress: context.RequestIp, userAgent: context.UserAgent);
 
-        _ = Task.Run(async () =>
+        try
         {
-            try
-            {
-                await _emailService.SendAccountDeletionConfirmationAsync(user.Email, $"{user.Nome} {user.Cognome}", confirmUrl);
-            }
-            catch { }
-        });
+            await _emailService.SendAccountDeletionConfirmationAsync(user.Email, $"{user.Nome} {user.Cognome}", confirmUrl);
+        }
+        catch
+        {
+        }
     }
 
     public async Task ConfirmDeletionAsync(string token, TokenCreationContext context)

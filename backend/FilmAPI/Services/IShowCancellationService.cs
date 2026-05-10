@@ -11,6 +11,6 @@ public interface IShowCancellationService
     Task<ShowCancellationResultDTO> RetryFailedRefundsAsync(int cancellationId, int actorUserId, UserRole actorRole);
     Task<ShowCancellationResultDTO> RetryFailedEmailsAsync(int cancellationId, int actorUserId, UserRole actorRole);
     Task<ShowCancellationDetailDTO?> GetCancellationAsync(int cancellationId);
-    Task<ManualRefundReviewListDTO> GetManualReviewsAsync(int? showCancellationId, string? reasonCode, string? status, int page, int pageSize, int actorUserId, UserRole actorRole);
+    Task<ManualRefundReviewListDTO> GetManualReviewsAsync(int? showCancellationId, string? reasonCode, string? status, string? search, int page, int pageSize, int actorUserId, UserRole actorRole);
     Task<ManualRefundReviewResultDTO> ResolveManualReviewAsync(int reviewId, ResolveManualRefundReviewDTO request, int actorUserId, UserRole actorRole);
 }

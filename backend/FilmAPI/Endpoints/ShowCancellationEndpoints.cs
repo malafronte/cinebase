@@ -123,10 +123,10 @@ public static class ShowCancellationEndpoints
             }
         }).RequireAuthorization("GlobalBackoffice");
 
-        cancellationGroup.MapGet("/manual-reviews", async (int? showCancellationId, string? reasonCode, string? status, int? page, int? pageSize, IShowCancellationService service, ClaimsPrincipal user) =>
+        cancellationGroup.MapGet("/manual-reviews", async (int? showCancellationId, string? reasonCode, string? status, string? search, int? page, int? pageSize, IShowCancellationService service, ClaimsPrincipal user) =>
         {
             var (actorUserId, actorRole) = GetActor(user);
-            var result = await service.GetManualReviewsAsync(showCancellationId, reasonCode, status, page ?? 1, pageSize ?? 20, actorUserId, actorRole);
+            var result = await service.GetManualReviewsAsync(showCancellationId, reasonCode, status, search, page ?? 1, pageSize ?? 20, actorUserId, actorRole);
             return Results.Ok(result);
         }).RequireAuthorization("GlobalBackoffice");
 

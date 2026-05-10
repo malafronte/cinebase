@@ -2,6 +2,29 @@
 
 ## 2026-05-10
 
+### Iterazione 5 — Review post-FASE 7.5, hardening e testing aggiuntivo
+
+#### Fixed — Review findings e hardening
+- `backend/FilmAPI/Services/PagamentoService.cs`: il webhook Stripe tardivo su show già annullato non emette più ticket e prova il rimborso coerente; i casi non chiudibili automaticamente vengono instradati verso revisione manuale.
+- `backend/FilmAPI/Services/ShowCancellationService.cs`: irrigidita la gestione di `PaymentIntent` mancante, recovery da Checkout Session, blocchi del flusso automatico su show iniziati/passati o ticket validati, ricerca `search` sulle manual review e cleanup dei warning nullable.
+- `backend/FilmAPI/Endpoints/ShowCancellationEndpoints.cs` e `backend/FilmAPI/Services/IShowCancellationService.cs`: `GET /show-cancellations/manual-reviews` supporta filtro `search` lato endpoint/interfaccia.
+- `backend/FilmAPI/Services/ShowService.cs`, `backend/FilmAPI/Endpoints/ShowsEndpoints.cs`, `backend/FilmAPI/DTO/ShowDTO.cs` e `backend/FilmAPI/Services/IShowService.cs`: esposti metadata di cancellazione solo alle richieste backoffice, evitando leak di conteggi operativi sul listing pubblico degli show.
+- `frontend/CineBase.Web/wwwroot/shows.html` e `frontend/CineBase.Web/wwwroot/js/pages/shows.js`: aggiunto dettaglio annullamento per show già cancellati, CTA `Processa pending`, `Retry refund`, `Retry email` e link diretto al workspace `refund-review.html`; dopo un cancel con review manuali la UI propone l'apertura del workspace dedicato.
+- `frontend/CineBase.Web/wwwroot/js/pages/refund-review.js`: supporto al filtro `showCancellationId` via query string e invio email opzionale in fase di risoluzione manuale.
+- `backend/FilmAPI/Services/AccountDeletionService.cs`: resa deterministica la richiesta cancellazione account eliminando la race dell'invio email fire-and-forget nei test.
+
+#### Added — Test e verifiche aggiuntive
+- `tests/backend/Integration/ShowCancellationIntegrationTests.cs`: copertura aggiuntiva per ricerca manual review (`order code`, email, titolo film) e visibilità dei metadata cancellation solo per Admin/PowerUser.
+- `tests/backend/Integration/AccountDeletionIntegrationTests.cs`: assert aggiornate per eliminare warning nullable/analyzer senza ridurre la copertura.
+
+#### Verified
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter FullyQualifiedName~ShowCancellationIntegrationTests --verbosity minimal`: **32/32 PASS, 0 FAIL, 0 SKIP**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter FullyQualifiedName~AccountDeletionIntegrationTests --verbosity minimal`: **22/22 PASS, 0 FAIL, 0 SKIP**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **370/370 PASS, 0 FAIL, 0 SKIP**.
+- `dotnet build tests/backend/FilmAPI.Tests.csproj -t:Rebuild --verbosity minimal`: **OK** (0 warning, 0 errori).
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK** (0 warning, 0 errori).
+- `node --check` su `shows.js`, `refund-review.js`, `api.js`, `admin-shell.js`: **OK**.
+
 ### Iterazione 5 — FASE 7.5: Annullamento show, rimborsi e notifiche utenti
 
 #### Added — Backend model & migration

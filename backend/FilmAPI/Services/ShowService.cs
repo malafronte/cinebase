@@ -14,18 +14,22 @@ public class ShowService : IShowService
         _context = context;
     }
 
-    public async Task<List<ShowDTO>> GetAllAsync()
+    public async Task<List<ShowDTO>> GetAllAsync(bool includeCancellationMetadata = false)
     {
-        return await _context.Shows
+        var shows = await _context.Shows
             .Include(s => s.Film)
             .Include(s => s.Cinema)
             .Include(s => s.Sala)
             .OrderBy(s => s.StartAtUtc)
             .Select(s => MapToDTO(s))
             .ToListAsync();
+
+        if (includeCancellationMetadata)
+            await EnrichCancellationMetadataAsync(shows);
+        return shows;
     }
 
-    public async Task<ShowPagedResultDTO> GetPagedAsync(int page, int pageSize, int? cinemaId = null, int? salaId = null, int? filmId = null, DateTime? date = null)
+    public async Task<ShowPagedResultDTO> GetPagedAsync(int page, int pageSize, int? cinemaId = null, int? salaId = null, int? filmId = null, DateTime? date = null, bool includeCancellationMetadata = false)
     {
         var normalizedPage = page < 1 ? 1 : page;
         var normalizedPageSize = pageSize < 1 ? 10 : pageSize;
@@ -74,6 +78,9 @@ public class ShowService : IShowService
             .Select(s => MapToDTO(s))
             .ToListAsync();
 
+        if (includeCancellationMetadata)
+            await EnrichCancellationMetadataAsync(items);
+
         return new ShowPagedResultDTO
         {
             Items = items,
@@ -84,7 +91,7 @@ public class ShowService : IShowService
         };
     }
 
-    public async Task<ShowDTO?> GetByIdAsync(int id)
+    public async Task<ShowDTO?> GetByIdAsync(int id, bool includeCancellationMetadata = false)
     {
         var show = await _context.Shows
             .Include(s => s.Film)
@@ -94,7 +101,10 @@ public class ShowService : IShowService
 
         if (show is null) return null;
 
-        return MapToDTO(show);
+        var dto = MapToDTO(show);
+        if (includeCancellationMetadata)
+            await EnrichCancellationMetadataAsync(new List<ShowDTO> { dto });
+        return dto;
     }
 
     public async Task<ShowDTO> CreateAsync(ShowCreateDTO dto)
@@ -212,9 +222,9 @@ public class ShowService : IShowService
         return true;
     }
 
-    public async Task<List<ShowDTO>> GetByCinemaAsync(int cinemaId)
+    public async Task<List<ShowDTO>> GetByCinemaAsync(int cinemaId, bool includeCancellationMetadata = false)
     {
-        return await _context.Shows
+        var shows = await _context.Shows
             .Include(s => s.Film)
             .Include(s => s.Cinema)
             .Include(s => s.Sala)
@@ -222,11 +232,15 @@ public class ShowService : IShowService
             .OrderBy(s => s.StartAtUtc)
             .Select(s => MapToDTO(s))
             .ToListAsync();
+
+        if (includeCancellationMetadata)
+            await EnrichCancellationMetadataAsync(shows);
+        return shows;
     }
 
-    public async Task<List<ShowDTO>> GetByFilmAsync(int filmId)
+    public async Task<List<ShowDTO>> GetByFilmAsync(int filmId, bool includeCancellationMetadata = false)
     {
-        return await _context.Shows
+        var shows = await _context.Shows
             .Include(s => s.Film)
             .Include(s => s.Cinema)
             .Include(s => s.Sala)
@@ -234,14 +248,18 @@ public class ShowService : IShowService
             .OrderBy(s => s.StartAtUtc)
             .Select(s => MapToDTO(s))
             .ToListAsync();
+
+        if (includeCancellationMetadata)
+            await EnrichCancellationMetadataAsync(shows);
+        return shows;
     }
 
-    public async Task<List<ShowDTO>> GetByDateAsync(DateTime date)
+    public async Task<List<ShowDTO>> GetByDateAsync(DateTime date, bool includeCancellationMetadata = false)
     {
         var dayStart = date.Date;
         var dayEnd = dayStart.AddDays(1);
 
-        return await _context.Shows
+        var shows = await _context.Shows
             .Include(s => s.Film)
             .Include(s => s.Cinema)
             .Include(s => s.Sala)
@@ -249,6 +267,10 @@ public class ShowService : IShowService
             .OrderBy(s => s.StartAtUtc)
             .Select(s => MapToDTO(s))
             .ToListAsync();
+
+        if (includeCancellationMetadata)
+            await EnrichCancellationMetadataAsync(shows);
+        return shows;
     }
 
     private async Task ValidateNoOverlapAsync(int salaId, DateTime newStartAtUtc, DateTime newEndAtUtc, int? excludeShowId)
@@ -271,6 +293,47 @@ public class ShowService : IShowService
             throw new InvalidOperationException(
                 $"Sovrapposizione con show esistente (ID: {overlappingShow.Id}) " +
                 $"nella stessa sala: {overlappingShow.StartAtUtc:HH:mm} - {existingEnd:HH:mm}.");
+        }
+    }
+
+    private async Task EnrichCancellationMetadataAsync(List<ShowDTO> shows)
+    {
+        var cancelledShowIds = shows
+            .Where(s => s.State == ShowState.Cancelled.ToString())
+            .Select(s => s.Id)
+            .ToList();
+
+        if (cancelledShowIds.Count == 0)
+            return;
+
+        var cancellations = await _context.ShowCancellations
+            .Where(sc => cancelledShowIds.Contains(sc.ShowId))
+            .Select(sc => new
+            {
+                sc.Id,
+                sc.ShowId,
+                sc.CancelledAtUtc,
+                ManualReviewCount = sc.ManualReviews.Count,
+                RefundsPendingCount = sc.Refunds.Count(r => r.Status == RefundStatus.Pending),
+                RefundsFailedCount = sc.Refunds.Count(r => r.Status == RefundStatus.Failed),
+                EmailsFailedCount = sc.Refunds.Count(r => r.EmailSentAtUtc == null && r.EmailLastError != null)
+            })
+            .ToListAsync();
+
+        var byShowId = cancellations
+            .GroupBy(c => c.ShowId)
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(c => c.CancelledAtUtc).First());
+
+        foreach (var show in shows)
+        {
+            if (!byShowId.TryGetValue(show.Id, out var cancellation))
+                continue;
+
+            show.CancellationId = cancellation.Id;
+            show.ManualReviewCount = cancellation.ManualReviewCount;
+            show.RefundsPendingCount = cancellation.RefundsPendingCount;
+            show.RefundsFailedCount = cancellation.RefundsFailedCount;
+            show.EmailsFailedCount = cancellation.EmailsFailedCount;
         }
     }
 

@@ -99,7 +99,7 @@ function populateFilterCinemas() {
 
   const allLabel = currentRole === 'cinemastaff' ? 'Tutti i cinema autorizzati' : 'Tutti i cinema';
   select.innerHTML = `<option value="">${allLabel}</option>` +
-    allCinemas.map(c => `<option value="${c.id}">${c.nome} - ${c.citta}</option>`).join('');
+    allCinemas.map(c => `<option value="${c.id}">${escapeHtml(c.nome)} - ${escapeHtml(c.citta)}</option>`).join('');
 }
 
 function populateShowCinemaSelect() {
@@ -114,21 +114,21 @@ function populateShowCinemaSelect() {
 
   select.disabled = false;
   select.innerHTML = '<option value="">Seleziona Cinema</option>' +
-    allCinemas.map(c => `<option value="${c.id}">${c.nome} - ${c.citta}</option>`).join('');
+    allCinemas.map(c => `<option value="${c.id}">${escapeHtml(c.nome)} - ${escapeHtml(c.citta)}</option>`).join('');
 }
 
 function populateShowFilmSelect() {
   const select = document.getElementById('show-film');
   if (!select) return;
   select.innerHTML = '<option value="">Seleziona Film</option>' +
-    allFilms.map(f => `<option value="${f.id}">${f.titolo}</option>`).join('');
+    allFilms.map(f => `<option value="${f.id}">${escapeHtml(f.titolo)}</option>`).join('');
 }
 
 function populateShowSalaSelect(sale) {
   const select = document.getElementById('show-sala');
   if (!select) return;
   select.innerHTML = '<option value="">Seleziona Sala</option>' +
-    sale.map(s => `<option value="${s.id}">Sala ${s.numeroProgressivo} - ${TIPO_SALA_LABELS[s.tipoSala] || s.tipoSala} (${s.posti ? s.posti.length : 0} posti)</option>`).join('');
+    sale.map(s => `<option value="${s.id}">Sala ${escapeHtml(s.numeroProgressivo)} - ${escapeHtml(TIPO_SALA_LABELS[s.tipoSala] || s.tipoSala)} (${s.posti ? s.posti.length : 0} posti)</option>`).join('');
 }
 
 function setupCascadingCinema() {
@@ -169,7 +169,7 @@ function setupCascadingCinema() {
       try {
         const sale = normalizeCollection(await API.getSale(Number(cinemaId)));
         filterSala.innerHTML = '<option value="">Tutte le sale</option>' +
-          sale.map(s => `<option value="${s.id}">Sala ${s.numeroProgressivo} - ${TIPO_SALA_LABELS[s.tipoSala] || s.tipoSala}</option>`).join('');
+          sale.map(s => `<option value="${s.id}">Sala ${escapeHtml(s.numeroProgressivo)} - ${escapeHtml(TIPO_SALA_LABELS[s.tipoSala] || s.tipoSala)}</option>`).join('');
         filterSala.disabled = false;
       } catch (e) {
         filterSala.innerHTML = '<option value="">Errore</option>';
@@ -188,7 +188,7 @@ function setupFilters() {
   const populateFilmFilter = () => {
     if (!filterFilm) return;
     filterFilm.innerHTML = '<option value="">Tutti i film</option>' +
-      allFilms.map(f => `<option value="${f.id}">${f.titolo}</option>`).join('');
+      allFilms.map(f => `<option value="${f.id}">${escapeHtml(f.titolo)}</option>`).join('');
   };
   populateFilmFilter();
 
@@ -314,10 +314,25 @@ function renderShows(shows) {
     const stateBadge = isCancelled
       ? '<span class="inline-block px-2 py-0.5 text-xs rounded-full bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200 ml-2">Annullato</span>'
       : '';
+    const cancellationId = Number(show.cancellationId || 0);
+    const manualReviewCount = Number(show.manualReviewCount || 0);
+    const refundIssueCount = Number(show.refundsPendingCount || 0) + Number(show.refundsFailedCount || 0) + Number(show.emailsFailedCount || 0);
+    const cancellationSummary = isCancelled && cancellationId > 0 && (manualReviewCount > 0 || refundIssueCount > 0)
+      ? `<div class="mt-1 text-xs text-brand-on-surface-variant">${[
+          manualReviewCount > 0 ? `${manualReviewCount} revisioni manuali` : '',
+          refundIssueCount > 0 ? `${refundIssueCount} azioni rimborso/email` : ''
+        ].filter(Boolean).map(escapeHtml).join(' · ')}</div>`
+      : '';
     const canCancel = !isCancelled && (currentRole === 'admin' || currentRole === 'poweruser');
     const titleEscaped = escapeAttr(filmTitle);
     const cancelBtn = canCancel
       ? `<button onclick="cancelShow(${show.id}, '${titleEscaped}')" class="text-orange-600 hover:text-orange-900 mr-3" title="Annulla show"><i class="fa-solid fa-ban"></i></button>`
+      : '';
+    const cancellationDetailBtn = isCancelled && cancellationId > 0
+      ? `<button onclick="openCancellationDetail(${cancellationId})" class="text-blue-600 hover:text-blue-900 mr-3" title="Dettaglio annullamento e retry"><i class="fa-solid fa-clipboard-list"></i></button>`
+      : '';
+    const manualReviewBtn = isCancelled && cancellationId > 0 && manualReviewCount > 0
+      ? `<a href="/refund-review.html?showCancellationId=${cancellationId}" class="text-purple-600 hover:text-purple-900 mr-3" title="Apri revisioni manuali"><i class="fa-solid fa-rotate-left"></i></a>`
       : '';
     const deleteDisabled = isCancelled;
     const deleteBtn = deleteDisabled
@@ -327,10 +342,10 @@ function renderShows(shows) {
     return `
       <tr class="row-hover ${isCancelled ? 'opacity-60' : ''}">
         <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${show.id}</td>
-        <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface">${filmTitle}${stateBadge}</td>
-        <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface">${cinemaNome}</td>
-        <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface">${salaNome}</td>
-        <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${tipoLabel}</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface">${escapeHtml(filmTitle)}${stateBadge}${cancellationSummary}</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface">${escapeHtml(cinemaNome)}</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface">${escapeHtml(salaNome)}</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${escapeHtml(tipoLabel)}</td>
         <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${startDate} ${startTime}</td>
         <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${prezzo}</td>
         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
@@ -338,6 +353,8 @@ function renderShows(shows) {
             <i class="fa-solid fa-pencil"></i>
           </button>
           ${cancelBtn}
+          ${cancellationDetailBtn}
+          ${manualReviewBtn}
           ${deleteBtn}
         </td>
       </tr>
@@ -352,7 +369,14 @@ function escapeHtml(text) {
 
 function escapeAttr(text) {
   if (!text) return '';
-  return String(text).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+  return String(text)
+    .replace(/\r?\n/g, ' ')
+    .replace(/\\/g, '\\\\')
+    .replace(/'/g, "\\'")
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
 }
 
 function renderPagination(serverItemsCount) {
@@ -511,9 +535,45 @@ async function deleteShow(id, title) {
 }
 
 let cancelShowId = null;
+let activeCancellationId = null;
+
+function resetCancelModal() {
+  const confirmBtn = document.getElementById('cancel-confirm-btn');
+  const previewBtn = document.getElementById('cancel-preview-btn');
+  const confirmPaid = document.getElementById('cancel-confirm-paid');
+
+  if (confirmBtn) {
+    confirmBtn.disabled = false;
+    confirmBtn.textContent = 'Conferma Annullamento';
+    confirmBtn.onclick = null;
+  }
+  if (previewBtn) previewBtn.classList.remove('hidden');
+  if (confirmPaid) confirmPaid.checked = false;
+
+  ['cancel-reason', 'cancel-public-message', 'cancel-email-subject', 'cancel-email-body'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+
+  const refundNow = document.getElementById('cancel-refund-now');
+  const sendEmail = document.getElementById('cancel-send-email');
+  if (refundNow) refundNow.checked = true;
+  if (sendEmail) sendEmail.checked = true;
+}
+
+function requiresManualCancellation(preview) {
+  const manualReasons = normalizeCollection(preview.manualReviewReasons);
+  const warnings = normalizeCollection(preview.warnings);
+  const items = normalizeCollection(preview.items);
+  return Number(preview.validatedTicketsCount || 0) > 0
+    || manualReasons.some(r => String(r).toLowerCase().includes('iniziato'))
+    || warnings.some(w => String(w).toLowerCase().includes('iniziato'))
+    || items.some(item => normalizeCollection(item.warningReasons).some(r => String(r).toUpperCase().includes('SHOW_STARTED')));
+}
 
 async function cancelShow(id, title) {
   cancelShowId = id;
+  resetCancelModal();
   document.getElementById('cancel-show-title').textContent = title;
   document.getElementById('cancel-preview').innerHTML = '<p class="text-brand-on-surface-variant">Caricamento anteprima...</p>';
   document.getElementById('cancel-preview-btn').classList.remove('hidden');
@@ -525,7 +585,7 @@ async function cancelShow(id, title) {
     const preview = await API.getCancellationPreview(id);
     renderCancellationPreview(preview);
   } catch (error) {
-    document.getElementById('cancel-preview').innerHTML = `<p class="text-red-600">Errore: ${error.message || 'Impossibile caricare l\'anteprima.'}</p>`;
+    document.getElementById('cancel-preview').innerHTML = `<p class="text-red-600">Errore: ${escapeHtml(error.message || 'Impossibile caricare l\'anteprima.')}</p>`;
   }
 }
 
@@ -535,14 +595,18 @@ function renderCancellationPreview(preview) {
     el.innerHTML = `
       <div class="p-3 bg-red-50 dark:bg-red-900/30 rounded-lg text-red-700 dark:text-red-300">
         <p class="font-semibold">Annullamento non consentito</p>
-        <ul class="list-disc pl-5 mt-1">${preview.blockingReasons.map(r => `<li>${r}</li>`).join('')}</ul>
+        <ul class="list-disc pl-5 mt-1">${normalizeCollection(preview.blockingReasons).map(r => `<li>${escapeHtml(r)}</li>`).join('')}</ul>
       </div>`;
     document.getElementById('cancel-preview-btn').classList.add('hidden');
     return;
   }
 
-  const warnings = preview.warnings.length > 0
-    ? `<div class="p-2 bg-yellow-50 dark:bg-yellow-900/30 rounded text-yellow-800 dark:text-yellow-200 text-xs">${preview.warnings.map(w => `⚠ ${w}`).join('<br>')}</div>`
+  const mustUseManualReview = requiresManualCancellation(preview);
+  const warnings = normalizeCollection(preview.warnings).length > 0 || mustUseManualReview
+    ? `<div class="p-2 bg-yellow-50 dark:bg-yellow-900/30 rounded text-yellow-800 dark:text-yellow-200 text-xs">${[
+        ...normalizeCollection(preview.warnings).map(w => `Attenzione: ${escapeHtml(w)}`),
+        ...(mustUseManualReview ? ['Revisione manuale obbligatoria: biglietti validati o show già iniziato/passato.'] : [])
+      ].join('<br>')}</div>`
     : '';
 
   el.innerHTML = `
@@ -566,8 +630,15 @@ function renderCancellationPreview(preview) {
   document.getElementById('cancel-preview-btn').classList.add('hidden');
   document.getElementById('cancel-confirm-btn').classList.remove('hidden');
   document.getElementById('cancel-confirm-check-label').style.display = preview.paidOrdersCount > 0 ? '' : 'none';
+  document.getElementById('cancel-confirm-btn').disabled = mustUseManualReview;
+  document.getElementById('cancel-confirm-btn').textContent = mustUseManualReview ? 'Revisione manuale richiesta' : 'Conferma Annullamento';
 
   document.getElementById('cancel-confirm-btn').onclick = async () => {
+    if (mustUseManualReview) {
+      showToast('Questo show richiede revisione manuale: non è possibile usare il flusso automatico.', 'warning');
+      return;
+    }
+
     const reason = document.getElementById('cancel-reason').value.trim();
     if (!reason) {
       showToast('Il motivo dell\'annullamento è obbligatorio', 'warning');
@@ -580,8 +651,8 @@ function renderCancellationPreview(preview) {
       return;
     }
 
-    if (preview.validatedTicketsCount > 0) {
-      showToast('Ci sono biglietti già validati. L\'annullamento richiede revisione manuale.', 'warning');
+    if (requiresManualCancellation(preview)) {
+      showToast('Biglietti validati o show già iniziato: l\'annullamento richiede revisione manuale.', 'warning');
       return;
     }
 
@@ -604,8 +675,12 @@ function renderCancellationPreview(preview) {
       showToast(msg);
       closeCancelModal();
       await loadShows();
+
+      if (result.manualReviewCount > 0 && result.cancellationId && confirm('Aprire il workspace Revisione Rimborsi per questi casi manuali?')) {
+        window.location.href = `/refund-review.html?showCancellationId=${encodeURIComponent(result.cancellationId)}`;
+      }
     } catch (error) {
-      showToast(error.message || 'Errore durante l\'annullamento', 'error');
+      showToast(error.message || 'Errore durante l\'annullamento', 'danger');
       document.getElementById('cancel-confirm-btn').disabled = false;
       document.getElementById('cancel-confirm-btn').textContent = 'Conferma Annullamento';
     }
@@ -614,11 +689,149 @@ function renderCancellationPreview(preview) {
 
 function closeCancelModal() {
   document.getElementById('cancel-modal').classList.add('hidden');
+  resetCancelModal();
   cancelShowId = null;
+}
+
+async function openCancellationDetail(cancellationId) {
+  activeCancellationId = cancellationId;
+  const modal = document.getElementById('cancellation-detail-modal');
+  const content = document.getElementById('cancellation-detail-content');
+  const actions = document.getElementById('cancellation-detail-actions');
+  if (!modal || !content || !actions) return;
+
+  modal.classList.remove('hidden');
+  content.innerHTML = '<p class="text-brand-on-surface-variant">Caricamento dettaglio annullamento...</p>';
+  actions.innerHTML = '<button type="button" class="btn-outline-brand px-4 py-2 rounded-lg text-sm font-medium" onclick="closeCancellationDetailModal()">Chiudi</button>';
+
+  try {
+    const detail = await API.getCancellation(cancellationId);
+    renderCancellationDetail(detail);
+  } catch (error) {
+    content.innerHTML = `<p class="text-red-600">Errore: ${escapeHtml(error.message || 'Caricamento fallito')}</p>`;
+  }
+}
+
+function renderCancellationDetail(detail) {
+  const content = document.getElementById('cancellation-detail-content');
+  const actions = document.getElementById('cancellation-detail-actions');
+  if (!content || !actions) return;
+
+  const refunds = normalizeCollection(detail.refunds);
+  const pendingRefunds = refunds.filter(r => r.status === 'Pending').length;
+  const failedRefunds = refunds.filter(r => r.status === 'Failed').length;
+  const completedRefunds = refunds.filter(r => r.status === 'Completed').length;
+  const failedEmails = refunds.filter(r => !r.emailSent && r.emailLastError).length;
+  const manualReviewCount = Number(detail.manualReviewCount || 0);
+  const cancelledAt = detail.cancelledAtUtc ? new Date(detail.cancelledAtUtc).toLocaleString('it-IT') : '-';
+
+  const refundRows = refunds.length > 0
+    ? refunds.map(r => `
+        <tr>
+          <td class="px-3 py-2">${escapeHtml(r.codiceOrdine || '-')}</td>
+          <td class="px-3 py-2">${escapeHtml(r.userEmail || '-')}</td>
+          <td class="px-3 py-2">${escapeHtml(r.status || '-')}</td>
+          <td class="px-3 py-2 text-right">&euro;${Number(r.importoTotale || 0).toFixed(2)}</td>
+          <td class="px-3 py-2">${escapeHtml(r.failureMessage || r.emailLastError || '-')}</td>
+        </tr>`).join('')
+    : '<tr><td colspan="5" class="px-3 py-3 text-center text-brand-on-surface-variant">Nessun rimborso automatico collegato</td></tr>';
+
+  content.innerHTML = `
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div class="p-3 rounded-lg bg-brand-surface-container">
+        <div class="text-xs text-brand-on-surface-variant">Show</div>
+        <div class="font-semibold">${escapeHtml(detail.filmTitolo || 'Show')}</div>
+        <div class="text-xs text-brand-on-surface-variant">${escapeHtml(detail.cinemaNome || '-')}</div>
+      </div>
+      <div class="p-3 rounded-lg bg-brand-surface-container">
+        <div class="text-xs text-brand-on-surface-variant">Annullamento</div>
+        <div class="font-semibold">${cancelledAt}</div>
+        <div class="text-xs text-brand-on-surface-variant">${escapeHtml(detail.cancelledByName || '-')}</div>
+      </div>
+    </div>
+    <div class="p-3 rounded-lg bg-brand-surface-container text-sm">
+      <div><span class="font-semibold">Motivo:</span> ${escapeHtml(detail.reason || '-')}</div>
+      ${detail.publicMessage ? `<div class="mt-1"><span class="font-semibold">Messaggio pubblico:</span> ${escapeHtml(detail.publicMessage)}</div>` : ''}
+      ${detail.internalNotes ? `<div class="mt-1"><span class="font-semibold">Note interne:</span> ${escapeHtml(detail.internalNotes)}</div>` : ''}
+    </div>
+    <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center">
+      <div class="p-2 rounded bg-brand-surface-container"><div class="text-lg font-bold text-yellow-600">${pendingRefunds}</div><div class="text-xs">Pending</div></div>
+      <div class="p-2 rounded bg-brand-surface-container"><div class="text-lg font-bold text-green-600">${completedRefunds}</div><div class="text-xs">Completati</div></div>
+      <div class="p-2 rounded bg-brand-surface-container"><div class="text-lg font-bold text-red-600">${failedRefunds}</div><div class="text-xs">Falliti</div></div>
+      <div class="p-2 rounded bg-brand-surface-container"><div class="text-lg font-bold text-purple-600">${manualReviewCount}</div><div class="text-xs">Manuali</div></div>
+      <div class="p-2 rounded bg-brand-surface-container"><div class="text-lg font-bold text-orange-600">${failedEmails}</div><div class="text-xs">Email fallite</div></div>
+    </div>
+    <div class="overflow-x-auto border border-brand-outline-variant/20 rounded-lg">
+      <table class="min-w-full divide-y divide-brand-outline-variant/10 text-xs">
+        <thead class="bg-brand-surface-container"><tr>
+          <th class="px-3 py-2 text-left">Ordine</th>
+          <th class="px-3 py-2 text-left">Utente</th>
+          <th class="px-3 py-2 text-left">Stato</th>
+          <th class="px-3 py-2 text-right">Totale</th>
+          <th class="px-3 py-2 text-left">Errore</th>
+        </tr></thead>
+        <tbody class="divide-y divide-brand-outline-variant/10">${refundRows}</tbody>
+      </table>
+    </div>`;
+
+  const actionButtons = [
+    '<button type="button" class="btn-outline-brand px-4 py-2 rounded-lg text-sm font-medium" onclick="closeCancellationDetailModal()">Chiudi</button>'
+  ];
+
+  if (manualReviewCount > 0) {
+    actionButtons.unshift(`<a href="/refund-review.html?showCancellationId=${encodeURIComponent(detail.id)}" class="px-4 py-2 rounded-lg text-sm font-medium bg-purple-600 text-white hover:bg-purple-700">Apri revisioni manuali</a>`);
+  }
+  if (pendingRefunds > 0) {
+    actionButtons.unshift('<button type="button" class="px-4 py-2 rounded-lg text-sm font-medium bg-green-600 text-white hover:bg-green-700" onclick="runCancellationAction(\'process\')">Processa pending</button>');
+  }
+  if (failedRefunds > 0) {
+    actionButtons.unshift('<button type="button" class="px-4 py-2 rounded-lg text-sm font-medium bg-red-600 text-white hover:bg-red-700" onclick="runCancellationAction(\'refunds\')">Retry refund</button>');
+  }
+  if (failedEmails > 0) {
+    actionButtons.unshift('<button type="button" class="px-4 py-2 rounded-lg text-sm font-medium bg-orange-600 text-white hover:bg-orange-700" onclick="runCancellationAction(\'emails\')">Retry email</button>');
+  }
+
+  actions.innerHTML = actionButtons.join('');
+}
+
+async function runCancellationAction(action) {
+  if (!activeCancellationId) return;
+
+  const actionMap = {
+    process: { label: 'processare i rimborsi pending', call: API.processRefunds },
+    refunds: { label: 'ritentare i rimborsi falliti', call: API.retryFailedRefunds },
+    emails: { label: 'ritentare le email fallite', call: API.retryFailedEmails }
+  };
+  const config = actionMap[action];
+  if (!config) return;
+
+  if (!confirm(`Confermi di voler ${config.label}?`)) return;
+
+  try {
+    const result = await config.call(activeCancellationId);
+    const parts = [];
+    if (result.refundsCompletedCount) parts.push(`${result.refundsCompletedCount} rimborsi completati`);
+    if (result.refundsFailedCount) parts.push(`${result.refundsFailedCount} rimborsi falliti`);
+    if (result.emailsSentCount) parts.push(`${result.emailsSentCount} email inviate`);
+    if (result.emailsFailedCount) parts.push(`${result.emailsFailedCount} email fallite`);
+    showToast(parts.length ? parts.join('. ') : 'Operazione completata');
+    await openCancellationDetail(activeCancellationId);
+    await loadShows();
+  } catch (error) {
+    showToast(error.message || 'Operazione fallita', 'danger');
+  }
+}
+
+function closeCancellationDetailModal() {
+  document.getElementById('cancellation-detail-modal')?.classList.add('hidden');
+  activeCancellationId = null;
 }
 
 window.cancelShow = cancelShow;
 window.closeCancelModal = closeCancelModal;
+window.openCancellationDetail = openCancellationDetail;
+window.closeCancellationDetailModal = closeCancellationDetailModal;
+window.runCancellationAction = runCancellationAction;
 window.goToPage = goToPage;
 window.goToFirstPage = goToFirstPage;
 window.goToPrevPage = goToPrevPage;

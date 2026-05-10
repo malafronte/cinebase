@@ -18,11 +18,13 @@ public static class ShowsEndpoints
             int? salaId,
             int? filmId,
             DateTime? date,
-            IShowService service) =>
+            IShowService service,
+            HttpContext context) =>
         {
+            var includeCancellationMetadata = CanSeeCancellationMetadata(context);
             if (!page.HasValue && !pageSize.HasValue && !cinemaId.HasValue && !salaId.HasValue && !filmId.HasValue && !date.HasValue)
             {
-                return Results.Ok(await service.GetAllAsync());
+                return Results.Ok(await service.GetAllAsync(includeCancellationMetadata));
             }
 
             var result = await service.GetPagedAsync(
@@ -31,13 +33,14 @@ public static class ShowsEndpoints
                 cinemaId,
                 salaId,
                 filmId,
-                date);
+                date,
+                includeCancellationMetadata);
             return Results.Ok(result);
         }).AllowAnonymous();
 
-        group.MapGet("/{id}", async (int id, IShowService service) =>
+        group.MapGet("/{id}", async (int id, IShowService service, HttpContext context) =>
         {
-            var result = await service.GetByIdAsync(id);
+            var result = await service.GetByIdAsync(id, CanSeeCancellationMetadata(context));
             return result is null ? Results.NotFound() : Results.Ok(result);
         }).AllowAnonymous();
 
@@ -147,5 +150,11 @@ public static class ShowsEndpoints
         var roleStr = context.User.FindFirst("role")?.Value
             ?? context.User.FindFirst(ClaimTypes.Role)?.Value;
         return Enum.TryParse<UserRole>(roleStr, out var role) ? role : null;
+    }
+
+    private static bool CanSeeCancellationMetadata(HttpContext context)
+    {
+        var role = GetUserRole(context);
+        return role == UserRole.Admin || role == UserRole.PowerUser;
     }
 }

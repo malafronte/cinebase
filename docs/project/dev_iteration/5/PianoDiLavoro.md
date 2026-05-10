@@ -25,7 +25,7 @@ Branch target suggerito: `dev_iteration_5`
 | FASE 7.2 - CinemaStaff scoped per cinema e permessi operativi | **Completata** | 2026-05-10 | Nuovo ruolo operativo `CinemaStaff` con `UserCinemaAssignment`; `ICinemaAccessService` per enforcement scoped; policy `CinemaStaffOrPowerUserOrAdmin`; validazione ticket, ricarica credito e show scoped per cinema; UI admin assegnazioni; route guard aggiornato; fix runtime/UX post-smoke su inviti, ruoli dinamici, redirect staff, navbar, dropdown cinema e filtro sala show; 11 nuovi test; 338/338 PASS |
 | FASE 7.3 - Hardening frontend pagine protette e UX route guard | **Completata** | 2026-05-10 | `route-guard-pending`, `auth:ready`, `RouteGuard.whenReady()` e bootstrap differito di shell/API/template fino all'autorizzazione; modello template statico accettato; frontend build OK |
 | FASE 7.4 - GDPR web compliance: informative legali, cookie/tecnologie e trasparenza frontend | **Completata** | 2026-05-10 | `privacy.html`, `cookie.html`, `termini-condizioni.html` creati con placeholder centralizzati (`legal-config.js`); inventario `localStorage` documentato in `cookie.html`; geolocalizzazione opt-in in `programmazione.js`, `scheda-film.js`, `my-cinemas.js`; link legali in footer, login, registrazione, pagamento; banner cookie leggero (`cookie-banner.js`); registrazione con checkbox Privacy/Termini e salvataggio versioni (`PrivacyPolicyVersion`, `TermsAcceptedVersion` etc.) su `User`; social login con interstitial se versioni non correnti; `POST /auth/me/legal-acceptance`; endpoint `POST /auth/external/exchange` restituisce `RequiresLegalAcceptance`; `/config/frontend` esteso con versioni legali; migration `AddLegalAcceptanceFields` applicata; 338/338 PASS; build OK |
-| FASE 7.5 - Annullamento show, rimborsi e notifiche utenti | **Completata** | 2026-05-10 | `ShowState`, `ShowCancellation`, `OrdineRefund`, `ManualRefundReview`, `RefundStatus`; 8 endpoint `GlobalBackoffice`; `ShowCancellationService` (~930 righe); Stripe refund/expire/CustomerEmail prefill; `RefundPaidOrderCreditAsync` idempotente; `SendShowCancellationAsync`; blocchi acquisto/validazione su show annullati; UI `shows.html` con badge stato e modale annullamento; `refund-review.html` workspace manuale; badge ruolo navbar/admin shell; 17 nuovi test; 355/355 PASS; migration applicata |
+| FASE 7.5 - Annullamento show, rimborsi e notifiche utenti | **Completata** | 2026-05-10 | `ShowState`, `ShowCancellation`, `OrdineRefund`, `ManualRefundReview`, `RefundStatus`; 8 endpoint `GlobalBackoffice`; `ShowCancellationService`; Stripe refund/expire/CustomerEmail prefill; `RefundPaidOrderCreditAsync` idempotente; `SendShowCancellationAsync`; blocchi acquisto/validazione su show annullati; UI `shows.html` con badge stato, modale annullamento e dettaglio cancellation/retry; `refund-review.html` workspace manuale; review post-implementazione completata con testing aggiuntivo; 370/370 PASS; rebuild test project 0 warning/0 error |
 | FASE 8 - Test automatici estesi auth/security | **Pianificata** | - | Estendere la copertura su password, social, admin utenti, GDPR, `CinemaStaff` scoped, ruoli dinamici, hardening route guard, acceptance legale e nuova `FASE 7.5` su annullamento show/rimborsi/email/Stripe; includere anche verifiche automatiche complementari frontend (`build`, `node --check`, grep mirati) |
 | FASE 9 - Smoke test runtime e verifica manuale sicurezza | **Pianificata** | - | Verifica browser completa Admin/Power/CinemaStaff/User/anonimo su UX account `FASE 6.1`, GDPR `FASE 7.1`, CinemaStaff `FASE 7.2`, route guard `FASE 7.3`, compliance web `FASE 7.4` e annullamento/rimborsi `FASE 7.5`; provider reali, Stripe test mode ed email reale dove disponibili |
 | FASE 10 - Documentazione finale | **Pianificata** | - | Consolidamento finale di `status.md`, `changelog.md`, `.env.example`, tutorial social login, tutorial GDPR completo + quick reference e coerenza documentale finale con `FASE 6.1-7.5` |
@@ -4071,6 +4071,23 @@ Test probabili:
 - [x] Build frontend verde
 - [x] Suite backend verde
 - [ ] Smoke Stripe test mode e SMTP reale eseguito o limitazione documentata
+
+---
+
+### 7.5.17 — Review e testing aggiuntivo post-implementazione
+
+- Sulla `FASE 7.5` è stata eseguita una review post-implementazione dei commit recenti con verifica mirata di backend, frontend e copertura test.
+- Sono stati applicati fix aggiuntivi su gestione webhook Stripe tardivi, fallback `PaymentIntent`/manual review, ricerca `search` delle manual review, metadata cancellation esposti solo al backoffice e CTA di dettaglio/retry da `shows.html`.
+- È stato eseguito anche un cleanup dei warning nullable/analyzer nei file backend/test toccati durante il consolidamento finale, senza ridurre la copertura automatica.
+
+**Verifiche aggiuntive eseguite**:
+
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter FullyQualifiedName~ShowCancellationIntegrationTests --verbosity minimal` → **32/32 PASS**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter FullyQualifiedName~AccountDeletionIntegrationTests --verbosity minimal` → **22/22 PASS**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal` → **370/370 PASS, 0 FAIL, 0 SKIP**.
+- `dotnet build tests/backend/FilmAPI.Tests.csproj -t:Rebuild --verbosity minimal` → **0 Warning(s), 0 Error(s)**.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj` → **OK**.
+- `node --check` sui file JS modificati → **OK**.
 
 ---
 

@@ -31,6 +31,8 @@ async function loadReviews(page) {
     reasonCode: document.getElementById('filter-reason').value || undefined,
     status: document.getElementById('filter-status').value || undefined
   };
+  const showCancellationId = new URLSearchParams(window.location.search).get('showCancellationId');
+  if (showCancellationId) params.showCancellationId = showCancellationId;
   const search = document.getElementById('filter-search').value.trim();
   if (search) params.search = search;
 
@@ -111,10 +113,17 @@ function renderPagination() {
 function updateKPIs(items) {
   document.getElementById('kpi-pending').textContent = items.filter(i => i.status === 'Pending').length;
   document.getElementById('kpi-inreview').textContent = items.filter(i => i.status === 'InReview').length;
-  document.getElementById('kpi-refunded').textContent = items.filter(i => i.resolution === 'Refunded').length;
-  document.getElementById('kpi-notrefunded').textContent = items.filter(i => i.resolution === 'NotRefunded').length;
+  document.getElementById('kpi-refunded').textContent = items.filter(i => i.resolution === 'Refunded' || i.resolution === 'RefundFullSameMethod').length;
+  document.getElementById('kpi-notrefunded').textContent = items.filter(i => i.resolution === 'NotRefunded' || i.resolution === 'NoRefund').length;
   document.getElementById('kpi-latewebhook').textContent = items.filter(i => i.reasonCode === 'LateStripeWebhook').length;
   document.getElementById('kpi-failed').textContent = items.filter(i => i.reasonCode === 'RefundFailed').length;
+}
+
+function getResolutionLabel(resolution) {
+  if (resolution === 'Refunded' || resolution === 'RefundFullSameMethod') return 'Rimborsato';
+  if (resolution === 'NotRefunded' || resolution === 'NoRefund') return 'Non rimborsato';
+  if (resolution === 'Deferred' || resolution === 'Defer') return 'Rinviato';
+  return '-';
 }
 
 async function openDetail(reviewId) {
@@ -131,7 +140,7 @@ async function openDetail(reviewId) {
 
     const reasonBadge = REASON_BADGES[item.reasonCode] || { bg: 'bg-gray-100', text: 'text-gray-600', label: item.reasonCode };
     const statusBadge = STATUS_BADGES[item.status] || { bg: 'bg-gray-100', text: 'text-gray-600', label: item.status };
-    const resolutionLabel = item.resolution === 'Refunded' ? 'Rimborsato' : item.resolution === 'NotRefunded' ? 'Non rimborsato' : item.resolution === 'Deferred' ? 'Rinviato' : '-';
+    const resolutionLabel = getResolutionLabel(item.resolution);
 
     content.innerHTML = `
       <div class="space-y-4">
@@ -166,6 +175,10 @@ async function openDetail(reviewId) {
             <button onclick="resolveReview(${reviewId}, 'Defer')" class="px-3 py-1.5 bg-gray-400 text-white rounded text-sm hover:bg-gray-500">Rinvia</button>
           </div>
           <div><textarea id="review-notes" rows="2" class="w-full rounded border border-brand-outline-variant bg-brand-surface-container-low px-3 py-2 text-sm" placeholder="Motivazione operatore (obbligatoria per 'Non rimborsare')"></textarea></div>
+          <label class="flex items-start gap-2 text-xs text-brand-on-surface-variant">
+            <input id="review-send-email" type="checkbox" class="rounded border-brand-outline-variant text-brand-gold focus:ring-brand-gold mt-0.5">
+            <span>Invia email transazionale all'utente dopo questa decisione. Il messaggio userà lo stesso stato rimborso mostrato qui.</span>
+          </label>
         </div>` : ''}
       </div>`;
   } catch (error) {
@@ -175,6 +188,7 @@ async function openDetail(reviewId) {
 
 async function resolveReview(reviewId, decision) {
   const notes = document.getElementById('review-notes')?.value?.trim() || '';
+  const sendEmail = document.getElementById('review-send-email')?.checked === true;
 
   if (decision === 'NoRefund' && !notes) {
     alert('La motivazione è obbligatoria quando si sceglie "Non rimborsare".');
@@ -184,7 +198,7 @@ async function resolveReview(reviewId, decision) {
   if (!confirm(`Confermi la decisione "${decision}" per questa revisione?\n${notes ? 'Note: ' + notes : ''}`)) return;
 
   try {
-    const result = await API.resolveManualReview(reviewId, { decision, resolutionNotes: notes || null, sendEmail: false });
+    const result = await API.resolveManualReview(reviewId, { decision, resolutionNotes: notes || null, sendEmail });
     alert(`Decisione applicata: ${result.decision}. ${result.warnings?.join(', ') || ''}`);
     closeDetailModal();
     loadReviews();

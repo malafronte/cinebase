@@ -1,4 +1,5 @@
 using FilmAPI.Model;
+using System.Text.Json.Serialization;
 
 namespace FilmAPI.DTO;
 
@@ -20,6 +21,16 @@ public class ShowDTO
     public DateTime? CancelledAtUtc { get; set; }
     public string? CancellationReason { get; set; }
     public string? CancellationPublicMessage { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? CancellationId { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? ManualReviewCount { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? RefundsPendingCount { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? RefundsFailedCount { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? EmailsFailedCount { get; set; }
 }
 
 public class ShowPagedResultDTO

@@ -224,6 +224,12 @@ public class PagamentoService : IPagamentoService
 
     private async Task HandlePaymentIntentSucceededAsync(Ordine ordine, string paymentIntentId)
     {
+        if (ordine.Show?.State == ShowState.Cancelled)
+        {
+            await HandleCapturedPaymentForCancelledShowAsync(ordine, paymentIntentId);
+            return;
+        }
+
         if (ordine.Stato == OrdineState.Paid)
             return;
 
@@ -273,6 +279,12 @@ public class PagamentoService : IPagamentoService
 
     private async Task HandleCheckoutSessionCompletedAsync(Ordine ordine, string? paymentIntentId)
     {
+        if (ordine.Show?.State == ShowState.Cancelled)
+        {
+            await HandleCapturedPaymentForCancelledShowAsync(ordine, paymentIntentId);
+            return;
+        }
+
         if (ordine.Stato == OrdineState.Paid)
             return;
 
@@ -289,6 +301,141 @@ public class PagamentoService : IPagamentoService
             return;
 
         await ExpireCheckoutOrderAsync(ordine);
+    }
+
+    private async Task HandleCapturedPaymentForCancelledShowAsync(Ordine ordine, string? paymentIntentId)
+    {
+        var now = DateTime.UtcNow;
+
+        if (!string.IsNullOrWhiteSpace(paymentIntentId))
+            ordine.StripePaymentIntentId = paymentIntentId;
+
+        ordine.Stato = OrdineState.Cancelled;
+        ordine.LastPaymentError = "Show annullato. Il pagamento acquisito dopo l'annullamento viene gestito come rimborso.";
+        await ReleaseReservedCreditIfNeededAsync(ordine);
+        await ReleaseOrderHoldsAsync(ordine.Id);
+        await _db.SaveChangesAsync();
+
+        var cancellation = await _db.ShowCancellations
+            .FirstOrDefaultAsync(sc => sc.ShowId == ordine.ShowId);
+
+        if (cancellation is null)
+            return;
+
+        OrdineRefund? refund = null;
+        if (ordine.ImportoCarta > 0)
+        {
+            refund = await _db.OrdineRefunds
+                .FirstOrDefaultAsync(r => r.OrdineId == ordine.Id);
+
+            if (refund is not null && string.IsNullOrWhiteSpace(refund.StripePaymentIntentId) && !string.IsNullOrWhiteSpace(ordine.StripePaymentIntentId))
+                refund.StripePaymentIntentId = ordine.StripePaymentIntentId;
+
+            if (refund is null)
+            {
+                refund = new OrdineRefund
+                {
+                    ShowCancellationId = cancellation.Id,
+                    OrdineId = ordine.Id,
+                    UserId = ordine.UserId,
+                    Status = RefundStatus.Pending,
+                    Metodo = "Card",
+                    ImportoCarta = ordine.ImportoCarta,
+                    ImportoCredito = 0m,
+                    ImportoTotale = ordine.ImportoCarta,
+                    StripePaymentIntentId = ordine.StripePaymentIntentId,
+                    CreatedAtUtc = now,
+                    CreatedByUserId = cancellation.CancelledByUserId
+                };
+                _db.OrdineRefunds.Add(refund);
+                await _db.SaveChangesAsync();
+            }
+
+            if (refund.Status != RefundStatus.Completed)
+            {
+                refund.LastAttemptAtUtc = now;
+                refund.RetryCount++;
+
+                if (string.IsNullOrWhiteSpace(refund.StripePaymentIntentId))
+                {
+                    refund.Status = RefundStatus.Failed;
+                    refund.FailureMessage = "Stripe card refund failed: PaymentIntent mancante.";
+                    refund.ProcessedAtUtc = now;
+                    await EnsureManualReviewAsync(cancellation.Id, ordine, "MissingPaymentData", cancellation.CancelledByUserId, now);
+                }
+                else
+                {
+                    try
+                    {
+                        var stripeResult = await _stripeGateway.CreateRefundAsync(
+                            new StripeCreateRefundRequest
+                            {
+                                OrderId = ordine.Id,
+                                OrderCode = ordine.CodiceOrdine,
+                                UserId = ordine.UserId,
+                                ShowId = ordine.ShowId,
+                                ShowCancellationId = cancellation.Id,
+                                PaymentIntentId = refund.StripePaymentIntentId,
+                                Amount = refund.ImportoCarta,
+                                Currency = "eur"
+                            },
+                            $"refund-show-{cancellation.Id}-order-{ordine.Id}-card");
+
+                        refund.StripeRefundId = stripeResult.Id;
+                        refund.StripeRefundStatus = stripeResult.Status;
+                        refund.ProcessedAtUtc = now;
+
+                        if (string.Equals(stripeResult.Status, "succeeded", StringComparison.OrdinalIgnoreCase)
+                            && string.IsNullOrWhiteSpace(stripeResult.FailureReason))
+                        {
+                            refund.Status = RefundStatus.Completed;
+                            refund.CompletedAtUtc = now;
+                            refund.FailureMessage = null;
+                        }
+                        else if (!string.IsNullOrWhiteSpace(stripeResult.FailureReason))
+                        {
+                            refund.Status = RefundStatus.Failed;
+                            refund.FailureMessage = stripeResult.FailureReason;
+                            await EnsureManualReviewAsync(cancellation.Id, ordine, "RefundFailed", cancellation.CancelledByUserId, now);
+                        }
+                        else
+                        {
+                            refund.Status = RefundStatus.Pending;
+                            refund.FailureMessage = $"Stripe refund non ancora completato: stato {stripeResult.Status}.";
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        refund.Status = RefundStatus.Failed;
+                        refund.ProcessedAtUtc = now;
+                        refund.FailureMessage = $"Stripe card refund failed: {ex.Message}";
+                        await EnsureManualReviewAsync(cancellation.Id, ordine, "RefundFailed", cancellation.CancelledByUserId, now);
+                    }
+                }
+            }
+        }
+
+        await _db.SaveChangesAsync();
+    }
+
+    private async Task EnsureManualReviewAsync(int cancellationId, Ordine ordine, string reasonCode, int actorUserId, DateTime now)
+    {
+        var exists = await _db.ManualRefundReviews
+            .AnyAsync(r => r.ShowCancellationId == cancellationId && r.OrdineId == ordine.Id);
+
+        if (exists)
+            return;
+
+        _db.ManualRefundReviews.Add(new ManualRefundReview
+        {
+            ShowCancellationId = cancellationId,
+            OrdineId = ordine.Id,
+            UserId = ordine.UserId,
+            ReasonCode = reasonCode,
+            Status = "Pending",
+            CreatedAtUtc = now,
+            CreatedByUserId = actorUserId
+        });
     }
 
     private async Task ReleaseOrderHoldsAsync(int orderId)
@@ -371,13 +518,8 @@ public class PagamentoService : IPagamentoService
 
         if (ordine.Show?.State == ShowState.Cancelled)
         {
-            ordine.LastPaymentError = "Show annullato. Il pagamento sarà rimborsato.";
-            ordine.StripePaymentIntentId ??= paymentIntentId;
-            ordine.Stato = ordine.Stato == OrdineState.Pending ? OrdineState.Cancelled : ordine.Stato;
-            await ReleaseReservedCreditIfNeededAsync(ordine);
-            await ReleaseOrderHoldsAsync(ordine.Id);
-            await _db.SaveChangesAsync();
             await transaction.CommitAsync();
+            await HandleCapturedPaymentForCancelledShowAsync(ordine, paymentIntentId);
             return;
         }
 

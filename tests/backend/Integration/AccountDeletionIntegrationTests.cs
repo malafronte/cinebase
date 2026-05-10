@@ -204,7 +204,8 @@ public class AccountDeletionIntegrationTests : IClassFixture<CustomWebApplicatio
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<FilmDbContext>();
         var target = await db.Users.FindAsync(2);
-        Assert.NotNull(target.AnonymizedAtUtc);
+        Assert.NotNull(target);
+        Assert.True(target.AnonymizedAtUtc.HasValue);
         Assert.True(target.IsDisabled);
     }
 
@@ -250,6 +251,7 @@ public class AccountDeletionIntegrationTests : IClassFixture<CustomWebApplicatio
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<FilmDbContext>();
         var target = await db.Users.FindAsync(2);
+        Assert.NotNull(target);
         Assert.True(target.IsDisabled);
     }
 
@@ -302,10 +304,11 @@ public class AccountDeletionIntegrationTests : IClassFixture<CustomWebApplicatio
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<FilmDbContext>();
         var user = await db.Users.FindAsync(1);
+        Assert.NotNull(user);
         Assert.Equal("Utente", user.Nome);
         Assert.Equal("Anonimo", user.Cognome);
         Assert.True(user.IsDisabled);
-        Assert.NotNull(user.AnonymizedAtUtc);
+        Assert.True(user.AnonymizedAtUtc.HasValue);
     }
 
     [Fact]
@@ -423,7 +426,7 @@ public class AccountDeletionIntegrationTests : IClassFixture<CustomWebApplicatio
         Assert.NotNull(export);
         Assert.Equal("profile@test.com", export.Profile.Email);
         Assert.NotNull(export.Security);
-        Assert.NotNull(export.RichiestoIl);
+        Assert.NotEqual(default, export.RichiestoIl);
     }
 
     [Fact]
@@ -445,6 +448,7 @@ public class AccountDeletionIntegrationTests : IClassFixture<CustomWebApplicatio
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<FilmDbContext>();
         var target = await db.Users.FindAsync(2);
+        Assert.NotNull(target);
         Assert.False(target.IsDisabled);
     }
 

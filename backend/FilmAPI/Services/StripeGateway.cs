@@ -65,6 +65,7 @@ public class StripeCheckoutSessionSnapshot
     public long AmountTotal { get; set; }
     public string Currency { get; set; } = "eur";
     public string? PaymentIntentId { get; set; }
+    public string? CustomerEmail { get; set; }
     public DateTime ExpiresAt { get; set; }
     public Dictionary<string, string> Metadata { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }
@@ -317,6 +318,7 @@ public class StripePaymentGateway : IStripePaymentGateway
             AmountTotal = session.AmountTotal ?? 0,
             Currency = session.Currency ?? "eur",
             PaymentIntentId = session.PaymentIntentId,
+            CustomerEmail = session.CustomerEmail,
             ExpiresAt = session.ExpiresAt,
             Metadata = new Dictionary<string, string>(metadata, StringComparer.OrdinalIgnoreCase)
         };

@@ -252,6 +252,7 @@ public sealed class FakeStripePaymentGateway : IStripePaymentGateway
                 AmountTotal = checked((long)decimal.Round(request.Amount * 100m, 0, MidpointRounding.AwayFromZero)),
                 Currency = request.Currency,
                 PaymentIntentId = null,
+                CustomerEmail = request.CustomerEmail,
                 ExpiresAt = DateTime.UtcNow.AddHours(1),
                 Metadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
                 {
@@ -325,6 +326,9 @@ public sealed class FakeStripePaymentGateway : IStripePaymentGateway
     {
         lock (_lock)
         {
+            if (string.IsNullOrWhiteSpace(request.PaymentIntentId))
+                throw new InvalidOperationException("PaymentIntentId obbligatorio per il refund Stripe fake.");
+
             var id = $"re_test_{++_sequence:D6}";
             var snapshot = new StripeRefundSnapshot
             {
@@ -335,6 +339,19 @@ public sealed class FakeStripePaymentGateway : IStripePaymentGateway
             };
 
             _refunds[id] = snapshot;
+            _refundRequests.Add(new StripeRefundRecord
+            {
+                RefundId = id,
+                IdempotencyKey = idempotencyKey,
+                OrderId = request.OrderId,
+                OrderCode = request.OrderCode,
+                UserId = request.UserId,
+                ShowId = request.ShowId,
+                ShowCancellationId = request.ShowCancellationId,
+                PaymentIntentId = request.PaymentIntentId,
+                Amount = request.Amount,
+                Currency = request.Currency
+            });
             return Task.FromResult(snapshot);
         }
     }
@@ -363,6 +380,7 @@ public sealed class FakeStripePaymentGateway : IStripePaymentGateway
     }
 
     private readonly Dictionary<string, StripeRefundSnapshot> _refunds = new(StringComparer.Ordinal);
+    private readonly List<StripeRefundRecord> _refundRequests = new();
 
     public (string Payload, string Signature) CreateWebhook(string eventId, string eventType, string paymentIntentId)
     {
@@ -409,6 +427,7 @@ public sealed class FakeStripePaymentGateway : IStripePaymentGateway
             _paymentIntents.Clear();
             _checkoutSessions.Clear();
             _refunds.Clear();
+            _refundRequests.Clear();
             _sequence = 0;
         }
     }
@@ -418,6 +437,14 @@ public sealed class FakeStripePaymentGateway : IStripePaymentGateway
         lock (_lock)
         {
             return _checkoutSessions.Values.Select(CloneCheckout).ToList();
+        }
+    }
+
+    public IReadOnlyList<StripeRefundRecord> GetRefundRequests()
+    {
+        lock (_lock)
+        {
+            return _refundRequests.ToList();
         }
     }
 
@@ -444,10 +471,25 @@ public sealed class FakeStripePaymentGateway : IStripePaymentGateway
             AmountTotal = snapshot.AmountTotal,
             Currency = snapshot.Currency,
             PaymentIntentId = snapshot.PaymentIntentId,
+            CustomerEmail = snapshot.CustomerEmail,
             ExpiresAt = snapshot.ExpiresAt,
             Metadata = new Dictionary<string, string>(snapshot.Metadata, StringComparer.OrdinalIgnoreCase)
         };
     }
+}
+
+public sealed class StripeRefundRecord
+{
+    public string RefundId { get; set; } = string.Empty;
+    public string? IdempotencyKey { get; set; }
+    public int OrderId { get; set; }
+    public string OrderCode { get; set; } = string.Empty;
+    public int UserId { get; set; }
+    public int ShowId { get; set; }
+    public int ShowCancellationId { get; set; }
+    public string PaymentIntentId { get; set; } = string.Empty;
+    public decimal Amount { get; set; }
+    public string Currency { get; set; } = "eur";
 }
 
 public sealed class FakeEmailService : IEmailService
