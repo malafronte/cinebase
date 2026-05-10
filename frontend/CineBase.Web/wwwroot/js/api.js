@@ -318,12 +318,38 @@ deleteFilm: (id) => apiFetch(`/films/${id}`, { method: 'DELETE' }),
   }),
   deleteCategoria: (id) => apiFetch(`/categorie/${id}`, { method: 'DELETE' }),
 
-  // Admin Utenti
-  getUtenti: () => apiFetch('/admin/utenti'),
+  // Auth esterni
+  getExternalProviders: () => apiFetch('/auth/external/providers'),
+  exchangeExternalCode: (code, deviceId) => apiFetch('/auth/external/exchange', {
+    method: 'POST',
+    body: JSON.stringify({ code, deviceId })
+  }),
+
+  // Account security (profile)
+  getAccountSecurity: () => apiFetch('/auth/security/me'),
+
+  // Admin Utenti (v2 paginato)
+  getUtenti: (params = {}) => {
+    const query = new URLSearchParams();
+    if (params.page != null) query.set('page', String(params.page));
+    if (params.pageSize != null) query.set('pageSize', String(params.pageSize));
+    if (params.search) query.set('search', String(params.search));
+    if (params.role != null && params.role !== '') query.set('role', String(params.role));
+    const queryString = query.toString();
+    return apiFetch(`/admin/utenti${queryString ? `?${queryString}` : ''}`);
+  },
+  createAdminInvite: (data) => apiFetch('/admin/utenti/inviti', {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
+  sendPasswordSetup: (userId) => apiFetch(`/admin/utenti/${userId}/password-setup`, {
+    method: 'POST'
+  }),
   updateRuolo: (id, data) => apiFetch(`/admin/utenti/${id}/ruolo`, {
     method: 'PUT',
     body: JSON.stringify(data)
   }),
+  getUserSecurity: (userId) => apiFetch(`/admin/utenti/${userId}/security`),
 
   // Programmazione v2 (film-centric)
   getProgrammazioneFilms: (params = {}) => {

@@ -25,6 +25,21 @@ document.addEventListener('DOMContentLoaded', () => {
     return;
   }
 
+  const btnGoogle = document.getElementById('btn-google');
+  const btnMicrosoft = document.getElementById('btn-microsoft');
+
+  if (btnGoogle) {
+    btnGoogle.addEventListener('click', () => {
+      Auth.startExternalLogin('google', '/index.html');
+    });
+  }
+
+  if (btnMicrosoft) {
+    btnMicrosoft.addEventListener('click', () => {
+      Auth.startExternalLogin('microsoft', '/index.html');
+    });
+  }
+
   if (!form) return;
 
   function togglePasswordVisibility(input, btn) {

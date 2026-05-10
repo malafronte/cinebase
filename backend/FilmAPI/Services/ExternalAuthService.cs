@@ -142,7 +142,7 @@ public class ExternalAuthService : IExternalAuthService
         var exchangeCode = await CreateExchangeCodeAsync(user.Id, provider, stateEntity.RedirectPath);
 
         var frontendUrl = GetFrontendBaseUrl();
-        var redirectUrl = $"{frontendUrl}/social-login-complete.html?code={Uri.EscapeDataString(exchangeCode)}";
+        var redirectUrl = $"{frontendUrl}/social-login-complete.html?code={Uri.EscapeDataString(exchangeCode)}&redirect={Uri.EscapeDataString(stateEntity.RedirectPath)}";
 
         return new ExternalCallbackResult(exchangeCode, redirectUrl);
     }

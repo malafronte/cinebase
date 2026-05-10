@@ -18,7 +18,7 @@ Branch target suggerito: `dev_iteration_5`
 | FASE 3 - Backend cambio password e recupero password | **Completata** | 2026-05-09 | `change-password`, `forgot-password`, `reset-password`, `set-password/request`, `security/me`; rate limiting; revoca sessioni e incremento AuthVersion; 28 nuovi test; 255/255 PASS |
 | FASE 4 - Backend social login Google/Microsoft per utenti `User` | **Completata** | 2026-05-10 | OIDC Authorization Code + PKCE; Google aperto a email verificate senza vincolo dominio; Microsoft aperto ad account personali e work/school (authority `common`, `tid`/`oid`/`sub`); exchange code one-time; 20 nuovi test; 275/275 PASS; smoke test reale OK |
 | FASE 5 - Backend admin utenti: creazione, invito, elevazione e hardening ruoli | **Completata** | 2026-05-10 | `IUserAdminService` esteso; `UserAdminService` con listing paginato/filtrato, inviti, cambio ruolo hardenizzato e invio setup password; `AdminInvite` supportato in `ResetPasswordAsync`; 5 endpoint admin; 30 nuovi test; 305/305 PASS |
-| FASE 6 - Frontend login, recupero password e sicurezza profilo | **Pianificata** | - | Bottoni social, pagine recupero/reset, sezione cambio password in profilo e redirect sicuri |
+| FASE 6 - Frontend login, recupero password e sicurezza profilo | **Completata** | 2026-05-10 | Bottoni social login/registrazione, pagine recupero/reset/social complete, sezione sicurezza account in profilo, redirect frontend sicuri; fix OIDC reali Google/Microsoft; backend 305/305 PASS; frontend build OK |
 | FASE 7 - Frontend admin gestione utenti elevati | **Pianificata** | - | Nuova pagina `utenti.html`, creazione Power/Admin, elevazione utenti esistenti e indicatori sicurezza |
 | FASE 7.1 - GDPR: cancellazione account, portabilità dati e anonimizzazione | **Pianificata** | - | Auto-cancellazione con conferma email; cancellazione admin; export dati personali (JSON); anonimizzazione selettiva per transazioni fiscali; toggle IsDisabled |
 | FASE 8 - Test automatici estesi auth/security | **Pianificata** | - | Integration test per password, social, admin utenti, RBAC, audit, token replay e validazione Microsoft multi-audience |
@@ -340,7 +340,7 @@ Flusso:
 5. Provider richiama `/auth/external/{provider}/callback`.
 6. Backend valida state, scambia code e valida ID token secondo le regole del provider: Google richiede email verificata, Microsoft richiede issuer/audience/tenant/identificatore stabile coerenti e un indirizzo email-like se serve creare o collegare l'utente locale.
 7. Backend crea/collega l'utente `User` oppure rifiuta.
-8. Backend genera `ExternalAuthExchangeCode` one-time e redirect a `FRONTEND_BASE_URL/social-login-complete.html?code=...`.
+8. Backend genera `ExternalAuthExchangeCode` one-time e redirect a `FRONTEND_BASE_URL/social-login-complete.html?code=...&redirect=...`, con redirect già validato e risanitizzato dal frontend.
 9. Frontend chiama `POST /auth/external/exchange` con il code.
 10. Backend restituisce `AuthResponseDTO` con JWT e refresh token applicativi.
 
@@ -1141,16 +1141,29 @@ dotnet build frontend/CineBase.Web/CineBase.Web.csproj
 - bottoni social reindirizzano al backend start endpoint;
 - `social-login-complete.html` gestisce code valido, code scaduto e code riusato.
 
+**Esito implementazione 2026-05-10**:
+
+- `login.html` aggiornato con link recupero password, bottoni Google/Microsoft e visualizzazione errori social da query string.
+- `registrazione.html` aggiornata con bottoni social opzionali e messaggio sui provider supportati.
+- `recupera-password.html`, `reimposta-password.html` e `social-login-complete.html` create con rispettivi script pagina.
+- `profilo.html` aggiornato con sezione "Sicurezza account": provider collegati, cambio password per credenziali locali e invio link setup password per account social-only.
+- `auth.js` contiene `sanitizeRedirectPath`, avvio login esterno e metodi per forgot/reset/change/set password; tutti i redirect login/social usano path relativi interni.
+- `api.js`, `route-guard.js` e `template-loader.js` aggiornati per endpoint e pagine nuove.
+- Fix runtime social reale: token response Google/Microsoft deserializzati con `JsonNamingPolicy.SnakeCaseLower`; claim provider letti da payload JWT raw dopo validazione per evitare problemi di claim mapping; Microsoft confermato con account personale e account scuola/work-school.
+- Hardening SSO provider: Google usa `prompt=select_account&max_age=0`, Microsoft usa `prompt=login&max_age=0` per evitare rientro silenzioso dopo logout CineBase.
+- `ExternalAuthService` passa il redirect interno validato a `social-login-complete.html`, che lo risanifica prima del redirect finale.
+- Verifica automatica: `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal` → 305/305 PASS, 0 FAIL, 0 SKIP; `dotnet build frontend/CineBase.Web/CineBase.Web.csproj` → OK, 0 warning, 0 errori.
+
 **Checklist fase**:
 
-- [ ] Login UI aggiornata
-- [ ] Redirect login hardenizzato
-- [ ] Pagine recupero/reset create
-- [ ] Pagina social complete creata
-- [ ] Profilo sicurezza account aggiornato
-- [ ] `api.js` aggiornato
-- [ ] `route-guard.js` aggiornato
-- [ ] Build frontend verde
+- [x] Login UI aggiornata
+- [x] Redirect login hardenizzato
+- [x] Pagine recupero/reset create
+- [x] Pagina social complete creata
+- [x] Profilo sicurezza account aggiornato
+- [x] `api.js` aggiornato
+- [x] `route-guard.js` aggiornato
+- [x] Build frontend verde
 
 ---
 

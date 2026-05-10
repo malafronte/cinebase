@@ -6,6 +6,15 @@ const Auth = {
     DEVICE_ID: 'cb_device_id'
   },
 
+  sanitizeRedirectPath(redirect) {
+    if (!redirect || typeof redirect !== 'string') return null;
+    const trimmed = redirect.trim();
+    if (trimmed.indexOf('/') === 0 && trimmed.indexOf('//') !== 0) {
+      return trimmed;
+    }
+    return null;
+  },
+
   getAccessToken() {
     return localStorage.getItem(this.STORAGE_KEYS.ACCESS_TOKEN);
   },
@@ -216,10 +225,93 @@ const Auth = {
   redirectAfterLogin() {
     const params = new URLSearchParams(window.location.search);
     const redirect = params.get('redirect');
-    if (redirect) {
-      window.location.href = redirect;
+    const safePath = this.sanitizeRedirectPath(redirect);
+    if (safePath) {
+      window.location.href = safePath;
     } else {
       window.location.href = '/index.html';
+    }
+  },
+
+  startExternalLogin(provider, redirect) {
+    const safeRedirect = this.sanitizeRedirectPath(redirect) || '/';
+    const queryRedirect = encodeURIComponent(safeRedirect);
+    window.location.href = `${API_BASE_URL}/auth/external/${provider}/start?redirect=${queryRedirect}`;
+  },
+
+  async forgotPassword(email) {
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/forgot-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email })
+      });
+      const data = await response.json().catch(() => ({ message: "Se l'email è registrata, riceverai un link per reimpostare la password." }));
+      return data;
+    } catch {
+      return { message: "Se l'email è registrata, riceverai un link per reimpostare la password." };
+    }
+  },
+
+  async resetPassword(token, newPassword) {
+    const response = await fetch(`${API_BASE_URL}/auth/reset-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token, newPassword })
+    });
+    if (!response.ok) {
+      const err = await response.json().catch(() => null);
+      throw { status: response.status, message: err?.message || 'Token non valido o scaduto.' };
+    }
+    return response.json();
+  },
+
+  async changePassword(currentPassword, newPassword) {
+    const token = this.getAccessToken();
+    if (!token) throw { status: 401, message: 'Non autenticato' };
+
+    const response = await fetch(`${API_BASE_URL}/auth/change-password`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ currentPassword, newPassword })
+    });
+    if (!response.ok) {
+      const err = await response.json().catch(() => null);
+      if (response.status === 401) {
+        throw { status: 401, message: 'Password attuale non valida' };
+      }
+      throw { status: response.status, message: err?.message || 'Errore durante il cambio password.' };
+    }
+    return response.json();
+  },
+
+  async requestSetPassword() {
+    const token = this.getAccessToken();
+    if (!token) throw { status: 401, message: 'Non autenticato' };
+
+    const response = await fetch(`${API_BASE_URL}/auth/set-password/request`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      }
+    });
+    if (!response.ok) {
+      const err = await response.json().catch(() => null);
+      throw { status: response.status, message: err?.message || 'Errore nella richiesta.' };
+    }
+    return response.json();
+  },
+
+  async getAccountSecurity() {
+    try {
+      const data = await apiFetch('/auth/security/me');
+      return data;
+    } catch {
+      return null;
     }
   }
 };

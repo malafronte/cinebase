@@ -44,6 +44,8 @@ public class MicrosoftExternalAuthProvider : IExternalAuthProvider
                   $"&code_challenge={Uri.EscapeDataString(codeChallenge)}" +
                   $"&code_challenge_method=S256" +
                   $"&nonce={Uri.EscapeDataString(nonce)}" +
+                  $"&prompt=login" +
+                  $"&max_age=0" +
                   $"&response_mode=query";
         return url;
     }
@@ -58,17 +60,18 @@ public class MicrosoftExternalAuthProvider : IExternalAuthProvider
         if (string.IsNullOrWhiteSpace(idToken))
             throw new InvalidOperationException("La risposta token Microsoft non contiene un ID token.");
 
-        var principal = await ValidateIdTokenAsync(idToken, expectedNonce);
+        await ValidateIdTokenAsync(idToken, expectedNonce);
+        var jwt = new JwtSecurityTokenHandler().ReadJwtToken(idToken);
 
-        var tid = principal.FindFirst("tid")?.Value
+        var tid = GetPayloadValue(jwt, "tid")
             ?? throw new InvalidOperationException("Il token Microsoft non contiene un tenant ID (tid).");
 
-        var oid = principal.FindFirst("oid")?.Value
-            ?? principal.FindFirst(JwtRegisteredClaimNames.Sub)?.Value
+        var oid = GetPayloadValue(jwt, "oid")
+            ?? GetPayloadValue(jwt, JwtRegisteredClaimNames.Sub)
             ?? throw new InvalidOperationException("Il token Microsoft non contiene un identificatore stabile (oid o sub).");
 
-        var email = principal.FindFirst("email")?.Value
-            ?? principal.FindFirst("preferred_username")?.Value;
+        var email = GetPayloadValue(jwt, "email")
+            ?? GetPayloadValue(jwt, "preferred_username");
 
         if (_requireEmailClaim && string.IsNullOrWhiteSpace(email))
             throw new InvalidOperationException("Il token Microsoft non contiene un indirizzo email o preferred_username. Impossibile creare un account CineBase senza un indirizzo email di contatto.");
@@ -76,7 +79,7 @@ public class MicrosoftExternalAuthProvider : IExternalAuthProvider
         if (!string.IsNullOrWhiteSpace(email) && !email.Contains('@', StringComparison.Ordinal))
             throw new InvalidOperationException($"L'indirizzo restituito da Microsoft ({email}) non è un indirizzo email valido. Accedi con un account che fornisca un indirizzo email.");
 
-        var name = principal.FindFirst("name")?.Value;
+        var name = GetPayloadValue(jwt, "name");
 
         return new ExternalUserInfo(
             ProviderUserId: oid,
@@ -108,7 +111,7 @@ public class MicrosoftExternalAuthProvider : IExternalAuthProvider
             throw new InvalidOperationException($"Errore scambio codice Microsoft: {error}");
         }
 
-        var tokenResponse = JsonSerializer.Deserialize<TokenResponse>(body, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+        var tokenResponse = JsonSerializer.Deserialize<TokenResponse>(body, new JsonSerializerOptions { PropertyNameCaseInsensitive = true, PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower })
             ?? throw new InvalidOperationException("Risposta token Microsoft non valida.");
 
         if (string.IsNullOrWhiteSpace(tokenResponse.IdToken))
@@ -136,7 +139,7 @@ public class MicrosoftExternalAuthProvider : IExternalAuthProvider
             $"https://sts.windows.net/{tenantId}/"
         };
 
-        var tokenHandler = new JwtSecurityTokenHandler();
+        var tokenHandler = new JwtSecurityTokenHandler { MapInboundClaims = false };
 
         var validationParameters = new TokenValidationParameters
         {
@@ -154,13 +157,19 @@ public class MicrosoftExternalAuthProvider : IExternalAuthProvider
         if (!result.IsValid)
             throw new InvalidOperationException($"ID token Microsoft non valido: {result.Exception?.Message ?? "validazione fallita"}");
 
-        var tokenTid = result.Claims.FirstOrDefault(c => c.Key == "tid").Value as string;
-        if (!string.Equals(tokenTid, tenantId, StringComparison.Ordinal))
-            throw new InvalidOperationException("Il tenant ID del token Microsoft non corrisponde all'issuer del tenant.");
+        if (result.SecurityToken is JwtSecurityToken jwt)
+        {
+            var tokenTid = jwt.Payload["tid"]?.ToString();
+            if (!string.Equals(tokenTid, tenantId, StringComparison.Ordinal))
+                throw new InvalidOperationException("Il tenant ID del token Microsoft non corrisponde all'issuer del tenant.");
+        }
 
-        var nonce = result.Claims.FirstOrDefault(c => c.Key == "nonce").Value as string;
-        if (!string.Equals(nonce, expectedNonce, StringComparison.Ordinal))
-            throw new InvalidOperationException("Nonce Microsoft non corrispondente.");
+        if (result.SecurityToken is JwtSecurityToken nonceJwt)
+        {
+            var tokenNonce = nonceJwt.Payload["nonce"]?.ToString();
+            if (!string.Equals(tokenNonce, expectedNonce, StringComparison.Ordinal))
+                throw new InvalidOperationException("Nonce Microsoft non corrispondente.");
+        }
 
         return new System.Security.Claims.ClaimsPrincipal(result.ClaimsIdentity);
     }
@@ -171,12 +180,17 @@ public class MicrosoftExternalAuthProvider : IExternalAuthProvider
         if (handler.CanReadToken(idToken))
         {
             var jwt = handler.ReadJwtToken(idToken);
-            var tid = jwt.Claims.FirstOrDefault(c => c.Type == "tid")?.Value;
+            var tid = jwt.Payload["tid"]?.ToString();
             if (!string.IsNullOrWhiteSpace(tid))
                 return tid;
         }
 
         return _authority != CommonAuthority ? _authority : "common";
+    }
+
+    private static string? GetPayloadValue(JwtSecurityToken jwt, string key)
+    {
+        return jwt.Payload.TryGetValue(key, out var value) ? value?.ToString() : null;
     }
 
     private static string ParseError(string body)

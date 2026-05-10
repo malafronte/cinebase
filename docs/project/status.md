@@ -14,7 +14,7 @@ Data aggiornamento: 2026-05-10
 | FASE 3 - Backend cambio password e recupero password | **Completata** | 2026-05-09 | `POST /auth/change-password`, `forgot-password`, `reset-password`, `set-password/request`, `GET /auth/security/me`; rate limiting; revoca sessioni; 28 nuovi test; 255/255 PASS |
 | FASE 4 - Backend social login Google/Microsoft per utenti `User` | **Completata** | 2026-05-10 | OIDC Authorization Code + PKCE; Google aperto a email verificate; Microsoft aperto ad account personali e work/school; exchange code one-time; 20 nuovi test; 275/275 PASS |
 | FASE 5 - Backend admin utenti: creazione, invito, elevazione e hardening ruoli | **Completata** | 2026-05-10 | `IUserAdminService` esteso; `UserAdminService` con listing paginato/filtrato, inviti PowerUser/Admin, cambio ruolo con validazioni forti, invio setup password; `AuthVersion` incrementato su cambio ruolo; `ResetPasswordAsync` supporta token `AdminInvite`; 30 nuovi test; 305/305 PASS |
-| FASE 6 - Frontend login, recupero password e sicurezza profilo | **Pianificata** | - | Bottoni social, pagine recupero/reset, sezione cambio password in profilo e redirect sicuri |
+| FASE 6 - Frontend login, recupero password e sicurezza profilo | **Completata** | 2026-05-10 | Bottoni social login/registrazione, pagine recupero/reset/social complete, sezione sicurezza profilo, redirect frontend hardenizzati; fix runtime OIDC reali Google/Microsoft; backend 305/305 PASS; frontend build OK |
 | FASE 7 - Frontend admin gestione utenti elevati | **Pianificata** | - | Nuova pagina `utenti.html`, creazione Power/Admin, elevazione utenti esistenti e indicatori sicurezza |
 | FASE 7.1 - GDPR: cancellazione account, portabilità dati e anonimizzazione | **Pianificata** | - | Auto-cancellazione con conferma email; cancellazione admin; export dati personali (JSON); anonimizzazione selettiva; toggle IsDisabled |
 | FASE 8 - Test automatici estesi auth/security | **Pianificata** | - | Integration test per password, social, admin utenti, GDPR, RBAC, audit, token replay |
@@ -213,6 +213,34 @@ Data aggiornamento: 2026-05-10
 
 **Baseline test**: 305/305 PASS, 0 FAIL, 0 SKIP.
 
+### Riepilogo FASE 6 — Frontend login, recupero password e sicurezza profilo
+
+**Nuovi file frontend (6)**:
+- `frontend/CineBase.Web/wwwroot/recupera-password.html` — pagina pubblica richiesta recupero password con risposta non enumerativa.
+- `frontend/CineBase.Web/wwwroot/js/pages/recupera-password.js` — submit `forgot-password`, stato successo generico e gestione errori di rete.
+- `frontend/CineBase.Web/wwwroot/reimposta-password.html` — pagina reset/setup password da token con nuova password e conferma.
+- `frontend/CineBase.Web/wwwroot/js/pages/reimposta-password.js` — validazione password, consumo token e stati token invalido/successo.
+- `frontend/CineBase.Web/wwwroot/social-login-complete.html` — pagina completamento social login tramite exchange code temporaneo.
+- `frontend/CineBase.Web/wwwroot/js/pages/social-login-complete.js` — scambio code, salvataggio token utente e redirect sanificato.
+
+**Frontend modificato**:
+- `frontend/CineBase.Web/wwwroot/login.html` e `js/pages/login.js`: aggiunti link recupero password, bottoni Google/Microsoft, gestione errori social da query string e redirect solo tramite `Auth.sanitizeRedirectPath`.
+- `frontend/CineBase.Web/wwwroot/registrazione.html` e `js/pages/registrazione.js`: aggiunti bottoni registrazione social per Google/Microsoft con messaggio sui provider supportati.
+- `frontend/CineBase.Web/wwwroot/profilo.html` e `js/pages/profilo.js`: aggiunta sezione "Sicurezza account" con provider collegati, cambio password per credenziali locali e invio link setup password per social-only.
+- `frontend/CineBase.Web/wwwroot/js/auth.js`: aggiunti helper `sanitizeRedirectPath`, `startExternalLogin`, `forgotPassword`, `resetPassword`, `changePassword`, `requestSetPassword`, `getAccountSecurity`; chiuso `redirectAfterLogin` non validato.
+- `frontend/CineBase.Web/wwwroot/js/api.js`: aggiunti metodi external exchange/account security e predisposizione metodi admin utenti v2.
+- `frontend/CineBase.Web/wwwroot/js/route-guard.js` e `template-loader.js`: aggiunte pagine `recupera-password.html`, `reimposta-password.html`, `social-login-complete.html`.
+
+**Hardening social reale post-FASE 6**:
+- `MicrosoftExternalAuthProvider`: deserializzazione token response con `JsonNamingPolicy.SnakeCaseLower`; claim `tid`, `oid/sub`, `email/preferred_username`, `name` letti dal payload JWT raw dopo validazione; `MapInboundClaims = false`; supporto verificato con account personali e account scuola/work-school; `prompt=login` e `max_age=0` per evitare rientro silenzioso via SSO provider.
+- `GoogleExternalAuthProvider`: stesso fix snake_case/payload raw per `id_token`, `sub`, `email`, `email_verified`, `nonce`; `prompt=select_account` e `max_age=0` per scelta account dopo logout.
+- `ExternalAuthService`: redirect finale verso `social-login-complete.html` include anche il redirect interno salvato nello state, poi risanitizzato dal frontend.
+
+**Verifica**:
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **305/305 PASS, 0 FAIL, 0 SKIP**.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK** (0 warning, 0 errori).
+- Smoke manuale reale dichiarato: login e registrazione con Google e Microsoft funzionanti; Microsoft personale e account scuola/work-school supportati.
+
 **Inventario backend auth** (aggiornato post-FASE 5):
 - `IAuthService` / `AuthService`: register, login, refresh, logout, change-password, forgot-password, reset-password, set-password, security/me
 - JWT simmetrico con `JWT_SECRET`, 15-min access token con claim `auth_version`, 7-day refresh token con rotazione
@@ -223,22 +251,21 @@ Data aggiornamento: 2026-05-10
 - `PasswordHash` nullable per account social-only; `LocalCredentialsEnabled` distingue credenziali locali
 - `AuthVersion` incrementato su cambio password, reset password e cambio ruolo; JWT invalida via refresh token revocation
 
-**Inventario frontend auth**:
-- `route-guard.js`: 22 pagine in `PAGE_PERMISSIONS`, validazione redirect corretta
-- `auth.js`: token lifecycle completo (`login`, `register`, `refresh`, `logout`, JWT parsing)
-- `login.js`, `registrazione.js`, `profilo.js`: pagine auth funzionanti
-- `api.js`: `apiFetch` con auto-refresh token, redirect a login su 401
+**Inventario frontend auth** (aggiornato post-FASE 6):
+- `route-guard.js`: 25 pagine in `PAGE_PERMISSIONS`, incluse `recupera-password.html`, `reimposta-password.html`, `social-login-complete.html`.
+- `auth.js`: token lifecycle completo (`login`, `register`, `refresh`, `logout`, JWT parsing), helper redirect sicuro, avvio social login e metodi password/account security.
+- `login.js`, `registrazione.js`, `profilo.js`: pagine auth aggiornate con social login, recupero/reset e sicurezza account.
+- `api.js`: `apiFetch` con auto-refresh token, redirect a login su 401, metodi external exchange/account security/admin utenti v2.
 
 **Inventario email/SMTP**:
 - `IEmailService` / `EmailService`: solo `SendOrderTicketsAsync` per biglietti
 - `SMTP_*` variabili configurate in `backend/.env.example`
 - `FRONTEND_BASE_URL` già usato in `BigliettoService` e `PagamentoService`
 
-**Open redirect residui (HIGH)**:
-1. `auth.js:220` — `redirectAfterLogin()` senza validazione path
-2. `login.js:25` — redirect utente già autenticato senza validazione
-3. `login.js:89-90` — redirect post-login senza validazione
-`route-guard.js:122` valida correttamente con `redirect.indexOf('/') === 0 && redirect.indexOf('//') !== 0`.
+**Open redirect residui**:
+- Rischi HIGH annotati in FASE 0 chiusi in FASE 6: `auth.js:220`, `login.js:25`, `login.js:89-90` ora usano `Auth.sanitizeRedirectPath`.
+- `social-login-complete.js` accetta solo redirect relativi interni prima del redirect finale.
+- `route-guard.js` mantiene validazione path relativi interni per accesso anonimo e pagine protette.
 
 ## Stato Iterazione 4.1
 

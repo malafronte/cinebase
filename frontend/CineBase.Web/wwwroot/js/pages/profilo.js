@@ -1,6 +1,7 @@
 let profiloData = null;
 let creditoData = null;
 let cinemaPreferito = null;
+let securityData = null;
 
 document.addEventListener('DOMContentLoaded', async () => {
   if (!Auth?.isLoggedIn?.()) {
@@ -14,9 +15,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     loadCinemaPreferito(),
     loadOrdini(),
     loadBiglietti(),
+    loadSecurity(),
   ]);
 
   setupProfiloForm();
+  setupChangePasswordForm();
+  setupSetPasswordButton();
 });
 
 async function loadProfilo() {
@@ -265,6 +269,230 @@ async function loadBiglietti() {
   } catch {
     container.innerHTML = `<p class="text-sm text-brand-error text-center py-4">Errore caricamento biglietti</p>`;
   }
+}
+
+async function loadSecurity() {
+  const container = document.getElementById('security-content');
+  try {
+    securityData = await Auth.getAccountSecurity();
+
+    if (!securityData) {
+      container.innerHTML = '<p class="text-sm text-brand-on-surface-variant">Errore caricamento informazioni di sicurezza</p>';
+      return;
+    }
+
+    const providers = securityData.externalLogins || [];
+    const hasLocal = securityData.localCredentialsEnabled;
+    const hasSocial = providers.length > 0;
+
+    let html = '';
+
+    if (hasLocal) {
+      html += `
+        <div class="flex items-center justify-between py-3 border-b border-brand-outline-variant/20">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-lg bg-emerald-500/15 flex items-center justify-center">
+              <i class="fa-solid fa-lock text-emerald-500"></i>
+            </div>
+            <div>
+              <p class="font-medium text-brand-on-surface text-sm">Password locale</p>
+              <p class="text-xs text-brand-on-surface-variant">Ultimo cambio: ${securityData.passwordChangedAtUtc ? new Date(securityData.passwordChangedAtUtc).toLocaleDateString('it-IT') : 'Mai'}</p>
+            </div>
+          </div>
+          <span class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-500">
+            <i class="fa-solid fa-check text-[10px]"></i>Attiva
+          </span>
+        </div>`;
+    } else {
+      html += `
+        <div class="flex items-center justify-between py-3 border-b border-brand-outline-variant/20">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-lg bg-amber-500/15 flex items-center justify-center">
+              <i class="fa-solid fa-key text-amber-500"></i>
+            </div>
+            <div>
+              <p class="font-medium text-brand-on-surface text-sm">Nessuna password locale</p>
+              <p class="text-xs text-brand-on-surface-variant">Accedi solo con provider esterni</p>
+            </div>
+          </div>
+          <span class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-500">
+            <i class="fa-solid fa-exclamation text-[10px]"></i>Non impostata
+          </span>
+        </div>`;
+    }
+
+    providers.forEach(p => {
+      const isGoogle = p.provider === 'Google' || p.provider === 'google';
+      const isMicrosoft = p.provider === 'Microsoft' || p.provider === 'microsoft';
+      const icon = isGoogle ? 'fa-brands fa-google' : 'fa-brands fa-microsoft';
+      const color = isGoogle ? 'text-blue-500' : 'text-blue-600';
+      const bgColor = isGoogle ? 'bg-blue-500/15' : 'bg-blue-600/15';
+
+      html += `
+        <div class="flex items-center justify-between py-3 border-b border-brand-outline-variant/20">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-lg ${bgColor} flex items-center justify-center">
+              <i class="${icon} ${color}"></i>
+            </div>
+            <div>
+              <p class="font-medium text-brand-on-surface text-sm">${isGoogle ? 'Google' : 'Microsoft'}</p>
+              <p class="text-xs text-brand-on-surface-variant">Collegato il ${new Date(p.linkedAtUtc).toLocaleDateString('it-IT')}${p.lastLoginAtUtc ? ' · Ultimo accesso: ' + new Date(p.lastLoginAtUtc).toLocaleDateString('it-IT') : ''}</p>
+            </div>
+          </div>
+        </div>`;
+    });
+
+    if (!hasLocal && !hasSocial) {
+      html += '<p class="text-sm text-brand-on-surface-variant py-2">Nessun provider configurato</p>';
+    }
+
+    if (hasLocal) {
+      html += `
+        <div class="mt-4">
+          <div id="change-password-section" class="border border-brand-outline-variant/20 rounded-xl p-4">
+            <h3 class="font-semibold text-brand-on-surface mb-3">Cambia Password</h3>
+            <div id="cp-error" class="hidden bg-brand-error-container border border-brand-error/30 text-brand-error px-3 py-2 rounded-lg mb-3 text-xs">
+              <i class="fa-solid fa-circle-exclamation mr-1"></i>
+              <span id="cp-error-msg"></span>
+            </div>
+            <div id="cp-success" class="hidden bg-emerald-500/15 border border-emerald-500/30 text-emerald-500 px-3 py-2 rounded-lg mb-3 text-xs">
+              <i class="fa-solid fa-check-circle mr-1"></i>
+              <span>Password modificata. Effettua di nuovo il login.</span>
+            </div>
+            <div class="space-y-3">
+              <div>
+                <label for="cp-current" class="block text-xs font-medium text-brand-on-surface-variant mb-1">Password attuale</label>
+                <input type="password" id="cp-current" class="ghost-input w-full px-3 py-2 text-sm rounded-lg" placeholder="Password attuale" autocomplete="current-password">
+              </div>
+              <div>
+                <label for="cp-new" class="block text-xs font-medium text-brand-on-surface-variant mb-1">Nuova password</label>
+                <input type="password" id="cp-new" class="ghost-input w-full px-3 py-2 text-sm rounded-lg" placeholder="Minimo 8 caratteri" autocomplete="new-password" minlength="8">
+              </div>
+              <div>
+                <label for="cp-confirm" class="block text-xs font-medium text-brand-on-surface-variant mb-1">Conferma nuova password</label>
+                <input type="password" id="cp-confirm" class="ghost-input w-full px-3 py-2 text-sm rounded-lg" placeholder="Ripeti la password" autocomplete="new-password">
+              </div>
+              <button type="button" id="cp-btn" class="btn-gold w-full py-2 text-sm font-semibold rounded-lg">
+                <span id="cp-btn-text">Cambia Password</span>
+                <span id="cp-btn-loader" class="hidden"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Cambio in corso...</span>
+              </button>
+            </div>
+          </div>
+        </div>`;
+    } else {
+      html += `
+        <div class="mt-4">
+          <button type="button" id="btn-set-password" class="btn-gold w-full py-2 text-sm font-semibold rounded-lg">
+            <i class="fa-solid fa-key mr-2"></i>Imposta una password
+          </button>
+          <p class="text-xs text-brand-on-surface-variant text-center mt-2">Riceverai un link via email per impostare una password locale</p>
+          <div id="sp-success" class="hidden bg-emerald-500/15 border border-emerald-500/30 text-emerald-500 px-3 py-2 rounded-lg mt-3 text-xs">
+            <i class="fa-solid fa-check-circle mr-1"></i>
+            <span>Link per impostare la password inviato via email.</span>
+          </div>
+        </div>`;
+    }
+
+    container.innerHTML = html;
+
+    setupChangePasswordForm();
+    setupSetPasswordButton();
+  } catch {
+    container.innerHTML = '<p class="text-sm text-brand-on-surface-variant">Errore caricamento informazioni di sicurezza</p>';
+  }
+}
+
+function setupChangePasswordForm() {
+  const cpBtn = document.getElementById('cp-btn');
+  if (!cpBtn) return;
+
+  const cpCurrent = document.getElementById('cp-current');
+  const cpNew = document.getElementById('cp-new');
+  const cpConfirm = document.getElementById('cp-confirm');
+  const cpError = document.getElementById('cp-error');
+  const cpErrorMsg = document.getElementById('cp-error-msg');
+  const cpSuccess = document.getElementById('cp-success');
+  const cpBtnText = document.getElementById('cp-btn-text');
+  const cpBtnLoader = document.getElementById('cp-btn-loader');
+
+  cpBtn.addEventListener('click', async () => {
+    if (cpError) cpError.classList.add('hidden');
+    if (cpSuccess) cpSuccess.classList.add('hidden');
+
+    const current = cpCurrent?.value;
+    const newPwd = cpNew?.value;
+    const confirm = cpConfirm?.value;
+
+    if (!current) {
+      showCpError('Inserisci la password attuale');
+      return;
+    }
+    if (!newPwd || newPwd.length < 8) {
+      showCpError('La nuova password deve essere di almeno 8 caratteri');
+      return;
+    }
+    if (!(/[a-z]/.test(newPwd) && /[A-Z]/.test(newPwd) && /\d/.test(newPwd))) {
+      showCpError('La password deve contenere almeno una maiuscola, una minuscola e un numero');
+      return;
+    }
+    if (newPwd !== confirm) {
+      showCpError('Le password non coincidono');
+      return;
+    }
+
+    if (cpBtn) cpBtn.disabled = true;
+    if (cpBtnText) cpBtnText.classList.add('hidden');
+    if (cpBtnLoader) cpBtnLoader.classList.remove('hidden');
+
+    try {
+      await Auth.changePassword(current, newPwd);
+      if (cpSuccess) cpSuccess.classList.remove('hidden');
+      if (cpCurrent) cpCurrent.value = '';
+      if (cpNew) cpNew.value = '';
+      if (cpConfirm) cpConfirm.value = '';
+    } catch (err) {
+      showCpError(err.message || 'Errore durante il cambio password');
+    } finally {
+      if (cpBtn) cpBtn.disabled = false;
+      if (cpBtnText) cpBtnText.classList.remove('hidden');
+      if (cpBtnLoader) cpBtnLoader.classList.add('hidden');
+    }
+  });
+
+  function showCpError(msg) {
+    if (cpError && cpErrorMsg) {
+      cpErrorMsg.textContent = msg;
+      cpError.classList.remove('hidden');
+    } else {
+      showToast(msg, 'danger');
+    }
+  }
+}
+
+function setupSetPasswordButton() {
+  const btn = document.getElementById('btn-set-password');
+  const spSuccess = document.getElementById('sp-success');
+
+  if (!btn) return;
+
+  btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i>Invio in corso...';
+
+    try {
+      await Auth.requestSetPassword();
+      if (spSuccess) {
+        spSuccess.classList.remove('hidden');
+      } else {
+        showToast('Link per impostare la password inviato via email.', 'success');
+      }
+      btn.classList.add('hidden');
+    } catch (err) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa-solid fa-key mr-2"></i>Imposta una password';
+      showToast(err.message || 'Errore nella richiesta', 'danger');
+    }
+  });
 }
 
 async function downloadPdf(orderId) {

@@ -11,21 +11,28 @@ document.addEventListener('DOMContentLoaded', () => {
   const errorMessage = document.getElementById('error-message');
   const expiredAlert = document.getElementById('expired-alert');
   const togglePasswordBtn = document.getElementById('toggle-password');
+  const btnGoogle = document.getElementById('btn-google');
+  const btnMicrosoft = document.getElementById('btn-microsoft');
+  const socialErrorAlert = document.getElementById('social-error-alert');
+  const socialErrorMessage = document.getElementById('social-error-message');
 
   const params = new URLSearchParams(window.location.search);
   const expired = params.get('expired');
   const redirect = params.get('redirect');
+  const socialError = params.get('error');
 
   if (expired === 'true' && expiredAlert) {
     expiredAlert.classList.remove('hidden');
   }
 
+  if (socialError && socialErrorAlert && socialErrorMessage) {
+    socialErrorMessage.textContent = decodeURIComponent(socialError);
+    socialErrorAlert.classList.remove('hidden');
+  }
+
   if (Auth.isLoggedIn()) {
-    if (redirect) {
-      window.location.href = redirect;
-    } else {
-      window.location.href = '/index.html';
-    }
+    const safePath = Auth.sanitizeRedirectPath(redirect);
+    window.location.href = safePath || '/index.html';
     return;
   }
 
@@ -59,6 +66,20 @@ document.addEventListener('DOMContentLoaded', () => {
     if (btnLoader) btnLoader.classList.toggle('hidden', !loading);
   }
 
+  if (btnGoogle) {
+    btnGoogle.addEventListener('click', () => {
+      const safeRedirect = Auth.sanitizeRedirectPath(redirect) || '/index.html';
+      Auth.startExternalLogin('google', safeRedirect);
+    });
+  }
+
+  if (btnMicrosoft) {
+    btnMicrosoft.addEventListener('click', () => {
+      const safeRedirect = Auth.sanitizeRedirectPath(redirect) || '/index.html';
+      Auth.startExternalLogin('microsoft', safeRedirect);
+    });
+  }
+
   if (!form) return;
 
   form.addEventListener('submit', async (e) => {
@@ -84,13 +105,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     try {
       await Auth.login(email, password);
-      
-      if (redirect) {
-        const decodedRedirect = decodeURIComponent(redirect);
-        window.location.href = decodedRedirect;
-      } else {
-        window.location.href = '/index.html';
-      }
+
+      const safePath = Auth.sanitizeRedirectPath(redirect);
+      window.location.href = safePath || '/index.html';
     } catch (err) {
       setLoading(false);
       showError(err.message || 'Credenziali non valide');

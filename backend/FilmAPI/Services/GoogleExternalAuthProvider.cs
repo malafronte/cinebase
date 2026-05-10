@@ -45,6 +45,8 @@ public class GoogleExternalAuthProvider : IExternalAuthProvider
                   $"&code_challenge={Uri.EscapeDataString(codeChallenge)}" +
                   $"&code_challenge_method=S256" +
                   $"&nonce={Uri.EscapeDataString(nonce)}" +
+                  $"&prompt=select_account" +
+                  $"&max_age=0" +
                   $"&response_mode=query";
         return url;
     }
@@ -59,19 +61,20 @@ public class GoogleExternalAuthProvider : IExternalAuthProvider
         if (string.IsNullOrWhiteSpace(idToken))
             throw new InvalidOperationException("La risposta token Google non contiene un ID token.");
 
-        var principal = await ValidateIdTokenAsync(idToken, expectedNonce);
+        await ValidateIdTokenAsync(idToken, expectedNonce);
+        var jwt = new JwtSecurityTokenHandler().ReadJwtToken(idToken);
 
-        var email = principal.FindFirst("email")?.Value
+        var email = GetPayloadValue(jwt, "email")
             ?? throw new InvalidOperationException("Il token Google non contiene un indirizzo email.");
 
-        var emailVerified = principal.FindFirst("email_verified")?.Value;
+        var emailVerified = GetPayloadValue(jwt, "email_verified");
         if (_requireEmailVerified && !string.Equals(emailVerified, "true", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("L'email Google non è verificata. CineBase richiede un account Google con email verificata.");
 
-        var sub = principal.FindFirst(JwtRegisteredClaimNames.Sub)?.Value
+        var sub = GetPayloadValue(jwt, JwtRegisteredClaimNames.Sub)
             ?? throw new InvalidOperationException("Il token Google non contiene un subject valido.");
 
-        var name = principal.FindFirst("name")?.Value;
+        var name = GetPayloadValue(jwt, "name");
 
         return new ExternalUserInfo(
             ProviderUserId: sub,
@@ -102,7 +105,7 @@ public class GoogleExternalAuthProvider : IExternalAuthProvider
             throw new InvalidOperationException($"Errore scambio codice Google: {error}");
         }
 
-        var tokenResponse = JsonSerializer.Deserialize<TokenResponse>(body, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+        var tokenResponse = JsonSerializer.Deserialize<TokenResponse>(body, new JsonSerializerOptions { PropertyNameCaseInsensitive = true, PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower })
             ?? throw new InvalidOperationException("Risposta token Google non valida.");
 
         if (string.IsNullOrWhiteSpace(tokenResponse.IdToken))
@@ -120,7 +123,7 @@ public class GoogleExternalAuthProvider : IExternalAuthProvider
 
         var config = await configurationManager.GetConfigurationAsync();
 
-        var tokenHandler = new JwtSecurityTokenHandler();
+        var tokenHandler = new JwtSecurityTokenHandler { MapInboundClaims = false };
 
         var validationParameters = new TokenValidationParameters
         {
@@ -138,11 +141,18 @@ public class GoogleExternalAuthProvider : IExternalAuthProvider
         if (!result.IsValid)
             throw new InvalidOperationException($"ID token Google non valido: {result.Exception?.Message ?? "validazione fallita"}");
 
-        var nonce = result.Claims.FirstOrDefault(c => c.Key == "nonce").Value as string;
+        var nonce = result.SecurityToken is JwtSecurityToken jwt
+            ? GetPayloadValue(jwt, "nonce")
+            : null;
         if (!string.Equals(nonce, expectedNonce, StringComparison.Ordinal))
             throw new InvalidOperationException("Nonce Google non corrispondente.");
 
         return new System.Security.Claims.ClaimsPrincipal(result.ClaimsIdentity);
+    }
+
+    private static string? GetPayloadValue(JwtSecurityToken jwt, string key)
+    {
+        return jwt.Payload.TryGetValue(key, out var value) ? value?.ToString() : null;
     }
 
     private static string ParseError(string body)

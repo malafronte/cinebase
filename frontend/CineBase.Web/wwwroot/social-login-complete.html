@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="it-IT">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CineBase - Accesso in corso...</title>
+
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+
+  <script src="/js/tailwind-config.js"></script>
+
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
+    rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <link href="/css/styles.css" rel="stylesheet">
+  <script src="/js/theme.js"></script>
+  <script src="/js/route-guard.js"></script>
+</head>
+
+<body class="bg-brand-surface text-brand-on-surface font-sans min-h-screen flex flex-col">
+  <div id="navbar-container"></div>
+
+  <div class="flex-1 flex items-center justify-center px-4 py-12">
+    <div class="w-full max-w-md">
+      <div class="text-center mb-8">
+        <a href="/index.html" class="text-3xl font-bold text-brand-gold tracking-tight inline-flex items-center gap-2">
+          <span class="text-4xl">🎬</span>
+          CineBase
+        </a>
+      </div>
+
+      <div class="glass-panel card-elevated p-8 rounded-2xl">
+        <!-- Loading -->
+        <div id="loading-card" class="text-center py-6">
+          <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-brand-gold/15 flex items-center justify-center">
+            <i class="fa-solid fa-spinner fa-spin text-brand-gold text-2xl"></i>
+          </div>
+          <h2 class="text-lg font-semibold text-brand-on-surface mb-2">Accesso in corso</h2>
+          <p class="text-sm text-brand-on-surface-variant">
+            Stiamo completando l'accesso...
+          </p>
+        </div>
+
+        <!-- Error -->
+        <div id="error-card" class="hidden">
+          <div class="text-center py-6">
+            <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-brand-error-container/30 flex items-center justify-center">
+              <i class="fa-solid fa-circle-exclamation text-brand-error text-2xl"></i>
+            </div>
+            <h2 class="text-lg font-semibold text-brand-on-surface mb-2">Accesso fallito</h2>
+            <p id="error-message" class="text-sm text-brand-on-surface-variant mb-4"></p>
+            <a href="/login.html" class="btn-gold inline-block px-6 py-2 rounded-xl">
+              Torna al login
+            </a>
+          </div>
+        </div>
+
+        <!-- Success (invisible, redirect immediately) -->
+        <div id="success-card" class="hidden text-center py-6">
+          <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-emerald-500/15 flex items-center justify-center">
+            <i class="fa-solid fa-check-circle text-emerald-500 text-2xl"></i>
+          </div>
+          <h2 class="text-lg font-semibold text-brand-on-surface mb-2">Accesso completato</h2>
+          <p class="text-sm text-brand-on-surface-variant">Reindirizzamento in corso...</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="footer-container"></div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/template-loader.js"></script>
+  <script src="/js/navbar.js"></script>
+  <script src="/js/pages/social-login-complete.js"></script>
+</body>
+
+</html>

@@ -2,6 +2,46 @@
 
 ## 2026-05-10
 
+### Iterazione 5 — FASE 6: Frontend login, recupero password e sicurezza profilo
+
+#### Added — Frontend auth pages
+- `frontend/CineBase.Web/wwwroot/recupera-password.html` + `js/pages/recupera-password.js`: pagina pubblica per richiesta recupero password con messaggio generico non enumerativo.
+- `frontend/CineBase.Web/wwwroot/reimposta-password.html` + `js/pages/reimposta-password.js`: pagina reset/setup password con token da query string, validazione password, conferma password e stati token invalido/successo.
+- `frontend/CineBase.Web/wwwroot/social-login-complete.html` + `js/pages/social-login-complete.js`: pagina completamento social login che scambia exchange code one-time, salva token applicativi e utente, poi reindirizza solo verso path interni.
+
+#### Changed — Frontend login/registrazione/profilo
+- `frontend/CineBase.Web/wwwroot/login.html`: aggiunti link "Ho dimenticato la password", bottoni "Continua con Google" e "Continua con Microsoft", area errori social.
+- `frontend/CineBase.Web/wwwroot/js/pages/login.js`: redirect sempre sanificati, gestione `?error=` da callback social, avvio social login con redirect interno.
+- `frontend/CineBase.Web/wwwroot/registrazione.html`: aggiunti bottoni social Google/Microsoft e nota su account Google verificati e Microsoft personali/work-school.
+- `frontend/CineBase.Web/wwwroot/js/pages/registrazione.js`: avvio social login da registrazione senza creare ruoli privilegiati.
+- `frontend/CineBase.Web/wwwroot/profilo.html`: aggiunta sezione "Sicurezza Account".
+- `frontend/CineBase.Web/wwwroot/js/pages/profilo.js`: mostra credenziali locali, provider collegati, ultimo cambio password; aggiunge cambio password per utenti locali e invio link setup password per social-only.
+
+#### Changed — Frontend shared auth/API/routing
+- `frontend/CineBase.Web/wwwroot/js/auth.js`: aggiunti `sanitizeRedirectPath`, `startExternalLogin`, `forgotPassword`, `resetPassword`, `changePassword`, `requestSetPassword`, `getAccountSecurity`; `redirectAfterLogin` ora rifiuta redirect esterni/protocol-relative.
+- `frontend/CineBase.Web/wwwroot/js/api.js`: aggiunti `getExternalProviders`, `exchangeExternalCode`, `getAccountSecurity`; predisposti metodi admin utenti v2 (`getUtenti` paginato/filtrato, inviti, setup password, security detail).
+- `frontend/CineBase.Web/wwwroot/js/route-guard.js`: aggiunte `recupera-password.html`, `reimposta-password.html`, `social-login-complete.html` come pagine pubbliche compatibili con la matrice permessi.
+- `frontend/CineBase.Web/wwwroot/js/template-loader.js`: aggiunte le nuove pagine auth ai layout landing.
+
+#### Fixed — Social OIDC runtime reale
+- `backend/FilmAPI/Services/MicrosoftExternalAuthProvider.cs`: corretto parsing token response con `JsonNamingPolicy.SnakeCaseLower` per leggere `id_token`; lettura claim `tid`, `oid/sub`, `email/preferred_username`, `name` dal payload JWT raw dopo validazione; `MapInboundClaims = false`; supporto reale per account personali Microsoft e account work/school/scuola.
+- `backend/FilmAPI/Services/GoogleExternalAuthProvider.cs`: corretto parsing `id_token` snake_case; lettura claim dal payload JWT raw; validazione nonce indipendente dal claim mapping.
+- `backend/FilmAPI/Services/ExternalAuthService.cs`: callback social ora passa a `social-login-complete.html` anche il redirect interno salvato nello state.
+
+#### Security
+- Risolti gli open redirect annotati in FASE 0: `auth.js:220`, `login.js:25`, `login.js:89-90` ora usano `Auth.sanitizeRedirectPath`.
+- Aggiunti `prompt=select_account` e `max_age=0` per Google, `prompt=login` e `max_age=0` per Microsoft, evitando rientri silenziosi dopo logout CineBase quando esiste ancora una sessione SSO provider.
+- Il completamento social salva solo token applicativi CineBase; provider access token/refresh token non vengono persistiti.
+
+#### Verified
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **305/305 PASS, 0 FAIL, 0 SKIP**.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK** (0 warning, 0 errori).
+- Verifica manuale reale: login e registrazione funzionanti con Google e Microsoft; Microsoft testato con account personale e account scuola/work-school.
+
+---
+
+## 2026-05-10
+
 ### Iterazione 5 — FASE 5: Backend admin utenti: creazione, invito, elevazione e hardening ruoli
 
 #### Added — DTOs
