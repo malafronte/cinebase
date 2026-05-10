@@ -127,6 +127,18 @@
       </div>
 
       <!-- Pay Button -->
+      <div class="mb-4">
+        <label class="flex items-start gap-2 cursor-pointer text-sm">
+          <input type="checkbox" id="accept-checkout-terms" class="mt-0.5 accent-brand-gold">
+          <span class="text-brand-on-surface-variant">
+            Dichiaro di aver letto e accettato le
+            <a href="/termini-condizioni.html" target="_blank" class="text-brand-gold hover:underline">Condizioni di Vendita</a> e l'
+            <a href="/privacy.html" target="_blank" class="text-brand-gold hover:underline">Informativa Privacy</a>.
+          </span>
+        </label>
+        <p id="checkout-legal-error" class="hidden text-brand-error text-xs mt-1"></p>
+      </div>
+
       <button id="btn-pay" class="w-full btn-gold py-4 text-lg">
         <i class="fa-solid fa-lock mr-2"></i><span id="pay-button-text">Paga ora</span>
       </button>

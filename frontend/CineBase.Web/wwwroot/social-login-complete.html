@@ -42,6 +42,40 @@
           </p>
         </div>
 
+        <!-- Legal Acceptance Interstitial -->
+        <div id="legal-acceptance-card" class="hidden">
+          <div class="text-center mb-4">
+            <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-brand-gold/15 flex items-center justify-center">
+              <i class="fa-solid fa-file-signature text-brand-gold text-2xl"></i>
+            </div>
+            <h2 class="text-lg font-semibold text-brand-on-surface mb-2">Prima di continuare</h2>
+            <p class="text-sm text-brand-on-surface-variant mb-4">
+              Per completare l'accesso, devi prendere visione dei documenti legali di CineBase.
+            </p>
+          </div>
+
+          <div class="space-y-3 text-sm mb-4">
+            <label class="flex items-start gap-2 cursor-pointer">
+              <input type="checkbox" id="legal-accept-privacy" class="mt-0.5 accent-brand-gold">
+              <span class="text-brand-on-surface-variant">
+                Ho letto l'<a href="/privacy.html" target="_blank" class="text-brand-gold hover:underline">Informativa Privacy</a> e acconsento al trattamento dei miei dati personali.
+              </span>
+            </label>
+            <label class="flex items-start gap-2 cursor-pointer">
+              <input type="checkbox" id="legal-accept-terms" class="mt-0.5 accent-brand-gold">
+              <span class="text-brand-on-surface-variant">
+                Accetto i <a href="/termini-condizioni.html" target="_blank" class="text-brand-gold hover:underline">Termini e Condizioni</a> di CineBase.
+              </span>
+            </label>
+          </div>
+
+          <p id="legal-accept-error" class="hidden text-brand-error text-xs text-center mb-3"></p>
+
+          <button id="legal-accept-btn" class="btn-gold w-full py-3 rounded-xl text-sm font-semibold">
+            Continua
+          </button>
+        </div>
+
         <!-- Error -->
         <div id="error-card" class="hidden">
           <div class="text-center py-6">

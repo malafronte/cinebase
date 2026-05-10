@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="it-IT">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CineBase - Termini e Condizioni</title>
+
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+
+  <script src="/js/tailwind-config.js"></script>
+
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
+    rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <link href="/css/styles.css" rel="stylesheet">
+  <script src="/js/theme.js"></script>
+  <script src="/js/route-guard.js"></script>
+  <script src="/js/legal-config.js"></script>
+  <script src="/js/utils.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/template-loader.js"></script>
+  <script src="/js/navbar.js"></script>
+</head>
+
+<body class="bg-brand-surface text-brand-on-surface font-sans min-h-screen flex flex-col">
+  <div id="navbar-container"></div>
+
+  <main class="flex-1 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div class="card-elevated rounded-2xl p-8">
+      <div class="flex items-center gap-3 mb-6">
+        <div class="w-10 h-10 rounded-xl bg-brand-gold/15 flex items-center justify-center">
+          <i class="fa-solid fa-file-contract text-brand-gold"></i>
+        </div>
+        <div>
+          <h1 class="text-2xl font-bold text-brand-on-surface">Termini e Condizioni</h1>
+          <p class="text-sm text-brand-on-surface-variant">
+            Condizioni generali d'uso della piattaforma CineBase
+          </p>
+        </div>
+      </div>
+
+      <div class="prose prose-sm max-w-none text-brand-on-surface-variant space-y-6">
+        <p class="text-sm">
+          <strong>Versione:</strong> <span id="legal-terms-version">2026-05-10-draft-01</span><br>
+          <strong>Data di efficacia:</strong> <span id="legal-effective-date">2026-05-10</span>
+        </p>
+
+        <section>
+          <h2 class="text-lg font-bold text-brand-on-surface mb-3">1. Definizioni</h2>
+          <ul class="list-disc pl-6 space-y-1">
+            <li><strong>Piattaforma:</strong> il sito web e i servizi online accessibili tramite il dominio CineBase.</li>
+            <li><strong>Utente:</strong> qualsiasi persona fisica che accede alla Piattaforma.</li>
+            <li><strong>Account:</strong> l'area personale riservata creata dall'Utente in fase di registrazione.</li>
+            <li><strong>Biglietto:</strong> titolo digitale di accesso a uno spettacolo cinematografico acquistato tramite la Piattaforma.</li>
+            <li><strong>Credito:</strong> saldo prepagato utilizzabile per l'acquisto di biglietti.</li>
+            <li><strong>CineBase:</strong> il gestore della Piattaforma, come identificato nell'Informativa Privacy.</li>
+          </ul>
+        </section>
+
+        <section>
+          <h2 class="text-lg font-bold text-brand-on-surface mb-3">2. Accettazione dei Termini</h2>
+          <p>
+            L'utilizzo della Piattaforma comporta l'accettazione integrale dei presenti Termini e Condizioni,
+            dell'Informativa Privacy e della Cookie Policy. Se non accetti questi termini, ti invitiamo a non
+            utilizzare la Piattaforma. La registrazione di un account e l'acquisto di biglietti richiedono
+            la presa visione e l'accettazione esplicita dei documenti legali nella versione corrente.
+          </p>
+        </section>
+
+        <section>
+          <h2 class="text-lg font-bold text-brand-on-surface mb-3">3. Registrazione e Account</h2>
+          <p>Per usufruire dei servizi di CineBase è necessario creare un account personale. Registrandoti:</p>
+          <ul class="list-disc pl-6 space-y-1 mt-2">
+            <li>Dichiari di avere almeno 14 anni.</li>
+            <li>Ti impegni a fornire dati veritieri e aggiornati.</li>
+            <li>Sei responsabile della sicurezza delle tue credenziali di accesso.</li>
+            <li>Non puoi cedere il tuo account a terzi né utilizzare account di altri.</li>
+            <li>Puoi registrarti con email/password o tramite provider Google o Microsoft.</li>
+          </ul>
+          <p class="mt-2">
+            CineBase si riserva il diritto di sospendere o chiudere account che violino
+            i presenti termini o che siano utilizzati in modo fraudolento o abusivo.
+          </p>
+        </section>
+
+        <section>
+          <h2 class="text-lg font-bold text-brand-on-surface mb-3">4. Acquisto Biglietti</h2>
+          <p>L'acquisto dei biglietti tramite la Piattaforma è soggetto alle seguenti condizioni:</p>
+          <ul class="list-disc pl-6 space-y-1 mt-2">
+            <li>La selezione dei posti è vincolata alla disponibilità in tempo reale.</li>
+            <li>I posti selezionati vengono mantenuti in sospeso per un tempo limitato (hold timer) durante il completamento dell'acquisto.</li>
+            <li>L'ordine si considera confermato solo dopo il completamento del pagamento.</li>
+            <li>Il pagamento può essere effettuato con carta di credito/debito tramite Stripe, con credito piattaforma o in modalità mista.</li>
+            <li>I prezzi sono espressi in Euro e includono l'IVA se applicabile.</li>
+          </ul>
+        </section>
+
+        <section>
+          <h2 class="text-lg font-bold text-brand-on-surface mb-3">5. Annullamento e Rimborsi</h2>
+          <p>
+            I biglietti acquistati non sono rimborsabili, salvo annullamento dello spettacolo
+            da parte del cinema o della Piattaforma. In caso di annullamento dello spettacolo,
+            il rimborso avverrà tramite il metodo di pagamento originale o come accredito
+            sul saldo credito della Piattaforma.
+          </p>
+          <p class="mt-2">
+            Le richieste di assistenza su ordini e biglietti devono essere inviate tramite
+            i canali di supporto indicati sulla Piattaforma.
+          </p>
+        </section>
+
+        <section>
+          <h2 class="text-lg font-bold text-brand-on-surface mb-3">6. Credito Piattaforma</h2>
+          <ul class="list-disc pl-6 space-y-1">
+            <li>Il credito piattaforma è uno strumento prepagato utilizzabile esclusivamente per acquisti su CineBase.</li>
+            <li>Il credito non ha scadenza e non produce interessi.</li>
+            <li>Il credito non è convertibile in denaro né rimborsabile, salvo diversa disposizione di legge.</li>
+            <li>Le ricariche di credito per gli utenti sono effettuate esclusivamente dal personale autorizzato.</li>
+          </ul>
+        </section>
+
+        <section>
+          <h2 class="text-lg font-bold text-brand-on-surface mb-3">7. Obblighi dell'Utente</h2>
+          <p>L'Utente si impegna a:</p>
+          <ul class="list-disc pl-6 space-y-1 mt-2">
+            <li>Utilizzare la Piattaforma in conformità alle leggi vigenti.</li>
+            <li>Non utilizzare la Piattaforma per attività illecite, fraudolente o abusive.</li>
+            <li>Non tentare di aggirare le misure di sicurezza o di accesso della Piattaforma.</li>
+            <li>Non utilizzare strumenti automatizzati (bot, scraper) per interagire con la Piattaforma senza autorizzazione.</li>
+            <li>Non violare i diritti di proprietà intellettuale di CineBase o di terzi.</li>
+          </ul>
+        </section>
+
+        <section>
+          <h2 class="text-lg font-bold text-brand-on-surface mb-3">8. Disponibilità del Servizio</h2>
+          <p>
+            CineBase si impegna a garantire la continuità del servizio, ma non può garantire
+            l'assenza di interruzioni o malfunzionamenti. CineBase non sarà responsabile per
+            danni derivanti da interruzioni del servizio dovute a cause di forza maggiore,
+            manutenzione tecnica o eventi al di fuori del proprio controllo.
+          </p>
+        </section>
+
+        <section>
+          <h2 class="text-lg font-bold text-brand-on-surface mb-3">9. Limitazione di Responsabilità</h2>
+          <p>
+            CineBase fornisce la Piattaforma "così com'è" e nei limiti consentiti dalla legge.
+            CineBase non sarà responsabile per danni indiretti, consequenziali o incidentali
+            derivanti dall'uso o dall'impossibilità di usare la Piattaforma, salvo i casi
+            di dolo o colpa grave.
+          </p>
+        </section>
+
+        <section>
+          <h2 class="text-lg font-bold text-brand-on-surface mb-3">10. Proprietà Intellettuale</h2>
+          <p>
+            Tutti i contenuti della Piattaforma (testi, grafica, logo, immagini, software)
+            sono di proprietà di CineBase o dei suoi licenziatari e sono protetti dalle leggi
+            sul diritto d'autore. È vietata la riproduzione, distribuzione o modifica
+            non autorizzata dei contenuti della Piattaforma.
+          </p>
+        </section>
+
+        <section>
+          <h2 class="text-lg font-bold text-brand-on-surface mb-3">11. Privacy e Dati Personali</h2>
+          <p>
+            Il trattamento dei dati personali degli Utenti è disciplinato dall'
+            <a href="/privacy.html" class="text-brand-gold hover:underline">Informativa Privacy</a>
+            e dalla <a href="/cookie.html" class="text-brand-gold hover:underline">Cookie Policy</a>,
+            che costituiscono parte integrante dei presenti Termini e Condizioni.
+          </p>
+          <p class="mt-2">
+            L'Utente dichiara di aver preso visione dell'Informativa Privacy al momento
+            della registrazione e di accettare il trattamento dei propri dati per le finalità
+            ivi descritte.
+          </p>
+        </section>
+
+        <section>
+          <h2 class="text-lg font-bold text-brand-on-surface mb-3">12. Modifiche ai Termini</h2>
+          <p>
+            CineBase si riserva il diritto di modificare i presenti Termini e Condizioni
+            in qualsiasi momento. Le modifiche saranno efficaci dal momento della pubblicazione
+            sulla Piattaforma. Per gli Utenti registrati, modifiche sostanziali saranno
+            comunicate tramite email o avviso nella Piattaforma. L'uso continuato della
+            Piattaforma dopo la pubblicazione delle modifiche costituisce accettazione
+            dei nuovi termini.
+          </p>
+        </section>
+
+        <section>
+          <h2 class="text-lg font-bold text-brand-on-surface mb-3">13. Legge Applicabile e Foro Competente</h2>
+          <p>
+            I presenti Termini e Condizioni sono regolati dalla legge italiana.
+            Per ogni controversia relativa all'interpretazione o esecuzione dei presenti
+            termini, sarà competente in via esclusiva il Foro di Milano, salvo il foro
+            del consumatore se applicabile ai sensi del Codice del Consumo.
+          </p>
+        </section>
+
+        <div class="border-t border-brand-outline-variant/20 pt-6 mt-8 text-sm">
+          <p>
+            <a href="/privacy.html" class="text-brand-gold hover:underline">Informativa Privacy</a> &middot;
+            <a href="/cookie.html" class="text-brand-gold hover:underline">Cookie Policy</a> &middot;
+            <a href="/index.html" class="text-brand-gold hover:underline">Torna alla home</a>
+          </p>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="footer-container"></div>
+
+  <script>
+    (function () {
+      const legal = window.CineBaseLegal;
+      if (!legal) return;
+      document.getElementById('legal-terms-version').textContent = legal.documents?.termsConditions?.version || '';
+      document.getElementById('legal-effective-date').textContent = legal.effectiveDate || '';
+    })();
+  </script>
+</body>
+
+</html>

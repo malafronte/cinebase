@@ -167,6 +167,26 @@ public static class AuthEndpoints
             }
         }).RequireAuthorization("Authenticated");
 
+        group.MapPost("/me/legal-acceptance", async (HttpContext context, IAuthService service) =>
+        {
+            var userIdClaim = context.User.FindFirst("sub")?.Value
+                ?? context.User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value
+                ?? context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+            if (string.IsNullOrEmpty(userIdClaim) || !int.TryParse(userIdClaim, out var userId))
+                return Results.Unauthorized();
+
+            try
+            {
+                await service.AcceptLegalDocumentsAsync(userId);
+                return Results.Ok(new { message = "Documenti legali accettati." });
+            }
+            catch (InvalidOperationException)
+            {
+                return Results.NotFound();
+            }
+        }).RequireAuthorization("Authenticated");
+
         group.MapPost("/me/export", async (HttpContext context, IAccountDeletionService service) =>
         {
             var userId = GetUserIdFromContext(context);

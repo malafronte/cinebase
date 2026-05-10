@@ -33,7 +33,13 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton(new FrontendRuntimeConfig(
     Environment.GetEnvironmentVariable("STRIPE_PUBLISHABLE_API_KEY")
     ?? Environment.GetEnvironmentVariable("STRIPE_PUBLISHABLE_KEY")
-    ?? string.Empty));
+    ?? string.Empty,
+    Environment.GetEnvironmentVariable("PRIVACY_POLICY_VERSION") ?? "2026-05-10-draft-01",
+    Environment.GetEnvironmentVariable("TERMS_CONDITIONS_VERSION") ?? "2026-05-10-draft-01",
+    Environment.GetEnvironmentVariable("COOKIE_POLICY_VERSION") ?? "2026-05-10-draft-01",
+    (Environment.GetEnvironmentVariable("LEGAL_DPO_ENABLED") ?? "false")
+        .Equals("true", StringComparison.OrdinalIgnoreCase)
+));
 
 var dbHost = Environment.GetEnvironmentVariable("DB_HOST") ?? "localhost";
 var dbPort = Environment.GetEnvironmentVariable("DB_PORT") ?? "3306";
@@ -233,7 +239,14 @@ app.MapValidazioneBigliettiEndpoints();
 
 app.MapGet("/config/frontend", (FrontendRuntimeConfig config) => Results.Ok(new
 {
-    stripePublishableKey = config.StripePublishableKey
+    stripePublishableKey = config.StripePublishableKey,
+    legal = new
+    {
+        privacyPolicyVersion = config.PrivacyPolicyVersion,
+        termsConditionsVersion = config.TermsConditionsVersion,
+        cookiePolicyVersion = config.CookiePolicyVersion,
+        dpoEnabled = config.LegalDpoEnabled
+    }
 })).AllowAnonymous();
 
 using (var scope = app.Services.CreateScope())
@@ -246,4 +259,10 @@ app.Run();
 
 public partial class Program;
 
-public sealed record FrontendRuntimeConfig(string StripePublishableKey);
+public sealed record FrontendRuntimeConfig(
+    string StripePublishableKey,
+    string PrivacyPolicyVersion,
+    string TermsConditionsVersion,
+    string CookiePolicyVersion,
+    bool LegalDpoEnabled
+);

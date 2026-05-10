@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="it-IT">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CineBase - Cookie Policy</title>
+
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+
+  <script src="/js/tailwind-config.js"></script>
+
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
+    rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <link href="/css/styles.css" rel="stylesheet">
+  <script src="/js/theme.js"></script>
+  <script src="/js/route-guard.js"></script>
+  <script src="/js/legal-config.js"></script>
+  <script src="/js/utils.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/template-loader.js"></script>
+  <script src="/js/navbar.js"></script>
+</head>
+
+<body class="bg-brand-surface text-brand-on-surface font-sans min-h-screen flex flex-col">
+  <div id="navbar-container"></div>
+
+  <main class="flex-1 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div class="card-elevated rounded-2xl p-8">
+      <div class="flex items-center gap-3 mb-6">
+        <div class="w-10 h-10 rounded-xl bg-brand-gold/15 flex items-center justify-center">
+          <i class="fa-solid fa-cookie-bite text-brand-gold"></i>
+        </div>
+        <div>
+          <h1 class="text-2xl font-bold text-brand-on-surface">Cookie Policy</h1>
+          <p class="text-sm text-brand-on-surface-variant">
+            Informativa su cookie, tecnologie assimilate e risorse esterne
+          </p>
+        </div>
+      </div>
+
+      <div class="prose prose-sm max-w-none text-brand-on-surface-variant space-y-6">
+        <p class="text-sm">
+          <strong>Versione:</strong> <span id="legal-cookie-version">2026-05-10-draft-01</span><br>
+          <strong>Data di efficacia:</strong> <span id="legal-effective-date">2026-05-10</span>
+        </p>
+
+        <section>
+          <h2 class="text-lg font-bold text-brand-on-surface mb-3">1. Premessa</h2>
+          <p>
+            CineBase utilizza tecnologie tecniche e funzionali necessarie al funzionamento della piattaforma,
+            alcune preferenze salvate nel browser dell'utente e alcune risorse esterne di presentazione UI.
+            Questa pagina descrive in modo trasparente tutte le tecnologie attualmente in uso,
+            comprese quelle assimilabili ai cookie ma basate su <code>localStorage</code> del browser.
+          </p>
+          <div class="bg-brand-surface-container p-4 rounded-xl mt-3 text-sm">
+            <i class="fa-solid fa-circle-info text-brand-gold mr-1"></i>
+            <strong>CineBase non utilizza cookie HTTP tradizionali di profilazione, analytics o marketing.</strong>
+            Le tecnologie descritte in questa pagina sono di tipo tecnico, funzionale o di preferenza.
+          </div>
+        </section>
+
+        <section>
+          <h2 class="text-lg font-bold text-brand-on-surface mb-3">2. Tecnologie di Storage Locale (localStorage)</h2>
+          <p>
+            CineBase utilizza <code>localStorage</code>, una tecnologia di memorizzazione lato browser,
+            per conservare temporaneamente dati necessari all'autenticazione e alle preferenze dell'utente.
+            Queste tecnologie sono assimilate ai cookie sotto il profilo funzionale e normativo.
+          </p>
+
+          <div class="overflow-x-auto mt-3">
+            <table class="w-full text-sm border-collapse">
+              <thead>
+                <tr class="border-b border-brand-outline-variant/30">
+                  <th class="text-left py-2 px-3 text-brand-on-surface">Chiave</th>
+                  <th class="text-left py-2 px-3 text-brand-on-surface">Finalità</th>
+                  <th class="text-left py-2 px-3 text-brand-on-surface">Categoria</th>
+                  <th class="text-left py-2 px-3 text-brand-on-surface">Durata</th>
+                </tr>
+              </thead>
+              <tbody id="ls-keys-table" class="divide-y divide-brand-outline-variant/10">
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section>
+          <h2 class="text-lg font-bold text-brand-on-surface mb-3">3. Risorse Esterne di Presentazione</h2>
+          <p>
+            Attualmente, il frontend di CineBase carica automaticamente alcune risorse da server di terze parti
+            per finalità di presentazione e funzionamento tecnico. Queste richieste HTTP avvengono al momento
+            del caricamento della pagina e non sono strumenti di tracciamento o profilazione.
+          </p>
+          <p class="mt-2">
+            In futuro, CineBase intende migrare queste risorse verso il self-hosting, eliminandone
+            il caricamento da terzi senza necessità di azione dell'utente.
+          </p>
+
+          <div class="overflow-x-auto mt-3">
+            <table class="w-full text-sm border-collapse">
+              <thead>
+                <tr class="border-b border-brand-outline-variant/30">
+                  <th class="text-left py-2 px-3 text-brand-on-surface">Risorsa</th>
+                  <th class="text-left py-2 px-3 text-brand-on-surface">Tipologia</th>
+                  <th class="text-left py-2 px-3 text-brand-on-surface">Finalità</th>
+                </tr>
+              </thead>
+              <tbody id="third-party-table" class="divide-y divide-brand-outline-variant/10">
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section>
+          <h2 class="text-lg font-bold text-brand-on-surface mb-3">4. Integrazioni Attivate dall'Utente</h2>
+          <p>
+            I seguenti servizi esterni vengono attivati solo in seguito a un'azione esplicita dell'utente
+            e non comportano il caricamento automatico di risorse prima dell'interazione:
+          </p>
+          <ul class="list-disc pl-6 space-y-1 mt-2" id="integrations-list">
+          </ul>
+        </section>
+
+        <section id="geolocation-section">
+          <h2 class="text-lg font-bold text-brand-on-surface mb-3">5. Geolocalizzazione</h2>
+          <p>
+            La geolocalizzazione non è un cookie ma una funzionalità del browser.
+            CineBase <strong>non richiede mai la posizione in modo automatico</strong>.
+            La geolocalizzazione viene attivata esclusivamente su richiesta esplicita dell'utente
+            tramite il pulsante "Usa la mia posizione". Le coordinate non vengono salvate sul server
+            né in <code>localStorage</code>, ma utilizzate solo in memoria per la sessione corrente
+            (ordinamento cinema per distanza).
+          </p>
+        </section>
+
+        <section>
+          <h2 class="text-lg font-bold text-brand-on-surface mb-3">6. Informativa Breve (Banner)</h2>
+          <p>
+            Al primo accesso al sito, CineBase mostra un'informativa breve che segnala l'uso
+            di tecnologie tecniche/funzionali e risorse esterne di presentazione.
+            Questa informativa non costituisce un sistema di gestione del consenso (CMP)
+            perché CineBase non utilizza attualmente tecnologie che richiedono consenso.
+            Qualora in futuro venissero introdotte tecnologie di analytics, marketing o profilazione,
+            CineBase adotterà una piattaforma CMP completa con gestione granulare dei consensi.
+          </p>
+        </section>
+
+        <section>
+          <h2 class="text-lg font-bold text-brand-on-surface mb-3">7. Come Cancellare i Dati Locali</h2>
+          <p>
+            Puoi cancellare in qualsiasi momento i dati salvati in <code>localStorage</code> dal tuo browser:
+          </p>
+          <ul class="list-disc pl-6 space-y-1 mt-2">
+            <li><strong>Desktop (Chrome/Edge/Firefox):</strong> F12 &rarr; Application/Storage &rarr; Local Storage &rarr; cancella i dati del dominio CineBase.</li>
+            <li><strong>Mobile:</strong> Impostazioni browser &rarr; Dati sito &rarr; Cancella dati di navigazione.</li>
+            <li>Effettuando il logout da CineBase, i token di autenticazione vengono rimossi automaticamente.</li>
+          </ul>
+        </section>
+
+        <section>
+          <h2 class="text-lg font-bold text-brand-on-surface mb-3">8. Riferimenti</h2>
+          <p>
+            Per maggiori informazioni sul trattamento dei dati personali, consulta la nostra
+            <a href="/privacy.html" class="text-brand-gold hover:underline">Informativa Privacy</a>.
+            Per informazioni sui termini d'uso della piattaforma, consulta i
+            <a href="/termini-condizioni.html" class="text-brand-gold hover:underline">Termini e Condizioni</a>.
+          </p>
+        </section>
+
+        <div class="border-t border-brand-outline-variant/20 pt-6 mt-8 text-sm">
+          <p>
+            <a href="/privacy.html" class="text-brand-gold hover:underline">Informativa Privacy</a> &middot;
+            <a href="/termini-condizioni.html" class="text-brand-gold hover:underline">Termini e Condizioni</a> &middot;
+            <a href="/index.html" class="text-brand-gold hover:underline">Torna alla home</a>
+          </p>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="footer-container"></div>
+
+  <script>
+    (function () {
+      const legal = window.CineBaseLegal;
+      if (!legal) return;
+
+      document.getElementById('legal-cookie-version').textContent = legal.documents?.cookiePolicy?.version || '';
+      document.getElementById('legal-effective-date').textContent = legal.effectiveDate || '';
+
+      const lsTable = document.getElementById('ls-keys-table');
+      if (lsTable && legal.localStorageKeys) {
+        legal.localStorageKeys.forEach(k => {
+          const tr = document.createElement('tr');
+          tr.className = 'border-b border-brand-outline-variant/10';
+          tr.innerHTML = '<td class="py-2 px-3 font-mono text-xs">' + k.key + '</td>' +
+            '<td class="py-2 px-3">' + k.purpose + '</td>' +
+            '<td class="py-2 px-3"><span class="badge-brand px-2 py-0.5 rounded-full text-xs">' + k.category + '</span></td>' +
+            '<td class="py-2 px-3">' + k.retention + '</td>';
+          lsTable.appendChild(tr);
+        });
+      }
+
+      const tpTable = document.getElementById('third-party-table');
+      if (tpTable && legal.thirdPartyResources) {
+        legal.thirdPartyResources.forEach(r => {
+          const tr = document.createElement('tr');
+          tr.className = 'border-b border-brand-outline-variant/10';
+          tr.innerHTML = '<td class="py-2 px-3 font-mono text-xs">' + r.url + '</td>' +
+            '<td class="py-2 px-3">' + r.type + '</td>' +
+            '<td class="py-2 px-3">' + r.scope + '</td>';
+          tpTable.appendChild(tr);
+        });
+      }
+
+      const integList = document.getElementById('integrations-list');
+      if (integList && legal.userTriggeredIntegrations) {
+        legal.userTriggeredIntegrations.forEach(i => {
+          const li = document.createElement('li');
+          li.innerHTML = '<strong>' + i.name + '</strong>: ' + i.when;
+          integList.appendChild(li);
+        });
+      }
+    })();
+  </script>
+</body>
+
+</html>

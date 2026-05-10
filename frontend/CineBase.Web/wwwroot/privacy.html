@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="it-IT">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CineBase - Informativa Privacy</title>
+
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+
+  <script src="/js/tailwind-config.js"></script>
+
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
+    rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <link href="/css/styles.css" rel="stylesheet">
+  <script src="/js/theme.js"></script>
+  <script src="/js/route-guard.js"></script>
+  <script src="/js/legal-config.js"></script>
+  <script src="/js/utils.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/template-loader.js"></script>
+  <script src="/js/navbar.js"></script>
+</head>
+
+<body class="bg-brand-surface text-brand-on-surface font-sans min-h-screen flex flex-col">
+  <div id="navbar-container"></div>
+
+  <main class="flex-1 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div class="card-elevated rounded-2xl p-8">
+      <div class="flex items-center gap-3 mb-6">
+        <div class="w-10 h-10 rounded-xl bg-brand-gold/15 flex items-center justify-center">
+          <i class="fa-solid fa-shield-halved text-brand-gold"></i>
+        </div>
+        <div>
+          <h1 class="text-2xl font-bold text-brand-on-surface">Informativa Privacy</h1>
+          <p class="text-sm text-brand-on-surface-variant">
+            ai sensi degli articoli 13 e 14 del Regolamento (UE) 2016/679 (GDPR)
+          </p>
+        </div>
+      </div>
+
+      <div class="prose prose-sm max-w-none text-brand-on-surface-variant space-y-6">
+        <p class="text-sm">
+          <strong>Versione:</strong> <span id="legal-privacy-version">2026-05-10-draft-01</span><br>
+          <strong>Data di efficacia:</strong> <span id="legal-effective-date">2026-05-10</span>
+        </p>
+
+        <section>
+          <h2 class="text-lg font-bold text-brand-on-surface mb-3">1. Titolare del Trattamento</h2>
+          <p>Il Titolare del trattamento dei dati personali è:</p>
+          <ul class="list-disc pl-6 space-y-1 mt-2">
+            <li><strong><span id="legal-ragione-sociale">CineBase S.r.l.</span></strong></li>
+            <li>Sede: <span id="legal-sede">Via delle Arti 25, 20121 Milano (MI), Italia</span></li>
+            <li>P.IVA: <span id="legal-piva">IT00000000000</span></li>
+            <li>Email: <a href="mailto:privacy@cinebase.example" class="text-brand-gold hover:underline"><span id="legal-email">privacy@cinebase.example</span></a></li>
+            <li>PEC: <a href="mailto:cinebase@pec.example" class="text-brand-gold hover:underline"><span id="legal-pec">cinebase@pec.example</span></a></li>
+          </ul>
+        </section>
+
+        <section>
+          <h2 class="text-lg font-bold text-brand-on-surface mb-3">2. Diritti dell'Interessato</h2>
+          <p>Per esercitare i tuoi diritti GDPR puoi contattare:</p>
+          <ul class="list-disc pl-6 space-y-1 mt-2">
+            <li>Referente: <span id="legal-referente">Dott.ssa Martina Rinaldi</span></li>
+            <li>Email: <a href="mailto:diritti@cinebase.example" class="text-brand-gold hover:underline"><span id="legal-diritti-email">diritti@cinebase.example</span></a></li>
+            <li>Telefono: <span id="legal-telefono">+39 02 0000 0000</span></li>
+          </ul>
+          <p class="mt-2">
+            Hai diritto di:
+            accedere ai tuoi dati (art. 15),
+            rettificarli (art. 16),
+            cancellarli &mdash; diritto all'oblio (art. 17),
+            limitarne il trattamento (art. 18),
+            riceverli in formato strutturato &mdash; portabilità (art. 20),
+            opporti al trattamento (art. 21),
+            proporre reclamo al Garante per la protezione dei dati personali.
+          </p>
+          <p class="mt-2">
+            CineBase mette a disposizione funzionalità integrate per:
+            <strong>esportare</strong> tutti i tuoi dati in formato JSON dal tuo profilo personale,
+            <strong>cancellare</strong> il tuo account con doppia conferma via email,
+            <strong>gestire</strong> le tue credenziali e i tuoi provider di accesso,
+            <strong>modificare</strong> il tuo profilo in autonomia.
+          </p>
+        </section>
+
+        <section id="dpo-section">
+          <h2 class="text-lg font-bold text-brand-on-surface mb-3">3. Responsabile della Protezione dei Dati (DPO/RPD)</h2>
+          <p>
+            Il DPO/RPD è stato nominato dal Titolare. Puoi contattarlo per questioni relative al trattamento dei tuoi dati personali:
+          </p>
+          <ul class="list-disc pl-6 space-y-1 mt-2">
+            <li><span id="legal-dpo-nome">Avv. Luca Ferri</span></li>
+            <li>Email: <a href="mailto:dpo@cinebase.example" class="text-brand-gold hover:underline"><span id="legal-dpo-email">dpo@cinebase.example</span></a></li>
+          </ul>
+        </section>
+
+        <section>
+          <h2 class="text-lg font-bold text-brand-on-surface mb-3">4. Categorie di Dati Trattati</h2>
+          <p>Trattiamo le seguenti categorie di dati personali:</p>
+          <ul class="list-disc pl-6 space-y-1 mt-2">
+            <li><strong>Dati anagrafici:</strong> nome, cognome, email, telefono (opzionale).</li>
+            <li><strong>Dati di autenticazione:</strong> credenziali di accesso (password hashata), token applicativi, identificativo dispositivo.</li>
+            <li><strong>Dati di accesso social:</strong> identificativo provider, email associata, tenant/provider ID (per login Google/Microsoft).</li>
+            <li><strong>Dati di log sicurezza:</strong> eventi di accesso, cambio password, cambio ruolo, operazioni sensibili.</li>
+            <li><strong>Dati di acquisto:</strong> ordini, biglietti, movimenti credito, metodo di pagamento (gestito da Stripe).</li>
+            <li><strong>Dati di geolocalizzazione:</strong> posizione approssimativa solo su esplicita richiesta dell'utente tramite pulsante dedicato.</li>
+            <li><strong>Preferenze:</strong> cinema preferito, tema chiaro/scuro, modalità operative staff.</li>
+          </ul>
+        </section>
+
+        <section>
+          <h2 class="text-lg font-bold text-brand-on-surface mb-3">5. Finalità e Basi Giuridiche</h2>
+          <div class="space-y-3 mt-2">
+            <div>
+              <strong>Esecuzione del contratto (art. 6.1.b):</strong>
+              creazione e gestione account, acquisto biglietti, emissione titoli di accesso, gestione credito piattaforma.
+            </div>
+            <div>
+              <strong>Obblighi legali (art. 6.1.c):</strong>
+              conservazione dati fiscali e contabili (ordini, biglietti, movimenti credito) per 10 anni.
+            </div>
+            <div>
+              <strong>Legittimo interesse (art. 6.1.f):</strong>
+              sicurezza informatica, prevenzione abusi, audit di sicurezza, log operativi, miglioramento del servizio.
+            </div>
+            <div>
+              <strong>Consenso (art. 6.1.a):</strong>
+              geolocalizzazione su richiesta esplicita; login/registrazione social su iniziativa dell'utente.
+            </div>
+          </div>
+        </section>
+
+        <section>
+          <h2 class="text-lg font-bold text-brand-on-surface mb-3">6. Tempi di Conservazione</h2>
+          <div class="space-y-2 mt-2">
+            <p><strong>Dati account:</strong> fino alla cancellazione dell'account o a 24 mesi di inattività, salvo obblighi fiscali.</p>
+            <p><strong>Dati fiscali (ordini, biglietti, movimenti credito):</strong> 10 anni come previsto dalla normativa fiscale.</p>
+            <p><strong>Log di sicurezza / audit:</strong> 24 mesi dalla registrazione dell'evento.</p>
+            <p><strong>Token temporanei:</strong> da 2 minuti (exchange social) a 24 ore (inviti admin), eliminati dopo l'uso o la scadenza.</p>
+            <p><strong>Dati di geolocalizzazione:</strong> solo in memoria della sessione corrente; non persistiti su server.</p>
+          </div>
+        </section>
+
+        <section>
+          <h2 class="text-lg font-bold text-brand-on-surface mb-3">7. Destinatari e Responsabili Esterni</h2>
+          <p>I dati personali sono trattati da personale autorizzato del Titolare e possono essere comunicati ai seguenti responsabili esterni del trattamento:</p>
+          <ul class="list-disc pl-6 space-y-1 mt-2" id="legal-responsabili-list">
+          </ul>
+        </section>
+
+        <section>
+          <h2 class="text-lg font-bold text-brand-on-surface mb-3">8. Trasferimenti verso Paesi Terzi</h2>
+          <p>
+            I dati personali sono conservati su server situati nello Spazio Economico Europeo (SEE).
+            Le integrazioni con provider esterni (Google, Microsoft, Stripe) possono comportare
+            trasferimenti verso paesi terzi. Tali trasferimenti avvengono sulla base delle
+            Clausole Contrattuali Standard (SCC) adottate dalla Commissione Europea o di
+            decisioni di adeguatezza. Per maggiori dettagli, contattare l'ufficio privacy.
+          </p>
+        </section>
+
+        <section>
+          <h2 class="text-lg font-bold text-brand-on-surface mb-3">9. Integrazioni con Terze Parti</h2>
+          <p>CineBase integra i seguenti servizi esterni, attivati solo su azione dell'utente:</p>
+          <ul class="list-disc pl-6 space-y-1 mt-2" id="legal-integrations-list">
+          </ul>
+          <p class="mt-2">
+            Per i dettagli sul trattamento dei dati da parte di tali provider, si rimanda alle rispettive
+            informative privacy: <a href="https://stripe.com/it/privacy" target="_blank" class="text-brand-gold hover:underline">Stripe</a>,
+            <a href="https://policies.google.com/privacy" target="_blank" class="text-brand-gold hover:underline">Google</a>,
+            <a href="https://privacy.microsoft.com/it-it/privacystatement" target="_blank" class="text-brand-gold hover:underline">Microsoft</a>.
+          </p>
+        </section>
+
+        <section>
+          <h2 class="text-lg font-bold text-brand-on-surface mb-3">10. Diritto di Reclamo</h2>
+          <p>
+            Qualora ritenga che il trattamento dei Suoi dati personali avvenga in violazione del GDPR,
+            ha il diritto di proporre reclamo al Garante per la protezione dei dati personali
+            (Piazza Venezia 11, 00187 Roma — <a href="https://www.garanteprivacy.it" target="_blank" class="text-brand-gold hover:underline">www.garanteprivacy.it</a>).
+          </p>
+        </section>
+
+        <section>
+          <h2 class="text-lg font-bold text-brand-on-surface mb-3">11. Modifiche all'Informativa</h2>
+          <p>
+            La presente informativa può essere soggetta a modifiche. In caso di variazioni sostanziali,
+            gli utenti registrati saranno informati tramite email o tramite avviso nella piattaforma.
+            La data di efficacia e la versione del documento sono indicate all'inizio di questa pagina.
+          </p>
+        </section>
+
+        <div class="border-t border-brand-outline-variant/20 pt-6 mt-8 text-sm">
+          <p>
+            <a href="/cookie.html" class="text-brand-gold hover:underline">Cookie Policy</a> &middot;
+            <a href="/termini-condizioni.html" class="text-brand-gold hover:underline">Termini e Condizioni</a> &middot;
+            <a href="/index.html" class="text-brand-gold hover:underline">Torna alla home</a>
+          </p>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="footer-container"></div>
+
+  <script>
+    (function () {
+      const legal = window.CineBaseLegal;
+      if (!legal) return;
+
+      function set(id, value) {
+        const el = document.getElementById(id);
+        if (el && value != null) el.textContent = value;
+      }
+
+      set('legal-privacy-version', legal.documents?.privacyPolicy?.version);
+      set('legal-effective-date', legal.effectiveDate);
+      set('legal-ragione-sociale', legal.titolare?.ragioneSociale);
+      set('legal-sede', legal.titolare?.sede);
+      set('legal-piva', legal.titolare?.piva);
+      set('legal-email', legal.titolare?.email);
+      set('legal-pec', legal.titolare?.pec);
+      set('legal-referente', legal.privacyOffice?.referente);
+      set('legal-diritti-email', legal.privacyOffice?.email);
+      set('legal-telefono', legal.privacyOffice?.telefono);
+
+      if (!legal.dpo?.enabled) {
+        const dpoSection = document.getElementById('dpo-section');
+        if (dpoSection) dpoSection.style.display = 'none';
+      } else {
+        set('legal-dpo-nome', legal.dpo?.referente);
+        set('legal-dpo-email', legal.dpo?.email);
+      }
+
+      const respList = document.getElementById('legal-responsabili-list');
+      if (respList && legal.responsabiliEsterni) {
+        legal.responsabiliEsterni.forEach(r => {
+          const li = document.createElement('li');
+          li.textContent = r.nome + ' — ' + r.ruolo;
+          respList.appendChild(li);
+        });
+      }
+
+      const integList = document.getElementById('legal-integrations-list');
+      if (integList && legal.userTriggeredIntegrations) {
+        legal.userTriggeredIntegrations.forEach(i => {
+          const li = document.createElement('li');
+          li.textContent = i.name + ' (' + i.when + ')';
+          integList.appendChild(li);
+        });
+      }
+    })();
+  </script>
+</body>
+
+</html>

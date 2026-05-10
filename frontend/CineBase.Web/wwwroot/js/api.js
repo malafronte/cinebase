@@ -350,6 +350,11 @@ deleteFilm: (id) => apiFetch(`/films/${id}`, { method: 'DELETE' }),
     body: JSON.stringify({ code, deviceId })
   }),
 
+  // Legal acceptance
+  acceptLegalDocuments: () => apiFetch('/auth/me/legal-acceptance', {
+    method: 'POST'
+  }),
+
   // Account security (profile)
   getAccountSecurity: () => apiFetch('/auth/security/me'),
 

@@ -202,6 +202,16 @@ function setupActions() {
   const btnCancel = document.getElementById('btn-cancel');
 
   btnPay.addEventListener('click', async () => {
+    const acceptCheckbox = document.getElementById('accept-checkout-terms');
+    const legalError = document.getElementById('checkout-legal-error');
+    if (acceptCheckbox && !acceptCheckbox.checked) {
+      if (legalError) {
+        legalError.textContent = 'Devi accettare le Condizioni di Vendita e l\'Informativa Privacy per proseguire.';
+        legalError.classList.remove('hidden');
+      }
+      return;
+    }
+    if (legalError) legalError.classList.add('hidden');
     await handlePayment();
   });
 

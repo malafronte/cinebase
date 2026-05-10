@@ -115,6 +115,22 @@
               <i class="fa-solid fa-spinner fa-spin mr-2"></i>Registrazione in corso...
             </span>
           </button>
+
+          <div class="mt-4 space-y-2 text-sm">
+            <label class="flex items-start gap-2 cursor-pointer">
+              <input type="checkbox" id="accept-privacy" class="mt-0.5 accent-brand-gold">
+              <span class="text-brand-on-surface-variant">
+                Ho letto l'<a href="/privacy.html" target="_blank" class="text-brand-gold hover:underline">Informativa Privacy</a> e acconsento al trattamento dei miei dati personali secondo quanto ivi descritto.
+              </span>
+            </label>
+            <label class="flex items-start gap-2 cursor-pointer">
+              <input type="checkbox" id="accept-terms" class="mt-0.5 accent-brand-gold">
+              <span class="text-brand-on-surface-variant">
+                Accetto i <a href="/termini-condizioni.html" target="_blank" class="text-brand-gold hover:underline">Termini e Condizioni</a> di CineBase.
+              </span>
+            </label>
+            <p id="legal-error" class="hidden text-brand-error text-xs"></p>
+          </div>
         </form>
 
         <div class="flex items-center gap-4 my-6">

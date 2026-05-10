@@ -125,9 +125,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     renderCinemaInfo();
   });
 
-  requestUserLocationInBackground();
-
   await Promise.all([filmPromise, cinemasPromise]);
+  showLocationButton();
 });
 
 async function loadCinemas() {
@@ -493,20 +492,42 @@ function setupCinemaModal() {
   });
 }
 
-async function requestUserLocationInBackground() {
-  try {
-    userLocation = await getUserLocation();
-    await loadCinemas();
-    cinemasLoaded = true;
-    renderCinemaInfo();
+function showLocationButton() {
+  const cinemaInfo = document.getElementById('cinema-info');
+  if (!cinemaInfo || userLocation) return;
 
-    const modal = document.getElementById('cinema-modal');
-    if (modal && !modal.classList.contains('hidden')) {
-      renderCinemaList(modalSearchTerm);
+  const btnContainer = document.createElement('div');
+  btnContainer.className = 'mt-2 text-sm';
+  btnContainer.innerHTML = '<button id="btn-use-location" class="text-brand-gold hover:text-brand-gold-light underline cursor-pointer inline-flex items-center gap-1">' +
+    '<i class="fa-solid fa-location-crosshairs text-xs"></i> Usa la mia posizione per ordinare i cinema per distanza' +
+    '</button> &middot; <a href="/privacy.html#geolocalizzazione" class="text-brand-on-surface-variant hover:underline text-xs">Info</a>';
+
+  cinemaInfo.appendChild(btnContainer);
+
+  document.getElementById('btn-use-location').addEventListener('click', async function () {
+    this.disabled = true;
+    this.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-xs"></i> Rilevamento in corso...';
+
+    try {
+      userLocation = await getUserLocation();
+      await loadCinemas();
+      cinemasLoaded = true;
+      renderCinemaInfo();
+      btnContainer.remove();
+
+      const modal = document.getElementById('cinema-modal');
+      if (modal && !modal.classList.contains('hidden')) {
+        renderCinemaList(modalSearchTerm);
+      }
+    } catch {
+      this.disabled = false;
+      this.innerHTML = '<i class="fa-solid fa-triangle-exclamation text-xs"></i> Posizione non disponibile. I cinema sono ordinati per nome.';
     }
-  } catch {
-    // geolocation not available or denied
-  }
+  });
+}
+
+async function requestUserLocationInBackground() {
+  showLocationButton();
 }
 
 function renderCinemaList(search = '') {

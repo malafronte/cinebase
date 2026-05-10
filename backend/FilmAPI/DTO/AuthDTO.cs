@@ -37,6 +37,10 @@ public class RegisterRequestDTO
 
     [MaxLength(128)]
     public string? DeviceId { get; set; }
+
+    public bool AcceptedPrivacyPolicy { get; set; }
+
+    public bool AcceptedTerms { get; set; }
 }
 
 public class AuthResponseDTO
@@ -45,6 +49,7 @@ public class AuthResponseDTO
     public string RefreshToken { get; set; } = string.Empty;
     public DateTime ExpiresAt { get; set; }
     public UserInfoDTO User { get; set; } = new();
+    public bool RequiresLegalAcceptance { get; set; }
 }
 
 public class UserInfoDTO

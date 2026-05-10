@@ -112,7 +112,9 @@ public class ExternalAuthIntegrationTests : IClassFixture<CustomWebApplicationFa
             Email = email,
             Password = "Password123!",
             Nome = "Local",
-            Cognome = "User"
+            Cognome = "User",
+            AcceptedPrivacyPolicy = true,
+            AcceptedTerms = true
         });
 
         var noRedirectClient = CreateNoRedirectClient();

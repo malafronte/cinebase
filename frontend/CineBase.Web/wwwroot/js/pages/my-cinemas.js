@@ -41,13 +41,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   const params = new URLSearchParams(window.location.search);
   cinemaId = params.get('IdCinema');
 
-  requestUserLocationInBackground();
-
   if (cinemaId) {
     await loadCinemaDetail();
   } else {
     await loadCinemaList();
   }
+
+  showLocationButton();
 });
 
 // Cinema List View
@@ -386,12 +386,35 @@ function renderSchedule() {
   });
 }
 
+function showLocationButton() {
+  const container = document.getElementById('cinema-list-container');
+  if (!container || userLocation) return;
+
+  const btnEl = document.createElement('div');
+  btnEl.className = 'text-center text-sm mt-4 mb-2';
+  btnEl.innerHTML = '<button id="btn-use-location" class="text-brand-gold hover:text-brand-gold-light underline cursor-pointer inline-flex items-center gap-1">' +
+    '<i class="fa-solid fa-location-crosshairs text-xs"></i> Usa la mia posizione per ordinare i cinema per distanza' +
+    '</button> &middot; <a href="/privacy.html#geolocalizzazione" class="text-brand-on-surface-variant hover:underline text-xs">Info</a>';
+
+  container.parentNode.insertBefore(btnEl, container);
+
+  document.getElementById('btn-use-location').addEventListener('click', async function () {
+    this.disabled = true;
+    this.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-xs"></i> Rilevamento in corso...';
+
+    try {
+      userLocation = await getUserLocation();
+      await loadCinemaList();
+      btnEl.remove();
+    } catch {
+      this.disabled = false;
+      this.innerHTML = '<i class="fa-solid fa-triangle-exclamation text-xs"></i> Posizione non disponibile.';
+    }
+  });
+}
+
 async function requestUserLocationInBackground() {
-  try {
-    userLocation = await getUserLocation();
-  } catch {
-    // geolocation not available or denied
-  }
+  showLocationButton();
 }
 
 function renderTimeButton(time, show, showSalaBadge = false) {

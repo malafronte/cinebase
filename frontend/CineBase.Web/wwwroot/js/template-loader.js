@@ -51,7 +51,7 @@ async function loadLayoutComponents() {
 
   if (!navbarContainer && !footerContainer) return;
 
-  const landingPaths = new Set(['/', '/index.html', '/programmazione.html', '/scheda-film.html', '/my-cinemas.html', '/login.html', '/registrazione.html', '/profilo.html', '/acquista.html', '/pagamento.html', '/esito-acquisto.html', '/recupera-password.html', '/reimposta-password.html', '/social-login-complete.html', '/conferma-cancellazione.html']);
+  const landingPaths = new Set(['/', '/index.html', '/programmazione.html', '/scheda-film.html', '/my-cinemas.html', '/login.html', '/registrazione.html', '/profilo.html', '/acquista.html', '/pagamento.html', '/esito-acquisto.html', '/recupera-password.html', '/reimposta-password.html', '/social-login-complete.html', '/conferma-cancellazione.html', '/privacy.html', '/cookie.html', '/termini-condizioni.html']);
   const adminShellPaths = new Set(['/films.html', '/registi.html', '/cinemas.html', '/shows.html', '/categorie.html', '/sale.html', '/ricarica-credito.html', '/validazione-biglietti.html', '/utenti.html']);
   if (adminShellPaths.has(window.location.pathname)) {
     document.dispatchEvent(new Event('components:loaded'));
@@ -67,6 +67,13 @@ async function loadLayoutComponents() {
   ]);
 
   document.dispatchEvent(new Event('components:loaded'));
+
+  // Load cookie notice banner on landing pages
+  if (isLandingPage || adminShellPaths.has(window.location.pathname)) {
+    var cookieBannerScript = document.createElement('script');
+    cookieBannerScript.src = '/js/cookie-banner.js';
+    document.body.appendChild(cookieBannerScript);
+  }
 }
 
 document.addEventListener('DOMContentLoaded', loadLayoutComponents);

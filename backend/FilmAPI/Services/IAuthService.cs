@@ -14,4 +14,5 @@ public interface IAuthService
     Task ResetPasswordAsync(ResetPasswordRequestDTO dto, TokenCreationContext context);
     Task RequestSetPasswordAsync(int userId, TokenCreationContext context);
     Task<AccountSecurityDTO> GetAccountSecurityAsync(int userId);
+    Task AcceptLegalDocumentsAsync(int userId);
 }

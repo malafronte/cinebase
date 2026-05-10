@@ -185,12 +185,18 @@ public class ExternalAuthService : IExternalAuthService
         await _auditService.LogAsync("ExternalLoginSucceeded", user.Id, actorUserId: user.Id,
             provider: exchangeEntity.Provider.ToString());
 
+        var currentPrivacyVersion = Environment.GetEnvironmentVariable("PRIVACY_POLICY_VERSION") ?? "2026-05-10-draft-01";
+        var currentTermsVersion = Environment.GetEnvironmentVariable("TERMS_CONDITIONS_VERSION") ?? "2026-05-10-draft-01";
+        var requiresAcceptance = user.PrivacyPolicyVersion != currentPrivacyVersion
+            || user.TermsAcceptedVersion != currentTermsVersion;
+
         return new AuthResponseDTO
         {
             AccessToken = accessToken,
             RefreshToken = refreshToken.Token,
             ExpiresAt = refreshToken.ExpiresAt,
-            User = MapUserInfo(user)
+            User = MapUserInfo(user),
+            RequiresLegalAcceptance = requiresAcceptance
         };
     }
 
@@ -286,7 +292,11 @@ public class ExternalAuthService : IExternalAuthService
                 LocalCredentialsEnabled = false,
                 EmailVerifiedAtUtc = userInfo.EmailVerified ? DateTime.UtcNow : null,
                 LastLoginAtUtc = DateTime.UtcNow,
-                LastLoginProvider = provider.ToString()
+                LastLoginProvider = provider.ToString(),
+                PrivacyPolicyVersion = Environment.GetEnvironmentVariable("PRIVACY_POLICY_VERSION") ?? "2026-05-10-draft-01",
+                PrivacyPolicyAcceptedAtUtc = DateTime.UtcNow,
+                TermsAcceptedVersion = Environment.GetEnvironmentVariable("TERMS_CONDITIONS_VERSION") ?? "2026-05-10-draft-01",
+                TermsAcceptedAtUtc = DateTime.UtcNow
             };
 
             _context.Users.Add(user);

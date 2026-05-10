@@ -41,6 +41,16 @@ public class User
 
     public DateTime? AnonymizedAtUtc { get; set; }
 
+    [MaxLength(50)]
+    public string? PrivacyPolicyVersion { get; set; }
+
+    public DateTime? PrivacyPolicyAcceptedAtUtc { get; set; }
+
+    [MaxLength(50)]
+    public string? TermsAcceptedVersion { get; set; }
+
+    public DateTime? TermsAcceptedAtUtc { get; set; }
+
     [Required]
     [MaxLength(100)]
     public string Nome { get; set; } = string.Empty;

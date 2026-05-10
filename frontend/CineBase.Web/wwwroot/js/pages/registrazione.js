@@ -19,6 +19,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const strengthBar = document.getElementById('strength-bar');
   const strengthText = document.getElementById('strength-text');
   const confirmError = document.getElementById('confirm-error');
+  const acceptPrivacy = document.getElementById('accept-privacy');
+  const acceptTerms = document.getElementById('accept-terms');
+  const legalError = document.getElementById('legal-error');
 
   if (Auth.isLoggedIn()) {
     window.location.href = '/index.html';
@@ -202,6 +205,24 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
+    if (!acceptPrivacy || !acceptPrivacy.checked) {
+      if (legalError) {
+        legalError.textContent = 'Devi accettare l\'Informativa Privacy per registrarti.';
+        legalError.classList.remove('hidden');
+      }
+      return;
+    }
+
+    if (!acceptTerms || !acceptTerms.checked) {
+      if (legalError) {
+        legalError.textContent = 'Devi accettare i Termini e Condizioni per registrarti.';
+        legalError.classList.remove('hidden');
+      }
+      return;
+    }
+
+    if (legalError) legalError.classList.add('hidden');
+
     setLoading(true);
 
     try {
@@ -209,7 +230,9 @@ document.addEventListener('DOMContentLoaded', () => {
         email,
         password,
         nome,
-        cognome
+        cognome,
+        acceptedPrivacyPolicy: true,
+        acceptedTerms: true
       };
 
       if (telefono) {

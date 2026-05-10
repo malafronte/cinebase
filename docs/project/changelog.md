@@ -2,6 +2,62 @@
 
 ## 2026-05-10
 
+### Iterazione 5 — FASE 7.4: GDPR web compliance: informative legali, cookie/tecnologie e trasparenza frontend
+
+#### Added — Frontend legal pages
+- `frontend/CineBase.Web/wwwroot/privacy.html`: informativa privacy GDPR completa con placeholder centralizzati (titolare, DPO, responsabili, diritti interessato, basi giuridiche, retention).
+- `frontend/CineBase.Web/wwwroot/cookie.html`: cookie policy con tabella `localStorage`, risorse esterne passive, istruzioni cancellazione dati locali, nota geolocalizzazione.
+- `frontend/CineBase.Web/wwwroot/termini-condizioni.html`: termini e condizioni d'uso, condizioni di vendita biglietti, credito, limitazioni.
+
+#### Added — Frontend legal infrastructure
+- `frontend/CineBase.Web/wwwroot/js/legal-config.js`: configurazione centralizzata placeholder legali (titolare, ufficio privacy, DPO, responsabili esterni, chiavi localStorage, risorse terze, integrazioni user-triggered).
+- `frontend/CineBase.Web/wwwroot/js/cookie-banner.js`: banner informativo leggero (no CMP) con testo su tecnologie tecniche/funzionali, link a cookie policy e privacy policy, persistenza `cb_cookie_notice_dismissed`.
+
+#### Changed — Frontend legal acceptance UX
+- `registrazione.html` + `registrazione.js`: checkbox obbligatorie "Accetto Privacy" e "Accetto Termini" prima del submit; invio `acceptedPrivacyPolicy`/`acceptedTerms` al backend.
+- `social-login-complete.html` + `social-login-complete.js`: dopo l'exchange code, verifica `requiresLegalAcceptance` dalla response; se `true`, mostra interstitial di accettazione; se `false`, reindirizza direttamente. Su accettazione chiama `POST /auth/me/legal-acceptance`.
+- `pagamento.html` + `pagamento.js`: checkbox "Accetto condizioni di vendita e privacy" prima del pagamento.
+- `login.html`: aggiunti link a privacy, cookie policy e termini in fondo alla card.
+
+#### Changed — Geolocalizzazione opt-in
+- `programmazione.js`, `scheda-film.js`, `my-cinemas.js`: rimosse chiamate automatiche a `getUserLocation()`; aggiunto pulsante "Usa la mia posizione" con link a privacy; fallback senza posizione sempre funzionante.
+
+#### Changed — Footer e routing
+- `components/footer-landing.html`: sostituiti link `#` con `privacy.html`, `cookie.html`, `termini-condizioni.html`.
+- `route-guard.js`: aggiunte `privacy.html`, `cookie.html`, `termini-condizioni.html` come pagine pubbliche.
+- `template-loader.js`: aggiunte le tre pagine legali ai `landingPaths`; caricamento automatico di `cookie-banner.js` su tutte le pagine landing/admin.
+
+#### Added — Backend legal acceptance
+- `Model/User.cs`: 4 nuovi campi `PrivacyPolicyVersion`, `PrivacyPolicyAcceptedAtUtc`, `TermsAcceptedVersion`, `TermsAcceptedAtUtc`.
+- `DTO/AuthDTO.cs`: `RegisterRequestDTO` esteso con `AcceptedPrivacyPolicy`, `AcceptedTerms`; `AuthResponseDTO` con `RequiresLegalAcceptance`.
+- `Services/AuthService.cs`: `RegisterAsync` salva versioni e rifiuta senza accettazione; nuovo metodo `AcceptLegalDocumentsAsync`.
+- `Services/ExternalAuthService.cs`: `FindOrCreateUserAsync` salva versioni per nuovi account social; `ExchangeCodeAsync` restituisce `RequiresLegalAcceptance` in base al confronto versioni.
+- `Endpoints/AuthEndpoints.cs`: nuovo endpoint `POST /auth/me/legal-acceptance` [Authenticated].
+- `Program.cs`: `/config/frontend` esteso con `privacyPolicyVersion`, `termsConditionsVersion`, `cookiePolicyVersion`, `dpoEnabled`; `FrontendRuntimeConfig` esteso.
+- `Migrations/20260510162833_AddLegalAcceptanceFields.cs`: migration per le 4 nuove colonne su `Users`.
+
+#### Changed — Configuration
+- `backend/.env.example`: aggiunte variabili `PRIVACY_POLICY_VERSION`, `TERMS_CONDITIONS_VERSION`, `COOKIE_POLICY_VERSION`, `LEGAL_DPO_ENABLED`.
+
+#### Changed — Tests
+- `AuthIntegrationTests.cs`: 6 `RegisterRequestDTO` aggiornati con `AcceptedPrivacyPolicy = true, AcceptedTerms = true`.
+- `ExternalAuthIntegrationTests.cs`: 1 `RegisterRequestDTO` aggiornato.
+
+#### Notes
+- Il modello adottato è intermedio: informative complete, notice leggero e geolocalizzazione opt-in, senza CMP completo e senza rimozione immediata di Google Fonts, CDN o Unsplash. Il self-hosting resta hardening futuro consigliato.
+- La prova di accettazione segue lo stato dell'arte GDPR: `who` (userId), `when` (timestamp), `what` (versioni), senza IP né User-Agent nell'audit (minimizzazione dati).
+- L'interstitial social login appare solo se le versioni accettate dall'utente non corrispondono a quelle correnti.
+
+#### Verified
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **338/338 PASS, 0 FAIL, 0 SKIP**.
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK** (0 warning, 0 errori, warning MSB3026 da file lock non bloccante).
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK** (0 warning, 0 errori).
+- `node --check` su tutti i file JS modificati: **OK**.
+- `dotnet ef database update`: migration `AddLegalAcceptanceFields` applicata al DB reale.
+- Smoke test reale Microsoft: login OK con `RequiresLegalAcceptance`.
+
+---
+
 ### Iterazione 5 — Riallineamento documentale di piano, stato e changelog
 
 #### Changed — Piano Iterazione 5

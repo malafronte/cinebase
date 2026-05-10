@@ -23,7 +23,10 @@ var RouteGuard = (function () {
     '/recupera-password.html': { roles: ['anonimo', 'user', 'cinemastaff', 'poweruser', 'admin'], authRequired: false },
     '/reimposta-password.html': { roles: ['anonimo', 'user', 'cinemastaff', 'poweruser', 'admin'], authRequired: false },
     '/social-login-complete.html': { roles: ['anonimo', 'user', 'cinemastaff', 'poweruser', 'admin'], authRequired: false },
-    '/conferma-cancellazione.html': { roles: ['anonimo', 'user', 'cinemastaff', 'poweruser', 'admin'], authRequired: false }
+    '/conferma-cancellazione.html': { roles: ['anonimo', 'user', 'cinemastaff', 'poweruser', 'admin'], authRequired: false },
+    '/privacy.html': { roles: ['anonimo', 'user', 'cinemastaff', 'poweruser', 'admin'], authRequired: false },
+    '/cookie.html': { roles: ['anonimo', 'user', 'cinemastaff', 'poweruser', 'admin'], authRequired: false },
+    '/termini-condizioni.html': { roles: ['anonimo', 'user', 'cinemastaff', 'poweruser', 'admin'], authRequired: false }
   };
 
   var ACCESS_TOKEN_KEY = 'cb_access_token';

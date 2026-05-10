@@ -24,7 +24,7 @@ Branch target suggerito: `dev_iteration_5`
 | FASE 7.1 - GDPR: cancellazione account, portabilità dati e anonimizzazione | **Completata** | 2026-05-10 | `AccountDeletionService` con anonimizzazione selettiva; 7 nuovi endpoint; export JSON; `AnonymizedAtUtc`; colonna Stato in `utenti.html`; pagina `conferma-cancellazione.html`; fix ExternalLogins delete + ExternalAuthService hardening; 22 nuovi test; 327/327 PASS; smoke test ri-registrazione Microsoft OK |
 | FASE 7.2 - CinemaStaff scoped per cinema e permessi operativi | **Completata** | 2026-05-10 | Nuovo ruolo operativo `CinemaStaff` con `UserCinemaAssignment`; `ICinemaAccessService` per enforcement scoped; policy `CinemaStaffOrPowerUserOrAdmin`; validazione ticket, ricarica credito e show scoped per cinema; UI admin assegnazioni; route guard aggiornato; fix runtime/UX post-smoke su inviti, ruoli dinamici, redirect staff, navbar, dropdown cinema e filtro sala show; 11 nuovi test; 338/338 PASS |
 | FASE 7.3 - Hardening frontend pagine protette e UX route guard | **Completata** | 2026-05-10 | `route-guard-pending`, `auth:ready`, `RouteGuard.whenReady()` e bootstrap differito di shell/API/template fino all'autorizzazione; modello template statico accettato; frontend build OK |
-| FASE 7.4 - GDPR web compliance: informative legali, cookie/tecnologie e trasparenza frontend | **Pianificata** | - | `privacy.html`, `cookie.html`, `termini-condizioni.html`; inventario `localStorage`; opt-in geolocalizzazione; link legali in footer/registrazione/checkout; notice leggero sulle risorse esterne attuali; accettazione versionata privacy/termini |
+| FASE 7.4 - GDPR web compliance: informative legali, cookie/tecnologie e trasparenza frontend | **Completata** | 2026-05-10 | `privacy.html`, `cookie.html`, `termini-condizioni.html` creati con placeholder centralizzati (`legal-config.js`); inventario `localStorage` documentato in `cookie.html`; geolocalizzazione opt-in in `programmazione.js`, `scheda-film.js`, `my-cinemas.js`; link legali in footer, login, registrazione, pagamento; banner cookie leggero (`cookie-banner.js`); registrazione con checkbox Privacy/Termini e salvataggio versioni (`PrivacyPolicyVersion`, `TermsAcceptedVersion` etc.) su `User`; social login con interstitial se versioni non correnti; `POST /auth/me/legal-acceptance`; endpoint `POST /auth/external/exchange` restituisce `RequiresLegalAcceptance`; `/config/frontend` esteso con versioni legali; migration `AddLegalAcceptanceFields` applicata; 338/338 PASS; build OK |
 | FASE 8 - Test automatici estesi auth/security | **Pianificata** | - | Estendere la copertura su password, social, admin utenti, GDPR, `CinemaStaff` scoped, ruoli dinamici, hardening route guard e acceptance legale se introdotta in `FASE 7.4`; includere anche verifiche automatiche complementari frontend (`build`, `node --check`, grep mirati) |
 | FASE 9 - Smoke test runtime e verifica manuale sicurezza | **Pianificata** | - | Verifica browser completa Admin/Power/CinemaStaff/User/anonimo su UX account `FASE 6.1`, GDPR `FASE 7.1`, CinemaStaff `FASE 7.2`, route guard `FASE 7.3` e compliance web `FASE 7.4`; provider reali ed email reale dove disponibili |
 | FASE 10 - Documentazione finale | **Pianificata** | - | Consolidamento finale di `status.md`, `changelog.md`, `.env.example`, tutorial social login, tutorial GDPR completo + quick reference e coerenza documentale finale con `FASE 6.1-7.4` |
@@ -3109,25 +3109,25 @@ Se si decide di aggiungere copertura automatica backend per l'accettazione legal
 
 ### 7.4.15 — Checklist fase
 
-- [ ] Gap analysis residuale documentata nel piano
-- [ ] `privacy.html` creata e collegata
-- [ ] `cookie.html` creata e collegata
-- [ ] `termini-condizioni.html` creata e collegata
-- [ ] Placeholder legali centralizzati e documentati
-- [ ] Footer pubblico aggiornato con link legali reali
-- [ ] Registrazione locale richiede presa visione legale
-- [ ] Versione/timestamp documenti legali persistiti su utente
-- [ ] Social login non bypassa la presa visione per nuovi account
-- [ ] Utenti esistenti riallineati alla versione corrente dei documenti
-- [ ] Checkout richiede presa visione condizioni/privacy
-- [ ] Geolocalizzazione resa opt-in esplicita
-- [ ] Risorse terze passive inventariate e documentate nelle informative
-- [ ] Notice/banner leggero attivo e coerente con le risorse esterne effettivamente presenti
-- [ ] Hardening futuro self-hosted documentato come follow-up non bloccante
-- [ ] Informativa breve cookie/tecnologie coerente con lo stato tecnico reale
-- [ ] Build frontend verde
-- [ ] Build backend verde
-- [ ] Smoke test browser + verifica network completati
+- [x] Gap analysis residuale documentata nel piano
+- [x] `privacy.html` creata e collegata
+- [x] `cookie.html` creata e collegata
+- [x] `termini-condizioni.html` creata e collegata
+- [x] Placeholder legali centralizzati e documentati
+- [x] Footer pubblico aggiornato con link legali reali
+- [x] Registrazione locale richiede presa visione legale
+- [x] Versione/timestamp documenti legali persistiti su utente
+- [x] Social login non bypassa la presa visione per nuovi account
+- [x] Utenti esistenti riallineati alla versione corrente dei documenti
+- [x] Checkout richiede presa visione condizioni/privacy
+- [x] Geolocalizzazione resa opt-in esplicita
+- [x] Risorse terze passive inventariate e documentate nelle informative
+- [x] Notice/banner leggero attivo e coerente con le risorse esterne effettivamente presenti
+- [x] Hardening futuro self-hosted documentato come follow-up non bloccante
+- [x] Informativa breve cookie/tecnologie coerente con lo stato tecnico reale
+- [x] Build frontend verde
+- [x] Build backend verde
+- [x] Smoke test browser + verifica network completati
 
 ---
 

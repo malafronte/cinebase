@@ -45,6 +45,20 @@ public partial class AuthService : IAuthService
             throw new InvalidOperationException("Email gia registrata");
         }
 
+        var now = DateTime.UtcNow;
+        var privacyVersion = Environment.GetEnvironmentVariable("PRIVACY_POLICY_VERSION") ?? "2026-05-10-draft-01";
+        var termsVersion = Environment.GetEnvironmentVariable("TERMS_CONDITIONS_VERSION") ?? "2026-05-10-draft-01";
+
+        if (!dto.AcceptedPrivacyPolicy)
+        {
+            throw new InvalidOperationException("Devi accettare l'Informativa Privacy per registrarti");
+        }
+
+        if (!dto.AcceptedTerms)
+        {
+            throw new InvalidOperationException("Devi accettare i Termini e Condizioni per registrarti");
+        }
+
         var user = new User
         {
             Email = dto.Email,
@@ -54,7 +68,11 @@ public partial class AuthService : IAuthService
             Cognome = dto.Cognome,
             Telefono = dto.Telefono,
             Ruolo = UserRole.User,
-            DataRegistrazione = DateTime.UtcNow
+            DataRegistrazione = now,
+            PrivacyPolicyVersion = privacyVersion,
+            PrivacyPolicyAcceptedAtUtc = now,
+            TermsAcceptedVersion = termsVersion,
+            TermsAcceptedAtUtc = now
         };
 
         _context.Users.Add(user);
@@ -351,6 +369,27 @@ public partial class AuthService : IAuthService
                 LastLoginAtUtc = el.LastLoginAtUtc
             }).ToList()
         };
+    }
+
+    public async Task AcceptLegalDocumentsAsync(int userId)
+    {
+        var user = await _context.Users.FindAsync(userId)
+            ?? throw new InvalidOperationException("Utente non trovato");
+
+        var now = DateTime.UtcNow;
+        var privacyVersion = Environment.GetEnvironmentVariable("PRIVACY_POLICY_VERSION") ?? "2026-05-10-draft-01";
+        var termsVersion = Environment.GetEnvironmentVariable("TERMS_CONDITIONS_VERSION") ?? "2026-05-10-draft-01";
+
+        user.PrivacyPolicyVersion = privacyVersion;
+        user.PrivacyPolicyAcceptedAtUtc = now;
+        user.TermsAcceptedVersion = termsVersion;
+        user.TermsAcceptedAtUtc = now;
+
+        await _auditService.LogAsync("LegalDocumentsAccepted", userId,
+            actorUserId: userId,
+            metadataJson: $"{{\"privacyVersion\":\"{privacyVersion}\",\"termsVersion\":\"{termsVersion}\"}}");
+
+        await _context.SaveChangesAsync();
     }
 
     private async Task RevokeAllUserRefreshTokensAsync(int userId)
