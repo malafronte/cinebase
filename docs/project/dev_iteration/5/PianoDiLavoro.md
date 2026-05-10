@@ -966,27 +966,27 @@ Note configurazione Microsoft:
 
 1. Inventariare backend auth e utenti:
 
-```bash
-rg -n "AuthService|IAuthService|AuthEndpoints|RefreshToken|PasswordHash|UserRole|AdminUtenti|UpdateUserRole|JWT|JwtBearer|RequireAuthorization|AdminOnly|PowerUserOrAdmin|Authenticated" backend/FilmAPI tests/backend --glob "!bin/**" --glob "!obj/**"
-```
+   ```bash
+   rg -n "AuthService|IAuthService|AuthEndpoints|RefreshToken|PasswordHash|UserRole|AdminUtenti|UpdateUserRole|JWT|JwtBearer|RequireAuthorization|AdminOnly|PowerUserOrAdmin|Authenticated" backend/FilmAPI tests/backend --glob "!bin/**" --glob "!obj/**"
+   ```
 
 2. Inventariare frontend auth/redirect:
 
-```bash
-rg -n "redirect|login|registrazione|Auth\.|route-guard|cb_access_token|cb_refresh_token|getUserRole|adminPaths|PAGE_PERMISSIONS" frontend/CineBase.Web/wwwroot --glob "!**/*.map"
-```
+   ```bash
+   rg -n "redirect|login|registrazione|Auth\.|route-guard|cb_access_token|cb_refresh_token|getUserRole|adminPaths|PAGE_PERMISSIONS" frontend/CineBase.Web/wwwroot --glob "!**/*.map"
+   ```
 
 3. Inventariare email e SMTP:
 
-```bash
-rg -n "SMTP_|IEmailService|EmailService|SendOrderTicketsAsync|FRONTEND_BASE_URL" backend docs --glob "!bin/**" --glob "!obj/**"
-```
+   ```bash
+   rg -n "SMTP_|IEmailService|EmailService|SendOrderTicketsAsync|FRONTEND_BASE_URL" backend docs --glob "!bin/**" --glob "!obj/**"
+   ```
 
 4. Verificare test esistenti:
 
-```bash
-dotnet test tests/backend/FilmAPI.Tests.csproj
-```
+   ```bash
+   dotnet test tests/backend/FilmAPI.Tests.csproj
+   ```
 
 5. Annotare eventuali open redirect residui, in particolare in:
    - `frontend/CineBase.Web/wwwroot/js/pages/login.js`
@@ -1195,9 +1195,9 @@ dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~Pass
 
 1. Aggiungere package OIDC se non già disponibili transitivamente:
 
-```bash
-dotnet add backend/FilmAPI/FilmAPI.csproj package Microsoft.IdentityModel.Protocols.OpenIdConnect
-```
+   ```bash
+   dotnet add backend/FilmAPI/FilmAPI.csproj package Microsoft.IdentityModel.Protocols.OpenIdConnect
+   ```
 
 2. Creare DTO:
    - `ExternalProviderDTO`
@@ -1677,6 +1677,7 @@ IAccountDeletionService
 ```text
 AnonymizedAtUtc datetime?
 ```
+
 Indica quando l'account è stato anonimizzato. Se valorizzato, tutti i login sono bloccati a prescindere da `IsDisabled`.
 
 **Nuovo valore enum `AccountActionTokenPurpose`**:

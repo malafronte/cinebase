@@ -9,7 +9,7 @@
 ## Quick reference — Creare credenziali in 5 minuti
 
 | Passo | Google | Microsoft |
-|-------|--------|-----------|
+| ------- | -------- | ----------- |
 | 1. Console | `https://console.cloud.google.com/` | `https://entra.microsoft.com/` |
 | 2. Progetto/Registrazione | Create project → APIs & Services → Credentials → OAuth client ID (Web application) | App registrations → New registration (multitenant + personal accounts) |
 | 3. Redirect URI | `http://localhost:5000/auth/external/google/callback` | `http://localhost:5000/auth/external/microsoft/callback` |
@@ -209,7 +209,8 @@ dotnet run
 ```
 
 Poi apri il browser e visita:
-```
+
+```text
 http://localhost:5000/auth/external/google/start?redirect=/profilo.html
 ```
 
@@ -292,6 +293,7 @@ MICROSOFT_REQUIRE_EMAIL_CLAIM=true
 ```
 
 Sostituzioni:
+
 - `MICROSOFT_OAUTH_CLIENT_ID` → il valore copiato al passo 5.3.2 (l'Application client ID)
 - `MICROSOFT_OAUTH_CLIENT_SECRET` → il valore copiato al passo 5.2.5 (il secret)
 - `MICROSOFT_OAUTH_REDIRECT_URI` → deve corrispondere esattamente a quello inserito nella registrazione (passo 5.1.5)
@@ -316,7 +318,8 @@ dotnet run
 ```
 
 Poi apri il browser e visita:
-```
+
+```test
 http://localhost:5000/auth/external/microsoft/start?redirect=/profilo.html
 ```
 
@@ -377,6 +380,7 @@ CineBase non richiede permessi Microsoft Graph estesi (lettura utenti, gruppi, d
 La publisher verification è raccomandata da Microsoft per aumentare fiducia e ridurre attrito nelle app multitenant, ma **non è obbligatoria** per un login OIDC base con scope minimi (`openid`, `profile`, `email`).
 
 Tuttavia:
+
 - Un tenant work/school può applicare policy interne che bloccano il consenso utente per app non verificate.
 - In tal caso il login Microsoft fallirà anche se CineBase è configurato correttamente.
 - Il backend e il frontend mostreranno un messaggio di errore comprensibile ("consenso negato o policy tenant").
