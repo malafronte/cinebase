@@ -632,10 +632,39 @@ async function loadSecurity() {
         </div>`;
     }
 
+    html += `
+        <div class="mt-6 pt-4 border-t border-brand-outline-variant/20">
+          <h3 class="font-semibold text-brand-on-surface mb-3"><i class="fa-solid fa-shield-halved mr-2"></i>Privacy e dati</h3>
+          <div class="space-y-2">
+            <button type="button" id="btn-export-data" class="ghost-input w-full text-left px-3 py-2 text-sm rounded-lg flex items-center justify-between hover:bg-brand-surface-container">
+              <span><i class="fa-solid fa-download mr-2"></i>Esporta i miei dati</span>
+              <i class="fa-solid fa-chevron-right text-brand-on-surface-variant text-xs"></i>
+            </button>
+            <button type="button" id="btn-delete-account" class="ghost-input w-full text-left px-3 py-2 text-sm rounded-lg flex items-center justify-between hover:bg-brand-error-container/50 text-red-600 dark:text-red-400">
+              <span><i class="fa-solid fa-trash-can mr-2"></i>Cancella il mio account</span>
+              <i class="fa-solid fa-chevron-right text-xs"></i>
+            </button>
+          </div>
+          <div id="export-success" class="hidden bg-emerald-500/15 border border-emerald-500/30 text-emerald-500 px-3 py-2 rounded-lg mt-3 text-xs">
+            <i class="fa-solid fa-check-circle mr-1"></i>
+            <span>Dati esportati con successo.</span>
+          </div>
+          <div id="deletion-success" class="hidden bg-emerald-500/15 border border-emerald-500/30 text-emerald-500 px-3 py-2 rounded-lg mt-3 text-xs">
+            <i class="fa-solid fa-check-circle mr-1"></i>
+            <span>Ti abbiamo inviato un'email di conferma. Clicca il link per completare la cancellazione.</span>
+          </div>
+          <div id="gdpr-error" class="hidden bg-brand-error-container border border-brand-error/30 text-brand-error px-3 py-2 rounded-lg mt-3 text-xs">
+            <i class="fa-solid fa-circle-exclamation mr-1"></i>
+            <span id="gdpr-error-msg"></span>
+          </div>
+        </div>`;
+
     container.innerHTML = html;
 
     setupChangePasswordForm();
     setupSetPasswordButton();
+    setupExportDataButton();
+    setupDeleteAccountButton();
   } catch {
     container.innerHTML = '<p class="text-sm text-brand-on-surface-variant">Errore caricamento informazioni di sicurezza</p>';
   }
@@ -790,4 +819,140 @@ function getMovimentoLabel(tipo) {
     case 'Adjustment': return 'Rettifica';
     default: return tipo;
   }
+}
+
+function setupExportDataButton() {
+  const btn = document.getElementById('btn-export-data');
+  const exportSuccess = document.getElementById('export-success');
+  const gdprError = document.getElementById('gdpr-error');
+  const gdprErrorMsg = document.getElementById('gdpr-error-msg');
+
+  if (!btn) return;
+  if (btn.dataset.bound === 'true') return;
+  btn.dataset.bound = 'true';
+
+  btn.addEventListener('click', async () => {
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i>Esportazione in corso...';
+    btn.disabled = true;
+    if (exportSuccess) exportSuccess.classList.add('hidden');
+    if (gdprError) gdprError.classList.add('hidden');
+
+    try {
+      const data = await API.exportMyData();
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `cinebase-export-${new Date().toISOString().split('T')[0]}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      if (exportSuccess) exportSuccess.classList.remove('hidden');
+    } catch (err) {
+      if (gdprError && gdprErrorMsg) {
+        gdprErrorMsg.textContent = err.message || 'Errore durante l\'esportazione dei dati';
+        gdprError.classList.remove('hidden');
+      }
+    } finally {
+      btn.innerHTML = '<i class="fa-solid fa-download mr-2"></i>Esporta i miei dati';
+      btn.disabled = false;
+    }
+  });
+}
+
+function setupDeleteAccountButton() {
+  const btn = document.getElementById('btn-delete-account');
+  const deletionSuccess = document.getElementById('deletion-success');
+  const gdprError = document.getElementById('gdpr-error');
+  const gdprErrorMsg = document.getElementById('gdpr-error-msg');
+
+  if (!btn) return;
+  if (btn.dataset.bound === 'true') return;
+  btn.dataset.bound = 'true';
+
+  btn.addEventListener('click', () => {
+    if (deletionSuccess) deletionSuccess.classList.add('hidden');
+    if (gdprError) gdprError.classList.add('hidden');
+
+    showDeletionConfirmModal();
+  });
+}
+
+function showDeletionConfirmModal() {
+  const overlay = document.createElement('div');
+  overlay.className = 'fixed inset-0 bg-black/50 flex items-center justify-center z-50';
+  overlay.id = 'deletion-modal-overlay';
+
+  overlay.innerHTML = `
+    <div class="bg-brand-surface rounded-2xl border border-brand-outline-variant/20 p-6 mx-4 max-w-md w-full shadow-2xl">
+      <div class="text-center mb-4">
+        <div class="w-12 h-12 rounded-full bg-brand-error-container/50 flex items-center justify-center mx-auto mb-3">
+          <i class="fa-solid fa-triangle-exclamation text-brand-error text-xl"></i>
+        </div>
+        <h3 class="text-lg font-semibold text-brand-on-surface">Cancella il mio account</h3>
+      </div>
+      <div class="bg-brand-error-container/20 border border-brand-error/20 rounded-xl p-3 mb-4">
+        <p class="text-xs text-brand-on-surface-variant leading-relaxed">
+          <strong class="text-brand-error">Attenzione:</strong> la cancellazione è irreversibile.
+          I tuoi dati personali saranno anonimizzati. I dati delle transazioni
+          (ordini, biglietti, credito) saranno conservati in forma anonima per
+          obblighi fiscali (10 anni).
+        </p>
+      </div>
+      <p class="text-sm text-brand-on-surface-variant mb-3">Scrivi <strong>CANCELLA</strong> per confermare:</p>
+      <input type="text" id="deletion-confirm-input" class="ghost-input w-full px-3 py-2 text-sm rounded-lg mb-4" placeholder="CANCELLA" autocomplete="off">
+      <div class="flex gap-3">
+        <button type="button" id="deletion-cancel-btn" class="ghost-input flex-1 py-2 text-sm font-semibold rounded-lg">Annulla</button>
+        <button type="button" id="deletion-confirm-btn" class="btn-gold flex-1 py-2 text-sm font-semibold rounded-lg opacity-50 cursor-not-allowed" disabled>
+          <span id="deletion-btn-text">Richiedi cancellazione</span>
+          <span id="deletion-btn-loader" class="hidden"><i class="fa-solid fa-spinner fa-spin mr-1"></i>Invio...</span>
+        </button>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(overlay);
+
+  const input = document.getElementById('deletion-confirm-input');
+  const confirmBtn = document.getElementById('deletion-confirm-btn');
+  const cancelBtn = document.getElementById('deletion-cancel-btn');
+  const btnText = document.getElementById('deletion-btn-text');
+  const btnLoader = document.getElementById('deletion-btn-loader');
+  const deletionSuccess = document.getElementById('deletion-success');
+  const gdprError = document.getElementById('gdpr-error');
+  const gdprErrorMsg = document.getElementById('gdpr-error-msg');
+
+  input.addEventListener('input', () => {
+    if (input.value.trim() === 'CANCELLA') {
+      confirmBtn.disabled = false;
+      confirmBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+    } else {
+      confirmBtn.disabled = true;
+      confirmBtn.classList.add('opacity-50', 'cursor-not-allowed');
+    }
+  });
+
+  cancelBtn.addEventListener('click', () => overlay.remove());
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
+
+  confirmBtn.addEventListener('click', async () => {
+    if (input.value.trim() !== 'CANCELLA') return;
+
+    confirmBtn.disabled = true;
+    btnText.classList.add('hidden');
+    btnLoader.classList.remove('hidden');
+
+    try {
+      await API.requestAccountDeletion();
+      overlay.remove();
+      if (deletionSuccess) deletionSuccess.classList.remove('hidden');
+    } catch (err) {
+      overlay.remove();
+      if (gdprError && gdprErrorMsg) {
+        gdprErrorMsg.textContent = err.message || 'Errore nella richiesta di cancellazione';
+        gdprError.classList.remove('hidden');
+      }
+    }
+  });
 }

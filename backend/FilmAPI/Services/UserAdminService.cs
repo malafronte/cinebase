@@ -84,6 +84,7 @@ public class UserAdminService : IUserAdminService
                 AuthVersion = u.AuthVersion,
                 LastLoginAtUtc = u.LastLoginAtUtc,
                 LastLoginProvider = u.LastLoginProvider,
+                AnonymizedAtUtc = u.AnonymizedAtUtc,
                 ExternalProviders = u.ExternalLogins
                     .Select(el => el.Provider.ToString())
                     .ToList()
@@ -161,7 +162,8 @@ public class UserAdminService : IUserAdminService
             DataRegistrazione = user.DataRegistrazione,
             IsDisabled = user.IsDisabled,
             LocalCredentialsEnabled = user.LocalCredentialsEnabled,
-            AuthVersion = user.AuthVersion
+            AuthVersion = user.AuthVersion,
+            AnonymizedAtUtc = user.AnonymizedAtUtc
         };
     }
 
@@ -209,6 +211,9 @@ public class UserAdminService : IUserAdminService
 
         if (user.IsDisabled)
             throw new InvalidOperationException("Impossibile modificare il ruolo di un account disabilitato");
+
+        if (user.AnonymizedAtUtc is not null)
+            throw new InvalidOperationException("Impossibile modificare il ruolo di un account cancellato");
 
         if (oldRole == UserRole.Admin && newRole != UserRole.Admin)
         {
@@ -261,6 +266,7 @@ public class UserAdminService : IUserAdminService
             AuthVersion = user.AuthVersion,
             LastLoginAtUtc = user.LastLoginAtUtc,
             LastLoginProvider = user.LastLoginProvider,
+            AnonymizedAtUtc = user.AnonymizedAtUtc,
             ExternalProviders = externalProviders
         };
     }

@@ -39,6 +39,8 @@ public class User
     [Required]
     public bool IsDisabled { get; set; } = false;
 
+    public DateTime? AnonymizedAtUtc { get; set; }
+
     [Required]
     [MaxLength(100)]
     public string Nome { get; set; } = string.Empty;

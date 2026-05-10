@@ -21,7 +21,7 @@ Branch target suggerito: `dev_iteration_5`
 | FASE 6 - Frontend login, recupero password e sicurezza profilo | **Completata** | 2026-05-10 | Bottoni social login/registrazione, pagine recupero/reset/social complete, sezione sicurezza account in profilo, redirect frontend sicuri; fix OIDC reali Google/Microsoft; backend 305/305 PASS; frontend build OK |
 | FASE 6.1 - Fix e miglioramenti profilo, cinema preferito e UX account | **Completata** | 2026-05-10 | Recupero password anti-enumerazione rifinito; cinema preferito persistente da `my-cinemas`; profilo riorganizzato in dashboard con accordion chiusi di default; ordini/biglietti paginati; navbar Biglietti apre la sezione dedicata; backend 305/305 PASS; frontend build OK |
 | FASE 7 - Frontend admin gestione utenti elevati | **Completata** | 2026-05-10 | `utenti.html` + `utenti.js` creati; tabella paginata/filtrata; modali invito PowerUser/Admin, cambio ruolo, dettaglio sicurezza; sidebar link Admin-only; route guard AdminOnly; UI theme-aware con brand token; 305/305 PASS; frontend build OK |
-| FASE 7.1 - GDPR: cancellazione account, portabilità dati e anonimizzazione | **Pianificata** | - | Auto-cancellazione con conferma email; cancellazione admin; export dati personali (JSON); anonimizzazione selettiva per transazioni fiscali; toggle IsDisabled |
+| FASE 7.1 - GDPR: cancellazione account, portabilità dati e anonimizzazione | **Completata** | 2026-05-10 | `AccountDeletionService` con anonimizzazione selettiva; 7 nuovi endpoint; export JSON; `AnonymizedAtUtc`; colonna Stato in `utenti.html`; pagina `conferma-cancellazione.html`; fix ExternalLogins delete + ExternalAuthService hardening; 22 nuovi test; 327/327 PASS; smoke test ri-registrazione Microsoft OK |
 | FASE 7.2 - CinemaStaff scoped per cinema e permessi operativi | **Pianificata** | - | Nuovo ruolo operativo `CinemaStaff` con assegnazioni per cinema e capability `ValidateTickets`, `TopUpCredit`, `ManageShows`; enforcement backend per cinema; UI admin assegnazioni; route guard operativa |
 | FASE 7.3 - Hardening frontend pagine protette e UX route guard | **Completata** | 2026-05-10 | `route-guard-pending`, `auth:ready`, `RouteGuard.whenReady()` e bootstrap differito di shell/API/template fino all'autorizzazione; modello template statico accettato; frontend build OK |
 | FASE 8 - Test automatici estesi auth/security | **Pianificata** | - | Integration test per password, social, admin utenti, CinemaStaff scoped, RBAC, audit, token replay e validazione Microsoft multi-audience |
@@ -1915,20 +1915,24 @@ ACCOUNT_DELETION_TOKEN_TTL_MINUTES=60
 
 ### 7.1.15 — Checklist fase
 
-- [ ] Enum `DeleteAccount` aggiunto a `AccountActionTokenPurpose`
-- [ ] Campo `AnonymizedAtUtc` aggiunto a `User` + migration
-- [ ] `AccountDeletionService` implementato
-- [ ] Endpoint cancellazione/export/toggle mappati
-- [ ] `AuthService` blocca login account anonimizzati
-- [ ] Email conferma cancellazione implementata
-- [ ] Frontend profilo: export dati e richiesta cancellazione
-- [ ] Frontend `conferma-cancellazione.html` creato
-- [ ] Frontend `utenti.html`: azioni admin GDPR
-- [ ] `api.js`, `route-guard.js` aggiornati
-- [ ] Test backend account deletion verdi
-- [ ] Build backend verde
-- [ ] Build frontend verde
-- [ ] `.env.example` aggiornato
+- [x] Enum `DeleteAccount` aggiunto a `AccountActionTokenPurpose`
+- [x] Campo `AnonymizedAtUtc` aggiunto a `User` + migration
+- [x] `AccountDeletionService` implementato
+- [x] Endpoint cancellazione/export/toggle mappati
+- [x] `AuthService` blocca login account anonimizzati
+- [x] Email conferma cancellazione implementata
+- [x] Frontend profilo: export dati e richiesta cancellazione
+- [x] Frontend `conferma-cancellazione.html` creato
+- [x] Frontend `utenti.html`: azioni admin GDPR
+- [x] `api.js`, `route-guard.js` aggiornati
+- [x] Test backend account deletion verdi (22 test)
+- [x] Build backend verde
+- [x] Build frontend verde
+- [x] `.env.example` aggiornato
+- [x] `ExternalAuthService` hardening (check `AnonymizedAtUtc` su `existingLogin`)
+- [x] `AnonymizeUserInternalAsync` elimina fisicamente `UserExternalLogin`
+- [x] `showConfirm` usa `innerHTML` per supportare HTML nei modali
+- [x] Smoke test ri-registrazione Microsoft post-cancellazione OK
 
 ---
 

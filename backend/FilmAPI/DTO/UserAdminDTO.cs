@@ -27,6 +27,7 @@ public class AdminUserListItemDTO
     public int AuthVersion { get; set; }
     public DateTime? LastLoginAtUtc { get; set; }
     public string? LastLoginProvider { get; set; }
+    public DateTime? AnonymizedAtUtc { get; set; }
     public List<string> ExternalProviders { get; set; } = new();
 }
 
@@ -75,6 +76,7 @@ public class AdminUserSecurityDTO
     public DateTime? LastLoginAtUtc { get; set; }
     public string? LastLoginProvider { get; set; }
     public DateTime DataRegistrazione { get; set; }
+    public DateTime? AnonymizedAtUtc { get; set; }
     public List<ExternalLoginInfoDTO> ExternalLogins { get; set; } = new();
 }
 

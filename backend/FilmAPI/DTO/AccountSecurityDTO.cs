@@ -43,6 +43,7 @@ public class AccountSecurityDTO
     public bool MustChangePassword { get; set; }
     public int AuthVersion { get; set; }
     public bool IsDisabled { get; set; }
+    public DateTime? AnonymizedAtUtc { get; set; }
     public DateTime? EmailVerifiedAtUtc { get; set; }
     public DateTime? LastLoginAtUtc { get; set; }
     public string? LastLoginProvider { get; set; }

@@ -779,6 +779,9 @@ namespace FilmAPI.Migrations
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<DateTime?>("AnonymizedAtUtc")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<int>("AuthVersion")
                         .HasColumnType("int");
 

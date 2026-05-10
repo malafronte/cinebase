@@ -83,6 +83,90 @@ public static class AdminUtentiEndpoints
             var result = await service.GetUserSecurityAsync(id);
             return result is null ? Results.NotFound() : Results.Ok(result);
         }).RequireAuthorization("AdminOnly");
+
+        group.MapDelete("/{id}", async (int id, HttpContext context, IAccountDeletionService service) =>
+        {
+            var requestingUserId = GetUserIdFromContext(context);
+            if (requestingUserId == null) return Results.Unauthorized();
+
+            try
+            {
+                var ctx = new TokenCreationContext(
+                    context.Connection.RemoteIpAddress?.ToString(),
+                    context.Request.Headers.UserAgent.ToString());
+
+                await service.AdminDeleteUserAsync(id, requestingUserId.Value, ctx);
+                return Results.Ok(new { message = "Utente cancellato con successo." });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Results.Forbid();
+            }
+        }).RequireAuthorization("AdminOnly");
+
+        group.MapPost("/{id}/export", async (int id, HttpContext context, IAccountDeletionService service) =>
+        {
+            var requestingUserId = GetUserIdFromContext(context);
+            if (requestingUserId == null) return Results.Unauthorized();
+
+            try
+            {
+                var export = await service.AdminExportUserDataAsync(id, requestingUserId.Value);
+                return Results.Ok(export);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Results.Forbid();
+            }
+        }).RequireAuthorization("AdminOnly");
+
+        group.MapPost("/{id}/disable", async (int id, HttpContext context, IAccountDeletionService service) =>
+        {
+            var requestingUserId = GetUserIdFromContext(context);
+            if (requestingUserId == null) return Results.Unauthorized();
+
+            try
+            {
+                await service.AdminToggleDisableAsync(id, requestingUserId.Value, true);
+                return Results.Ok(new { message = "Account disabilitato con successo." });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Results.Forbid();
+            }
+        }).RequireAuthorization("AdminOnly");
+
+        group.MapPost("/{id}/enable", async (int id, HttpContext context, IAccountDeletionService service) =>
+        {
+            var requestingUserId = GetUserIdFromContext(context);
+            if (requestingUserId == null) return Results.Unauthorized();
+
+            try
+            {
+                await service.AdminToggleDisableAsync(id, requestingUserId.Value, false);
+                return Results.Ok(new { message = "Account riabilitato con successo." });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Results.Forbid();
+            }
+        }).RequireAuthorization("AdminOnly");
     }
 
     private static int? GetUserIdFromContext(HttpContext context)

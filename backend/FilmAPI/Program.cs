@@ -81,6 +81,7 @@ builder.Services.AddScoped<IAccountTokenService, AccountTokenService>();
 builder.Services.AddScoped<IAccountEmailService, AccountEmailService>();
 builder.Services.AddScoped<IUserSecurityAuditService, UserSecurityAuditService>();
 builder.Services.AddScoped<IExternalAuthService, ExternalAuthService>();
+builder.Services.AddScoped<IAccountDeletionService, AccountDeletionService>();
 builder.Services.AddScoped<IExternalAuthProvider, GoogleExternalAuthProvider>();
 builder.Services.AddScoped<IExternalAuthProvider, MicrosoftExternalAuthProvider>();
 builder.Services.AddHttpClient<GoogleExternalAuthProvider>();

@@ -369,6 +369,18 @@ deleteFilm: (id) => apiFetch(`/films/${id}`, { method: 'DELETE' }),
   }),
   getUserSecurity: (userId) => apiFetch(`/admin/utenti/${userId}/security`),
 
+  // GDPR / Account deletion & data export
+  exportMyData: () => apiFetch('/auth/me/export', { method: 'POST' }),
+  requestAccountDeletion: () => apiFetch('/auth/me/delete/request', { method: 'POST' }),
+  confirmAccountDeletion: (token) => apiFetch('/auth/me/delete/confirm', {
+    method: 'POST',
+    body: JSON.stringify({ token })
+  }),
+  adminDeleteUser: (userId) => apiFetch(`/admin/utenti/${userId}`, { method: 'DELETE' }),
+  adminExportUserData: (userId) => apiFetch(`/admin/utenti/${userId}/export`, { method: 'POST' }),
+  adminDisableUser: (userId) => apiFetch(`/admin/utenti/${userId}/disable`, { method: 'POST' }),
+  adminEnableUser: (userId) => apiFetch(`/admin/utenti/${userId}/enable`, { method: 'POST' }),
+
   // Programmazione v2 (film-centric)
   getProgrammazioneFilms: (params = {}) => {
     const query = new URLSearchParams();

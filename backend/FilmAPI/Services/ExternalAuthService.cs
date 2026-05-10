@@ -205,6 +205,22 @@ public class ExternalAuthService : IExternalAuthService
         if (existingLogin is not null)
         {
             var existingUser = existingLogin.User!;
+
+            if (existingUser.IsDisabled)
+                throw new InvalidOperationException("Account disabilitato. Contatta l'amministratore.");
+
+            if (existingUser.AnonymizedAtUtc is not null)
+                throw new InvalidOperationException("Account non trovato. Contatta l'amministratore.");
+
+            if (existingUser.Ruolo != UserRole.User)
+            {
+                await _auditService.LogAsync("ExternalLoginRejectedElevatedRole", existingUser.Id,
+                    provider: provider.ToString(),
+                    ipAddress: state.RequestIp,
+                    userAgent: state.UserAgent);
+                throw new InvalidOperationException("Questo account richiede l'accesso con password locale. Gli account con ruoli elevati non possono usare il login social.");
+            }
+
             existingUser.LastLoginAtUtc = DateTime.UtcNow;
             existingUser.LastLoginProvider = provider.ToString();
             existingLogin.LastLoginAtUtc = DateTime.UtcNow;
@@ -236,6 +252,9 @@ public class ExternalAuthService : IExternalAuthService
         {
             if (user.IsDisabled)
                 throw new InvalidOperationException("Account disabilitato. Contatta l'amministratore.");
+
+            if (user.AnonymizedAtUtc is not null)
+                throw new InvalidOperationException("Account non trovato. Contatta l'amministratore.");
 
             if (user.Ruolo != UserRole.User)
             {

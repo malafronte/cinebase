@@ -167,6 +167,59 @@ public static class AuthEndpoints
             }
         }).RequireAuthorization("Authenticated");
 
+        group.MapPost("/me/export", async (HttpContext context, IAccountDeletionService service) =>
+        {
+            var userId = GetUserIdFromContext(context);
+            if (userId == null) return Results.Unauthorized();
+
+            try
+            {
+                var export = await service.ExportUserDataAsync(userId.Value);
+                return Results.Ok(export);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.BadRequest(ex.Message);
+            }
+        }).RequireAuthorization("Authenticated");
+
+        group.MapPost("/me/delete/request", async (HttpContext context, IAccountDeletionService service) =>
+        {
+            var userId = GetUserIdFromContext(context);
+            if (userId == null) return Results.Unauthorized();
+
+            try
+            {
+                var tokenContext = new TokenCreationContext(
+                    context.Connection.RemoteIpAddress?.ToString(),
+                    context.Request.Headers.UserAgent.ToString());
+
+                await service.RequestDeletionAsync(userId.Value, tokenContext);
+                return Results.Ok(new { message = "Ti abbiamo inviato un'email di conferma. Clicca il link per completare la cancellazione." });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.BadRequest(ex.Message);
+            }
+        }).RequireAuthorization("Authenticated");
+
+        group.MapPost("/me/delete/confirm", async (AccountDeletionConfirmDTO dto, HttpContext context, IAccountDeletionService service) =>
+        {
+            try
+            {
+                var tokenContext = new TokenCreationContext(
+                    context.Connection.RemoteIpAddress?.ToString(),
+                    context.Request.Headers.UserAgent.ToString());
+
+                await service.ConfirmDeletionAsync(dto.Token, tokenContext);
+                return Results.Ok(new { message = "Account cancellato con successo. Grazie per aver usato CineBase." });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.BadRequest(ex.Message);
+            }
+        }).AllowAnonymous();
+
         MapExternalAuthEndpoints(app);
     }
 
@@ -254,5 +307,17 @@ public static class AuthEndpoints
                 return Results.BadRequest(ex.Message);
             }
         }).AllowAnonymous();
+    }
+
+    private static int? GetUserIdFromContext(HttpContext context)
+    {
+        var userIdClaim = context.User.FindFirst("sub")?.Value
+            ?? context.User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value
+            ?? context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+        if (string.IsNullOrEmpty(userIdClaim) || !int.TryParse(userIdClaim, out var userId))
+            return null;
+
+        return userId;
     }
 }

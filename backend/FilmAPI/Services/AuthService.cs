@@ -79,7 +79,7 @@ public partial class AuthService : IAuthService
         if (user is null)
             throw new UnauthorizedAccessException("Credenziali non valide");
 
-        if (user.IsDisabled || !user.LocalCredentialsEnabled || user.PasswordHash == null)
+        if (user.IsDisabled || user.AnonymizedAtUtc is not null || !user.LocalCredentialsEnabled || user.PasswordHash == null)
             throw new UnauthorizedAccessException("Credenziali non valide");
 
         if (!BCrypt.Net.BCrypt.Verify(dto.Password, user.PasswordHash))
@@ -246,7 +246,7 @@ public partial class AuthService : IAuthService
     {
         var user = await _context.Users.FirstOrDefaultAsync(u => u.Email == dto.Email);
 
-        if (user is null || user.IsDisabled)
+        if (user is null || user.IsDisabled || user.AnonymizedAtUtc is not null)
             return;
 
         var purpose = user.LocalCredentialsEnabled
@@ -339,6 +339,7 @@ public partial class AuthService : IAuthService
             MustChangePassword = user.MustChangePassword,
             AuthVersion = user.AuthVersion,
             IsDisabled = user.IsDisabled,
+            AnonymizedAtUtc = user.AnonymizedAtUtc,
             EmailVerifiedAtUtc = user.EmailVerifiedAtUtc,
             LastLoginAtUtc = user.LastLoginAtUtc,
             LastLoginProvider = user.LastLoginProvider,
@@ -372,6 +373,7 @@ public partial class AuthService : IAuthService
             AccountActionTokenPurpose.PasswordReset => int.Parse(Environment.GetEnvironmentVariable("PASSWORD_RESET_TOKEN_TTL_MINUTES") ?? "30"),
             AccountActionTokenPurpose.SetPassword => int.Parse(Environment.GetEnvironmentVariable("SET_PASSWORD_TOKEN_TTL_MINUTES") ?? "60"),
             AccountActionTokenPurpose.AdminInvite => int.Parse(Environment.GetEnvironmentVariable("ADMIN_INVITE_TOKEN_TTL_HOURS") ?? "24") * 60,
+            AccountActionTokenPurpose.DeleteAccount => int.Parse(Environment.GetEnvironmentVariable("ACCOUNT_DELETION_TOKEN_TTL_MINUTES") ?? "60"),
             _ => 30
         };
     }

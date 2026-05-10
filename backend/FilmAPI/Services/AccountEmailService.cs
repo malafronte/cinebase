@@ -77,6 +77,43 @@ public class AccountEmailService : IAccountEmailService
         }
     }
 
+    public Task<EmailSendResult> SendAccountDeletionConfirmationAsync(string toEmail, string toName, string confirmationUrl, CancellationToken cancellationToken = default)
+    {
+        var subject = "CineBase - Conferma cancellazione account";
+        var title = "Conferma cancellazione account CineBase";
+
+        if (!HasCompleteConfiguration())
+        {
+            return Task.FromResult(new EmailSendResult { Success = false, ErrorMessage = "Configurazione SMTP incompleta." });
+        }
+
+        try
+        {
+            var message = BuildInfoMessage(
+                toEmail,
+                toName,
+                subject,
+                title,
+                $"<p>Hai richiesto la cancellazione del tuo account CineBase.</p>"
+                + $"<p>La cancellazione è irreversibile. I tuoi dati personali saranno anonimizzati.</p>"
+                + $"<p>I dati delle transazioni (ordini, biglietti, credito) saranno conservati in forma anonima per obblighi fiscali (10 anni).</p>"
+                + $"<p style=\"margin: 24px 0;\">"
+                + $"  <a href=\"{WebUtility.HtmlEncode(confirmationUrl)}\" style=\"background-color: #dc2626; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;\">Conferma cancellazione account</a>"
+                + $"</p>"
+                + $"<p>In alternativa, copia e incolla questo link nel browser:</p>"
+                + $"<p style=\"color: #6b7280; word-break: break-all;\">{WebUtility.HtmlEncode(confirmationUrl)}</p>"
+                + $"<p style=\"color: #6b7280; font-size: 0.875em;\">Questo link è valido solo per un tempo limitato e può essere usato una sola volta.</p>"
+                + $"<p style=\"color: #6b7280; font-size: 0.875em;\">Se non hai richiesto la cancellazione, ignora questa email. Il tuo account rimarrà attivo.</p>");
+
+            return SendAsync(message, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Invio email conferma cancellazione fallito per {Email}", toEmail);
+            return Task.FromResult(new EmailSendResult { Success = false, ErrorMessage = ex.Message });
+        }
+    }
+
     private async Task<EmailSendResult> SendAccountEmailAsync(string toEmail, string toName, string subject, string title, string actionUrl, string actionLabel, CancellationToken cancellationToken)
     {
         if (!HasCompleteConfiguration())

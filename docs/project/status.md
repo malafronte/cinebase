@@ -17,7 +17,7 @@ Data aggiornamento: 2026-05-10
 | FASE 6 - Frontend login, recupero password e sicurezza profilo | **Completata** | 2026-05-10 | Bottoni social login/registrazione, pagine recupero/reset/social complete, sezione sicurezza profilo, redirect frontend hardenizzati; fix runtime OIDC reali Google/Microsoft; backend 305/305 PASS; frontend build OK |
 | FASE 6.1 - Fix e miglioramenti profilo, cinema preferito e UX account | **Completata** | 2026-05-10 | Recupero password anti-enumerazione rifinito; cinema preferito persistente da `my-cinemas`; profilo riorganizzato in dashboard con accordion; ordini/biglietti paginati; navbar Biglietti apre la sezione dedicata; backend 305/305 PASS; frontend build OK |
 | FASE 7 - Frontend admin gestione utenti elevati | **Completata** | 2026-05-10 | Nuova pagina `utenti.html` con tabella paginata/filtrata, modali invito PowerUser/Admin, cambio ruolo hardenizzato, dettaglio sicurezza, invio setup password; sidebar link visibile solo Admin; route guard AdminOnly; UI theme-aware con brand token; 305/305 PASS; frontend build OK |
-| FASE 7.1 - GDPR: cancellazione account, portabilità dati e anonimizzazione | **Pianificata** | - | Auto-cancellazione con conferma email; cancellazione admin; export dati personali (JSON); anonimizzazione selettiva; toggle IsDisabled |
+| FASE 7.1 - GDPR: cancellazione account, portabilità dati e anonimizzazione | **Completata** | 2026-05-10 | `AccountDeletionService` con export/anonymize/delete/disable; 7 endpoint (3 self-service + 4 admin); `AnonymizedAtUtc` su User; `DeleteAccount` token purpose; colonna Stato in `utenti.html`; pagina `conferma-cancellazione.html`; 22 nuovi test; 327/327 PASS; smoke test reale Microsoft ri-registrazione OK |
 | FASE 7.2 - CinemaStaff scoped per cinema e permessi operativi | **Pianificata** | - | Nuovo ruolo operativo `CinemaStaff` con assegnazioni per cinema e capability `ValidateTickets`, `TopUpCredit`, `ManageShows`; enforcement backend per cinema; UI admin assegnazioni; route guard operativa |
 | FASE 7.3 - Hardening frontend pagine protette e UX route guard | **Completata** | 2026-05-10 | `route-guard-pending` globale, attesa `auth:ready`, `RouteGuard.whenReady()` e bootstrap differito di shell/API/template; template statico accettato; no flicker percepibile nei test manuali; frontend build OK |
 | FASE 8 - Test automatici estesi auth/security | **Pianificata** | - | Integration test per password, social, admin utenti, CinemaStaff scoped, GDPR, RBAC, audit, token replay |
@@ -349,6 +349,45 @@ Data aggiornamento: 2026-05-10
 - `node --check frontend/CineBase.Web/wwwroot/js/admin-shell.js`: **OK**.
 - `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK** (0 warning, 0 errori).
 - Verifica manuale utente sulle pagine protette: esito positivo dichiarato in sessione.
+
+### Riepilogo FASE 7.1 — GDPR: cancellazione account, portabilità dati e anonimizzazione
+
+**Nuovi file backend (4)**:
+- `Services/IAccountDeletionService.cs` — interfaccia export, richiesta/conferma cancellazione, admin delete/export/toggle
+- `Services/AccountDeletionService.cs` — export JSON, anonimizzazione (ShowPostoStato DELETE, FK SET NULL, ExternalLogins DELETE, RefreshToken revoca, sostituzione PII), conferma email, protezione ultimo admin
+- `DTO/UserDataExportDTO.cs` — `UserDataExportDTO`, `UserProfileExportDTO`, `OrdineExportDTO`, `BigliettoExportDTO`, `MovimentoCreditoExportDTO`, `ExternalLoginExportDTO`
+- `Migrations/20260510101610_AddAccountDeletionFields.cs` — colonna `AnonymizedAtUtc` su `Users`
+
+**Modificati backend (10)**:
+- `Model/User.cs`: aggiunto `AnonymizedAtUtc`
+- `Model/AccountActionTokenPurpose.cs`: aggiunto `DeleteAccount = 3`
+- `Services/AuthService.cs`: `LoginAsync`/`ForgotPasswordAsync` bloccano account con `AnonymizedAtUtc != null`
+- `Services/ExternalAuthService.cs`: check `IsDisabled`/`AnonymizedAtUtc`/`Ruolo` anche su percorso `existingLogin`
+- `Services/UserAdminService.cs`: blocco ruolo per anonimizzati; DTO includono `AnonymizedAtUtc`
+- `Services/IAccountEmailService.cs` / `AccountEmailService.cs`: `SendAccountDeletionConfirmationAsync`
+- `DTO/AccountSecurityDTO.cs` / `UserAdminDTO.cs`: aggiunto `AnonymizedAtUtc`
+- `Endpoints/AuthEndpoints.cs`: 3 endpoint (`/me/export`, `/me/delete/request`, `/me/delete/confirm`)
+- `Endpoints/AdminUtentiEndpoints.cs`: 4 endpoint (`DELETE /{id}`, `/export`, `/disable`, `/enable`)
+- `Program.cs`: `IAccountDeletionService` in DI
+
+**Nuovi file frontend (2)**:
+- `conferma-cancellazione.html` + `js/pages/conferma-cancellazione.js`
+
+**Modificati frontend (5)**:
+- `profilo.js`: sezione "Privacy e dati" (export JSON, cancellazione con modale)
+- `utenti.js`: colonna Stato, azioni GDPR (Esporta/Disabilita/Cancella), `showConfirm` → `innerHTML`
+- `utenti.html`: colonna "Stato", colspan 9
+- `api.js`: 7 metodi GDPR
+- `route-guard.js` / `template-loader.js`: `conferma-cancellazione.html`
+
+**Bug fix in corso d'opera**:
+- `showConfirm` usava `.textContent` → `.innerHTML`
+- Azioni GDPR passavano callback ignorato → pattern `.then()`
+- `FindOrCreateUserAsync` mancava check su `existingLogin` → aggiunti
+- `AnonymizeUserInternalAsync` revocava ExternalLogins → ora `RemoveRange` fisico
+
+**Test**: 22 test in `AccountDeletionIntegrationTests.cs` (AD1-AD21D)
+**Verifica**: 327/327 PASS, backend build OK, frontend build OK. Smoke test reale ri-registrazione Microsoft OK.
 
 ## Stato Iterazione 4.1
 

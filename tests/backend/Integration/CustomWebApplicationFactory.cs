@@ -515,6 +515,11 @@ public sealed class FakeAccountEmailService : IAccountEmailService
         return SendFakeAsync(toEmail, toName, "CineBase - Password modificata", null, "PasswordChanged");
     }
 
+    public Task<EmailSendResult> SendAccountDeletionConfirmationAsync(string toEmail, string toName, string confirmationUrl, CancellationToken cancellationToken = default)
+    {
+        return SendFakeAsync(toEmail, toName, "CineBase - Conferma cancellazione account", confirmationUrl, "AccountDeletionConfirmation");
+    }
+
     private Task<EmailSendResult> SendFakeAsync(string toEmail, string toName, string subject, string? actionUrl, string tipo)
     {
         if (ForceFailure)

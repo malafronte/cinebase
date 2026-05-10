@@ -75,7 +75,7 @@
     if (!tbody) return;
 
     if (!users || users.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-12 text-center text-brand-on-surface-variant"><i class="fa-solid fa-users-slash text-2xl mb-2 block"></i>Nessun utente trovato</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="9" class="px-4 py-12 text-center text-brand-on-surface-variant"><i class="fa-solid fa-users-slash text-2xl mb-2 block"></i>Nessun utente trovato</td></tr>';
       return;
     }
 
@@ -83,26 +83,45 @@
     for (var i = 0; i < users.length; i++) {
       var u = users[i];
       var isMe = (STATE.currentUserId != null && u.id === STATE.currentUserId);
+      var isAnonymized = !!u.anonymizedAtUtc;
+
+      var statoBadge = '';
+      if (isAnonymized) {
+        statoBadge = '<span class="px-2 py-0.5 rounded-full text-xs bg-brand-error/15 text-brand-error font-medium">Anonimizzato</span>';
+      } else if (u.isDisabled) {
+        statoBadge = '<span class="px-2 py-0.5 rounded-full text-xs bg-brand-outline/15 text-brand-outline font-medium">Disabilitato</span>';
+      } else {
+        statoBadge = '<span class="px-2 py-0.5 rounded-full text-xs bg-brand-emerald/15 text-brand-emerald font-medium">Attivo</span>';
+      }
+
       var disabledBadge = u.isDisabled ? '<span class="ml-1 px-1.5 py-0.5 rounded text-xs bg-brand-outline/15 text-brand-outline">Disabilitato</span>' : '';
       var pwBadge = u.localCredentialsEnabled
         ? '<span class="px-1.5 py-0.5 rounded text-xs bg-brand-emerald/10 text-brand-emerald" title="Credenziali locali attive"><i class="fa-solid fa-key"></i></span>'
         : '<span class="px-1.5 py-0.5 rounded text-xs bg-brand-gold-dark/10 text-brand-gold-dark" title="Solo social login"><i class="fa-solid fa-globe"></i></span>';
 
-      rows += '<tr class="row-hover">';
+      rows += '<tr class="row-hover' + (isAnonymized ? ' opacity-60' : '') + '">';
       rows += '<td class="px-4 py-3 text-sm text-brand-on-surface-variant">' + u.id + '</td>';
       rows += '<td class="px-4 py-3 text-sm font-medium text-brand-on-surface">' + u.email + disabledBadge + '</td>';
       rows += '<td class="px-4 py-3 text-sm text-brand-on-surface">' + (u.nome || '-') + ' ' + (u.cognome || '-') + '</td>';
       rows += '<td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full text-xs font-medium ' + roleBadgeClass(u.ruolo) + '">' + roleLabel(u.ruolo) + '</span></td>';
       rows += '<td class="px-4 py-3">' + providerBadge(u.externalProviders) + '</td>';
       rows += '<td class="px-4 py-3 text-center">' + pwBadge + '</td>';
+      rows += '<td class="px-4 py-3">' + statoBadge + '</td>';
       rows += '<td class="px-4 py-3 text-xs text-brand-on-surface-variant">' + formatDate(u.dataRegistrazione) + '</td>';
       rows += '<td class="px-4 py-3"><div class="flex items-center gap-1">';
       rows += '<button onclick="CineBaseUtenti.cambiaRuolo(' + u.id + ',\'' + u.ruolo + '\',\'' + (u.email || '') + '\',' + u.localCredentialsEnabled + ',' + u.isDisabled + ')" class="p-1.5 text-brand-on-surface-variant hover:text-brand-gold rounded-lg" title="Cambia ruolo" aria-label="Cambia ruolo"><i class="fa-solid fa-user-gear"></i></button>';
       rows += '<button onclick="CineBaseUtenti.apriSecurity(' + u.id + ')" class="p-1.5 text-brand-on-surface-variant hover:text-brand-cyan rounded-lg" title="Dettaglio sicurezza" aria-label="Dettaglio sicurezza"><i class="fa-solid fa-shield-halved"></i></button>';
-      if (!u.localCredentialsEnabled) {
+      if (!u.localCredentialsEnabled && !isAnonymized) {
         rows += '<button onclick="CineBaseUtenti.inviaSetupPassword(' + u.id + ')" class="p-1.5 text-brand-on-surface-variant hover:text-brand-gold-dark rounded-lg" title="Invia link setup password" aria-label="Invia link setup password"><i class="fa-solid fa-paper-plane"></i></button>';
-      } else {
+      } else if (!isAnonymized) {
         rows += '<span class="p-1.5 text-brand-on-surface-variant/30" title="Ha già password locale"><i class="fa-solid fa-paper-plane"></i></span>';
+      }
+      if (!isAnonymized) {
+        rows += '<button onclick="CineBaseUtenti.esportaDati(' + u.id + ')" class="p-1.5 text-brand-on-surface-variant hover:text-brand-cyan rounded-lg" title="Esporta dati" aria-label="Esporta dati"><i class="fa-solid fa-download"></i></button>';
+        rows += '<button onclick="CineBaseUtenti.toggleDisabilita(' + u.id + ',' + u.isDisabled + ')" class="p-1.5 text-brand-on-surface-variant hover:text-brand-gold-dark rounded-lg" title="' + (u.isDisabled ? 'Riabilita' : 'Disabilita') + '" aria-label="' + (u.isDisabled ? 'Riabilita' : 'Disabilita') + '"><i class="fa-solid ' + (u.isDisabled ? 'fa-check-circle' : 'fa-ban') + '"></i></button>';
+        var deleteDisabled = (u.ruolo === 'Admin' && isMe) ? ' opacity-40 cursor-not-allowed pointer-events-none' : '';
+        var deleteTitle = (u.ruolo === 'Admin' && isMe) ? 'Non puoi cancellare il tuo account' : 'Cancella utente';
+        rows += '<button onclick="CineBaseUtenti.cancellaUtente(' + u.id + ',\'' + (u.email || '') + '\',\'' + u.ruolo + '\')" class="p-1.5 text-brand-on-surface-variant hover:text-brand-error rounded-lg' + deleteDisabled + '" title="' + deleteTitle + '" aria-label="' + deleteTitle + '"><i class="fa-solid fa-trash-can"></i></button>';
       }
       rows += '</div></td>';
       rows += '</tr>';
@@ -161,7 +180,7 @@
       renderPagination();
     } catch (err) {
       if (tbody) {
-        tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-12 text-center text-brand-error"><i class="fa-solid fa-triangle-exclamation text-2xl mb-2 block"></i>Errore nel caricamento degli utenti</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="9" class="px-4 py-12 text-center text-brand-error"><i class="fa-solid fa-triangle-exclamation text-2xl mb-2 block"></i>Errore nel caricamento degli utenti</td></tr>';
       }
       showToast('Errore nel caricamento utenti', 'error');
     }
@@ -363,11 +382,14 @@
 
   var confirmResolve = null;
 
-  function showConfirm(title, message) {
+  function showConfirm(title, messageOrHtml, confirmLabel) {
     return new Promise(function (resolve) {
       confirmResolve = resolve;
       document.getElementById('modal-confirm-title').textContent = title || 'Conferma Azione';
-      document.getElementById('modal-confirm-message').textContent = message || '';
+      var msgEl = document.getElementById('modal-confirm-message');
+      msgEl.innerHTML = messageOrHtml || '';
+      var okBtn = document.getElementById('btn-confirm-ok');
+      if (okBtn) okBtn.textContent = confirmLabel || 'Conferma';
       document.getElementById('modal-confirm').classList.remove('hidden');
     });
   }
@@ -470,6 +492,101 @@
     goToPage: goToPage,
     cambiaRuolo: openRoleModal,
     apriSecurity: apriSecurity,
-    inviaSetupPassword: inviaSetupPassword
+    inviaSetupPassword: inviaSetupPassword,
+    esportaDati: esportaDati,
+    toggleDisabilita: toggleDisabilita,
+    cancellaUtente: cancellaUtente
   };
+
+  function esportaDati(userId) {
+    showConfirm(
+      'Esporta dati utente',
+      '<p class="text-sm">Scaricherai un file JSON con tutti i dati personali.</p>',
+      'Esporta'
+    ).then(async function (ok) {
+      if (!ok) return;
+      try {
+        var data = await API.adminExportUserData(userId);
+        var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = 'cinebase-export-utente-' + userId + '.json';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('Dati esportati con successo', 'success');
+      } catch (err) {
+        showToast(err.message || 'Errore nell\'esportazione', 'error');
+      }
+    });
+  }
+
+  function toggleDisabilita(userId, isDisabled) {
+    var action = isDisabled ? 'Riabilita' : 'Disabilita';
+    var msg = isDisabled
+      ? '<p class="text-sm">Stai per riabilitare questo account. L\'utente potrà nuovamente accedere a CineBase.</p>'
+      : '<p class="text-sm">Stai per disabilitare questo account. L\'utente non potrà accedere fino a quando l\'account non verrà riabilitato.</p>';
+
+    showConfirm(action + ' account', msg, action).then(async function (ok) {
+      if (!ok) return;
+      try {
+        if (isDisabled) {
+          await API.adminEnableUser(userId);
+        } else {
+          await API.adminDisableUser(userId);
+        }
+        showToast('Account ' + (isDisabled ? 'riabilitato' : 'disabilitato') + ' con successo', 'success');
+        loadUsers();
+      } catch (err) {
+        var emsg = 'Errore nell\'operazione.';
+        if (err.message) {
+          var parsed = tryParseError(err.message);
+          if (parsed) emsg = parsed;
+          else emsg = err.message;
+        }
+        showToast(emsg, 'error');
+      }
+    });
+  }
+
+  function cancellaUtente(userId, email, ruolo) {
+    var msg = '<div class="text-left">'
+        + '<div class="bg-brand-error-container/20 border border-brand-error/20 rounded-lg p-3 mb-3">'
+          + '<p class="text-xs"><strong class="text-brand-error">Attenzione:</strong> stai per anonimizzare tutti i dati personali di questo utente.</p>'
+          + '<p class="text-xs mt-1">Ordini e biglietti saranno conservati in forma anonima. Operazione irreversibile.</p>'
+          + '<p class="text-xs mt-1"><strong>Email:</strong> ' + email + ' | <strong>Ruolo:</strong> ' + roleLabel(ruolo) + '</p>'
+        + '</div>'
+        + '<p class="text-xs">Scrivi <strong>CANCELLA</strong> per confermare:</p>'
+        + '<input type="text" id="delete-confirm-input" class="ghost-input w-full px-3 py-2 text-sm rounded-lg mt-2" placeholder="CANCELLA" autocomplete="off">'
+      + '</div>';
+
+    (function confirmLoop() {
+      showConfirm('Cancella utente', msg, 'Cancella utente').then(async function (ok) {
+        if (!ok) return;
+
+        var input = document.getElementById('delete-confirm-input');
+        if (!input || input.value.trim() !== 'CANCELLA') {
+          showToast('Scrivi CANCELLA per confermare', 'error');
+          confirmLoop();
+          return;
+        }
+
+        try {
+          await API.adminDeleteUser(userId);
+          showToast('Utente cancellato con successo', 'success');
+          loadUsers();
+        } catch (err) {
+          var emsg = 'Errore nella cancellazione.';
+          if (err.message) {
+            var parsed = tryParseError(err.message);
+            if (parsed) emsg = parsed;
+            else emsg = err.message;
+          }
+          showToast(emsg, 'error');
+        }
+      });
+    })();
+  }
 })();

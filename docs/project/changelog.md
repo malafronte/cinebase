@@ -2,6 +2,62 @@
 
 ## 2026-05-10
 
+### Iterazione 5 — FASE 7.1: GDPR: cancellazione account, portabilità dati e anonimizzazione
+
+#### Added — Backend models & migration
+- `Model/User.cs`: nuovo campo `AnonymizedAtUtc` (DateTime?) per marcare account anonimizzati
+- `Model/AccountActionTokenPurpose.cs`: nuovo valore `DeleteAccount = 3`
+- `Migrations/20260510101610_AddAccountDeletionFields.cs`: migration per `AnonymizedAtUtc`
+
+#### Added — Account Deletion Service
+- `Services/IAccountDeletionService.cs` + `Services/AccountDeletionService.cs`: export dati personali JSON, richiesta cancellazione con doppia conferma email, anonimizzazione (ShowPostoStato DELETE, FK SET NULL, ExternalLogins DELETE, RefreshToken revoca, PII → placeholder), admin delete con protezione ultimo admin, toggle IsDisabled
+- `DTO/UserDataExportDTO.cs`: `UserDataExportDTO` con profilo, sicurezza, ordini, biglietti, credito, external logins
+- `Services/IAccountEmailService.cs` + `Services/AccountEmailService.cs`: aggiunto `SendAccountDeletionConfirmationAsync`
+
+#### Added — Endpoints
+- `POST /auth/me/export` [Authenticated]: esporta tutti i dati personali in JSON
+- `POST /auth/me/delete/request` [Authenticated]: richiede cancellazione (invia email conferma)
+- `POST /auth/me/delete/confirm` [Anonymous]: conferma cancellazione con token
+- `DELETE /admin/utenti/{id}` [AdminOnly]: admin cancella/anomizza utente
+- `POST /admin/utenti/{id}/export` [AdminOnly]: admin esporta dati utente
+- `POST /admin/utenti/{id}/disable` [AdminOnly]: disabilita account
+- `POST /admin/utenti/{id}/enable` [AdminOnly]: riabilita account
+
+#### Added — Frontend
+- `conferma-cancellazione.html` + `js/pages/conferma-cancellazione.js`: pagina pubblica conferma cancellazione via token
+- `profilo.js`: sezione "Privacy e dati" con export e cancellazione con modale "Scrivi CANCELLA"
+- `utenti.js`: colonna Stato (Attivo/Disabilitato/Anonimizzato), azioni admin GDPR (Esporta, Disabilita/Riabilita, Cancella)
+- `utenti.html`: aggiunta colonna Stato, colspan 9
+- `api.js`: 7 nuovi metodi (`exportMyData`, `requestAccountDeletion`, `confirmAccountDeletion`, `adminDeleteUser`, `adminExportUserData`, `adminDisableUser`, `adminEnableUser`)
+- `route-guard.js` / `template-loader.js`: aggiunta `conferma-cancellazione.html`
+
+#### Changed — Hardening
+- `AuthService.cs`: `LoginAsync` e `ForgotPasswordAsync` bloccano account con `AnonymizedAtUtc != null`
+- `ExternalAuthService.cs`: `FindOrCreateUserAsync` controlla `IsDisabled`, `AnonymizedAtUtc` e `Ruolo` anche sul percorso `existingLogin`
+- `UserAdminService.cs`: `UpdateUserRoleAsync` bloccato per account anonimizzati
+- `Program.cs`: registrato `IAccountDeletionService` in DI
+
+#### Fixed — Bug in corso d'opera
+- `showConfirm` da `.textContent` a `.innerHTML` per supportare HTML nei modali
+- Azioni GDPR riscritte da pattern callback a pattern `.then()` (il 4° parametro veniva ignorato)
+- `AnonymizeUserInternalAsync` ora elimina fisicamente (`RemoveRange`) gli `UserExternalLogin` invece di revocarli (unique constraint su ri-registrazione social)
+- `colspan` errore caricamento corretto da 8 a 9
+
+#### Added — Tests
+- `tests/backend/Integration/AccountDeletionIntegrationTests.cs`: 22 test (export, richiesta/conferma cancellazione, admin delete, toggle disable, RBAC, audit, preservazione ordini, revoca token, external login)
+- `tests/backend/Integration/CustomWebApplicationFactory.cs`: `FakeAccountEmailService` esteso con `SendAccountDeletionConfirmationAsync`
+
+#### Changed — Configuration
+- `backend/.env.example`: aggiunto `ACCOUNT_DELETION_TOKEN_TTL_MINUTES=60`
+
+#### Verified
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **327/327 PASS, 0 FAIL, 0 SKIP**.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK** (0 warning, 0 errori).
+- `dotnet ef database update`: migration applicata al DB reale.
+- Smoke test reale: cancellazione account → ri-registrazione via Microsoft con mail corretta OK.
+
+---
+
 ### Iterazione 5 — FASE 7.3: Hardening frontend pagine protette e UX route guard
 
 #### Changed — Route guard e bootstrap frontend
