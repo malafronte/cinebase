@@ -1,5 +1,17 @@
 const templateCache = {};
 
+async function waitForRouteGuardIfNeeded() {
+  if (typeof window === 'undefined' || !window.RouteGuard || typeof window.RouteGuard.whenReady !== 'function') {
+    return true;
+  }
+
+  try {
+    return await window.RouteGuard.whenReady();
+  } catch {
+    return false;
+  }
+}
+
 function executeInlineScripts(container) {
   const scripts = container.querySelectorAll('script');
   scripts.forEach(script => {
@@ -31,6 +43,9 @@ async function loadComponent(elementId, componentPath) {
 }
 
 async function loadLayoutComponents() {
+  const routeAllowed = await waitForRouteGuardIfNeeded();
+  if (!routeAllowed) return;
+
   const navbarContainer = document.getElementById('navbar-container');
   const footerContainer = document.getElementById('footer-container');
 

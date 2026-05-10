@@ -17,6 +17,18 @@ function getAuthSafe() {
   return typeof window !== 'undefined' && window.Auth ? window.Auth : null;
 }
 
+async function waitForRouteGuard() {
+  if (typeof window === 'undefined' || !window.RouteGuard || typeof window.RouteGuard.whenReady !== 'function') {
+    return true;
+  }
+
+  try {
+    return await window.RouteGuard.whenReady();
+  } catch {
+    return false;
+  }
+}
+
 function normalizeRole(role) {
   if (role == null) return '';
   const value = String(role).trim().toLowerCase();
@@ -75,6 +87,11 @@ async function parseSuccessfulResponse(response) {
 
 // Helper function per fetch con error handling e retry su 401
 async function apiFetch(endpoint, options = {}) {
+  const routeAllowed = await waitForRouteGuard();
+  if (!routeAllowed) {
+    throw { status: 403, message: 'Pagina non autorizzata' };
+  }
+
   if (!enforceAdminAreaAccess()) {
     throw { status: 403, message: 'Non autorizzato ad accedere a questa pagina' };
   }

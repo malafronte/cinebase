@@ -30,6 +30,18 @@
     return Auth.getUser();
   }
 
+  async function waitForRouteGuard() {
+    if (typeof window === 'undefined' || !window.RouteGuard || typeof window.RouteGuard.whenReady !== 'function') {
+      return true;
+    }
+
+    try {
+      return await window.RouteGuard.whenReady();
+    } catch {
+      return false;
+    }
+  }
+
   function toggleSidebar() {
     const sidebar = document.getElementById('admin-sidebar');
     const backdrop = document.getElementById('admin-sidebar-backdrop');
@@ -204,9 +216,12 @@
     target.appendChild(main);
   }
 
-  document.addEventListener('DOMContentLoaded', () => {
+  document.addEventListener('DOMContentLoaded', async () => {
     const pathname = window.location.pathname.toLowerCase();
     if (!ADMIN_PATHS.has(pathname)) return;
+
+    const routeAllowed = await waitForRouteGuard();
+    if (!routeAllowed) return;
 
     const main = document.querySelector('main');
     if (!main) return;

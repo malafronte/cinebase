@@ -317,3 +317,7 @@ const Auth = {
 };
 
 window.Auth = Auth;
+
+if (typeof document !== 'undefined') {
+  document.dispatchEvent(new Event('auth:ready'));
+}

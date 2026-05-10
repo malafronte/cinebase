@@ -27,6 +27,17 @@ var RouteGuard = (function () {
 
   var ACCESS_TOKEN_KEY = 'cb_access_token';
   var REFRESH_TOKEN_KEY = 'cb_refresh_token';
+  var AUTH_READY_EVENT = 'auth:ready';
+  var guardState = {
+    initialized: false,
+    resolved: false,
+    allowed: false,
+    permission: null
+  };
+  var readyResolver = null;
+  var readyPromise = new Promise(function (resolve) {
+    readyResolver = resolve;
+  });
 
   function normalizeRole(role) {
     if (role == null) return 'anonimo';
@@ -75,6 +86,108 @@ var RouteGuard = (function () {
     return window.Auth || null;
   }
 
+  function ensurePendingStyle() {
+    if (typeof document === 'undefined') return;
+    if (document.getElementById('route-guard-pending-style')) return;
+
+    var style = document.createElement('style');
+    style.id = 'route-guard-pending-style';
+    style.textContent = '' +
+      '@keyframes routeGuardSpin{to{transform:rotate(360deg)}}' +
+      'html[data-route-guard-pending="true"]{background:var(--route-guard-surface,#0f172a)}' +
+      'html[data-route-guard-pending="true"] body{visibility:hidden}' +
+      'html[data-route-guard-pending="true"]::before{' +
+      'content:"";position:fixed;left:50%;top:50%;width:2.5rem;height:2.5rem;' +
+      'margin-left:-1.25rem;margin-top:-1.25rem;border-radius:9999px;' +
+      'border:3px solid rgba(148,163,184,.35);border-top-color:#d4af37;' +
+      'animation:routeGuardSpin .8s linear infinite;z-index:2147483647}' +
+      '@media (prefers-color-scheme: light){html[data-route-guard-pending="true"]{background:var(--route-guard-surface,#f8fafc)}}';
+
+    (document.head || document.documentElement).appendChild(style);
+  }
+
+  function setPending(isPending) {
+    if (typeof document === 'undefined' || !document.documentElement) return;
+
+    if (isPending) {
+      ensurePendingStyle();
+      document.documentElement.setAttribute('data-route-guard-pending', 'true');
+      return;
+    }
+
+    document.documentElement.removeAttribute('data-route-guard-pending');
+  }
+
+  function getCurrentPathname() {
+    if (typeof window === 'undefined' || !window.location) return '/';
+    return (window.location.pathname || '/').toLowerCase();
+  }
+
+  function getCurrentPermission() {
+    return PAGE_PERMISSIONS[getCurrentPathname()] || null;
+  }
+
+  function isGuardedPermission(permission) {
+    return !!permission && (permission.authRequired || permission.anonymousOnly);
+  }
+
+  function resolveGuard(allowed) {
+    if (guardState.resolved) return guardState.allowed;
+
+    guardState.resolved = true;
+    guardState.allowed = !!allowed;
+
+    if (guardState.allowed) {
+      setPending(false);
+    }
+
+    if (readyResolver) {
+      readyResolver(guardState.allowed);
+      readyResolver = null;
+    }
+
+    if (typeof document !== 'undefined') {
+      document.dispatchEvent(new Event(guardState.allowed ? 'routeguard:authorized' : 'routeguard:blocked'));
+      document.dispatchEvent(new Event('routeguard:resolved'));
+    }
+
+    return guardState.allowed;
+  }
+
+  function whenAuthReady(timeoutMs) {
+    var auth = getAuthSafe();
+    if (auth) return Promise.resolve(auth);
+
+    return new Promise(function (resolve) {
+      var settled = false;
+      var timeoutId = null;
+
+      function finish(value) {
+        if (settled) return;
+        settled = true;
+        if (timeoutId != null) {
+          window.clearTimeout(timeoutId);
+        }
+        if (typeof document !== 'undefined') {
+          document.removeEventListener(AUTH_READY_EVENT, onAuthReady);
+        }
+        resolve(value);
+      }
+
+      function onAuthReady() {
+        finish(getAuthSafe());
+      }
+
+      if (typeof document !== 'undefined') {
+        document.addEventListener(AUTH_READY_EVENT, onAuthReady, { once: true });
+      }
+
+      timeoutId = window.setTimeout(function () {
+        finish(getAuthSafe());
+      }, timeoutMs || 1500);
+    });
+  }
+
   async function tryProactiveRefresh() {
     var auth = getAuthSafe();
     if (!auth || typeof auth.refreshAccessToken !== 'function') return false;
@@ -104,11 +217,22 @@ var RouteGuard = (function () {
     return payload.role || null;
   }
 
+  async function ensureAuthReadyForRefresh(permission) {
+    if (!isGuardedPermission(permission)) return;
+    if (isTokenValid()) return;
+    if (!getRefreshToken()) return;
+    if (getAuthSafe()) return;
+
+    await whenAuthReady(1500);
+  }
+
   async function check() {
     var pathname = window.location.pathname;
     var pageKey = pathname.toLowerCase();
-    var permission = PAGE_PERMISSIONS[pageKey];
-    if (!permission) return true;
+    var permission = guardState.permission || PAGE_PERMISSIONS[pageKey];
+    if (!permission) return resolveGuard(true);
+
+    await ensureAuthReadyForRefresh(permission);
 
     var isLoggedIn = isTokenValid();
     if (!isLoggedIn) {
@@ -124,8 +248,10 @@ var RouteGuard = (function () {
       var params = new URLSearchParams(window.location.search);
       var redirect = params.get('redirect');
       if (redirect && redirect.indexOf('/') === 0 && redirect.indexOf('//') !== 0) {
+        resolveGuard(false);
         window.location.replace(redirect);
       } else {
+        resolveGuard(false);
         window.location.replace('/index.html');
       }
       return false;
@@ -133,27 +259,50 @@ var RouteGuard = (function () {
 
     if (permission.authRequired && !isLoggedIn) {
       var redirectUrl = pathname + window.location.search;
+      resolveGuard(false);
       window.location.replace('/login.html?redirect=' + encodeURIComponent(redirectUrl));
       return false;
     }
 
     if (!permission.roles.includes(role)) {
+      resolveGuard(false);
       window.location.replace('/index.html?forbidden=true');
       return false;
     }
 
+    resolveGuard(true);
     return true;
   }
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function () {
-      check();
-    });
-  } else {
-    check();
+  function init() {
+    if (guardState.initialized) return readyPromise;
+
+    guardState.initialized = true;
+    guardState.permission = getCurrentPermission();
+
+    if (isGuardedPermission(guardState.permission)) {
+      setPending(true);
+    }
+
+    Promise.resolve()
+      .then(check)
+      .catch(function () {
+        resolveGuard(false);
+        setPending(false);
+      });
+
+    return readyPromise;
   }
 
-  return { check: check, normalizeRole: normalizeRole, PAGE_PERMISSIONS: PAGE_PERMISSIONS };
+  init();
+
+  return {
+    check: check,
+    normalizeRole: normalizeRole,
+    PAGE_PERMISSIONS: PAGE_PERMISSIONS,
+    whenReady: function () { return readyPromise; },
+    isPending: function () { return !guardState.resolved; }
+  };
 })();
 
 if (typeof window !== 'undefined') {

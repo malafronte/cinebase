@@ -23,6 +23,7 @@ Branch target suggerito: `dev_iteration_5`
 | FASE 7 - Frontend admin gestione utenti elevati | **Completata** | 2026-05-10 | `utenti.html` + `utenti.js` creati; tabella paginata/filtrata; modali invito PowerUser/Admin, cambio ruolo, dettaglio sicurezza; sidebar link Admin-only; route guard AdminOnly; UI theme-aware con brand token; 305/305 PASS; frontend build OK |
 | FASE 7.1 - GDPR: cancellazione account, portabilità dati e anonimizzazione | **Pianificata** | - | Auto-cancellazione con conferma email; cancellazione admin; export dati personali (JSON); anonimizzazione selettiva per transazioni fiscali; toggle IsDisabled |
 | FASE 7.2 - CinemaStaff scoped per cinema e permessi operativi | **Pianificata** | - | Nuovo ruolo operativo `CinemaStaff` con assegnazioni per cinema e capability `ValidateTickets`, `TopUpCredit`, `ManageShows`; enforcement backend per cinema; UI admin assegnazioni; route guard operativa |
+| FASE 7.3 - Hardening frontend pagine protette e static files | **Pianificata** | - | Eliminazione del flicker sulle pagine non autorizzate, riduzione del markup protetto visibile prima del redirect e documentazione esplicita dei limiti dell'hosting statico con JWT in `localStorage` |
 | FASE 8 - Test automatici estesi auth/security | **Pianificata** | - | Integration test per password, social, admin utenti, CinemaStaff scoped, RBAC, audit, token replay e validazione Microsoft multi-audience |
 | FASE 9 - Smoke test runtime e verifica manuale sicurezza | **Pianificata** | - | Verifica browser completa Admin/Power/CinemaStaff/User/anonimo, provider reali dove possibile, email reale opzionale |
 | FASE 10 - Documentazione finale | **Pianificata** | - | Aggiornamento `status.md`, `changelog.md`, `.env.example`, tutorial social login e checklist piano |
@@ -2574,6 +2575,69 @@ dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal
 
 ---
 
+### FASE 7.3 - Hardening frontend pagine protette e UX route guard
+
+**Obiettivo**: eliminare il flicker delle pagine non autorizzate e impedire il rendering visibile prematuro di shell/layout/componenti protetti, mantenendo esplicitamente accettato il modello attuale di pagina/template statico servito da `wwwroot`.
+
+**Esito dell'analisi attuale**:
+
+- `frontend/CineBase.Web/Program.cs` serve `wwwroot` come static files tramite `UseStaticFiles()`.
+- Le pagine protette (`utenti.html`, `dashboard.html`, `shows.html`, ecc.) vengono quindi scaricate dal browser prima di qualunque controllo client-side.
+- I token applicativi sono salvati in `localStorage` e vengono letti solo dagli script frontend (`auth.js`, `route-guard.js`, `api.js`).
+- Il server che espone i file statici non può leggere `localStorage`, quindi non può decidere server-side se restituire o negare `/*.html` in base all'utente.
+- `route-guard.js` esegue oggi il redirect dopo il download del file HTML e, in molti casi, dopo `DOMContentLoaded`, causando il flicker del markup iniziale.
+- La sicurezza reale oggi è sugli endpoint backend autorizzati; il template statico può essere scaricato, ma i contenuti dinamici e le operazioni dipendono dal codice JS e dai controlli backend.
+
+**Decisione di fase**:
+
+- Questa fase copre hardening UX/client-side e sequencing corretto del bootstrap frontend.
+- Non richiede di impedire il download del template statico, perché questo non è considerato un problema nel modello adottato.
+- L'obiettivo è evitare che un utente non autorizzato veda o monti visivamente la pagina applicativa prima del redirect, non cambiare il paradigma di hosting.
+
+**Attività frontend minime**:
+
+1. Introdurre uno stato globale tipo `route-guard-pending` applicato prima del rendering visibile sulle pagine protette.
+2. Modificare `frontend/CineBase.Web/wwwroot/js/route-guard.js` affinché:
+   - riconosca immediatamente se la pagina corrente è protetta;
+   - nasconda il contenuto prima del `DOMContentLoaded`;
+   - rimuova lo stato pending solo dopo autorizzazione confermata;
+   - usi `window.location.replace(...)` per tutti i redirect del guard;
+   - esponga un evento o hook semplice per segnalare che la pagina è autorizzata.
+3. Aggiornare le pagine protette (`dashboard.html`, `films.html`, `registi.html`, `cinemas.html`, `shows.html`, `categorie.html`, `sale.html`, `ricarica-credito.html`, `validazione-biglietti.html`, `utenti.html`, `profilo.html`, `acquista.html`, `pagamento.html`, `esito-acquisto.html`) per partire in stato hidden o con loader neutro fino al via libera del guard.
+4. Aggiornare `admin-shell.js`, `template-loader.js` e gli script pagina che montano UI sensibile affinché attendano l'autorizzazione prima di renderizzare il layout finale.
+5. Dove il costo è basso, alleggerire il markup iniziale delle pagine più sensibili e lasciare ai file JS il popolamento delle sezioni dinamiche dopo autorizzazione.
+6. Uniformare messaggi, toast e redirect di accesso negato per evitare doppio redirect o rendering intermedio.
+
+**Criteri di accettazione**:
+
+- apertura diretta anonima di una pagina protetta non mostra contenuti protetti riconoscibili prima del redirect a login;
+- apertura diretta da utente autenticato ma non autorizzato non mostra contenuti protetti riconoscibili prima del redirect a `/index.html?forbidden=true`;
+- su connessioni lente non si vede la shell admin completa prima del redirect;
+- `admin-shell.js` e i principali script pagina non montano la UI finale finché il guard non autorizza la pagina;
+- resta esplicitamente accettato che il template statico sia scaricabile; il requisito di sicurezza riguarda il contenuto dinamico e le API, non il blocco del file HTML.
+
+**Comandi verifica**:
+
+```bash
+node --check frontend/CineBase.Web/wwwroot/js/route-guard.js
+node --check frontend/CineBase.Web/wwwroot/js/admin-shell.js
+node --check frontend/CineBase.Web/wwwroot/js/template-loader.js
+dotnet build frontend/CineBase.Web/CineBase.Web.csproj
+```
+
+**Checklist fase**:
+
+- [ ] `route-guard.js` nasconde subito le pagine protette fino all'esito del controllo
+- [ ] Redirect del guard uniformati con `window.location.replace(...)`
+- [ ] Pagine protette aggiornate con stato iniziale hidden o loader neutro
+- [ ] `admin-shell.js` e `template-loader.js` attendono l'autorizzazione
+- [ ] Ridotta la quantità di markup protetto visibile in `dashboard.html`, `shows.html`, `utenti.html`
+- [ ] Build frontend verde
+- [ ] Smoke manuale anonimo/user non autorizzato su `dashboard.html`, `shows.html`, `utenti.html` OK
+- [ ] Modello accettato "template statico + contenuto dinamico protetto" documentato
+
+---
+
 ### FASE 8 - Test automatici estesi auth/security
 
 **Obiettivo**: portare la nuova superficie auth sotto copertura automatica robusta.
@@ -2737,6 +2801,8 @@ dotnet test tests/backend/FilmAPI.Tests.csproj
 - reset password Admin;
 - apertura diretta `utenti.html` da PowerUser viene bloccata;
 - apertura diretta `utenti.html`, `films.html`, `sale.html` da CinemaStaff viene bloccata;
+- apertura diretta anonima `dashboard.html`, `shows.html`, `utenti.html` non mostra markup protetto percepibile prima del redirect;
+- apertura diretta da utente autenticato ma non autorizzato non mostra shell admin completa prima del redirect;
 - CinemaStaff vede solo cinema assegnati in validazione, ricarica credito e gestione show;
 - CinemaStaff non può validare un biglietto di un altro cinema manipolando URL/body;
 - CinemaStaff non può ricaricare credito su cinema non assegnato manipolando il body;
