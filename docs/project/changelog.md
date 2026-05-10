@@ -2,6 +2,44 @@
 
 ## 2026-05-10
 
+### Iterazione 5 — Riallineamento documentale di piano, stato e changelog
+
+#### Changed — Piano Iterazione 5
+- `docs/project/dev_iteration/5/PianoDiLavoro.md`: la sezione `Aggiornamenti post-FASE 7.2 - Smoke runtime CinemaStaff`, prima collocata subito dopo la tabella iniziale, è stata spostata sotto la `FASE 7.2` come sottosezione dedicata, in una posizione semanticamente coerente.
+- `docs/project/dev_iteration/5/PianoDiLavoro.md`: le `FASE 8`, `FASE 9` e `FASE 10` sono state ampliate per riflettere in modo esplicito i fix e i miglioramenti introdotti nelle `FASE 6.1`, `7.1`, `7.2`, `7.3` e il perimetro pianificato della `FASE 7.4`.
+
+#### Changed — Stato progetto
+- `docs/project/status.md`: le righe `FASE 8`, `FASE 9` e `FASE 10` della tabella Iterazione 5 sono state riallineate al nuovo contenuto del piano.
+- `docs/project/status.md`: il riferimento a `docs/project/dev_iteration/5/PianoDiLavoro.md` ora documenta anche il riposizionamento degli aggiornamenti post-`FASE 7.2` e l'estensione delle `FASE 8-10`.
+
+#### Notes
+- La modifica è solo strutturale/documentale: non cambia lo stato di completamento delle fasi già concluse.
+- L'obiettivo del riallineamento è evitare che note post-smoke o attività future risultino fuori contesto rispetto alla fase di appartenenza.
+
+#### Verified
+- Nessun test automatico eseguito: aggiornamento esclusivamente documentale.
+
+---
+
+### Iterazione 5 — Preparazione FASE 7.4: tutorial e riferimenti GDPR
+
+#### Added — Tutorial GDPR
+- [Tutorial completo GDPR CineBase](../tutorials/TUTORIAL_GDPR_COMPLIANCE_CINEBASE.md): documento didattico completo su figure GDPR, principi, perimetro tecnico di CineBase, stato implementativo e gap residui della `FASE 7.4`.
+- [Quick reference GDPR CineBase](../tutorials/TUTORIAL_GDPR_COMPLIANCE_CINEBASE_QUICK_REFERENCE.md): sintesi operativa con checklist minima per pagine legali, tecnologie assimilate ai cookie, geolocalizzazione opt-in, risorse esterne e acceptance versionata.
+
+#### Changed — Documentazione di progetto
+- `docs/project/dev_iteration/5/PianoDiLavoro.md`: inserita `FASE 7.4` tra `FASE 7.3` e `FASE 8`; chiarito il modello intermedio approvato: no CMP completo, no self-hosting immediato obbligatorio, sì a informative complete, notice leggero e geolocalizzazione opt-in.
+- `docs/project/status.md`: aggiunta `FASE 7.4` nella tabella Iterazione 5 e aggiunti i link ai tutorial GDPR.
+
+#### Notes
+- Le risorse esterne passive attuali (`Google Fonts`, `cdnjs`, `Tailwind CDN`, `Unsplash`) restano temporaneamente ammesse in `FASE 7.4` se dichiarate correttamente nelle informative pubbliche.
+- La geolocalizzazione non deve più essere considerata automatica: il modello documentato richiede opt-in esplicito.
+
+#### Verified
+- Nessun test automatico eseguito: aggiornamento esclusivamente documentale.
+
+---
+
 ### Iterazione 5 — FASE 7.2.x: Fix runtime e UX CinemaStaff post-smoke
 
 #### Fixed — Admin utenti e inviti CinemaStaff

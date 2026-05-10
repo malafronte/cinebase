@@ -24,28 +24,10 @@ Branch target suggerito: `dev_iteration_5`
 | FASE 7.1 - GDPR: cancellazione account, portabilità dati e anonimizzazione | **Completata** | 2026-05-10 | `AccountDeletionService` con anonimizzazione selettiva; 7 nuovi endpoint; export JSON; `AnonymizedAtUtc`; colonna Stato in `utenti.html`; pagina `conferma-cancellazione.html`; fix ExternalLogins delete + ExternalAuthService hardening; 22 nuovi test; 327/327 PASS; smoke test ri-registrazione Microsoft OK |
 | FASE 7.2 - CinemaStaff scoped per cinema e permessi operativi | **Completata** | 2026-05-10 | Nuovo ruolo operativo `CinemaStaff` con `UserCinemaAssignment`; `ICinemaAccessService` per enforcement scoped; policy `CinemaStaffOrPowerUserOrAdmin`; validazione ticket, ricarica credito e show scoped per cinema; UI admin assegnazioni; route guard aggiornato; fix runtime/UX post-smoke su inviti, ruoli dinamici, redirect staff, navbar, dropdown cinema e filtro sala show; 11 nuovi test; 338/338 PASS |
 | FASE 7.3 - Hardening frontend pagine protette e UX route guard | **Completata** | 2026-05-10 | `route-guard-pending`, `auth:ready`, `RouteGuard.whenReady()` e bootstrap differito di shell/API/template fino all'autorizzazione; modello template statico accettato; frontend build OK |
-| FASE 8 - Test automatici estesi auth/security | **Pianificata** | - | Integration test per password, social, admin utenti, CinemaStaff scoped, RBAC, audit, token replay e validazione Microsoft multi-audience |
-| FASE 9 - Smoke test runtime e verifica manuale sicurezza | **Pianificata** | - | Verifica browser completa Admin/Power/CinemaStaff/User/anonimo, provider reali dove possibile, email reale opzionale |
-| FASE 10 - Documentazione finale | **Pianificata** | - | Aggiornamento `status.md`, `changelog.md`, `.env.example`, tutorial social login e checklist piano |
-
----
-
-## Aggiornamenti post-FASE 7.2 - Smoke runtime CinemaStaff
-
-Data: 2026-05-10
-
-- Applicata la migration reale `AddCinemaStaffAssignments` al database locale `film-api-db`.
-- Corretto il listing utenti admin: `GetUsersPagedAsync` non usa più `string.Join` o proiezioni EF non traducibili nella query SQL; i nomi cinema assegnati allo staff vengono composti in memoria.
-- Migliorato `apiFetch`: gli errori JSON `{ error }` restituiti dal backend vengono mostrati correttamente nel frontend, evitando messaggi generici tipo "Errore di rete".
-- Rafforzato il flusso invito `CinemaStaff`: se l'email esiste già come account social-only, il backend restituisce un messaggio operativo per inviare prima il link setup password, poi assegnare cinema e cambiare ruolo.
-- Rifatto il modale invito utenti: i ruoli arrivano da `GET /admin/utenti/roles`; i cinema arrivano dall'API; la UI permette prima la selezione compatta di uno o più cinema tramite ricerca/dropdown e poi la scelta delle capability solo per i cinema selezionati.
-- Aggiunto endpoint `GET /admin/utenti/roles` come source of truth backend per i ruoli assegnabili, con metadati `RequiresCinemaAssignments`, `CanInvite`, `CanAssignExisting`.
-- Corretto il redirect post-login `CinemaStaff`: l'utente operativo atterra su `dashboard.html`; `route-guard.js`, `auth.js`, `login.js` e `api.js` sono stati allineati per evitare loop su `index.html?forbidden=true`.
-- Il pulsante `Area Admin` in navbar/footer è ora visibile anche a `CinemaStaff`; nel footer lo staff vede solo l'accesso all'area admin e non i link globali non autorizzati.
-- `shows.html` carica per `CinemaStaff` solo i cinema in cui l'utente ha `CanManageShows`; `validazione-biglietti.html` carica solo i cinema in cui ha `CanValidateTickets`; entrambi usano `GET /staff/me/cinemas`.
-- La lookup biglietto passa `cinemaId` a `GET /admin/tickets/validate/{code}` per rispettare lo scope staff richiesto dal backend.
-- Corretto il filtro sala in `shows.html`: il frontend ora invia `salaId` a `API.getShows`; `GET /shows` e `ShowService.GetPagedAsync` supportano il filtro `salaId` server-side.
-- Verifiche finali: `node --check` sui file JS modificati, build frontend OK, build backend OK (con possibile warning MSB3026 se il runtime backend è già acceso), test backend `338/338 PASS`.
+| FASE 7.4 - GDPR web compliance: informative legali, cookie/tecnologie e trasparenza frontend | **Pianificata** | - | `privacy.html`, `cookie.html`, `termini-condizioni.html`; inventario `localStorage`; opt-in geolocalizzazione; link legali in footer/registrazione/checkout; notice leggero sulle risorse esterne attuali; accettazione versionata privacy/termini |
+| FASE 8 - Test automatici estesi auth/security | **Pianificata** | - | Estendere la copertura su password, social, admin utenti, GDPR, `CinemaStaff` scoped, ruoli dinamici, hardening route guard e acceptance legale se introdotta in `FASE 7.4`; includere anche verifiche automatiche complementari frontend (`build`, `node --check`, grep mirati) |
+| FASE 9 - Smoke test runtime e verifica manuale sicurezza | **Pianificata** | - | Verifica browser completa Admin/Power/CinemaStaff/User/anonimo su UX account `FASE 6.1`, GDPR `FASE 7.1`, CinemaStaff `FASE 7.2`, route guard `FASE 7.3` e compliance web `FASE 7.4`; provider reali ed email reale dove disponibili |
+| FASE 10 - Documentazione finale | **Pianificata** | - | Consolidamento finale di `status.md`, `changelog.md`, `.env.example`, tutorial social login, tutorial GDPR completo + quick reference e coerenza documentale finale con `FASE 6.1-7.4` |
 
 ---
 
@@ -119,6 +101,10 @@ Da `docs/project/status.md` e `docs/project/changelog.md`:
 - Esportazione portabilità dati personali in formato JSON strutturato (GDPR art. 20 — diritto alla portabilità).
 - Anonimizzazione selettiva: i dati personali vengono cancellati, ma ordini/biglietti/movimenti credito restano per obblighi fiscali e contabili con userId anonimizzato.
 - Disabilitazione/riabilitazione account via toggle `IsDisabled` da admin e da self-service (GDPR art. 18 — diritto di limitazione).
+- Pagine legali pubbliche `privacy.html`, `cookie.html` e `termini-condizioni.html`, con sezione diritti dell'interessato, basi giuridiche, tempi di conservazione, destinatari, trasferimenti verso terzi e riferimenti privacy documentati con placeholder da sostituire prima del rilascio.
+- Inventario e informativa di cookie e tecnologie assimilate lato client, includendo `localStorage`, geolocalizzazione e qualunque servizio terzo caricato dal frontend prima o dopo l'interazione utente.
+- Adeguamento UX di registrazione, social login e checkout per presa visione e accettazione versionata dei documenti legali applicabili.
+- Trasparenza esplicita su risorse terze caricate automaticamente (`CDN`, font, immagini remote`) con notice leggero e documentazione nelle informative; eventuale self-hosting rinviabile a hardening futuro non bloccante.
 - Test automatici backend estesi.
 - Smoke test frontend e manual verification.
 - Aggiornamento documentazione e `.env.example`.
@@ -136,8 +122,8 @@ Da `docs/project/status.md` e `docs/project/changelog.md`:
 - Sincronizzazione automatica dipendenti da HR, Active Directory, Google Workspace, Microsoft Entra ID o sistemi paghe/turni.
 - Ruoli operativi specializzati ulteriori come `Cassiere`, `Maschera`, `ResponsabileCinema` o workflow approvativi multi-livello: la FASE 7.2 introduce capability per cinema sufficientemente estendibili, ma non una gerarchia HR completa.
 - Permessi economici avanzati come storni, rettifiche negative, massimali per operatore o approvazione ricariche: la FASE 7.2 copre solo ricariche positive tracciate.
-- Redazione di informativa privacy legale, nomina DPO, registro dei trattamenti, DPIA o data processing agreement — questi sono atti documentali che esulano dallo sviluppo software.
-- Integrazione con sistemi esterni di consenso (CMP, cookie banner) o gestione automatizzata di data subject access request (DSAR) via portale.
+- Validazione legale finale dei testi, nomina formale del DPO/RPD se necessaria, registro dei trattamenti, DPIA, accordi di nomina a responsabile del trattamento e altri adempimenti organizzativi extra software.
+- CMP enterprise / framework IAB TCF, analytics o marketing consent management avanzato e portale DSAR automatizzato: la FASE 7.4 copre solo la UX minima coerente con lo stack attuale e con le tecnologie effettivamente usate dal prodotto.
 
 ## 1.3 Vincoli di sicurezza vincolanti
 
@@ -2596,6 +2582,23 @@ dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal
 - [x] Build frontend verde
 - [x] Suite backend completa verde
 
+### 7.2.14 — Aggiornamenti post-FASE 7.2: smoke runtime CinemaStaff
+
+Data: 2026-05-10
+
+- Applicata la migration reale `AddCinemaStaffAssignments` al database locale `film-api-db`.
+- Corretto il listing utenti admin: `GetUsersPagedAsync` non usa più `string.Join` o proiezioni EF non traducibili nella query SQL; i nomi cinema assegnati allo staff vengono composti in memoria.
+- Migliorato `apiFetch`: gli errori JSON `{ error }` restituiti dal backend vengono mostrati correttamente nel frontend, evitando messaggi generici tipo `Errore di rete`.
+- Rafforzato il flusso invito `CinemaStaff`: se l'email esiste già come account social-only, il backend restituisce un messaggio operativo per inviare prima il link setup password, poi assegnare cinema e cambiare ruolo.
+- Rifatto il modale invito utenti: i ruoli arrivano da `GET /admin/utenti/roles`; i cinema arrivano dall'API; la UI permette prima la selezione compatta di uno o più cinema tramite ricerca/dropdown e poi la scelta delle capability solo per i cinema selezionati.
+- Aggiunto endpoint `GET /admin/utenti/roles` come source of truth backend per i ruoli assegnabili, con metadati `RequiresCinemaAssignments`, `CanInvite`, `CanAssignExisting`.
+- Corretto il redirect post-login `CinemaStaff`: l'utente operativo atterra su `dashboard.html`; `route-guard.js`, `auth.js`, `login.js` e `api.js` sono stati allineati per evitare loop su `index.html?forbidden=true`.
+- Il pulsante `Area Admin` in navbar/footer è ora visibile anche a `CinemaStaff`; nel footer lo staff vede solo l'accesso all'area admin e non i link globali non autorizzati.
+- `shows.html` carica per `CinemaStaff` solo i cinema in cui l'utente ha `CanManageShows`; `validazione-biglietti.html` carica solo i cinema in cui ha `CanValidateTickets`; entrambi usano `GET /staff/me/cinemas`.
+- La lookup biglietto passa `cinemaId` a `GET /admin/tickets/validate/{code}` per rispettare lo scope staff richiesto dal backend.
+- Corretto il filtro sala in `shows.html`: il frontend ora invia `salaId` a `API.getShows`; `GET /shows` e `ShowService.GetPagedAsync` supportano il filtro `salaId` server-side.
+- Verifiche finali: `node --check` sui file JS modificati, build frontend OK, build backend OK (con possibile warning MSB3026 se il runtime backend è già acceso), test backend `338/338 PASS`.
+
 ---
 
 ### FASE 7.3 - Hardening frontend pagine protette e UX route guard
@@ -2663,11 +2666,478 @@ dotnet build frontend/CineBase.Web/CineBase.Web.csproj
 
 ---
 
+### FASE 7.4 - GDPR web compliance: informative legali, cookie/tecnologie e trasparenza frontend
+
+**Obiettivo**: completare la copertura GDPR e Privacy lato web che la FASE 7.1 non copre ancora direttamente, portando CineBase a uno stato coerente e documentabile su informative legali pubbliche, diritti dell'interessato, cookie e tecnologie assimilate, risorse esterne, geolocalizzazione, accettazione dei documenti legali e collegamenti pubblici nel frontend, senza introdurre in questa fase una CMP completa e senza rendere obbligatorio il self-hosting delle dipendenze esterne già in uso.
+
+**Nota di contesto**: la FASE 7.1 ha già coperto soprattutto i diritti di export, cancellazione/anonimizzazione e parte della limitazione del trattamento. Restano però aperte le superfici di compliance lato sito e lato UX: pagine legali mancanti, footer con link placeholder, uso esteso di `localStorage`, richiesta geolocalizzazione in background e caricamento automatico di risorse terze. La decisione di questa fase e` adottare un modello intermedio di trasparenza rafforzata: informative complete, notice leggero, geolocalizzazione opt-in e accettazione documenti, senza passare a un CMP enterprise e senza imporre la rimozione immediata di `Google Fonts`, CDN o `Unsplash`.
+
+**Decisione di fase sintetica**:
+
+- nessun CMP completo in questa fase;
+- nessun obbligo di self-hosting immediato per `Google Fonts`, `cdnjs`, `Tailwind CDN` e `Unsplash`;
+- obbligo di trasparenza documentale e notice leggero sulle risorse esterne attuali;
+- geolocalizzazione solo su azione esplicita dell'utente;
+- registrazione, social login e checkout allineati alla presa visione dei documenti legali.
+
+---
+
+### 7.4.1 — Gap analysis residua dopo FASE 7.1
+
+| Area | Stato attuale | Gap residuo | Correzione richiesta |
+| --- | --- | --- | --- |
+| Privacy policy / diritti interessato | FASE 7.1 copre export, cancellazione e parte della limitazione; esiste `profilo.html` con azioni privacy | Manca una pagina pubblica che espliciti articoli 13-14 GDPR: finalità, basi giuridiche, tempi di conservazione, destinatari, trasferimenti, diritti, contatti e reclamo al Garante | Creare `privacy.html` e collegarla da footer, registrazione, login, profilo e checkout |
+| Cookie e tecnologie assimilate | Non emerge uso di `document.cookie`, ma il frontend usa `localStorage` per token, device id e preferenze | Manca una cookie policy/informativa tecnica; manca inventario chiavi e classificazione tecnico/funzionale | Creare `cookie.html` e mappare esplicitamente le chiavi `localStorage` e le tecnologie browser usate |
+| Risorse terze passive | Le pagine caricano automaticamente `cdn.tailwindcss.com`, `fonts.googleapis.com`, `cdnjs.cloudflare.com` e, in home, un'immagine da `images.unsplash.com` | Ogni apertura pagina invia dati di connessione a terzi prima di una scelta esplicita dell'utente | Documentare esplicitamente le risorse esterne, introdurre notice leggero e registrare il self-hosting come hardening futuro consigliato ma non bloccante |
+| Terze parti attivate dall'utente | Stripe, Google e Microsoft sono usati solo su azione dell'utente; SMTP è usato lato backend | Le informative pubbliche non descrivono ancora chiaramente finalità, basi giuridiche, ruoli e tempi di conservazione | Documentare tali integrazioni nella privacy policy e nei testi contestuali |
+| Geolocalizzazione | `programmazione.js`, `scheda-film.js` e `my-cinemas.js` chiamano `navigator.geolocation.getCurrentPosition()` in background | La richiesta di posizione è troppo implicita e non è accompagnata da un testo informativo contestuale prima del prompt browser | Rendere la geolocalizzazione esplicitamente opt-in con CTA dedicata e fallback neutro |
+| Registrazione locale | `registrazione.html` non richiede alcuna presa visione di privacy/termini | Manca evidenza minima della presa visione dei documenti legali al momento della creazione account | Aggiungere checkbox obbligatorie e memorizzare versione/data di accettazione |
+| Registrazione/social login | Il social login può auto-creare un account `User` senza uno step legale dedicato | Un nuovo account social potrebbe nascere senza accettazione della versione corrente dei documenti legali | Introdurre uno step obbligatorio di accettazione o un interstitial prima dell'emissione finale dei token applicativi |
+| Checkout / pagamento | `pagamento.html` gestisce il pagamento ma non richiede presa visione di termini/privacy | Mancano link e presa visione esplicita delle condizioni di vendita e del trattamento connesso all'acquisto | Aggiungere riepilogo legale, link pubblici e checkbox prima del pagamento |
+| Footer / link pubblici | In `footer-landing.html` i link “Termini e Condizioni” e “Privacy” puntano a `#` | La documentazione legale non è raggiungibile dal sito | Aggiornare footer, pagine auth e checkout con link reali |
+| Dati del titolare e figure privacy | Non esistono riferimenti pubblici centralizzati | Mancano i dati del titolare, dell'ufficio privacy, dei responsabili esterni e del DPO/RPD se nominato | Centralizzare placeholder documentati e poi sostituirli con i valori reali prima del rilascio |
+| Limitazione del trattamento self-service | In pratica oggi esistono `disable/enable` admin; il self-service non è ancora una UX completa e visibile | La parte art. 18 lato utente non è chiaramente esposta né documentata nelle pagine pubbliche | Documentare il canale privacy e valutare il completamento del self-service come sotto-attività della fase |
+
+---
+
+### 7.4.2 — Decisione vincolante su cookie, `localStorage` e terze parti
+
+Decisioni di fase:
+
+1. CineBase può restare senza CMP completo anche nella configurazione transitoria attuale, purché non introduca analytics, marketing, profiling o altri strumenti di consenso granulare e purché dichiari in modo esplicito le risorse esterne gia` caricate automaticamente dal frontend.
+2. `localStorage` e tecnologie assimilate devono essere trattate nella stessa informativa di trasparenza del tema cookie, anche se non sono cookie HTTP tradizionali.
+3. Finche' restano chiamate automatiche a terzi al primo paint (`Google Fonts`, `Cloudflare CDN`, `Tailwind CDN`, `Unsplash`), la comunicazione pubblica non deve limitarsi a “usiamo solo cookie tecnici”: e` preferibile parlare di “tecnologie tecniche/funzionali e risorse esterne di presentazione attualmente in uso”, rinviando a `cookie.html` e `privacy.html`.
+4. In questa fase non si migra l'intero modello auth a cookie HttpOnly; si documenta invece correttamente l'uso attuale di JWT + refresh token in `localStorage`.
+5. In questa fase non si introducono analytics, pixel marketing, reCAPTCHA o strumenti di profilazione.
+6. `Google Fonts`, `cdnjs`, `Tailwind CDN` e `Unsplash` possono restare nella fase 7.4 se vengono esplicitamente dichiarati nelle informative e nel notice leggero.
+7. Il self-hosting di font, asset statici e dipendenze CDN resta raccomandato come miglioramento futuro, ma non è criterio bloccante di completamento della FASE 7.4.
+
+**Inventario minimo delle chiavi `localStorage` già presenti da documentare**:
+
+| Chiave | Dove | Finalità | Categoria | Persistenza attuale / nota |
+| --- | --- | --- | --- | --- |
+| `cb_access_token` | `auth.js`, `route-guard.js` | JWT applicativo per autenticazione | Tecnica strettamente necessaria | Fino a logout o scadenza token |
+| `cb_refresh_token` | `auth.js`, `route-guard.js` | Refresh token applicativo | Tecnica strettamente necessaria | Fino a logout o revoca |
+| `cb_user` | `auth.js` | Cache profilo utente e ruolo | Tecnica/funzionale per UX auth | Fino a logout o refresh dati |
+| `cb_device_id` | `auth.js` | Correlazione sessione/device e rotazione refresh token | Tecnica di sicurezza | Persistente tra sessioni |
+| `cb_selected_cinema` | `profilo.js`, `my-cinemas.js`, `scheda-film.js`, `programmazione.js` | Cinema preferito dell'utente | Funzionale/preferenza | Persistente finché non cambiato |
+| `cinebase-theme` | `theme.js` | Tema chiaro/scuro scelto dall'utente | Funzionale/preferenza | Persistente finché non cambiato |
+| `cb_validation_mode` | `validazione-biglietti.js` | Modalità operativa scanner (`Normale` / `Auto Click`) | Funzionale operativa | Persistente finché non cambiata |
+| `cb_validation_cinema` | `validazione-biglietti.js` | Cinema operativo selezionato dallo staff | Funzionale operativa | Persistente finché non cambiato |
+| `cb_cookie_notice_dismissed` | **Nuova chiave consigliata** | Nascondere l'informativa breve su cookie/tecnologie/risorse esterne | Tecnica/funzionale | Da introdurre solo se si usa notice breve e non CMP completo |
+
+**Release gate vincolante**:
+
+- In questa fase e` accettabile mantenere le risorse terze passive gia` presenti, purche' siano inventariate, descritte nelle informative e richiamate in un notice leggero.
+- Il blocco preventivo stile CMP completo non è richiesto finché CineBase non introduce analytics, marketing, profilazione o ulteriori terze parti non strettamente legate alla presentazione del sito.
+- Il mancato self-hosting va registrato come rischio residuo/documento di hardening futuro, non come difetto bloccante della fase.
+
+---
+
+### 7.4.3 — Pagine legali pubbliche da aggiungere
+
+**Pagine nuove consigliate**:
+
+1. `frontend/CineBase.Web/wwwroot/privacy.html`
+2. `frontend/CineBase.Web/wwwroot/cookie.html`
+3. `frontend/CineBase.Web/wwwroot/termini-condizioni.html`
+
+**Contenuti minimi di `privacy.html`**:
+
+- identità del titolare del trattamento;
+- recapiti privacy e canale per l'esercizio dei diritti;
+- DPO/RPD solo se effettivamente nominato;
+- categorie di dati trattati: anagrafica account, dati autenticazione, log sicurezza, ordini, biglietti, credito, dati di pagamento indiretti, dati di geolocalizzazione se usati, dati da provider social;
+- finalità e basi giuridiche: esecuzione del contratto, obblighi legali, sicurezza/prevenzione abusi, consenso o richiesta esplicita per geolocalizzazione, login social su iniziativa dell'utente;
+- tempi di conservazione distinti per account, audit, ordini/biglietti, movimenti credito, token e log sicurezza;
+- categorie di destinatari / responsabili esterni;
+- eventuali trasferimenti verso paesi terzi e relativa base di garanzia, da compilare con i fornitori reali usati in produzione;
+- diritti dell'interessato: accesso, rettifica, cancellazione, limitazione, portabilità, opposizione, reclamo al Garante;
+- riferimenti espliciti alle funzionalità già implementate in piattaforma: export dati, cancellazione account, anonimizzazione, cambio password, gestione profilo;
+- data di efficacia e versione del documento.
+
+**Contenuti minimi di `cookie.html`**:
+
+- chiarire se CineBase usa solo tecnologie tecniche/funzionali o se esistono anche tecnologie soggette a consenso;
+- spiegare che il sito usa anche `localStorage` / tecnologie assimilate oltre ai cookie HTTP, se presenti;
+- tabella puntuale delle chiavi attuali con finalità e persistenza;
+- spiegazione del notice breve adottato da CineBase in questa fase e di quando sarebbe necessario un banner/CMP piu strutturato;
+- elenco delle risorse terze caricate automaticamente, se ancora presenti dopo la fase;
+- istruzioni per cancellazione locale dei dati browser;
+- nota che la geolocalizzazione non è un cookie ma una funzionalità browser opzionale, attivata solo su richiesta dell'utente.
+
+**Contenuti minimi di `termini-condizioni.html`**:
+
+- condizioni d'uso della piattaforma;
+- regole di creazione e gestione account;
+- obblighi dell'utente e corretto uso del servizio;
+- sezione dedicata alle condizioni di vendita dei biglietti: acquisto, conferma ordine, annullamenti, rimborsi, validità dei titoli, accesso in sala;
+- clausole su disponibilità del servizio, limitazioni di responsabilità, sospensione account e aggiornamenti dei documenti;
+- richiami alla privacy policy e alla cookie policy;
+- data di efficacia e versione del documento.
+
+**Linking obbligatorio nel frontend**:
+
+- footer pubblico;
+- pagine `login.html` e `registrazione.html`;
+- `pagamento.html`;
+- `profilo.html` nella sezione privacy e dati;
+- eventuali email account principali dove ha senso inserire un riferimento al centro privacy.
+
+---
+
+### 7.4.4 — Dati legali e figure privacy: placeholder centralizzati e documentati
+
+Per evitare testo hardcoded incoerente in più file, introdurre una configurazione centralizzata, ad esempio `frontend/CineBase.Web/wwwroot/js/legal-config.js` oppure un endpoint pubblico `/config/legal`, con placeholder espliciti da sostituire prima del rilascio.
+
+**Set minimo di riferimenti placeholder da usare nei documenti**:
+
+```text
+Titolare del trattamento
+- Ragione sociale: CineBase S.r.l. (placeholder)
+- Sede: Via delle Arti 25, 20121 Milano (MI), Italia (placeholder)
+- P.IVA: IT00000000000 (placeholder)
+- Email privacy: privacy@cinebase.example (placeholder)
+- PEC: cinebase@pec.example (placeholder)
+
+Ufficio privacy / diritti dell'interessato
+- Referente: Dott.ssa Martina Rinaldi (placeholder)
+- Email: diritti@cinebase.example (placeholder)
+- Telefono: +39 02 0000 0000 (placeholder)
+
+DPO / RPD
+- Referente: Avv. Luca Ferri (placeholder)
+- Email: dpo@cinebase.example (placeholder)
+- Nota: mostrare questa sezione solo se il DPO è stato davvero nominato
+
+Responsabili esterni del trattamento (placeholder documentali iniziali)
+- CineCloud Hosting S.r.l. (placeholder) — hosting e backup
+- MailRelay Italia S.r.l. (placeholder) — email transazionali
+- PayFlow Europe S.r.l. (placeholder) — gestione pagamenti
+```
+
+**Nota importante**:
+
+- I placeholder servono solo per sviluppare e integrare le pagine; prima del rilascio vanno sostituiti con i soggetti reali.
+- Nel testo finale di produzione devono essere mappati almeno i fornitori effettivamente attivi: pagamento (`Stripe`), provider email/SMTP reale, `Google`/`Microsoft` se social login è abilitato e qualunque CDN/font/provider esterno rimasto dopo la fase.
+
+---
+
+### 7.4.5 — Registrazione, social login e presa visione dei documenti legali
+
+**Obiettivo specifico**: impedire che un account nuovo, locale o social, venga creato senza una presa visione tracciabile della versione corrente dei documenti legali applicabili.
+
+**Modifiche minime consigliate**:
+
+1. Estendere la registrazione locale con checkbox obbligatorie:
+   - `Ho letto l'Informativa Privacy`;
+   - `Accetto i Termini e Condizioni`.
+2. Estendere DTO/backend per salvare almeno:
+   - `PrivacyPolicyAcceptedAtUtc`;
+   - `PrivacyPolicyVersion`;
+   - `TermsAcceptedAtUtc`;
+   - `TermsAcceptedVersion`.
+3. Definire una `LegalDocumentsVersion` unica o due versioni separate (`PRIVACY_POLICY_VERSION`, `TERMS_VERSION`) che siano source of truth lato backend.
+4. Aggiornare `AuthService.RegisterAsync` per rifiutare la registrazione se le checkbox obbligatorie non risultano accettate.
+5. Gestire il social login in modo che la presa visione non venga bypassata:
+   - se il provider sta autenticando un utente già esistente che ha già accettato l'ultima versione, il flusso resta lineare;
+   - se il provider sta auto-creando un nuovo `User` o se l'utente non ha ancora accettato l'ultima versione, il backend deve imporre uno step aggiuntivo prima dell'emissione finale dei token applicativi.
+6. Implementazione consigliata per il punto precedente:
+   - introdurre una pagina/interstitial `accettazione-documenti-legali.html` oppure estendere `social-login-complete.html` con uno stato “accetta i documenti prima di completare l'accesso”; 
+   - il flusso salva le versioni correnti dei documenti e completa l'accesso solo dopo conferma esplicita.
+7. Per gli utenti già esistenti al momento della migration:
+   - mostrare un prompt bloccante o una schermata post-login una tantum finché non accettano la versione corrente;
+   - evitare di lasciare i nuovi campi a `null` senza una strategia di riallineamento.
+
+**Endpoint/DTO suggeriti**:
+
+- `POST /auth/legal-acceptance` [Authenticated] per utenti già loggati che devono riallinearsi all'ultima versione;
+- endpoint dedicato per il completamento della presa visione nel flusso social, se il token applicativo non è ancora stato emesso;
+- estensione di `RegisterRequestDTO` con flag/versione documenti.
+
+---
+
+### 7.4.6 — Checkout, condizioni di vendita e presa visione prima del pagamento
+
+`pagamento.html` oggi mostra il riepilogo ordine e il reindirizzamento a Stripe, ma non contiene ancora una presa visione esplicita delle condizioni di vendita e dei riferimenti privacy.
+
+**Modifiche richieste**:
+
+1. Aggiungere in `pagamento.html` un box legale compatto con link a:
+   - `termini-condizioni.html#condizioni-di-vendita` oppure sezione equivalente;
+   - `privacy.html`;
+   - `cookie.html`.
+2. Aggiungere una checkbox obbligatoria prima del bottone di pagamento, ad esempio:
+   - `Dichiaro di aver letto e accettato le Condizioni di Vendita e l'Informativa Privacy`.
+3. Disabilitare il submit pagamento finché la checkbox non è selezionata.
+4. Tracciare sul backend, almeno per finalità probatoria minima, versione e timestamp della presa visione associata all'ordine o all'audit del pagamento.
+5. Allineare eventuali email di conferma ordine con almeno un link alla privacy policy / centro privacy.
+
+**Nota**: questa presa visione non sostituisce la base giuridica GDPR; serve a chiudere correttamente il lato contrattuale/UX del checkout e a rendere il flusso pubblicamente documentato.
+
+---
+
+### 7.4.7 — Geolocalizzazione: opt-in esplicito e minimizzazione del dato
+
+Le pagine `programmazione.html`, `scheda-film.html` e `my-cinemas.html` oggi tentano la geolocalizzazione in background. Questo va corretto.
+
+**Decisione vincolante**:
+
+- la geolocalizzazione non deve più essere richiesta automaticamente al caricamento pagina;
+- il browser deve ricevere la richiesta di posizione solo dopo un'azione esplicita dell'utente, ad esempio un bottone `Usa la mia posizione`;
+- le coordinate non devono essere persistite in `localStorage`; possono restare solo in memoria per la sessione di pagina, salvo futura esigenza esplicita e documentata;
+- il fallback senza geolocalizzazione deve essere completamente utilizzabile.
+
+**File frontend da aggiornare**:
+
+- `js/pages/programmazione.js`
+- `js/pages/scheda-film.js`
+- `js/pages/my-cinemas.js`
+
+**UX minima**:
+
+- testo breve che spieghi perché la posizione è utile (`ordinare i cinema per distanza`);
+- pulsante opt-in esplicito;
+- stato “permesso negato” non bloccante;
+- link contestuale a `privacy.html#geolocalizzazione` o sezione equivalente.
+
+---
+
+### 7.4.8 — Risorse terze caricate automaticamente e strategia transitoria
+
+**Stato attuale da correggere**:
+
+- `cdn.tailwindcss.com` viene caricato in molte pagine;
+- `fonts.googleapis.com` viene caricato in molte pagine;
+- `cdnjs.cloudflare.com` viene caricato in molte pagine per Font Awesome;
+- `images.unsplash.com` è usato nella hero della home.
+
+**Correzione richiesta**:
+
+1. Inventariare e classificare le risorse remote oggi presenti:
+   - `Tailwind CDN` runtime;
+   - `Google Fonts` remoti;
+   - `cdnjs` per Font Awesome;
+   - immagine hero da `Unsplash` remoto.
+2. Documentare tali risorse in `cookie.html` e `privacy.html`, spiegando che oggi sono usate come risorse esterne di presentazione/UI e non come strumenti di analytics o marketing.
+3. Introdurre un notice leggero che segnali l'uso di tecnologie tecniche/funzionali e di alcune risorse esterne attualmente utilizzate dalla presentazione del sito, con link ai documenti legali.
+4. Chiarire esplicitamente nel piano e nei documenti che il mantenimento di tali risorse e` accettato nella fase 7.4 e non richiede, da solo, l'adozione di un CMP completo.
+5. Mantenere come miglioramento consigliato, ma non bloccante in questa fase, la futura sostituzione con equivalenti first-party/self-hosted:
+   - CSS compilato locale al posto di `Tailwind CDN` runtime;
+   - font locali o fallback system al posto di `Google Fonts` remoti;
+   - asset icone locali al posto di `cdnjs` se il bundle lo consente;
+   - immagine hero locale al posto di `Unsplash` remoto.
+6. Se in futuro verranno aggiunti analytics, marketing, profiling, mappe embed, video embed automatici o ulteriori vendor passivi, rivalutare la necessità di un vero banner di consenso o di una CMP più strutturata.
+7. Mantenere come esplicitamente user-triggered soltanto:
+   - `Stripe` al momento del pagamento;
+   - `Google`/`Microsoft` al momento del social login;
+   - geolocalizzazione solo dopo click utente.
+8. Se in futuro saranno introdotti trailer embedded o altri media terzi, usare approccio click-to-load e non auto-embed all'apertura pagina.
+
+**Release gate**:
+
+- build completata con riferimenti automatici a CDN/font/media terzi ancora presenti = fase comunque completabile, purche' la situazione sia resa trasparente nelle informative, sia presente il notice leggero e il residuo sia documentato come hardening futuro.
+
+---
+
+### 7.4.9 — Informativa breve cookie / banner frontend
+
+**Strategia raccomandata**: introdurre una informativa breve/non invasiva, non un CMP completo, anche nello scenario transitorio in cui restano alcune risorse esterne di presentazione.
+
+**Implementazione consigliata nel caso CineBase attuale**:
+
+- barra o toast iniziale con testo breve, ad esempio: “CineBase usa tecnologie tecniche/funzionali necessarie al funzionamento, alcune preferenze browser e alcune risorse esterne di presentazione attualmente in uso. Maggiori dettagli nella Cookie Policy e nella Privacy Policy.”;
+- link diretto a `cookie.html` e `privacy.html`;
+- pulsante `Ho capito` / `Chiudi`;
+- persistenza opzionale con `cb_cookie_notice_dismissed`.
+
+**Decisione di piano**: per CineBase, in questa fase, e` accettato un modello intermedio: no CMP completo, no gestione granulare dei consensi, nessun obbligo di rimuovere subito `Google Fonts`, CDN o `Unsplash`, ma notice leggero + informative complete + inventario delle risorse esterne + geolocalizzazione opt-in. Il self-hosting resta consigliato ma rinviabile.
+
+---
+
+### 7.4.10 — Backend e configurazione di supporto
+
+**Modifiche backend/config minime consigliate**:
+
+1. Aggiungere su `User` i campi di accettazione documenti legali.
+2. Introdurre una source of truth per la versione dei documenti:
+   - environment (`PRIVACY_POLICY_VERSION`, `TERMS_VERSION`) oppure
+   - endpoint pubblico dedicato (`GET /config/legal`) oppure
+   - estensione di `GET /config/frontend`.
+3. Aggiungere eventi audit minimi:
+   - `LegalDocumentsAccepted`;
+   - `CheckoutTermsAccepted`;
+   - eventuale `LegalDocumentsAcceptanceRequired` per flussi social/interstitial.
+4. Tracciare come minimo a livello audit la presa visione checkout; l'eventuale estensione di `Ordine` con campi dedicati resta facoltativa se l'audit e` gia` sufficiente al requisito probatorio minimo.
+5. Se si decide di tracciare la presa visione checkout in modo forte, estendere `Ordine` o il metadata audit con:
+   - versione documenti;
+   - timestamp;
+   - userId / orderId correlato.
+6. Non duplicare versioni e testi in più punti del codice: un solo source of truth.
+
+**Variabili/config suggerite**:
+
+```env
+PRIVACY_POLICY_VERSION=2026-05-10-draft-01
+TERMS_CONDITIONS_VERSION=2026-05-10-draft-01
+COOKIE_POLICY_VERSION=2026-05-10-draft-01
+LEGAL_DPO_ENABLED=false
+```
+
+Se le figure privacy vengono esposte lato frontend via configurazione, i valori reali non devono essere hardcodati in documenti sparsi o file client non governati.
+
+---
+
+### 7.4.11 — Test e verifiche minime della fase
+
+**Verifiche frontend/integrazione minime**:
+
+- `privacy.html`, `cookie.html` e `termini-condizioni.html` rispondono `200` e sono navigabili da anonimo;
+- footer pubblico non contiene più link `#` per privacy/termini;
+- `registrazione.html` blocca submit senza checkbox legali;
+- il social login non può creare un nuovo account senza presa visione della versione corrente dei documenti;
+- un utente già esistente ma privo di accettazione aggiornata viene riallineato con prompt/interstitial;
+- `pagamento.html` blocca il submit finché la presa visione non è selezionata;
+- geolocalizzazione non viene più richiesta al caricamento pagina;
+- devtools/network: le chiamate passive a CDN/font/media terzi attualmente presenti sono riconosciute, documentate nelle informative e coerenti con il notice leggero esposto all'utente;
+- non esistono banner o testi che promettano l'assenza totale di risorse esterne se tali risorse sono ancora presenti;
+- `cookie.html` riporta tutte le chiavi `localStorage` effettivamente presenti nel codice;
+- `privacy.html` include riferimenti al Garante Privacy, basi giuridiche, retention e diritti dell'interessato;
+- la sezione DPO/RPD è visibile solo se abilitata/configurata.
+
+**Comandi di verifica utili**:
+
+```bash
+rg -n "https://cdn.tailwindcss.com|https://fonts.googleapis.com|https://cdnjs.cloudflare.com|https://images.unsplash.com" frontend/CineBase.Web/wwwroot
+```
+
+```bash
+dotnet build frontend/CineBase.Web/CineBase.Web.csproj
+```
+
+```bash
+dotnet build backend/FilmAPI/FilmAPI.csproj
+```
+
+```bash
+dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal
+```
+
+Se si decide di aggiungere copertura automatica backend per l'accettazione legale, aggiungere test dedicati in FASE 8.
+
+---
+
+### 7.4.12 — Nuovi file previsti
+
+**Frontend**:
+
+- `frontend/CineBase.Web/wwwroot/privacy.html`
+- `frontend/CineBase.Web/wwwroot/cookie.html`
+- `frontend/CineBase.Web/wwwroot/termini-condizioni.html`
+- `frontend/CineBase.Web/wwwroot/accettazione-documenti-legali.html` oppure estensione di `social-login-complete.html`
+- `frontend/CineBase.Web/wwwroot/js/legal-config.js` oppure configurazione equivalente
+
+**Frontend modificati**:
+
+- `components/footer-landing.html`
+- `components/navbar-landing.html` se si vuole un accesso rapido al centro privacy
+- `registrazione.html`
+- `login.html`
+- `pagamento.html`
+- `profilo.html`
+- `js/pages/registrazione.js`
+- `js/pages/login.js`
+- `js/pages/pagamento.js`
+- `js/pages/profilo.js`
+- `js/pages/programmazione.js`
+- `js/pages/scheda-film.js`
+- `js/pages/my-cinemas.js`
+- `js/template-loader.js`
+- eventuali asset locali per font/icone/immagini hero solo se si decide di anticipare parte dell'hardening futuro
+
+**Backend / config**:
+
+- `Model/User.cs`
+- `DTO/AuthDTO.cs` o DTO dedicati per acceptance
+- `Services/AuthService.cs`
+- `Services/ExternalAuthService.cs`
+- `Endpoints/AuthEndpoints.cs`
+- `Program.cs` oppure endpoint config pubblico
+- `Migrations/..._AddLegalAcceptanceFields.cs`
+- `.env.example` se si usa versioning via environment
+
+---
+
+### 7.4.13 — Criteri di accettazione specifici
+
+1. Esistono pagine pubbliche `privacy.html`, `cookie.html` e `termini-condizioni.html` raggiungibili da anonimo.
+2. Footer e pagine auth/checkout non usano più link placeholder `#` per i documenti legali.
+3. `privacy.html` descrive finalità, basi giuridiche, tempi di conservazione, categorie di destinatari, diritti dell'interessato, reclamo al Garante e contatti privacy.
+4. `cookie.html` documenta sia eventuali cookie HTTP sia `localStorage` e tecnologie assimilate realmente usate da CineBase.
+5. CineBase espone in modo trasparente l'uso di tecnologie tecniche/funzionali e delle risorse esterne di presentazione attualmente presenti, senza introdurre analytics o marketing e senza richiedere un CMP completo in questa fase.
+6. La presenza di `Google Fonts`, `cdnjs`, `Tailwind CDN` e `Unsplash` non impedisce il completamento della fase se tali risorse sono dichiarate correttamente nelle informative e nel notice leggero.
+7. La geolocalizzazione non viene più richiesta in background al caricamento pagina.
+8. La geolocalizzazione è attivabile solo tramite azione esplicita dell'utente e ha fallback neutro.
+9. La registrazione locale richiede presa visione dei documenti legali e la salva con versione/timestamp.
+10. Il social login non può auto-creare un nuovo utente bypassando la presa visione legale.
+11. Gli utenti esistenti senza versione accettata aggiornata vengono riallineati tramite prompt/interstitial.
+12. `pagamento.html` richiede presa visione esplicita prima del submit.
+13. I riferimenti a titolare, ufficio privacy, responsabili esterni e DPO/RPD se nominato sono centralizzati e documentati con placeholder espliciti da sostituire.
+14. La sezione DPO/RPD non compare se il DPO non è stato realmente nominato.
+15. Build frontend e backend verdi.
+16. La documentazione finale può dichiarare in modo veritiero lo stato reale di cookie/tecnologie e dei diritti privacy esposti dal prodotto.
+
+---
+
+### 7.4.14 — Stima effort
+
+| Attività | Tempo stimato |
+| --- | --- |
+| Gap analysis finale e inventario storage/terze parti | 45-60 min |
+| Pagine `privacy.html`, `cookie.html`, `termini-condizioni.html` | 120-180 min |
+| Configurazione centralizzata placeholder legali/versioni | 45-90 min |
+| Registrazione locale + persistence acceptance | 90-150 min |
+| Gestione acceptance nel social login | 120-240 min |
+| Checkout con presa visione condizioni | 60-120 min |
+| Geolocalizzazione opt-in | 60-90 min |
+| Inventario risorse esterne + notice leggero + documentazione rischio residuo | 60-120 min |
+| Notice breve cookie oppure banner con blocco preventivo | 60-150 min |
+| Smoke test browser e verifica network | 60-120 min |
+| **Totale realistico** | **2-3 giornate tecniche** |
+
+---
+
+### 7.4.15 — Checklist fase
+
+- [ ] Gap analysis residuale documentata nel piano
+- [ ] `privacy.html` creata e collegata
+- [ ] `cookie.html` creata e collegata
+- [ ] `termini-condizioni.html` creata e collegata
+- [ ] Placeholder legali centralizzati e documentati
+- [ ] Footer pubblico aggiornato con link legali reali
+- [ ] Registrazione locale richiede presa visione legale
+- [ ] Versione/timestamp documenti legali persistiti su utente
+- [ ] Social login non bypassa la presa visione per nuovi account
+- [ ] Utenti esistenti riallineati alla versione corrente dei documenti
+- [ ] Checkout richiede presa visione condizioni/privacy
+- [ ] Geolocalizzazione resa opt-in esplicita
+- [ ] Risorse terze passive inventariate e documentate nelle informative
+- [ ] Notice/banner leggero attivo e coerente con le risorse esterne effettivamente presenti
+- [ ] Hardening futuro self-hosted documentato come follow-up non bloccante
+- [ ] Informativa breve cookie/tecnologie coerente con lo stato tecnico reale
+- [ ] Build frontend verde
+- [ ] Build backend verde
+- [ ] Smoke test browser + verifica network completati
+
+---
+
 ### FASE 8 - Test automatici estesi auth/security
 
-**Obiettivo**: portare la nuova superficie auth sotto copertura automatica robusta.
+**Obiettivo**: consolidare la copertura automatica dell'intera superficie introdotta fino alla `FASE 7.4`, non solo sull'auth backend puro ma anche sulle regressioni critiche di UX account (`FASE 6.1`), GDPR applicativo (`FASE 7.1`), `CinemaStaff` scoped e fix post-smoke (`FASE 7.2`), hardening route guard (`FASE 7.3`) e acceptance legale/versionamento documenti se introdotti in `FASE 7.4`.
 
-**Nuovi file test consigliati**:
+La fase non parte più da zero: diversi file di test, fake e helper esistono già e vanno estesi o riallineati, non ricreati inutilmente.
+
+**File test da estendere o introdurre dove ancora mancanti**:
 
 - `tests/backend/Integration/PasswordCredentialsIntegrationTests.cs`
 - `tests/backend/Integration/ExternalAuthIntegrationTests.cs`
@@ -2675,28 +3145,30 @@ dotnet build frontend/CineBase.Web/CineBase.Web.csproj
 - `tests/backend/Integration/AccountDeletionIntegrationTests.cs`
 - `tests/backend/Integration/CinemaStaffAuthorizationIntegrationTests.cs`
 - eventuali estensioni a `AuthIntegrationTests.cs` e `RbacIntegrationTests.cs`
+- eventuale `LegalAcceptanceIntegrationTests.cs` oppure estensioni ai test auth/checkout esistenti, se la `FASE 7.4` introduce persistence/backend enforcement della presa visione legale
 
-**Aggiornare `CustomWebApplicationFactory`**:
+**Aggiornare `CustomWebApplicationFactory` e i fake esistenti**:
 
-- fake `IAccountEmailService`;
-- fake provider OIDC Google/Microsoft o fake `IExternalAuthProvider`;
-- helper per creare utenti social-only;
-- helper per creare token reset/invito quando serve;
-- helper per leggere audit log;
-- helper per creare utenti anonimizzati.
-- helper per creare utenti `CinemaStaff` con assegnazioni cinema e capability differenziate.
+- fake `IAccountEmailService` già presente, esteso quando serve a coprire conferma cancellazione, setup password e flussi legali eventualmente introdotti;
+- fake provider OIDC Google/Microsoft o fake `IExternalAuthProvider`, allineati anche ai casi reali Microsoft personale/work-school, consenso negato e policy tenant;
+- helper per creare utenti social-only, utenti disabilitati, utenti anonimizzati e utenti con `AuthVersion` diverso;
+- helper per creare utenti `CinemaStaff` con assegnazioni cinema e capability differenziate;
+- helper per leggere audit log, token temporanei, export GDPR e revoca sessioni;
+- helper per ruoli dinamici e source of truth `GET /admin/utenti/roles`;
+- helper per versioni documenti legali/acceptance, se la `FASE 7.4` persiste dati lato backend.
 
 **Casi test obbligatori**:
 
-Password e reset:
+Password, reset e sicurezza account:
 
 - cambio password success;
-- cambio password password attuale errata;
-- reset password email esistente/inesistente non enumerativo;
+- cambio password con password attuale errata;
+- reset password con email esistente/inesistente non enumerativo;
 - token reset single-use;
 - token reset scaduto;
 - revoca refresh token post reset;
-- invalidazione `AuthVersion`.
+- invalidazione `AuthVersion`;
+- setup password per account social-only e successiva promuovibilità dell'utente.
 
 Social:
 
@@ -2717,11 +3189,13 @@ Social:
 - state replay bloccato;
 - redirect esterno bloccato.
 
-Admin utenti:
+Admin utenti e ruoli dinamici:
 
+- `GET /admin/utenti/roles` espone i ruoli assegnabili e i metadati UI corretti (`RequiresCinemaAssignments`, `CanInvite`, `CanAssignExisting`);
 - admin crea invito `PowerUser`;
 - admin crea invito `Admin`;
-- admin crea invito `CinemaStaff` con assegnazioni cinema;
+- admin crea invito `CinemaStaff` con assegnazioni cinema valide;
+- invito `CinemaStaff` su email social-only già esistente restituisce errore operativo chiaro;
 - non-admin non può creare inviti;
 - promozione utente locale OK;
 - promozione social-only rifiutata;
@@ -2733,59 +3207,93 @@ CinemaStaff e permessi cinema:
 
 - enum `CinemaStaff` aggiunto senza rinumerare ruoli esistenti;
 - social login rifiuta `CinemaStaff`;
+- `GET /staff/me/cinemas` restituisce `401` anonimo, `403` per `User`, `200` per `CinemaStaff`/`PowerUser`/`Admin` coerentemente con il ruolo;
 - admin crea/aggiorna/revoca assegnazioni cinema;
 - cambio assegnazioni revoca sessioni e incrementa `AuthVersion`;
 - staff valida biglietti solo con `CanValidateTickets` sul cinema corretto;
+- lookup ticket richiede e verifica `cinemaId` nello scope corretto;
 - staff ricarica credito solo con `CanTopUpCredit` e `CinemaId` autorizzato;
 - staff gestisce show solo con `CanManageShows` sul cinema corretto;
+- `GET /shows` supporta `salaId` senza perdere lo scoping per cinema;
 - staff non accede a catalogo globale, sale/layout, cinema CRUD e utenti;
-- PowerUser/Admin conservano accesso globale.
+- `PowerUser` e `Admin` conservano accesso globale.
 
-Account deletion e GDPR:
+GDPR applicativo (`FASE 7.1`):
 
 - export dati utente con e senza transazioni;
 - richiesta cancellazione invia email;
 - conferma cancellazione con token valido/scaduto/riusato;
 - login bloccato dopo anonimizzazione;
+- admin export utente;
 - admin delete utente;
 - admin non può cancellare ultimo admin;
-- toggle IsDisabled e vincoli;
-- anonimizzazione preserva ordini/biglietti;
-- RBAC endpoint admin cancellazione.
+- toggle `IsDisabled` con vincoli corretti;
+- anonimizzazione preserva ordini/biglietti/movimenti credito;
+- anonimizzazione revoca assegnazioni `CinemaStaff` attive;
+- rimozione `ExternalLogins` consente la ri-registrazione social successiva;
+- RBAC endpoint admin GDPR.
+
+Compliance web e acceptance legale (`FASE 7.4`, se implementata lato backend):
+
+- la registrazione locale salva versione/timestamp dei documenti legali;
+- il social login non crea un nuovo account bypassando la presa visione legale;
+- un utente già esistente ma con versione legale non allineata viene riallineato tramite prompt/interstitial;
+- il checkout, o il punto equivalente di conferma ordine, richiede presa visione esplicita;
+- eventuali flag/config sul DPO o sui riferimenti legali non espongono dati non abilitati;
+- eventuali endpoint/config pubblici usati dalle pagine legali restituiscono solo informazioni coerenti con la configurazione effettivamente attiva.
 
 RBAC e regressione:
 
 - endpoint `utenti` AdminOnly;
+- `GET /admin/utenti/roles` AdminOnly;
 - login/register/refresh/logout/me esistenti non regrediscono;
 - `User` normale continua ad accedere a checkout/profilo;
 - `CinemaStaff` accede solo a pagine operative e profilo;
-- `PowerUser/Admin` continuano ad accedere alle pagine operative già esistenti.
+- `PowerUser` e `Admin` continuano ad accedere alle pagine operative già esistenti.
+
+**Verifiche automatiche complementari frontend**:
+
+- `node --check` sui file JS critici toccati nelle `FASE 6.1`, `7.2`, `7.3` e `7.4` (`auth.js`, `api.js`, `route-guard.js`, `template-loader.js`, `admin-shell.js`, `profilo.js`, `my-cinemas.js`, `utenti.js`, `shows.js`, `validazione-biglietti.js`, eventuali file legali/geolocalizzazione);
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`;
+- grep mirati per verificare presenza di `route-guard-pending`, `auth:ready`, `RouteGuard.whenReady()`, link legali reali e chiamate di geolocalizzazione confinante al flusso opt-in.
 
 **Comandi verifica**:
 
 ```bash
 dotnet build backend/FilmAPI/FilmAPI.csproj
+dotnet build frontend/CineBase.Web/CineBase.Web.csproj
 dotnet build tests/backend/FilmAPI.Tests.csproj
-dotnet test tests/backend/FilmAPI.Tests.csproj
+dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal
+node --check frontend/CineBase.Web/wwwroot/js/auth.js
+node --check frontend/CineBase.Web/wwwroot/js/route-guard.js
+node --check frontend/CineBase.Web/wwwroot/js/template-loader.js
+node --check frontend/CineBase.Web/wwwroot/js/pages/profilo.js
+node --check frontend/CineBase.Web/wwwroot/js/pages/my-cinemas.js
+node --check frontend/CineBase.Web/wwwroot/js/pages/utenti.js
+node --check frontend/CineBase.Web/wwwroot/js/pages/shows.js
+node --check frontend/CineBase.Web/wwwroot/js/pages/validazione-biglietti.js
+rg -n "route-guard-pending|auth:ready|whenReady|privacy.html|cookie.html|termini-condizioni.html" frontend/CineBase.Web/wwwroot
+rg -n "getCurrentPosition|watchPosition" frontend/CineBase.Web/wwwroot/js/pages
 ```
 
 **Checklist fase**:
 
-- [ ] Fake email account implementato
-- [ ] Fake provider social implementato
-- [ ] Test password/reset aggiunti
-- [ ] Test social aggiunti
-- [ ] Test admin utenti aggiunti
-- [ ] Test account deletion aggiunti
-- [ ] Test CinemaStaff/scoping cinema aggiunti
-- [ ] Test RBAC estesi
+- [ ] `CustomWebApplicationFactory` e fake esistenti allineati ai fix `FASE 7.1/7.2` e ai flussi `FASE 7.4` se introdotti
+- [ ] Test password/reset/security riallineati
+- [ ] Test social Google/Microsoft riallineati
+- [ ] Test admin utenti e ruoli dinamici riallineati
+- [ ] Test GDPR `FASE 7.1` riallineati
+- [ ] Test `CinemaStaff`/scoping cinema/lookup ticket/filtro sala aggiunti o estesi
+- [ ] Copertura acceptance legale/backend aggiunta oppure limitazione documentata esplicitamente
+- [ ] `node --check` sui file frontend critici eseguito
+- [ ] Build backend/frontend/test verdi
 - [ ] Suite backend verde
 
 ---
 
 ### FASE 9 - Smoke test runtime e verifica manuale sicurezza
 
-**Obiettivo**: verificare end-to-end ciò che i test automatici non coprono pienamente, soprattutto browser, redirect ed email reale.
+**Obiettivo**: verificare end-to-end ciò che i test automatici non coprono pienamente, soprattutto browser reale, redirect, UX account, permessi `CinemaStaff`, route guard, flussi GDPR e trasparenza web introdotti o completati nelle `FASE 6.1`, `7.1`, `7.2`, `7.3` e `7.4`.
 
 **Build da eseguire**:
 
@@ -2803,41 +3311,90 @@ dotnet test tests/backend/FilmAPI.Tests.csproj
 - `recupera-password.html` 200;
 - `reimposta-password.html` 200;
 - `social-login-complete.html` 200;
+- `conferma-cancellazione.html` 200;
+- `programmazione.html` 200;
+- `scheda-film.html` 200;
 - `profilo.html` protetta;
+- `my-cinemas.html` protetta;
 - `utenti.html` AdminOnly;
+- `privacy.html`, `cookie.html` e `termini-condizioni.html` 200 e raggiungibili da anonimo, una volta implementate in `FASE 7.4`;
 - `shows.html`, `ricarica-credito.html`, `validazione-biglietti.html` accessibili a `CinemaStaff` solo se autenticato;
 - `films.html`, `registi.html`, `categorie.html`, `sale.html`, `utenti.html` non accessibili a `CinemaStaff`;
 - `GET /auth/external/providers` 200;
 - `POST /auth/forgot-password` 200 generico;
 - `POST /auth/change-password` 401 da anonimo;
+- `POST /auth/me/export` 401 da anonimo, 200 da autenticato;
+- `POST /auth/me/delete/request` 401 da anonimo, 200 da autenticato;
 - `GET /staff/me/cinemas` 401 anonimo, 403 user, 200 staff/power/admin;
-- `GET /admin/utenti` 401 anonimo, 403 user/staff/power, 200 admin.
+- `GET /admin/utenti` 401 anonimo, 403 user/staff/power, 200 admin;
+- `GET /admin/utenti/roles` 401 anonimo, 403 user/staff/power, 200 admin.
 
 **Verifica manuale browser**:
 
-- login locale User;
-- login locale CinemaStaff con cinema assegnato;
-- login locale CinemaStaff senza cinema assegnato mostra messaggio chiaro e non consente operazioni;
-- login locale PowerUser;
-- login locale Admin;
-- registrazione pubblica crea sempre User;
-- cambio password User;
-- reset password User;
-- reset password Admin;
-- apertura diretta `utenti.html` da PowerUser viene bloccata;
-- apertura diretta `utenti.html`, `films.html`, `sale.html` da CinemaStaff viene bloccata;
+**FASE 6.1 - UX account e profilo**:
+
+- login locale `User`;
+- registrazione pubblica crea sempre `User`;
+- recupero password mostra UX coerente e non enumerativa sia per email esistente sia inesistente;
+- `my-cinemas.html`: azione "Imposta preferito" salva davvero il cinema e il profilo si riallinea;
+- `profilo.html`: accordion, deep-link `#tickets-section`, paginazione ordini/biglietti e navigazione da navbar Biglietti funzionano senza regressioni.
+
+**FASE 7.1 - GDPR applicativo**:
+
+- cambio password `User`;
+- reset password `User`;
+- reset password `Admin`;
+- esportazione dati personali in JSON per utente autenticato;
+- richiesta cancellazione account con email di conferma;
+- conferma cancellazione via `conferma-cancellazione.html`;
+- account anonimizzato non può più fare login locale o social;
+- admin può eseguire export, disable, enable e delete con vincoli corretti;
+- se testabile con provider reale, ri-registrazione Microsoft dopo anonimizzazione riuscita.
+
+**FASE 7.2 - CinemaStaff scoped e fix post-smoke**:
+
+- login locale `CinemaStaff` con redirect corretto a `dashboard.html`;
+- login locale `CinemaStaff` senza cinema assegnato mostra messaggio chiaro e non consente operazioni;
+- `CinemaStaff` vede in navbar/footer il solo accesso coerente all'area operativa, senza link globali non autorizzati;
+- apertura diretta `utenti.html`, `films.html`, `sale.html` da `CinemaStaff` viene bloccata;
+- `CinemaStaff` vede solo cinema assegnati in validazione, ricarica credito e gestione show;
+- `CinemaStaff` non può validare un biglietto di un altro cinema manipolando URL/body;
+- `CinemaStaff` non può ricaricare credito su cinema non assegnato manipolando il body;
+- `CinemaStaff` non può creare o modificare show su cinema non assegnato;
+- filtro sala in `shows.html` funziona davvero e riflette il parametro `salaId`;
+- modale invito admin usa i ruoli esposti dal backend; invito su email social-only già esistente mostra il messaggio operativo corretto;
+- admin crea invito `PowerUser`;
+- admin crea invito `CinemaStaff` e assegna capability per cinema;
+- admin modifica assegnazioni `CinemaStaff` e le sessioni vecchie vengono invalidate;
+- utente invitato imposta password e accede;
+- admin promuove utente locale;
+- admin non può promuovere social-only senza password.
+
+**FASE 7.3 - Hardening route guard**:
+
 - apertura diretta anonima `dashboard.html`, `shows.html`, `utenti.html` non mostra markup protetto percepibile prima del redirect;
 - apertura diretta da utente autenticato ma non autorizzato non mostra shell admin completa prima del redirect;
-- CinemaStaff vede solo cinema assegnati in validazione, ricarica credito e gestione show;
-- CinemaStaff non può validare un biglietto di un altro cinema manipolando URL/body;
-- CinemaStaff non può ricaricare credito su cinema non assegnato manipolando il body;
-- CinemaStaff non può creare o modificare show su cinema non assegnato;
-- Admin crea invito PowerUser;
-- Admin crea invito CinemaStaff e assegna capability per cinema;
-- Admin modifica assegnazioni CinemaStaff e le sessioni vecchie vengono invalidate;
-- utente invitato imposta password e accede;
-- Admin promuove utente locale;
-- Admin non può promuovere social-only senza password;
+- bootstrap di navbar/footer/template/shell avviene solo dopo autorizzazione confermata.
+
+**FASE 7.4 - GDPR web compliance**:
+
+- `privacy.html`, `cookie.html` e `termini-condizioni.html` sono raggiungibili da anonimo e linkate da footer, auth e checkout;
+- i link legali non sono più placeholder `#`;
+- registrazione locale richiede presa visione dei documenti legali e salva la versione, se la persistence è stata implementata;
+- social login non bypassa la presa visione legale per nuovi account;
+- checkout richiede presa visione esplicita prima del submit;
+- geolocalizzazione non viene richiesta automaticamente al caricamento pagina;
+- geolocalizzazione viene richiesta solo dopo azione esplicita dell'utente e ha fallback neutro;
+- DevTools/Application: le chiavi `localStorage` effettive sono coerenti con `cookie.html`;
+- DevTools/Network: le risorse esterne passive effettivamente caricate sono coerenti con notice leggero e informative;
+- nessun testo pubblico promette l'assenza totale di risorse esterne se queste sono ancora presenti;
+- la sezione DPO/RPD compare solo se realmente prevista dalla configurazione adottata.
+
+**Provider reali e redirect**:
+
+- login locale `PowerUser`;
+- login locale `Admin`;
+- apertura diretta `utenti.html` da `PowerUser` viene bloccata;
 - social login Google reale con account `gmail.com`, se credenziali provider disponibili;
 - social login Google reale con account Google verificato su dominio esterno, ad esempio `outlook.com`, se credenziali provider disponibili;
 - social login Google reale con account `@issgreppi.it`, se credenziali provider disponibili;
@@ -2860,9 +3417,13 @@ dotnet test tests/backend/FilmAPI.Tests.csproj
 - [ ] Build frontend verde
 - [ ] Build seeder verde
 - [ ] Test backend verdi
-- [ ] Smoke pagine auth OK
-- [ ] Smoke endpoint auth/admin OK
-- [ ] Verifica manuale ruoli completata
+- [ ] Smoke pagine auth/operative/GDPR web OK
+- [ ] Smoke endpoint auth/admin/GDPR OK
+- [ ] Verifica manuale `FASE 6.1` completata
+- [ ] Verifica manuale `FASE 7.1` completata
+- [ ] Verifica manuale `FASE 7.2` completata
+- [ ] Verifica manuale `FASE 7.3` completata
+- [ ] Verifica manuale `FASE 7.4` completata
 - [ ] Verifica provider reali eseguita o motivazione documentata
 - [ ] Verifica email reale eseguita o motivazione documentata
 - [ ] Open redirect verificati
@@ -2871,41 +3432,69 @@ dotnet test tests/backend/FilmAPI.Tests.csproj
 
 ### FASE 10 - Documentazione finale
 
-**Obiettivo**: rendere tracciabile lo stato dell'Iterazione 5.
+**Obiettivo**: rendere tracciabile e veritiero lo stato finale dell'Iterazione 5, distinguendo chiaramente ciò che è già stato consolidato nelle `FASE 6.1`, `7.1`, `7.2`, `7.3` e ciò che viene effettivamente implementato nella `FASE 7.4`, senza dichiarazioni documentali più forti dello stato reale del codice.
 
-Aggiornare:
+Aggiornare e riallineare:
 
 - `docs/project/status.md`
 - `docs/project/changelog.md`
 - `docs/project/dev_iteration/5/PianoDiLavoro.md`
 - `backend/.env.example`
 - `docs/tutorials/TUTORIAL_SOCIAL_LOGIN_GOOGLE_MICROSOFT.md`
+- `docs/tutorials/TUTORIAL_GDPR_COMPLIANCE_CINEBASE.md`
+- `docs/tutorials/TUTORIAL_GDPR_COMPLIANCE_CINEBASE_QUICK_REFERENCE.md`
+
+Se la `FASE 7.4` viene completata, verificare inoltre la coerenza tra documentazione di progetto e pagine pubbliche `privacy.html`, `cookie.html`, `termini-condizioni.html`.
 
 `status.md` deve indicare:
 
 - fasi Iterazione 5 completate;
 - numero test aggiornato;
+- fix/miglioramenti `FASE 6.1` su profilo, cinema preferito, deep-link biglietti e UX account;
+- stato `FASE 7.1` con export, cancellazione, anonimizzazione, disable/enable e vincoli relativi;
+- stato `FASE 7.2` con `CinemaStaff`, assegnazioni per cinema, `GET /staff/me/cinemas`, `GET /admin/utenti/roles` e fix runtime post-smoke;
+- stato `FASE 7.3` con `route-guard-pending`, `auth:ready`, `RouteGuard.whenReady()` e modello accettato di template statico;
+- stato `FASE 7.4` con pagine legali, geolocalizzazione opt-in, notice leggero, acceptance legale e relativo livello di completamento reale;
 - provider social supportati;
 - regole provider applicate: Google email verificata, Microsoft personale/work-school con issuer, tenant e subject validati;
 - stato verifica SMTP/provider reali;
+- link ai tutorial rilevanti, incluso tutorial GDPR completo e quick reference;
 - eventuali limiti residui.
 
 `changelog.md` deve indicare:
 
 - model/migration aggiunti;
-- endpoint auth/social/password aggiunti;
-- pagina admin utenti aggiunta;
-- frontend login/reset/profilo aggiornato;
+- endpoint auth/social/password/GDPR aggiunti;
+- `FASE 6.1`: profilo dashboard/accordion, cinema preferito e UX account;
+- `FASE 7.1`: export, cancellazione, anonimizzazione e toggle account;
+- `FASE 7.2`: `CinemaStaff`, assegnazioni per cinema, endpoint ruoli dinamici, scoping ticket/credito/show e fix runtime post-smoke;
+- `FASE 7.3`: hardening route guard, bootstrap differito e decisione documentata sul template statico;
+- `FASE 7.4`: pagine legali, acceptance/versionamento, geolocalizzazione opt-in, notice leggero e tutorial GDPR, se effettivamente implementati;
 - hardening sessioni/redirect/ruoli;
-- test automatici aggiunti;
+- test automatici aggiunti o estesi;
 - verifiche manuali eseguite.
+
+`backend/.env.example` deve indicare solo le variabili realmente usate dal codice finale:
+
+- OIDC Google/Microsoft;
+- SMTP/account email;
+- token TTL GDPR/account deletion;
+- eventuali variabili per versionamento documenti legali, flag DPO o riferimenti pubblici, solo se introdotte davvero in `FASE 7.4`.
+
+I tutorial devono essere riallineati così:
+
+- `TUTORIAL_SOCIAL_LOGIN_GOOGLE_MICROSOFT.md`: configurazione finale, fix runtime reali, limiti residui e note operative coerenti con il codice;
+- `TUTORIAL_GDPR_COMPLIANCE_CINEBASE.md`: stato reale della compliance web, ruoli privacy, gap chiusi e gap ancora aperti;
+- `TUTORIAL_GDPR_COMPLIANCE_CINEBASE_QUICK_REFERENCE.md`: checklist sintetica coerente con le pagine legali, `localStorage`, risorse esterne e acceptance/versionamento effettivamente adottati.
 
 Questo piano deve essere aggiornato:
 
 - tabella `Stato Avanzamento Fasi`;
 - checklist delle fasi;
 - scostamenti tecnici reali;
-- risultati finali test e smoke.
+- risultati finali test e smoke;
+- decisioni architetturali confermate dai fix runtime (`GET /admin/utenti/roles`, scoping `CinemaStaff`, route guard no-flicker, modello intermedio `FASE 7.4`);
+- eventuali limitazioni o verifiche non eseguite dichiarate in modo esplicito.
 
 **Checklist fase**:
 
@@ -2913,7 +3502,10 @@ Questo piano deve essere aggiornato:
 - [ ] `changelog.md` aggiornato
 - [ ] `.env.example` aggiornato
 - [ ] Tutorial social login Google/Microsoft aggiornato
+- [ ] Tutorial GDPR completo aggiornato/allineato
+- [ ] Quick reference GDPR aggiornata/allineata
 - [ ] Piano Iterazione 5 aggiornato con esiti reali
+- [ ] Pagine legali pubbliche e documentazione di progetto coerenti, se `FASE 7.4` è stata implementata
 - [ ] Eventuali limiti o test non eseguiti documentati
 
 ---
