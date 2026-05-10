@@ -13,7 +13,13 @@ Data aggiornamento: 2026-05-10
 | FASE 2 - Infrastruttura email account e token temporanei | **Completata** | 2026-05-09 | `AccountTokenService` con SHA-256; `AccountEmailService` SMTP; `UserSecurityAuditService`; `RedirectUrlValidator`; fake email nei test; 227/227 PASS |
 | FASE 3 - Backend cambio password e recupero password | **Completata** | 2026-05-09 | `POST /auth/change-password`, `forgot-password`, `reset-password`, `set-password/request`, `GET /auth/security/me`; rate limiting; revoca sessioni; 28 nuovi test; 255/255 PASS |
 | FASE 4 - Backend social login Google/Microsoft per utenti `User` | **Completata** | 2026-05-10 | OIDC Authorization Code + PKCE; Google aperto a email verificate; Microsoft aperto ad account personali e work/school; exchange code one-time; 20 nuovi test; 275/275 PASS |
-| FASE 5 - Backend admin utenti: creazione, invito, elevazione e hardening ruoli | **Pianificata** | - | Admin-only, promozione controllata, blocco social-only elevati, audit e invalidazione token |
+| FASE 5 - Backend admin utenti: creazione, invito, elevazione e hardening ruoli | **Completata** | 2026-05-10 | `IUserAdminService` esteso; `UserAdminService` con listing paginato/filtrato, inviti PowerUser/Admin, cambio ruolo con validazioni forti, invio setup password; `AuthVersion` incrementato su cambio ruolo; `ResetPasswordAsync` supporta token `AdminInvite`; 30 nuovi test; 305/305 PASS |
+| FASE 6 - Frontend login, recupero password e sicurezza profilo | **Pianificata** | - | Bottoni social, pagine recupero/reset, sezione cambio password in profilo e redirect sicuri |
+| FASE 7 - Frontend admin gestione utenti elevati | **Pianificata** | - | Nuova pagina `utenti.html`, creazione Power/Admin, elevazione utenti esistenti e indicatori sicurezza |
+| FASE 7.1 - GDPR: cancellazione account, portabilità dati e anonimizzazione | **Pianificata** | - | Auto-cancellazione con conferma email; cancellazione admin; export dati personali (JSON); anonimizzazione selettiva; toggle IsDisabled |
+| FASE 8 - Test automatici estesi auth/security | **Pianificata** | - | Integration test per password, social, admin utenti, GDPR, RBAC, audit, token replay |
+| FASE 9 - Smoke test runtime e verifica manuale sicurezza | **Pianificata** | - | Verifica browser completa Admin/Power/User/anonimo, provider reali, email reale |
+| FASE 10 - Documentazione finale | **Pianificata** | - | Aggiornamento `status.md`, `changelog.md`, `.env.example`, tutorial social login |
 
 ### Riepilogo FASE 1 — Modello dati credenziali, provider esterni e audit
 
@@ -160,15 +166,62 @@ Data aggiornamento: 2026-05-10
 
 **Baseline test**: 275/275 PASS, 0 FAIL, 0 SKIP.
 
-**Inventario backend auth**:
-- `IAuthService` / `AuthService`: register, login, refresh, logout, GenerateJwt, GenerateRefreshToken
-- JWT simmetrico con `JWT_SECRET`, 15-min access token, 7-day refresh token
-- `RefreshToken` model con `DeviceId`, rotation e cleanup service
+### Riepilogo FASE 5 — Backend admin utenti: creazione, invito, elevazione e hardening ruoli
+
+**Modificati (4)**:
+- `DTO/UserAdminDTO.cs`: `AdminUserListItemDTO` (con `IsDisabled`, `LocalCredentialsEnabled`, `AuthVersion`, `LastLoginAtUtc`, `LastLoginProvider`, `ExternalProviders`), `AdminUserPagedResultDTO`, `CreateAdminUserInviteDTO`, `AdminUserSecurityDTO`
+- `Services/IUserAdminService.cs`: interfaccia estesa con `GetUsersPagedAsync`, `CreateInviteAsync`, `SendPasswordSetupAsync`, `UpdateUserRoleAsync` (ritorna ora `AdminUserListItemDTO`), `GetUserSecurityAsync`
+- `Services/UserAdminService.cs`: implementazione completa con iniezione `IAccountTokenService`, `IAccountEmailService`, `IUserSecurityAuditService`
+- `Endpoints/AdminUtentiEndpoints.cs`: 5 endpoint; `GET /admin/utenti` paginato/filtrato, `POST /admin/utenti/inviti`, `POST /admin/utenti/{id}/password-setup`, `GET /admin/utenti/{id}/security`, `PUT /admin/utenti/{id}/ruolo` hardenizzato
+- `Services/AuthService.cs`: `ResetPasswordAsync` supporta token `AdminInvite` (abilita account con `IsDisabled = false`)
+
+**Nuovi endpoint**:
+- `GET /admin/utenti?page=&pageSize=&search=&role=` [AdminOnly] — listing paginato e filtrabile
+- `POST /admin/utenti/inviti` [AdminOnly] — crea invito PowerUser/Admin con token email
+- `POST /admin/utenti/{id}/password-setup` [AdminOnly] — invia link impostazione password
+- `GET /admin/utenti/{id}/security` [AdminOnly] — dettaglio sicurezza utente
+- `PUT /admin/utenti/{id}/ruolo` [AdminOnly, hardenizzato] — cambio ruolo con validazioni forti
+
+**Regole implementate**:
+- Promozione a `PowerUser`/`Admin` richiede `LocalCredentialsEnabled = true` (blocco social-only)
+- Promozione bloccata per account disabilitati
+- Ultimo admin non degradabile
+- Cambio ruolo incrementa `AuthVersion` e revoca refresh token
+- Invito PowerUser/Admin crea utente con `IsDisabled = true`, `LocalCredentialsEnabled = false`, `MustChangePassword = true`
+- Invito con email duplicata restituisce `409 Conflict`
+- Completamento invito via `POST /auth/reset-password` con token `AdminInvite` abilita account (imposta password, `IsDisabled = false`)
+- Audit per `AdminInviteCreated`, `RoleChanged`, `AdminUserCreated`
+
+**Test**: 30 nuovi test in `AdminUserSecurityIntegrationTests.cs`:
+- AU1-AU4: paginazione, filtro ruolo, ricerca, campi corretti
+- AU5-AU6: invito PowerUser/Admin con email fake
+- AU7-AU9: RBAC invito (PowerUser 403, User 403, Anonymous 401)
+- AU10-AU11: invito email duplicata 409, ruolo invalido
+- AU12: completamento invito imposta password e abilita account
+- AU13-AU14: promozione User locale a PowerUser/Admin
+- AU15-AU16: blocco promozione social-only e disabilitato
+- AU17: downgrade ultimo admin bloccato
+- AU18: downgrade da PowerUser a User
+- AU19-AU20: revoca refresh token e incremento AuthVersion su cambio ruolo
+- AU21-AU22: security detail utente
+- AU23-AU24: invio setup password
+- AU25-AU27: RBAC endpoint utenti e cambio ruolo
+- AU28: social-only flag corretti in listing
+- AU29-AU30: pagina fuori range e provider in listing
+
+**Verifica**: Build OK, 305/305 PASS (275 originali + 30 nuovi), 0 FAIL, 0 SKIP.
+
+**Baseline test**: 305/305 PASS, 0 FAIL, 0 SKIP.
+
+**Inventario backend auth** (aggiornato post-FASE 5):
+- `IAuthService` / `AuthService`: register, login, refresh, logout, change-password, forgot-password, reset-password, set-password, security/me
+- JWT simmetrico con `JWT_SECRET`, 15-min access token con claim `auth_version`, 7-day refresh token con rotazione
+- `RefreshToken` model con `DeviceId`, rotation automatica e revoca su cambio password/ruolo
 - RBAC 3 policy: `AdminOnly`, `PowerUserOrAdmin`, `Authenticated`
 - `UserRole` enum: User=0, PowerUser=1, Admin=2
-- `UserAdminService.UpdateUserRoleAsync` con protezione ultimo admin
-- `PasswordHash` attualmente NOT NULL (string con default `string.Empty`)
-- Nessun `AuthVersion` o meccanismo di invalidazione token su cambio ruolo
+- `UserAdminService` con listing paginato/filtrato, inviti PowerUser/Admin, cambio ruolo con validazioni forti e revoca sessioni
+- `PasswordHash` nullable per account social-only; `LocalCredentialsEnabled` distingue credenziali locali
+- `AuthVersion` incrementato su cambio password, reset password e cambio ruolo; JWT invalida via refresh token revocation
 
 **Inventario frontend auth**:
 - `route-guard.js`: 22 pagine in `PAGE_PERMISSIONS`, validazione redirect corretta

@@ -17,9 +17,10 @@ Branch target suggerito: `dev_iteration_5`
 | FASE 2 - Infrastruttura email account e token temporanei | **Completata** | 2026-05-09 | `AccountTokenService` SHA-256, `AccountEmailService` SMTP, `UserSecurityAuditService`, `RedirectUrlValidator`, 29 nuovi test; 227/227 PASS |
 | FASE 3 - Backend cambio password e recupero password | **Completata** | 2026-05-09 | `change-password`, `forgot-password`, `reset-password`, `set-password/request`, `security/me`; rate limiting; revoca sessioni e incremento AuthVersion; 28 nuovi test; 255/255 PASS |
 | FASE 4 - Backend social login Google/Microsoft per utenti `User` | **Completata** | 2026-05-10 | OIDC Authorization Code + PKCE; Google aperto a email verificate senza vincolo dominio; Microsoft aperto ad account personali e work/school (authority `common`, `tid`/`oid`/`sub`); exchange code one-time; 20 nuovi test; 275/275 PASS; smoke test reale OK |
-| FASE 5 - Backend admin utenti: creazione, invito, elevazione e hardening ruoli | **Pianificata** | - | Admin-only, promozione controllata, blocco social-only elevati, audit e invalidazione token |
+| FASE 5 - Backend admin utenti: creazione, invito, elevazione e hardening ruoli | **Completata** | 2026-05-10 | `IUserAdminService` esteso; `UserAdminService` con listing paginato/filtrato, inviti, cambio ruolo hardenizzato e invio setup password; `AdminInvite` supportato in `ResetPasswordAsync`; 5 endpoint admin; 30 nuovi test; 305/305 PASS |
 | FASE 6 - Frontend login, recupero password e sicurezza profilo | **Pianificata** | - | Bottoni social, pagine recupero/reset, sezione cambio password in profilo e redirect sicuri |
 | FASE 7 - Frontend admin gestione utenti elevati | **Pianificata** | - | Nuova pagina `utenti.html`, creazione Power/Admin, elevazione utenti esistenti e indicatori sicurezza |
+| FASE 7.1 - GDPR: cancellazione account, portabilità dati e anonimizzazione | **Pianificata** | - | Auto-cancellazione con conferma email; cancellazione admin; export dati personali (JSON); anonimizzazione selettiva per transazioni fiscali; toggle IsDisabled |
 | FASE 8 - Test automatici estesi auth/security | **Pianificata** | - | Integration test per password, social, admin utenti, RBAC, audit, token replay e validazione Microsoft multi-audience |
 | FASE 9 - Smoke test runtime e verifica manuale sicurezza | **Pianificata** | - | Verifica browser completa Admin/Power/User/anonimo, provider reali dove possibile, email reale opzionale |
 | FASE 10 - Documentazione finale | **Pianificata** | - | Aggiornamento `status.md`, `changelog.md`, `.env.example`, tutorial social login e checklist piano |
@@ -86,6 +87,11 @@ Da `docs/project/status.md` e `docs/project/changelog.md`:
 - Revoca refresh token e invalidazione token applicativi su reset password, cambio password e cambio ruolo.
 - Pagina admin `utenti.html` per creazione/invito di `PowerUser`/`Admin` e promozione controllata di utenti esistenti.
 - Audit delle operazioni sensibili su credenziali e ruoli.
+- Cancellazione account utente con doppia conferma email (GDPR art. 17 — diritto all'oblio / right to erasure).
+- Cancellazione/anomizzazione account da admin con vincoli anti-abuso (nessun admin può cancellare un altro admin; ultimo admin non cancellabile).
+- Esportazione portabilità dati personali in formato JSON strutturato (GDPR art. 20 — diritto alla portabilità).
+- Anonimizzazione selettiva: i dati personali vengono cancellati, ma ordini/biglietti/movimenti credito restano per obblighi fiscali e contabili con userId anonimizzato.
+- Disabilitazione/riabilitazione account via toggle `IsDisabled` da admin e da self-service (GDPR art. 18 — diritto di limitazione).
 - Test automatici backend estesi.
 - Smoke test frontend e manual verification.
 - Aggiornamento documentazione e `.env.example`.
@@ -100,6 +106,8 @@ Da `docs/project/status.md` e `docs/project/changelog.md`:
 - Migrazione a cookie HttpOnly per l'intero modello auth frontend.
 - Rework grafico esteso delle pagine auth oltre agli elementi necessari.
 - Uso di Microsoft Graph o permessi Microsoft oltre i soli scope OIDC minimi (`openid`, `profile`, `email`) per leggere dati organizzativi, gruppi, ruoli directory o profili estesi.
+- Redazione di informativa privacy legale, nomina DPO, registro dei trattamenti, DPIA o data processing agreement — questi sono atti documentali che esulano dallo sviluppo software.
+- Integrazione con sistemi esterni di consenso (CMP, cookie banner) o gestione automatizzata di data subject access request (DSAR) via portale.
 
 ## 1.3 Vincoli di sicurezza vincolanti
 
@@ -1074,14 +1082,14 @@ dotnet build backend/FilmAPI/FilmAPI.csproj
 
 **Checklist fase**:
 
-- [ ] DTO admin utenti estesi
-- [ ] Listing paginato/filtrato implementato
-- [ ] Invito Admin/Power implementato
-- [ ] Promozione controllata implementata
-- [ ] Social-only elevazione bloccata
-- [ ] Ultimo admin protetto
-- [ ] Audit e revoca sessioni implementati
-- [ ] Test admin utenti verdi
+- [x] DTO admin utenti estesi
+- [x] Listing paginato/filtrato implementato
+- [x] Invito Admin/Power implementato
+- [x] Promozione controllata implementata
+- [x] Social-only elevazione bloccata
+- [x] Ultimo admin protetto
+- [x] Audit e revoca sessioni implementati
+- [x] Test admin utenti verdi
 
 ---
 
@@ -1212,6 +1220,380 @@ dotnet build frontend/CineBase.Web/CineBase.Web.csproj
 
 ---
 
+### FASE 7.1 - GDPR: cancellazione account, portabilità dati e anonimizzazione
+
+**Obiettivo**: rendere CineBase conforme agli articoli 15, 17, 18 e 20 del GDPR consentendo all'utente di esportare i propri dati, cancellare il proprio account e all'admin di gestire account con anonimizzazione selettiva per le transazioni soggette a obblighi fiscali e contabili.
+
+**Analisi preliminare del modello dati — comportamento FK su cancellazione User**:
+
+| Entità | FK | DeleteBehavior | Comportamento | Azione richiesta |
+| --- | --- | --- | --- | --- |
+| `RefreshToken` | `UserId` | **Cascade** | Cancellazione automatica | Nessuna |
+| `UserExternalLogin` | `UserId` | **Cascade** | Cancellazione automatica | Nessuna |
+| `AccountActionToken` | `UserId` | **Cascade** | Cancellazione automatica | Nessuna |
+| `ExternalAuthExchangeCode` | `UserId` | **Cascade** | Cancellazione automatica | Nessuna |
+| `AccountActionToken` | `CreatedByUserId` | **Restrict** | Blocca cancellazione | Impostare a NULL prima della cancellazione |
+| `Ordine` | `UserId` | **Restrict** | Blocca cancellazione | **Anonimizzare**: mantenere riga, userId → placeholder |
+| `Biglietto` | `UserId` | **Restrict** | Blocca cancellazione | **Anonimizzare**: mantenere riga, userId → placeholder |
+| `Biglietto` | `ValidatoDaUserId` | **Restrict** | Blocca cancellazione | Impostare a NULL prima della cancellazione |
+| `MovimentoCredito` | `UserId` | **Restrict** | Blocca cancellazione | **Anonimizzare**: mantenere riga, userId → placeholder |
+| `MovimentoCredito` | `OperatoreUserId` | **Restrict** | Blocca cancellazione | Impostare a NULL prima della cancellazione |
+| `ShowPostoStato` | `UserId` | **Restrict** | Blocca cancellazione | Eliminare righe (hold temporanei) |
+| `UserSecurityAuditLog` | `UserId` | **SetNull** | Anonimizzazione automatica | Nessuna (già SetNull) |
+| `UserSecurityAuditLog` | `ActorUserId` | **SetNull** | Anonimizzazione automatica | Nessuna (già SetNull) |
+| `User.CinemaPreferitoId` | → `Cinema` | **SetNull** (lato Cinema) | Nessun blocco | Nessuna (FK uscente, non entrante) |
+
+**Conseguenza architetturale**: NON si può fare `DELETE User` diretto perché le entità con `Restrict` (Ordini, Biglietti, MovimentiCredito) bloccano il DB. La strategia corretta è:
+
+1. **Anonimizzare** i dati personali dell'utente (email, nome, cognome, telefono, password hash) sostituendoli con placeholder (`deleted_XXXX@anonymous.invalid`, `Utente`, `Anonimo`, etc.)
+2. **Rilasciare** gli hold temporanei (`ShowPostoStato`)
+3. **Annullare** i FK che bloccano (`CreatedByUserId`, `ValidatoDaUserId`, `OperatoreUserId`)
+4. **Conservare** Ordini, Biglietti e MovimentiCredito con userId intatto (il record User esiste ancora, ma anonimizzato)
+5. Le entità Cascade vengono gestite automaticamente dal DB
+
+**Domanda architetturale: quale approccio per ordini/biglietti/credito?** Due strade possibili:
+
+| Approccio | Pro | Contro | Decisione |
+| --- | --- | --- | --- |
+| **A — User row mantenuta anonimizzata** | Ordini/biglietti/credito restano collegati a un userId valido (tutti i JOIN funzionano); nessuna migration; semplice | Una riga "fantasma" resta nella tabella Users | **Consigliato e adottato** |
+| **B — Delete reale + migration FK nullable** | Nessuna riga residua in Users | Richiede migration per rendere nullable `Ordine.UserId`, `Biglietto.UserId`, `MovimentoCredito.UserId`; impatta tutte le query esistenti; rischioso | **Scartato per questa iterazione** |
+
+**Vincoli di cancellazione per ruolo**:
+
+| Ruolo utente da cancellare | Auto-cancellazione | Cancellazione da Admin |
+| --- | --- | --- |
+| `User` | **Consentita**, con doppia conferma email | **Consentita** |
+| `PowerUser` | **Consentita**, con doppia conferma email | **Consentita** |
+| `Admin` | **Consentita**, con doppia conferma email | **Bloccata se ultimo admin**; consentita altrimenti |
+| Qualsiasi ruolo con transazioni attive | **Consentita** (dati anonimizzati, transazioni conservate) | **Consentita** (idem) |
+
+**Regola anti-abuso per admin**: un admin non può cancellare un altro admin se quest'ultimo è l'unico admin rimasto.
+
+---
+
+### 7.1.1 — Backend: servizio cancellazione e anonimizzazione
+
+**Nuovo servizio**: `IAccountDeletionService` / `AccountDeletionService`
+
+```text
+IAccountDeletionService
+  Task<UserDataExportDTO> ExportUserDataAsync(int userId)
+  Task RequestDeletionAsync(int userId, TokenCreationContext context)
+  Task ConfirmDeletionAsync(string token, TokenCreationContext context)
+  Task AdminDeleteUserAsync(int userId, int requestingUserId, TokenCreationContext context)
+  Task AdminToggleDisableAsync(int userId, int requestingUserId)
+  Task AdminAnonymizeUserAsync(int userId, int requestingUserId)
+```
+
+**Flusso auto-cancellazione utente**:
+
+1. Utente autenticato chiama `POST /auth/me/delete/request`.
+2. Backend crea token `AccountActionTokenPurpose.DeleteAccount` (nuovo valore enum), TTL 60 minuti.
+3. Backend invia email di conferma con link `conferma-cancellazione.html?token=...`.
+4. Utente clicca il link (o visita la pagina e conferma).
+5. Frontend chiama `POST /auth/me/delete/confirm` con il token.
+6. Backend consuma il token, esegue l'anonimizzazione, revoca tutte le sessioni e risponde `200`.
+7. L'utente viene disconnesso. Qualsiasi tentativo di login con la vecchia email fallisce.
+
+**Flusso cancellazione da admin**:
+
+1. Admin autenticato chiama `DELETE /admin/utenti/{id}`.
+2. Backend verifica: l'admin non cancella sé stesso se è ultimo admin; il target non è admin se l'operazione lascerebbe zero admin.
+3. Backend verifica che l'admin abbia il ruolo `Admin`.
+4. Backend esegue anonimizzazione immediata (senza conferma email del target — l'admin agisce come titolare del trattamento).
+5. Audit `AdminDeletedUser` con actorUserId = admin, userId = target.
+6. Risposta `200` con conferma.
+
+**Algoritmo di anonimizzazione** (`AnonymizeUserAsync`):
+
+1. Carica User con tutte le navigation property rilevanti.
+2. Rilascia `ShowPostoStato` dove `UserId == userId` (DELETE).
+3. Annulla `AccountActionToken.CreatedByUserId` dove `CreatedByUserId == userId` (SET NULL).
+4. Annulla `Biglietto.ValidatoDaUserId` dove `ValidatoDaUserId == userId` (SET NULL).
+5. Annulla `MovimentoCredito.OperatoreUserId` dove `OperatoreUserId == userId` (SET NULL).
+6. Revoca tutti i `RefreshToken` attivi.
+7. Sostituisce dati personali:
+   - `Email` → `deleted_{userId}@anonymous.invalid`
+   - `NormalizedEmail` → `DELETED_{userId}@ANONYMOUS.INVALID`
+   - `Nome` → `Utente`
+   - `Cognome` → `Anonimo`
+   - `Telefono` → `null`
+   - `PasswordHash` → `null`
+   - `LocalCredentialsEnabled` → `false`
+   - `IsDisabled` → `true`
+   - `AuthVersion` → incrementato
+   - `AnonymizedAtUtc` → `DateTime.UtcNow` (nuovo campo)
+8. Audit `AccountAnonymized`.
+9. Salva modifiche.
+
+**Nuovo campo su `User`**:
+
+```text
+AnonymizedAtUtc datetime?
+```
+Indica quando l'account è stato anonimizzato. Se valorizzato, tutti i login sono bloccati a prescindere da `IsDisabled`.
+
+**Nuovo valore enum `AccountActionTokenPurpose`**:
+
+```text
+DeleteAccount = 3
+```
+
+---
+
+### 7.1.2 — Backend: esportazione portabilità dati (GDPR art. 20)
+
+**Nuovo DTO**: `UserDataExportDTO`
+
+```text
+UserDataExportDTO
+  Profile: UserProfileDTO (email, nome, cognome, telefono, dataRegistrazione, ruolo)
+  Security: AccountSecurityDTO (provider, ultimo login, auth version)
+  Ordini: List<OrdineSummaryDTO>
+  Biglietti: List<BigliettoSummaryDTO>
+  Credito: List<MovimentoCreditoExportDTO>
+  ExternalLogins: List<ExternalLoginInfoDTO>
+  RichiestoIl: DateTime
+  Formato: "JSON" / "CSV"
+```
+
+**Nuovo endpoint**: `POST /auth/me/export` [Authenticated]
+
+- Restituisce JSON strutturato con TUTTI i dati personali dell'utente.
+- Non richiede token di conferma (l'utente è già autenticato).
+- Audit `UserDataExported`.
+
+**Nuovo endpoint admin**: `POST /admin/utenti/{id}/export` [AdminOnly]
+
+- Stesso comportamento, accessibile solo da Admin.
+- Audit con `actorUserId`.
+
+---
+
+### 7.1.3 — Backend: toggle IsDisabled (GDPR art. 18 — limitazione)
+
+**Nuovo endpoint**: `POST /admin/utenti/{id}/disable` e `POST /admin/utenti/{id}/enable` [AdminOnly]
+
+- Abilita/disabilita l'account.
+- Se l'utente è anonimizzato (`AnonymizedAtUtc != null`), restituire errore.
+- Se si disabilita l'ultimo admin, restituire errore.
+- Audit `AccountDisabled` / `AccountEnabled`.
+- Disabilitare revoca refresh token; riabilitare non li ripristina.
+
+---
+
+### 7.1.4 — Backend: nuovi endpoint riepilogativi
+
+| Endpoint | Auth | Scopo |
+| --- | --- | --- |
+| `POST /auth/me/export` | `Authenticated` | Esporta tutti i dati personali in JSON |
+| `POST /auth/me/delete/request` | `Authenticated` | Richiede cancellazione account (invia email conferma) |
+| `POST /auth/me/delete/confirm` | `Anonymous` | Conferma cancellazione con token email |
+| `DELETE /admin/utenti/{id}` | `AdminOnly` | Cancella/anomizza utente (admin) |
+| `POST /admin/utenti/{id}/export` | `AdminOnly` | Esporta dati personali utente |
+| `POST /admin/utenti/{id}/disable` | `AdminOnly` | Disabilita account |
+| `POST /admin/utenti/{id}/enable` | `AdminOnly` | Riabilita account |
+
+---
+
+### 7.1.5 — Modifiche a `AuthService.LoginAsync`
+
+Estendere `LoginAsync` per bloccare login su account anonimizzati:
+
+```csharp
+if (user.AnonymizedAtUtc is not null)
+    throw new UnauthorizedAccessException("Credenziali non valide");
+```
+
+---
+
+### 7.1.6 — Modifiche a `IAccountEmailService` / `AccountEmailService`
+
+Aggiungere metodo:
+
+```csharp
+Task<EmailSendResult> SendAccountDeletionConfirmationAsync(string toEmail, string toName, string confirmationUrl)
+```
+
+Template email: conferma cancellazione con link monouso, warning su irreversibilità, riferimento a obblighi fiscali per conservazione transazioni.
+
+---
+
+### 7.1.7 — Frontend: sezione "Privacy e dati" nel profilo
+
+Aggiungere a `profilo.html` nella sezione "Sicurezza account":
+
+- **Pulsante "Esporta i miei dati"**: chiama `POST /auth/me/export`, scarica JSON.
+- **Pulsante "Cancella il mio account"**: apre modale di conferma con:
+  - Warning: "La cancellazione è irreversibile. I dati delle transazioni (ordini, biglietti, credito) saranno conservati in forma anonima per obblighi fiscali (10 anni)."
+  - Campo: "Scrivi CANCELLA per confermare" (anti-click accidentale).
+  - Bottone "Richiedi cancellazione" che chiama `POST /auth/me/delete/request`.
+  - Messaggio: "Abbiamo inviato un'email di conferma. Clicca il link per completare la cancellazione."
+
+---
+
+### 7.1.8 — Frontend: pagina `conferma-cancellazione.html`
+
+Nuova pagina pubblica che:
+- Legge `?token=` dalla query string.
+- Chiama `POST /auth/me/delete/confirm` con il token.
+- Mostra esito: successo ("Account cancellato. Grazie per aver usato CineBase.") o errore ("Token non valido, scaduto o già utilizzato.").
+- In caso di successo, cancella token da localStorage e reindirizza a `index.html`.
+
+---
+
+### 7.1.9 — Frontend: azioni admin in `utenti.html`
+
+Aggiungere alla tabella utenti in `utenti.html`:
+
+- **Colonna "Stato"**: badge `Attivo` (verde), `Disabilitato` (grigio), `Anonimizzato` (rosso).
+- **Azione "Disabilita/Riabilita"**: toggle con conferma.
+- **Azione "Esporta dati"**: scarica JSON dei dati dell'utente.
+- **Azione "Cancella utente"**: modale di conferma con:
+  - Warning: "Stai per anonimizzare tutti i dati personali di questo utente. Ordini e biglietti saranno conservati in forma anonima. Operazione irreversibile."
+  - Campo: "Scrivi il nome utente per confermare."
+  - Bottone "Cancella utente" che chiama `DELETE /admin/utenti/{id}`.
+- **Blocco UI**: se l'utente target è l'ultimo admin, il pulsante "Cancella" è disabilitato con tooltip "Non puoi cancellare l'ultimo admin".
+- **Blocco UI**: se l'utente target è già anonimizzato, tutte le azioni tranne "Esporta dati" sono disabilitate.
+
+---
+
+### 7.1.10 — Variabili environment
+
+```env
+# GDPR / Account deletion
+ACCOUNT_DELETION_TOKEN_TTL_MINUTES=60
+```
+
+---
+
+### 7.1.11 — Test automatici minimi
+
+**Backend** (`tests/backend/Integration/AccountDeletionIntegrationTests.cs`):
+
+- AD1: Export dati utente con ordini e biglietti → OK
+- AD2: Export dati utente senza transazioni → OK vuoto
+- AD3: Richiesta cancellazione invia email con token
+- AD4: Conferma cancellazione con token valido → account anonimizzato
+- AD5: Conferma cancellazione con token scaduto → rifiutato
+- AD6: Conferma cancellazione con token riusato → rifiutato
+- AD7: Login dopo anonimizzazione → rifiutato
+- AD8: Admin cancella utente → anonimizzazione immediata
+- AD9: Admin non può cancellare ultimo admin
+- AD10: Admin non può cancellare admin se rimarrebbe zero admin
+- AD11: Toggle IsDisabled → OK
+- AD12: Toggle IsDisabled ultimo admin → bloccato
+- AD13: Toggle IsDisabled utente anonimizzato → bloccato
+- AD14: Anonimizzazione preserva ordini e biglietti (userId intatto)
+- AD15: Anonimizzazione cancella refresh token
+- AD16: Anonimizzazione cancella show posti stato
+- AD17: PowerUser non può accedere a endpoint admin cancellazione
+- AD18: User non può accedere a endpoint admin cancellazione
+- AD19: Audit scritto per cancellazione e export
+
+**Frontend** (manuale/smoke):
+- Profilo: pulsante esporta dati scarica JSON
+- Profilo: flusso cancellazione con modale e link email
+- `conferma-cancellazione.html`: token valido mostra successo
+- `conferma-cancellazione.html`: token invalido mostra errore
+- `utenti.html`: admin vede colonna stato e azioni
+- `utenti.html`: admin cancella utente con modale
+- `utenti.html`: admin non può cancellare ultimo admin (pulsante disabilitato)
+
+---
+
+### 7.1.12 — Nuovi file previsti
+
+**Backend**:
+- `Services/IAccountDeletionService.cs`
+- `Services/AccountDeletionService.cs`
+- `DTO/UserDataExportDTO.cs`
+- `Model/AccountActionTokenPurpose.cs` (modifica: aggiungere `DeleteAccount = 3`)
+- `Model/User.cs` (modifica: aggiungere `AnonymizedAtUtc`)
+- `Services/AuthService.cs` (modifica: bloccare login account anonimizzati)
+- `Services/IAccountEmailService.cs` (modifica: `SendAccountDeletionConfirmationAsync`)
+- `Services/AccountEmailService.cs` (modifica)
+- `Endpoints/AuthEndpoints.cs` (modifica: nuovi endpoint `/auth/me/...`)
+- `Endpoints/AdminUtentiEndpoints.cs` (modifica: nuovi endpoint disable/enable/delete/export)
+- `Data/FilmDbContext.cs` (modifica: nuovo campo User)
+- `Migrations/..._AddAccountDeletionFields.cs` (nuova migration)
+
+**Test**:
+- `tests/backend/Integration/AccountDeletionIntegrationTests.cs`
+- `tests/backend/Integration/CustomWebApplicationFactory.cs` (modifica: helper per utenti anonimizzati)
+
+**Frontend**:
+- `frontend/CineBase.Web/wwwroot/conferma-cancellazione.html`
+- `frontend/CineBase.Web/wwwroot/js/pages/conferma-cancellazione.js`
+- `frontend/CineBase.Web/wwwroot/profilo.html` (modifica: sezione privacy)
+- `frontend/CineBase.Web/wwwroot/js/pages/profilo.js` (modifica)
+- `frontend/CineBase.Web/wwwroot/utenti.html` (modifica: azioni admin)
+- `frontend/CineBase.Web/wwwroot/js/pages/utenti.js` (modifica)
+- `frontend/CineBase.Web/wwwroot/js/api.js` (modifica: nuovi metodi)
+- `frontend/CineBase.Web/wwwroot/js/route-guard.js` (modifica: nuova pagina)
+
+---
+
+### 7.1.13 — Criteri di accettazione specifici
+
+1. Utente autenticato può esportare tutti i suoi dati personali in JSON.
+2. Utente autenticato può richiedere la cancellazione del proprio account.
+3. La cancellazione richiede doppia conferma via email (link con token temporaneo single-use).
+4. Dopo la cancellazione, i dati personali sono anonimizzati (email → placeholder, nome/cognome → "Utente Anonimo", password hash → null).
+5. Dopo la cancellazione, ordini, biglietti e movimenti credito sono conservati con userId intatto ma dati personali non più recuperabili.
+6. Dopo la cancellazione, il login con le vecchie credenziali è impossibile.
+7. Admin può cancellare/anomizzare un account utente senza conferma email del target.
+8. Admin non può cancellare l'ultimo admin.
+9. Admin non può cancellare un admin se rimarrebbe zero admin.
+10. Admin può disabilitare/riabilitare account.
+11. Admin non può disabilitare l'ultimo admin.
+12. Admin può esportare i dati personali di qualsiasi utente.
+13. Ogni operazione di cancellazione, export, disable/enable produce audit log.
+14. Utenti anonimizzati non possono effettuare login né social login.
+15. Build backend e frontend verdi.
+16. Test automatici backend specifici tutti verdi.
+17. `backend/.env.example` aggiornato.
+
+---
+
+### 7.1.14 — Stima effort
+
+| Attività | Tempo stimato |
+| --- | --- |
+| Enum `DeleteAccount`, campo `AnonymizedAtUtc`, migration | 30-45 min |
+| `AccountDeletionService` (anonimizzazione, export, cancellazione) | 90-150 min |
+| Nuovi endpoint auth/admin (7 endpoint) | 60-90 min |
+| Modifiche `AuthService` (blocco login anonimizzati) | 15-30 min |
+| Estensione `AccountEmailService` (email conferma cancellazione) | 30-45 min |
+| Frontend profilo (export, cancellazione) | 60-90 min |
+| Frontend `conferma-cancellazione.html` | 30-45 min |
+| Frontend `utenti.html` (azioni admin GDPR) | 60-90 min |
+| Test backend (19 test) | 90-120 min |
+| Smoke test e verifica manuale | 30-60 min |
+| Documentazione e `.env.example` | 15-30 min |
+| **Totale realistico** | **1-1.5 giornate tecniche** |
+
+---
+
+### 7.1.15 — Checklist fase
+
+- [ ] Enum `DeleteAccount` aggiunto a `AccountActionTokenPurpose`
+- [ ] Campo `AnonymizedAtUtc` aggiunto a `User` + migration
+- [ ] `AccountDeletionService` implementato
+- [ ] Endpoint cancellazione/export/toggle mappati
+- [ ] `AuthService` blocca login account anonimizzati
+- [ ] Email conferma cancellazione implementata
+- [ ] Frontend profilo: export dati e richiesta cancellazione
+- [ ] Frontend `conferma-cancellazione.html` creato
+- [ ] Frontend `utenti.html`: azioni admin GDPR
+- [ ] `api.js`, `route-guard.js` aggiornati
+- [ ] Test backend account deletion verdi
+- [ ] Build backend verde
+- [ ] Build frontend verde
+- [ ] `.env.example` aggiornato
+
+---
+
 ### FASE 8 - Test automatici estesi auth/security
 
 **Obiettivo**: portare la nuova superficie auth sotto copertura automatica robusta.
@@ -1221,6 +1603,7 @@ dotnet build frontend/CineBase.Web/CineBase.Web.csproj
 - `tests/backend/Integration/PasswordCredentialsIntegrationTests.cs`
 - `tests/backend/Integration/ExternalAuthIntegrationTests.cs`
 - `tests/backend/Integration/AdminUserSecurityIntegrationTests.cs`
+- `tests/backend/Integration/AccountDeletionIntegrationTests.cs`
 - eventuali estensioni a `AuthIntegrationTests.cs` e `RbacIntegrationTests.cs`
 
 **Aggiornare `CustomWebApplicationFactory`**:
@@ -1229,7 +1612,8 @@ dotnet build frontend/CineBase.Web/CineBase.Web.csproj
 - fake provider OIDC Google/Microsoft o fake `IExternalAuthProvider`;
 - helper per creare utenti social-only;
 - helper per creare token reset/invito quando serve;
-- helper per leggere audit log.
+- helper per leggere audit log;
+- helper per creare utenti anonimizzati.
 
 **Casi test obbligatori**:
 
@@ -1273,6 +1657,18 @@ Admin utenti:
 - cambio ruolo revoca sessioni;
 - audit presente.
 
+Account deletion e GDPR:
+
+- export dati utente con e senza transazioni;
+- richiesta cancellazione invia email;
+- conferma cancellazione con token valido/scaduto/riusato;
+- login bloccato dopo anonimizzazione;
+- admin delete utente;
+- admin non può cancellare ultimo admin;
+- toggle IsDisabled e vincoli;
+- anonimizzazione preserva ordini/biglietti;
+- RBAC endpoint admin cancellazione.
+
 RBAC e regressione:
 
 - endpoint `utenti` AdminOnly;
@@ -1295,6 +1691,7 @@ dotnet test tests/backend/FilmAPI.Tests.csproj
 - [ ] Test password/reset aggiunti
 - [ ] Test social aggiunti
 - [ ] Test admin utenti aggiunti
+- [ ] Test account deletion aggiunti
 - [ ] Test RBAC estesi
 - [ ] Suite backend verde
 
@@ -1467,6 +1864,9 @@ Nuovi file probabili:
 - `Services/IUserSecurityAuditService.cs`
 - `Services/UserSecurityAuditService.cs`
 - `Services/RedirectUrlValidator.cs`
+- `Services/IAccountDeletionService.cs`
+- `Services/AccountDeletionService.cs`
+- `DTO/UserDataExportDTO.cs`
 
 ## 7.2 Frontend `frontend/CineBase.Web/wwwroot/`
 
@@ -1489,10 +1889,12 @@ Nuovi file:
 - `recupera-password.html`
 - `reimposta-password.html`
 - `social-login-complete.html`
+- `conferma-cancellazione.html`
 - `utenti.html`
 - `js/pages/recupera-password.js`
 - `js/pages/reimposta-password.js`
 - `js/pages/social-login-complete.js`
+- `js/pages/conferma-cancellazione.js`
 - `js/pages/utenti.js`
 
 ## 7.3 Test
@@ -1508,6 +1910,7 @@ Nuovi file:
 - `tests/backend/Integration/PasswordCredentialsIntegrationTests.cs`
 - `tests/backend/Integration/ExternalAuthIntegrationTests.cs`
 - `tests/backend/Integration/AdminUserSecurityIntegrationTests.cs`
+- `tests/backend/Integration/AccountDeletionIntegrationTests.cs`
 
 ## 7.4 Configurazione e documentazione
 
@@ -1556,6 +1959,7 @@ Nuovi file:
 | Admin invite | create Admin/Power, duplicate email, non-admin forbidden, invito completato |
 | Role management | promozione User locale, blocco social-only, blocco ultimo admin, revoca token |
 | Audit | eventi sensibili creati con actor/user corretti |
+| Account deletion | export dati, richiesta/conferma cancellazione, token scaduto/riusato, anonimizzazione preserva transazioni, blocco login post-anonimizzazione, admin delete, admin non può cancellare ultimo admin, toggle IsDisabled, RBAC endpoint admin |
 | Redirect | redirect esterni rifiutati in login/social flow |
 
 ## 9.2 Test automatici frontend
@@ -1596,12 +2000,14 @@ Se si decide di introdurre Playwright, limitarsi a smoke essenziali:
 | Cambio/reset password backend | 90-150 min |
 | Social login backend Google/Microsoft | 180-300 min |
 | Admin utenti backend | 90-180 min |
+| GDPR: cancellazione, portabilità, anonimizzazione | 480-720 min (1-1.5 giornate) |
 | Frontend auth/reset/profilo | 120-210 min |
 | Frontend admin utenti | 120-210 min |
+| Frontend GDPR (profilo privacy, conferma cancellazione, admin azioni) | 120-180 min |
 | Test automatici backend | 180-300 min |
 | Smoke/manual verification | 60-120 min |
 | Documentazione finale | 30-60 min |
-| **Totale realistico** | **2-4 giornate tecniche**, dipendente dalla disponibilità credenziali Google/Microsoft reali |
+| **Totale realistico** | **3-6 giornate tecniche**, dipendente dalla disponibilità credenziali Google/Microsoft reali |
 
 ---
 
@@ -1639,6 +2045,12 @@ L'Iterazione 5 può essere marcata completata solo se:
 28. `backend/.env.example` documenta tutte le variabili nuove.
 29. `status.md` e `changelog.md` sono aggiornati.
 30. Eventuali test provider reali non eseguiti sono dichiarati esplicitamente con motivo.
+31. Utente autenticato può esportare tutti i suoi dati personali in formato JSON strutturato.
+32. Utente può richiedere la cancellazione del proprio account con doppia conferma via email; la cancellazione anonimizza i dati personali ma conserva ordini/biglietti/movimenti credito per obblighi fiscali.
+33. Admin può cancellare/anomizzare account utente; non può cancellare l'ultimo admin né lasciare il sistema senza admin.
+34. Admin può disabilitare e riabilitare account; non può disabilitare l'ultimo admin.
+35. Account anonimizzati non possono effettuare login né social login.
+36. Ogni operazione GDPR (export, cancellazione, disable/enable) produce audit log.
 
 ---
 

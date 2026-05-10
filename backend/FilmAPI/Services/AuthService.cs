@@ -282,7 +282,8 @@ public partial class AuthService : IAuthService
         ValidateNewPassword(dto.NewPassword);
 
         var entity = await _tokenService.ConsumeTokenAsync(dto.Token, AccountActionTokenPurpose.PasswordReset)
-                     ?? await _tokenService.ConsumeTokenAsync(dto.Token, AccountActionTokenPurpose.SetPassword);
+                     ?? await _tokenService.ConsumeTokenAsync(dto.Token, AccountActionTokenPurpose.SetPassword)
+                     ?? await _tokenService.ConsumeTokenAsync(dto.Token, AccountActionTokenPurpose.AdminInvite);
 
         if (entity is null)
             throw new InvalidOperationException("Token non valido, scaduto o già utilizzato");
@@ -294,11 +295,16 @@ public partial class AuthService : IAuthService
         user.LocalCredentialsEnabled = true;
         user.PasswordChangedAtUtc = DateTime.UtcNow;
         user.MustChangePassword = false;
+        user.IsDisabled = false;
         user.AuthVersion++;
 
         await RevokeAllUserRefreshTokensAsync(entity.UserId);
 
-        await _auditService.LogAsync("PasswordResetCompleted", entity.UserId, actorUserId: entity.UserId,
+        var eventType = entity.Purpose == AccountActionTokenPurpose.AdminInvite
+            ? "AdminUserCreated"
+            : "PasswordResetCompleted";
+
+        await _auditService.LogAsync(eventType, entity.UserId, actorUserId: entity.UserId,
             ipAddress: context.RequestIp, userAgent: context.UserAgent);
         await _context.SaveChangesAsync();
     }

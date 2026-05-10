@@ -2,6 +2,41 @@
 
 ## 2026-05-10
 
+### Iterazione 5 — FASE 5: Backend admin utenti: creazione, invito, elevazione e hardening ruoli
+
+#### Added — DTOs
+- `backend/FilmAPI/DTO/UserAdminDTO.cs`: `AdminUserListItemDTO` (con `IsDisabled`, `LocalCredentialsEnabled`, `AuthVersion`, `LastLoginAtUtc`, `LastLoginProvider`, `ExternalProviders`), `AdminUserPagedResultDTO`, `CreateAdminUserInviteDTO`, `AdminUserSecurityDTO`
+
+#### Added — Endpoints
+- `GET /admin/utenti?page=&pageSize=&search=&role=` [AdminOnly]: listing paginato e filtrabile
+- `POST /admin/utenti/inviti` [AdminOnly]: crea invito PowerUser/Admin con email (utente creato disabilitato, senza password locale; completamento via reset-password con token `AdminInvite`)
+- `POST /admin/utenti/{id}/password-setup` [AdminOnly]: invia link impostazione password a utente esistente
+- `GET /admin/utenti/{id}/security` [AdminOnly]: dettaglio sicurezza utente e provider collegati
+
+#### Changed — Endpoints
+- `PUT /admin/utenti/{id}/ruolo` [AdminOnly, hardenizzato]: ora incrementa `AuthVersion`, revoca refresh token, blocca promozione social-only, blocca promozione account disabilitati, previene downgrade ultimo admin, scrive audit `RoleChanged`, ritorna `AdminUserListItemDTO`
+
+#### Changed — AuthService
+- `ResetPasswordAsync`: aggiunto supporto token `AdminInvite`; completa invito impostando password, abilitando credenziali locali e sbloccando account (`IsDisabled = false`); audit `AdminUserCreated`
+
+#### Changed — UserAdminService
+- Iniettati `IAccountTokenService`, `IAccountEmailService`, `IUserSecurityAuditService`
+- `GetUsersPagedAsync`: listing paginato con ricerca email/nome/cognome e filtro ruolo
+- `CreateInviteAsync`: crea utente con ruolo target, `PasswordHash = null`, `IsDisabled = true`, invia email con token `AdminInvite`
+- `SendPasswordSetupAsync`: invia link `SetPassword` a utente esistente
+- `UpdateUserRoleAsync`: validazioni forti (social-only bloccato, disabilitato bloccato, ultimo admin protetto, `AuthVersion++`, revoca token, audit)
+
+#### Added — Tests
+- `tests/backend/Integration/AdminUserSecurityIntegrationTests.cs`: 30 test (paginazione, filtri, inviti PowerUser/Admin, RBAC, email duplicata, completamento invito, promozione locale, blocco social-only, blocco disabilitato, ultimo admin, downgrade, revoca token, `AuthVersion`, security detail, setup password)
+
+#### Verified
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK** (0 warning, 0 errori)
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **305/305 PASS, 0 FAIL, 0 SKIP**
+
+---
+
+## 2026-05-10
+
 ### Iterazione 5 — FASE 4: Backend social login Google/Microsoft per utenti `User`
 
 #### Added — External Auth DTOs
