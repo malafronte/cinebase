@@ -18,8 +18,10 @@ Data aggiornamento: 2026-05-10
 | FASE 6.1 - Fix e miglioramenti profilo, cinema preferito e UX account | **Completata** | 2026-05-10 | Recupero password anti-enumerazione rifinito; cinema preferito persistente da `my-cinemas`; profilo riorganizzato in dashboard con accordion; ordini/biglietti paginati; navbar Biglietti apre la sezione dedicata; backend 305/305 PASS; frontend build OK |
 | FASE 7 - Frontend admin gestione utenti elevati | **Completata** | 2026-05-10 | Nuova pagina `utenti.html` con tabella paginata/filtrata, modali invito PowerUser/Admin, cambio ruolo hardenizzato, dettaglio sicurezza, invio setup password; sidebar link visibile solo Admin; route guard AdminOnly; UI theme-aware con brand token; 305/305 PASS; frontend build OK |
 | FASE 7.1 - GDPR: cancellazione account, portabilità dati e anonimizzazione | **Pianificata** | - | Auto-cancellazione con conferma email; cancellazione admin; export dati personali (JSON); anonimizzazione selettiva; toggle IsDisabled |
-| FASE 8 - Test automatici estesi auth/security | **Pianificata** | - | Integration test per password, social, admin utenti, GDPR, RBAC, audit, token replay |
-| FASE 9 - Smoke test runtime e verifica manuale sicurezza | **Pianificata** | - | Verifica browser completa Admin/Power/User/anonimo, provider reali, email reale |
+| FASE 7.2 - CinemaStaff scoped per cinema e permessi operativi | **Pianificata** | - | Nuovo ruolo operativo `CinemaStaff` con assegnazioni per cinema e capability `ValidateTickets`, `TopUpCredit`, `ManageShows`; enforcement backend per cinema; UI admin assegnazioni; route guard operativa |
+| FASE 7.3 - Hardening frontend pagine protette e UX route guard | **Completata** | 2026-05-10 | `route-guard-pending` globale, attesa `auth:ready`, `RouteGuard.whenReady()` e bootstrap differito di shell/API/template; template statico accettato; no flicker percepibile nei test manuali; frontend build OK |
+| FASE 8 - Test automatici estesi auth/security | **Pianificata** | - | Integration test per password, social, admin utenti, CinemaStaff scoped, GDPR, RBAC, audit, token replay |
+| FASE 9 - Smoke test runtime e verifica manuale sicurezza | **Pianificata** | - | Verifica browser completa Admin/Power/CinemaStaff/User/anonimo, provider reali, email reale |
 | FASE 10 - Documentazione finale | **Pianificata** | - | Aggiornamento `status.md`, `changelog.md`, `.env.example`, tutorial social login |
 
 ### Riepilogo FASE 1 — Modello dati credenziali, provider esterni e audit
@@ -252,11 +254,11 @@ Data aggiornamento: 2026-05-10
 - `PasswordHash` nullable per account social-only; `LocalCredentialsEnabled` distingue credenziali locali
 - `AuthVersion` incrementato su cambio password, reset password e cambio ruolo; JWT invalida via refresh token revocation
 
-**Inventario frontend auth** (aggiornato post-FASE 6):
-- `route-guard.js`: 25 pagine in `PAGE_PERMISSIONS`, incluse `recupera-password.html`, `reimposta-password.html`, `social-login-complete.html`.
-- `auth.js`: token lifecycle completo (`login`, `register`, `refresh`, `logout`, JWT parsing), helper redirect sicuro, avvio social login e metodi password/account security.
+**Inventario frontend auth** (aggiornato post-FASE 7.3):
+- `route-guard.js`: 25 pagine in `PAGE_PERMISSIONS`, incluse `recupera-password.html`, `reimposta-password.html`, `social-login-complete.html`; stato globale `route-guard-pending` per nascondere subito le pagine protette; `RouteGuard.whenReady()` per coordinare il bootstrap.
+- `auth.js`: token lifecycle completo (`login`, `register`, `refresh`, `logout`, JWT parsing), helper redirect sicuro, avvio social login e metodi password/account security; emette evento `auth:ready` per sbloccare il guard quando serve il proactive refresh.
 - `login.js`, `registrazione.js`, `profilo.js`: pagine auth aggiornate con social login, recupero/reset e sicurezza account.
-- `api.js`: `apiFetch` con auto-refresh token, redirect a login su 401, metodi external exchange/account security/admin utenti v2.
+- `api.js`: `apiFetch` con auto-refresh token, attesa del route guard prima delle fetch, redirect a login su 401, metodi external exchange/account security/admin utenti v2.
 
 **Inventario email/SMTP**:
 - `IEmailService` / `EmailService`: solo `SendOrderTicketsAsync` per biglietti
@@ -325,6 +327,28 @@ Data aggiornamento: 2026-05-10
 **Verifica**:
 - `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **305/305 PASS, 0 FAIL, 0 SKIP**.
 - `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK** (0 warning, 0 errori).
+
+### Riepilogo FASE 7.3 — Hardening frontend pagine protette e UX route guard
+
+**Modificati (5)**:
+- `frontend/CineBase.Web/wwwroot/js/route-guard.js`: introdotti `route-guard-pending`, attesa `auth:ready`, `RouteGuard.whenReady()`, redirect uniformati con `window.location.replace(...)` e risoluzione del guard prima del rendering visibile.
+- `frontend/CineBase.Web/wwwroot/js/auth.js`: emesso evento `auth:ready` dopo l'inizializzazione di `window.Auth`.
+- `frontend/CineBase.Web/wwwroot/js/api.js`: `apiFetch` ora aspetta l'esito del route guard prima di eseguire fetch su pagine protette.
+- `frontend/CineBase.Web/wwwroot/js/template-loader.js`: navbar/footer attendono l'autorizzazione prima di caricare il layout.
+- `frontend/CineBase.Web/wwwroot/js/admin-shell.js`: la shell admin viene montata solo dopo autorizzazione confermata.
+
+**Decisione confermata**:
+- Il template statico servito da `wwwroot` resta accettato come parte del modello frontend.
+- Il requisito di sicurezza riguarda il rendering visibile, i contenuti dinamici e l'enforcement backend/API, non il blocco del download del file HTML.
+
+**Verifica**:
+- `node --check frontend/CineBase.Web/wwwroot/js/route-guard.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/auth.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/api.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/template-loader.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/admin-shell.js`: **OK**.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK** (0 warning, 0 errori).
+- Verifica manuale utente sulle pagine protette: esito positivo dichiarato in sessione.
 
 ## Stato Iterazione 4.1
 

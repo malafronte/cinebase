@@ -2,6 +2,33 @@
 
 ## 2026-05-10
 
+### Iterazione 5 — FASE 7.3: Hardening frontend pagine protette e UX route guard
+
+#### Changed — Route guard e bootstrap frontend
+- `frontend/CineBase.Web/wwwroot/js/route-guard.js`: introdotti stato globale `route-guard-pending`, attesa `auth:ready`, `RouteGuard.whenReady()` e hide immediato delle pagine protette fino alla risoluzione dell'autorizzazione; redirect del guard uniformati con `window.location.replace(...)`.
+- `frontend/CineBase.Web/wwwroot/js/auth.js`: emesso evento `auth:ready` per sincronizzare il guard con l'inizializzazione di `window.Auth` e permettere il proactive refresh senza flash della UI.
+- `frontend/CineBase.Web/wwwroot/js/api.js`: `apiFetch` ora aspetta l'esito del route guard prima di avviare richieste verso API protette.
+- `frontend/CineBase.Web/wwwroot/js/template-loader.js`: caricamento di navbar/footer rinviato finché il guard non autorizza la pagina.
+- `frontend/CineBase.Web/wwwroot/js/admin-shell.js`: la shell admin non viene più montata prima della conferma di autorizzazione.
+
+#### Changed — Documentazione
+- `docs/project/dev_iteration/5/PianoDiLavoro.md`: aggiunta e poi riallineata `FASE 7.3` come fase di hardening UX/frontend coerente con il modello accettato di template statico servito da `wwwroot`.
+
+#### Notes — Modello accettato
+- Il template statico delle pagine protette rimane scaricabile e questo è considerato accettabile.
+- Il requisito di sicurezza si applica al rendering visibile, ai contenuti dinamici e all'enforcement backend/API, non al blocco del file HTML statico.
+
+#### Verified
+- `node --check frontend/CineBase.Web/wwwroot/js/route-guard.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/auth.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/api.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/template-loader.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/admin-shell.js`: **OK**.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK** (0 warning, 0 errori).
+- Verifica manuale utente sulle pagine protette: esito positivo dichiarato in sessione.
+
+---
+
 ### Iterazione 5 — FASE 7: Frontend admin gestione utenti elevati
 
 #### Added — Frontend admin page

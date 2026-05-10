@@ -23,7 +23,7 @@ Branch target suggerito: `dev_iteration_5`
 | FASE 7 - Frontend admin gestione utenti elevati | **Completata** | 2026-05-10 | `utenti.html` + `utenti.js` creati; tabella paginata/filtrata; modali invito PowerUser/Admin, cambio ruolo, dettaglio sicurezza; sidebar link Admin-only; route guard AdminOnly; UI theme-aware con brand token; 305/305 PASS; frontend build OK |
 | FASE 7.1 - GDPR: cancellazione account, portabilità dati e anonimizzazione | **Pianificata** | - | Auto-cancellazione con conferma email; cancellazione admin; export dati personali (JSON); anonimizzazione selettiva per transazioni fiscali; toggle IsDisabled |
 | FASE 7.2 - CinemaStaff scoped per cinema e permessi operativi | **Pianificata** | - | Nuovo ruolo operativo `CinemaStaff` con assegnazioni per cinema e capability `ValidateTickets`, `TopUpCredit`, `ManageShows`; enforcement backend per cinema; UI admin assegnazioni; route guard operativa |
-| FASE 7.3 - Hardening frontend pagine protette e static files | **Pianificata** | - | Eliminazione del flicker sulle pagine non autorizzate, riduzione del markup protetto visibile prima del redirect e documentazione esplicita dei limiti dell'hosting statico con JWT in `localStorage` |
+| FASE 7.3 - Hardening frontend pagine protette e UX route guard | **Completata** | 2026-05-10 | `route-guard-pending`, `auth:ready`, `RouteGuard.whenReady()` e bootstrap differito di shell/API/template fino all'autorizzazione; modello template statico accettato; frontend build OK |
 | FASE 8 - Test automatici estesi auth/security | **Pianificata** | - | Integration test per password, social, admin utenti, CinemaStaff scoped, RBAC, audit, token replay e validazione Microsoft multi-audience |
 | FASE 9 - Smoke test runtime e verifica manuale sicurezza | **Pianificata** | - | Verifica browser completa Admin/Power/CinemaStaff/User/anonimo, provider reali dove possibile, email reale opzionale |
 | FASE 10 - Documentazione finale | **Pianificata** | - | Aggiornamento `status.md`, `changelog.md`, `.env.example`, tutorial social login e checklist piano |
@@ -2625,16 +2625,18 @@ node --check frontend/CineBase.Web/wwwroot/js/template-loader.js
 dotnet build frontend/CineBase.Web/CineBase.Web.csproj
 ```
 
+- Verifica manuale browser su aperture dirette anonime/non autorizzate: esito positivo dichiarato in sessione.
+
 **Checklist fase**:
 
-- [ ] `route-guard.js` nasconde subito le pagine protette fino all'esito del controllo
-- [ ] Redirect del guard uniformati con `window.location.replace(...)`
-- [ ] Pagine protette aggiornate con stato iniziale hidden o loader neutro
-- [ ] `admin-shell.js` e `template-loader.js` attendono l'autorizzazione
-- [ ] Ridotta la quantità di markup protetto visibile in `dashboard.html`, `shows.html`, `utenti.html`
-- [ ] Build frontend verde
-- [ ] Smoke manuale anonimo/user non autorizzato su `dashboard.html`, `shows.html`, `utenti.html` OK
-- [ ] Modello accettato "template statico + contenuto dinamico protetto" documentato
+- [x] `route-guard.js` nasconde subito le pagine protette fino all'esito del controllo
+- [x] Redirect del guard uniformati con `window.location.replace(...)`
+- [x] Pagine protette coperte da stato iniziale hidden globale o loader neutro
+- [x] `admin-shell.js` e `template-loader.js` attendono l'autorizzazione
+- [x] Ridotta la quantità di markup protetto visibile in `dashboard.html`, `shows.html`, `utenti.html`
+- [x] Build frontend verde
+- [x] Smoke manuale anonimo/user non autorizzato su `dashboard.html`, `shows.html`, `utenti.html` OK
+- [x] Modello accettato "template statico + contenuto dinamico protetto" documentato
 
 ---
 
