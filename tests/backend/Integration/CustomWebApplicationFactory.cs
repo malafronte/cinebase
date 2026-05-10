@@ -3,6 +3,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using FilmAPI.Data;
 using FilmAPI.DTO;
+using FilmAPI.Model;
 using FilmAPI.Services;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -24,6 +25,8 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
     private readonly FakeStripePaymentGateway _stripeGateway = new();
     private readonly FakeEmailService _emailService = new();
     private readonly FakeAccountEmailService _accountEmailService = new();
+    private readonly FakeExternalAuthProvider _googleExternalAuth = new(ExternalLoginProvider.Google);
+    private readonly FakeExternalAuthProvider _microsoftExternalAuth = new(ExternalLoginProvider.Microsoft);
 
     public CustomWebApplicationFactory()
     {
@@ -33,6 +36,12 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
         Environment.SetEnvironmentVariable("LOGIN_RATE_LIMIT_WINDOW_SECONDS", "1");
         Environment.SetEnvironmentVariable("FORGOT_PASSWORD_RATE_LIMIT_PERMITS", "10000");
         Environment.SetEnvironmentVariable("FORGOT_PASSWORD_RATE_LIMIT_WINDOW_SECONDS", "1");
+        Environment.SetEnvironmentVariable("AUTH_EXTERNAL_STATE_TTL_MINUTES", "10");
+        Environment.SetEnvironmentVariable("AUTH_EXTERNAL_EXCHANGE_TTL_MINUTES", "2");
+        Environment.SetEnvironmentVariable("GOOGLE_OAUTH_CLIENT_ID", "fake-google-client-id");
+        Environment.SetEnvironmentVariable("GOOGLE_OAUTH_CLIENT_SECRET", "fake-google-client-secret");
+        Environment.SetEnvironmentVariable("MICROSOFT_OAUTH_CLIENT_ID", "fake-ms-client-id");
+        Environment.SetEnvironmentVariable("MICROSOFT_OAUTH_CLIENT_SECRET", "fake-ms-client-secret");
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -48,11 +57,17 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
             services.RemoveAll<IEmailService>();
             services.RemoveAll<IAccountEmailService>();
 
+            services.RemoveAll<IExternalAuthProvider>();
+            services.RemoveAll<GoogleExternalAuthProvider>();
+            services.RemoveAll<MicrosoftExternalAuthProvider>();
+
             services.AddDbContext<FilmDbContext>(options =>
             options.UseSqlite(_connection));
             services.AddSingleton<IStripePaymentGateway>(_stripeGateway);
             services.AddSingleton<IEmailService>(_emailService);
             services.AddSingleton<IAccountEmailService>(_accountEmailService);
+            services.AddSingleton<IExternalAuthProvider>(_googleExternalAuth);
+            services.AddSingleton<IExternalAuthProvider>(_microsoftExternalAuth);
 
             services.RemoveAll<IConfigureOptions<AuthenticationOptions>>();
 
@@ -80,6 +95,8 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
         _stripeGateway.Reset();
         _emailService.Reset();
         _accountEmailService.Reset();
+        _googleExternalAuth.Reset();
+        _microsoftExternalAuth.Reset();
 
         using var scope = Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<FilmDbContext>();
@@ -135,6 +152,8 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
     public FakeStripePaymentGateway StripeGateway => _stripeGateway;
     public FakeEmailService EmailService => _emailService;
     public FakeAccountEmailService AccountEmailService => _accountEmailService;
+    public FakeExternalAuthProvider GoogleExternalAuth => _googleExternalAuth;
+    public FakeExternalAuthProvider MicrosoftExternalAuth => _microsoftExternalAuth;
 }
 
 public class TestAuthHandler : AuthenticationHandler<AuthenticationSchemeOptions>
@@ -526,5 +545,69 @@ public sealed class FakeAccountEmailService : IAccountEmailService
             ForceFailure = false;
             FailureMessage = "SMTP fake failure";
         }
+    }
+}
+
+public sealed class FakeExternalAuthProvider : IExternalAuthProvider
+{
+    private readonly ExternalLoginProvider _provider;
+
+    public ExternalLoginProvider Provider => _provider;
+
+    public string? LastRedirectPath { get; private set; }
+    public string? LastState { get; private set; }
+    public string? LastCodeChallenge { get; private set; }
+    public string? LastNonce { get; private set; }
+    public string? LastCode { get; private set; }
+    public string? LastCodeVerifier { get; private set; }
+    public string? LastExpectedNonce { get; private set; }
+
+    public ExternalUserInfo? UserInfoToReturn { get; set; }
+    public bool ThrowOnExchange { get; set; }
+    public string ThrowMessage { get; set; } = "Provider error";
+    public int ExchangeCallCount { get; private set; }
+
+    public FakeExternalAuthProvider(ExternalLoginProvider provider)
+    {
+        _provider = provider;
+    }
+
+    public string BuildAuthorizationUrl(string state, string codeChallenge, string nonce)
+    {
+        LastState = state;
+        LastCodeChallenge = codeChallenge;
+        LastNonce = nonce;
+        return $"https://fake-provider.test/auth?state={state}&code_challenge={codeChallenge}&nonce={nonce}";
+    }
+
+    public Task<ExternalUserInfo> ExchangeCodeAsync(string code, string codeVerifier, string expectedNonce)
+    {
+        ExchangeCallCount++;
+        LastCode = code;
+        LastCodeVerifier = codeVerifier;
+        LastExpectedNonce = expectedNonce;
+
+        if (ThrowOnExchange)
+            throw new InvalidOperationException(ThrowMessage);
+
+        if (UserInfoToReturn is null)
+            throw new InvalidOperationException("Nessun ExternalUserInfo configurato nel fake provider.");
+
+        return Task.FromResult(UserInfoToReturn);
+    }
+
+    public void Reset()
+    {
+        LastRedirectPath = null;
+        LastState = null;
+        LastCodeChallenge = null;
+        LastNonce = null;
+        LastCode = null;
+        LastCodeVerifier = null;
+        LastExpectedNonce = null;
+        UserInfoToReturn = null;
+        ThrowOnExchange = false;
+        ThrowMessage = "Provider error";
+        ExchangeCallCount = 0;
     }
 }

@@ -80,6 +80,11 @@ builder.Services.AddScoped<IPagamentoService, PagamentoService>();
 builder.Services.AddScoped<IAccountTokenService, AccountTokenService>();
 builder.Services.AddScoped<IAccountEmailService, AccountEmailService>();
 builder.Services.AddScoped<IUserSecurityAuditService, UserSecurityAuditService>();
+builder.Services.AddScoped<IExternalAuthService, ExternalAuthService>();
+builder.Services.AddScoped<IExternalAuthProvider, GoogleExternalAuthProvider>();
+builder.Services.AddScoped<IExternalAuthProvider, MicrosoftExternalAuthProvider>();
+builder.Services.AddHttpClient<GoogleExternalAuthProvider>();
+builder.Services.AddHttpClient<MicrosoftExternalAuthProvider>();
 builder.Services.AddHostedService<RefreshTokenCleanupService>();
 builder.Services.AddHostedService<ExpiredHoldCleanupService>();
 

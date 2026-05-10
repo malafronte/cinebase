@@ -1,6 +1,6 @@
 # Stato Progetto
 
-Data aggiornamento: 2026-05-09
+Data aggiornamento: 2026-05-10
 
 ## Branch di lavoro
 - `dev_iteration_5` (iterazione 5 - autenticazione e identità)
@@ -12,6 +12,8 @@ Data aggiornamento: 2026-05-09
 | FASE 1 - Modello dati credenziali, provider esterni e audit | **Completata** | 2026-05-09 | Migration `AddAccountSecurityAndExternalLogins`; User esteso (PasswordHash nullable, NormalizedEmail, AuthVersion, IsDisabled); 5 nuove entità; 2 nuovi enum; migration applicata al DB reale; 198/198 PASS |
 | FASE 2 - Infrastruttura email account e token temporanei | **Completata** | 2026-05-09 | `AccountTokenService` con SHA-256; `AccountEmailService` SMTP; `UserSecurityAuditService`; `RedirectUrlValidator`; fake email nei test; 227/227 PASS |
 | FASE 3 - Backend cambio password e recupero password | **Completata** | 2026-05-09 | `POST /auth/change-password`, `forgot-password`, `reset-password`, `set-password/request`, `GET /auth/security/me`; rate limiting; revoca sessioni; 28 nuovi test; 255/255 PASS |
+| FASE 4 - Backend social login Google/Microsoft per utenti `User` | **Completata** | 2026-05-10 | OIDC Authorization Code + PKCE; Google aperto a email verificate; Microsoft aperto ad account personali e work/school; exchange code one-time; 20 nuovi test; 275/275 PASS |
+| FASE 5 - Backend admin utenti: creazione, invito, elevazione e hardening ruoli | **Pianificata** | - | Admin-only, promozione controllata, blocco social-only elevati, audit e invalidazione token |
 
 ### Riepilogo FASE 1 — Modello dati credenziali, provider esterni e audit
 
@@ -91,6 +93,72 @@ Data aggiornamento: 2026-05-09
 - PC23-PC26: security info, password uguale, password debole
 
 **Verifica**: Build OK, 255/255 PASS (227 originali + 28 nuovi), 0 FAIL, 0 SKIP.
+
+### Riepilogo FASE 4 — Backend social login Google/Microsoft per utenti `User`
+
+**Nuovi file (8)**:
+- `DTO/ExternalAuthDTO.cs` — DTO `ExternalProviderDTO`, `ExternalExchangeRequestDTO`
+- `Services/IExternalAuthProvider.cs` — interfaccia provider con `ExternalUserInfo` record
+- `Services/GoogleExternalAuthProvider.cs` — validazione ID token Google, PKCE, S256, verifica `email_verified == true`, nessun vincolo dominio
+- `Services/MicrosoftExternalAuthProvider.cs` — validazione ID token Microsoft multi-tenant (authority `common`), `tid`/`oid`/`sub`, issuer/tenant coherence, gestione account personali e work/school
+- `Services/IExternalAuthService.cs` — interfaccia orchestratore + `ExternalCallbackResult`
+- `Services/ExternalAuthService.cs` — orchestrazione completa: start (state+PKCE+nonce), callback (exchange code→provider→validate→create/link user→exchange code), exchange (consume code→generate JWT+refresh token)
+- `tests/backend/Integration/ExternalAuthIntegrationTests.cs` — 20 test integrazione
+
+**Nuove dipendenze**:
+- `Microsoft.IdentityModel.Protocols.OpenIdConnect` v8.18.0 per validazione OIDC metadata e firma
+
+**Modificati**:
+- `Endpoints/AuthEndpoints.cs`: 6 nuovi endpoint
+  - `GET /auth/external/providers` [Anonymous] — lista provider configurati
+  - `GET /auth/external/google/start?redirect=` [Anonymous] — avvia flusso Google
+  - `GET /auth/external/google/callback` [Anonymous] — callback Google
+  - `GET /auth/external/microsoft/start?redirect=` [Anonymous] — avvia flusso Microsoft
+  - `GET /auth/external/microsoft/callback` [Anonymous] — callback Microsoft
+  - `POST /auth/external/exchange` [Anonymous] — scambia exchange code con `AuthResponseDTO`
+- `Program.cs`: registrati `IExternalAuthService`, `GoogleExternalAuthProvider`, `MicrosoftExternalAuthProvider` in DI con `AddHttpClient` per typed clients
+- `CustomWebApplicationFactory.cs`: aggiunto `FakeExternalAuthProvider` per test isolati senza HTTP reale
+- `backend/.env.example`: già predisposto con variabili Google e Microsoft OIDC
+- `docs/tutorials/TUTORIAL_SOCIAL_LOGIN_GOOGLE_MICROSOFT.md`: tutorial aggiornato con quick reference card e guide passo-passo dettagliate per creazione credenziali Google e Microsoft
+
+**Regole implementate**:
+- Google: validazione `iss`, `aud`, firma, `exp`, `nonce`, `email_verified == true`; nessun vincolo sul dominio email (ammessi `gmail.com`, `issgreppi.it`, `outlook.com`, etc.)
+- Microsoft: validazione `iss`/tenant coherence, `aud`, firma, `exp`, `nonce`, `tid`, `oid`/`sub`; authority `common` per account personali + work/school; nessun filtro hard-coded su domini o tenant
+- PKCE S256 obbligatorio su entrambi i provider
+- State OAuth hashato (SHA-256), single-use, TTL configurabile (default 10 min)
+- Exchange code one-time (SHA-256), TTL configurabile (default 2 min)
+- Blocco social login per account `PowerUser` e `Admin`
+- Creazione automatica account `User` con `LocalCredentialsEnabled = false` per social-only
+- Linking a utente `User` esistente per email normalizzata
+- Nome/cognome derivati dal claim `name` del provider
+- Audit per `ExternalLoginSucceeded`, `ExternalLoginRejectedElevatedRole`, `ExternalLoginRejectedDomain`, `ExternalLoginLinked`
+- Redirect solo a path relativi interni (validatore `RedirectUrlValidator`)
+
+**Test**: 20 nuovi test in `ExternalAuthIntegrationTests.cs`:
+- EX1: lista provider configurati
+- EX2: Google valido crea account e restituisce token
+- EX3: Google stesso utente ritorna account esistente
+- EX4: Google linka utente locale esistente
+- EX5: Google rifiuta ruolo Admin elevato
+- EX6: Google dominio `issgreppi.it` accettato
+- EX7: Google dominio `outlook.com` accettato
+- EX8: Microsoft account personale crea utente
+- EX9: Microsoft account work/school crea utente
+- EX10: Microsoft dominio `issgreppi.it` accettato
+- EX11: Microsoft rifiuta ruolo PowerUser
+- EX12: Microsoft con email mancante rifiutato
+- EX13: state riusato rifiutato
+- EX14: state invalido rifiutato
+- EX15: exchange code riusato rifiutato
+- EX16: exchange code invalido rifiutato
+- EX17: redirect validato (esterno normalizzato)
+- EX18: errore provider restituisce errore frontend
+- EX19: provider multipli linkabili allo stesso account
+- EX20: stesso provider due volte ritorna stesso account
+
+**Verifica**: Build OK, 275/275 PASS (255 originali + 20 nuovi), 0 FAIL, 0 SKIP. Smoke test reale Google e Microsoft: callback endpoint restituiscono risultato atteso.
+
+**Baseline test**: 275/275 PASS, 0 FAIL, 0 SKIP.
 
 **Inventario backend auth**:
 - `IAuthService` / `AuthService`: register, login, refresh, logout, GenerateJwt, GenerateRefreshToken

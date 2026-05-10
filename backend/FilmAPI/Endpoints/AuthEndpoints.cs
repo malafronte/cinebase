@@ -1,6 +1,7 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using FilmAPI.DTO;
+using FilmAPI.Model;
 using FilmAPI.Services;
 
 namespace FilmAPI.Endpoints;
@@ -165,5 +166,93 @@ public static class AuthEndpoints
                 return Results.Unauthorized();
             }
         }).RequireAuthorization("Authenticated");
+
+        MapExternalAuthEndpoints(app);
+    }
+
+    private static void MapExternalAuthEndpoints(WebApplication app)
+    {
+        var group = app.MapGroup("/auth/external");
+
+        group.MapGet("/providers", (IExternalAuthService service) =>
+        {
+            var providers = service.GetProviders();
+            return Results.Ok(providers);
+        }).AllowAnonymous();
+
+        group.MapGet("/google/start", async (string? redirect, HttpContext context, IExternalAuthService service) =>
+        {
+            try
+            {
+                var tokenContext = new TokenCreationContext(
+                    context.Connection.RemoteIpAddress?.ToString(),
+                    context.Request.Headers.UserAgent.ToString());
+
+                var authUrl = await service.StartAsync(ExternalLoginProvider.Google, redirect, tokenContext);
+                return Results.Redirect(authUrl);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.BadRequest(ex.Message);
+            }
+        }).AllowAnonymous();
+
+        group.MapGet("/google/callback", async (string code, string state, IExternalAuthService service) =>
+        {
+            try
+            {
+                var result = await service.HandleCallbackAsync(ExternalLoginProvider.Google, code, state);
+                return Results.Redirect(result.RedirectUrl);
+            }
+            catch (InvalidOperationException ex)
+            {
+                var frontendUrl = (Environment.GetEnvironmentVariable("FRONTEND_BASE_URL") ?? "http://localhost:5001").TrimEnd('/');
+                return Results.Redirect($"{frontendUrl}/login.html?error={Uri.EscapeDataString(ex.Message)}");
+            }
+        }).AllowAnonymous();
+
+        group.MapGet("/microsoft/start", async (string? redirect, HttpContext context, IExternalAuthService service) =>
+        {
+            try
+            {
+                var tokenContext = new TokenCreationContext(
+                    context.Connection.RemoteIpAddress?.ToString(),
+                    context.Request.Headers.UserAgent.ToString());
+
+                var authUrl = await service.StartAsync(ExternalLoginProvider.Microsoft, redirect, tokenContext);
+                return Results.Redirect(authUrl);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.BadRequest(ex.Message);
+            }
+        }).AllowAnonymous();
+
+        group.MapGet("/microsoft/callback", async (string code, string state, IExternalAuthService service) =>
+        {
+            try
+            {
+                var result = await service.HandleCallbackAsync(ExternalLoginProvider.Microsoft, code, state);
+                return Results.Redirect(result.RedirectUrl);
+            }
+            catch (InvalidOperationException ex)
+            {
+                var frontendUrl = (Environment.GetEnvironmentVariable("FRONTEND_BASE_URL") ?? "http://localhost:5001").TrimEnd('/');
+                return Results.Redirect($"{frontendUrl}/login.html?error={Uri.EscapeDataString(ex.Message)}");
+            }
+        }).AllowAnonymous();
+
+        group.MapPost("/exchange", async (ExternalExchangeRequestDTO dto, IExternalAuthService service) =>
+        {
+            try
+            {
+                var result = await service.ExchangeCodeAsync(dto.Code, dto.DeviceId);
+                return Results.Ok(result);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.BadRequest(ex.Message);
+            }
+        }).AllowAnonymous();
     }
 }

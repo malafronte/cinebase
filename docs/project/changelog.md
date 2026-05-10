@@ -1,5 +1,61 @@
 # Changelog Progetto
 
+## 2026-05-10
+
+### Iterazione 5 — FASE 4: Backend social login Google/Microsoft per utenti `User`
+
+#### Added — External Auth DTOs
+- `backend/FilmAPI/DTO/ExternalAuthDTO.cs`: `ExternalProviderDTO`, `ExternalExchangeRequestDTO`
+
+#### Added — External Auth Providers
+- `backend/FilmAPI/Services/IExternalAuthProvider.cs`: interfaccia provider + `ExternalUserInfo` record
+- `backend/FilmAPI/Services/GoogleExternalAuthProvider.cs`: Google OIDC con validazione `iss`, `aud`, firma, `exp`, `nonce`, `email_verified == true`; nessun vincolo dominio email; PKCE S256
+- `backend/FilmAPI/Services/MicrosoftExternalAuthProvider.cs`: Microsoft OIDC multi-tenant (authority `common`); validazione `tid`/`oid`/`sub`, issuer/tenant coherence; supporto account personali e work/school; PKCE S256
+
+#### Added — External Auth Service
+- `backend/FilmAPI/Services/IExternalAuthService.cs`: interfaccia orchestratore + `ExternalCallbackResult` record
+- `backend/FilmAPI/Services/ExternalAuthService.cs`: orchestrazione completa start (state+PKCE+nonce) → callback (exchange code→provider→validate→create/link user→exchange code) → exchange (consume code→generate JWT+refresh token applicativo); generazione token applicativi indipendente; audit per `ExternalLoginSucceeded`, `ExternalLoginRejectedElevatedRole`, `ExternalLoginRejectedDomain`, `ExternalLoginLinked`
+
+#### Added — Auth Endpoints
+- `GET /auth/external/providers` [Anonymous]: lista provider configurati con stato
+- `GET /auth/external/google/start?redirect=` [Anonymous]: avvia flusso Google con state, nonce, PKCE
+- `GET /auth/external/google/callback` [Anonymous]: callback Google, valida ID token, crea/collega utente `User`
+- `GET /auth/external/microsoft/start?redirect=` [Anonymous]: avvia flusso Microsoft con state, nonce, PKCE
+- `GET /auth/external/microsoft/callback` [Anonymous]: callback Microsoft, valida ID token, crea/collega utente `User`
+- `POST /auth/external/exchange` [Anonymous]: scambia exchange code one-time con `AuthResponseDTO`
+
+#### Added — Package
+- `Microsoft.IdentityModel.Protocols.OpenIdConnect` v8.18.0 per validazione OIDC metadata e JWKS
+
+#### Changed — Program.cs
+- Registrati `IExternalAuthService`, `GoogleExternalAuthProvider`, `MicrosoftExternalAuthProvider` in DI
+- Aggiunti `AddHttpClient<GoogleExternalAuthProvider>()` e `AddHttpClient<MicrosoftExternalAuthProvider>()` per typed clients
+
+#### Changed — CustomWebApplicationFactory
+- Aggiunto `FakeExternalAuthProvider` con supporto per `UserInfoToReturn`, `ThrowOnExchange`, `ThrowMessage`
+- Rimosse registrazioni reali `IExternalAuthProvider`, `GoogleExternalAuthProvider`, `MicrosoftExternalAuthProvider`
+- Registrati fake provider come singleton per test isolati senza HTTP reale
+
+#### Added — Tests
+- `tests/backend/Integration/ExternalAuthIntegrationTests.cs`: 20 test (EX1-EX20)
+  - Provider list, Google/Microsoft auto-create/return/login/reject (vari domini: `gmail.com`, `outlook.com`, `issgreppi.it`, `company.com`)
+  - Linking utente locale esistente, rifiuto ruoli elevati (`Admin`, `PowerUser`)
+  - State single-use/invalido, exchange code riusato/invalido, redirect validation
+  - Provider rejection con error message, provider multipli linkabili, stesso provider due volte
+
+#### Changed — Documentation
+- `docs/tutorials/TUTORIAL_SOCIAL_LOGIN_GOOGLE_MICROSOFT.md`: aggiunta quick reference card; sezioni Google (4.1-4.6) e Microsoft (5.1-5.11) riscritte con guide passo-passo dettagliate per creazione credenziali
+- `docs/project/status.md`: aggiunta FASE 4 completata, riepilogo dettagliato
+- `docs/project/dev_iteration/5/PianoDiLavoro.md`: FASE 4 marcata completata, checklist spuntata
+- `docs/project/changelog.md`: questa sezione
+
+#### Verified
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK** (0 warning, 0 errori)
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **275/275 PASS, 0 FAIL, 0 SKIP**
+- Smoke test reale Google e Microsoft: callback endpoint restituiscono risultato atteso
+
+---
+
 ## 2026-05-09
 
 ### Iterazione 5 — FASE 3: Backend cambio password e recupero password

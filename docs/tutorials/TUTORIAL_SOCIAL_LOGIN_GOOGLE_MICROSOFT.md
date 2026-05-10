@@ -1,28 +1,67 @@
 # Tutorial: social login Google e Microsoft in CineBase
 
-**Autore:** OpenCode
-**Progetto di riferimento:** CineBase
-**Ambito:** configurazione provider OAuth/OIDC, flussi di autenticazione, confronto con login locale
+- **Autore:** OpenCode
+- **Progetto di riferimento:** CineBase
+- **Ambito:** configurazione provider OAuth/OIDC, flussi di autenticazione, confronto con login locale
+
+---
+
+## Quick reference — Creare credenziali in 5 minuti
+
+| Passo | Google | Microsoft |
+|-------|--------|-----------|
+| 1. Console | `https://console.cloud.google.com/` | `https://entra.microsoft.com/` |
+| 2. Progetto/Registrazione | Create project → APIs & Services → Credentials → OAuth client ID (Web application) | App registrations → New registration (multitenant + personal accounts) |
+| 3. Redirect URI | `http://localhost:5000/auth/external/google/callback` | `http://localhost:5000/auth/external/microsoft/callback` |
+| 4. Copiare | **Client ID** + **Client secret** | **Application (client) ID** + **Client secret** (visibile una sola volta) |
+| 5. File `backend/.env` | `GOOGLE_OAUTH_CLIENT_ID=...`<br>`GOOGLE_OAUTH_CLIENT_SECRET=...` | `MICROSOFT_OAUTH_CLIENT_ID=...`<br>`MICROSOFT_OAUTH_CLIENT_SECRET=...` |
+| 6. Verifica | `http://localhost:5000/auth/external/google/start` | `http://localhost:5000/auth/external/microsoft/start` |
+
+> **Attenzione**: il file `backend/.env` **non deve mai essere committato**. Contiene segreti. Usa `backend/.env.example` come template con placeholder.
 
 ---
 
 ## Indice
 
-1. [Obiettivo del tutorial](#1-obiettivo-del-tutorial)
-2. [Contesto architetturale di CineBase](#2-contesto-architetturale-di-cinebase)
-3. [Dati di configurazione da recuperare](#3-dati-di-configurazione-da-recuperare)
-4. [Configurazione Google](#4-configurazione-google)
-5. [Configurazione Microsoft](#5-configurazione-microsoft)
-6. [Variabili ambiente consigliate](#6-variabili-ambiente-consigliate)
-7. [Flusso login locale con credenziali CineBase](#7-flusso-login-locale-con-credenziali-cinebase)
-8. [Flusso social login Google](#8-flusso-social-login-google)
-9. [Flusso social login Microsoft](#9-flusso-social-login-microsoft)
-10. [Creazione, collegamento e blocco account elevati](#10-creazione-collegamento-e-blocco-account-elevati)
-11. [Confronto tra login locale e social login](#11-confronto-tra-login-locale-e-social-login)
-12. [Controlli tecnici obbligatori](#12-controlli-tecnici-obbligatori)
-13. [Errori tipici e troubleshooting](#13-errori-tipici-e-troubleshooting)
-14. [Checklist operativa](#14-checklist-operativa)
-15. [Riferimenti ufficiali](#15-riferimenti-ufficiali)
+- [Tutorial: social login Google e Microsoft in CineBase](#tutorial-social-login-google-e-microsoft-in-cinebase)
+  - [Quick reference — Creare credenziali in 5 minuti](#quick-reference--creare-credenziali-in-5-minuti)
+  - [Indice](#indice)
+  - [1. Obiettivo del tutorial](#1-obiettivo-del-tutorial)
+  - [2. Contesto architetturale di CineBase](#2-contesto-architetturale-di-cinebase)
+  - [3. Dati di configurazione da recuperare](#3-dati-di-configurazione-da-recuperare)
+  - [4. Configurazione Google — Guida passo-passo](#4-configurazione-google--guida-passo-passo)
+    - [4.1 Creare il progetto Google Cloud](#41-creare-il-progetto-google-cloud)
+    - [4.2 Configurare la OAuth consent screen](#42-configurare-la-oauth-consent-screen)
+    - [4.3 Creare le credenziali OAuth 2.0](#43-creare-le-credenziali-oauth-20)
+    - [4.4 Inserire i valori in `backend/.env`](#44-inserire-i-valori-in-backendenv)
+    - [4.5 Verifica rapida Google](#45-verifica-rapida-google)
+    - [4.6 Regole di validazione Google applicate dal backend](#46-regole-di-validazione-google-applicate-dal-backend)
+  - [5. Configurazione Microsoft — Guida passo-passo](#5-configurazione-microsoft--guida-passo-passo)
+    - [5.1 Registrare l'applicazione in Microsoft Entra ID](#51-registrare-lapplicazione-in-microsoft-entra-id)
+    - [5.2 Creare il Client secret](#52-creare-il-client-secret)
+    - [5.3 Copiare l'Application (client) ID](#53-copiare-lapplication-client-id)
+    - [5.4 Inserire i valori in `backend/.env`](#54-inserire-i-valori-in-backendenv)
+    - [5.5 (Opzionale) Aggiungere redirect URI aggiuntivi](#55-opzionale-aggiungere-redirect-uri-aggiuntivi)
+    - [5.6 Verifica rapida Microsoft](#56-verifica-rapida-microsoft)
+    - [5.7 Supported account types](#57-supported-account-types)
+    - [5.8 Authority Microsoft](#58-authority-microsoft)
+    - [5.9 Scope Microsoft](#59-scope-microsoft)
+    - [5.10 Publisher verification e consenso](#510-publisher-verification-e-consenso)
+    - [5.11 Regole di validazione Microsoft applicate dal backend](#511-regole-di-validazione-microsoft-applicate-dal-backend)
+  - [6. Variabili ambiente consigliate](#6-variabili-ambiente-consigliate)
+  - [7. Flusso login locale con credenziali CineBase](#7-flusso-login-locale-con-credenziali-cinebase)
+  - [8. Flusso social login Google](#8-flusso-social-login-google)
+  - [9. Flusso social login Microsoft](#9-flusso-social-login-microsoft)
+  - [10. Creazione, collegamento e blocco account elevati](#10-creazione-collegamento-e-blocco-account-elevati)
+  - [11. Confronto tra login locale e social login](#11-confronto-tra-login-locale-e-social-login)
+  - [12. Controlli tecnici obbligatori](#12-controlli-tecnici-obbligatori)
+  - [12.1 Controlli comuni a Google e Microsoft](#121-controlli-comuni-a-google-e-microsoft)
+  - [12.2 Controlli Google](#122-controlli-google)
+  - [12.3 Controlli Microsoft](#123-controlli-microsoft)
+  - [12.4 Controlli RBAC](#124-controlli-rbac)
+  - [13. Errori tipici e troubleshooting](#13-errori-tipici-e-troubleshooting)
+  - [14. Checklist operativa](#14-checklist-operativa)
+  - [15. Riferimenti ufficiali](#15-riferimenti-ufficiali)
 
 ---
 
@@ -87,52 +126,108 @@ In produzione questi valori devono diventare HTTPS e devono puntare al backend p
 
 ---
 
-## 4. Configurazione Google
+## 4. Configurazione Google — Guida passo-passo
 
-## 4.1 Dove recuperare i parametri Google
+### 4.1 Creare il progetto Google Cloud
 
-Il developer deve usare Google Cloud Console.
+1. Apri il browser e vai a `https://console.cloud.google.com/`.
+2. Effettua l'accesso con l'account Google che vuoi usare come proprietario del progetto.
+3. Nella barra superiore, clicca sul nome del progetto corrente (o su "Seleziona un progetto").
+4. Nella finestra modale che si apre, clicca su **NEW PROJECT** (in alto a destra).
+5. Compila i campi:
+   - **Project name**: `CineBase` (o un nome riconoscibile)
+   - **Location**: lascia "No organization" se stai lavorando con un account personale
+6. Clicca **CREATE**. Attendi qualche secondo che il progetto venga creato.
+7. Assicurati che il progetto appena creato sia selezionato nella barra superiore.
 
-Percorso operativo:
+### 4.2 Configurare la OAuth consent screen
 
-1. accedere a `https://console.cloud.google.com/`;
-2. selezionare o creare un progetto Google Cloud dedicato a CineBase;
-3. aprire `APIs & Services`;
-4. configurare `OAuth consent screen`;
-5. aprire `Credentials`;
-6. creare una credenziale `OAuth client ID` di tipo `Web application`;
-7. inserire tra gli `Authorized redirect URIs` il callback backend di CineBase;
-8. copiare `Client ID` e `Client secret`.
+Prima di creare le credenziali OAuth, Google richiede di configurare la schermata di consenso.
 
-Parametri da copiare nel backend:
+1. Nel menu laterale sinistro, vai su **APIs & Services** → **OAuth consent screen**.
+2. Scegli il tipo di utente:
+   - Scegli **External** per consentire l'accesso a qualunque account Google.
+   - Clicca **CREATE**.
+3. Compila la schermata di configurazione (passo 1 — OAuth consent screen):
+   - **App name**: `CineBase`
+   - **User support email**: la tua email Google
+   - **App logo**: opzionale, puoi lasciare vuoto
+   - **Application home page**: si può lasciare vuoto per sviluppo locale
+   - **Authorized domains**: lascia vuoto per sviluppo locale (non necessario per `localhost`)
+   - **Developer contact information**: la tua email
+4. Clicca **SAVE AND CONTINUE**.
+5. Passo 2 — Scopes: clicca **ADD OR REMOVE SCOPES**.
+6. Nella finestra che si apre, cerca e seleziona questi tre scope (sono quelli OIDC minimi):
+   - `openid` (Associate you with your personal info on Google)
+   - `.../auth/userinfo.email` (View your email address)
+   - `.../auth/userinfo.profile` (See your personal info)
+7. Clicca **UPDATE**, poi **SAVE AND CONTINUE**.
+8. Passo 3 — Test users: clicca **ADD USERS** e inserisci l'indirizzo email Google con cui vuoi testare (es. `tuo.nome@gmail.com`).
+9. Clicca **SAVE AND CONTINUE**.
+10. Rivedi il riepilogo e clicca **BACK TO DASHBOARD**.
+
+### 4.3 Creare le credenziali OAuth 2.0
+
+1. Nel menu laterale sinistro, vai su **APIs & Services** → **Credentials**.
+2. In alto, clicca su **+ CREATE CREDENTIALS** → **OAuth client ID**.
+3. Seleziona il tipo di applicazione:
+   - **Application type**: `Web application`
+4. Compila i campi:
+   - **Name**: `CineBase Web`
+   - **Authorized JavaScript origins**: clicca **ADD URI** e inserisci `http://localhost:5001`
+   - **Authorized redirect URIs**: clicca **ADD URI** e inserisci `http://localhost:5000/auth/external/google/callback`
+5. Clicca **CREATE**.
+6. Si apre una finestra con le credenziali generate. **Copia subito i due valori**:
+   - **Client ID** — una stringa lunga che termina con `.apps.googleusercontent.com`
+   - **Client secret** — una stringa più corta (visibile solo ora)
+7. Clicca **OK** per chiudere la finestra.
+
+> **Nota importante**: il Client secret viene mostrato una sola volta. Se lo perdi, dovrai crearne uno nuovo dalla pagina delle credenziali cliccando sul nome del client e generando un nuovo secret.
+
+### 4.4 Inserire i valori in `backend/.env`
+
+Apri il file `backend/.env` (copialo da `backend/.env.example` se non esiste) e imposta:
 
 ```dotenv
-GOOGLE_OAUTH_CLIENT_ID=<client_id_google>
-GOOGLE_OAUTH_CLIENT_SECRET=<client_secret_google>
+# Google OIDC
+GOOGLE_OAUTH_CLIENT_ID=123456789-abcdefg.apps.googleusercontent.com
+GOOGLE_OAUTH_CLIENT_SECRET=GOCSPX-xxxxxxxxxxxxxxxxxxxx
 GOOGLE_OAUTH_REDIRECT_URI=http://localhost:5000/auth/external/google/callback
 GOOGLE_REQUIRE_EMAIL_VERIFIED=true
 ```
 
-## 4.2 OAuth consent screen Google
+Sostituisci `123456789-abcdefg.apps.googleusercontent.com` con il **Client ID** copiato al passo 4.3.6.
+Sostituisci `GOCSPX-xxxxxxxxxxxxxxxxxxxx` con il **Client secret** copiato al passo 4.3.6.
 
-La schermata di consenso Google serve a dichiarare all'utente quale applicazione sta chiedendo l'accesso.
+### 4.5 Verifica rapida Google
 
-Per CineBase il developer deve mantenere una configurazione minima:
+Per verificare che la configurazione funzioni:
 
-- nome applicazione riconoscibile, ad esempio `CineBase`;
-- email di supporto;
-- dominio autorizzato, se la pubblicazione non è solo locale;
-- scope OIDC minimi.
-
-Scope consigliati:
-
-```text
-openid profile email
+```bash
+cd backend/FilmAPI
+dotnet run
 ```
 
-Google deve restituire un ID token valido e una email con `email_verified = true`. CineBase non deve applicare filtri sul dominio email Google. Sono ammessi account Google con `gmail.com`, `issgreppi.it` o qualunque altro dominio, purché Google dichiari verificato quell'indirizzo.
+Poi apri il browser e visita:
+```
+http://localhost:5000/auth/external/google/start?redirect=/profilo.html
+```
 
-## 4.3 Controlli backend specifici per Google
+Dovresti essere reindirizzato alla pagina di login Google. Se vedi un errore, controlla che Client ID e Client secret siano corretti e che il redirect URI nel `.env` corrisponda esattamente a quello registrato in Google Cloud Console.
+
+### 4.6 Regole di validazione Google applicate dal backend
+
+Il backend di CineBase valida:
+
+- firma del token tramite metadata/JWKS Google (`https://accounts.google.com/.well-known/openid-configuration`)
+- `iss` = `https://accounts.google.com` o `accounts.google.com`
+- `aud` = `GOOGLE_OAUTH_CLIENT_ID` configurato
+- `exp` non scaduto
+- `nonce` coerente con lo state salvato
+- claim `email` presente
+- claim `email_verified == true`
+
+Nessun vincolo sul dominio email. Sono ammessi `gmail.com`, `issgreppi.it`, `outlook.com` o qualsiasi altro dominio, purché Google dichiari l'email verificata. Il claim `hd`, se presente, viene ignorato ai fini dell'accesso.
 
 Il backend deve validare:
 
@@ -148,32 +243,47 @@ Il claim `hd`, se presente, può essere registrato a scopo diagnostico, ma non d
 
 ---
 
-## 5. Configurazione Microsoft
+## 5. Configurazione Microsoft — Guida passo-passo
 
-## 5.1 Dove recuperare i parametri Microsoft
+### 5.1 Registrare l'applicazione in Microsoft Entra ID
 
-Il developer deve usare Microsoft Entra admin center.
+1. Apri il browser e vai a `https://entra.microsoft.com/`.
+2. Effettua l'accesso con un account Microsoft (personale o work/school).
+3. Nel menu laterale sinistro, vai su **Identity** → **Applications** → **App registrations**.
+   - *(In alternativa, puoi usare direttamente `https://portal.azure.com/` e cercare "App registrations")*.
+4. Clicca su **+ New registration** in alto.
+5. Compila il modulo di registrazione:
+   - **Name**: `CineBase`
+   - **Supported account types**: seleziona **Accounts in any organizational directory (Any Microsoft Entra ID tenant - Multitenant) and personal Microsoft accounts (e.g. Skype, Xbox)**
+     - *Questa è l'opzione più ampia: consente l'accesso sia ad account personali (`outlook.com`, `hotmail.com`, `live.com`) sia ad account work/school di qualunque tenant.*
+   - **Redirect URI (optional)**: seleziona `Web` come platform e inserisci `http://localhost:5000/auth/external/microsoft/callback`
+6. Clicca **Register**. L'app viene creata e vieni reindirizzato alla pagina Overview.
 
-Percorso operativo:
+### 5.2 Creare il Client secret
 
-1. accedere a `https://entra.microsoft.com/`;
-2. aprire `Entra ID`;
-3. aprire `App registrations`;
-4. selezionare `New registration`;
-5. inserire un nome riconoscibile, ad esempio `CineBase`;
-6. scegliere come `Supported account types` l'opzione `Accounts in any organizational directory and personal Microsoft accounts`;
-7. aggiungere una piattaforma `Web` nella sezione `Authentication`;
-8. inserire il redirect URI backend `http://localhost:5000/auth/external/microsoft/callback`;
-9. aprire `Certificates & secrets`;
-10. creare un nuovo `Client secret`;
-11. copiare subito il valore del segreto perché Microsoft lo mostra una sola volta;
-12. aprire `Overview` e copiare `Application (client) ID`.
+1. Nella pagina dell'app appena creata, vai su **Manage** → **Certificates & secrets**.
+2. Nella sezione **Client secrets**, clicca su **+ New client secret**.
+3. Compila:
+   - **Description**: `Secret for local dev`
+   - **Expires**: scegli `24 months` (o quello che preferisci)
+4. Clicca **Add**.
+5. **IMPORTANTE**: copia immediatamente il **Value** del secret che appare nella colonna "Value". Questo valore viene mostrato una sola volta. Se chiudi la pagina senza copiarlo, dovrai crearne uno nuovo.
+6. Salva il valore copiato in un posto sicuro (lo userai per il file `.env`).
 
-Parametri da copiare nel backend:
+### 5.3 Copiare l'Application (client) ID
+
+1. Nel menu laterale sinistro dell'app, vai su **Overview**.
+2. Copia il valore di **Application (client) ID**. È una stringa nel formato `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`.
+3. Nella stessa pagina, copia anche il valore di **Directory (tenant) ID** — ti servirà come riferimento (anche se con l'authority `common` non viene usato direttamente).
+
+### 5.4 Inserire i valori in `backend/.env`
+
+Apri il file `backend/.env` e imposta:
 
 ```dotenv
-MICROSOFT_OAUTH_CLIENT_ID=<application_client_id>
-MICROSOFT_OAUTH_CLIENT_SECRET=<client_secret_value>
+# Microsoft OIDC / Entra ID
+MICROSOFT_OAUTH_CLIENT_ID=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+MICROSOFT_OAUTH_CLIENT_SECRET=AbC8Q~xxxxxxxxxxxxxxxxxxxxxxxxxxxx
 MICROSOFT_OAUTH_REDIRECT_URI=http://localhost:5000/auth/external/microsoft/callback
 MICROSOFT_AUTHORITY=common
 MICROSOFT_ACCEPT_PERSONAL_ACCOUNTS=true
@@ -181,7 +291,40 @@ MICROSOFT_ACCEPT_WORK_SCHOOL_ACCOUNTS=true
 MICROSOFT_REQUIRE_EMAIL_CLAIM=true
 ```
 
-## 5.2 Supported account types Microsoft
+Sostituzioni:
+- `MICROSOFT_OAUTH_CLIENT_ID` → il valore copiato al passo 5.3.2 (l'Application client ID)
+- `MICROSOFT_OAUTH_CLIENT_SECRET` → il valore copiato al passo 5.2.5 (il secret)
+- `MICROSOFT_OAUTH_REDIRECT_URI` → deve corrispondere esattamente a quello inserito nella registrazione (passo 5.1.5)
+- `MICROSOFT_AUTHORITY=common` → **non modificare**: `common` è l'unica authority che accetta sia account personali sia work/school
+
+### 5.5 (Opzionale) Aggiungere redirect URI aggiuntivi
+
+Se hai bisogno di testare con più URL (es. HTTPS locale, tunnel pubblico), puoi aggiungere altri redirect URI:
+
+1. Vai su **Manage** → **Authentication** nella tua app.
+2. Nella sezione **Web** → **Redirect URIs**, clicca su **Add URI**.
+3. Inserisci un nuovo URI, ad esempio `https://localhost:5000/auth/external/microsoft/callback`.
+4. Clicca **Save**.
+
+### 5.6 Verifica rapida Microsoft
+
+Per verificare che la configurazione funzioni:
+
+```bash
+cd backend/FilmAPI
+dotnet run
+```
+
+Poi apri il browser e visita:
+```
+http://localhost:5000/auth/external/microsoft/start?redirect=/profilo.html
+```
+
+Dovresti essere reindirizzato alla pagina di login Microsoft. Se usi un account personale, vedrai la schermata di login Microsoft account. Se usi un account work/school, potresti vedere la pagina di login del tuo tenant.
+
+**Attenzione**: se il tenant work/school ha policy che impediscono il consenso utente per app non verificate, vedrai un messaggio di errore. Questo non è un problema di CineBase ma una policy del tenant. In quel caso puoi testare con un account personale Microsoft (`outlook.com`, `hotmail.com`) o chiedere all'amministratore IT del tenant di abilitare il consenso.
+
+### 5.7 Supported account types
 
 CineBase deve supportare sia account personali Microsoft sia account work/school.
 
@@ -199,72 +342,67 @@ signInAudience = AzureADandPersonalMicrosoftAccount
 
 Questa impostazione consente il login con:
 
-- account personali Microsoft, ad esempio `outlook.com`, `hotmail.com`, `live.com`, `live.it`;
-- account work/school Microsoft Entra ID, incluso `issgreppi.it`;
-- account work/school appartenenti ad altri tenant Microsoft Entra ID, salvo policy locali del tenant.
+- account personali Microsoft: `outlook.com`, `hotmail.com`, `live.com`, `live.it`
+- account work/school Microsoft Entra ID, incluso `issgreppi.it`
+- account work/school appartenenti ad altri tenant Microsoft Entra ID (salvo policy locali del tenant)
 
-## 5.3 Authority Microsoft
+### 5.8 Authority Microsoft
 
-Per accettare sia account personali sia account work/school, il backend deve usare l'authority:
+Per accettare sia account personali sia account work/school, il backend usa l'authority:
 
 ```text
 https://login.microsoftonline.com/common/v2.0
 ```
 
-Nel piano operativo questa impostazione è rappresentata da:
+Nel file `.env` questa impostazione corrisponde a:
 
 ```dotenv
 MICROSOFT_AUTHORITY=common
 ```
 
-Non deve essere usata un'authority fissata a `issgreppi.it` o a un tenant specifico, perché ciò trasformerebbe Microsoft in provider scolastico invece che generalista.
+Non usare un tenant specifico (es. `issgreppi.it`): questo limiterebbe l'accesso ai soli account di quel tenant.
 
-## 5.4 Scope Microsoft
+### 5.9 Scope Microsoft
 
-Scope consigliati:
+Scope OIDC minimi richiesti:
 
 ```text
 openid profile email
 ```
 
-CineBase non deve richiedere permessi Microsoft Graph estesi nell'Iterazione 5. Permessi come lettura utenti, gruppi o directory non sono necessari per il login e possono introdurre consenso amministrativo o vincoli organizzativi non desiderati.
+CineBase non richiede permessi Microsoft Graph estesi (lettura utenti, gruppi, directory). Questi non sono necessari per il login e possono introdurre consenso amministrativo non desiderato.
 
-## 5.5 Publisher verification e consenso
+### 5.10 Publisher verification e consenso
 
-La documentazione Microsoft indica che la publisher verification è soprattutto rilevante per aumentare fiducia e ridurre attrito nelle app multitenant che chiedono permessi oltre il profilo base. Per un login OIDC minimo con `openid`, `profile` ed `email`, non emerge un obbligo generale di publisher verification.
+La publisher verification è raccomandata da Microsoft per aumentare fiducia e ridurre attrito nelle app multitenant, ma **non è obbligatoria** per un login OIDC base con scope minimi (`openid`, `profile`, `email`).
 
-Resta però un fatto operativo importante: un tenant work/school può applicare policy interne che impediscono agli utenti di dare consenso a una nuova applicazione. In quel caso il login Microsoft può fallire anche se CineBase è configurato correttamente.
+Tuttavia:
+- Un tenant work/school può applicare policy interne che bloccano il consenso utente per app non verificate.
+- In tal caso il login Microsoft fallirà anche se CineBase è configurato correttamente.
+- Il backend e il frontend mostreranno un messaggio di errore comprensibile ("consenso negato o policy tenant").
 
-Il backend e il frontend devono quindi distinguere:
+### 5.11 Regole di validazione Microsoft applicate dal backend
 
-- errore tecnico di configurazione CineBase;
-- consenso negato dall'utente;
-- blocco imposto dalla policy del tenant Microsoft;
-- token valido ma privo di email-like utilizzabile.
+Il backend di CineBase valida:
 
-## 5.6 Controlli backend specifici per Microsoft
+- firma del token tramite metadata/JWKS Microsoft (`https://login.microsoftonline.com/{tenant}/v2.0/.well-known/openid-configuration`)
+- `aud` = `MICROSOFT_OAUTH_CLIENT_ID` configurato
+- `iss` coerente con il tenant indicato da `tid`
+- `exp` non scaduto
+- `nonce` coerente con lo state salvato
+- `tid` presente e valido
+- `oid` presente quando disponibile; `sub` come fallback se `oid` manca
+- `email` oppure `preferred_username` in formato email se deve creare o collegare un account
 
-Il backend deve validare:
-
-- firma del token tramite metadata/JWKS Microsoft;
-- `aud` uguale al `MICROSOFT_OAUTH_CLIENT_ID`;
-- `iss` coerente con il tenant indicato da `tid`;
-- `exp` non scaduto;
-- `nonce` coerente con lo state salvato;
-- `tid` presente e valido;
-- `oid` presente quando disponibile;
-- `sub` presente come fallback se `oid` manca;
-- `email` oppure `preferred_username` disponibile in formato email se deve creare o collegare un account locale.
-
-Il backend deve salvare l'identità provider in modo stabile:
+Identità provider salvata in modo stabile:
 
 ```text
 Provider = Microsoft
 ProviderTenantId = tid
-ProviderUserId = oid se presente, altrimenti sub
+ProviderUserId = oid (se presente), altrimenti sub
 ```
 
-Il backend non deve usare `email` o `preferred_username` come identificatore primario Microsoft, perché Microsoft documenta questi claim come mutabili e non sempre presenti.
+Il backend **non** usa `email` o `preferred_username` come identificatore primario Microsoft (sono claim mutabili e non sempre presenti).
 
 ---
 

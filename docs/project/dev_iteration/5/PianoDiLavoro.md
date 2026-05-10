@@ -16,7 +16,7 @@ Branch target suggerito: `dev_iteration_5`
 | FASE 1 - Modello dati credenziali, provider esterni e audit | **Completata** | 2026-05-09 | Migration `AddAccountSecurityAndExternalLogins`; User esteso (PasswordHash nullable, NormalizedEmail, AuthVersion, IsDisabled); 5 nuove entità; 2 nuovi enum; 198/198 PASS |
 | FASE 2 - Infrastruttura email account e token temporanei | **Completata** | 2026-05-09 | `AccountTokenService` SHA-256, `AccountEmailService` SMTP, `UserSecurityAuditService`, `RedirectUrlValidator`, 29 nuovi test; 227/227 PASS |
 | FASE 3 - Backend cambio password e recupero password | **Completata** | 2026-05-09 | `change-password`, `forgot-password`, `reset-password`, `set-password/request`, `security/me`; rate limiting; revoca sessioni e incremento AuthVersion; 28 nuovi test; 255/255 PASS |
-| FASE 4 - Backend social login Google/Microsoft per utenti `User` | **Pianificata** | - | OIDC Authorization Code + PKCE; Google aperto a email verificate, Microsoft aperto ad account personali e work/school; exchange code e blocco ruoli elevati |
+| FASE 4 - Backend social login Google/Microsoft per utenti `User` | **Completata** | 2026-05-10 | OIDC Authorization Code + PKCE; Google aperto a email verificate senza vincolo dominio; Microsoft aperto ad account personali e work/school (authority `common`, `tid`/`oid`/`sub`); exchange code one-time; 20 nuovi test; 275/275 PASS; smoke test reale OK |
 | FASE 5 - Backend admin utenti: creazione, invito, elevazione e hardening ruoli | **Pianificata** | - | Admin-only, promozione controllata, blocco social-only elevati, audit e invalidazione token |
 | FASE 6 - Frontend login, recupero password e sicurezza profilo | **Pianificata** | - | Bottoni social, pagine recupero/reset, sezione cambio password in profilo e redirect sicuri |
 | FASE 7 - Frontend admin gestione utenti elevati | **Pianificata** | - | Nuova pagina `utenti.html`, creazione Power/Admin, elevazione utenti esistenti e indicatori sicurezza |
@@ -1001,17 +1001,18 @@ dotnet build backend/FilmAPI/FilmAPI.csproj
 
 **Checklist fase**:
 
-- [ ] Provider service Google creato
-- [ ] Provider service Microsoft creato
-- [ ] Start/callback/exchange implementati
-- [ ] Email Google verificata validata backend senza vincolo dominio
-- [ ] Casi Google espliciti coperti con `gmail.com`, `outlook.com` e `issgreppi.it`
-- [ ] Microsoft personale e work/school coperti senza filtro hard-coded su dominio/tenant
-- [ ] Issuer/tenant/subject Microsoft validati backend
-- [ ] Casi Microsoft con email assente, consenso negato e policy tenant gestiti
-- [ ] Ruoli elevati bloccati da social login
-- [ ] State/exchange single-use implementati
-- [ ] Test social verdi
+- [x] Provider service Google creato
+- [x] Provider service Microsoft creato
+- [x] Start/callback/exchange implementati
+- [x] Email Google verificata validata backend senza vincolo dominio
+- [x] Casi Google espliciti coperti con `gmail.com`, `outlook.com` e `issgreppi.it`
+- [x] Microsoft personale e work/school coperti senza filtro hard-coded su dominio/tenant
+- [x] Issuer/tenant/subject Microsoft validati backend
+- [x] Casi Microsoft con email assente, consenso negato e policy tenant gestiti
+- [x] Ruoli elevati bloccati da social login
+- [x] State/exchange single-use implementati
+- [x] Test social verdi (20 test, 275/275 PASS)
+- [x] Smoke test reale Google e Microsoft OK
 
 ---
 
