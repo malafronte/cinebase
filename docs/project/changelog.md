@@ -2,6 +2,33 @@
 
 ## 2026-05-10
 
+### Iterazione 5 — Pianificazione FASE 7.5: annullamento show, rimborsi e notifiche utenti
+
+#### Added — Piano Iterazione 5
+- `docs/project/dev_iteration/5/PianoDiLavoro.md`: inserita `FASE 7.5` tra `FASE 7.4` e `FASE 8` con analisi dettagliata dello stato attuale, use case, modello dati, endpoint, servizi, Stripe refund, credito piattaforma, notifiche email, sicurezza, test e criteri di accettazione.
+- Pianificati `ShowState`, `ShowCancellation`, `OrdineRefund`, `ManualRefundReview`, refund idempotenti, retry, audit e blocco di acquisto/validazione su show annullati.
+- Pianificata la precompilazione dell'email utente in Stripe Checkout tramite `CustomerEmail`, perché il codice attuale crea la Checkout Session senza passare l'email.
+- Pianificato badge ruolo accanto al nome utente in navbar landing/mobile e admin shell per `Admin`, `PowerUser` e `CinemaStaff`.
+- Pianificato un workspace manuale per i casi che non devono essere decisi automaticamente: ticket già validati, show iniziati/passati, webhook Stripe tardivi e refund automatici falliti.
+- Pianificata una policy email esplicita: prima comunicazione all'annullamento con stato rimborso corrente, eventuale seconda comunicazione solo quando lo stato cambia davvero oppure quando il caso era in review manuale.
+- Pianificata anche la UX dettagliata del workspace manuale: pagina `refund-review.html`, KPI iniziali, filtri sticky, tabella/carte responsive, drawer di dettaglio, decision panel, conferme esplicite e linking da `shows.html`.
+
+#### Changed — Stato e fasi future
+- `docs/project/status.md`: aggiunta `FASE 7.5` come pianificata nella tabella Iterazione 5.
+- `docs/project/status.md`: aggiunta sezione sintetica di pianificazione della `FASE 7.5`.
+- `FASE 8`, `FASE 9` e `FASE 10` riallineate per includere anche annullamento show, rimborsi, Stripe test mode, email utenti e badge ruolo.
+
+#### Notes
+- La modifica è documentale: non implementa ancora codice, migration, endpoint, refund Stripe o UI.
+- La pianificazione esclude `CinemaStaff` dal flusso di annullamento/rimborso anche se lo staff può gestire show scoped, perché il rimborso è un'operazione economica globale.
+- I rimborsi devono usare lo stesso metodo dell'acquisto: quota carta via Stripe, quota credito via credito piattaforma, quote separate per pagamenti misti.
+- I casi non coperti dall'automazione sicura non vengono forzati: finiscono in revisione manuale per ordine, con decisione esplicita di `Admin`/`PowerUser` e audit obbligatorio.
+
+#### Verified
+- Nessun test automatico eseguito: aggiornamento esclusivamente documentale.
+
+---
+
 ### Iterazione 5 — FASE 7.4: GDPR web compliance: informative legali, cookie/tecnologie e trasparenza frontend
 
 #### Added — Frontend legal pages

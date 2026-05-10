@@ -21,9 +21,10 @@ Data aggiornamento: 2026-05-10
 | FASE 7.2 - CinemaStaff scoped per cinema e permessi operativi | **Completata** | 2026-05-10 | Nuovo ruolo `CinemaStaff` (enum value 3) senza rinumerare ruoli esistenti; `UserCinemaAssignment` con capability `CanValidateTickets`, `CanTopUpCredit`, `CanManageShows`; `ICinemaAccessService` enforcement backend; policy `CinemaStaffOrPowerUserOrAdmin` + `GlobalBackoffice`; validazione ticket, ricarica credito e show scoped per cinema; `GET /staff/me/cinemas`; endpoint assegnazioni admin; blocco social per CinemaStaff; integrazione GDPR; frontend route guard/sidebar/utenti aggiornati; fix post-smoke su invito staff, ruoli dinamici, redirect, navbar, dropdown cinema e filtro sala show; 11 nuovi test; 338/338 PASS |
 | FASE 7.3 - Hardening frontend pagine protette e UX route guard | **Completata** | 2026-05-10 | `route-guard-pending` globale, attesa `auth:ready`, `RouteGuard.whenReady()` e bootstrap differito di shell/API/template; template statico accettato; no flicker percepibile nei test manuali; frontend build OK |
 | FASE 7.4 - GDPR web compliance: informative legali, cookie/tecnologie e trasparenza frontend | **Completata** | 2026-05-10 | `privacy.html`, `cookie.html`, `termini-condizioni.html` con placeholder centralizzati; inventario `localStorage` documentato; geolocalizzazione opt-in; link legali footer/login/registrazione/pagamento; banner cookie leggero; registrazione con checkbox e salvataggio versioni; social login con interstitial condizionato da `RequiresLegalAcceptance`; `POST /auth/me/legal-acceptance`; migration `AddLegalAcceptanceFields`; 338/338 PASS |
-| FASE 8 - Test automatici estesi auth/security | **Pianificata** | - | Copertura estesa su password, social, admin utenti, GDPR, `CinemaStaff` scoped, ruoli dinamici, hardening route guard e acceptance legale se introdotta in `FASE 7.4`; incluse verifiche automatiche complementari frontend (`build`, `node --check`, grep mirati) |
-| FASE 9 - Smoke test runtime e verifica manuale sicurezza | **Pianificata** | - | Verifica browser completa Admin/Power/CinemaStaff/User/anonimo su UX account `FASE 6.1`, GDPR `FASE 7.1`, `CinemaStaff` `FASE 7.2`, route guard `FASE 7.3` e compliance web `FASE 7.4`; provider reali ed email reale dove disponibili |
-| FASE 10 - Documentazione finale | **Pianificata** | - | Consolidamento finale di `status.md`, `changelog.md`, `.env.example`, tutorial social login, tutorial GDPR completo + quick reference e coerenza documentale finale con `FASE 6.1-7.4` |
+| FASE 7.5 - Annullamento show, rimborsi e notifiche utenti | **Pianificata** | - | Pianificato flusso dettagliato per annullamento show da `Admin`/`PowerUser`, rimborsi stesso metodo (`Stripe` per carta, credito piattaforma per credito, split misto), workspace manuale per eccezioni (`Validated`, show iniziati/passati, webhook tardivi, refund falliti) con UX dedicata, policy email in due tempi, retry idempotente, prefill email in Stripe Checkout e badge ruolo navbar per `Admin`/`PowerUser`/`CinemaStaff` |
+| FASE 8 - Test automatici estesi auth/security | **Pianificata** | - | Copertura estesa su password, social, admin utenti, GDPR, `CinemaStaff` scoped, ruoli dinamici, hardening route guard, acceptance legale `FASE 7.4` e annullamento/rimborsi/email `FASE 7.5`; incluse verifiche automatiche complementari frontend (`build`, `node --check`, grep mirati) |
+| FASE 9 - Smoke test runtime e verifica manuale sicurezza | **Pianificata** | - | Verifica browser completa Admin/Power/CinemaStaff/User/anonimo su UX account `FASE 6.1`, GDPR `FASE 7.1`, `CinemaStaff` `FASE 7.2`, route guard `FASE 7.3`, compliance web `FASE 7.4` e annullamento/rimborsi `FASE 7.5`; provider reali, Stripe test mode ed email reale dove disponibili |
+| FASE 10 - Documentazione finale | **Pianificata** | - | Consolidamento finale di `status.md`, `changelog.md`, `.env.example`, tutorial social login, tutorial GDPR completo + quick reference e coerenza documentale finale con `FASE 6.1-7.5` |
 
 ### Riferimenti GDPR Iterazione 5
 
@@ -31,8 +32,20 @@ Data: 2026-05-10
 
 - [Tutorial completo GDPR CineBase](../tutorials/TUTORIAL_GDPR_COMPLIANCE_CINEBASE.md) - quadro completo di ruoli privacy, principi, stato implementativo e gap applicativi della `FASE 7.4`.
 - [Quick reference GDPR CineBase](../tutorials/TUTORIAL_GDPR_COMPLIANCE_CINEBASE_QUICK_REFERENCE.md) - sintesi operativa per pagine legali, `localStorage`, geolocalizzazione, risorse esterne e acceptance versionata.
-- `docs/project/dev_iteration/5/PianoDiLavoro.md`: `FASE 7.4` inserita tra `FASE 7.3` e `FASE 8` con modello intermedio; la sezione `Aggiornamenti post-FASE 7.2` è stata ricollocata dentro la `FASE 7.2` e le `FASE 8-10` sono state riallineate per coprire esplicitamente `FASE 6.1-7.4`.
+- `docs/project/dev_iteration/5/PianoDiLavoro.md`: `FASE 7.4` inserita tra `FASE 7.3` e `FASE 8` con modello intermedio; la sezione `Aggiornamenti post-FASE 7.2` è stata ricollocata dentro la `FASE 7.2`; dopo l'inserimento della `FASE 7.5`, le `FASE 8-10` sono riallineate per coprire esplicitamente `FASE 6.1-7.5`.
 - La `FASE 7.4` è completata: le pagine legali pubbliche, l'inventario `localStorage`, la geolocalizzazione opt-in, il banner cookie, la presa visione e accettazione versionata dei documenti legali, e l'endpoint `legal-acceptance` sono stati implementati e verificati.
+
+### Pianificazione FASE 7.5 — Annullamento show, rimborsi e notifiche
+
+Data: 2026-05-10
+
+- `docs/project/dev_iteration/5/PianoDiLavoro.md`: inserita `FASE 7.5` tra `FASE 7.4` e `FASE 8` con analisi tecnica dettagliata per l'agente implementatore.
+- La pianificazione chiarisce che l'annullamento show deve essere uno stato storico, non un delete fisico, e che `CinemaStaff` resta escluso da annullamento/rimborso anche se può gestire show nel proprio cinema.
+- I rimborsi devono usare lo stesso metodo dell'acquisto: Stripe refund sul `PaymentIntent` per quota carta, movimento `Refund` sul credito piattaforma per quota credito, doppio canale per pagamenti misti.
+- Il piano prevede `ShowCancellation`, `OrdineRefund`, `ManualRefundReview`, gateway Stripe per refund/scadenza sessione, email transazionale con policy esplicita di prima comunicazione + eventuale aggiornamento successivo, e retry idempotente.
+- Il checkout Stripe hosted attuale non passa l'email utente alla sessione: la fase pianifica di valorizzare `CustomerEmail` per precompilare il form Stripe.
+- La fase include anche badge ruolo in navbar/admin shell per `Admin`, `PowerUser` e `CinemaStaff`, più una pagina operativa dedicata `refund-review.html` con filtri, tabella, drawer dettaglio e decisioni manuali auditabili per ordine.
+- Nessuna implementazione o test automatico eseguiti in questa modifica: aggiornamento documentale/pianificazione.
 
 ### Aggiornamenti post-FASE 7.2 — Runtime e UX CinemaStaff
 

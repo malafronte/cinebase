@@ -25,9 +25,10 @@ Branch target suggerito: `dev_iteration_5`
 | FASE 7.2 - CinemaStaff scoped per cinema e permessi operativi | **Completata** | 2026-05-10 | Nuovo ruolo operativo `CinemaStaff` con `UserCinemaAssignment`; `ICinemaAccessService` per enforcement scoped; policy `CinemaStaffOrPowerUserOrAdmin`; validazione ticket, ricarica credito e show scoped per cinema; UI admin assegnazioni; route guard aggiornato; fix runtime/UX post-smoke su inviti, ruoli dinamici, redirect staff, navbar, dropdown cinema e filtro sala show; 11 nuovi test; 338/338 PASS |
 | FASE 7.3 - Hardening frontend pagine protette e UX route guard | **Completata** | 2026-05-10 | `route-guard-pending`, `auth:ready`, `RouteGuard.whenReady()` e bootstrap differito di shell/API/template fino all'autorizzazione; modello template statico accettato; frontend build OK |
 | FASE 7.4 - GDPR web compliance: informative legali, cookie/tecnologie e trasparenza frontend | **Completata** | 2026-05-10 | `privacy.html`, `cookie.html`, `termini-condizioni.html` creati con placeholder centralizzati (`legal-config.js`); inventario `localStorage` documentato in `cookie.html`; geolocalizzazione opt-in in `programmazione.js`, `scheda-film.js`, `my-cinemas.js`; link legali in footer, login, registrazione, pagamento; banner cookie leggero (`cookie-banner.js`); registrazione con checkbox Privacy/Termini e salvataggio versioni (`PrivacyPolicyVersion`, `TermsAcceptedVersion` etc.) su `User`; social login con interstitial se versioni non correnti; `POST /auth/me/legal-acceptance`; endpoint `POST /auth/external/exchange` restituisce `RequiresLegalAcceptance`; `/config/frontend` esteso con versioni legali; migration `AddLegalAcceptanceFields` applicata; 338/338 PASS; build OK |
-| FASE 8 - Test automatici estesi auth/security | **Pianificata** | - | Estendere la copertura su password, social, admin utenti, GDPR, `CinemaStaff` scoped, ruoli dinamici, hardening route guard e acceptance legale se introdotta in `FASE 7.4`; includere anche verifiche automatiche complementari frontend (`build`, `node --check`, grep mirati) |
-| FASE 9 - Smoke test runtime e verifica manuale sicurezza | **Pianificata** | - | Verifica browser completa Admin/Power/CinemaStaff/User/anonimo su UX account `FASE 6.1`, GDPR `FASE 7.1`, CinemaStaff `FASE 7.2`, route guard `FASE 7.3` e compliance web `FASE 7.4`; provider reali ed email reale dove disponibili |
-| FASE 10 - Documentazione finale | **Pianificata** | - | Consolidamento finale di `status.md`, `changelog.md`, `.env.example`, tutorial social login, tutorial GDPR completo + quick reference e coerenza documentale finale con `FASE 6.1-7.4` |
+| FASE 7.5 - Annullamento show, rimborsi e notifiche utenti | **Pianificata** | - | Introdurre annullamento show per `Admin`/`PowerUser`, blocco acquisto/validazione su show annullati, rimborsi idempotenti sullo stesso metodo di pagamento (`Stripe` per carta, credito piattaforma per credito, split misto), prefill email in Stripe Checkout, email opzionale agli utenti interessati, audit e UI operativa in `shows.html` |
+| FASE 8 - Test automatici estesi auth/security | **Pianificata** | - | Estendere la copertura su password, social, admin utenti, GDPR, `CinemaStaff` scoped, ruoli dinamici, hardening route guard, acceptance legale e nuova `FASE 7.5` su annullamento show/rimborsi/email/Stripe; includere anche verifiche automatiche complementari frontend (`build`, `node --check`, grep mirati) |
+| FASE 9 - Smoke test runtime e verifica manuale sicurezza | **Pianificata** | - | Verifica browser completa Admin/Power/CinemaStaff/User/anonimo su UX account `FASE 6.1`, GDPR `FASE 7.1`, CinemaStaff `FASE 7.2`, route guard `FASE 7.3`, compliance web `FASE 7.4` e annullamento/rimborsi `FASE 7.5`; provider reali, Stripe test mode ed email reale dove disponibili |
+| FASE 10 - Documentazione finale | **Pianificata** | - | Consolidamento finale di `status.md`, `changelog.md`, `.env.example`, tutorial social login, tutorial GDPR completo + quick reference e coerenza documentale finale con `FASE 6.1-7.5` |
 
 ---
 
@@ -105,6 +106,10 @@ Da `docs/project/status.md` e `docs/project/changelog.md`:
 - Inventario e informativa di cookie e tecnologie assimilate lato client, includendo `localStorage`, geolocalizzazione e qualunque servizio terzo caricato dal frontend prima o dopo l'interazione utente.
 - Adeguamento UX di registrazione, social login e checkout per presa visione e accettazione versionata dei documenti legali applicabili.
 - Trasparenza esplicita su risorse terze caricate automaticamente (`CDN`, font, immagini remote`) con notice leggero e documentazione nelle informative; eventuale self-hosting rinviabile a hardening futuro non bloccante.
+- Annullamento show da parte di `Admin` e `PowerUser`, distinto dalla cancellazione fisica dello show, con preservazione dello storico ordini/biglietti.
+- Rimborso degli utenti coinvolti da uno show annullato usando lo stesso metodo di pagamento usato per l'acquisto: refund Stripe per quota carta, riaccredito credito piattaforma per quota credito e gestione split per pagamenti misti.
+- Precompilazione dell'email utente nel form hosted di Stripe Checkout quando l'ordine è pagato con carta o metodo misto.
+- Notifica email opzionale agli utenti i cui biglietti vengono annullati e/o rimborsati, con template transazionale e tracciamento esito invio.
 - Test automatici backend estesi.
 - Smoke test frontend e manual verification.
 - Aggiornamento documentazione e `.env.example`.
@@ -122,6 +127,8 @@ Da `docs/project/status.md` e `docs/project/changelog.md`:
 - Sincronizzazione automatica dipendenti da HR, Active Directory, Google Workspace, Microsoft Entra ID o sistemi paghe/turni.
 - Ruoli operativi specializzati ulteriori come `Cassiere`, `Maschera`, `ResponsabileCinema` o workflow approvativi multi-livello: la FASE 7.2 introduce capability per cinema sufficientemente estendibili, ma non una gerarchia HR completa.
 - Permessi economici avanzati come storni, rettifiche negative, massimali per operatore o approvazione ricariche: la FASE 7.2 copre solo ricariche positive tracciate.
+- Rimborso parziale discrezionale non legato all'annullamento show, chargeback/dispute Stripe, storni manuali fuori piattaforma e gestione contabile/fiscale completa dei rimborsi oltre alla tracciabilità tecnica minima.
+- Integrazione di un sistema email marketing/newsletter: le email di annullamento show devono restare transazionali e limitate agli utenti direttamente interessati.
 - Validazione legale finale dei testi, nomina formale del DPO/RPD se necessaria, registro dei trattamenti, DPIA, accordi di nomina a responsabile del trattamento e altri adempimenti organizzativi extra software.
 - CMP enterprise / framework IAB TCF, analytics o marketing consent management avanzato e portale DSAR automatizzato: la FASE 7.4 copre solo la UX minima coerente con lo stack attuale e con le tecnologie effettivamente usate dal prodotto.
 
@@ -3131,9 +3138,944 @@ Se si decide di aggiungere copertura automatica backend per l'accettazione legal
 
 ---
 
+### FASE 7.5 - Annullamento show, rimborsi e notifiche utenti
+
+**Obiettivo**: introdurre un flusso operativo completo e sicuro per annullare uno show senza cancellarne lo storico, bloccare nuovi acquisti e validazioni, annullare i biglietti già emessi, rimborsare gli utenti con lo stesso metodo di pagamento usato in acquisto e gestire anche i casi eccezionali che non possono essere decisi automaticamente. La fase include quindi sia il percorso automatico sia un workspace manuale per `Admin`/`PowerUser`, oltre al miglioramento del checkout hosted Stripe con email utente precompilata e all'aggiunta di un badge ruolo in navbar per `Admin`, `PowerUser` e `CinemaStaff`.
+
+**Decisione sul quesito Stripe email**: nel codice attuale `StripePaymentGateway.CreateCheckoutSessionAsync` crea `SessionCreateOptions` senza valorizzare `CustomerEmail`; di conseguenza Stripe Checkout non può precompilare l'email dell'utente. Non emerge una scelta funzionale documentata per lasciarla vuota. La correzione consigliata è passare l'email dell'utente autenticato nella richiesta gateway e valorizzare `SessionCreateOptions.CustomerEmail`, evitando di impostarla solo se in futuro verrà introdotto un `Customer` Stripe persistente, perché Stripe non consente sempre di combinare liberamente `Customer` e `CustomerEmail`.
+
+**Principio guida**: annullare uno show non equivale a fare `DELETE /shows/{id}`. Il delete fisico deve restare limitato a show privi di storico economico; l'annullamento è un cambio stato tracciato, reversibile solo tramite nuova programmazione manuale, con audit e storico rimborsi.
+
+---
+
+### 7.5.1 — Analisi dello stato attuale
+
+| Area | Stato attuale verificato | Gap |
+| --- | --- | --- |
+| Modello `Show` | `Show` contiene cinema, sala, film, orario, durata, prezzo e navigation verso posti/biglietti/ordini; non ha stato operativo | Non esiste `Scheduled/Cancelled`; uno show annullato non può essere rappresentato senza cancellarlo fisicamente |
+| Delete show | `ShowService.DeleteAsync` blocca la cancellazione se esistono biglietti non `Cancelled` | Non c'è un flusso di annullamento con storico; dopo avere cancellato tutti i biglietti si rischia di rendere cancellabile fisicamente uno show che invece dovrebbe restare storico |
+| Ordini | `OrdineState` copre `Pending`, `Paid`, `Failed`, `Cancelled`, `Expired`, `CheckoutInProgress` | Non distingue ordine pagato e poi rimborsato; non ha stato/metadata di refund |
+| Biglietti | `BigliettoState` copre `Issued`, `Validated`, `Cancelled` | Manca metadata di annullamento: data, operatore, motivo, riferimento refund/cancellation |
+| Pagamenti Stripe | `StripeGateway` crea `PaymentIntent`, `Checkout Session`, legge sessioni e parse webhook pagamento | Non esiste API refund Stripe; non esiste sync/metadata refund; Checkout Session non riceve email utente |
+| Credito piattaforma | `MovimentoCreditoTipo.Refund` esiste ed è usato per rilasciare credito riservato (`RELEASE:`) | Non esiste un metodo esplicito e idempotente per rimborsare credito di un ordine pagato annullato |
+| Email ticket | `IEmailService.SendOrderTicketsAsync` invia biglietti PDF; `IAccountEmailService` è per account/security | Non esiste template email per show annullato, biglietti annullati o rimborso avviato |
+| Frontend show | `shows.html` gestisce creazione/modifica/eliminazione show per operatori autorizzati | Non ha azione “Annulla show”, preview impatto, refund, retry o comunicazione utenti |
+| Navbar | `navbar-landing.html` e `admin-shell.js` mostrano nome utente, ma non badge ruolo accanto al nome | `Admin`, `PowerUser` e `CinemaStaff` non sono immediatamente distinguibili nell'interfaccia |
+
+Conclusione tecnica: la FASE 7.5 deve introdurre uno stato applicativo nuovo e un workflow economico idempotente. Non è sufficiente cambiare `BigliettoState` a `Cancelled`, perché il sistema deve anche impedire nuovi acquisti, gestire sessioni Stripe ancora aperte, rimborsare importi già incassati e tracciare comunicazioni.
+
+---
+
+### 7.5.2 — Ruoli e perimetro autorizzativo
+
+Regole vincolanti:
+
+1. Solo `Admin` e `PowerUser` possono annullare show e avviare rimborsi collegati all'annullamento.
+2. `CinemaStaff` resta escluso dal flusso di annullamento/rimborso anche se ha `CanManageShows`, perché il rimborso è un'operazione economica globale e non solo operativa di sala.
+3. L'enforcement deve essere backend, non solo UI: usare policy esplicita, ad esempio `GlobalBackoffice` oppure una nuova policy dedicata `ShowCancellationOperator` che ammette solo `Admin` e `PowerUser`.
+4. Non usare confronti numerici sull'enum ruoli; continuare con policy/metodi espliciti.
+5. Ogni annullamento, refund, retry refund, invio email e fallimento deve essere auditato con actor, show, ordine e utente interessato quando disponibile.
+6. La UI deve nascondere l'azione a `CinemaStaff`, ma un tentativo manuale via API deve ricevere `403`.
+
+---
+
+### 7.5.3 — Use case supportati
+
+**UC1 - Annullamento show senza biglietti venduti**:
+
+- `Admin`/`PowerUser` apre `shows.html` e seleziona “Annulla show”.
+- Backend verifica che lo show non sia già annullato.
+- Backend imposta lo stato show ad annullato, salva motivo e actor.
+- Non vengono creati refund.
+- Lo show sparisce dalla programmazione acquistabile oppure viene mostrato come “Annullato” solo dove serve per storico/admin.
+
+**UC2 - Annullamento show con ordini pending o checkout in corso, ma non pagati**:
+
+- Per ordini `Pending`: rimuovere hold posti, impostare ordine `Cancelled`, azzerare eventuali importi non consolidati.
+- Per ordini `CheckoutInProgress`: rilasciare `CreditoRiservato`, rimuovere hold posti, impostare ordine `Cancelled` o `Expired` con motivo “Show annullato”.
+- Se esiste `StripeCheckoutSessionId` aperta, provare a scadere la sessione Stripe tramite gateway (`SessionService.ExpireAsync`) per ridurre il rischio di pagamento tardivo.
+- Non creare refund se non c'è pagamento completato.
+
+**UC3 - Annullamento show con biglietti pagati e non validati**:
+
+- Backend annulla lo show e marca i biglietti `Issued` come `Cancelled` con metadata di annullamento.
+- Per ogni ordine `Paid` crea una riga refund idempotente.
+- Se l'operatore sceglie “Rimborsa ora”, il backend processa i refund dopo avere persistito l'annullamento.
+- Se l'operatore sceglie “Rimborsa più tardi”, lo show e i biglietti sono annullati, ma i refund restano `Pending` e visibili in UI con azione retry/process.
+
+**UC4 - Pagamento misto carta + credito**:
+
+- L'importo carta (`Ordine.ImportoCarta`) viene rimborsato tramite Stripe verso il metodo carta originale.
+- L'importo credito (`Ordine.ImportoCredito`) viene riaccreditato sul credito piattaforma dell'utente con un movimento `Refund` dedicato.
+- Il sistema non deve permettere all'operatore di scegliere manualmente un metodo diverso, perché il requisito è “stesso metodo di pagamento usato per l'acquisto”.
+
+**UC5 - Pagamento solo credito piattaforma**:
+
+- Nessuna chiamata Stripe.
+- Creazione movimento credito `Refund` idempotente collegato a `OrdineId`, show cancellation e actor.
+- Aggiornamento saldo utente.
+
+**UC6 - Pagamento solo carta Stripe**:
+
+- Creazione refund Stripe usando il `PaymentIntent` dell'ordine.
+- Salvataggio `StripeRefundId`, stato refund e messaggio errore se la chiamata fallisce.
+- Nessun movimento credito, salvo eventuale caso futuro di compensazione manuale che resta out of scope.
+
+**UC7 - Biglietti già validati o show già iniziato/passato**:
+
+- Non deve esistere annullamento silenzioso.
+- La preview deve evidenziare quanti biglietti sono `Validated` e se `StartAtUtc <= now`.
+- La `FASE 7.5` adotta la policy conservativa sul percorso automatico: se esistono biglietti `Validated` o se lo show è già iniziato/passato, il bottone di annullamento automatico non deve procedere con refund bulk.
+- In questi casi il sistema deve restituire un esito `RequiresManualReview = true` e offrire a `Admin`/`PowerUser` l'accesso a un workspace manuale dedicato della stessa fase.
+- Il workspace manuale non deve essere un override nascosto dello stesso endpoint automatico: deve essere un percorso separato, esplicito, auditato e con riepilogo chiaro dei rischi prima di permettere decisioni economiche.
+
+**UC8 - Retry refund o retry email**:
+
+- Un refund fallito non deve richiedere di annullare di nuovo lo show.
+- L'operatore deve poter ritentare solo gli item `Failed` o `Pending`.
+- L'email fallita deve essere ritentabile separatamente dal refund.
+- Retry sempre idempotente: nessun doppio rimborso carta e nessun doppio riaccredito credito.
+
+**UC9 - Race con webhook Stripe tardivo**:
+
+- Se una sessione Stripe viene completata mentre lo show è stato annullato, il webhook non deve emettere biglietti validi.
+- Il backend deve rilevare show annullato/ordine annullato e tentare prima la chiusura automatica: non emettere ticket validi, creare refund se i dati di pagamento sono sufficienti e marcare l'ordine con stato refund coerente.
+- Se il pagamento è stato catturato ma il rimborso non può essere completato automaticamente, il caso deve finire nella stessa coda di revisione manuale del workspace eccezioni, con reason esplicita tipo `LateStripeWebhook`, `MissingPaymentIntent` o `RefundFailedAfterCapture`.
+- Questo caso deve avere test perché è il rischio economico principale del flusso.
+
+**UC10 - Workspace manuale per casi eccezionali**:
+
+- Deve esistere un percorso dedicato per `Admin`/`PowerUser` che gestisca i casi non coperti dall'automazione sicura.
+- Il workspace deve coprire almeno questi ingressi:
+  - show con biglietti `Validated`;
+  - show già iniziati/passati;
+  - refund automatici falliti;
+  - webhook Stripe tardivi con pagamento catturato ma refund non chiuso;
+  - ordini con dati insufficienti per decidere automaticamente il rimborso.
+- Nel workspace l'operatore vede il dettaglio show, ordini, ticket, stato validazione, importi carta/credito, stato refund corrente, warning e storico audit.
+- La prima implementazione del workspace manuale lavora **per ordine**, non per singolo biglietto, per contenere la complessità della fase 7.5. Se un ordine contiene ticket con stato misto, `Admin`/`PowerUser` decide se rimborsare integralmente quell'ordine o non rimborsarlo, con nota obbligatoria.
+- Le azioni minime per ordine nel workspace sono:
+  - `Rimborsa integralmente con lo stesso metodo di pagamento`;
+  - `Non rimborsare` con motivazione obbligatoria;
+  - `Rinvia decisione` lasciando l'ordine in coda manuale.
+- Il workspace non deve consentire di cambiare arbitrariamente il metodo di rimborso: resta vincolato a Stripe per la quota carta e a credito piattaforma per la quota credito.
+- Ogni decisione manuale deve essere auditata con actor, motivo, ordine e stato finale.
+
+---
+
+### 7.5.4 — Modello dati consigliato
+
+**Estensione `Show`**:
+
+```text
+Show(
+  ...campi esistenti,
+  State ShowState required default Scheduled,
+  CancelledAtUtc datetime?,
+  CancelledByUserId int?,
+  CancellationReason string? max 500,
+  CancellationPublicMessage string? max 1000
+)
+```
+
+Enum consigliato:
+
+```csharp
+public enum ShowState
+{
+    Scheduled = 0,
+    Cancelled = 1
+}
+```
+
+Note:
+
+- evitare `IsDeleted` o delete fisico per rappresentare l'annullamento;
+- `ShowDTO`, `ProgrammazioneDTO` e DTO admin devono esporre almeno `State`, `CancelledAtUtc` e messaggio pubblico quando serve;
+- filtri pubblici devono escludere `Cancelled` dalla programmazione acquistabile, salvo viste storico/profilo.
+
+**Nuova entità `ShowCancellation`**:
+
+```text
+ShowCancellation(
+  Id int PK,
+  ShowId int FK required unique,
+  CancelledAtUtc datetime required,
+  CancelledByUserId int required,
+  Reason string required max 500,
+  PublicMessage string? max 1000,
+  InternalNotes string? max 1000,
+  RefundMode string required max 40,        -- SamePaymentMethod / ProcessLater
+  EmailRequested bool required,
+  EmailSubject string? max 200,
+  EmailBody string? max 4000,
+  CreatedAtUtc datetime required,
+  UpdatedAtUtc datetime?
+)
+UNIQUE(ShowId)
+INDEX(CancelledAtUtc)
+INDEX(CancelledByUserId)
+```
+
+**Nuova entità `OrdineRefund`**:
+
+```text
+OrdineRefund(
+  Id int PK,
+  ShowCancellationId int FK required,
+  OrdineId int FK required,
+  UserId int FK required,
+  Status RefundStatus required,             -- Pending / Processing / Completed / Failed / Partial
+  Metodo string required max 30,            -- Card / Credit / Mixed
+  ImportoCarta decimal(10,2) required,
+  ImportoCredito decimal(10,2) required,
+  ImportoTotale decimal(10,2) required,
+  StripePaymentIntentId string? max 120,
+  StripeRefundId string? max 120,
+  StripeRefundStatus string? max 40,
+  CreditRefundMovementId int?,
+  FailureMessage string? max 1000,
+  RetryCount int required default 0,
+  CreatedAtUtc datetime required,
+  ProcessedAtUtc datetime?,
+  CompletedAtUtc datetime?,
+  LastAttemptAtUtc datetime?,
+  CreatedByUserId int required
+)
+UNIQUE(OrdineId)
+INDEX(ShowCancellationId, Status)
+INDEX(UserId, CreatedAtUtc)
+INDEX(StripeRefundId)
+```
+
+**Nuova entità `ManualRefundReview`**:
+
+```text
+ManualRefundReview(
+  Id int PK,
+  ShowCancellationId int FK required,
+  OrdineId int FK required,
+  UserId int FK required,
+  ReasonCode string required max 80,       -- ValidatedTickets / StartedShow / LateStripeWebhook / RefundFailed / MissingPaymentData
+  Status string required max 40,           -- Pending / InReview / Resolved
+  Resolution string? max 40,               -- Refunded / NotRefunded / Deferred
+  ResolutionNotes string? max 1000,
+  CreatedAtUtc datetime required,
+  CreatedByUserId int required,
+  ReviewedAtUtc datetime?,
+  ReviewedByUserId int?
+)
+UNIQUE(ShowCancellationId, OrdineId)
+INDEX(Status, CreatedAtUtc)
+INDEX(ReasonCode, CreatedAtUtc)
+```
+
+Enum consigliati:
+
+```csharp
+public enum RefundStatus
+{
+    Pending = 0,
+    Processing = 1,
+    Completed = 2,
+    Failed = 3,
+    Partial = 4
+}
+```
+
+**Estensione `Biglietto`**:
+
+```text
+Biglietto(
+  ...campi esistenti,
+  CancelledAtUtc datetime?,
+  CancelledByUserId int?,
+  CancellationReason string? max 500,
+  OrdineRefundId int?
+)
+```
+
+**Decisione su `ShowPostoStato`**:
+
+- Non è obbligatorio aggiungere `ShowPostoState.Cancelled` nella prima implementazione.
+- Per show annullato, la source of truth deve essere `Show.State == Cancelled` più `Biglietto.State == Cancelled`.
+- Gli stati `Sold` storici possono restare per preservare l'occupazione originaria, ma checkout/seat-map devono rifiutare lo show annullato prima ancora di considerare i posti.
+
+**Eventi audit minimi**:
+
+- `ShowCancellationCreated`
+- `ShowCancellationRejected`
+- `ShowTicketsCancelled`
+- `ShowRefundCreated`
+- `ShowRefundSucceeded`
+- `ShowRefundFailed`
+- `ShowRefundRetried`
+- `ShowCancellationEmailSent`
+- `ShowCancellationEmailFailed`
+- `StripeCheckoutEmailPrefilled`
+
+---
+
+### 7.5.5 — Gateway Stripe e rimborsi
+
+**Prefill email Checkout**:
+
+Estendere `StripeCreateCheckoutSessionRequest`:
+
+```text
+CustomerEmail string?
+```
+
+In `PagamentoService.CreateCheckoutSessionAsync`, passare `ordine.User.Email` dopo `LoadOrderAsync`, se non vuota e se l'utente non è anonimizzato. In `StripePaymentGateway.CreateCheckoutSessionAsync`, valorizzare:
+
+```text
+SessionCreateOptions.CustomerEmail = request.CustomerEmail
+```
+
+Opzionale ma utile: valorizzare anche `PaymentIntentData.ReceiptEmail` se supportato dal binding Stripe in uso e se non confligge con Checkout.
+
+**Nuove capability gateway**:
+
+```text
+IStripePaymentGateway
+  Task<StripeRefundSnapshot> CreateRefundAsync(StripeCreateRefundRequest request, string? idempotencyKey, CancellationToken ct = default)
+  Task<StripeRefundSnapshot> GetRefundAsync(string refundId, CancellationToken ct = default)
+  Task<StripeCheckoutSessionSnapshot> ExpireCheckoutSessionAsync(string sessionId, CancellationToken ct = default)
+```
+
+`StripeCreateRefundRequest` consigliato:
+
+```text
+StripeCreateRefundRequest(
+  OrderId,
+  OrderCode,
+  UserId,
+  ShowId,
+  ShowCancellationId,
+  PaymentIntentId,
+  Amount,
+  Currency = "eur",
+  Reason = "requested_by_customer"
+)
+```
+
+`RefundCreateOptions` deve includere:
+
+- `PaymentIntent = request.PaymentIntentId`;
+- `Amount = ToStripeAmount(request.Amount)`;
+- `Reason` compatibile con Stripe, consigliato `requested_by_customer` se non esiste un valore più adatto;
+- metadata `orderId`, `orderCode`, `userId`, `showId`, `showCancellationId`, `source = show_cancellation`.
+
+Idempotency key consigliata:
+
+```text
+refund-show-{showCancellationId}-order-{orderId}-card
+```
+
+Regole tecniche:
+
+1. Mai creare refund Stripe senza `StripePaymentIntentId` valido se `ImportoCarta > 0`.
+2. Se `StripePaymentIntentId` manca ma esiste `StripeCheckoutSessionId`, provare prima a recuperare la sessione e il suo `PaymentIntentId`.
+3. Se il `PaymentIntentId` non è recuperabile, segnare `OrdineRefund` come `Failed` con errore operativo chiaro.
+4. Non tenere una transazione DB aperta durante una chiamata Stripe lunga: persist prima il piano di refund, poi processa item idempotenti.
+5. Se Stripe restituisce refund `pending`, considerare il rimborso “avviato” ma non promettere all'utente accredito immediato.
+6. Se si decide di gestire webhook refund, estendere `ParseWebhookEvent` per riconoscere eventi refund/charge refund e aggiornare `OrdineRefund.StripeRefundStatus`.
+
+---
+
+### 7.5.6 — Rimborso credito piattaforma
+
+Estendere `ICreditoService` con un metodo idempotente distinto dal rilascio riserva:
+
+```text
+Task<MovimentoCredito> RefundPaidOrderCreditAsync(
+  int userId,
+  int orderId,
+  decimal importo,
+  int operatorUserId,
+  int? cinemaId,
+  string note,
+  CancellationToken cancellationToken = default)
+```
+
+Regole:
+
+1. Usare `MovimentoCreditoTipo.Refund`.
+2. Distinguere nel campo `Note` i refund reali da annullamento show, ad esempio `SHOW_CANCEL_REFUND:{showCancellationId}:...`, senza riusare il prefisso `RELEASE:` riservato al rilascio di credito prenotato.
+3. Impedire doppio rimborso controllando `UserId + OrdineId + Tipo == Refund + Note.StartsWith("SHOW_CANCEL_REFUND:{showCancellationId}:")` oppure collegando `CreditRefundMovementId` su `OrdineRefund`.
+4. Aggiornare `SaldoPre`, `SaldoPost`, `OperatoreUserId`, `CinemaId` e `OrdineId`.
+5. Se l'utente è disabilitato, il rimborso credito può comunque avvenire perché riguarda un debito economico verso l'utente.
+6. Se l'utente è anonimizzato o non ha più un canale account utilizzabile, il piano deve definire una policy esplicita: consigliato marcare il refund credito come `Failed`/`ManualReviewRequired` invece di creare saldo non comunicabile. Se si introduce questo stato, documentarlo nei test.
+
+---
+
+### 7.5.7 — Servizio applicativo di annullamento
+
+Nuovo servizio consigliato:
+
+```text
+IShowCancellationService
+  Task<ShowCancellationPreviewDTO> PreviewCancellationAsync(int showId, int actorUserId, UserRole actorRole)
+  Task<ShowCancellationResultDTO> CancelShowAsync(int showId, ShowCancellationRequestDTO request, int actorUserId, UserRole actorRole)
+  Task<ShowCancellationResultDTO> ProcessRefundsAsync(int cancellationId, ProcessShowRefundsRequestDTO request, int actorUserId, UserRole actorRole)
+  Task<ShowCancellationResultDTO> RetryFailedRefundsAsync(int cancellationId, int actorUserId, UserRole actorRole)
+  Task<ShowCancellationResultDTO> RetryFailedEmailsAsync(int cancellationId, int actorUserId, UserRole actorRole)
+```
+
+`PreviewCancellationAsync` deve restituire almeno:
+
+- dati show: film, cinema, sala, data/ora, stato;
+- numero ordini `Pending`, `CheckoutInProgress`, `Paid`;
+- numero biglietti `Issued`, `Validated`, `Cancelled`;
+- importo totale carta da rimborsare;
+- importo totale credito da rimborsare;
+- numero utenti destinatari email;
+- warning su biglietti validati, show già iniziato, payment intent mancanti, utenti senza email o anonimizzati;
+- indicazione se l'annullamento è bloccato, consentito o consentito solo con conferma rafforzata per biglietti pagati non ancora validati.
+- numero casi che finiranno in revisione manuale, con elenco motivi principali.
+
+`CancelShowAsync` deve seguire questa sequenza:
+
+1. Validare policy `Admin`/`PowerUser`.
+2. Caricare show con ordini, biglietti, utenti, payment metadata e stati posto.
+3. Rifiutare se show già `Cancelled`.
+4. Se esistono biglietti `Validated` o se lo show è già iniziato/passato, non eseguire il percorso automatico: creare o aggiornare gli item di `ManualRefundReview` e restituire esito operativo che indirizza il backoffice al workspace manuale.
+5. Aprire transazione DB breve.
+6. Impostare `Show.State = Cancelled`, `CancelledAtUtc`, `CancelledByUserId`, motivo e messaggio pubblico.
+7. Creare `ShowCancellation`.
+8. Per ordini `Pending`: rimuovere hold e impostare `Cancelled` con motivo.
+9. Per ordini `CheckoutInProgress`: rimuovere hold, rilasciare credito riservato, impostare `Cancelled`; scadenza sessione Stripe da fare fuori transazione tramite gateway.
+10. Per ordini `Paid` automaticamente rimborsabili: creare `OrdineRefund` per ogni ordine non già rimborsato; marcare i biglietti `Issued` come `Cancelled`.
+11. Per ordini che richiedono decisione manuale: creare `ManualRefundReview` e non processare refund automaticamente.
+12. Salvare audit.
+13. Commit.
+14. Fuori transazione, scadere le sessioni Stripe aperte e processare i refund se `request.ProcessRefundsNow == true`.
+15. Applicare la policy email di fase: inviare la prima email di annullamento a chi entra nel percorso automatico se `request.SendEmail == true`; per i casi manuali l'email deve partire solo dopo la decisione manuale effettiva.
+
+`ProcessRefundsAsync` deve:
+
+- processare solo refund `Pending`, `Failed` o `Partial`;
+- serializzare per ordine evitando doppie elaborazioni concorrenti;
+- chiamare Stripe solo per quota carta;
+- chiamare `CreditoService` solo per quota credito;
+- marcare `Completed` solo quando tutte le quote previste sono concluse o avviate con successo secondo la semantica scelta;
+- salvare `FailureMessage` senza perdere gli errori precedenti;
+- non cambiare più lo stato dei biglietti se sono già `Cancelled`.
+
+Nuovi metodi consigliati per il workspace manuale:
+
+```text
+Task<ManualRefundReviewListDTO> GetManualRefundReviewsAsync(int? showCancellationId, int actorUserId, UserRole actorRole)
+Task<ManualRefundReviewResultDTO> ResolveManualRefundReviewAsync(int reviewId, ResolveManualRefundReviewDTO request, int actorUserId, UserRole actorRole)
+```
+
+`ResolveManualRefundReviewAsync` deve consentire solo queste decisioni iniziali:
+
+- `RefundFullSameMethod`
+- `NoRefund`
+- `Defer`
+
+e deve richiedere `ResolutionNotes` obbligatorie quando la decisione è `NoRefund` o quando si tratta di casi con ticket validati/show iniziato.
+
+---
+
+### 7.5.8 — Endpoint backend proposti
+
+Endpoint consigliati, tutti protetti da `Admin`/`PowerUser`:
+
+```text
+GET  /shows/{id}/cancellation-preview
+POST /shows/{id}/cancel
+GET  /show-cancellations/{id}
+POST /show-cancellations/{id}/refunds/process
+POST /show-cancellations/{id}/refunds/retry
+POST /show-cancellations/{id}/emails/retry
+GET  /show-cancellations/manual-reviews
+POST /show-cancellations/manual-reviews/{id}/resolve
+```
+
+DTO principali:
+
+```text
+ShowCancellationRequestDTO
+  Reason string required max 500
+  PublicMessage string? max 1000
+  InternalNotes string? max 1000
+  ProcessRefundsNow bool
+  SendEmail bool
+  EmailSubject string? max 200
+  EmailBody string? max 4000
+  ConfirmPaidTickets bool
+
+ShowCancellationPreviewDTO
+  Show
+  CanCancel
+  BlockingReasons[]
+  Warnings[]
+  PaidOrdersCount
+  PendingOrdersCount
+  CheckoutInProgressOrdersCount
+  IssuedTicketsCount
+  ValidatedTicketsCount
+  CardRefundTotal
+  CreditRefundTotal
+  TotalRefundAmount
+  EmailRecipientsCount
+  ManualReviewCount
+  ManualReviewReasons[]
+  Items[] grouped by order/user
+
+ShowCancellationResultDTO
+  CancellationId
+  ShowState
+  TicketsCancelledCount
+  OrdersCancelledCount
+  RefundsPendingCount
+  RefundsCompletedCount
+  RefundsFailedCount
+  EmailsSentCount
+  EmailsFailedCount
+  ManualReviewCount
+  Warnings[]
+
+ResolveManualRefundReviewDTO
+  Decision string required            -- RefundFullSameMethod / NoRefund / Defer
+  ResolutionNotes string? max 1000
+
+ManualRefundReviewListDTO
+  Items[]
+
+ManualRefundReviewItemDTO
+  ReviewId
+  ShowCancellationId
+  OrdineId
+  UserId
+  UserEmail
+  ReasonCode
+  Status
+  ShowTitle
+  CinemaName
+  StartAtUtc
+  TicketsIssuedCount
+  TicketsValidatedCount
+  CardAmount
+  CreditAmount
+  TotalAmount
+
+ManualRefundReviewResultDTO
+  ReviewId
+  Decision
+  RefundStatus
+  EmailStatus
+  Warnings[]
+```
+
+Risposte errore consigliate:
+
+- `404` show/cancellation non trovati;
+- `403` ruolo non autorizzato;
+- `409` show già annullato, refund già in processing o decisione manuale incoerente con lo stato corrente;
+- `400` motivo mancante o payload email non valido.
+
+---
+
+### 7.5.9 — Frontend operativo
+
+**`shows.html` / `js/pages/shows.js`**:
+
+1. Aggiungere colonna o badge stato show: `Programmato`, `Annullato`.
+2. Nascondere o disabilitare “Elimina” per show con ordini/biglietti storici; proporre “Annulla” quando lo show è programmato.
+3. Mostrare “Annulla show” solo a `Admin` e `PowerUser`; non mostrarlo a `CinemaStaff`.
+4. Modale step 1: preview impatto con conteggi, importi carta/credito, numero destinatari, warning su ticket validati e checkout aperti.
+5. Modale step 2: motivo obbligatorio, messaggio pubblico opzionale, note interne opzionali.
+6. Opzioni operative:
+   - `Rimborsa subito con lo stesso metodo di pagamento` selezionata di default se ci sono ordini pagati;
+   - `Invia email agli utenti interessati` selezionabile separatamente;
+   - subject/body email precompilati ma modificabili in plain text;
+   - checkbox di conferma rafforzata per procedere su biglietti pagati; biglietti validati e show già iniziati/passati devono invece bloccare il flusso automatico.
+7. Dopo submit, mostrare risultato: refund completati, pending, falliti, email inviate/fallite.
+8. Per show già annullato, mostrare dettaglio cancellation e azioni retry refund/email se necessarie.
+
+**Workspace manuale rimborsi eccezionali**:
+
+1. Creare una pagina dedicata, ad esempio `refund-review.html`, oppure una vista dedicata dentro `shows.html`; per chiarezza operativa è preferibile una pagina separata.
+2. Accesso solo a `Admin` e `PowerUser`.
+3. Tabella casi manuali con filtri per motivo (`ValidatedTickets`, `StartedShow`, `LateStripeWebhook`, `RefundFailed`, `MissingPaymentData`), stato e show.
+4. Ogni riga mostra: show, utente, ordine, importi carta/credito, ticket emessi/validati, motivo della revisione, stato email/refund.
+5. Dettaglio ordine con storico audit, stato Stripe, payment intent, biglietti e note precedenti.
+6. Azioni disponibili:
+   - `Rimborsa integralmente con lo stesso metodo di pagamento`;
+   - `Non rimborsare` con motivazione obbligatoria;
+   - `Rinvia decisione`.
+7. Se l'operatore sceglie il rimborso manuale, il backend usa comunque lo stesso motore tecnico di refund Stripe/credito della parte automatica, ma solo dopo conferma esplicita e auditata.
+8. Il workspace deve mostrare chiaramente che si tratta di casi eccezionali non coperti dall'automazione sicura.
+
+**Specifica UX dettagliata del workspace manuale**:
+
+1. **Pagina**: `refund-review.html` dentro la shell admin, con titolo `Revisione Rimborsi` e sottotitolo breve: `Casi che richiedono una decisione manuale del backoffice`.
+2. **Header KPI**: card iniziali con conteggi rapidi:
+   - `In attesa di revisione`;
+   - `In revisione`;
+   - `Rimborsati`;
+   - `Non rimborsati`;
+   - `Webhook tardivi`;
+   - `Refund falliti`.
+3. **Barra filtri sticky** sotto l'header:
+   - ricerca libera per codice ordine, email utente, titolo film;
+   - select `Motivo`;
+   - select `Stato review` (`Pending`, `InReview`, `Resolved`);
+   - select `Esito` (`Tutti`, `Refunded`, `NotRefunded`, `Deferred`);
+   - select `Cinema`;
+   - date range su data show;
+   - toggle `Solo casi senza email inviata`.
+4. **Tabella principale desktop** con colonne consigliate:
+   - priorità/warning;
+   - show (`film`, `cinema`, `data/ora`);
+   - utente (`nome/email`);
+   - ordine (`codice`, numero ticket);
+   - stato ticket (`emessi`, `validati`, `annullati`);
+   - importi (`carta`, `credito`, `totale`);
+   - motivo review;
+   - stato refund;
+   - stato email;
+   - azioni.
+5. **Vista mobile/tablet**: card list al posto della tabella, con summary in 3 righe e CTA primaria `Apri dettaglio`.
+6. **Colori e badge**:
+   - `ValidatedTickets`: rosso/warning alto;
+   - `StartedShow`: arancione;
+   - `LateStripeWebhook`: viola o indaco;
+   - `RefundFailed`: rosso forte;
+   - `MissingPaymentData`: gold/warning.
+7. **Badge stato review**:
+   - `Pending` = outline/warning;
+   - `InReview` = info;
+   - `Resolved` = success/neutral a seconda dell'esito.
+8. **Badge esito decisione**:
+   - `Refunded`;
+   - `NotRefunded`;
+   - `Deferred`;
+   - `NoEmailYet` o `EmailFailed` dove rilevante.
+9. **Apertura dettaglio**: click riga apre un drawer laterale desktop o modale full-screen mobile.
+10. **Sezioni del drawer/modale dettaglio**:
+   - intestazione con film, cinema, sala, data/ora show;
+   - box warning iniziale con motivo review e rischio operativo;
+   - riepilogo ordine e pagamenti;
+   - elenco ticket con stato `Issued`/`Validated`/`Cancelled`;
+   - timeline eventi (`show annullato`, `webhook ricevuto`, `refund fallito`, `email inviata`, ecc.);
+   - sezione tecnica con `PaymentIntentId`, `StripeRefundId`, ultimo errore, audit sintetico;
+   - sezione comunicazioni con ultima email inviata o errore invio;
+   - sezione decisione operatore.
+11. **Decision panel** nel dettaglio:
+   - radio o segmented control con `Rimborsa`, `Non rimborsare`, `Rinvia`;
+   - textarea `Motivazione operatore` sempre visibile;
+   - checkbox `Invia email all'utente dopo questa decisione`;
+   - preview testuale della mail risultante, se l'opzione è attiva.
+12. **Regole UX decisione**:
+   - `Non rimborsare` richiede motivazione obbligatoria con lunghezza minima sensata;
+   - `Rimborsa` mostra box di conferma con importi separati carta/credito e frase esplicita `Il rimborso userà lo stesso metodo di pagamento dell'ordine`;
+   - `Rinvia` salva lo stato senza side effect economici.
+13. **Conferma finale**:
+   - modale di conferma secondaria per `Rimborsa` e `Non rimborsare`;
+   - il testo della modale deve citare ordine, utente, importo totale e irreversibilità pratica della decisione.
+14. **Protezione anti-doppio click**:
+   - pulsanti disabilitati durante submit;
+   - spinner inline;
+   - riapertura stato dal backend al termine per evitare UI stale.
+15. **Paginazione**:
+   - server-side, con page size 20/50/100;
+   - mantenimento filtri in querystring per condividere il link interno tra operatori.
+16. **Ordinamento predefinito**:
+   - prima `RefundFailed` e `LateStripeWebhook`;
+   - poi casi con ticket validati;
+   - poi anzianità della review.
+17. **CTA contestuali nella tabella**:
+   - `Dettaglio`;
+   - `Prendi in carico` per passare da `Pending` a `InReview`;
+   - `Retry refund` solo se esiste un fallimento tecnico e la decisione è già `Refunded` ma incompleta;
+   - `Retry email` solo se esiste errore invio.
+18. **Accessibilità e chiarezza**:
+   - warning non affidati solo al colore;
+   - testi diretti: `Ticket già validato`, `Show già iniziato`, `Pagamento incassato dopo annullamento`, `Rimborso carta fallito`;
+   - nessun linguaggio ambiguo tipo `forse` o `probabilmente` nelle CTA.
+19. **Comportamento con concorrenza operatori**:
+   - mostrare `presa in carico da <utente>` se la review è già `InReview` da un altro operatore;
+   - se un secondo operatore apre la stessa review, il submit deve essere rifiutato dal backend con messaggio chiaro e refresh dello stato.
+20. **Linking con `shows.html`**:
+   - da una riga show annullato deve essere disponibile CTA `Apri revisioni manuali` se esistono casi manuali collegati;
+   - dal risultato del cancel automatico, se `ManualReviewCount > 0`, proporre link diretto a `refund-review.html?showCancellationId=...`.
+
+**File frontend consigliati per il workspace manuale**:
+
+- `frontend/CineBase.Web/wwwroot/refund-review.html`
+- `frontend/CineBase.Web/wwwroot/js/pages/refund-review.js`
+- `frontend/CineBase.Web/wwwroot/js/api.js`
+- `frontend/CineBase.Web/wwwroot/js/route-guard.js`
+- `frontend/CineBase.Web/wwwroot/js/admin-shell.js`
+
+**`programmazione.html` e `scheda-film.html`**:
+
+- non mostrare show annullati tra gli orari acquistabili;
+- se un deep link o dato stale punta a uno show annullato, mostrare messaggio chiaro e bloccare il flusso di acquisto.
+
+**`acquista.html` / seat-map**:
+
+- se `Show.State == Cancelled`, bloccare hold e checkout lato backend e mostrare frontend “Spettacolo annullato”.
+
+**`profilo.html`**:
+
+- nella lista ordini/biglietti mostrare stato “Spettacolo annullato”, “Biglietto annullato”, “Rimborso in corso”, “Rimborso completato” o “Rimborso da verificare” quando disponibile;
+- non mostrare QR/azione validabile per biglietti annullati;
+- lasciare storico ordine per trasparenza.
+
+**Navbar badge ruolo**:
+
+- In `components/navbar-landing.html`, accanto a `#user-name` aggiungere badge ruolo visibile solo per `Admin`, `PowerUser`, `CinemaStaff`.
+- In `admin-shell.js`, accanto a `#admin-user-name` e nel menu utente aggiungere lo stesso badge.
+- In mobile, aggiungere badge accanto a `#mobile-user-name`.
+- Label consigliate: `Admin`, `PowerUser`, `CinemaStaff` oppure `Staff Cinema` se si preferisce label più leggibile.
+- Colori coerenti con badge già usati in `utenti.html`: Admin error, PowerUser gold, CinemaStaff cyan/emerald; nessun badge per `User`.
+- Il badge deve derivare da `Auth.getUserRole()` o `user.ruolo`, normalizzato con la stessa logica già usata in navbar/admin shell.
+
+---
+
+### 7.5.10 — Email agli utenti interessati
+
+L'email deve essere transazionale, non marketing, e inviata solo agli utenti con biglietti annullati o refund collegato allo show.
+
+**Policy email raccomandata di fase**:
+
+1. Inviare sempre una **prima email di annullamento** quando uno show acquistato viene effettivamente annullato e i biglietti dell'ordine diventano non più utilizzabili nel percorso automatico.
+2. La prima email deve includere anche lo stato del rimborso al momento dell'invio:
+   - `credito`: rimborso completato;
+   - `Stripe carta`: rimborso avviato/richiesto;
+   - `misto`: quota credito completata + quota carta avviata;
+   - `pending/manual review`: biglietto annullato, rimborso in elaborazione o in revisione.
+3. Per i casi che finiscono nel workspace manuale, **non inviare automaticamente l'email di annullamento finale prima della decisione economica**, perché il messaggio deve essere coerente con la decisione del backoffice.
+4. Dopo la decisione manuale o dopo un retry refund riuscito, inviare una **seconda email di aggiornamento** solo se lo stato del rimborso è cambiato in modo sostanziale rispetto alla prima comunicazione oppure se nessuna email era stata ancora inviata.
+5. Non inviare una seconda email ridondante se la prima comunicazione già conteneva uno stato definitivo e non è cambiato nulla.
+6. Se l'email iniziale fallisce, il sistema deve consentire retry separato; il fallimento email non deve bloccare show cancellation o refund.
+
+Servizio consigliato:
+
+```text
+IShowCancellationEmailService
+  Task<EmailSendResult> SendShowCancellationAsync(ShowCancellationEmailDTO dto, CancellationToken ct = default)
+```
+
+In alternativa minima, estendere `IEmailService` con un metodo dedicato; evitare di riusare impropriamente `IAccountEmailService` perché quello è orientato alla sicurezza account.
+
+Contenuto minimo email:
+
+- saluto con nome utente se disponibile;
+- titolo film, cinema, sala, data/ora show annullato;
+- elenco codici biglietto annullati o almeno numero biglietti;
+- importo rimborso totale;
+- dettaglio quote: carta Stripe, credito piattaforma;
+- stato rimborso: “avviato”, “completato per credito piattaforma”, “richiesto a Stripe”, “in verifica”;
+- testo prudente sulle tempistiche Stripe: l'accredito su carta può richiedere alcuni giorni lavorativi e dipende dal circuito/banca;
+- eventuale messaggio pubblico scritto dall'operatore;
+- link a profilo/biglietti e condizioni di vendita.
+
+Regole invio:
+
+1. Una email per ordine/utente, non una per singolo biglietto, salvo decisione futura.
+2. Email opzionale nel flusso UI, ma se selezionata deve essere tracciata per ordine/refund o review manuale.
+3. Per i casi automatici, la prima email parte al termine dell'annullamento/refund automatico con stato coerente al momento dell'invio.
+4. Per i casi manuali, l'email parte solo dopo la risoluzione della review oppure dopo decisione esplicita dell'operatore di inviare una notifica intermedia di presa in carico.
+5. Fallimento email non deve rollbackare show cancellation o refund.
+6. Salvare `EmailSentAtUtc`, `EmailLastError`, `EmailRetryCount` e `EmailTemplateType` su entità dedicata oppure su `OrdineRefund`/`ManualRefundReview` se si sceglie modello minimo.
+7. Email a utenti anonimizzati o senza email valida: saltare invio, marcare warning e non fallire l'intera operazione.
+
+---
+
+### 7.5.11 — Sicurezza, consistenza e audit
+
+Requisiti non negoziabili:
+
+1. Tutti gli endpoint di annullamento e refund devono essere idempotenti.
+2. Il sistema non deve mai creare due refund Stripe per lo stesso ordine/show cancellation.
+3. Il sistema non deve mai creare due movimenti credito di rimborso per lo stesso ordine/show cancellation.
+4. Non inviare email che promettano “rimborso completato” se Stripe ha solo accettato una richiesta `pending`.
+5. Non permettere nuovi hold, nuovi ordini o checkout su show `Cancelled`.
+6. Non permettere validazione di biglietti collegati a show `Cancelled` o biglietti `Cancelled`.
+7. Non cancellare fisicamente uno show con ordini, biglietti, refund o cancellation record.
+8. Non fare affidamento sul frontend per decidere importi o destinatari: il backend ricalcola da ordini/biglietti persistiti.
+9. Non fidarsi di importi inviati dal client nel payload cancellation/refund.
+10. Non esporre agli utenti finali dettagli tecnici Stripe non necessari; usare messaggi operativi chiari.
+11. Auditare actor e metadata senza salvare dati carta o informazioni sensibili di pagamento.
+
+Audit metadata consigliato:
+
+```json
+{
+  "showId": 123,
+  "showCancellationId": 10,
+  "orderId": 456,
+  "ticketIds": [1, 2],
+  "cardAmount": 18.00,
+  "creditAmount": 4.00,
+  "stripeRefundId": "re_...",
+  "status": "Completed"
+}
+```
+
+---
+
+### 7.5.12 — Test automatici da aggiungere in FASE 7.5 o FASE 8
+
+Test backend consigliati in un nuovo file `ShowCancellationIntegrationTests.cs`:
+
+1. `Admin` annulla show senza biglietti: show `Cancelled`, nessun refund.
+2. `PowerUser` annulla show senza biglietti: consentito.
+3. `CinemaStaff` con `CanManageShows` tenta annullamento: `403`.
+4. `User` tenta annullamento: `403`.
+5. Annullamento show con ordine `Pending`: hold rimossi, ordine `Cancelled`, nessun refund.
+6. Annullamento show con ordine `CheckoutInProgress`: credito riservato rilasciato, sessione Stripe scaduta via fake gateway, ordine `Cancelled`.
+7. Annullamento show con ordine paid carta: creato refund Stripe con amount corretto, ticket `Cancelled`, refund `Completed` o stato coerente fake.
+8. Annullamento show con ordine paid credito: movimento credito `Refund` creato, saldo utente incrementato, nessuna chiamata Stripe.
+9. Annullamento show con ordine paid misto: refund Stripe per `ImportoCarta` e movimento credito per `ImportoCredito`.
+10. Retry refund non duplica `StripeRefundId` né movimento credito.
+11. Seconda chiamata `cancel` sullo stesso show ritorna `409` o risultato idempotente esplicito senza duplicare effetti.
+12. Biglietto `Validated` blocca il flusso automatico con `409` e messaggio operativo.
+13. Show già iniziato/passato blocca il flusso automatico con `409` e messaggio operativo.
+14. `GET /shows` pubblico non espone show annullati come acquistabili.
+15. `SeatHold` rifiuta show annullato.
+16. `CreateOrdine` rifiuta show annullato.
+17. `CreateCheckoutSession` rifiuta show annullato.
+18. Validazione biglietto rifiuta biglietto/show annullato.
+19. Stripe Checkout Session riceve `CustomerEmail` dall'utente autenticato.
+20. Fake gateway registra `CustomerEmail` nei test e fallisce se assente nel caso carta/misto.
+21. Email cancellation inviata quando richiesta.
+22. Fallimento email non rollbacka refund e lascia retry disponibile.
+23. Webhook `checkout.session.completed` tardivo su show annullato non emette biglietti validi e crea refund/errore gestito.
+24. Delete fisico show con storico annullato resta bloccato.
+
+Test frontend/minimi statici:
+
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/shows.js`;
+- `node --check frontend/CineBase.Web/wwwroot/js/auth.js` se toccato;
+- `node --check frontend/CineBase.Web/wwwroot/js/admin-shell.js`;
+- grep su navbar/admin shell per badge ruolo;
+- grep su `CustomerEmail`/`customerEmail` nei file backend e fake test.
+
+---
+
+### 7.5.13 — File e aree impattate
+
+Backend probabili:
+
+- `Model/Show.cs`
+- `Model/ShowState.cs` nuovo
+- `Model/ShowCancellation.cs` nuovo
+- `Model/OrdineRefund.cs` nuovo
+- `Model/RefundStatus.cs` nuovo
+- `Model/Biglietto.cs`
+- `Data/FilmDbContext.cs`
+- `DTO/ShowDTO.cs`
+- nuovo `DTO/ShowCancellationDTO.cs`
+- `Services/IShowService.cs` / `ShowService.cs`
+- nuovo `Services/IShowCancellationService.cs` / `ShowCancellationService.cs`
+- `Services/IStripePaymentGateway` / `StripePaymentGateway.cs`
+- `Services/ICreditoService.cs` / `CreditoService.cs`
+- `Services/IEmailService.cs` / `EmailService.cs` oppure nuovo servizio email cancellation
+- `Services/PagamentoService.cs`
+- `Services/CheckoutService.cs`
+- `Services/ValidazioneBigliettoService.cs`
+- `Endpoints/ShowsEndpoints.cs`
+- `Endpoints/CheckoutEndpoints.cs`
+- eventuale endpoint o mapping dedicato `ShowCancellationEndpoints.cs`
+- `Program.cs`
+- migration EF dedicata, ad esempio `AddShowCancellationAndRefunds`
+- `backend/.env.example` solo se si introducono variabili email/template/refund nuove
+
+Frontend probabili:
+
+- `frontend/CineBase.Web/wwwroot/shows.html`
+- `frontend/CineBase.Web/wwwroot/js/pages/shows.js`
+- `frontend/CineBase.Web/wwwroot/js/api.js`
+- `frontend/CineBase.Web/wwwroot/js/route-guard.js` solo se servono nuovi path
+- `frontend/CineBase.Web/wwwroot/js/pages/programmazione.js`
+- `frontend/CineBase.Web/wwwroot/js/pages/scheda-film.js`
+- `frontend/CineBase.Web/wwwroot/js/pages/acquista.js`
+- `frontend/CineBase.Web/wwwroot/js/pages/pagamento.js`
+- `frontend/CineBase.Web/wwwroot/js/pages/profilo.js`
+- `frontend/CineBase.Web/wwwroot/components/navbar-landing.html`
+- `frontend/CineBase.Web/wwwroot/js/admin-shell.js`
+
+Test probabili:
+
+- nuovo `tests/backend/Integration/ShowCancellationIntegrationTests.cs`
+- `tests/backend/Integration/CustomWebApplicationFactory.cs` per fake Stripe refund/session expire/email cancellation
+- estensioni a test checkout/pagamento esistenti se già coprono Stripe Checkout hosted
+
+---
+
+### 7.5.14 — Criteri di accettazione specifici
+
+1. `Admin` e `PowerUser` possono annullare uno show da UI e API.
+2. `CinemaStaff` non può annullare show né processare refund, anche con `CanManageShows`.
+3. Lo show annullato non è più acquistabile e non accetta nuovi hold/ordini/checkout.
+4. Biglietti collegati allo show annullato non sono più validabili.
+5. Gli ordini non pagati vengono annullati o scaduti senza refund e con rilascio credito riservato.
+6. Gli ordini pagati carta vengono rimborsati tramite Stripe sul `PaymentIntent` originale.
+7. Gli ordini pagati credito vengono rimborsati con movimento credito piattaforma idempotente.
+8. Gli ordini misti vengono rimborsati su entrambe le quote, senza scelta manuale di metodo diverso.
+9. Retry refund non produce doppi rimborsi.
+10. Fallimenti Stripe o email sono visibili e ritentabili.
+11. Email opzionale agli utenti contiene informazioni corrette su show, biglietti, importi e stato refund.
+12. Stripe Checkout precompila l'email dell'utente autenticato per pagamenti carta/misti.
+13. Navbar landing, mobile e admin shell mostrano badge ruolo per `Admin`, `PowerUser`, `CinemaStaff` e nessun badge per `User`.
+14. Show annullati restano nello storico admin/profilo ma non nella programmazione acquistabile.
+15. Build backend/frontend verdi e suite test backend verde.
+
+---
+
+### 7.5.15 — Stima effort
+
+| Attività | Tempo stimato |
+| --- | --- |
+| Migration/model DTO show cancellation/refund | 90-150 min |
+| Gateway Stripe refund + expire session + email checkout prefill | 90-180 min |
+| Servizio cancellation/refund idempotente | 240-420 min |
+| Email cancellation e tracciamento retry | 90-180 min |
+| Endpoint e autorizzazioni | 90-150 min |
+| Aggiornamento checkout/seat-map/validazione per show annullato | 120-210 min |
+| Frontend `shows.html` preview/annulla/refund/email/retry | 240-420 min |
+| Profilo/programmazione/scheda film stati annullati | 120-210 min |
+| Badge ruolo navbar/admin shell/mobile | 45-90 min |
+| Test integrazione e fake Stripe/email | 240-420 min |
+| Smoke Stripe test mode/email reale | 90-180 min |
+| **Totale realistico** | **3-5 giornate tecniche** |
+
+---
+
+### 7.5.16 — Checklist fase
+
+- [ ] Stato show annullato modellato e migrato
+- [ ] `ShowCancellation` e `OrdineRefund` introdotti
+- [ ] Stripe Checkout precompila email utente
+- [ ] Gateway Stripe supporta refund e scadenza sessione hosted
+- [ ] Rimborso credito piattaforma idempotente implementato
+- [ ] Servizio annullamento show con preview, cancel, process refund e retry implementato
+- [ ] Endpoint backend protetti da `Admin`/`PowerUser`
+- [ ] `CinemaStaff` escluso da annullamento e refund lato backend e frontend
+- [ ] Acquisto/hold/checkout/validazione bloccano show annullati
+- [ ] UI `shows.html` con preview impatto, motivo, refund, email e retry
+- [ ] Email cancellation transazionale implementata e ritentabile
+- [ ] Profilo mostra biglietti annullati e stato rimborso
+- [ ] Programmazione/scheda film non espongono show annullati come acquistabili
+- [ ] Badge ruolo visibile in navbar landing, mobile e admin shell per ruoli non finali
+- [ ] Test backend annullamento/rimborsi/Stripe/email aggiunti
+- [ ] Build backend verde
+- [ ] Build frontend verde
+- [ ] Suite backend verde
+- [ ] Smoke Stripe test mode e SMTP reale eseguito o limitazione documentata
+
+---
+
 ### FASE 8 - Test automatici estesi auth/security
 
-**Obiettivo**: consolidare la copertura automatica dell'intera superficie introdotta fino alla `FASE 7.4`, non solo sull'auth backend puro ma anche sulle regressioni critiche di UX account (`FASE 6.1`), GDPR applicativo (`FASE 7.1`), `CinemaStaff` scoped e fix post-smoke (`FASE 7.2`), hardening route guard (`FASE 7.3`) e acceptance legale/versionamento documenti se introdotti in `FASE 7.4`.
+**Obiettivo**: consolidare la copertura automatica dell'intera superficie introdotta fino alla `FASE 7.5`, non solo sull'auth backend puro ma anche sulle regressioni critiche di UX account (`FASE 6.1`), GDPR applicativo (`FASE 7.1`), `CinemaStaff` scoped e fix post-smoke (`FASE 7.2`), hardening route guard (`FASE 7.3`), acceptance legale/versionamento documenti della `FASE 7.4` e annullamento show/rimborsi/notifiche della `FASE 7.5`.
 
 La fase non parte più da zero: diversi file di test, fake e helper esistono già e vanno estesi o riallineati, non ricreati inutilmente.
 
@@ -3144,6 +4086,7 @@ La fase non parte più da zero: diversi file di test, fake e helper esistono gi�
 - `tests/backend/Integration/AdminUserSecurityIntegrationTests.cs`
 - `tests/backend/Integration/AccountDeletionIntegrationTests.cs`
 - `tests/backend/Integration/CinemaStaffAuthorizationIntegrationTests.cs`
+- nuovo `tests/backend/Integration/ShowCancellationIntegrationTests.cs` per `FASE 7.5`
 - eventuali estensioni a `AuthIntegrationTests.cs` e `RbacIntegrationTests.cs`
 - eventuale `LegalAcceptanceIntegrationTests.cs` oppure estensioni ai test auth/checkout esistenti, se la `FASE 7.4` introduce persistence/backend enforcement della presa visione legale
 
@@ -3156,6 +4099,8 @@ La fase non parte più da zero: diversi file di test, fake e helper esistono gi�
 - helper per leggere audit log, token temporanei, export GDPR e revoca sessioni;
 - helper per ruoli dinamici e source of truth `GET /admin/utenti/roles`;
 - helper per versioni documenti legali/acceptance, se la `FASE 7.4` persiste dati lato backend.
+- fake Stripe esteso per `CustomerEmail`, refund carta e scadenza sessione Checkout hosted;
+- fake email esteso per notifiche show annullato e retry invio.
 
 **Casi test obbligatori**:
 
@@ -3242,6 +4187,25 @@ Compliance web e acceptance legale (`FASE 7.4`, se implementata lato backend):
 - eventuali flag/config sul DPO o sui riferimenti legali non espongono dati non abilitati;
 - eventuali endpoint/config pubblici usati dalle pagine legali restituiscono solo informazioni coerenti con la configurazione effettivamente attiva.
 
+Annullamento show, rimborsi e notifiche (`FASE 7.5`):
+
+- `Admin` annulla show senza biglietti e non crea refund;
+- `PowerUser` annulla show secondo le stesse regole operative;
+- `CinemaStaff`, anche con `CanManageShows`, riceve `403` su annullamento/refund;
+- ordini `Pending` e `CheckoutInProgress` vengono annullati con rilascio hold/credito riservato;
+- sessione Stripe Checkout aperta viene scaduta tramite fake gateway quando lo show è annullato;
+- ordine paid carta genera refund Stripe sul `PaymentIntent` originale;
+- ordine paid credito genera movimento `Refund` idempotente;
+- ordine paid misto genera refund su carta e credito con importi coerenti;
+- retry refund non duplica `StripeRefundId` né movimenti credito;
+- biglietti `Issued` diventano `Cancelled` con metadata annullamento;
+- biglietti `Validated` e show già iniziati/passati bloccano il flusso automatico e non sono annullati silenziosamente;
+- `SeatHold`, `CreateOrdine`, `CreateCheckoutSession` e validazione biglietto rifiutano show annullati;
+- webhook Stripe tardivo su show annullato non emette biglietti validi e produce stato refund coerente;
+- `StripeCreateCheckoutSessionRequest.CustomerEmail` arriva dal profilo utente e viene passato al fake gateway;
+- email show cancellation inviata se richiesta, fallimento email tracciato e ritentabile;
+- delete fisico show con storico annullato resta bloccato.
+
 RBAC e regressione:
 
 - endpoint `utenti` AdminOnly;
@@ -3253,9 +4217,9 @@ RBAC e regressione:
 
 **Verifiche automatiche complementari frontend**:
 
-- `node --check` sui file JS critici toccati nelle `FASE 6.1`, `7.2`, `7.3` e `7.4` (`auth.js`, `api.js`, `route-guard.js`, `template-loader.js`, `admin-shell.js`, `profilo.js`, `my-cinemas.js`, `utenti.js`, `shows.js`, `validazione-biglietti.js`, eventuali file legali/geolocalizzazione);
+- `node --check` sui file JS critici toccati nelle `FASE 6.1`, `7.2`, `7.3`, `7.4` e `7.5` (`auth.js`, `api.js`, `route-guard.js`, `template-loader.js`, `admin-shell.js`, `profilo.js`, `my-cinemas.js`, `utenti.js`, `shows.js`, `validazione-biglietti.js`, `pagamento.js`, eventuali file legali/geolocalizzazione/cancellation);
 - `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`;
-- grep mirati per verificare presenza di `route-guard-pending`, `auth:ready`, `RouteGuard.whenReady()`, link legali reali e chiamate di geolocalizzazione confinante al flusso opt-in.
+- grep mirati per verificare presenza di `route-guard-pending`, `auth:ready`, `RouteGuard.whenReady()`, link legali reali, chiamate di geolocalizzazione confinante al flusso opt-in, `CustomerEmail` su Stripe Checkout e badge ruolo in navbar/admin shell.
 
 **Comandi verifica**:
 
@@ -3274,6 +4238,8 @@ node --check frontend/CineBase.Web/wwwroot/js/pages/shows.js
 node --check frontend/CineBase.Web/wwwroot/js/pages/validazione-biglietti.js
 rg -n "route-guard-pending|auth:ready|whenReady|privacy.html|cookie.html|termini-condizioni.html" frontend/CineBase.Web/wwwroot
 rg -n "getCurrentPosition|watchPosition" frontend/CineBase.Web/wwwroot/js/pages
+rg -n "CustomerEmail|customerEmail|CreateRefund|StripeRefund|ExpireCheckoutSession" backend/FilmAPI tests/backend
+rg -n "role-badge|badge ruolo|admin-user-role|mobile-user-role" frontend/CineBase.Web/wwwroot
 ```
 
 **Checklist fase**:
@@ -3285,6 +4251,7 @@ rg -n "getCurrentPosition|watchPosition" frontend/CineBase.Web/wwwroot/js/pages
 - [ ] Test GDPR `FASE 7.1` riallineati
 - [ ] Test `CinemaStaff`/scoping cinema/lookup ticket/filtro sala aggiunti o estesi
 - [ ] Copertura acceptance legale/backend aggiunta oppure limitazione documentata esplicitamente
+- [ ] Test annullamento show/rimborsi/Stripe/email `FASE 7.5` aggiunti o estesi
 - [ ] `node --check` sui file frontend critici eseguito
 - [ ] Build backend/frontend/test verdi
 - [ ] Suite backend verde
@@ -3293,7 +4260,7 @@ rg -n "getCurrentPosition|watchPosition" frontend/CineBase.Web/wwwroot/js/pages
 
 ### FASE 9 - Smoke test runtime e verifica manuale sicurezza
 
-**Obiettivo**: verificare end-to-end ciò che i test automatici non coprono pienamente, soprattutto browser reale, redirect, UX account, permessi `CinemaStaff`, route guard, flussi GDPR e trasparenza web introdotti o completati nelle `FASE 6.1`, `7.1`, `7.2`, `7.3` e `7.4`.
+**Obiettivo**: verificare end-to-end ciò che i test automatici non coprono pienamente, soprattutto browser reale, redirect, UX account, permessi `CinemaStaff`, route guard, flussi GDPR, trasparenza web e flussi economici di annullamento/rimborso introdotti o completati nelle `FASE 6.1`, `7.1`, `7.2`, `7.3`, `7.4` e `7.5`.
 
 **Build da eseguire**:
 
@@ -3320,6 +4287,7 @@ dotnet test tests/backend/FilmAPI.Tests.csproj
 - `privacy.html`, `cookie.html` e `termini-condizioni.html` 200 e raggiungibili da anonimo, una volta implementate in `FASE 7.4`;
 - `shows.html`, `ricarica-credito.html`, `validazione-biglietti.html` accessibili a `CinemaStaff` solo se autenticato;
 - `films.html`, `registi.html`, `categorie.html`, `sale.html`, `utenti.html` non accessibili a `CinemaStaff`;
+- `shows.html` mostra badge stato show e azione annullamento solo per `Admin`/`PowerUser`, se la `FASE 7.5` è implementata;
 - `GET /auth/external/providers` 200;
 - `POST /auth/forgot-password` 200 generico;
 - `POST /auth/change-password` 401 da anonimo;
@@ -3327,7 +4295,8 @@ dotnet test tests/backend/FilmAPI.Tests.csproj
 - `POST /auth/me/delete/request` 401 da anonimo, 200 da autenticato;
 - `GET /staff/me/cinemas` 401 anonimo, 403 user, 200 staff/power/admin;
 - `GET /admin/utenti` 401 anonimo, 403 user/staff/power, 200 admin;
-- `GET /admin/utenti/roles` 401 anonimo, 403 user/staff/power, 200 admin.
+- `GET /admin/utenti/roles` 401 anonimo, 403 user/staff/power, 200 admin;
+- `GET /shows/{id}/cancellation-preview` e `POST /shows/{id}/cancel` 401 anonimo, 403 user/staff, 200/409 coerente per power/admin, se la `FASE 7.5` è implementata.
 
 **Verifica manuale browser**:
 
@@ -3390,6 +4359,25 @@ dotnet test tests/backend/FilmAPI.Tests.csproj
 - nessun testo pubblico promette l'assenza totale di risorse esterne se queste sono ancora presenti;
 - la sezione DPO/RPD compare solo se realmente prevista dalla configurazione adottata.
 
+**FASE 7.5 - Annullamento show, rimborsi e notifiche**:
+
+- in Stripe test mode, un pagamento carta/misto mostra l'email dell'utente già precompilata nel form hosted;
+- `Admin` apre `shows.html`, annulla uno show senza biglietti e vede stato `Annullato`;
+- `PowerUser` vede ed esegue il flusso di annullamento consentito;
+- `CinemaStaff` non vede l'azione annullamento e un accesso API manuale riceve `403`;
+- show annullato non compare più tra gli orari acquistabili in `programmazione.html` e `scheda-film.html`;
+- apertura diretta di `acquista.html?showId=<annullato>` mostra blocco chiaro e non consente hold;
+- ordine pending collegato a show annullato rilascia i posti;
+- ordine checkout hosted in corso collegato a show annullato rilascia credito riservato e scade/neutralizza la sessione Stripe;
+- ordine pagato carta genera refund Stripe test mode con importo corretto;
+- ordine pagato credito genera riaccredito nel saldo piattaforma;
+- ordine pagato misto genera sia refund Stripe sia movimento credito;
+- retry refund fallito non duplica movimenti o refund;
+- se l'email è selezionata, l'utente riceve una comunicazione con show, biglietti annullati e stato rimborso;
+- se l'invio email fallisce, il refund resta valido e l'errore è visibile/ritentabile;
+- profilo utente mostra biglietti annullati e stato rimborso senza QR validabile;
+- navbar landing desktop/mobile e admin shell mostrano badge ruolo accanto al nome per `Admin`, `PowerUser`, `CinemaStaff` e nessun badge per `User`.
+
 **Provider reali e redirect**:
 
 - login locale `PowerUser`;
@@ -3424,7 +4412,9 @@ dotnet test tests/backend/FilmAPI.Tests.csproj
 - [ ] Verifica manuale `FASE 7.2` completata
 - [ ] Verifica manuale `FASE 7.3` completata
 - [ ] Verifica manuale `FASE 7.4` completata
+- [ ] Verifica manuale `FASE 7.5` completata
 - [ ] Verifica provider reali eseguita o motivazione documentata
+- [ ] Verifica Stripe test mode refund/precompilazione email eseguita o motivazione documentata
 - [ ] Verifica email reale eseguita o motivazione documentata
 - [ ] Open redirect verificati
 
@@ -3432,7 +4422,7 @@ dotnet test tests/backend/FilmAPI.Tests.csproj
 
 ### FASE 10 - Documentazione finale
 
-**Obiettivo**: rendere tracciabile e veritiero lo stato finale dell'Iterazione 5, distinguendo chiaramente ciò che è già stato consolidato nelle `FASE 6.1`, `7.1`, `7.2`, `7.3` e ciò che viene effettivamente implementato nella `FASE 7.4`, senza dichiarazioni documentali più forti dello stato reale del codice.
+**Obiettivo**: rendere tracciabile e veritiero lo stato finale dell'Iterazione 5, distinguendo chiaramente ciò che è già stato consolidato nelle `FASE 6.1`, `7.1`, `7.2`, `7.3`, `7.4` e ciò che viene effettivamente implementato nella `FASE 7.5`, senza dichiarazioni documentali più forti dello stato reale del codice.
 
 Aggiornare e riallineare:
 
@@ -3444,7 +4434,7 @@ Aggiornare e riallineare:
 - `docs/tutorials/TUTORIAL_GDPR_COMPLIANCE_CINEBASE.md`
 - `docs/tutorials/TUTORIAL_GDPR_COMPLIANCE_CINEBASE_QUICK_REFERENCE.md`
 
-Se la `FASE 7.4` viene completata, verificare inoltre la coerenza tra documentazione di progetto e pagine pubbliche `privacy.html`, `cookie.html`, `termini-condizioni.html`.
+Se la `FASE 7.4` viene completata, verificare inoltre la coerenza tra documentazione di progetto e pagine pubbliche `privacy.html`, `cookie.html`, `termini-condizioni.html`. Se la `FASE 7.5` viene completata, verificare anche coerenza tra piano, changelog, termini/condizioni di vendita, comportamento reale di annullamento show, rimborsi Stripe/credito e notifiche email.
 
 `status.md` deve indicare:
 
@@ -3455,6 +4445,7 @@ Se la `FASE 7.4` viene completata, verificare inoltre la coerenza tra documentaz
 - stato `FASE 7.2` con `CinemaStaff`, assegnazioni per cinema, `GET /staff/me/cinemas`, `GET /admin/utenti/roles` e fix runtime post-smoke;
 - stato `FASE 7.3` con `route-guard-pending`, `auth:ready`, `RouteGuard.whenReady()` e modello accettato di template statico;
 - stato `FASE 7.4` con pagine legali, geolocalizzazione opt-in, notice leggero, acceptance legale e relativo livello di completamento reale;
+- stato `FASE 7.5` con annullamento show, refund Stripe, rimborso credito, email utenti, prefill email Checkout e badge ruolo navbar;
 - provider social supportati;
 - regole provider applicate: Google email verificata, Microsoft personale/work-school con issuer, tenant e subject validati;
 - stato verifica SMTP/provider reali;
@@ -3470,6 +4461,7 @@ Se la `FASE 7.4` viene completata, verificare inoltre la coerenza tra documentaz
 - `FASE 7.2`: `CinemaStaff`, assegnazioni per cinema, endpoint ruoli dinamici, scoping ticket/credito/show e fix runtime post-smoke;
 - `FASE 7.3`: hardening route guard, bootstrap differito e decisione documentata sul template statico;
 - `FASE 7.4`: pagine legali, acceptance/versionamento, geolocalizzazione opt-in, notice leggero e tutorial GDPR, se effettivamente implementati;
+- `FASE 7.5`: annullamento show, `ShowCancellation`, `OrdineRefund`, refund Stripe, rimborso credito, email cancellation, prefill email Stripe Checkout e badge ruolo navbar, se effettivamente implementati;
 - hardening sessioni/redirect/ruoli;
 - test automatici aggiunti o estesi;
 - verifiche manuali eseguite.
@@ -3480,6 +4472,7 @@ Se la `FASE 7.4` viene completata, verificare inoltre la coerenza tra documentaz
 - SMTP/account email;
 - token TTL GDPR/account deletion;
 - eventuali variabili per versionamento documenti legali, flag DPO o riferimenti pubblici, solo se introdotte davvero in `FASE 7.4`.
+- eventuali variabili o note operative relative a refund/email cancellation solo se introdotte davvero in `FASE 7.5`.
 
 I tutorial devono essere riallineati così:
 
@@ -3494,6 +4487,7 @@ Questo piano deve essere aggiornato:
 - scostamenti tecnici reali;
 - risultati finali test e smoke;
 - decisioni architetturali confermate dai fix runtime (`GET /admin/utenti/roles`, scoping `CinemaStaff`, route guard no-flicker, modello intermedio `FASE 7.4`);
+- decisioni architetturali confermate dalla `FASE 7.5` su annullamento show distinto da delete fisico, refund stesso metodo, idempotenza Stripe/credito ed esclusione `CinemaStaff` dai rimborsi;
 - eventuali limitazioni o verifiche non eseguite dichiarate in modo esplicito.
 
 **Checklist fase**:
@@ -3506,6 +4500,7 @@ Questo piano deve essere aggiornato:
 - [ ] Quick reference GDPR aggiornata/allineata
 - [ ] Piano Iterazione 5 aggiornato con esiti reali
 - [ ] Pagine legali pubbliche e documentazione di progetto coerenti, se `FASE 7.4` è stata implementata
+- [ ] Termini/condizioni, stato progetto e changelog coerenti con annullamento show/rimborsi, se `FASE 7.5` è stata implementata
 - [ ] Eventuali limiti o test non eseguiti documentati
 
 ---
