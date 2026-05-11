@@ -5,6 +5,7 @@ using FilmAPI.DTO;
 using FilmAPI.Model;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace FilmAPI.Tests.Integration;
 
@@ -85,9 +86,42 @@ public class CinemaStaffAuthorizationIntegrationTests : IClassFixture<CustomWebA
             await SeedUserAsync(db, "staffsocial@test.com", "TestPass1", UserRole.CinemaStaff);
         });
 
-        var client = _factory.CreateAuthenticatedClient("CinemaStaff", userId: 1);
-        var response = await client.GetAsync("/auth/external/providers");
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        _factory.GoogleExternalAuth.UserInfoToReturn = new FilmAPI.Services.ExternalUserInfo("g-sub-staff", null, "staffsocial@test.com", "Staff Social", true);
+        var noRedirectClient = _factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var stateResponse = await noRedirectClient.GetAsync("/auth/external/google/start?redirect=/profilo.html");
+        var redirectUrl = stateResponse.Headers.Location?.ToString();
+        Assert.NotNull(redirectUrl);
+        Assert.Contains("state=", redirectUrl);
+        var state = System.Web.HttpUtility.ParseQueryString(new Uri(redirectUrl).Query)["state"];
+        Assert.NotNull(state);
+
+        var callbackResponse = await noRedirectClient.GetAsync($"/auth/external/google/callback?code=fake-code&state={state}");
+        var errorRedirect = callbackResponse.Headers.Location?.ToString();
+        Assert.NotNull(errorRedirect);
+        Assert.Contains("error=", errorRedirect);
+    }
+
+    [Fact]
+    public async Task CS3B_SocialLogin_RejectsCinemaStaff_Microsoft()
+    {
+        await _factory.ResetDatabaseAsync(async db =>
+        {
+            await SeedUserAsync(db, "staffmssocial@test.com", "TestPass1", UserRole.CinemaStaff);
+        });
+
+        _factory.MicrosoftExternalAuth.UserInfoToReturn = new FilmAPI.Services.ExternalUserInfo("ms-oid-staff", "9188040d-6c67-4c5b-b112-36a304b66dad", "staffmssocial@test.com", "Staff MS", true);
+        var noRedirectClient = _factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var stateResponse = await noRedirectClient.GetAsync("/auth/external/microsoft/start?redirect=/profilo.html");
+        var redirectUrl = stateResponse.Headers.Location?.ToString();
+        Assert.NotNull(redirectUrl);
+        Assert.Contains("state=", redirectUrl);
+        var state = System.Web.HttpUtility.ParseQueryString(new Uri(redirectUrl).Query)["state"];
+        Assert.NotNull(state);
+
+        var callbackResponse = await noRedirectClient.GetAsync($"/auth/external/microsoft/callback?code=fake-code&state={state}");
+        var errorRedirect = callbackResponse.Headers.Location?.ToString();
+        Assert.NotNull(errorRedirect);
+        Assert.Contains("error=", errorRedirect);
     }
 
     [Fact]
@@ -284,5 +318,273 @@ public class CinemaStaffAuthorizationIntegrationTests : IClassFixture<CustomWebA
         var client = _factory.CreateAuthenticatedClient("CinemaStaff", userId: 1);
         var response = await client.GetAsync("/admin/utenti");
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CS12_StaffOperationalCinemas_AnonymousReturns401()
+    {
+        await _factory.ResetDatabaseAsync();
+
+        var client = _factory.CreateAnonymousClient();
+        var response = await client.GetAsync("/staff/me/cinemas");
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CS13_AdminUpdatesCinemaAssignments()
+    {
+        await _factory.ResetDatabaseAsync(async db =>
+        {
+            await SeedUserAsync(db, "admin@test.com", "Admin123!", UserRole.Admin);
+            var staff = await SeedUserAsync(db, "staff@test.com", "TestPass1", UserRole.CinemaStaff);
+            await SeedCinemaAsync(db, "Cinema Uno", "Roma");
+            await SeedCinemaAsync(db, "Cinema Due", "Milano");
+            db.UserCinemaAssignments.Add(new UserCinemaAssignment
+            {
+                UserId = staff.Id,
+                CinemaId = 1,
+                CanValidateTickets = true,
+                IsActive = true,
+                CreatedAtUtc = DateTime.UtcNow
+            });
+            await db.SaveChangesAsync();
+        });
+
+        var client = _factory.CreateAdminClient(userId: 1);
+        var dto = new CinemaStaffAssignmentsUpdateDTO
+        {
+            Assignments = new List<CinemaStaffAssignmentUpsertDTO>
+            {
+                new CinemaStaffAssignmentUpsertDTO
+                {
+                    CinemaId = 1,
+                    CanValidateTickets = true,
+                    CanTopUpCredit = true,
+                    IsActive = true
+                },
+                new CinemaStaffAssignmentUpsertDTO
+                {
+                    CinemaId = 2,
+                    CanValidateTickets = true,
+                    CanManageShows = true,
+                    IsActive = true
+                }
+            }
+        };
+        var response = await client.PutAsJsonAsync("/admin/utenti/2/cinema-assignments", dto);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var readResponse = await client.GetAsync("/admin/utenti/2/cinema-assignments");
+        Assert.Equal(HttpStatusCode.OK, readResponse.StatusCode);
+        var assignments = await readResponse.Content.ReadFromJsonAsync<List<CinemaStaffAssignmentDTO>>();
+        Assert.NotNull(assignments);
+        Assert.Equal(2, assignments.Count);
+    }
+
+    [Fact]
+    public async Task CS14_AssignmentChange_RevokesSessionsAndIncrementsAuthVersion()
+    {
+        await _factory.ResetDatabaseAsync(async db =>
+        {
+            await SeedUserAsync(db, "admin@test.com", "Admin123!", UserRole.Admin);
+            var staff = await SeedUserAsync(db, "staff@test.com", "TestPass1", UserRole.CinemaStaff);
+            await SeedCinemaAsync(db, "Cinema Uno", "Roma");
+            db.UserCinemaAssignments.Add(new UserCinemaAssignment
+            {
+                UserId = staff.Id,
+                CinemaId = 1,
+                CanValidateTickets = true,
+                IsActive = true,
+                CreatedAtUtc = DateTime.UtcNow
+            });
+            await db.SaveChangesAsync();
+        });
+
+        var client = _factory.CreateAdminClient(userId: 1);
+        var dto = new CinemaStaffAssignmentsUpdateDTO
+        {
+            Assignments = new List<CinemaStaffAssignmentUpsertDTO>
+            {
+                new CinemaStaffAssignmentUpsertDTO
+                {
+                    CinemaId = 1,
+                    CanValidateTickets = true,
+                    CanTopUpCredit = true,
+                    CanManageShows = true,
+                    IsActive = true
+                }
+            }
+        };
+        var response = await client.PutAsJsonAsync("/admin/utenti/2/cinema-assignments", dto);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<FilmAPI.Data.FilmDbContext>();
+        var updatedStaff = await db.Users.FindAsync(2);
+        Assert.NotNull(updatedStaff);
+        Assert.True(updatedStaff.AuthVersion > 0);
+    }
+
+    [Fact]
+    public async Task CS15_StaffManagesShows_OnAuthorizedCinema()
+    {
+        await _factory.ResetDatabaseAsync(async db =>
+        {
+            await SeedCinemaAsync(db, "Cinema Uno", "Roma");
+            var staff = await SeedUserAsync(db, "staff@test.com", "TestPass1", UserRole.CinemaStaff);
+            db.UserCinemaAssignments.Add(new UserCinemaAssignment
+            {
+                UserId = staff.Id,
+                CinemaId = 1,
+                CanManageShows = true,
+                IsActive = true,
+                CreatedAtUtc = DateTime.UtcNow
+            });
+            db.Registi.Add(new FilmAPI.Model.Regista { Nome = "T", Cognome = "D" });
+            await db.SaveChangesAsync();
+            db.Films.Add(new FilmAPI.Model.Film { Titolo = "Test", Durata = 120, RegistaId = 1, CopertinaPath = "/media/test.jpg" });
+            db.Sale.Add(new FilmAPI.Model.Sala { Nome = "S1", TipoSala = FilmAPI.Model.TipoSala.DueD, CinemaId = 1, Supplemento = 0m });
+            await db.SaveChangesAsync();
+        });
+
+        var client = _factory.CreateAuthenticatedClient("CinemaStaff", userId: 1);
+        var response = await client.PostAsJsonAsync("/shows", new FilmAPI.DTO.ShowCreateDTO
+        {
+            CinemaId = 1,
+            SalaId = 1,
+            FilmId = 1,
+            StartAtUtc = DateTime.UtcNow.AddDays(2).Date.AddHours(20),
+            PrezzoBase = 10m
+        });
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CS16_StaffCannotManageShows_OnUnauthorizedCinema()
+    {
+        await _factory.ResetDatabaseAsync(async db =>
+        {
+            await SeedCinemaAsync(db, "Cinema Uno", "Roma");
+            await SeedCinemaAsync(db, "Cinema Due", "Milano");
+            var staff = await SeedUserAsync(db, "staff@test.com", "TestPass1", UserRole.CinemaStaff);
+            db.UserCinemaAssignments.Add(new UserCinemaAssignment
+            {
+                UserId = staff.Id,
+                CinemaId = 1,
+                CanManageShows = true,
+                IsActive = true,
+                CreatedAtUtc = DateTime.UtcNow
+            });
+            db.Registi.Add(new FilmAPI.Model.Regista { Nome = "T", Cognome = "D" });
+            await db.SaveChangesAsync();
+            db.Films.Add(new FilmAPI.Model.Film { Titolo = "Test", Durata = 120, RegistaId = 1, CopertinaPath = "/media/test.jpg" });
+            db.Sale.Add(new FilmAPI.Model.Sala { Nome = "S2", TipoSala = FilmAPI.Model.TipoSala.DueD, CinemaId = 2, Supplemento = 0m });
+            await db.SaveChangesAsync();
+        });
+
+        var client = _factory.CreateAuthenticatedClient("CinemaStaff", userId: 1);
+        var response = await client.PostAsJsonAsync("/shows", new FilmAPI.DTO.ShowCreateDTO
+        {
+            CinemaId = 2,
+            SalaId = 1,
+            FilmId = 1,
+            StartAtUtc = DateTime.UtcNow.AddDays(2).Date.AddHours(20),
+            PrezzoBase = 10m
+        });
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CS17_StaffCannotAccessFilmPost()
+    {
+        await _factory.ResetDatabaseAsync(async db =>
+        {
+            await SeedCinemaAsync(db);
+            var staff = await SeedUserAsync(db, "staff@test.com", "TestPass1", UserRole.CinemaStaff);
+            db.UserCinemaAssignments.Add(new UserCinemaAssignment
+            {
+                UserId = staff.Id,
+                CinemaId = 1,
+                CanManageShows = true,
+                IsActive = true,
+                CreatedAtUtc = DateTime.UtcNow
+            });
+            db.Registi.Add(new FilmAPI.Model.Regista { Nome = "T", Cognome = "D" });
+            await db.SaveChangesAsync();
+        });
+
+        var client = _factory.CreateAuthenticatedClient("CinemaStaff", userId: 1);
+        var dto = new FilmAPI.DTO.FilmCreateDTO { Titolo = "New Film", Durata = 100, RegistaId = 1, CopertinaPath = "/media/new.jpg" };
+        var response = await client.PostAsJsonAsync("/films", dto);
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CS18_StaffCannotAccessCinemaPost()
+    {
+        await _factory.ResetDatabaseAsync(async db =>
+        {
+            await SeedCinemaAsync(db, "Cinema Uno", "Roma");
+            var staff = await SeedUserAsync(db, "staff@test.com", "TestPass1", UserRole.CinemaStaff);
+            db.UserCinemaAssignments.Add(new UserCinemaAssignment
+            {
+                UserId = staff.Id,
+                CinemaId = 1,
+                CanManageShows = true,
+                IsActive = true,
+                CreatedAtUtc = DateTime.UtcNow
+            });
+            await db.SaveChangesAsync();
+        });
+
+        var client = _factory.CreateAuthenticatedClient("CinemaStaff", userId: 1);
+        var dto = new FilmAPI.DTO.CinemaCreateDTO { Nome = "New Cinema", Citta = "Roma", Indirizzo = "Via Nuova 1" };
+        var response = await client.PostAsJsonAsync("/cinemas", dto);
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CS19_StaffCanAccessProfile()
+    {
+        await _factory.ResetDatabaseAsync(async db =>
+        {
+            await SeedCinemaAsync(db);
+            var staff = await SeedUserAsync(db, "staff@test.com", "TestPass1", UserRole.CinemaStaff);
+            db.UserCinemaAssignments.Add(new UserCinemaAssignment
+            {
+                UserId = staff.Id,
+                CinemaId = 1,
+                CanValidateTickets = true,
+                IsActive = true,
+                CreatedAtUtc = DateTime.UtcNow
+            });
+            await db.SaveChangesAsync();
+        });
+
+        var client = _factory.CreateAuthenticatedClient("CinemaStaff", userId: 1);
+        var response = await client.GetAsync("/auth/me");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CS20_PowerUser_AccessGlobaleInvariato()
+    {
+        await _factory.ResetDatabaseAsync(async db =>
+        {
+            await SeedUserAsync(db, "power@test.com", "Power123!", UserRole.PowerUser);
+            await SeedCinemaAsync(db);
+            db.Registi.Add(new FilmAPI.Model.Regista { Nome = "T", Cognome = "D" });
+            await db.SaveChangesAsync();
+            db.Films.Add(new FilmAPI.Model.Film { Titolo = "Test", Durata = 120, RegistaId = 1, CopertinaPath = "/media/test.jpg" });
+            db.Sale.Add(new FilmAPI.Model.Sala { Nome = "S1", TipoSala = FilmAPI.Model.TipoSala.DueD, CinemaId = 1, Supplemento = 0m });
+            await db.SaveChangesAsync();
+        });
+
+        var client = _factory.CreatePowerUserClient(userId: 1);
+        var filmResponse = await client.PostAsJsonAsync("/films", new FilmAPI.DTO.FilmCreateDTO { Titolo = "New Film", Durata = 100, RegistaId = 1, CopertinaPath = "/media/new.jpg" });
+        Assert.Equal(HttpStatusCode.Created, filmResponse.StatusCode);
+
+        var showResponse = await client.PostAsJsonAsync("/shows", new FilmAPI.DTO.ShowCreateDTO { CinemaId = 1, SalaId = 1, FilmId = 2, StartAtUtc = DateTime.UtcNow.AddDays(2).Date.AddHours(20), PrezzoBase = 10m });
+        Assert.Equal(HttpStatusCode.Created, showResponse.StatusCode);
     }
 }

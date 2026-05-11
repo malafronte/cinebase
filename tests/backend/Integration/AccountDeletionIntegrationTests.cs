@@ -6,6 +6,7 @@ using FilmAPI.Model;
 using FilmAPI.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace FilmAPI.Tests.Integration;
 
@@ -455,13 +456,148 @@ public class AccountDeletionIntegrationTests : IClassFixture<CustomWebApplicatio
     [Fact]
     public async Task AD21D_Anonymous_CannotExportData()
     {
-        await _factory.ResetDatabaseAsync(async db =>
-        {
-            await SeedUserAsync(db);
-        });
-
         var client = _factory.CreateAnonymousClient();
         var response = await client.PostAsync("/auth/me/export", null);
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task AD22_AdminExportUser_ReturnsCompleteJson()
+    {
+        await _factory.ResetDatabaseAsync(async db =>
+        {
+            await SeedUserAsync(db, "target@test.com");
+        });
+
+        await _factory.ResetDatabaseAsync(async db =>
+        {
+            db.Users.Add(new User
+            {
+                Email = "admin@test.com",
+                NormalizedEmail = "ADMIN@TEST.COM",
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword("Admin123!"),
+                LocalCredentialsEnabled = true,
+                Nome = "Admin",
+                Cognome = "Test",
+                Ruolo = UserRole.Admin,
+                DataRegistrazione = DateTime.UtcNow,
+                AuthVersion = 0
+            });
+            db.Users.Add(new User
+            {
+                Email = "target@test.com",
+                NormalizedEmail = "TARGET@TEST.COM",
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword("Target1!"),
+                LocalCredentialsEnabled = true,
+                Nome = "Target",
+                Cognome = "User",
+                Ruolo = UserRole.User,
+                DataRegistrazione = DateTime.UtcNow,
+                AuthVersion = 0
+            });
+            await db.SaveChangesAsync();
+        });
+
+        var client = _factory.CreateAdminClient(userId: 1);
+        var response = await client.PostAsync("/admin/utenti/2/export", null);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var export = await response.Content.ReadFromJsonAsync<UserDataExportDTO>();
+        Assert.NotNull(export);
+        Assert.Equal("target@test.com", export.Profile.Email);
+    }
+
+    [Fact]
+    public async Task AD23_Anonymization_RevokesCinemaStaffAssignments()
+    {
+        await _factory.ResetDatabaseAsync(async db =>
+        {
+            db.Users.Add(new User
+            {
+                Email = "admin@test.com",
+                NormalizedEmail = "ADMIN@TEST.COM",
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword("Admin123!"),
+                LocalCredentialsEnabled = true,
+                Nome = "Admin",
+                Cognome = "Test",
+                Ruolo = UserRole.Admin,
+                DataRegistrazione = DateTime.UtcNow,
+                AuthVersion = 0
+            });
+            var staff = new User
+            {
+                Email = "staff-victim@test.com",
+                NormalizedEmail = "STAFF-VICTIM@TEST.COM",
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword("StaffPass1"),
+                LocalCredentialsEnabled = true,
+                Nome = "Staff",
+                Cognome = "Victim",
+                Ruolo = UserRole.CinemaStaff,
+                DataRegistrazione = DateTime.UtcNow,
+                AuthVersion = 0
+            };
+            db.Users.Add(staff);
+            db.Cinemas.Add(new Cinema { Nome = "Cine Test", Citta = "Roma", Indirizzo = "Via Test 1" });
+            await db.SaveChangesAsync();
+
+            db.UserCinemaAssignments.Add(new UserCinemaAssignment
+            {
+                UserId = staff.Id,
+                CinemaId = 1,
+                CanValidateTickets = true,
+                IsActive = true,
+                CreatedAtUtc = DateTime.UtcNow
+            });
+            await db.SaveChangesAsync();
+        });
+
+        var client = _factory.CreateAdminClient(userId: 1);
+        var response = await client.DeleteAsync("/admin/utenti/2");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<FilmAPI.Data.FilmDbContext>();
+        var staff = await db.Users.FindAsync(2);
+        Assert.NotNull(staff);
+        Assert.NotNull(staff.AnonymizedAtUtc);
+
+        var activeAssignments = await db.UserCinemaAssignments.CountAsync(a => a.UserId == 2 && a.IsActive);
+        Assert.Equal(0, activeAssignments);
+    }
+
+    [Fact]
+    public async Task AD24_ExternalLoginsRemoval_AllowsSocialReRegistration()
+    {
+        await _factory.ResetDatabaseAsync(async db =>
+        {
+            var user = await SeedUserAsync(db, "socialgone@test.com");
+            db.UserExternalLogins.Add(new UserExternalLogin
+            {
+                UserId = user.Id,
+                Provider = ExternalLoginProvider.Google,
+                ProviderUserId = "g-sub-to-remove",
+                EmailAtLogin = "socialgone@test.com",
+                LinkedAtUtc = DateTime.UtcNow
+            });
+            await db.SaveChangesAsync();
+        });
+
+        var token = await CreateDeletionTokenAsync(1);
+        var anonClient = _factory.CreateAnonymousClient();
+        var confirmResp = await anonClient.PostAsJsonAsync("/auth/me/delete/confirm", new AccountDeletionConfirmDTO { Token = token });
+        Assert.Equal(HttpStatusCode.OK, confirmResp.StatusCode);
+
+        _factory.GoogleExternalAuth.UserInfoToReturn = new ExternalUserInfo("g-sub-new-reg", null, "socialgone@test.com", "Reregistered User", true);
+        var noRedirectClient = _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var state = await noRedirectClient.GetAsync("/auth/external/google/start");
+        var redirectUrl = state.Headers.Location?.ToString();
+        Assert.NotNull(redirectUrl);
+        var stateParam = System.Web.HttpUtility.ParseQueryString(new Uri(redirectUrl).Query)["state"];
+        Assert.NotNull(stateParam);
+
+        var callbackResponse = await noRedirectClient.GetAsync($"/auth/external/google/callback?code=fake-code&state={Uri.EscapeDataString(stateParam)}");
+        var location = callbackResponse.Headers.Location?.ToString();
+        Assert.NotNull(location);
+        Assert.DoesNotContain("error=", location, StringComparison.OrdinalIgnoreCase);
     }
 }

@@ -934,6 +934,157 @@ public class ShowCancellationIntegrationTests : IClassFixture<CustomWebApplicati
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
+    [Fact]
+    public async Task RetryFailedRefunds_DoesNotDuplicateRefunds()
+    {
+        await _factory.ResetDatabaseAsync(async db =>
+        {
+            await SeedAdminUserAsync(db, 100);
+            await SeedUserAsync(db, 10, "user@test.com");
+            await SeedCinemaFilmSalaAsync(db);
+            db.Shows.Add(new Show { CinemaId = 1, SalaId = 1, FilmId = 1, StartAtUtc = DateTime.UtcNow.AddHours(3), DurataMinutiSnapshot = 120, PrezzoBase = 10m, SupplementoSala = 0m });
+            await db.SaveChangesAsync();
+            db.Ordini.Add(new Ordine
+            {
+                Id = 1, CodiceOrdine = "ORD-RETRY", UserId = 10, ShowId = 1, CinemaId = 1, SalaId = 1, FilmId = 1,
+                HoldToken = "tok-retry", NumeroBiglietti = 1, TotaleLordo = 10m, ImportoCredito = 0m, ImportoCarta = 10m,
+                StripePaymentIntentId = "pi_retry", Stato = OrdineState.Paid,
+                CreatedAtUtc = DateTime.UtcNow.AddDays(-1), PaidAtUtc = DateTime.UtcNow.AddDays(-1)
+            });
+            db.Biglietti.Add(new Biglietto
+            {
+                OrdineId = 1, ShowId = 1, SalaPostoId = 1, UserId = 10,
+                CodiceBiglietto = "CB-RETRY-001", BarcodeValue = "CB-RETRY-001",
+                PrezzoBase = 10m, Supplemento = 0m, PrezzoTotale = 10m, Stato = BigliettoState.Issued
+            });
+            await db.SaveChangesAsync();
+        });
+
+        var client = _factory.CreateAdminClient(100);
+        var cancelResponse = await client.PostAsJsonAsync("/shows/1/cancel", new ShowCancellationRequestDTO
+        {
+            Reason = "Test retry",
+            ProcessRefundsNow = true,
+            SendEmail = false,
+            ConfirmPaidTickets = true
+        });
+        Assert.Equal(HttpStatusCode.OK, cancelResponse.StatusCode);
+        var cancelResult = await cancelResponse.Content.ReadFromJsonAsync<ShowCancellationResultDTO>();
+        Assert.NotNull(cancelResult);
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<FilmDbContext>();
+            var refund = await db.OrdineRefunds.SingleAsync();
+            refund.Status = RefundStatus.Failed;
+            refund.FailureMessage = "Simulated Stripe failure";
+            await db.SaveChangesAsync();
+        }
+
+        await client.PostAsync($"/show-cancellations/{cancelResult.CancellationId}/refunds/process", null);
+        await client.PostAsync($"/show-cancellations/{cancelResult.CancellationId}/refunds/retry", null);
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<FilmDbContext>();
+            var refund = await db.OrdineRefunds.SingleAsync();
+            Assert.Equal(RefundStatus.Completed, refund.Status);
+            Assert.False(string.IsNullOrWhiteSpace(refund.StripeRefundId));
+        }
+    }
+
+    [Fact]
+    public async Task Cancel_SendEmail_TracksEmailSent()
+    {
+        await _factory.ResetDatabaseAsync(async db =>
+        {
+            await SeedAdminUserAsync(db, 100);
+            await SeedUserAsync(db, 10, "user@test.com");
+            await SeedCinemaFilmSalaAsync(db);
+            db.Shows.Add(new Show { CinemaId = 1, SalaId = 1, FilmId = 1, StartAtUtc = DateTime.UtcNow.AddHours(3), DurataMinutiSnapshot = 120, PrezzoBase = 10m, SupplementoSala = 0m });
+            await db.SaveChangesAsync();
+            db.Ordini.Add(new Ordine
+            {
+                Id = 1, CodiceOrdine = "ORD-EMAIL", UserId = 10, ShowId = 1, CinemaId = 1, SalaId = 1, FilmId = 1,
+                HoldToken = "tok-email", NumeroBiglietti = 1, TotaleLordo = 10m, ImportoCredito = 0m, ImportoCarta = 10m,
+                StripePaymentIntentId = "pi_email", Stato = OrdineState.Paid,
+                CreatedAtUtc = DateTime.UtcNow.AddDays(-1), PaidAtUtc = DateTime.UtcNow.AddDays(-1)
+            });
+            db.Biglietti.Add(new Biglietto
+            {
+                OrdineId = 1, ShowId = 1, SalaPostoId = 1, UserId = 10,
+                CodiceBiglietto = "CB-EMAIL-001", BarcodeValue = "CB-EMAIL-001",
+                PrezzoBase = 10m, Supplemento = 0m, PrezzoTotale = 10m, Stato = BigliettoState.Issued
+            });
+            await db.SaveChangesAsync();
+        });
+
+        var client = _factory.CreateAdminClient(100);
+        var response = await client.PostAsJsonAsync("/shows/1/cancel", new ShowCancellationRequestDTO
+        {
+            Reason = "Test email",
+            ProcessRefundsNow = true,
+            SendEmail = true,
+            ConfirmPaidTickets = true
+        });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var result = await response.Content.ReadFromJsonAsync<ShowCancellationResultDTO>();
+        Assert.NotNull(result);
+        Assert.True(result.EmailsSentCount >= 1);
+
+        var sentEmails = _factory.EmailService.SentEmails;
+        Assert.NotEmpty(sentEmails);
+    }
+
+    [Fact]
+    public async Task RetryFailedEmails_RetriesEmailSending()
+    {
+        await _factory.ResetDatabaseAsync(async db =>
+        {
+            await SeedAdminUserAsync(db, 100);
+            await SeedUserAsync(db, 10, "user@test.com");
+            await SeedCinemaFilmSalaAsync(db);
+            db.Shows.Add(new Show { CinemaId = 1, SalaId = 1, FilmId = 1, StartAtUtc = DateTime.UtcNow.AddHours(3), DurataMinutiSnapshot = 120, PrezzoBase = 10m, SupplementoSala = 0m });
+            await db.SaveChangesAsync();
+            db.Ordini.Add(new Ordine
+            {
+                Id = 1, CodiceOrdine = "ORD-EMAIL-RETRY", UserId = 10, ShowId = 1, CinemaId = 1, SalaId = 1, FilmId = 1,
+                HoldToken = "tok-email-retry", NumeroBiglietti = 1, TotaleLordo = 10m, ImportoCredito = 0m, ImportoCarta = 10m,
+                StripePaymentIntentId = "pi_email_retry", Stato = OrdineState.Paid,
+                CreatedAtUtc = DateTime.UtcNow.AddDays(-1), PaidAtUtc = DateTime.UtcNow.AddDays(-1)
+            });
+            db.Biglietti.Add(new Biglietto
+            {
+                OrdineId = 1, ShowId = 1, SalaPostoId = 1, UserId = 10,
+                CodiceBiglietto = "CB-EMAIL-RETRY-001", BarcodeValue = "CB-EMAIL-RETRY-001",
+                PrezzoBase = 10m, Supplemento = 0m, PrezzoTotale = 10m, Stato = BigliettoState.Issued
+            });
+            await db.SaveChangesAsync();
+        });
+
+        _factory.EmailService.ForceFailure = true;
+        var client = _factory.CreateAdminClient(100);
+        var cancelResponse = await client.PostAsJsonAsync("/shows/1/cancel", new ShowCancellationRequestDTO
+        {
+            Reason = "Test email retry",
+            ProcessRefundsNow = true,
+            SendEmail = true,
+            ConfirmPaidTickets = true
+        });
+        Assert.Equal(HttpStatusCode.OK, cancelResponse.StatusCode);
+        var cancelResult = await cancelResponse.Content.ReadFromJsonAsync<ShowCancellationResultDTO>();
+        Assert.NotNull(cancelResult);
+        Assert.True(cancelResult.EmailsFailedCount >= 1);
+
+        _factory.EmailService.ForceFailure = false;
+        var retryResponse = await client.PostAsync($"/show-cancellations/{cancelResult.CancellationId}/emails/retry", null);
+        Assert.Equal(HttpStatusCode.OK, retryResponse.StatusCode);
+
+        var sentEmails = _factory.EmailService.SentEmails;
+        Assert.NotEmpty(sentEmails);
+    }
+
     private async Task SeedCinemaFilmSalaAsync(FilmDbContext db)
     {
         db.Cinemas.Add(new Cinema { Nome = "Cinema Test", Citta = "Milano", Indirizzo = "Via Test 1" });

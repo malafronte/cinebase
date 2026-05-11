@@ -26,7 +26,7 @@ Branch target suggerito: `dev_iteration_5`
 | FASE 7.3 - Hardening frontend pagine protette e UX route guard | **Completata** | 2026-05-10 | `route-guard-pending`, `auth:ready`, `RouteGuard.whenReady()` e bootstrap differito di shell/API/template fino all'autorizzazione; modello template statico accettato; frontend build OK |
 | FASE 7.4 - GDPR web compliance: informative legali, cookie/tecnologie e trasparenza frontend | **Completata** | 2026-05-10 | `privacy.html`, `cookie.html`, `termini-condizioni.html` creati con placeholder centralizzati (`legal-config.js`); inventario `localStorage` documentato in `cookie.html`; geolocalizzazione opt-in in `programmazione.js`, `scheda-film.js`, `my-cinemas.js`; link legali in footer, login, registrazione, pagamento; banner cookie leggero (`cookie-banner.js`); registrazione con checkbox Privacy/Termini e salvataggio versioni (`PrivacyPolicyVersion`, `TermsAcceptedVersion` etc.) su `User`; social login con interstitial se versioni non correnti; `POST /auth/me/legal-acceptance`; endpoint `POST /auth/external/exchange` restituisce `RequiresLegalAcceptance`; `/config/frontend` esteso con versioni legali; migration `AddLegalAcceptanceFields` applicata; 338/338 PASS; build OK |
 | FASE 7.5 - Annullamento show, rimborsi e notifiche utenti | **Completata** | 2026-05-10 | `ShowState`, `ShowCancellation`, `OrdineRefund`, `ManualRefundReview`, `RefundStatus`; 8 endpoint `GlobalBackoffice`; `ShowCancellationService`; Stripe refund/expire/CustomerEmail prefill; `RefundPaidOrderCreditAsync` idempotente; `SendShowCancellationAsync`; blocchi acquisto/validazione su show annullati; UI `shows.html` con badge stato, modale annullamento e dettaglio cancellation/retry; `refund-review.html` workspace manuale; review post-implementazione completata con testing aggiuntivo; 370/370 PASS; rebuild test project 0 warning/0 error |
-| FASE 8 - Test automatici estesi auth/security | **Pianificata** | - | Estendere la copertura su password, social, admin utenti, GDPR, `CinemaStaff` scoped, ruoli dinamici, hardening route guard, acceptance legale e nuova `FASE 7.5` su annullamento show/rimborsi/email/Stripe; includere anche verifiche automatiche complementari frontend (`build`, `node --check`, grep mirati) |
+| FASE 8 - Test automatici estesi auth/security | **Completata** | 2026-05-11 | 28 nuovi test (10 CinemaStaff, 3 ExternalAuth, 3 AdminUserSecurity, 3 AccountDeletion, 3 ShowCancellation, 6 LegalAcceptance); nuovo file `LegalAcceptanceIntegrationTests.cs`; 398/398 PASS; build backend/frontend/test OK; node --check OK; grep mirati coerenti |
 | FASE 9 - Smoke test runtime e verifica manuale sicurezza | **Pianificata** | - | Verifica browser completa Admin/Power/CinemaStaff/User/anonimo su UX account `FASE 6.1`, GDPR `FASE 7.1`, CinemaStaff `FASE 7.2`, route guard `FASE 7.3`, compliance web `FASE 7.4` e annullamento/rimborsi `FASE 7.5`; provider reali, Stripe test mode ed email reale dove disponibili |
 | FASE 10 - Documentazione finale | **Pianificata** | - | Consolidamento finale di `status.md`, `changelog.md`, `.env.example`, tutorial social login, tutorial GDPR completo + quick reference e coerenza documentale finale con `FASE 6.1-7.5` |
 
@@ -4262,17 +4262,17 @@ rg -n "role-badge|badge ruolo|admin-user-role|mobile-user-role" frontend/CineBas
 
 **Checklist fase**:
 
-- [ ] `CustomWebApplicationFactory` e fake esistenti allineati ai fix `FASE 7.1/7.2` e ai flussi `FASE 7.4` se introdotti
-- [ ] Test password/reset/security riallineati
-- [ ] Test social Google/Microsoft riallineati
-- [ ] Test admin utenti e ruoli dinamici riallineati
-- [ ] Test GDPR `FASE 7.1` riallineati
-- [ ] Test `CinemaStaff`/scoping cinema/lookup ticket/filtro sala aggiunti o estesi
-- [ ] Copertura acceptance legale/backend aggiunta oppure limitazione documentata esplicitamente
-- [ ] Test annullamento show/rimborsi/Stripe/email `FASE 7.5` aggiunti o estesi
-- [ ] `node --check` sui file frontend critici eseguito
-- [ ] Build backend/frontend/test verdi
-- [ ] Suite backend verde
+- [x] `CustomWebApplicationFactory` e fake esistenti allineati ai fix `FASE 7.1/7.2` e ai flussi `FASE 7.4` se introdotti
+- [x] Test password/reset/security riallineati
+- [x] Test social Google/Microsoft riallineati
+- [x] Test admin utenti e ruoli dinamici riallineati
+- [x] Test GDPR `FASE 7.1` riallineati
+- [x] Test `CinemaStaff`/scoping cinema/lookup ticket/filtro sala aggiunti o estesi
+- [x] Copertura acceptance legale/backend aggiunta oppure limitazione documentata esplicitamente
+- [x] Test annullamento show/rimborsi/Stripe/email `FASE 7.5` aggiunti o estesi
+- [x] `node --check` sui file frontend critici eseguito
+- [x] Build backend/frontend/test verdi
+- [x] Suite backend verde
 
 ---
 

@@ -1,6 +1,6 @@
 # Stato Progetto
 
-Data aggiornamento: 2026-05-10
+Data aggiornamento: 2026-05-11
 
 ## Branch di lavoro
 - `dev_iteration_5` (iterazione 5 - autenticazione e identità)
@@ -22,7 +22,7 @@ Data aggiornamento: 2026-05-10
 | FASE 7.3 - Hardening frontend pagine protette e UX route guard | **Completata** | 2026-05-10 | `route-guard-pending` globale, attesa `auth:ready`, `RouteGuard.whenReady()` e bootstrap differito di shell/API/template; template statico accettato; no flicker percepibile nei test manuali; frontend build OK |
 | FASE 7.4 - GDPR web compliance: informative legali, cookie/tecnologie e trasparenza frontend | **Completata** | 2026-05-10 | `privacy.html`, `cookie.html`, `termini-condizioni.html` con placeholder centralizzati; inventario `localStorage` documentato; geolocalizzazione opt-in; link legali footer/login/registrazione/pagamento; banner cookie leggero; registrazione con checkbox e salvataggio versioni; social login con interstitial condizionato da `RequiresLegalAcceptance`; `POST /auth/me/legal-acceptance`; migration `AddLegalAcceptanceFields`; 338/338 PASS |
 | FASE 7.5 - Annullamento show, rimborsi e notifiche utenti | **Completata** | 2026-05-10 | `ShowState`, `ShowCancellation`, `OrdineRefund`, `ManualRefundReview`, `RefundStatus`; 8 endpoint `GlobalBackoffice`; `ShowCancellationService` con preview, cancel, process/retry refund, retry email, manual reviews e fix post-review; Stripe `CreateRefundAsync`/`ExpireCheckoutSessionAsync`/`CustomerEmail` prefill; blocchi SeatHold/Checkout/Pagamento/Validazione su show `Cancelled`; UI `shows.html` con badge stato, modale annullamento, dettaglio cancellation e CTA retry/manual review; ricerca manual review per ordine/email/film; review post-implementazione completata; **370/370 PASS**; rebuild test project **0 warning / 0 error** |
-| FASE 8 - Test automatici estesi auth/security | **Pianificata** | - | Copertura estesa su password, social, admin utenti, GDPR, `CinemaStaff` scoped, ruoli dinamici, hardening route guard, acceptance legale `FASE 7.4` e annullamento/rimborsi/email `FASE 7.5`; incluse verifiche automatiche complementari frontend (`build`, `node --check`, grep mirati) |
+| FASE 8 - Test automatici estesi auth/security | **Completata** | 2026-05-11 | 28 nuovi test (10 CinemaStaff, 3 ExternalAuth, 3 AdminUserSecurity, 3 AccountDeletion, 3 ShowCancellation, 6 LegalAcceptance); estesi i file test esistenti e creato `LegalAcceptanceIntegrationTests.cs`; 398/398 PASS; build backend/frontend/test OK; node --check OK; grep mirati coerenti |
 | FASE 9 - Smoke test runtime e verifica manuale sicurezza | **Pianificata** | - | Verifica browser completa Admin/Power/CinemaStaff/User/anonimo su UX account `FASE 6.1`, GDPR `FASE 7.1`, `CinemaStaff` `FASE 7.2`, route guard `FASE 7.3`, compliance web `FASE 7.4` e annullamento/rimborsi `FASE 7.5`; provider reali, Stripe test mode ed email reale dove disponibili |
 | FASE 10 - Documentazione finale | **Pianificata** | - | Consolidamento finale di `status.md`, `changelog.md`, `.env.example`, tutorial social login, tutorial GDPR completo + quick reference e coerenza documentale finale con `FASE 6.1-7.5` |
 
@@ -64,6 +64,30 @@ Data: 2026-05-10
 - `dotnet build tests/backend/FilmAPI.Tests.csproj -t:Rebuild --verbosity minimal`: **OK** (0 warning, 0 errori).
 - `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK** (0 warning, 0 errori).
 - `node --check` sui file JS modificati: **OK**.
+
+### Riepilogo FASE 8 — Test automatici estesi auth/security
+
+Data: 2026-05-11
+
+**Nuovi file (1)**:
+- `tests/backend/Integration/LegalAcceptanceIntegrationTests.cs` — 6 test su acceptance legale, versionamento documenti, social login interstitial e configurazione DPO.
+
+**Modificati (5)**:
+- `tests/backend/Integration/CinemaStaffAuthorizationIntegrationTests.cs` — 10 nuovi test (social login rejection CinemaStaff, anonymous 401, update assegnazioni, revoca sessioni, scoping show/film/cinema, profilo staff, accesso globale PowerUser).
+- `tests/backend/Integration/ExternalAuthIntegrationTests.cs` — 3 nuovi test (Google email non verificata, Microsoft stable identifier mancante, issuer/tenant mismatch).
+- `tests/backend/Integration/AdminUserSecurityIntegrationTests.cs` — 3 nuovi test (`GET /admin/utenti/roles`, RBAC roles, invito staff su email social-only).
+- `tests/backend/Integration/AccountDeletionIntegrationTests.cs` — 3 nuovi test (admin export, revoca assegnazioni CinemaStaff, ri-registrazione social post-anonimizzazione).
+- `tests/backend/Integration/ShowCancellationIntegrationTests.cs` — 3 nuovi test (retry refund idempotency, email cancellation tracking, retry email after failure).
+
+**Test aggiunti**: 28 nuovi metodi (10 CinemaStaff + 3 ExternalAuth + 3 AdminUserSecurity + 3 AccountDeletion + 3 ShowCancellation + 6 LegalAcceptance).
+
+**Verifiche**:
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **398/398 PASS, 0 FAIL, 0 SKIP**.
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK** (0 warning, 0 errori).
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK** (0 warning, 0 errori).
+- `dotnet build tests/backend/FilmAPI.Tests.csproj`: **OK** (0 warning, 0 errori).
+- `node --check` su tutti i file JS critici: **OK**.
+- grep mirati (`route-guard-pending`, `auth:ready`, link legali, `CustomerEmail`, badge ruolo, `getCurrentPosition`): **tutti coerenti**.
 
 ### Aggiornamenti post-FASE 7.2 — Runtime e UX CinemaStaff
 

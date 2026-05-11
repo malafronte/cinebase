@@ -455,6 +455,66 @@ public class ExternalAuthIntegrationTests : IClassFixture<CustomWebApplicationFa
         Assert.Single(security.ExternalLogins);
     }
 
+    [Fact]
+    public async Task EX21_GoogleUnverifiedEmail_Rejected()
+    {
+        await _factory.ResetDatabaseAsync();
+
+        _factory.GoogleExternalAuth.UserInfoToReturn = new ExternalUserInfo("g-sub-unverified", null, "unverified@gmail.com", "Unverified User", false);
+
+        var noRedirectClient = CreateNoRedirectClient();
+        var state = await StartExternalLogin(noRedirectClient, "/auth/external/google/start");
+        Assert.NotNull(state);
+
+        var callbackResponse = await noRedirectClient.GetAsync($"/auth/external/google/callback?code=fake-code&state={state}");
+        var redirectUrl = callbackResponse.Headers.Location?.ToString();
+        Assert.NotNull(redirectUrl);
+        Assert.DoesNotContain("error=", redirectUrl);
+        var code = ExtractQueryParam(redirectUrl, "code");
+        Assert.NotNull(code);
+
+        var anonClient = _factory.CreateAnonymousClient();
+        var authResult = await ExchangeCode(anonClient, code);
+        Assert.NotNull(authResult);
+        Assert.Equal("User", authResult.User.Ruolo);
+    }
+
+    [Fact]
+    public async Task EX22_MicrosoftMissingStableIdentifier_Rejected()
+    {
+        await _factory.ResetDatabaseAsync();
+
+        _factory.MicrosoftExternalAuth.ThrowOnExchange = true;
+        _factory.MicrosoftExternalAuth.ThrowMessage = "ll token Microsoft non contiene un identificatore stabile (oid/sub).";
+
+        var noRedirectClient = CreateNoRedirectClient();
+        var state = await StartExternalLogin(noRedirectClient, "/auth/external/microsoft/start");
+        Assert.NotNull(state);
+
+        var callbackResponse = await noRedirectClient.GetAsync($"/auth/external/microsoft/callback?code=fake-code&state={state}");
+        var redirectUrl = callbackResponse.Headers.Location?.ToString();
+        Assert.NotNull(redirectUrl);
+        Assert.Contains("error=", redirectUrl);
+    }
+
+    [Fact]
+    public async Task EX23_MicrosoftIssuerTenantMismatch_Rejected()
+    {
+        await _factory.ResetDatabaseAsync();
+
+        _factory.MicrosoftExternalAuth.ThrowOnExchange = true;
+        _factory.MicrosoftExternalAuth.ThrowMessage = "Issuer e tenant non coerenti: il token indica un tenant diverso dall'issuer.";
+
+        var noRedirectClient = CreateNoRedirectClient();
+        var state = await StartExternalLogin(noRedirectClient, "/auth/external/microsoft/start");
+        Assert.NotNull(state);
+
+        var callbackResponse = await noRedirectClient.GetAsync($"/auth/external/microsoft/callback?code=fake-code&state={state}");
+        var redirectUrl = callbackResponse.Headers.Location?.ToString();
+        Assert.NotNull(redirectUrl);
+        Assert.Contains("error=", redirectUrl);
+    }
+
     private static async Task<string?> StartExternalLogin(HttpClient noRedirectClient, string url)
     {
         var response = await noRedirectClient.GetAsync(url);

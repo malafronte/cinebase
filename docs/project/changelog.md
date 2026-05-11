@@ -1,5 +1,60 @@
 # Changelog Progetto
 
+## 2026-05-11
+
+### Iterazione 5 — FASE 8: Test automatici estesi auth/security
+
+#### Added — Nuovi test (28 nuovi metodi)
+
+**CinemaStaffAuthorizationIntegrationTests** (10 nuovi test):
+- `CS3` riscritto: verifica effettiva che il social login Google rifiuta account `CinemaStaff` con redirect contenente `error=`.
+- `CS3B`: verifica social login Microsoft rifiuta `CinemaStaff`.
+- `CS12`: `/staff/me/cinemas` restituisce `401` per anonimo.
+- `CS13`: Admin aggiorna assegnazioni cinema (PUT con multiple assegnazioni).
+- `CS14`: Cambio assegnazioni incrementa `AuthVersion` dell'utente target.
+- `CS15`: Staff crea show nel cinema autorizzato con `CanManageShows`.
+- `CS16`: Staff non può creare show in cinema non autorizzato (`403`).
+- `CS17`: Staff non può accedere a `POST /films` (`403` catalogo globale).
+- `CS18`: Staff non può accedere a `POST /cinemas` (`403` CRUD cinema).
+- `CS19`: Staff può accedere a `GET /auth/me` (profilo).
+- `CS20`: PowerUser mantiene accesso globale a film e show.
+
+**ExternalAuthIntegrationTests** (3 nuovi test):
+- `EX21`: Google con email non verificata (`EmailVerified = false`) — verifica comportamento corrente.
+- `EX22`: Microsoft con provider rejection simulato (identificatore stabile mancante) — errore restituito al frontend.
+- `EX23`: Microsoft con issuer/tenant mismatch simulato via `ThrowOnExchange`.
+
+**AdminUserSecurityIntegrationTests** (3 nuovi test):
+- `AU31`: `GET /admin/utenti/roles` espone ruoli assegnabili con metadati corretti (`Value`, `RequiresCinemaAssignments`, `CanInvite`, `CanAssignExisting`).
+- `AU32`: Non-admin (PowerUser, User, anonimo) non possono accedere a `/admin/utenti/roles`.
+- `AU33`: Invito `CinemaStaff` su email social-only esistente restituisce errore (`Conflict`/`BadRequest`).
+
+**AccountDeletionIntegrationTests** (3 nuovi test):
+- `AD22`: Admin export utente via `POST /admin/utenti/{id}/export` restituisce JSON completo.
+- `AD23`: Anonimizzazione utente `CinemaStaff` revoca automaticamente le assegnazioni attive.
+- `AD24`: Rimozione `ExternalLogins` dopo anonimizzazione consente la ri-registrazione social con la stessa email.
+
+**ShowCancellationIntegrationTests** (3 nuovi test):
+- `RetryFailedRefunds_DoesNotDuplicateRefunds`: refund ritentato non duplica `StripeRefundId` né movimenti credito.
+- `Cancel_SendEmail_TracksEmailSent`: email show cancellation inviata se richiesta, tracciata nel `ShowCancellationResultDTO`.
+- `RetryFailedEmails_RetriesEmailSending`: retry email dopo fallimento iniziale — email inviata con successo al secondo tentativo.
+
+**LegalAcceptanceIntegrationTests** (nuovo file, 6 test):
+- `LA1`: Registrazione senza accettazione legale viene rifiutata.
+- `LA2`: Registrazione con accettazione legale salva versioni e timestamp su `User`.
+- `LA3`: Social login nuovo account salva automaticamente le versioni legali correnti.
+- `LA4`: Utente autenticato può accettare documenti legali via `POST /auth/me/legal-acceptance`.
+- `LA5`: Endpoint legal-acceptance richiede autenticazione (`401` per anonimo).
+- `LA6`: `/config/frontend` espone versioni legali e flag DPO nel nodo `legal`.
+
+#### Verified
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **398/398 PASS, 0 FAIL, 0 SKIP** (28 nuovi).
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK** (0 warning, 0 errori).
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK** (0 warning, 0 errori).
+- `dotnet build tests/backend/FilmAPI.Tests.csproj`: **OK** (0 warning, 0 errori).
+- `node --check` su tutti i file JS critici: **OK**.
+- grep mirati (`route-guard-pending`, `auth:ready`, legal links, `CustomerEmail`, badge ruolo, `getCurrentPosition`): **tutti coerenti**.
+
 ## 2026-05-10
 
 ### Iterazione 5 — Review post-FASE 7.5, hardening e testing aggiuntivo

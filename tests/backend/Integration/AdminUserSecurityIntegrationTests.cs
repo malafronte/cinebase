@@ -634,6 +634,74 @@ public class AdminUserSecurityIntegrationTests : IClassFixture<CustomWebApplicat
         Assert.Contains("Google", item.ExternalProviders);
     }
 
+    [Fact]
+    public async Task AU31_Admin_GetAssignableRoles_ReturnsCorrectMetadata()
+    {
+        await _factory.ResetDatabaseAsync(async db =>
+        {
+            await SeedUsersAsync(db);
+        });
+
+        var client = _factory.CreateAdminClient(userId: 1);
+        var response = await client.GetAsync("/admin/utenti/roles");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var roles = await response.Content.ReadFromJsonAsync<List<AdminAssignableRoleDTO>>();
+        Assert.NotNull(roles);
+        Assert.NotEmpty(roles);
+        Assert.Contains(roles, r => r.Value == "User" && r.CanInvite == false);
+        Assert.Contains(roles, r => r.Value == "CinemaStaff" && r.RequiresCinemaAssignments == true);
+        Assert.Contains(roles, r => r.Value == "PowerUser" && r.CanInvite == true);
+        Assert.Contains(roles, r => r.Value == "Admin" && r.CanInvite == true);
+    }
+
+    [Fact]
+    public async Task AU32_NonAdmin_CannotAccessAssignableRoles()
+    {
+        await _factory.ResetDatabaseAsync(async db =>
+        {
+            await SeedUsersAsync(db);
+        });
+
+        var powerClient = _factory.CreatePowerUserClient(userId: 5);
+        var powerResponse = await powerClient.GetAsync("/admin/utenti/roles");
+        Assert.Equal(HttpStatusCode.Forbidden, powerResponse.StatusCode);
+
+        var userClient = _factory.CreateUserClient(userId: 2);
+        var userResponse = await userClient.GetAsync("/admin/utenti/roles");
+        Assert.Equal(HttpStatusCode.Forbidden, userResponse.StatusCode);
+
+        var anonClient = _factory.CreateAnonymousClient();
+        var anonResponse = await anonClient.GetAsync("/admin/utenti/roles");
+        Assert.Equal(HttpStatusCode.Unauthorized, anonResponse.StatusCode);
+    }
+
+    [Fact]
+    public async Task AU33_Admin_CinemaStaffInvite_OnExistingSocialOnlyEmail_ReturnsError()
+    {
+        await _factory.ResetDatabaseAsync(async db =>
+        {
+            await SeedUsersAsync(db);
+            await db.SaveChangesAsync();
+        });
+
+        var client = _factory.CreateAdminClient(userId: 1);
+        var dto = new CreateAdminUserInviteDTO
+        {
+            Email = "social@test.com",
+            Nome = "Test",
+            Cognome = "Staff",
+            Ruolo = "CinemaStaff",
+            Assignments = new List<CinemaStaffAssignmentUpsertDTO>
+            {
+                new CinemaStaffAssignmentUpsertDTO { CinemaId = 1, CanValidateTickets = true, IsActive = true }
+            }
+        };
+
+        var response = await client.PostAsJsonAsync("/admin/utenti/inviti", dto);
+        Assert.True(response.StatusCode == HttpStatusCode.Conflict || response.StatusCode == HttpStatusCode.BadRequest);
+    }
+
     private static string? ExtractTokenFromUrl(string url)
     {
         var uri = new Uri(url);
