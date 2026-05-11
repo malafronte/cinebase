@@ -2,6 +2,10 @@
 
 ## 2026-05-11
 
+### Iterazione 5 — Allineamento `.env` con `.env.example`
+- `backend/.env`: aggiunte 10 variabili assenti (rate limiting x4, versionamento legale x4, cleanup intervals x2) — ora 73 righe, coerente con tutte le variabili lette da `Program.cs` e dai service.
+- `dotnet test tests\backend\FilmAPI.Tests.csproj --verbosity minimal`: **398/398 PASS, 0 FAIL, 0 SKIP** (29 s).
+
 ### Iterazione 5 — FASE 10: Documentazione finale e consuntivo
 
 #### Changed — `.env.example`
