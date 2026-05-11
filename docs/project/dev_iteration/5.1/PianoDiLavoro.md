@@ -1,0 +1,1143 @@
+# Piano di Lavoro - Iterazione 5.1
+
+Autore: OpenCode
+
+Documento operativo per trasformare CineBase da MPA statica con file `.html` esposti e contenuto pubblico prevalentemente client-rendered a MPA SEO-friendly con URL pulite, separazione robusta tra pagine e API, compatibilità con hosting tramite ASP.NET Core e predisposizione per un futuro deploy frontend statico su piattaforme edge come Cloudflare Pages o Vercel.
+
+Branch target suggerito: `dev_iteration_5_1`
+
+---
+
+## Stato Avanzamento Fasi
+
+| Fase | Stato | Data | Note |
+| --- | --- | --- | --- |
+| FASE 0 - Preflight, baseline e inventario rotte | **Da fare** | - | Censimento completo di pagine, helper, query string, deep link, route API e collisioni |
+| FASE 1 - Decisione canonica URL strategy e manifest centralizzato | **Da fare** | - | Introduzione di una sorgente unica per route pagina, redirect e parsing parametri |
+| FASE 2 - Namespace API `/api` e compat layer transitorio | **Da fare** | - | Migrazione backend a `/api/*` senza rompere subito i client legacy |
+| FASE 3 - Clean routes frontend su ASP.NET Core con redirect legacy `.html` | **Da fare** | - | Le URL canoniche diventano pulite, mentre `.html` resta dettaglio implementativo temporaneo |
+| FASE 4 - Migrazione helper shared, navigazione e flussi auth/checkout | **Da fare** | - | Eliminazione dipendenze hardcoded da `.html` in JS, componenti e redirect |
+| FASE 5 - Hardening SEO tecnico di base | **Da fare** | - | `title`, `description`, canonical, robots, sitemap, `noindex` coerente |
+| FASE 6 - SEO reale per superfici pubbliche ad alto valore | **Da fare** | - | HTML iniziale più ricco e strategia progressiva per home, scheda film e pagine cinema |
+| FASE 7 - Predisposizione deploy dual-mode: ASP.NET Core hosted + edge export | **Da fare** | - | Il frontend non deve dipendere strettamente dal web server .NET |
+| FASE 8 - Strategia alternativa conservativa e fallback plan | **Da fare** | - | Documentazione di un piano B se `/api` non può essere introdotto subito |
+| FASE 9 - Test automatici, smoke routing e verifiche manuali | **Da fare** | - | Nessuna regressione su auth, checkout, admin, deep link, metadata e routing |
+| FASE 10 - Documentazione finale, cutover e rollback | **Da fare** | - | Changelog, status, note deploy, criteri di accettazione e rimozione alias legacy |
+
+---
+
+## 1) Obiettivo Iterazione
+
+L'Iterazione 5.1 deve rendere CineBase una MPA con caratteristiche adatte a un'evoluzione produttiva e SEO-friendly senza introdurre una riscrittura completa del frontend.
+
+Obiettivi concreti:
+
+- esporre URL pulite e stabili per le pagine frontend;
+- separare in modo robusto lo spazio URL delle pagine dallo spazio URL delle API;
+- evitare conflitti futuri tra route frontend e route backend;
+- mantenere inizialmente il frontend servito da ASP.NET Core, ma senza creare dipendenze architetturali rigide da questo hosting;
+- predisporre il frontend a essere esportato o servito anche da piattaforme edge/static hosting;
+- migliorare in modo sostanziale la SEO tecnica del sito e preparare la base per SEO contenutistica reale sulle superfici pubbliche.
+
+## 1.1 Risultato finale atteso
+
+Al termine dell'iterazione, il sistema dovrà avere:
+
+- API canoniche sotto prefisso `/api`;
+- pagine frontend con URL canoniche senza `.html`;
+- redirect legacy dalle URL `.html` alle URL pulite;
+- route manifest centralizzato lato frontend;
+- flussi auth, checkout, profilo e admin allineati alle nuove route;
+- metadata SEO minimi coerenti sulle pagine indicizzabili;
+- distinzione chiara tra pagine `indexable` e pagine `noindex`;
+- runtime config compatibile sia con frontend hosted da ASP.NET Core sia con frontend statico dietro reverse proxy o edge;
+- suite di test e smoke in grado di dimostrare che la trasformazione non rompe comportamento esistente.
+
+## 1.2 Non obiettivo dell'iterazione
+
+Questa iterazione non deve:
+
+- riscrivere il frontend in un framework SPA/SSR diverso;
+- introdurre una dipendenza obbligatoria da Razor Pages, MVC o Next/Nuxt;
+- cambiare in modo arbitrario la UX applicativa già stabilizzata nell'Iterazione 5;
+- spostare subito il deploy frontend su Cloudflare o Vercel;
+- eliminare in un solo passo tutta la compatibilità legacy senza finestra di migrazione.
+
+## 1.3 Principio guida
+
+La migrazione deve essere incrementale, verificabile e reversibile. Ogni fase deve lasciare il sistema in uno stato consistente anche se l'iterazione venisse interrotta prima della successiva.
+
+---
+
+## 2) Stato reale di partenza
+
+## 2.1 Architettura repository
+
+```text
+repo-root/
+|- backend/FilmAPI/               (Minimal API .NET)
+|- frontend/CineBase.Web/         (frontend statico servito da ASP.NET Core)
+|- tests/backend/                 (xUnit + integration)
+|- docs/
+```
+
+## 2.2 Frontend attuale
+
+Il frontend attuale è servito da `frontend/CineBase.Web/Program.cs` con configurazione minima:
+
+- `UseStaticFiles()`
+- `UseDefaultFiles()`
+- redirect esplicito da `/` a `/index.html`
+
+Questo implica che:
+
+- le pagine reali sono oggi file `.html` fisici in `wwwroot`;
+- non esiste un layer canonico di clean routing lato frontend;
+- il web server non conosce ancora il concetto di route pagina indipendente dal file fisico.
+
+## 2.3 Pagine attuali
+
+### Superfici pubbliche
+
+- `index.html`
+- `programmazione.html`
+- `scheda-film.html`
+- `my-cinemas.html`
+- `login.html`
+- `registrazione.html`
+- `recupera-password.html`
+- `reimposta-password.html`
+- `social-login-complete.html`
+- `conferma-cancellazione.html`
+- `privacy.html`
+- `cookie.html`
+- `termini-condizioni.html`
+
+### Superfici protette utente
+
+- `profilo.html`
+- `acquista.html`
+- `pagamento.html`
+- `esito-acquisto.html`
+
+### Superfici admin/backoffice
+
+- `dashboard.html`
+- `films.html`
+- `registi.html`
+- `cinemas.html`
+- `shows.html`
+- `categorie.html`
+- `sale.html`
+- `ricarica-credito.html`
+- `validazione-biglietti.html`
+- `utenti.html`
+- `refund-review.html`
+
+## 2.4 Dipendenze attuali da pathname `.html`
+
+I seguenti file rappresentano superfici ad alto rischio nella migrazione:
+
+- `frontend/CineBase.Web/wwwroot/js/route-guard.js`
+- `frontend/CineBase.Web/wwwroot/js/api.js`
+- `frontend/CineBase.Web/wwwroot/js/auth.js`
+- `frontend/CineBase.Web/wwwroot/js/template-loader.js`
+- `frontend/CineBase.Web/wwwroot/js/admin-shell.js`
+- `frontend/CineBase.Web/wwwroot/js/navbar.js`
+- `frontend/CineBase.Web/wwwroot/js/legal-config.js`
+- `frontend/CineBase.Web/wwwroot/components/navbar-landing.html`
+- `frontend/CineBase.Web/wwwroot/components/footer-landing.html`
+- `frontend/CineBase.Web/wwwroot/js/pages/programmazione.js`
+- `frontend/CineBase.Web/wwwroot/js/pages/scheda-film.js`
+- `frontend/CineBase.Web/wwwroot/js/pages/my-cinemas.js`
+- `frontend/CineBase.Web/wwwroot/js/pages/profilo.js`
+- `frontend/CineBase.Web/wwwroot/js/pages/pagamento.js`
+- `frontend/CineBase.Web/wwwroot/js/pages/shows.js`
+
+## 2.5 Query string attualmente usate
+
+Flussi oggi vincolati a query params:
+
+- `scheda-film.html?id=...&cinema=...`
+- `my-cinemas.html?IdCinema=...`
+- `acquista.html?showId=...`
+- `pagamento.html?orderId=...`
+- `esito-acquisto.html?orderId=...&success=...`
+- `refund-review.html?showCancellationId=...`
+- `login.html?redirect=...`
+- `social-login-complete.html?code=...&redirect=...`
+- `reimposta-password.html?token=...`
+- `conferma-cancellazione.html?token=...`
+
+## 2.6 Stato SEO attuale
+
+Situazione attuale:
+
+- i `<title>` esistono, ma spesso sono statici e generici;
+- non ci sono `meta description` coerenti sulle superfici pubbliche principali;
+- non sono presenti `canonical` e metadata social in modo sistematico;
+- non sono presenti JSON-LD e structured data dove avrebbero senso;
+- alcune pagine pubbliche servono quasi solo shell HTML e poi fetch client-side;
+- il linking interno di navbar e footer è parzialmente caricato via JS;
+- non esiste distinzione chiara `index` vs `noindex`.
+
+Quindi il sito attuale ha una SEO tecnica insufficiente per essere definito davvero SEO-friendly.
+
+## 2.7 Backend API attuale e collisioni
+
+Le API oggi occupano molte root di primo livello, tra cui:
+
+- `/films`
+- `/cinemas`
+- `/shows`
+- `/auth`
+- `/checkout`
+- `/profilo`
+- `/credito`
+- `/categorie`
+- `/registi`
+- `/sale`
+- `/admin/utenti`
+- `/admin/credito`
+- `/admin/tickets/validate`
+- `/my-cinemas`
+- `/programmazione/films`
+- `/programmazione/cinemas`
+
+Conclusione architetturale: con API in root non è possibile avere una strategia di clean URLs robuste e future-proof senza introdurre collisioni, ambiguità o regole di rewrite fragili.
+
+---
+
+## 3) Decisione architetturale canonica
+
+## 3.1 Strategia raccomandata
+
+La strategia canonica raccomandata per questo repo è:
+
+- pagine frontend in root;
+- API canoniche sotto prefisso `/api`;
+- compatibilità transitoria per le vecchie API root durante la migrazione;
+- frontend ancora servito da ASP.NET Core nella prima fase;
+- frontend costruito in modo da poter essere servito anche da un hosting statico/edge.
+
+## 3.2 Motivazione
+
+Questa strategia è preferibile perché:
+
+- elimina i conflitti strutturali tra route pagina e route API;
+- permette URL SEO-friendly naturali per il sito pubblico;
+- rende naturale l'uso di `/admin/*` per la UI backoffice solo dopo aver liberato quello spazio dalle API;
+- semplifica reverse proxy, CDN, rewrites edge e caching;
+- prepara il frontend a essere estratto dal server .NET senza riscrivere il routing una seconda volta.
+
+## 3.3 Principio di compatibilità
+
+Durante la migrazione l'implementazione dovrà distinguere:
+
+- **Route canoniche**: nuove route ufficiali da usare internamente e pubblicamente;
+- **Route legacy**: vecchie `.html` e vecchie API root mantenute solo per transizione controllata;
+- **Route tecniche**: asset statici, callback esterne, webhook e configurazione runtime.
+
+## 3.4 Strategia alternativa conservativa
+
+Se per ragioni tecniche o di timing non fosse possibile introdurre `/api` subito, il piano B più sicuro è:
+
+- lasciare temporaneamente le API in root;
+- spostare le pagine pubbliche sotto `/app/*`;
+- spostare la UI backoffice sotto `/backoffice/*` e non sotto `/admin/*`;
+- mantenere `.html` nascosto dietro rewrite lato frontend server.
+
+Questa alternativa è funzionale, ma non è la soluzione preferita perché:
+
+- produce URL meno eleganti;
+- complica il posizionamento SEO del sito pubblico;
+- non risolve davvero il problema alla radice;
+- renderebbe necessaria una seconda migrazione URL futura.
+
+Per questo documento, il piano operativo dettagliato è costruito sulla strategia primaria con `/api`.
+
+---
+
+## 4) Mappa URL canonica proposta
+
+## 4.1 Pagine pubbliche
+
+| Legacy | Canonica proposta | Note |
+| --- | --- | --- |
+| `/index.html` | `/` | Home pubblica |
+| `/programmazione.html` | `/programmazione` | Listing pubblico programmazione |
+| `/scheda-film.html?id={id}` | `/film/{id-slug}` | Scelta consigliata: ID + slug per migrazione graduale |
+| `/my-cinemas.html` | `/cinema` | Elenco cinema |
+| `/my-cinemas.html?IdCinema={id}` | `/cinema/{id-slug}` | Dettaglio cinema |
+| `/privacy.html` | `/privacy` | Pagina legale indicizzabile |
+| `/cookie.html` | `/cookie` | Pagina legale indicizzabile |
+| `/termini-condizioni.html` | `/termini-e-condizioni` | Pagina legale indicizzabile |
+
+## 4.2 Auth e utility pubbliche
+
+| Legacy | Canonica proposta | Indicizzazione |
+| --- | --- | --- |
+| `/login.html` | `/accedi` | `noindex` |
+| `/registrazione.html` | `/registrati` | `noindex` |
+| `/recupera-password.html` | `/password/dimenticata` | `noindex` |
+| `/reimposta-password.html?token=...` | `/password/reimposta?token=...` | `noindex` |
+| `/social-login-complete.html?...` | `/accesso/social/callback?...` | `noindex` |
+| `/conferma-cancellazione.html?token=...` | `/account/cancellazione/conferma?token=...` | `noindex` |
+
+## 4.3 Area utente autenticata
+
+| Legacy | Canonica proposta | Note |
+| --- | --- | --- |
+| `/profilo.html` | `/account` | Sezioni interne su hash |
+| `/acquista.html?showId=...` | `/prenotazione/posti/{showId}` | Flow protetto |
+| `/pagamento.html?orderId=...` | `/prenotazione/pagamento/{orderId}` | Flow protetto |
+| `/esito-acquisto.html?orderId=...` | `/prenotazione/esito/{orderId}` | Flow protetto |
+
+## 4.4 Area admin/backoffice
+
+| Legacy | Canonica proposta | Note |
+| --- | --- | --- |
+| `/dashboard.html` | `/admin` | Dashboard backoffice |
+| `/films.html` | `/admin/films` | CRUD film |
+| `/registi.html` | `/admin/registi` | CRUD registi |
+| `/cinemas.html` | `/admin/cinema` | CRUD cinema |
+| `/shows.html` | `/admin/shows` | Gestione show |
+| `/categorie.html` | `/admin/categorie` | CRUD categorie |
+| `/sale.html` | `/admin/sale` | Gestione sale |
+| `/ricarica-credito.html` | `/admin/credito/ricariche` | Credito operativo |
+| `/validazione-biglietti.html` | `/admin/biglietti/validazione` | Validazione ticket |
+| `/utenti.html` | `/admin/utenti` | Gestione utenti |
+| `/refund-review.html?showCancellationId=...` | `/admin/rimborsi/revisioni?showCancellationId=...` | Revisione rimborsi |
+
+## 4.5 API canoniche
+
+Tutte le API backend devono migrare a `/api/*`.
+
+Esempi:
+
+- `/films` -> `/api/films`
+- `/cinemas` -> `/api/cinemas`
+- `/shows` -> `/api/shows`
+- `/auth/login` -> `/api/auth/login`
+- `/checkout/orders` -> `/api/checkout/orders`
+- `/profilo` -> `/api/profilo`
+- `/admin/utenti` -> `/api/admin/utenti`
+
+---
+
+## 5) Scope dell'iterazione
+
+## 5.1 In scope
+
+- introduzione di `/api/*` come namespace canonico delle API;
+- introduzione di URL pulite per le pagine frontend;
+- redirect legacy dalle vecchie `.html`;
+- centralizzazione route manifest lato frontend;
+- revisione di route guard, auth redirect, admin shell, navbar, footer e page scripts;
+- hardening SEO tecnico di base;
+- predisposizione a deploy dual-mode;
+- documentazione di strategia alternativa conservativa e strategia edge;
+- test automatici e smoke completi sulle superfici toccate.
+
+## 5.2 Out of scope
+
+- rewrite completa del frontend in framework differente;
+- introduzione obbligatoria di Playwright, Vitest o toolchain frontend complessa se non strettamente necessaria;
+- rimozione immediata del contenuto dinamico client-side da tutte le pagine pubbliche;
+- migrazione immediata del deploy verso edge hosting.
+
+---
+
+## 6) Nomenclatura canonica
+
+| Concetto | Nome consigliato |
+| --- | --- |
+| Namespace API | `/api/*` |
+| Manifest route frontend | `routes.js` o equivalente |
+| Config runtime frontend | `runtime-config.js` o equivalente |
+| URL profilo utente | `/account` |
+| URL login | `/accedi` |
+| URL registrazione | `/registrati` |
+| Area admin UI | `/admin/*` |
+| Compat layer API legacy | `legacy api alias` |
+| Compat layer pagine legacy | `legacy page redirect` |
+| Pagine indicizzabili | `public indexable pages` |
+| Pagine non indicizzabili | `utility/admin noindex pages` |
+
+---
+
+## 7) Tabella aggiuntiva: file -> modifiche previste -> rischio -> test associati
+
+| File / Pattern | Modifiche previste | Rischio | Test associati |
+| --- | --- | --- | --- |
+| `backend/FilmAPI/Program.cs` | Introdurre namespace canonico `/api`, ordinare correttamente middleware e mapping, esporre eventuale config runtime, preservare callback e webhook, aggiungere o orchestrare compat layer transitorio | Alto | `dotnet build`, suite integration completa, smoke HTTP `/api/*`, verifica callback social e webhook Stripe |
+| `backend/FilmAPI/Endpoints/*.cs` | Rifattorizzare i metodi di mapping per supportare route grouping e/o prefisso `/api`; evitare duplicazioni incoerenti tra canonical e legacy alias | Alto | `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`, test mirati per auth, checkout, admin, shows |
+| `frontend/CineBase.Web/Program.cs` | Sostituire redirect `/ -> /index.html` con serving canonico della home, aggiungere clean routes pagina, redirect legacy `.html`, esclusione asset e `/api/*` | Alto | smoke HTTP su `/`, `/programmazione`, `/accedi`, `/admin`, redirect 301/308 legacy, verifica asset statici |
+| `frontend/CineBase.Web/wwwroot/js/routes.js` (nuovo) | Creare sorgente unica per route canoniche, helper di generazione URL, parser parametri, mapping legacy -> canonico | Alto | `node --check`, grep di adozione, smoke manuale deep link e redirect |
+| `frontend/CineBase.Web/wwwroot/js/runtime-config.js` (nuovo o equivalente) | Incapsulare `API_BASE_URL` e config runtime in modo compatibile con hosting ASP.NET Core ed edge/static | Alto | `node --check`, smoke fetch `/api/*`, test manuale con host separato e host unico |
+| `frontend/CineBase.Web/wwwroot/js/api.js` | Rimuovere host hardcoded, usare runtime config, aggiornare detection aree admin, redirect forbidden e dipendenze pathname | Alto | `node --check`, grep `API_BASE_URL`, smoke auth/admin/checkout, test login redirect |
+| `frontend/CineBase.Web/wwwroot/js/auth.js` | Allineare login, logout, social start/callback e redirect post-login alle nuove route canoniche | Alto | `node --check`, smoke login locale, social login, redirect con `?redirect=` interno sicuro |
+| `frontend/CineBase.Web/wwwroot/js/route-guard.js` | Sostituire la mappa `.html` con route canoniche, normalizzare path, preservare sicurezza redirect, allineare default landing | Alto | `node --check`, smoke anonimo -> login, profilo protetto, admin guard, redirect forbidden |
+| `frontend/CineBase.Web/wwwroot/js/template-loader.js` | Aggiornare il riconoscimento pagine landing/admin alle route canoniche, ridurre dipendenze da `.html`, verificare path componenti | Medio | `node --check`, smoke navbar/footer su pagine pubbliche e admin |
+| `frontend/CineBase.Web/wwwroot/js/admin-shell.js` | Aggiornare sidebar, active state, titoli pagina e logout su `/admin/*` | Alto | `node --check`, smoke dashboard/admin pages, navigazione laterale, active state |
+| `frontend/CineBase.Web/wwwroot/js/navbar.js` | Aggiornare active link logic e special case home senza `.html` | Medio | `node --check`, smoke navigazione pubblica desktop/mobile |
+| `frontend/CineBase.Web/wwwroot/js/legal-config.js` | Allineare i link ai documenti legali alle nuove URL canoniche | Basso | `node --check`, smoke link footer e auth/legal |
+| `frontend/CineBase.Web/wwwroot/components/navbar-landing.html` | Aggiornare tutti i link hardcoded a route canoniche | Medio | smoke navigazione pubblica, controllo anchor e CTA principali |
+| `frontend/CineBase.Web/wwwroot/components/footer-landing.html` | Aggiornare link home, programmazione, auth, profilo, admin e pagine legali | Medio | smoke footer pubblico, controllo no broken links |
+| `frontend/CineBase.Web/wwwroot/index.html` | Aggiungere metadata SEO coerenti, canonical home, eventuale fallback HTML più ricco per featured content | Medio | verifica HTML head, smoke home, grep metadata SEO |
+| `frontend/CineBase.Web/wwwroot/programmazione.html` | Allineare head SEO, canonical, route canoniche, fallback HTML più significativo | Medio | smoke listing, controllo metadata, deep link verso scheda film |
+| `frontend/CineBase.Web/wwwroot/scheda-film.html` | Preparare title/description dinamici o server-injected, canonical detail, structured data futura, parsing route detail | Alto | smoke film detail, verifica metadata, deep link da programmazione |
+| `frontend/CineBase.Web/wwwroot/my-cinemas.html` | Mappare nuova route cinema list/detail e gestire compatibilità con `IdCinema` legacy | Medio | smoke cinema list/detail, geolocalizzazione, CTA acquisto/login |
+| `frontend/CineBase.Web/wwwroot/login.html` | Aggiornare canonical, `noindex`, link auth e legali, riferimenti alla nuova route canonica | Medio | smoke accesso, redirect da pagine protette, verifica `robots` |
+| `frontend/CineBase.Web/wwwroot/registrazione.html` | Aggiornare route, `noindex`, link auth/social/legal | Medio | smoke registrazione, redirect anonimo/loggato, verifica `robots` |
+| `frontend/CineBase.Web/wwwroot/recupera-password.html` | Allineare head, canonical e route canoniche | Basso | smoke request reset password |
+| `frontend/CineBase.Web/wwwroot/reimposta-password.html` | Allineare route e token flow senza `.html` esposto | Medio | smoke reset password con token valido e non valido |
+| `frontend/CineBase.Web/wwwroot/social-login-complete.html` | Allineare callback UX route, `noindex`, redirect sicuri | Medio | smoke callback social e scambio code |
+| `frontend/CineBase.Web/wwwroot/conferma-cancellazione.html` | Allineare utility route e `noindex` | Basso | smoke conferma cancellazione account |
+| `frontend/CineBase.Web/wwwroot/profilo.html` | Allineare route protetta `/account`, hash section, canonical `noindex` | Medio | smoke profilo, hash sections, export/delete/account security |
+| `frontend/CineBase.Web/wwwroot/acquista.html` | Adattare il flow a `/prenotazione/posti/{showId}` | Alto | smoke selezione posti, login redirect, ritorno alla pagina giusta |
+| `frontend/CineBase.Web/wwwroot/pagamento.html` | Adattare il flow a `/prenotazione/pagamento/{orderId}` | Alto | smoke pagamento, retry, redirect login, ritorno checkout hosted |
+| `frontend/CineBase.Web/wwwroot/esito-acquisto.html` | Adattare il flow a `/prenotazione/esito/{orderId}` | Medio | smoke risultato acquisto, polling e riconciliazione |
+| `frontend/CineBase.Web/wwwroot/js/pages/programmazione.js` | Generare link a scheda film usando route manifest, non `.html` hardcoded | Alto | `node --check`, smoke click film -> detail |
+| `frontend/CineBase.Web/wwwroot/js/pages/scheda-film.js` | Leggere parametri dalla route canonica, non solo da query string legacy | Alto | `node --check`, smoke detail -> acquisto/login |
+| `frontend/CineBase.Web/wwwroot/js/pages/my-cinemas.js` | Migrare redirect, deep link, route cinema detail e login redirect | Alto | `node --check`, smoke cinema -> show -> acquisto |
+| `frontend/CineBase.Web/wwwroot/js/pages/profilo.js` | Allineare login redirect, hash sections, route canoniche account | Medio | `node --check`, smoke profilo + sezioni |
+| `frontend/CineBase.Web/wwwroot/js/pages/pagamento.js` | Sostituire tutte le URL `.html` con route canoniche del checkout | Alto | `node --check`, smoke hosted checkout e ritorno esito |
+| `frontend/CineBase.Web/wwwroot/js/pages/shows.js` | Aggiornare deep link verso revisione rimborsi e altre CTA admin | Medio | `node --check`, smoke shows -> refund review |
+| `frontend/CineBase.Web/wwwroot/js/pages/utenti.js` | Verificare eventuali redirect o link admin dipendenti dal pathname | Medio | `node --check`, smoke admin utenti |
+| `frontend/CineBase.Web/wwwroot/js/pages/validazione-biglietti.js` | Mantenere correttamente il parsing di `codice` e la route admin canonica | Medio | `node --check`, smoke validazione ticket |
+| `frontend/CineBase.Web/wwwroot/robots.txt` (nuovo) | Introdurre direttive crawler coerenti con nuove route | Basso | verifica contenuto file e accessibilità HTTP |
+| `frontend/CineBase.Web/wwwroot/sitemap.xml` (nuovo o generato) | Elencare le pagine canoniche indicizzabili | Basso | verifica contenuto e raggiungibilità |
+| `frontend/CineBase.Web/edge/_redirects` (nuovo) | Template Cloudflare/Netlify-style per route canoniche e legacy redirect | Medio | validazione sintattica, revisione manuale mapping |
+| `frontend/CineBase.Web/edge/vercel.json` (nuovo) | Template Vercel rewrites/redirects/headers | Medio | validazione JSON e revisione regole |
+| `docs/project/dev_iteration/5.1/PianoDiLavoro.md` | Documento operativo completo, matrice file-rischi-test, strategia principale e alternativa | Basso | rilettura strutturale, coerenza con repo e scope |
+| `docs/project/status.md` | Aggiornare stato iterazione 5.1 durante e a fine lavori | Basso | controllo coerenza con piano e risultati |
+| `docs/project/changelog.md` | Documentare la migrazione URL/API/SEO e il cutover | Basso | controllo coerenza con commit e deliverable |
+
+---
+
+## 8) Strategia operativa per l'agente AI implementatore
+
+## 8.1 Ordine di esecuzione vincolante
+
+L'agente AI che implementerà questa iterazione deve seguire il seguente ordine, senza saltare direttamente alla pulizia delle `.html` o alla rimozione dei compat layer.
+
+Ordine consigliato:
+
+1. baseline e inventario completo;
+2. introduzione di una route manifest centralizzata;
+3. introduzione di `/api` lato backend con compatibilità transitoria;
+4. aggiornamento del frontend per usare `/api` e route canoniche;
+5. clean routes lato frontend server;
+6. redirect legacy `.html`;
+7. hardening SEO tecnico;
+8. predisposizione dual-mode edge/static;
+9. test completi e smoke;
+10. documentazione finale;
+11. solo a stabilizzazione avvenuta, valutazione rimozione alias legacy.
+
+## 8.2 Regole per evitare regressioni gravi
+
+- Non cambiare contemporaneamente namespace API, route pagina, metadata SEO e logica business della stessa area senza test intermedi.
+- Non eliminare subito le vecchie route API root finché il frontend non è stato completamente migrato.
+- Non rimuovere subito le `.html` fisiche: in questa iterazione diventano dettaglio implementativo nascosto, non necessariamente artefatto da cancellare.
+- Non spostare ancora il deploy frontend su edge platform; limitarsi a rendere la soluzione compatibile con quel target.
+- Non introdurre slug puri senza ID se questo complica eccessivamente la risoluzione iniziale.
+
+---
+
+## 9) FASE 0 - Preflight, baseline e inventario
+
+## 9.1 Obiettivi
+
+- fissare una baseline affidabile;
+- identificare tutte le dipendenze da `.html` e da route root legacy;
+- costruire la matrice delle collisioni e delle superfici a rischio;
+- avere una fotografia iniziale verificabile prima del refactor.
+
+## 9.2 Attività dettagliate
+
+1. Elencare tutte le pagine HTML in `frontend/CineBase.Web/wwwroot`.
+2. Per ciascuna pagina mappare:
+   - ruolo richiesto;
+   - JS principale;
+   - query params usati;
+   - hash section usate;
+   - contenuto statico vs fetch client-side.
+3. Elencare tutte le route API backend realmente esposte.
+4. Mappare collisioni potenziali tra:
+   - route pagina desiderabili;
+   - route API già occupate.
+5. Cercare tutti i riferimenti a `.html` in:
+   - HTML;
+   - JS;
+   - componenti;
+   - helper shared.
+6. Cercare tutti i redirect e le `window.location.*`.
+7. Fissare baseline di build e test.
+8. Eseguire smoke HTTP delle route chiave legacy.
+
+## 9.3 Comandi baseline consigliati
+
+```bash
+dotnet build backend/FilmAPI/FilmAPI.csproj
+dotnet build frontend/CineBase.Web/CineBase.Web.csproj
+dotnet build tests/backend/FilmAPI.Tests.csproj
+dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal
+```
+
+```bash
+node --check frontend/CineBase.Web/wwwroot/js/api.js
+node --check frontend/CineBase.Web/wwwroot/js/auth.js
+node --check frontend/CineBase.Web/wwwroot/js/route-guard.js
+node --check frontend/CineBase.Web/wwwroot/js/template-loader.js
+node --check frontend/CineBase.Web/wwwroot/js/admin-shell.js
+node --check frontend/CineBase.Web/wwwroot/js/navbar.js
+```
+
+```bash
+rg -n "\.html" frontend/CineBase.Web/wwwroot
+rg -n "window\.location|location\.href|location\.replace" frontend/CineBase.Web/wwwroot/js
+rg -n "MapGet\(|MapPost\(|MapPut\(|MapDelete\(|MapGroup\(" backend/FilmAPI/Endpoints
+```
+
+## 9.4 Exit criteria
+
+- baseline build/test tutta verde;
+- inventario completo delle superfici e dipendenze;
+- matrice collisioni disponibile;
+- nessun punto cieco sulle route da migrare.
+
+---
+
+## 10) FASE 1 - URL strategy canonica e route manifest centralizzata
+
+## 10.1 Obiettivi
+
+- eliminare la dispersione delle route nel frontend;
+- definire in un solo punto tutte le route canoniche;
+- permettere redirect e deep link sicuri e coerenti.
+
+## 10.2 Attività dettagliate
+
+1. Creare un modulo centralizzato per le route frontend, ad esempio `wwwroot/js/routes.js`.
+2. Inserire nel modulo:
+   - route canoniche pubbliche;
+   - route auth;
+   - route account;
+   - route admin;
+   - helper per generare route detail da ID/slug;
+   - helper per trasformare legacy path in canonical path;
+   - helper per validare redirect interni.
+3. Adottare il modulo progressivamente in:
+   - `route-guard.js`;
+   - `auth.js`;
+   - `admin-shell.js`;
+   - `navbar.js`;
+   - page script con deep link.
+
+## 10.3 Decisione su slug detail
+
+Per minimizzare il rischio, la prima versione canonica delle pagine detail deve usare `id-slug`, non slug puri.
+
+Esempi:
+
+- `/film/12-avatar-la-via-dell-acqua`
+- `/cinema/7-cinebase-roma-centro`
+
+Questo approccio consente:
+
+- lookup rapido e robusto lato client o server;
+- compatibilità con i dati attuali;
+- migrazione successiva a slug puro se desiderato.
+
+## 10.4 Exit criteria
+
+- tutte le route canoniche esistono nel manifest;
+- nessun nuovo file introduce route hardcoded fuori dal manifest;
+- i primi helper shared usano la nuova sorgente unica.
+
+---
+
+## 11) FASE 2 - Namespace API `/api` e compat layer transitorio
+
+## 11.1 Obiettivi
+
+- spostare tutte le API sotto `/api`;
+- mantenere il sistema funzionante durante la transizione;
+- preparare il frontend a chiamare la nuova base API.
+
+## 11.2 Attività backend dettagliate
+
+1. Rifattorizzare i metodi di mapping degli endpoint in modo che possano essere registrati sotto un prefisso di gruppo.
+2. Registrare le API canoniche sotto `/api`.
+3. Valutare uno strato compat legacy temporaneo per le route root esistenti.
+4. Definire chiaramente la durata della compatibilità legacy.
+5. Verificare che callback e webhook speciali continuino a funzionare.
+
+## 11.3 Attività frontend dettagliate
+
+1. Eliminare il valore hardcoded `http://localhost:5000` da `api.js`.
+2. Introdurre una base URL runtime-driven, preferibilmente relativa a `/api`.
+3. Adeguare tutte le fetch al nuovo namespace.
+
+## 11.4 Compatibilità suggerita
+
+Compatibilità consigliata in due step:
+
+- Step A: backend espone sia `/api/*` sia alias legacy root;
+- Step B: frontend passa a `/api/*`;
+- Step C: test di parità funzionale;
+- Step D: rimozione alias legacy in iterazione successiva o subfase finale controllata.
+
+## 11.5 Test obbligatori
+
+- auth login/refresh/logout;
+- social callback/exchange;
+- profilo e legal acceptance;
+- checkout, holds, orders, pay, esito;
+- admin utenti, credito, validazione ticket, shows;
+- show cancellation e refund review.
+
+## 11.6 Exit criteria
+
+- tutte le API canoniche rispondono sotto `/api`;
+- il frontend usa `/api` come namespace primario;
+- nessuna regressione funzionale rilevata nei test backend esistenti.
+
+---
+
+## 12) FASE 3 - Clean routes frontend su ASP.NET Core
+
+## 12.1 Obiettivi
+
+- servire le pagine alle nuove URL pulite;
+- nascondere `.html` come dettaglio implementativo;
+- evitare interferenze con asset e API.
+
+## 12.2 Attività dettagliate
+
+1. Modificare `frontend/CineBase.Web/Program.cs` per servire la home su `/` senza redirect a `.html`.
+2. Introdurre mapping puliti per tutte le route canoniche.
+3. Escludere dal routing pagina:
+   - `/api/*`
+   - `/css/*`
+   - `/js/*`
+   - `/components/*`
+   - eventuali asset media/font.
+4. Introdurre redirect legacy da `.html` a canonical path.
+5. Preservare correttamente query string dove necessario.
+
+## 12.3 Decisione implementativa raccomandata
+
+Per minimizzare il rischio, in questa iterazione è accettabile mantenere i file fisici `.html` esistenti e farli servire tramite route canoniche.
+
+Vantaggi:
+
+- meno invasività;
+- meno rischio di rompere asset relativi e script includes;
+- compatibilità semplice con l'attuale struttura `wwwroot`.
+
+## 12.4 Exit criteria
+
+- tutte le route canoniche principali rispondono 200 o redirect auth corretto;
+- le route `.html` fanno redirect alle canoniche;
+- asset e fetch API non vengono intercettati dal routing pagina.
+
+---
+
+## 13) FASE 4 - Migrazione helper shared, navigazione e flussi critici
+
+## 13.1 Obiettivi
+
+- rimuovere dal frontend la dipendenza semantica da `.html`;
+- rendere coerenti deep link, CTA, active state e redirect.
+
+## 13.2 Aree critiche
+
+### Route guard
+
+Deve usare route canoniche e solo opzionalmente riconoscere legacy path durante la fase transitoria.
+
+### Auth
+
+Deve:
+
+- costruire login redirect con route canoniche;
+- redirigere post-login e post-refresh sulle nuove route;
+- mantenere sicuro il parametro `redirect` accettando solo path interni.
+
+### Checkout
+
+Deve allineare:
+
+- selezione posti;
+- pagamento;
+- esito;
+- ritorni da login o da Stripe hosted.
+
+### Admin shell
+
+Deve allineare:
+
+- sidebar;
+- titoli pagina;
+- active link;
+- logout;
+- deep link a refund review.
+
+### Navbar e footer pubblici
+
+Devono aggiornare tutte le route verso la tassonomia nuova.
+
+## 13.3 Exit criteria
+
+- nessun link critico del frontend punta ancora direttamente a `.html`, salvo compat layer esplicitamente documentato;
+- route guard e auth redirect funzionano su canonical path;
+- tutte le CTA principali navigano correttamente.
+
+---
+
+## 14) FASE 5 - Hardening SEO tecnico di base
+
+## 14.1 Obiettivi
+
+- introdurre metadata SEO essenziali;
+- distinguere le pagine che devono essere indicizzate da quelle che non devono esserlo;
+- preparare sitemap e robots.
+
+## 14.2 Attività dettagliate
+
+1. Definire l'elenco delle pagine indicizzabili.
+2. Definire l'elenco delle pagine `noindex`.
+3. Aggiungere a ogni pagina indicizzabile:
+   - `title` specifico;
+   - `meta description`;
+   - `canonical`;
+   - metadata Open Graph minimi;
+   - metadata Twitter card minimi.
+4. Aggiungere `robots noindex` dove opportuno.
+5. Introdurre `robots.txt`.
+6. Introdurre `sitemap.xml` o generazione equivalente.
+
+## 14.3 Pagine da indicizzare
+
+- `/`
+- `/programmazione`
+- `/film/{id-slug}`
+- `/cinema`
+- `/cinema/{id-slug}`
+- `/privacy`
+- `/cookie`
+- `/termini-e-condizioni`
+
+## 14.4 Pagine da escludere dall'indice
+
+- `/accedi`
+- `/registrati`
+- `/password/*`
+- `/accesso/social/callback`
+- `/account/*`
+- `/prenotazione/*`
+- `/admin/*`
+
+## 14.5 Exit criteria
+
+- tutte le pagine pubbliche canoniche hanno metadata minimi corretti;
+- le pagine utility e admin hanno `noindex` coerente;
+- sitemap e robots sono presenti e consistenti.
+
+---
+
+## 15) FASE 6 - SEO reale per superfici pubbliche ad alto valore
+
+## 15.1 Obiettivi
+
+Passare da una SEO solo formale a una SEO sostanziale almeno per le pagine che più probabilmente verranno indicizzate e condivise.
+
+## 15.2 Problema reale da risolvere
+
+Oggi home, programmazione e scheda film dipendono molto da fetch client-side. Questo limita:
+
+- qualità dell'indicizzazione;
+- qualità delle anteprime social;
+- time-to-content per crawler e utenti;
+- portabilità del frontend verso hosting statici con cache aggressiva.
+
+## 15.3 Strategia progressiva raccomandata
+
+### Step 1
+
+Rendere ricco l'HTML iniziale delle pagine pubbliche più importanti senza riscrivere tutto il frontend.
+
+### Step 2
+
+Valutare rendering server-assisted o prerender leggero per:
+
+- home;
+- scheda film;
+- eventuale pagina cinema detail.
+
+### Step 3
+
+Lasciare inizialmente programmazione listing come pagina parzialmente dinamica, ma con:
+
+- head SEO corretto;
+- intro testuale reale;
+- struttura HTML più utile ai crawler.
+
+## 15.4 Deliverable minimi realistici per questa iterazione
+
+- home con metadata e testo introduttivo utili e non solo placeholder;
+- scheda film predisposta per title/description/canonical coerenti con il film richiesto;
+- pages cinema predisposte a future structured data;
+- decisione documentata su quali pagine restano client-driven e perché.
+
+## 15.5 Exit criteria
+
+- le superfici pubbliche prioritarie non risultano più SEO-povere a causa di placeholder generici e metadata assenti;
+- esiste una base tecnica chiara per eventuale prerender successivo.
+
+---
+
+## 16) FASE 7 - Predisposizione deploy dual-mode: ASP.NET Core hosted + edge export
+
+## 16.1 Obiettivi
+
+- evitare che il frontend dipenda strettamente dall'hosting tramite ASP.NET Core;
+- rendere la stessa build frontend servibile anche da edge/static hosting con poche regole di rewrite;
+- tenere aperta la possibilità di una futura separazione frontend/backend.
+
+## 16.2 Requisiti architetturali
+
+- nessun host API hardcoded rigido nel codice frontend;
+- tutte le route canoniche devono poter essere replicate tramite rewrites edge;
+- gli asset devono avere percorsi coerenti e non dipendere da peculiarità del server .NET;
+- la config runtime deve poter arrivare sia da backend sia da file statico.
+
+## 16.3 Artefatti consigliati
+
+- `frontend/CineBase.Web/edge/_redirects`
+- `frontend/CineBase.Web/edge/vercel.json`
+- eventuale `frontend/CineBase.Web/edge/routes-manifest.json`
+- documentazione di caching e rewrites
+
+## 16.4 Cosa significa “export-ready” in questa iterazione
+
+Non significa implementare subito un build pipeline di export, ma assicurare che:
+
+- il frontend possa essere copiato come insieme di asset statici;
+- le route canoniche siano descrivibili fuori da ASP.NET Core;
+- le API siano raggiungibili sotto `/api` tramite proxy o rewrite;
+- i file HTML possano vivere anche dietro un web server non .NET.
+
+## 16.5 Exit criteria
+
+- esiste una strategia documentata e verificabile per Cloudflare/Vercel;
+- il frontend non dipende più da `http://localhost:5000` o equivalenti hardcoded;
+- le regole di rewrite necessarie sono esplicitate in artefatti o documentazione.
+
+---
+
+## 17) FASE 8 - Strategia alternativa conservativa e fallback plan
+
+## 17.1 Quando usare il piano B
+
+Solo se introdurre `/api` si rivelasse troppo costoso o bloccante nella prima finestra di lavoro.
+
+## 17.2 Piano B dettagliato
+
+- API restano temporaneamente in root;
+- pagine pubbliche si spostano sotto `/app/*`;
+- area admin si sposta sotto `/backoffice/*`;
+- non si usa `/admin/*` per la UI, perché già occupato dalle API;
+- la SEO pubblica migliora meno elegantemente, ma i conflitti vengono evitati.
+
+## 17.3 Svantaggi del piano B
+
+- URL meno pulite;
+- peggior ergonomia di branding e condivisione;
+- seconda migrazione quasi certa in futuro;
+- maggior debito tecnico residuo.
+
+## 17.4 Uso consigliato del fallback
+
+Usare il piano B solo come fallback di delivery, non come target architetturale desiderato.
+
+---
+
+## 18) FASE 9 - Test automatici, smoke routing e verifiche manuali
+
+## 18.1 Principio
+
+Questa iterazione tocca simultaneamente routing, auth redirect, checkout, admin shell, serving statico e SEO. Il livello di rischio è alto. La verifica deve essere multilivello.
+
+## 18.2 Livello 1 - Build e sintassi
+
+Eseguire sempre:
+
+```bash
+dotnet build backend/FilmAPI/FilmAPI.csproj
+dotnet build frontend/CineBase.Web/CineBase.Web.csproj
+dotnet build tests/backend/FilmAPI.Tests.csproj
+dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal
+```
+
+```bash
+node --check frontend/CineBase.Web/wwwroot/js/routes.js
+node --check frontend/CineBase.Web/wwwroot/js/runtime-config.js
+node --check frontend/CineBase.Web/wwwroot/js/api.js
+node --check frontend/CineBase.Web/wwwroot/js/auth.js
+node --check frontend/CineBase.Web/wwwroot/js/route-guard.js
+node --check frontend/CineBase.Web/wwwroot/js/template-loader.js
+node --check frontend/CineBase.Web/wwwroot/js/admin-shell.js
+node --check frontend/CineBase.Web/wwwroot/js/navbar.js
+node --check frontend/CineBase.Web/wwwroot/js/pages/programmazione.js
+node --check frontend/CineBase.Web/wwwroot/js/pages/scheda-film.js
+node --check frontend/CineBase.Web/wwwroot/js/pages/my-cinemas.js
+node --check frontend/CineBase.Web/wwwroot/js/pages/profilo.js
+node --check frontend/CineBase.Web/wwwroot/js/pages/pagamento.js
+node --check frontend/CineBase.Web/wwwroot/js/pages/shows.js
+```
+
+## 18.3 Livello 2 - Test backend routing `/api`
+
+Verificare la parità funzionale di route come:
+
+- `/api/auth/login`
+- `/api/auth/refresh`
+- `/api/auth/external/exchange`
+- `/api/films`
+- `/api/cinemas`
+- `/api/shows`
+- `/api/checkout/orders`
+- `/api/profilo`
+- `/api/admin/utenti`
+
+e, se presenti alias transitori, verificare anche la coerenza delle vecchie route root.
+
+## 18.4 Livello 3 - Smoke HTTP route pagina
+
+Verificare almeno:
+
+- `GET /` -> 200
+- `GET /programmazione` -> 200
+- `GET /film/{sample}` -> 200 o rendering compatibile
+- `GET /cinema` -> 200
+- `GET /accedi` -> 200
+- `GET /registrati` -> 200
+- `GET /account` -> redirect auth corretto se anonimo
+- `GET /admin` -> redirect auth o rendering corretto in base al ruolo
+
+Verificare inoltre i redirect legacy:
+
+- `/index.html`
+- `/programmazione.html`
+- `/scheda-film.html?id=...`
+- `/login.html`
+- `/registrazione.html`
+- `/profilo.html`
+- `/dashboard.html`
+
+## 18.5 Livello 4 - Grep di regressione strutturale
+
+Eseguire grep mirate per trovare residui non intenzionali:
+
+```bash
+rg -n "\.html" frontend/CineBase.Web/wwwroot
+rg -n "http://localhost:5000|http://localhost:5001" frontend/CineBase.Web/wwwroot
+rg -n "window\.location\.href\s*=\s*['\"][^'\"]+\.html|window\.location\.replace\(\s*['\"][^'\"]+\.html" frontend/CineBase.Web/wwwroot/js
+```
+
+Risultato atteso:
+
+- nessun riferimento a `.html` fuori dai compat layer esplicitamente permessi;
+- nessun host locale hardcoded residuo in runtime frontend;
+- nessun redirect legacy non documentato.
+
+## 18.6 Livello 5 - Verifiche SEO
+
+Per le pagine indicizzabili verificare:
+
+- `title` non vuoto;
+- `meta description` presente;
+- `canonical` presente;
+- `og:title` e `og:url` presenti;
+- assenza di `noindex` indesiderato.
+
+Per le pagine non indicizzabili verificare:
+
+- `robots noindex` o equivalente.
+
+## 18.7 Livello 6 - Smoke manuale browser
+
+### Pubblico
+
+- home;
+- programmazione;
+- scheda film;
+- cinema list/detail;
+- pagine legali.
+
+### Auth
+
+- login;
+- registrazione;
+- forgot/reset password;
+- social callback.
+
+### Utente
+
+- profilo;
+- acquisto posti;
+- pagamento;
+- esito acquisto.
+
+### Admin
+
+- dashboard;
+- films;
+- shows;
+- sale;
+- utenti;
+- refund review;
+- validazione biglietti;
+- ricarica credito.
+
+## 18.8 Exit criteria
+
+- build completa verde;
+- suite backend verde;
+- smoke routing verde;
+- grep strutturali coerenti;
+- nessuna regressione critica manuale nei flussi principali.
+
+---
+
+## 19) FASE 10 - Documentazione finale, cutover e rollback
+
+## 19.1 Attività dettagliate
+
+1. Aggiornare `docs/project/status.md` con l'avanzamento 5.1.
+2. Aggiornare `docs/project/changelog.md` con le modifiche architetturali.
+3. Documentare:
+   - route canoniche nuove;
+   - route legacy da deprecare;
+   - durata prevista del compat layer;
+   - strategia deploy hosted e edge.
+4. Preparare un rollback plan.
+
+## 19.2 Rollback plan minimo
+
+In caso di problemi gravi dopo il cutover:
+
+- mantenere le API legacy root attive finché necessario;
+- reindirizzare temporaneamente le route canoniche alle vecchie `.html` senza cambiare il frontend business logic;
+- disattivare solo i redirect più invasivi se compromettono i flow critici;
+- non rimuovere mai insieme route canoniche e route legacy nella stessa finestra di rollback.
+
+## 19.3 Criteri di chiusura iterazione
+
+L'iterazione può essere chiusa solo se:
+
+1. `/api/*` è il namespace API canonico funzionante;
+2. le pagine principali hanno URL pulite funzionanti;
+3. i vecchi path `.html` redirigono correttamente;
+4. auth, checkout, admin e deep link non risultano regressi;
+5. la SEO tecnica minima è stata introdotta;
+6. il frontend è compatibile sia con hosting ASP.NET Core sia con futuro edge/static hosting;
+7. il piano di rimozione del compat layer legacy è documentato.
+
+---
+
+## 20) Strategia dettagliata per Cloudflare Pages o Vercel
+
+## 20.1 Obiettivo
+
+Garantire che il frontend possa essere separato dal backend e pubblicato come sito statico senza riprogettare routing, fetch e struttura URL.
+
+## 20.2 Modello target edge
+
+- frontend statico su dominio o sottodominio dedicato;
+- backend API su origin separata;
+- reverse proxy o rewrite da `/api/*` verso backend;
+- cache aggressiva su asset statici;
+- cache più prudente sugli HTML.
+
+## 20.3 Requisiti pratici Cloudflare Pages
+
+- route canoniche traducibili in `_redirects` o equivalente;
+- proxy `/api/*` gestibile tramite configuration o Workers;
+- eventuali fallback route dichiarati esplicitamente;
+- asset statici self-contained.
+
+## 20.4 Requisiti pratici Vercel
+
+- `vercel.json` con `rewrites`, `redirects` e `headers`;
+- route pagina e route API chiaramente separate;
+- gestione semplice dei legacy redirect `.html`;
+- possibilità di proxy verso backend esterno.
+
+## 20.5 Decisione per questa iterazione
+
+Non eseguire ancora il deploy edge, ma produrre:
+
+- path e config compatibili;
+- artefatti o template di rewrite;
+- documentazione di come fare il cutover in futuro.
+
+---
+
+## 21) Rischi principali e mitigazioni
+
+| Rischio | Probabilità | Impatto | Mitigazione |
+| --- | --- | --- | --- |
+| Collisioni route pagina/API | Alta | Alta | Introdurre `/api` e test HTTP di isolamento |
+| Rottura login redirect | Alta | Alta | Centralizzare route e verificare `redirect` in smoke specifici |
+| Rottura checkout/esito | Media | Alta | Migrazione dedicata del flow con test mirati e compatibilità graduale |
+| Rottura admin shell | Media | Alta | Aggiornare `admin-shell.js` presto e validare tutte le pagine admin |
+| Residui `.html` in JS/HTML | Alta | Media | Grep finali e route manifest centralizzato |
+| SEO solo cosmetica | Alta | Media | Distinguere chiaramente SEO tecnico da HTML-first sulle pagine prioritarie |
+| Dipendenza da host hardcoded | Alta | Alta | Runtime config centralizzata |
+| Rewrites edge incomplete | Media | Media | Template `_redirects` e `vercel.json` verificati durante la documentazione |
+
+---
+
+## 22) Check-list finale per l'agente AI
+
+- [ ] Baseline build/test acquisita
+- [ ] Inventario route legacy e route canoniche completato
+- [ ] Manifest route frontend creato
+- [ ] Runtime config frontend creata
+- [ ] API canoniche `/api/*` introdotte
+- [ ] Compat layer API legacy definito e testato
+- [ ] Clean routes frontend introdotte
+- [ ] Redirect legacy `.html` introdotti
+- [ ] Auth redirect, profilo, checkout e admin aggiornati
+- [ ] Metadata SEO minimi aggiunti
+- [ ] `robots.txt` e `sitemap.xml` introdotti
+- [ ] Artefatti edge `_redirects` / `vercel.json` predisposti
+- [ ] Build backend/frontend/test verdi
+- [ ] `node --check` dei file critici verde
+- [ ] Smoke HTTP e smoke manuale principali verdi
+- [ ] `status.md` e `changelog.md` aggiornati
+
+---
+
+## 23) Consuntivo atteso post-iterazione
+
+Se l'iterazione viene eseguita correttamente, CineBase passerà da:
+
+- MPA statica con file `.html` esposti;
+- frontend dipendente da pathname legacy hardcoded;
+- API in root potenzialmente conflittuali con pagine future;
+- SEO tecnica debole;
+- dipendenza pratica dal serving via ASP.NET Core;
+
+a:
+
+- MPA con URL pulite e stabili;
+- separazione robusta tra pagine e API;
+- base SEO tecnica adeguata;
+- frontend più portabile e predisposto al deploy edge;
+- architettura sostenibile per iterazioni future senza un secondo refactor URL distruttivo.
