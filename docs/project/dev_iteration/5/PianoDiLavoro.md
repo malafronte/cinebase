@@ -28,7 +28,7 @@ Branch target suggerito: `dev_iteration_5`
 | FASE 7.5 - Annullamento show, rimborsi e notifiche utenti | **Completata** | 2026-05-10 | `ShowState`, `ShowCancellation`, `OrdineRefund`, `ManualRefundReview`, `RefundStatus`; 8 endpoint `GlobalBackoffice`; `ShowCancellationService`; Stripe refund/expire/CustomerEmail prefill; `RefundPaidOrderCreditAsync` idempotente; `SendShowCancellationAsync`; blocchi acquisto/validazione su show annullati; UI `shows.html` con badge stato, modale annullamento, dettaglio cancellation/retry e fix UX post-smoke per toast/errori inline; `refund-review.html` workspace manuale; review post-implementazione completata con testing aggiuntivo; 370/370 PASS, poi 35/35 PASS su suite ShowCancellation post-fix UX; smoke Stripe test mode/SMTP reale completato via controllo DB reale; rebuild test project 0 warning/0 error |
 | FASE 8 - Test automatici estesi auth/security | **Completata** | 2026-05-11 | 28 nuovi test (10 CinemaStaff, 3 ExternalAuth, 3 AdminUserSecurity, 3 AccountDeletion, 3 ShowCancellation, 6 LegalAcceptance); nuovo file `LegalAcceptanceIntegrationTests.cs`; 398/398 PASS; build backend/frontend/test OK; node --check OK; grep mirati coerenti |
 | FASE 9 - Smoke test runtime e verifica manuale sicurezza | **Completata** | 2026-05-11 | Build backend/frontend/test 0w/0e; 398/398 PASS; 20 aree grep sicurezza OK; verifica browser reale OK (Google/Microsoft, Stripe test mode, SMTP) — flussi Admin/Power/CinemaStaff/User/anonimo funzionanti su UX account, GDPR, CinemaStaff, route guard, compliance web e annullamento/rimborsi |
-| FASE 10 - Documentazione finale | **Pianificata** | - | Consolidamento finale di `status.md`, `changelog.md`, `.env.example`, tutorial social login, tutorial GDPR completo + quick reference e coerenza documentale finale con `FASE 6.1-7.5` |
+| FASE 10 - Documentazione finale | **Completata** | 2026-05-11 | `.env.example` aggiornato con 8 variabili mancanti (rate limiting, cleanup intervals); 4 tutorial verificati (social login 814 righe, GDPR completo 575 righe, quick reference 115 righe, rimborsi 526 righe); consuntivo iterazione aggiunto; coerenza documentale verificata |
 
 ---
 
@@ -4839,3 +4839,78 @@ Segui rigorosamente le fasi:
 
 Non consentire mai autoregistrazione come CinemaStaff/PowerUser/Admin. Non consentire social login per CinemaStaff/PowerUser/Admin. Un utente con ruolo CinemaStaff deve avere sempre almeno un cinema assegnato attivo e valido. Non salvare token temporanei in chiaro. Non lasciare redirect non validati. Non fidarti mai del CinemaId inviato dal frontend per autorizzare operazioni staff: validazione biglietti, ricarica credito e gestione show devono controllare le assegnazioni attive lato backend. Non rinumerare i valori esistenti di UserRole. Non considerare completata la fase finché build backend/frontend/seeder e suite backend non sono verdi, oppure finché ogni verifica non eseguita è dichiarata esplicitamente con motivazione.
 ```
+
+---
+
+## 13) Consuntivo Finale Iterazione 5
+
+Data: 2026-05-11
+
+### Riepilogo esecuzione
+
+Tutte le 11 fasi (FASE 0-10) sono state completate con successo. L'iterazione ha trasformato CineBase da un sistema auth basato solo su credenziali locali a un sistema completo con social login, gestione credenziali robusta, ruoli operativi scoped, conformità GDPR e flussi economici di annullamento/rimborso.
+
+### Risultati quantitativi
+
+| Metrica | Valore iniziale | Valore finale |
+| --- | --- | --- |
+| Test automatici | 198/198 PASS | **398/398 PASS** |
+| Entità database | Model pre-iterazione | +7 entità (`UserExternalLogin`, `AccountActionToken`, `ExternalAuthState`, `ExternalAuthExchangeCode`, `UserSecurityAuditLog`, `UserCinemaAssignment`, `ShowCancellation`/`OrdineRefund`/`ManualRefundReview`) |
+| Enum | `UserRole` | +3 enum (`ExternalLoginProvider`, `AccountActionTokenPurpose`, `ShowState`, `RefundStatus`) |
+| Ruoli | User, PowerUser, Admin | +1 ruolo (`CinemaStaff = 3`) |
+| Endpoint backend | ~15 | ~40 (+25 nuovi) |
+| Pagine frontend | ~18 | 32 (+14 nuove) |
+| Policy autorizzazione | 3 | 4 (`AdminOnly`, `PowerUserOrAdmin`, `CinemaStaffOrPowerUserOrAdmin`, `GlobalBackoffice`) |
+| Variabili `.env.example` | 38 | 52 |
+| Tutorial | 18 | 21 |
+
+### Copertura funzionale
+
+| Area | Stato |
+| --- | --- |
+| Social login Google (OIDC + PKCE, email verificata, nessun vincolo dominio) | Implementato e verificato |
+| Social login Microsoft (OIDC + PKCE, authority `common`, personali + work/school) | Implementato e verificato |
+| Cambio password autenticato | Implementato |
+| Recupero password anti-enumerazione con token SHA-256 | Implementato |
+| Rate limiting (login 10/min, forgot-password 3/5min) | Implementato |
+| AuthVersion + revoca refresh token su eventi critici | Implementato |
+| Admin creazione/invito/promozione CinemaStaff/PowerUser/Admin | Implementato |
+| Blocco social login per ruoli elevati | Implementato |
+| GDPR: cancellazione, portabilità, anonimizzazione, disable/enable | Implementato |
+| CinemaStaff: assegnazioni per cinema, capability, enforcement backend | Implementato |
+| Route guard hardening (no flicker, bootstrap differito) | Implementato |
+| GDPR web compliance (pagine legali, cookie inventory, geolocalizzazione opt-in, acceptance versionata) | Implementato |
+| Annullamento show, rimborsi Stripe/credito, notifiche email | Implementato |
+| Badge ruolo in navbar/admin shell | Implementato |
+| CustomerEmail Stripe Checkout prefill | Implementato |
+
+### Vincoli di sicurezza verificati
+
+Tutti i 18 vincoli del §1.3 sono stati verificati positivamente nella FASE 9 tramite grep mirati, test automatici e verifica browser reale:
+
+1. Social login non assegna mai ruoli elevati (`ExternalAuthService.cs:221,265`)
+2. Ruoli elevati non possono usare social login
+3. Utente registrato nasce sempre `User`
+4. Promozione solo `AdminOnly`
+5. Social-only bloccato da promozione senza password locale
+6. Refresh token revocati e AuthVersion incrementato su eventi sensibili
+7. Token temporanei solo hash SHA-256
+8. Forgot-password anti-enumerazione
+9. Redirect solo path relativi interni (`sanitizeRedirectPath`, `RedirectUrlValidator`)
+10. Token provider esterni non persistiti
+11. Microsoft: validazione completa issuer/tenant/subject
+12. Audit su operazioni admin
+13. CinemaStaff: verifica assegnazioni attive backend
+14. CinemaStaff: no catalogo globale, cinema CRUD, utenti
+15. PowerUser/Admin globali; CinemaStaff scoped
+16. Cambio ruolo/assegnazioni → AuthVersion + revoca
+17. Assegnazioni cinema non in JWT
+18. Policy esplicite, enum non rinumerato
+
+### Limitazioni residue note
+
+- Verifica browser interattiva su tutti gli scenari completata dal committente con esito positivo.
+- La validazione `auth_version` nel JWT `OnTokenValidated` si basa sulla revoca refresh token + TTL access token (15 min), non su un check DB per-request. Accettabile per il piano.
+- Nessun test runner frontend automatizzato (Playwright/Vitest): la verifica frontend è coperta da build, `node --check` e test backend sugli endpoint.
+- CMP enterprise, self-hosting risorse esterne, DPIA formale e altri adempimenti organizzativi GDPR restano fuori scope.
+

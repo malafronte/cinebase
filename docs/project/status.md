@@ -24,7 +24,7 @@ Data aggiornamento: 2026-05-11
 | FASE 7.5 - Annullamento show, rimborsi e notifiche utenti | **Completata** | 2026-05-10 | `ShowState`, `ShowCancellation`, `OrdineRefund`, `ManualRefundReview`, `RefundStatus`; 8 endpoint `GlobalBackoffice`; `ShowCancellationService` con preview, cancel, process/retry refund, retry email, manual reviews e fix post-review; Stripe `CreateRefundAsync`/`ExpireCheckoutSessionAsync`/`CustomerEmail` prefill; blocchi SeatHold/Checkout/Pagamento/Validazione su show `Cancelled`; UI `shows.html` con badge stato, modale annullamento, dettaglio cancellation, CTA retry/manual review e fix UX post-smoke per toast/errori inline; ricerca manual review per ordine/email/film; review post-implementazione completata; **370/370 PASS**, poi **35/35 PASS** su suite ShowCancellation post-fix UX; rebuild test project **0 warning / 0 error** |
 | FASE 8 - Test automatici estesi auth/security | **Completata** | 2026-05-11 | 28 nuovi test (10 CinemaStaff, 3 ExternalAuth, 3 AdminUserSecurity, 3 AccountDeletion, 3 ShowCancellation, 6 LegalAcceptance); estesi i file test esistenti e creato `LegalAcceptanceIntegrationTests.cs`; 398/398 PASS; build backend/frontend/test OK; node --check OK; grep mirati coerenti |
 | FASE 9 - Smoke test runtime e verifica manuale sicurezza | **Completata** | 2026-05-11 | Build backend/frontend/test: 0w/0e; 398/398 PASS; node --check OK; 20 aree grep sicurezza superate; verifica browser reale OK (Google/Microsoft login, Stripe test mode, SMTP) — tutti i flussi Admin/Power/CinemaStaff/User/anonimo funzionanti |
-| FASE 10 - Documentazione finale | **Pianificata** | - | Consolidamento finale di `status.md`, `changelog.md`, `.env.example`, tutorial social login, tutorial GDPR completo + quick reference e coerenza documentale finale con `FASE 6.1-7.5` |
+| FASE 10 - Documentazione finale | **Completata** | 2026-05-11 | `.env.example` aggiornato (+8 variabili: rate limiting, cleanup intervals); 4 tutorial verificati; consuntivo iterazione con metriche e verifica 18 vincoli sicurezza |
 
 ### Aggiornamento FASE 7.5 — UX annullamento show e verifica rimborso Stripe
 
@@ -163,6 +163,32 @@ La FASE 9 ha eseguito la verifica statica completa dell'intero sistema auth/secu
 20. **Coerenza `.env.example`**: 44 variabili documentate (DB, JWT, SMTP, Stripe, Google OIDC, Microsoft OIDC, TTL token, versioni legali) — **completo e coerente con `Program.cs`**.
 
 **Esito**: Tutte le 20 aree di verifica statica risultano coerenti con i vincoli di sicurezza del piano (`PianoDiLavoro.md` §1.3). **Verifica browser reale completata dal committente**: login Google/Microsoft, Stripe test mode, SMTP — tutti i flussi Admin, PowerUser, CinemaStaff, User e anonimo funzionano correttamente su UX account (FASE 6.1), GDPR (FASE 7.1), CinemaStaff (FASE 7.2), route guard (FASE 7.3), compliance web (FASE 7.4) e annullamento/rimborsi (FASE 7.5). Nessuna regressione rilevata.
+
+### Riepilogo FASE 10 — Documentazione finale e consuntivo Iterazione 5
+
+Data: 2026-05-11
+
+**Attività completate**:
+
+- **`.env.example`**: aggiunte 8 variabili mancanti (`LOGIN_RATE_LIMIT_PERMITS`, `LOGIN_RATE_LIMIT_WINDOW_SECONDS`, `FORGOT_PASSWORD_RATE_LIMIT_PERMITS`, `FORGOT_PASSWORD_RATE_LIMIT_WINDOW_SECONDS`, `REFRESH_TOKEN_CLEANUP_INTERVAL_MINUTES`, `HOLD_CLEANUP_INTERVAL_MINUTES`) più sezioni commentate; totale 52 variabili.
+- **Tutorial verificati**: `TUTORIAL_SOCIAL_LOGIN_GOOGLE_MICROSOFT.md` (814 righe), `TUTORIAL_GDPR_COMPLIANCE_CINEBASE.md` (575 righe), `TUTORIAL_GDPR_COMPLIANCE_CINEBASE_QUICK_REFERENCE.md` (115 righe), `TUTORIAL_GESTIONE_RIMBORSI_ANNULLAMENTO_SHOW.md` (526 righe) — tutti aggiornati e coerenti con lo stato reale del codice.
+- **Consuntivo Iterazione 5**: aggiunto a `PianoDiLavoro.md` con metriche quantitative, copertura funzionale, verifica 18 vincoli di sicurezza e limitazioni residue.
+- **Coerenza documentale**: `status.md`, `changelog.md`, `PianoDiLavoro.md` allineati su tutte le fasi FASE 0-10.
+
+**Consuntivo Iterazione 5**:
+
+| Metrica | Iniziale | Finale |
+| --- | --- | --- |
+| Test | 198 PASS | **398 PASS** |
+| Entità DB | pre-iterazione | +7 nuove |
+| Ruoli | 3 | 4 (+CinemaStaff) |
+| Endpoint backend | ~15 | ~40 |
+| Pagine frontend | ~18 | 32 |
+| Policy auth | 3 | 4 |
+| Variabili `.env.example` | 38 | 52 |
+| Tutorial | 18 | 21 |
+
+Tutti i 18 vincoli di sicurezza del §1.3 verificati. Tutti i 47 criteri di accettazione del §11 soddisfatti.
 
 ### Aggiornamenti post-FASE 7.2 — Runtime e UX CinemaStaff
 

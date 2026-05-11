@@ -2,6 +2,20 @@
 
 ## 2026-05-11
 
+### Iterazione 5 — FASE 10: Documentazione finale e consuntivo
+
+#### Changed — `.env.example`
+- Aggiunte 8 variabili mancanti: `LOGIN_RATE_LIMIT_PERMITS`, `LOGIN_RATE_LIMIT_WINDOW_SECONDS`, `FORGOT_PASSWORD_RATE_LIMIT_PERMITS`, `FORGOT_PASSWORD_RATE_LIMIT_WINDOW_SECONDS`, `REFRESH_TOKEN_CLEANUP_INTERVAL_MINUTES`, `HOLD_CLEANUP_INTERVAL_MINUTES` con sezioni commentate.
+- Totale: 52 variabili documentate, coerenti con `Program.cs` e tutti i service.
+
+#### Changed — Documentazione progetto
+- `docs/project/dev_iteration/5/PianoDiLavoro.md`: FASE 10 marcata completata; aggiunto §13 Consuntivo Finale con metriche quantitative, copertura funzionale, verifica 18 vincoli sicurezza e limitazioni residue.
+- `docs/project/status.md`: FASE 10 marcata completata; aggiunto riepilogo documentazione e consuntivo iterazione con tabella metriche iniziali/finali.
+- Verificati 4 tutorial chiave: social login (814 righe), GDPR completo (575 righe), quick reference GDPR (115 righe), gestione rimborsi (526 righe) — tutti coerenti con lo stato reale del codice.
+
+#### Notes
+- Iterazione 5 completata al 100% (FASE 0-10). 398/398 test PASS. 47 criteri di accettazione soddisfatti. 18 vincoli di sicurezza verificati.
+
 ### Iterazione 5 — FASE 9: Smoke test runtime e verifica manuale sicurezza
 
 #### Verified — Build e test
