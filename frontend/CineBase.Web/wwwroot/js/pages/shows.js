@@ -559,6 +559,29 @@ function resetCancelModal() {
   const sendEmail = document.getElementById('cancel-send-email');
   if (refundNow) refundNow.checked = true;
   if (sendEmail) sendEmail.checked = true;
+  setCancelValidationMessage('');
+}
+
+function setCancelValidationMessage(message, type = 'warning') {
+  const el = document.getElementById('cancel-validation-message');
+  if (!el) {
+    if (message) showToast(message, type);
+    return;
+  }
+
+  if (!message) {
+    el.textContent = '';
+    el.classList.add('hidden');
+    return;
+  }
+
+  const styles = {
+    warning: 'rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-900/60 dark:bg-amber-900/30 dark:text-amber-100',
+    danger: 'rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900/60 dark:bg-red-900/30 dark:text-red-100'
+  };
+
+  el.className = styles[type] || styles.warning;
+  el.textContent = message;
 }
 
 function requiresManualCancellation(preview) {
@@ -633,29 +656,44 @@ function renderCancellationPreview(preview) {
   document.getElementById('cancel-confirm-btn').disabled = mustUseManualReview;
   document.getElementById('cancel-confirm-btn').textContent = mustUseManualReview ? 'Revisione manuale richiesta' : 'Conferma Annullamento';
 
+  setCancelValidationMessage('');
+  const reasonInput = document.getElementById('cancel-reason');
+  const confirmPaidInput = document.getElementById('cancel-confirm-paid');
+  if (reasonInput) reasonInput.oninput = () => setCancelValidationMessage('');
+  if (confirmPaidInput) confirmPaidInput.onchange = () => setCancelValidationMessage('');
+
   document.getElementById('cancel-confirm-btn').onclick = async () => {
     if (mustUseManualReview) {
-      showToast('Questo show richiede revisione manuale: non è possibile usare il flusso automatico.', 'warning');
+      const message = 'Questo show richiede revisione manuale: non è possibile usare il flusso automatico.';
+      setCancelValidationMessage(message, 'warning');
+      showToast(message, 'warning');
       return;
     }
 
     const reason = document.getElementById('cancel-reason').value.trim();
     if (!reason) {
-      showToast('Il motivo dell\'annullamento è obbligatorio', 'warning');
+      const message = 'Il motivo dell\'annullamento è obbligatorio';
+      setCancelValidationMessage(message, 'warning');
+      showToast(message, 'warning');
       return;
     }
 
     const confirmPaid = document.getElementById('cancel-confirm-paid');
     if (preview.paidOrdersCount > 0 && !confirmPaid.checked) {
-      showToast('Conferma il rimborso dei biglietti pagati', 'warning');
+      const message = 'Conferma il rimborso dei biglietti pagati';
+      setCancelValidationMessage(message, 'warning');
+      showToast(message, 'warning');
       return;
     }
 
     if (requiresManualCancellation(preview)) {
-      showToast('Biglietti validati o show già iniziato: l\'annullamento richiede revisione manuale.', 'warning');
+      const message = 'Biglietti validati o show già iniziato: l\'annullamento richiede revisione manuale.';
+      setCancelValidationMessage(message, 'warning');
+      showToast(message, 'warning');
       return;
     }
 
+    setCancelValidationMessage('');
     document.getElementById('cancel-confirm-btn').disabled = true;
     document.getElementById('cancel-confirm-btn').textContent = 'Annullamento in corso...';
 
@@ -671,6 +709,8 @@ function renderCancellationPreview(preview) {
       let msg = `Show annullato. ${result.ticketsCancelledCount} biglietti cancellati.`;
       if (result.refundsCompletedCount > 0) msg += ` ${result.refundsCompletedCount} rimborsi completati.`;
       if (result.refundsFailedCount > 0) msg += ` ${result.refundsFailedCount} rimborsi falliti.`;
+      if (result.emailsSentCount > 0) msg += ` ${result.emailsSentCount} email inviate.`;
+      if (result.emailsFailedCount > 0) msg += ` ${result.emailsFailedCount} email non inviate.`;
       if (result.manualReviewCount > 0) msg += ` ${result.manualReviewCount} casi in revisione manuale.`;
       showToast(msg);
       closeCancelModal();
@@ -680,7 +720,9 @@ function renderCancellationPreview(preview) {
         window.location.href = `/refund-review.html?showCancellationId=${encodeURIComponent(result.cancellationId)}`;
       }
     } catch (error) {
-      showToast(error.message || 'Errore durante l\'annullamento', 'danger');
+      const message = error.message || 'Errore durante l\'annullamento';
+      setCancelValidationMessage(message, 'danger');
+      showToast(message, 'danger');
       document.getElementById('cancel-confirm-btn').disabled = false;
       document.getElementById('cancel-confirm-btn').textContent = 'Conferma Annullamento';
     }

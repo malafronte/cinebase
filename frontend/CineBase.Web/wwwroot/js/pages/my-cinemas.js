@@ -44,6 +44,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (cinemaId) {
     await loadCinemaDetail();
   } else {
+    await restoreUserLocationFromPreference();
     await loadCinemaList();
   }
 
@@ -55,8 +56,11 @@ async function loadCinemaList() {
   showLoading();
 
   try {
+    const cinemaParams = userLocation
+      ? { lat: userLocation.lat, lng: userLocation.lng }
+      : {};
     const [cinemas] = await Promise.all([
-      API.getMyCinemas(),
+      API.getMyCinemas(cinemaParams),
       loadPreferredCinema()
     ]);
     allCinemas = normalizeCollection(cinemas);
@@ -387,16 +391,39 @@ function renderSchedule() {
 }
 
 function showLocationButton() {
-  const container = document.getElementById('cinema-list-container');
-  if (!container || userLocation) return;
+  const listView = document.getElementById('cinema-list-view');
+  const grid = document.getElementById('cinemas-grid');
+  if (!listView || !grid || cinemaId) return;
+
+  document.getElementById('geo-sort-control')?.remove();
 
   const btnEl = document.createElement('div');
+  btnEl.id = 'geo-sort-control';
   btnEl.className = 'text-center text-sm mt-4 mb-2';
+
+  if (userLocation) {
+    btnEl.innerHTML = '<span class="text-brand-on-surface-variant inline-flex items-center gap-1">' +
+      '<i class="fa-solid fa-location-crosshairs text-xs text-brand-gold"></i> Ordinamento per distanza attivo' +
+      '</span> &middot; <button id="btn-disable-location" type="button" class="text-brand-on-surface-variant hover:underline text-xs">Disattiva</button>';
+
+    listView.insertBefore(btnEl, grid);
+
+    document.getElementById('btn-disable-location').addEventListener('click', async function () {
+      this.disabled = true;
+      this.textContent = 'Disattivazione...';
+      window.CineBaseGeoPreference?.disable();
+      userLocation = null;
+      await loadCinemaList();
+      showLocationButton();
+    });
+    return;
+  }
+
   btnEl.innerHTML = '<button id="btn-use-location" class="text-brand-gold hover:text-brand-gold-light underline cursor-pointer inline-flex items-center gap-1">' +
     '<i class="fa-solid fa-location-crosshairs text-xs"></i> Usa la mia posizione per ordinare i cinema per distanza' +
     '</button> &middot; <a href="/privacy.html#geolocalizzazione" class="text-brand-on-surface-variant hover:underline text-xs">Info</a>';
 
-  container.parentNode.insertBefore(btnEl, container);
+  listView.insertBefore(btnEl, grid);
 
   document.getElementById('btn-use-location').addEventListener('click', async function () {
     this.disabled = true;
@@ -404,13 +431,34 @@ function showLocationButton() {
 
     try {
       userLocation = await getUserLocation();
+      window.CineBaseGeoPreference?.enable();
       await loadCinemaList();
       btnEl.remove();
+      showLocationButton();
     } catch {
       this.disabled = false;
       this.innerHTML = '<i class="fa-solid fa-triangle-exclamation text-xs"></i> Posizione non disponibile.';
     }
   });
+}
+
+async function restoreUserLocationFromPreference() {
+  const geoPreference = window.CineBaseGeoPreference;
+  if (!geoPreference?.isEnabled()) return false;
+
+  const permissionState = await geoPreference.getPermissionState();
+  if (permissionState === 'denied') {
+    geoPreference.disable();
+    return false;
+  }
+  if (permissionState !== 'granted') return false;
+
+  try {
+    userLocation = await getUserLocation();
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 async function requestUserLocationInBackground() {
@@ -503,13 +551,22 @@ function formatLocalTime(dateTimeStr) {
   return `${hours}:${minutes}`;
 }
 
-function getUserLocation() {
-  return new Promise((resolve, reject) => {
-    if (!navigator.geolocation) {
-      reject(new Error('Geolocation not available'));
-      return;
-    }
+async function getUserLocation() {
+  if (!navigator.geolocation) {
+    throw new Error('Geolocation not available');
+  }
 
+  let timeout = 10000;
+  try {
+    const permission = await navigator.permissions?.query({ name: 'geolocation' });
+    if (!permission || permission.state === 'prompt') {
+      timeout = 30000;
+    }
+  } catch {
+    timeout = 30000;
+  }
+
+  return new Promise((resolve, reject) => {
     navigator.geolocation.getCurrentPosition(
       (position) => {
         resolve({
@@ -520,7 +577,7 @@ function getUserLocation() {
       () => {
         reject(new Error('Geolocation permission denied'));
       },
-      { enableHighAccuracy: false, timeout: 5000, maximumAge: 300000 }
+      { enableHighAccuracy: false, timeout, maximumAge: 300000 }
     );
   });
 }

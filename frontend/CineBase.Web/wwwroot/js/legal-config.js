@@ -57,6 +57,7 @@ window.CineBaseLegal = {
     { key: 'cb_device_id', purpose: 'Identificatore dispositivo', category: 'Tecnica di sicurezza', retention: 'Persistente tra sessioni' },
     { key: 'cinebase-theme', purpose: 'Preferenza tema chiaro/scuro', category: 'Funzionale/preferenza', retention: 'Persistente' },
     { key: 'cb_selected_cinema', purpose: 'Cinema preferito', category: 'Funzionale/preferenza', retention: 'Persistente' },
+    { key: 'cb_geo_sort_enabled_until', purpose: 'Scadenza preferenza ordinamento cinema per distanza', category: 'Funzionale/preferenza', retention: '7 giorni o fino a disattivazione' },
     { key: 'cb_validation_mode', purpose: 'Modalità validazione biglietti', category: 'Funzionale operativa', retention: 'Persistente' },
     { key: 'cb_validation_cinema', purpose: 'Cinema operativo validazione', category: 'Funzionale operativa', retention: 'Persistente' },
     { key: 'cb_cookie_notice_dismissed', purpose: 'Chiusura informativa cookie', category: 'Tecnica/funzionale', retention: 'Persistente' }
@@ -73,6 +74,6 @@ window.CineBaseLegal = {
     { name: 'Stripe', when: 'Durante il checkout/pagamento' },
     { name: 'Google', when: 'Login/registrazione social' },
     { name: 'Microsoft', when: 'Login/registrazione social' },
-    { name: 'Geolocalizzazione', when: 'Solo dopo click esplicito "Usa la mia posizione"' }
+    { name: 'Geolocalizzazione', when: 'Dopo click esplicito "Usa la mia posizione"; riattivazione entro 7 giorni solo se il permesso browser è già concesso' }
   ]
 };

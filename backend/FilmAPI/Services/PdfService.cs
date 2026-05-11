@@ -42,7 +42,7 @@ public class PdfService : IPdfService
                             {
                                 info.Spacing(6);
                                 info.Item().Text($"Film: {ticket.FilmTitolo}").SemiBold().FontSize(16);
-                                info.Item().Text($"Data e ora show: {FormatShowDateTime(ticket.StartAtUtc)}");
+                                info.Item().Text($"Data e ora show: {ShowDateTimeFormatter.Format(ticket.StartAtUtc)}");
                                 info.Item().Text($"Cinema: {ticket.CinemaNome}, {ticket.CinemaCitta}");
                                 info.Item().Text($"Indirizzo: {ticket.CinemaIndirizzo}");
                                 info.Item().Text($"Codice locale: {ticket.CinemaCodiceLocale ?? "-"}");
@@ -120,27 +120,8 @@ public class PdfService : IPdfService
         return renderer.Render(matrix, BarcodeFormat.CODE_128, value).Content;
     }
 
-    private static string FormatShowDateTime(DateTime startAtUtc)
-    {
-        var timeZone = ResolveItalyTimeZone();
-        var localTime = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(startAtUtc, DateTimeKind.Utc), timeZone);
-        return localTime.ToString("dd/MM/yyyy HH:mm");
-    }
-
     private static string FormatAmount(decimal amount)
     {
         return amount.ToString("0.00", CultureInfo.GetCultureInfo("it-IT"));
-    }
-
-    private static TimeZoneInfo ResolveItalyTimeZone()
-    {
-        try
-        {
-            return TimeZoneInfo.FindSystemTimeZoneById("Europe/Rome");
-        }
-        catch (TimeZoneNotFoundException)
-        {
-            return TimeZoneInfo.FindSystemTimeZoneById("W. Europe Standard Time");
-        }
     }
 }

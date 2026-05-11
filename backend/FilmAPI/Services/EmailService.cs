@@ -184,7 +184,7 @@ Ti informiamo che lo spettacolo è stato annullato.
 Film: {dto.FilmTitolo}
 Cinema: {dto.CinemaNome}
 Sala: {dto.SalaNome}
-Data e ora: {FormatShowDateTime(dto.StartAtUtc)}
+Data e ora: {ShowDateTimeFormatter.Format(dto.StartAtUtc)}
 
 Biglietti annullati:
 {ticketList}
@@ -262,7 +262,7 @@ Importo rimborso totale: {FormatAmount(dto.ImportoTotale)} EUR
     <p><strong>Film:</strong> {title}<br />
        <strong>Cinema:</strong> {cinema}<br />
        <strong>Sala:</strong> {sala}<br />
-       <strong>Data e ora:</strong> {FormatShowDateTime(dto.StartAtUtc)}</p>
+       <strong>Data e ora:</strong> {ShowDateTimeFormatter.Format(dto.StartAtUtc)}</p>
     <p><strong>Biglietti annullati:</strong></p>
     <ul>{ticketListHtml}</ul>
     {refundSection}
@@ -283,7 +283,7 @@ Importo rimborso totale: {FormatAmount(dto.ImportoTotale)} EUR
         builder.AppendLine($"Film: {orderDocument.FilmTitolo}");
         builder.AppendLine($"Cinema: {orderDocument.CinemaNome}");
         builder.AppendLine($"Sala: {orderDocument.SalaNome}");
-        builder.AppendLine($"Data e ora: {FormatShowDateTime(orderDocument.StartAtUtc)}");
+        builder.AppendLine($"Data e ora: {ShowDateTimeFormatter.Format(orderDocument.StartAtUtc)}");
         builder.AppendLine($"Numero biglietti: {orderDocument.NumeroBiglietti}");
         builder.AppendLine($"Totale: {FormatAmount(orderDocument.TotaleLordo)} EUR");
         builder.AppendLine();
@@ -316,7 +316,7 @@ Importo rimborso totale: {FormatAmount(dto.ImportoTotale)} EUR
     <p><strong>Film:</strong> {title}<br />
        <strong>Cinema:</strong> {cinema}<br />
        <strong>Sala:</strong> {sala}<br />
-       <strong>Data e ora:</strong> {FormatShowDateTime(orderDocument.StartAtUtc)}<br />
+       <strong>Data e ora:</strong> {ShowDateTimeFormatter.Format(orderDocument.StartAtUtc)}<br />
        <strong>Totale:</strong> {FormatAmount(orderDocument.TotaleLordo)} EUR</p>
     <p><strong>Biglietti emessi:</strong></p>
     <ul>{ticketsHtml}</ul>
@@ -342,27 +342,8 @@ Importo rimborso totale: {FormatAmount(dto.ImportoTotale)} EUR
         return value.StartsWith('<') && value.EndsWith('>');
     }
 
-    private static string FormatShowDateTime(DateTime startAtUtc)
-    {
-        var timeZone = ResolveItalyTimeZone();
-        var localTime = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(startAtUtc, DateTimeKind.Utc), timeZone);
-        return localTime.ToString("dd/MM/yyyy HH:mm");
-    }
-
     private static string FormatAmount(decimal amount)
     {
         return amount.ToString("0.00", CultureInfo.GetCultureInfo("it-IT"));
-    }
-
-    private static TimeZoneInfo ResolveItalyTimeZone()
-    {
-        try
-        {
-            return TimeZoneInfo.FindSystemTimeZoneById("Europe/Rome");
-        }
-        catch (TimeZoneNotFoundException)
-        {
-            return TimeZoneInfo.FindSystemTimeZoneById("W. Europe Standard Time");
-        }
     }
 }

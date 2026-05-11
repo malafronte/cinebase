@@ -428,7 +428,13 @@ deleteFilm: (id) => apiFetch(`/films/${id}`, { method: 'DELETE' }),
   },
 
   // My cinemas - lista cinema
-  getMyCinemas: () => apiFetch('/my-cinemas'),
+  getMyCinemas: (params = {}) => {
+    const query = new URLSearchParams();
+    if (params.lat != null) query.set('lat', String(params.lat));
+    if (params.lng != null) query.set('lng', String(params.lng));
+    const queryString = query.toString();
+    return apiFetch(`/my-cinemas${queryString ? `?${queryString}` : ''}`);
+  },
 
   // My cinemas - programmazione giornaliera cinema
   getCinemaSchedule: (cinemaId, date) => {

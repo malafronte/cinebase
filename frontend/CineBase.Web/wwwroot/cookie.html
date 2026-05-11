@@ -127,11 +127,13 @@
           <h2 class="text-lg font-bold text-brand-on-surface mb-3">5. Geolocalizzazione</h2>
           <p>
             La geolocalizzazione non è un cookie ma una funzionalità del browser.
-            CineBase <strong>non richiede mai la posizione in modo automatico</strong>.
-            La geolocalizzazione viene attivata esclusivamente su richiesta esplicita dell'utente
-            tramite il pulsante "Usa la mia posizione". Le coordinate non vengono salvate sul server
-            né in <code>localStorage</code>, ma utilizzate solo in memoria per la sessione corrente
-            (ordinamento cinema per distanza).
+            CineBase <strong>non richiede la posizione al primo accesso o senza una precedente attivazione esplicita</strong>.
+            La geolocalizzazione viene attivata tramite il pulsante "Usa la mia posizione".
+            Le coordinate non vengono salvate sul server
+            né in <code>localStorage</code>, ma utilizzate solo in memoria per ordinare i cinema per distanza.
+            Quando l'utente attiva la funzione, CineBase salva in <code>localStorage</code> la sola scadenza
+            della preferenza (<code>cb_geo_sort_enabled_until</code>) per massimo 7 giorni, così le pagine dei
+            cinema possono riapplicare l'ordinamento se il permesso browser è ancora concesso.
           </p>
         </section>
 

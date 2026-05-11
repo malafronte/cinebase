@@ -20,11 +20,39 @@ Data aggiornamento: 2026-05-11
 | FASE 7.1 - GDPR: cancellazione account, portabilità dati e anonimizzazione | **Completata** | 2026-05-10 | `AccountDeletionService` con export/anonymize/delete/disable; 7 endpoint (3 self-service + 4 admin); `AnonymizedAtUtc` su User; `DeleteAccount` token purpose; colonna Stato in `utenti.html`; pagina `conferma-cancellazione.html`; 22 nuovi test; 327/327 PASS; smoke test reale Microsoft ri-registrazione OK |
 | FASE 7.2 - CinemaStaff scoped per cinema e permessi operativi | **Completata** | 2026-05-10 | Nuovo ruolo `CinemaStaff` (enum value 3) senza rinumerare ruoli esistenti; `UserCinemaAssignment` con capability `CanValidateTickets`, `CanTopUpCredit`, `CanManageShows`; `ICinemaAccessService` enforcement backend; policy `CinemaStaffOrPowerUserOrAdmin` + `GlobalBackoffice`; validazione ticket, ricarica credito e show scoped per cinema; `GET /staff/me/cinemas`; endpoint assegnazioni admin; blocco social per CinemaStaff; integrazione GDPR; frontend route guard/sidebar/utenti aggiornati; fix post-smoke su invito staff, ruoli dinamici, redirect, navbar, dropdown cinema e filtro sala show; 11 nuovi test; 338/338 PASS |
 | FASE 7.3 - Hardening frontend pagine protette e UX route guard | **Completata** | 2026-05-10 | `route-guard-pending` globale, attesa `auth:ready`, `RouteGuard.whenReady()` e bootstrap differito di shell/API/template; template statico accettato; no flicker percepibile nei test manuali; frontend build OK |
-| FASE 7.4 - GDPR web compliance: informative legali, cookie/tecnologie e trasparenza frontend | **Completata** | 2026-05-10 | `privacy.html`, `cookie.html`, `termini-condizioni.html` con placeholder centralizzati; inventario `localStorage` documentato; geolocalizzazione opt-in; link legali footer/login/registrazione/pagamento; banner cookie leggero; registrazione con checkbox e salvataggio versioni; social login con interstitial condizionato da `RequiresLegalAcceptance`; `POST /auth/me/legal-acceptance`; migration `AddLegalAcceptanceFields`; 338/338 PASS |
-| FASE 7.5 - Annullamento show, rimborsi e notifiche utenti | **Completata** | 2026-05-10 | `ShowState`, `ShowCancellation`, `OrdineRefund`, `ManualRefundReview`, `RefundStatus`; 8 endpoint `GlobalBackoffice`; `ShowCancellationService` con preview, cancel, process/retry refund, retry email, manual reviews e fix post-review; Stripe `CreateRefundAsync`/`ExpireCheckoutSessionAsync`/`CustomerEmail` prefill; blocchi SeatHold/Checkout/Pagamento/Validazione su show `Cancelled`; UI `shows.html` con badge stato, modale annullamento, dettaglio cancellation e CTA retry/manual review; ricerca manual review per ordine/email/film; review post-implementazione completata; **370/370 PASS**; rebuild test project **0 warning / 0 error** |
+| FASE 7.4 - GDPR web compliance: informative legali, cookie/tecnologie e trasparenza frontend | **Completata** | 2026-05-10 | `privacy.html`, `cookie.html`, `termini-condizioni.html` con placeholder centralizzati; inventario `localStorage` documentato; geolocalizzazione opt-in con preferenza temporanea 7 giorni senza persistenza coordinate; link legali footer/login/registrazione/pagamento; banner cookie leggero; registrazione con checkbox e salvataggio versioni; social login con interstitial condizionato da `RequiresLegalAcceptance`; `POST /auth/me/legal-acceptance`; migration `AddLegalAcceptanceFields`; 338/338 PASS |
+| FASE 7.5 - Annullamento show, rimborsi e notifiche utenti | **Completata** | 2026-05-10 | `ShowState`, `ShowCancellation`, `OrdineRefund`, `ManualRefundReview`, `RefundStatus`; 8 endpoint `GlobalBackoffice`; `ShowCancellationService` con preview, cancel, process/retry refund, retry email, manual reviews e fix post-review; Stripe `CreateRefundAsync`/`ExpireCheckoutSessionAsync`/`CustomerEmail` prefill; blocchi SeatHold/Checkout/Pagamento/Validazione su show `Cancelled`; UI `shows.html` con badge stato, modale annullamento, dettaglio cancellation, CTA retry/manual review e fix UX post-smoke per toast/errori inline; ricerca manual review per ordine/email/film; review post-implementazione completata; **370/370 PASS**, poi **35/35 PASS** su suite ShowCancellation post-fix UX; rebuild test project **0 warning / 0 error** |
 | FASE 8 - Test automatici estesi auth/security | **Completata** | 2026-05-11 | 28 nuovi test (10 CinemaStaff, 3 ExternalAuth, 3 AdminUserSecurity, 3 AccountDeletion, 3 ShowCancellation, 6 LegalAcceptance); estesi i file test esistenti e creato `LegalAcceptanceIntegrationTests.cs`; 398/398 PASS; build backend/frontend/test OK; node --check OK; grep mirati coerenti |
 | FASE 9 - Smoke test runtime e verifica manuale sicurezza | **Pianificata** | - | Verifica browser completa Admin/Power/CinemaStaff/User/anonimo su UX account `FASE 6.1`, GDPR `FASE 7.1`, `CinemaStaff` `FASE 7.2`, route guard `FASE 7.3`, compliance web `FASE 7.4` e annullamento/rimborsi `FASE 7.5`; provider reali, Stripe test mode ed email reale dove disponibili |
 | FASE 10 - Documentazione finale | **Pianificata** | - | Consolidamento finale di `status.md`, `changelog.md`, `.env.example`, tutorial social login, tutorial GDPR completo + quick reference e coerenza documentale finale con `FASE 6.1-7.5` |
+
+### Aggiornamento FASE 7.5 — UX annullamento show e verifica rimborso Stripe
+
+Data: 2026-05-11
+
+- Root cause UX: il backend di annullamento show risultava coperto e funzionante, ma gli avvisi frontend erano mostrati tramite toast con priorità visiva non sufficiente rispetto al modale; l'utente poteva quindi non vedere errori come checkbox di conferma rimborso non selezionata o messaggi backend.
+- `frontend/CineBase.Web/wwwroot/js/utils.js`: il container toast viene portato sopra i modali (`z-index: 9999`) e marcato con `aria-live`.
+- `frontend/CineBase.Web/wwwroot/shows.html`: aggiunto un messaggio inline nel modale di annullamento show.
+- `frontend/CineBase.Web/wwwroot/js/pages/shows.js`: validazioni e fallimenti API vengono mostrati nel modale e come toast; il riepilogo di successo espone anche conteggi email inviate/non inviate.
+- Verifica DB reale con `mysqlsh`: show `8960` annullato, ordine `ORD-20260511155700-eb69cdf8`, refund Stripe `re_3TVwDBKia25E7J9L190ZC9Dq` in stato `succeeded`, biglietti `Cancelled`, email tracciata senza errore.
+
+**Verifiche**:
+- `node --check frontend/CineBase.Web/wwwroot/js/utils.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/shows.js`: **OK**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter ShowCancellation`: **35/35 PASS, 0 FAIL, 0 SKIP**.
+
+### Aggiornamento biglietti e-mail/PDF — orario show locale
+
+Data: 2026-05-11
+
+- Caso verificato su DB reale con `mysqlsh`: ordine `ORD-20260511155700-eb69cdf8`, utente `info.malafronte@gmail.com`, show `8960`, film `Lei`, `CineBase Bergamo Orio - Sala 3`, posto `GALLERIA-CENTRO` fila 9 posto 7; `StartAtUtc` risulta salvato correttamente come `2026-05-12 20:15:00`.
+- Root cause: e-mail e PDF interpretavano il valore dello show come UTC e lo riconvertivano in `Europe/Rome`; a maggio la conversione aggiungeva due ore, stampando `22:15` al posto di `20:15`.
+- `backend/FilmAPI/Services/ShowDateTimeFormatter.cs`: introdotto formatter condiviso per stampare l'orario spettacolo come wall-clock locale del cinema, coerente con i dati persistiti.
+- `backend/FilmAPI/Services/EmailService.cs` e `backend/FilmAPI/Services/PdfService.cs`: rimossa la conversione timezone dai template e dal PDF biglietti.
+- `tests/backend/Integration/TicketIntegrationTests.cs`: aggiunta assert sul PDF per garantire la stampa di `Data e ora show: 12/05/2026 20:15`.
+
+**Verifiche**:
+- `dotnet test "tests\\backend\\FilmAPI.Tests.csproj" --filter "FullyQualifiedName~TicketIntegrationTests"`: **6/6 PASS, 0 FAIL, 0 SKIP**.
 
 ### Riferimenti GDPR Iterazione 5
 
@@ -34,6 +62,22 @@ Data: 2026-05-10
 - [Quick reference GDPR CineBase](../tutorials/TUTORIAL_GDPR_COMPLIANCE_CINEBASE_QUICK_REFERENCE.md) - sintesi operativa per pagine legali, `localStorage`, geolocalizzazione, risorse esterne e acceptance versionata.
 - `docs/project/dev_iteration/5/PianoDiLavoro.md`: `FASE 7.4` inserita tra `FASE 7.3` e `FASE 8` con modello intermedio; la sezione `Aggiornamenti post-FASE 7.2` è stata ricollocata dentro la `FASE 7.2`; dopo l'inserimento della `FASE 7.5`, le `FASE 8-10` sono riallineate per coprire esplicitamente `FASE 6.1-7.5`.
 - La `FASE 7.4` è completata: le pagine legali pubbliche, l'inventario `localStorage`, la geolocalizzazione opt-in, il banner cookie, la presa visione e accettazione versionata dei documenti legali, e l'endpoint `legal-acceptance` sono stati implementati e verificati.
+
+### Aggiornamento GDPR geolocalizzazione — preferenza temporanea
+
+Data: 2026-05-11
+
+- `frontend/CineBase.Web/wwwroot/js/geolocation-preferences.js`: introdotta la preferenza `cb_geo_sort_enabled_until` con TTL di 7 giorni; salva solo la scadenza della preferenza di ordinamento per distanza, non latitudine o longitudine.
+- `programmazione.html`, `scheda-film.html` e `my-cinemas.html`: caricato il nuovo helper geolocalizzazione; le pagine riattivano l'ordinamento per distanza solo se la preferenza non è scaduta e il permesso browser è già `granted`.
+- `programmazione.js`, `scheda-film.js` e `my-cinemas.js`: aggiunto stato UI "Ordinamento per distanza attivo", azione "Disattiva" e fallback al pulsante "Usa la mia posizione" quando il permesso non è disponibile.
+- `/my-cinemas`: ora accetta `lat`/`lng` opzionali come `/programmazione/cinemas`, consentendo l'ordinamento per distanza anche nella pagina elenco cinema.
+- `privacy.html`, `cookie.html` e `legal-config.js`: dichiarata la nuova chiave `cb_geo_sort_enabled_until`, la durata di 7 giorni e il fatto che le coordinate restano solo in memoria.
+
+**Verifiche**:
+- `node --check` su `geolocation-preferences.js`, `programmazione.js`, `scheda-film.js`, `my-cinemas.js`, `api.js`: **OK**.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK** (0 warning, 0 errori).
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK** (0 errori; warning MSB3026 dovuto a `FilmAPI.exe` già in esecuzione e bloccato dal processo runtime locale).
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter FullyQualifiedName~ProgrammazioneIntegrationTests --verbosity minimal`: **23/23 PASS, 0 FAIL, 0 SKIP**.
 
 ### Pianificazione FASE 7.5 — Annullamento show, rimborsi e notifiche
 

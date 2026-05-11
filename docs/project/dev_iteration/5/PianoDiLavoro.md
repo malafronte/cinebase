@@ -25,7 +25,7 @@ Branch target suggerito: `dev_iteration_5`
 | FASE 7.2 - CinemaStaff scoped per cinema e permessi operativi | **Completata** | 2026-05-10 | Nuovo ruolo operativo `CinemaStaff` con `UserCinemaAssignment`; `ICinemaAccessService` per enforcement scoped; policy `CinemaStaffOrPowerUserOrAdmin`; validazione ticket, ricarica credito e show scoped per cinema; UI admin assegnazioni; route guard aggiornato; fix runtime/UX post-smoke su inviti, ruoli dinamici, redirect staff, navbar, dropdown cinema e filtro sala show; 11 nuovi test; 338/338 PASS |
 | FASE 7.3 - Hardening frontend pagine protette e UX route guard | **Completata** | 2026-05-10 | `route-guard-pending`, `auth:ready`, `RouteGuard.whenReady()` e bootstrap differito di shell/API/template fino all'autorizzazione; modello template statico accettato; frontend build OK |
 | FASE 7.4 - GDPR web compliance: informative legali, cookie/tecnologie e trasparenza frontend | **Completata** | 2026-05-10 | `privacy.html`, `cookie.html`, `termini-condizioni.html` creati con placeholder centralizzati (`legal-config.js`); inventario `localStorage` documentato in `cookie.html`; geolocalizzazione opt-in in `programmazione.js`, `scheda-film.js`, `my-cinemas.js`; link legali in footer, login, registrazione, pagamento; banner cookie leggero (`cookie-banner.js`); registrazione con checkbox Privacy/Termini e salvataggio versioni (`PrivacyPolicyVersion`, `TermsAcceptedVersion` etc.) su `User`; social login con interstitial se versioni non correnti; `POST /auth/me/legal-acceptance`; endpoint `POST /auth/external/exchange` restituisce `RequiresLegalAcceptance`; `/config/frontend` esteso con versioni legali; migration `AddLegalAcceptanceFields` applicata; 338/338 PASS; build OK |
-| FASE 7.5 - Annullamento show, rimborsi e notifiche utenti | **Completata** | 2026-05-10 | `ShowState`, `ShowCancellation`, `OrdineRefund`, `ManualRefundReview`, `RefundStatus`; 8 endpoint `GlobalBackoffice`; `ShowCancellationService`; Stripe refund/expire/CustomerEmail prefill; `RefundPaidOrderCreditAsync` idempotente; `SendShowCancellationAsync`; blocchi acquisto/validazione su show annullati; UI `shows.html` con badge stato, modale annullamento e dettaglio cancellation/retry; `refund-review.html` workspace manuale; review post-implementazione completata con testing aggiuntivo; 370/370 PASS; rebuild test project 0 warning/0 error |
+| FASE 7.5 - Annullamento show, rimborsi e notifiche utenti | **Completata** | 2026-05-10 | `ShowState`, `ShowCancellation`, `OrdineRefund`, `ManualRefundReview`, `RefundStatus`; 8 endpoint `GlobalBackoffice`; `ShowCancellationService`; Stripe refund/expire/CustomerEmail prefill; `RefundPaidOrderCreditAsync` idempotente; `SendShowCancellationAsync`; blocchi acquisto/validazione su show annullati; UI `shows.html` con badge stato, modale annullamento, dettaglio cancellation/retry e fix UX post-smoke per toast/errori inline; `refund-review.html` workspace manuale; review post-implementazione completata con testing aggiuntivo; 370/370 PASS, poi 35/35 PASS su suite ShowCancellation post-fix UX; smoke Stripe test mode/SMTP reale completato via controllo DB reale; rebuild test project 0 warning/0 error |
 | FASE 8 - Test automatici estesi auth/security | **Completata** | 2026-05-11 | 28 nuovi test (10 CinemaStaff, 3 ExternalAuth, 3 AdminUserSecurity, 3 AccountDeletion, 3 ShowCancellation, 6 LegalAcceptance); nuovo file `LegalAcceptanceIntegrationTests.cs`; 398/398 PASS; build backend/frontend/test OK; node --check OK; grep mirati coerenti |
 | FASE 9 - Smoke test runtime e verifica manuale sicurezza | **Pianificata** | - | Verifica browser completa Admin/Power/CinemaStaff/User/anonimo su UX account `FASE 6.1`, GDPR `FASE 7.1`, CinemaStaff `FASE 7.2`, route guard `FASE 7.3`, compliance web `FASE 7.4` e annullamento/rimborsi `FASE 7.5`; provider reali, Stripe test mode ed email reale dove disponibili |
 | FASE 10 - Documentazione finale | **Pianificata** | - | Consolidamento finale di `status.md`, `changelog.md`, `.env.example`, tutorial social login, tutorial GDPR completo + quick reference e coerenza documentale finale con `FASE 6.1-7.5` |
@@ -4070,7 +4070,7 @@ Test probabili:
 - [x] Build backend verde
 - [x] Build frontend verde
 - [x] Suite backend verde
-- [ ] Smoke Stripe test mode e SMTP reale eseguito o limitazione documentata
+- [x] Smoke Stripe test mode e SMTP reale eseguito o limitazione documentata
 
 ---
 
@@ -4088,6 +4088,22 @@ Test probabili:
 - `dotnet build tests/backend/FilmAPI.Tests.csproj -t:Rebuild --verbosity minimal` → **0 Warning(s), 0 Error(s)**.
 - `dotnet build frontend/CineBase.Web/CineBase.Web.csproj` → **OK**.
 - `node --check` sui file JS modificati → **OK**.
+
+### 7.5.18 — Fix UX post-smoke annullamento show e verifica Stripe/SMTP
+
+- Dopo la review e l'uso runtime del modale di annullamento show è emerso che il backend eseguiva correttamente il flusso, ma alcuni errori frontend non erano percepibili perché il toast aveva la stessa priorità visiva del modale e poteva restare dietro al popup.
+- `frontend/CineBase.Web/wwwroot/js/utils.js`: il container toast viene portato sopra i modali con `z-index: 9999` e `aria-live`, così warning ed errori non restano nascosti.
+- `frontend/CineBase.Web/wwwroot/shows.html`: aggiunto un messaggio inline nel modale di annullamento show, vicino alle opzioni di conferma, per rendere visibili errori di validazione e risposta backend nel contesto corretto.
+- `frontend/CineBase.Web/wwwroot/js/pages/shows.js`: motivo mancante, checkbox di conferma rimborso non selezionata, casi a revisione manuale e fallimenti API vengono mostrati sia inline sia come toast; il riepilogo finale include anche conteggi di email inviate e non inviate.
+- Smoke Stripe test mode e SMTP reale completato sul caso reale locale: show `8960`, ordine `ORD-20260511155700-eb69cdf8`, refund Stripe `re_3TVwDBKia25E7J9L190ZC9Dq` con `StripeRefundStatus = succeeded`, biglietti `Cancelled`, `EmailSentAtUtc` valorizzato e `EmailLastError = NULL`.
+- Nota operativa: per SMTP la verifica applicativa registra invio riuscito dal backend; eventuali ritardi o filtri mailbox restano dipendenti dal provider email esterno e vanno gestiti fuori dal dominio applicativo.
+
+**Verifiche post-fix UX eseguite**:
+
+- `node --check frontend/CineBase.Web/wwwroot/js/utils.js` → **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/shows.js` → **OK**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter ShowCancellation` → **35/35 PASS, 0 FAIL, 0 SKIP**.
+- `mysqlsh` su database reale `film-api-db` → refund Stripe `succeeded`, biglietti cancellati, email tracciata senza errore.
 
 ---
 

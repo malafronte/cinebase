@@ -97,7 +97,7 @@
           </ul>
         </section>
 
-        <section>
+        <section id="geolocalizzazione">
           <h2 class="text-lg font-bold text-brand-on-surface mb-3">4. Categorie di Dati Trattati</h2>
           <p>Trattiamo le seguenti categorie di dati personali:</p>
           <ul class="list-disc pl-6 space-y-1 mt-2">
@@ -106,8 +106,8 @@
             <li><strong>Dati di accesso social:</strong> identificativo provider, email associata, tenant/provider ID (per login Google/Microsoft).</li>
             <li><strong>Dati di log sicurezza:</strong> eventi di accesso, cambio password, cambio ruolo, operazioni sensibili.</li>
             <li><strong>Dati di acquisto:</strong> ordini, biglietti, movimenti credito, metodo di pagamento (gestito da Stripe).</li>
-            <li><strong>Dati di geolocalizzazione:</strong> posizione approssimativa solo su esplicita richiesta dell'utente tramite pulsante dedicato.</li>
-            <li><strong>Preferenze:</strong> cinema preferito, tema chiaro/scuro, modalità operative staff.</li>
+            <li><strong>Dati di geolocalizzazione:</strong> coordinate approssimative solo quando l'utente attiva l'ordinamento per distanza; le coordinate non vengono salvate sul server né in <code>localStorage</code>.</li>
+            <li><strong>Preferenze:</strong> cinema preferito, tema chiaro/scuro, modalità operative staff, preferenza temporanea di ordinamento cinema per distanza.</li>
           </ul>
         </section>
 
@@ -128,7 +128,7 @@
             </div>
             <div>
               <strong>Consenso (art. 6.1.a):</strong>
-              geolocalizzazione su richiesta esplicita; login/registrazione social su iniziativa dell'utente.
+              geolocalizzazione su richiesta esplicita; se l'utente la attiva, CineBase può ricordare per 7 giorni nel browser la sola preferenza di ordinamento per distanza e riutilizzarla solo se il permesso browser è già concesso; login/registrazione social su iniziativa dell'utente.
             </div>
           </div>
         </section>
@@ -140,7 +140,8 @@
             <p><strong>Dati fiscali (ordini, biglietti, movimenti credito):</strong> 10 anni come previsto dalla normativa fiscale.</p>
             <p><strong>Log di sicurezza / audit:</strong> 24 mesi dalla registrazione dell'evento.</p>
             <p><strong>Token temporanei:</strong> da 2 minuti (exchange social) a 24 ore (inviti admin), eliminati dopo l'uso o la scadenza.</p>
-            <p><strong>Dati di geolocalizzazione:</strong> solo in memoria della sessione corrente; non persistiti su server.</p>
+            <p><strong>Coordinate di geolocalizzazione:</strong> solo in memoria della sessione corrente; non persistite su server né in <code>localStorage</code>.</p>
+            <p><strong>Preferenza ordinamento per distanza:</strong> scadenza salvata nel browser per massimo 7 giorni, cancellabile disattivando la funzione o dai dati del sito.</p>
           </div>
         </section>
 

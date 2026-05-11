@@ -55,9 +55,12 @@ public static class ProgrammazioneEndpoints
 
     private static void MapMyCinemas(WebApplication app)
     {
-        app.MapGet("/my-cinemas", async (IProgrammazioneService service) =>
+        app.MapGet("/my-cinemas", async (
+            double? lat,
+            double? lng,
+            IProgrammazioneService service) =>
         {
-            var results = await service.GetMyCinemasAsync();
+            var results = await service.GetMyCinemasAsync(lat, lng);
             return Results.Ok(results);
         }).AllowAnonymous();
 

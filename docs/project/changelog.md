@@ -2,6 +2,61 @@
 
 ## 2026-05-11
 
+### Fix — UX annullamento show e visibilità errori modale
+
+#### Fixed — Modale annullamento show
+- `frontend/CineBase.Web/wwwroot/js/utils.js`: i toast vengono ora portati sopra ai modali con `z-index` esplicito e `aria-live`, evitando che avvisi e errori restino nascosti dietro al popup di annullamento.
+- `frontend/CineBase.Web/wwwroot/shows.html`: aggiunto messaggio inline nel modale di annullamento show per mostrare errori di validazione e API direttamente nel contesto dell'azione.
+- `frontend/CineBase.Web/wwwroot/js/pages/shows.js`: gli errori su motivo mancante, checkbox di conferma rimborso non selezionata, casi a revisione manuale e fallimenti backend vengono mostrati sia inline sia come toast; il riepilogo finale include anche email inviate e email non inviate.
+
+#### Verified
+- `node --check frontend/CineBase.Web/wwwroot/js/utils.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/shows.js`: **OK**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter ShowCancellation`: **35/35 PASS, 0 FAIL, 0 SKIP**.
+- Verifica DB reale con `mysqlsh`: show `8960` annullato, ordine `ORD-20260511155700-eb69cdf8`, refund `re_3TVwDBKia25E7J9L190ZC9Dq` con `StripeRefundStatus = succeeded`, biglietti cancellati ed email tracciata senza errore.
+
+### Fix — Orario show su biglietti e-mail/PDF
+
+#### Fixed — Stampa orario locale spettacolo
+- Verificato via `mysqlsh` l'ordine reale `ORD-20260511155700-eb69cdf8`: lo show `8960` era correttamente salvato a `2026-05-12 20:15:00`; il problema non era un aggancio ordine-show errato.
+- `backend/FilmAPI/Services/ShowDateTimeFormatter.cs`: aggiunto formatter condiviso per stampare l'orario spettacolo come valore locale del cinema, senza conversione timezone.
+- `backend/FilmAPI/Services/EmailService.cs`: la conferma acquisto e le email di annullamento show non convertono più `StartAtUtc` da UTC a Europe/Rome prima della stampa.
+- `backend/FilmAPI/Services/PdfService.cs`: il PDF biglietti non converte più `StartAtUtc` da UTC a Europe/Rome, evitando lo slittamento `20:15` → `22:15` in periodo ora legale.
+
+#### Changed — Test biglietti
+- `tests/backend/Integration/TicketIntegrationTests.cs`: lo scenario PDF usa uno show salvato a `12/05/2026 20:15` e verifica esplicitamente che il testo generato contenga `Data e ora show: 12/05/2026 20:15`.
+
+#### Verified
+- `mysqlsh --sql --uri "root:root@localhost:3306" --schema "film-api-db"`: ordine `ORD-20260511155700-eb69cdf8` verificato su DB reale con show `Lei`, `CineBase Bergamo Orio - Sala 3`, `StartAtUtc = 2026-05-12 20:15:00`.
+- `dotnet test "tests\\backend\\FilmAPI.Tests.csproj" --filter "FullyQualifiedName~TicketIntegrationTests"`: **6/6 PASS, 0 FAIL, 0 SKIP**.
+
+### Iterazione 5 — Geolocalizzazione: preferenza temporanea e allineamento GDPR
+
+#### Added — Preferenza geolocalizzazione
+- `frontend/CineBase.Web/wwwroot/js/geolocation-preferences.js`: nuovo helper condiviso per salvare in `localStorage` solo la scadenza `cb_geo_sort_enabled_until`, con TTL di 7 giorni.
+- `programmazione.html`, `scheda-film.html` e `my-cinemas.html`: incluso il nuovo helper prima degli script pagina.
+- UI geolocalizzazione aggiornata con stato "Ordinamento per distanza attivo" e azione "Disattiva".
+
+#### Changed — Ordinamento cinema per distanza
+- `programmazione.js` e `scheda-film.js`: al rientro pagina viene riutilizzato l'ordinamento per distanza solo se la preferenza non è scaduta e il permesso browser è già `granted`; se il permesso è `prompt` o `denied`, resta il link manuale "Usa la mia posizione".
+- `my-cinemas.js`: applicata la stessa preferenza temporanea anche all'elenco cinema, senza salvare coordinate nel browser.
+- `frontend/CineBase.Web/wwwroot/js/api.js`: `getMyCinemas()` accetta `lat`/`lng` opzionali.
+- `backend/FilmAPI/Endpoints/ProgrammazioneEndpoints.cs`, `IProgrammazioneService.cs`, `ProgrammazioneService.cs`: `/my-cinemas` accetta `lat`/`lng` opzionali e riusa la logica di ordinamento per distanza di `/programmazione/cinemas`.
+
+#### Changed — Informative legali
+- `frontend/CineBase.Web/wwwroot/privacy.html`: chiarito che le coordinate restano solo in memoria e che viene ricordata per 7 giorni solo la preferenza di ordinamento per distanza.
+- `frontend/CineBase.Web/wwwroot/cookie.html`: documentata la chiave `cb_geo_sort_enabled_until`, la durata di 7 giorni e l'assenza di persistenza delle coordinate.
+- `frontend/CineBase.Web/wwwroot/js/legal-config.js`: aggiunta `cb_geo_sort_enabled_until` all'inventario `localStorage` e aggiornata la descrizione dell'integrazione geolocalizzazione.
+
+#### Fixed — Primo consenso geolocalizzazione
+- `programmazione.js`, `scheda-film.js` e `my-cinemas.js`: timeout geolocalizzazione più ampio quando il permesso è ancora `prompt`, evitando il falso errore deterministico al primo consenso del browser.
+
+#### Verified
+- `node --check` su `geolocation-preferences.js`, `programmazione.js`, `scheda-film.js`, `my-cinemas.js`, `api.js`: **OK**.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK** (0 warning, 0 errori).
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK** (0 errori; warning MSB3026 perché `FilmAPI.exe` era bloccato dal processo runtime locale).
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter FullyQualifiedName~ProgrammazioneIntegrationTests --verbosity minimal`: **23/23 PASS, 0 FAIL, 0 SKIP**.
+
 ### Iterazione 5 — FASE 8: Test automatici estesi auth/security
 
 #### Added — Nuovi test (28 nuovi metodi)

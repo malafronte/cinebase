@@ -321,30 +321,9 @@ public class ProgrammazioneService : IProgrammazioneService
         return dto;
     }
 
-    public async Task<List<CinemaCardDTO>> GetMyCinemasAsync()
+    public Task<List<CinemaCardDTO>> GetMyCinemasAsync(double? lat, double? lng)
     {
-        var cinemas = await _context.Cinemas
-            .Include(c => c.Sale)
-            .OrderBy(c => c.Nome)
-            .ToListAsync();
-
-        return cinemas.Select(c =>
-        {
-            var tipologie = c.Sale
-                .Where(s => s.IsAttiva)
-                .Select(s => s.TipoSala.ToString())
-                .Distinct()
-                .ToList();
-
-            return new CinemaCardDTO
-            {
-                Id = c.Id,
-                Nome = c.Nome,
-                Citta = c.Citta,
-                Indirizzo = c.Indirizzo,
-                TipologieSalePresenti = tipologie
-            };
-        }).ToList();
+        return GetCinemasAsync(lat, lng);
     }
 
     public async Task<CinemaScheduleDayDTO?> GetCinemaScheduleAsync(int cinemaId, DateOnly? date)
