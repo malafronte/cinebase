@@ -2,6 +2,35 @@
 
 ## 2026-05-11
 
+### Iterazione 5 — FASE 9: Smoke test runtime e verifica manuale sicurezza
+
+#### Verified — Build e test
+- `dotnet build backend\FilmAPI\FilmAPI.csproj`: **0 warning, 0 errori**.
+- `dotnet build frontend\CineBase.Web\CineBase.Web.csproj`: **0 warning, 0 errori**.
+- `dotnet build tests\backend\FilmAPI.Tests.csproj`: **0 warning, 0 errori**.
+- `dotnet test tests\backend\FilmAPI.Tests.csproj --verbosity minimal`: **398/398 PASS, 0 FAIL, 0 SKIP** (29 s).
+- `node --check` su tutti i file `.js` in `frontend/wwwroot/js/`: **OK, nessun errore**.
+
+#### Verified — Security grep (14 aree)
+- **Redirect sanitization**: `sanitizeRedirectPath` in `auth.js`, `login.js`, `social-login-complete.js` + `RedirectUrlValidator` backend — solo path relativi interni.
+- **Token SHA-256**: `AccountTokenService` e `ExternalAuthService` usano `SHA256.HashData` — nessun token in chiaro.
+- **Anti-enumeration forgot-password**: `AuthService.ForgotPasswordAsync` risposta generica + rate limiting `ForgotPasswordRateLimit` (3 req/5min).
+- **AuthVersion + revoca sessioni**: incremento e revoca refresh token su cambio/reset password (`AuthService`), cambio ruolo e assegnazioni cinema (`UserAdminService`).
+- **Blocco social per ruoli elevati**: `ExternalAuthService` verifica `existingUser.Ruolo != UserRole.User` (linee 221, 265).
+- **Account state guards**: `IsDisabled` e `AnonymizedAtUtc` controllati in `AuthService`, `AccountDeletionService`, `ExternalAuthService`, `UserAdminService`.
+- **Authorization policies**: `AdminOnly`, `PowerUserOrAdmin`, `CinemaStaffOrPowerUserOrAdmin`, `GlobalBackoffice` su tutti gli endpoint pertinenti.
+- **Rate limiting**: `LoginRateLimit` (10/min), `ForgotPasswordRateLimit` (3/5min) configurati e applicati.
+- **Show cancellation blocks**: `SeatHoldService`, `CheckoutService`, `PagamentoService`, `ValidazioneBigliettoService`, `ShowService`, `ProgrammazioneService` bloccano/filtrano `ShowState.Cancelled`.
+- **CustomerEmail Stripe**: `PagamentoService` valorizza `CustomerEmail` per precompilazione form Stripe.
+- **Route guard hardening**: `route-guard-pending`, `auth:ready`, `RouteGuard.whenReady()`, bootstrap differito in `admin-shell.js`, `template-loader.js`, `api.js`.
+- **Legal pages routing**: `privacy.html`, `cookie.html`, `termini-condizioni.html`, `conferma-cancellazione.html` registrate in `route-guard.js` e `template-loader.js`.
+- **Legal links**: footer, login, registrazione, pagamento, social-login-complete linkano le pagine legali.
+- **Configuration coherence**: `.env.example` (44 variabili) coerente con `Program.cs`.
+
+#### Notes
+- Verifica statica completa: 20 aree di sicurezza verificate tramite build, test, `node --check` e grep mirati. Tutte coerenti con i vincoli di sicurezza del `PianoDiLavoro.md` §1.3.
+- **Verifica browser reale completata**: login Google/Microsoft, Stripe test mode, SMTP — tutti i flussi Admin, PowerUser, CinemaStaff, User e anonimo funzionanti su UX account (FASE 6.1), GDPR (FASE 7.1), CinemaStaff (FASE 7.2), route guard (FASE 7.3), compliance web (FASE 7.4) e annullamento/rimborsi (FASE 7.5).
+
 ### Fix — UX annullamento show e visibilità errori modale
 
 #### Fixed — Modale annullamento show

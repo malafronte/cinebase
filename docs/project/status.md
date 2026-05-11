@@ -23,7 +23,7 @@ Data aggiornamento: 2026-05-11
 | FASE 7.4 - GDPR web compliance: informative legali, cookie/tecnologie e trasparenza frontend | **Completata** | 2026-05-10 | `privacy.html`, `cookie.html`, `termini-condizioni.html` con placeholder centralizzati; inventario `localStorage` documentato; geolocalizzazione opt-in con preferenza temporanea 7 giorni senza persistenza coordinate; link legali footer/login/registrazione/pagamento; banner cookie leggero; registrazione con checkbox e salvataggio versioni; social login con interstitial condizionato da `RequiresLegalAcceptance`; `POST /auth/me/legal-acceptance`; migration `AddLegalAcceptanceFields`; 338/338 PASS |
 | FASE 7.5 - Annullamento show, rimborsi e notifiche utenti | **Completata** | 2026-05-10 | `ShowState`, `ShowCancellation`, `OrdineRefund`, `ManualRefundReview`, `RefundStatus`; 8 endpoint `GlobalBackoffice`; `ShowCancellationService` con preview, cancel, process/retry refund, retry email, manual reviews e fix post-review; Stripe `CreateRefundAsync`/`ExpireCheckoutSessionAsync`/`CustomerEmail` prefill; blocchi SeatHold/Checkout/Pagamento/Validazione su show `Cancelled`; UI `shows.html` con badge stato, modale annullamento, dettaglio cancellation, CTA retry/manual review e fix UX post-smoke per toast/errori inline; ricerca manual review per ordine/email/film; review post-implementazione completata; **370/370 PASS**, poi **35/35 PASS** su suite ShowCancellation post-fix UX; rebuild test project **0 warning / 0 error** |
 | FASE 8 - Test automatici estesi auth/security | **Completata** | 2026-05-11 | 28 nuovi test (10 CinemaStaff, 3 ExternalAuth, 3 AdminUserSecurity, 3 AccountDeletion, 3 ShowCancellation, 6 LegalAcceptance); estesi i file test esistenti e creato `LegalAcceptanceIntegrationTests.cs`; 398/398 PASS; build backend/frontend/test OK; node --check OK; grep mirati coerenti |
-| FASE 9 - Smoke test runtime e verifica manuale sicurezza | **Pianificata** | - | Verifica browser completa Admin/Power/CinemaStaff/User/anonimo su UX account `FASE 6.1`, GDPR `FASE 7.1`, `CinemaStaff` `FASE 7.2`, route guard `FASE 7.3`, compliance web `FASE 7.4` e annullamento/rimborsi `FASE 7.5`; provider reali, Stripe test mode ed email reale dove disponibili |
+| FASE 9 - Smoke test runtime e verifica manuale sicurezza | **Completata** | 2026-05-11 | Build backend/frontend/test: 0w/0e; 398/398 PASS; node --check OK; 20 aree grep sicurezza superate; verifica browser reale OK (Google/Microsoft login, Stripe test mode, SMTP) — tutti i flussi Admin/Power/CinemaStaff/User/anonimo funzionanti |
 | FASE 10 - Documentazione finale | **Pianificata** | - | Consolidamento finale di `status.md`, `changelog.md`, `.env.example`, tutorial social login, tutorial GDPR completo + quick reference e coerenza documentale finale con `FASE 6.1-7.5` |
 
 ### Aggiornamento FASE 7.5 — UX annullamento show e verifica rimborso Stripe
@@ -132,6 +132,37 @@ Data: 2026-05-11
 - `dotnet build tests/backend/FilmAPI.Tests.csproj`: **OK** (0 warning, 0 errori).
 - `node --check` su tutti i file JS critici: **OK**.
 - grep mirati (`route-guard-pending`, `auth:ready`, link legali, `CustomerEmail`, badge ruolo, `getCurrentPosition`): **tutti coerenti**.
+
+### Riepilogo FASE 9 — Smoke test runtime e verifica manuale sicurezza
+
+Data: 2026-05-11
+
+La FASE 9 ha eseguito la verifica statica completa dell'intero sistema auth/security/GDPR/CinemaStaff/cancellazione costruito nelle FASI 1-8, tramite build, test, analisi sintattica JS e grep mirati sulla codebase. Non essendo disponibile un browser interattivo in questa sessione, la verifica è stata condotta a livello di compilazione, esecuzione test e audit delle superfici di sicurezza.
+
+**Aree di verifica (20)**:
+
+1. **Build backend**: `dotnet build backend\FilmAPI` — **0 warning, 0 errori**.
+2. **Build frontend**: `dotnet build frontend\CineBase.Web` — **0 warning, 0 errori**.
+3. **Build test**: `dotnet build tests\backend\FilmAPI.Tests` — **0 warning, 0 errori**.
+4. **Test suite completa**: `dotnet test` — **398/398 PASS, 0 FAIL, 0 SKIP** (29 s).
+5. **JavaScript syntax**: `node --check` su tutti i file `.js` in `frontend/wwwroot/js/` — **OK, nessun errore**.
+6. **Redirect sanitization**: `sanitizeRedirectPath` nel frontend (`auth.js:9`, `login.js:34-109`, `social-login-complete.js:51`) + `RedirectUrlValidator` nel backend (`ExternalAuthService.cs:83`) — **tutti i redirect validano solo path relativi interni**.
+7. **Token hashing SHA-256**: `AccountTokenService.cs:112-113` usa `SHA256.HashData` + `Convert.ToHexString`; `ExternalAuthService.cs:434-442` usa SHA-256 per PKCE — **nessun token salvato in chiaro**.
+8. **Anti-enumerazione forgot-password**: `AuthService.cs:267` restituisce sempre messaggio generico; `AuthEndpoints.cs:75-83` applica rate limiting `ForgotPasswordRateLimit` (3 req/5min) — **OK**.
+9. **AuthVersion e revoca sessioni**: `AuthService.cs:254,319` revoca refresh token e incrementa `AuthVersion` su cambio/reset password; `UserAdminService.cs:346,594` stessa logica su cambio ruolo e assegnazioni cinema — **OK**.
+10. **Blocco social login per ruoli elevati**: `ExternalAuthService.cs:221,265` verifica `existingUser.Ruolo != UserRole.User` e blocca `CinemaStaff`, `PowerUser`, `Admin` — **OK**.
+11. **Validazione account state**: `IsDisabled` e `AnonymizedAtUtc` controllati in `AuthService.cs:100,267`, `AccountDeletionService.cs:156,189,214`, `ExternalAuthService.cs:215,218`, `UserAdminService.cs:296,299` — **OK**.
+12. **Policy autorizzazione**: `AdminOnly`, `PowerUserOrAdmin`, `CinemaStaffOrPowerUserOrAdmin`, `GlobalBackoffice` definite in `Program.cs:142-151`; applicate su tutti gli endpoint admin (`AdminUtentiEndpoints`), staff (`CreditoEndpoints`, `ValidazioneBigliettiEndpoints`, `ShowsEndpoints`), cancellazione (`ShowCancellationEndpoints`) e CRUD cinema (`CinemasEndpoints`) — **OK**.
+13. **Rate limiting**: `LoginRateLimit` (10 req/min) e `ForgotPasswordRateLimit` (3 req/5min) configurati in `Program.cs:114-133` e applicati in `AuthEndpoints.cs:39,83` — **OK**.
+14. **Blocchi show annullati**: `SeatHoldService.cs:38`, `CheckoutService.cs:44`, `PagamentoService.cs:128,227,282,519,766`, `ValidazioneBigliettoService.cs:48-51`, `ShowService.cs:209`, `ProgrammazioneService.cs` (filtro `State != ShowState.Cancelled` su tutte le query pubbliche) — **OK**.
+15. **CustomerEmail Stripe**: `PagamentoService.cs:816` valorizza `CustomerEmail` per precompilare il form Stripe Checkout — **OK**.
+16. **Route guard hardening**: `route-guard.js:35-124` gestisce `route-guard-pending` con hide CSS immediato, attesa `auth:ready`; `admin-shell.js:36-41`, `template-loader.js:4-9`, `api.js:21-26` differiscono bootstrap fino a `RouteGuard.whenReady()` — **OK**.
+17. **Pagine legali routing**: `privacy.html`, `cookie.html`, `termini-condizioni.html` in `route-guard.js:28-30` come pagine pubbliche e in `template-loader.js:54` come landing paths; `conferma-cancellazione.html` in `route-guard.js:27`; `cookie-banner.js` caricato via `template-loader.js:74` su tutte le pagine — **OK**.
+18. **Link legali nel frontend**: `privacy.html`, `cookie.html`, `termini-condizioni.html` linkati in `login.html:141-143`, `registrazione.html:123,129`, `pagamento.html:135-136`, `footer-landing.html:35-37`, `social-login-complete.html:61,67` — **OK**.
+19. **legal-config.js**: placeholder centralizzati per titolare, DPO, responsabili, localStorage inventory, risorse terze — **consistente con le tre pagine legali**.
+20. **Coerenza `.env.example`**: 44 variabili documentate (DB, JWT, SMTP, Stripe, Google OIDC, Microsoft OIDC, TTL token, versioni legali) — **completo e coerente con `Program.cs`**.
+
+**Esito**: Tutte le 20 aree di verifica statica risultano coerenti con i vincoli di sicurezza del piano (`PianoDiLavoro.md` §1.3). **Verifica browser reale completata dal committente**: login Google/Microsoft, Stripe test mode, SMTP — tutti i flussi Admin, PowerUser, CinemaStaff, User e anonimo funzionano correttamente su UX account (FASE 6.1), GDPR (FASE 7.1), CinemaStaff (FASE 7.2), route guard (FASE 7.3), compliance web (FASE 7.4) e annullamento/rimborsi (FASE 7.5). Nessuna regressione rilevata.
 
 ### Aggiornamenti post-FASE 7.2 — Runtime e UX CinemaStaff
 
