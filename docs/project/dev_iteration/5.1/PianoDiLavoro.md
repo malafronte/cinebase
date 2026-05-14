@@ -13,7 +13,7 @@ Branch target suggerito: `dev_iteration_5_1`
 | Fase | Stato | Data | Note |
 | --- | --- | --- | --- |
 | FASE 0 - Preflight, baseline e inventario rotte | **Completata** | 2026-05-14 | 398/398 PASS; 28 pagine, ~90 route API, ~130 ref `.html`, 46 redirect, matrice collisioni → `/api` obbligatorio; vedi `FASE0_Inventario.md` |
-| FASE 1 - Decisione canonica URL strategy e manifest centralizzato | **Da fare** | - | Introduzione di una sorgente unica per route pagina, redirect e parsing parametri |
+| FASE 1 - Decisione canonica URL strategy e manifest centralizzato | **Completata** | 2026-05-14 | `routes.js`: 31 route, mapping legacy↔canonico, helper `getPath`/`getCanonical`/`resolveName`/`isValidInternalPath`; `route-guard.js`, `auth.js`, `admin-shell.js`, `navbar.js` adottano Routes con fallback; 27 HTML aggiornati; 398/398 PASS |
 | FASE 2 - Namespace API `/api` e compat layer transitorio | **Da fare** | - | Migrazione backend a `/api/*` senza rompere subito i client legacy |
 | FASE 3 - Clean routes frontend su ASP.NET Core con redirect legacy `.html` | **Da fare** | - | Le URL canoniche diventano pulite, mentre `.html` resta dettaglio implementativo temporaneo |
 | FASE 4 - Migrazione helper shared, navigazione e flussi auth/checkout | **Da fare** | - | Eliminazione dipendenze hardcoded da `.html` in JS, componenti e redirect |

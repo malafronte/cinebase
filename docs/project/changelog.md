@@ -2,6 +2,31 @@
 
 ## 2026-05-14
 
+### Iterazione 5.1 — FASE 1: URL strategy canonica e route manifest centralizzato
+
+#### Added — `routes.js`
+- `frontend/CineBase.Web/wwwroot/js/routes.js`: modulo centralizzato con 31 route canoniche (pubbliche, auth, account, admin), mapping legacy `.html` → nome canonico, mapping nome → legacy path, helper `getPath(name, params)`, `getCanonical(name, params)`, `resolveName(pathname)`, `isValidInternalPath(path)`, `LEGACY_PATHS` set.
+
+#### Changed — Adozione Routes in helper condivisi
+- `route-guard.js`: `getDefaultLandingPath` usa `Routes.getPath()` con fallback; `login redirect` e `forbidden redirect` usano Routes.
+- `auth.js`: `getDefaultLandingPath()` e `redirectToLogin()` usano `Routes.getPath()` con fallback.
+- `admin-shell.js`: `ADMIN_PATHS` e `PAGE_TITLES` costruiti dinamicamente da Routes; sidebar link, user menu e logout usano `Routes.getPath()` con fallback.
+- `navbar.js`: active state check usa Routes per risolvere `/` ↔ home path.
+
+#### Changed — HTML aggiornati
+- 27 file HTML: aggiunto `<script src="/js/routes.js">` prima di `route-guard.js` (`conferma-cancellazione.html` escluso perché non carica route-guard).
+
+#### Verified
+- `node --check` routes.js, route-guard.js, auth.js, admin-shell.js, navbar.js: **OK**
+- `dotnet build backend`: **0w/0e**
+- `dotnet build frontend`: **0w/0e**
+- `dotnet build tests`: **0w/0e**
+- `dotnet test`: **398/398 PASS**
+
+#### Notes
+- Durante la FASE 1, `Routes.getPath()` restituisce ancora i path legacy (`.html`) perché il serving frontend non è ancora migrato. Il comportamento cambierà in FASE 3.
+- Tutti i file toccati mantengono fallback safe se `Routes` non è disponibile.
+
 ### Iterazione 5.1 — FASE 0: Preflight, baseline e inventario rotte
 
 #### Added — Documentazione

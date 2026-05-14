@@ -224,9 +224,10 @@ var RouteGuard = (function () {
   }
 
   function getDefaultLandingPath(role) {
+    var R = (typeof Routes !== 'undefined') ? Routes : null;
     return role === 'cinemastaff' || role === 'poweruser' || role === 'admin'
-      ? '/dashboard.html'
-      : '/index.html';
+      ? (R ? R.getPath(R.NAMES.ADMIN) : '/dashboard.html')
+      : (R ? R.getPath(R.NAMES.HOME) : '/index.html');
   }
 
   async function ensureAuthReadyForRefresh(permission) {
@@ -272,13 +273,15 @@ var RouteGuard = (function () {
     if (permission.authRequired && !isLoggedIn) {
       var redirectUrl = pathname + window.location.search;
       resolveGuard(false);
-      window.location.replace('/login.html?redirect=' + encodeURIComponent(redirectUrl));
+      var loginP = (typeof Routes !== 'undefined') ? Routes.getPath(Routes.NAMES.ACCEDI) : '/login.html';
+      window.location.replace(loginP + '?redirect=' + encodeURIComponent(redirectUrl));
       return false;
     }
 
     if (!permission.roles.includes(role)) {
       resolveGuard(false);
-      window.location.replace('/index.html?forbidden=true');
+      var homeP = (typeof Routes !== 'undefined') ? Routes.getPath(Routes.NAMES.HOME) : '/index.html';
+      window.location.replace(homeP + '?forbidden=true');
       return false;
     }
 

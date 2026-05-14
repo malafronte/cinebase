@@ -103,6 +103,11 @@ const Auth = {
 
   getDefaultLandingPath() {
     const role = this.normalizeRole(this.getUserRole());
+    if (typeof Routes !== 'undefined' && Routes) {
+      return role === 'cinemastaff' || role === 'poweruser' || role === 'admin'
+        ? Routes.getPath(Routes.NAMES.ADMIN)
+        : Routes.getPath(Routes.NAMES.HOME);
+    }
     return role === 'cinemastaff' || role === 'poweruser' || role === 'admin'
       ? '/dashboard.html'
       : '/index.html';
@@ -232,7 +237,10 @@ const Auth = {
   },
 
   redirectToLogin(redirectUrl) {
-    const url = new URL('/login.html', window.location.origin);
+    const loginPath = (typeof Routes !== 'undefined' && Routes)
+      ? Routes.getPath(Routes.NAMES.ACCEDI)
+      : '/login.html';
+    const url = new URL(loginPath, window.location.origin);
     if (redirectUrl) {
       url.searchParams.set('redirect', redirectUrl);
     }

@@ -11,7 +11,7 @@ Data aggiornamento: 2026-05-11
 | Fase | Stato | Data | Note |
 | --- | --- | --- | --- |
 | FASE 0 - Preflight, baseline e inventario rotte | **Completata** | 2026-05-14 | 28 pagine, ~90 route API, ~130 ref `.html`, 46 `window.location`, matrice collisioni compilata; baseline 398/398 PASS; vedi `docs/project/dev_iteration/5.1/FASE0_Inventario.md` |
-| FASE 1 - URL strategy e route manifest | **Da fare** | — | |
+| FASE 1 - URL strategy e route manifest | **Completata** | 2026-05-14 | `routes.js` creato (31 route canoniche, mapping legacy, helper); `route-guard.js`, `auth.js`, `admin-shell.js`, `navbar.js` adottano Routes; 27 HTML aggiornati con `<script src="/js/routes.js">`; 398/398 PASS | |
 | FASE 2 - Namespace API `/api` e compat layer | **Da fare** | — | |
 | FASE 3 - Clean routes frontend ASP.NET Core | **Da fare** | — | |
 | FASE 4 - Migrazione helper shared e navigazione | **Da fare** | — | |
