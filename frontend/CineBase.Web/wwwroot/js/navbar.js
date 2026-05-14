@@ -4,6 +4,16 @@ function setActiveNavLink() {
 
   function matchActive(href) {
     if (href === currentPath) return true;
+    if (R && typeof R.resolveName === 'function') {
+      var currentName = R.resolveName(currentPath);
+      var linkPath = href;
+      try {
+        linkPath = new URL(href, window.location.origin).pathname;
+      } catch (e) {
+        linkPath = href;
+      }
+      if (currentName && currentName === R.resolveName(linkPath)) return true;
+    }
     if (currentPath === '/' && R && href === R.getPath(R.NAMES.HOME)) return true;
     if (currentPath === '/' && href === '/index.html') return true;
     return false;

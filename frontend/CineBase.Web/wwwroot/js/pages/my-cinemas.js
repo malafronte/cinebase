@@ -39,7 +39,8 @@ let preferredCinemaId = null;
 
 document.addEventListener('DOMContentLoaded', async () => {
   const params = new URLSearchParams(window.location.search);
-  cinemaId = params.get('IdCinema');
+  const routeParams = window.Routes?.getParams?.(window.location.pathname)?.params || {};
+  cinemaId = params.get('IdCinema') || routeParams.id;
 
   if (cinemaId) {
     await loadCinemaDetail();

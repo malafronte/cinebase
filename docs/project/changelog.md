@@ -2,6 +2,36 @@
 
 ## 2026-05-14
 
+### Iterazione 5.1 — FASE 3: Clean routes frontend ASP.NET Core e redirect legacy `.html`
+
+#### Changed — Serving frontend canonico
+- `frontend/CineBase.Web/Program.cs`: rimosso il redirect `/ -> /index.html`; introdotti mapping espliciti per le route canoniche pulite (`/`, `/programmazione`, `/film/{idSlug}`, `/cinema`, `/cinema/{idSlug}`, `/accedi`, `/account`, `/prenotazione/*`, `/admin/*`, pagine legali e utility).
+- I file `.html` restano in `wwwroot` come dettaglio implementativo, serviti tramite route canoniche.
+- `/api/*` non viene intercettato dal frontend; gli asset statici continuano a passare da `UseStaticFiles()`.
+
+#### Added — Redirect legacy pagine
+- Redirect 301 da tutte le pagine `.html` alle URL canoniche.
+- Query string preservate; i parametri dinamici principali vengono promossi nel path canonico: `id` -> `/film/{id}`, `IdCinema` -> `/cinema/{id}`, `showId` -> `/prenotazione/posti/{showId}`, `orderId` -> `/prenotazione/pagamento/{orderId}` e `/prenotazione/esito/{orderId}`.
+
+#### Changed — Compatibilità runtime canonica
+- `routes.js`: `Routes.getPath()` restituisce ora path canonici; aggiunto riconoscimento delle route dinamiche pulite e parsing parametri base.
+- `route-guard.js`: permessi risolti anche da route canoniche, inclusi path dinamici e area admin.
+- `template-loader.js`: landing/admin shell riconosciute anche tramite route names canonici.
+- `api.js`: admin area detection e fallback forbidden allineati alle route canoniche.
+- `navbar.js`: active state compatibile con equivalenza legacy/canonica.
+- `scheda-film.js`, `my-cinemas.js`, `acquista.js`, `pagamento.js`, `esito-acquisto.js`: lettura dei parametri da path canonico oltre che da query legacy.
+
+#### Verified
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **0w/0e**
+- `node --check` su `routes.js`, `route-guard.js`, `template-loader.js`, `api.js`, `navbar.js`, `scheda-film.js`, `my-cinemas.js`, `acquista.js`, `pagamento.js`, `esito-acquisto.js`: **OK**
+- Smoke HTTP frontend: **OK** su route canoniche, redirect legacy `.html`, asset statici e `/api/*` non intercettato
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **0w/0e**
+- `dotnet build tests/backend/FilmAPI.Tests.csproj`: **0w/0e**
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **398/398 PASS**
+
+#### Notes
+- I link hardcoded `.html` ancora presenti in componenti e page script restano compatibili grazie ai redirect legacy; la loro rimozione sistematica è prevista nella FASE 4.
+
 ### Iterazione 5.1 — FASE 1: URL strategy canonica e route manifest centralizzato
 
 #### Added — `routes.js`

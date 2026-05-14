@@ -40,6 +40,10 @@ function normalizeRole(role) {
 }
 
 function isAdminAreaPath(pathname) {
+  const normalizedPath = (pathname || '').toLowerCase();
+  const routeName = window.Routes?.resolveName?.(normalizedPath) || '';
+  if (routeName.startsWith('ADMIN')) return true;
+
   const adminPaths = new Set([
     '/dashboard.html',
     '/films.html',
@@ -50,9 +54,29 @@ function isAdminAreaPath(pathname) {
     '/sale.html',
     '/ricarica-credito.html',
     '/validazione-biglietti.html',
-    '/utenti.html'
+    '/utenti.html',
+    '/refund-review.html',
+    '/admin',
+    '/admin/films',
+    '/admin/registi',
+    '/admin/cinema',
+    '/admin/shows',
+    '/admin/categorie',
+    '/admin/sale',
+    '/admin/credito/ricariche',
+    '/admin/biglietti/validazione',
+    '/admin/utenti',
+    '/admin/rimborsi/revisioni'
   ]);
-  return adminPaths.has((pathname || '').toLowerCase());
+  return adminPaths.has(normalizedPath);
+}
+
+function getPagePermission(pathname) {
+  if (window.RouteGuard?.getPermissionForPath) {
+    return window.RouteGuard.getPermissionForPath(pathname);
+  }
+
+  return window.RouteGuard?.PAGE_PERMISSIONS?.[(pathname || '').toLowerCase()];
 }
 
 function enforceAdminAreaAccess() {
@@ -68,7 +92,7 @@ function enforceAdminAreaAccess() {
   }
 
   const role = normalizeRole(auth.getUserRole?.());
-  const pagePermissions = window.RouteGuard?.PAGE_PERMISSIONS?.[pathname];
+  const pagePermissions = getPagePermission(pathname);
   if (pagePermissions) {
     return pagePermissions.roles?.includes(role) === true;
   }
@@ -77,7 +101,8 @@ function enforceAdminAreaAccess() {
     return true;
   }
 
-  window.location.href = '/index.html?forbidden=true';
+  const homePath = window.Routes?.getPath?.(window.Routes.NAMES.HOME) || '/index.html';
+  window.location.href = `${homePath}?forbidden=true`;
   return false;
 }
 

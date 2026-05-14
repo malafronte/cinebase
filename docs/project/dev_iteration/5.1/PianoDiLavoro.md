@@ -15,7 +15,7 @@ Branch target suggerito: `dev_iteration_5_1`
 | FASE 0 - Preflight, baseline e inventario rotte | **Completata** | 2026-05-14 | 398/398 PASS; 28 pagine, ~90 route API, ~130 ref `.html`, 46 redirect, matrice collisioni → `/api` obbligatorio; vedi `FASE0_Inventario.md` |
 | FASE 1 - Decisione canonica URL strategy e manifest centralizzato | **Completata** | 2026-05-14 | `routes.js`: 31 route, mapping legacy↔canonico, helper `getPath`/`getCanonical`/`resolveName`/`isValidInternalPath`; `route-guard.js`, `auth.js`, `admin-shell.js`, `navbar.js` adottano Routes con fallback; 27 HTML aggiornati; 398/398 PASS |
 | FASE 2 - Namespace API `/api` e compat layer transitorio | **Completata** | 2026-05-14 | 16 endpoint rifattorizzati a `IEndpointRouteBuilder`; `app.MapGroup("/api")` in `Program.cs`; legacy root alias preservati; Stripe webhook e OIDC callback immutati; frontend `api.js`/`auth.js`/page JS con `/api` prefix e 0 hardcoded `localhost:5000`; 398/398 PASS |
-| FASE 3 - Clean routes frontend su ASP.NET Core con redirect legacy `.html` | **Da fare** | - | Le URL canoniche diventano pulite, mentre `.html` resta dettaglio implementativo temporaneo |
+| FASE 3 - Clean routes frontend su ASP.NET Core con redirect legacy `.html` | **Completata** | 2026-05-14 | `CineBase.Web` serve le URL canoniche pulite; redirect 301 legacy `.html` con query preservate; `/api/*` e asset esclusi dal routing pagina; route guard/template loader compatibili con path canonici; 398/398 PASS |
 | FASE 4 - Migrazione helper shared, navigazione e flussi auth/checkout | **Da fare** | - | Eliminazione dipendenze hardcoded da `.html` in JS, componenti e redirect |
 | FASE 5 - Hardening SEO tecnico di base | **Da fare** | - | `title`, `description`, canonical, robots, sitemap, `noindex` coerente |
 | FASE 6 - SEO reale per superfici pubbliche ad alto valore | **Da fare** | - | HTML iniziale più ricco e strategia progressiva per home, scheda film e pagine cinema |
@@ -643,6 +643,26 @@ Vantaggi:
 - tutte le route canoniche principali rispondono 200 o redirect auth corretto;
 - le route `.html` fanno redirect alle canoniche;
 - asset e fetch API non vengono intercettati dal routing pagina.
+
+## 12.5 Esito implementazione
+
+Data completamento: 2026-05-14
+
+- `frontend/CineBase.Web/Program.cs`: sostituito il redirect `/ -> /index.html` con mapping espliciti delle route canoniche pulite; i file `.html` restano fisici in `wwwroot`, ma vengono serviti come dettaglio implementativo.
+- Redirect legacy 301 introdotti per tutte le pagine `.html`, con trasformazione dei parametri principali in path canonico (`id`, `IdCinema`, `showId`, `orderId`) e preservazione delle query residue.
+- `/api/*` non è mappato dal frontend e resta escluso dal routing pagina; gli asset statici continuano a essere serviti da `UseStaticFiles()`.
+- `routes.js` ora usa i path canonici come output di `Routes.getPath()` e riconosce le route dinamiche `/film/{id}`, `/cinema/{id}` e `/prenotazione/*/{id}`.
+- `route-guard.js`, `template-loader.js`, `api.js` e `navbar.js` riconoscono anche i path canonici, così deep link puliti e area admin restano protetti e renderizzati correttamente.
+- Parsing minimo dei parametri canonici aggiunto a `scheda-film.js`, `my-cinemas.js`, `acquista.js`, `pagamento.js` ed `esito-acquisto.js` per mantenere funzionanti i redirect legacy dinamici.
+
+Verifiche eseguite:
+
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: OK, 0 warning, 0 errori.
+- `node --check` sui JS modificati: OK.
+- Smoke HTTP frontend: OK su route canoniche, redirect legacy `.html`, asset statici e isolamento `/api/*`.
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: OK, 0 warning, 0 errori.
+- `dotnet build tests/backend/FilmAPI.Tests.csproj`: OK, 0 warning, 0 errori.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: 398/398 PASS, 0 FAIL, 0 SKIP.
 
 ---
 

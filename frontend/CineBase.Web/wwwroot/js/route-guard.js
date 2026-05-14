@@ -30,6 +30,38 @@ var RouteGuard = (function () {
     '/termini-condizioni.html': { roles: ['anonimo', 'user', 'cinemastaff', 'poweruser', 'admin'], authRequired: false }
   };
 
+  var ROUTE_NAME_TO_PERMISSION_PATH = {
+    HOME: '/index.html',
+    PROGRAMMAZIONE: '/programmazione.html',
+    FILM_DETAIL: '/scheda-film.html',
+    CINEMA_LIST: '/my-cinemas.html',
+    CINEMA_DETAIL: '/my-cinemas.html',
+    PRIVACY: '/privacy.html',
+    COOKIE: '/cookie.html',
+    TERMINI: '/termini-condizioni.html',
+    ACCEDI: '/login.html',
+    REGISTRATI: '/registrazione.html',
+    PASSWORD_DIMENTICATA: '/recupera-password.html',
+    PASSWORD_REIMPOSTA: '/reimposta-password.html',
+    SOCIAL_CALLBACK: '/social-login-complete.html',
+    ACCOUNT_CANCELLAZIONE: '/conferma-cancellazione.html',
+    ACCOUNT: '/profilo.html',
+    PRENOTAZIONE_POSTI: '/acquista.html',
+    PRENOTAZIONE_PAGAMENTO: '/pagamento.html',
+    PRENOTAZIONE_ESITO: '/esito-acquisto.html',
+    ADMIN: '/dashboard.html',
+    ADMIN_FILMS: '/films.html',
+    ADMIN_REGISTI: '/registi.html',
+    ADMIN_CINEMA: '/cinemas.html',
+    ADMIN_SHOWS: '/shows.html',
+    ADMIN_CATEGORIE: '/categorie.html',
+    ADMIN_SALE: '/sale.html',
+    ADMIN_CREDITO: '/ricarica-credito.html',
+    ADMIN_BIGLIETTI: '/validazione-biglietti.html',
+    ADMIN_UTENTI: '/utenti.html',
+    ADMIN_RIMBORSI: '/refund-review.html'
+  };
+
   var ACCESS_TOKEN_KEY = 'cb_access_token';
   var REFRESH_TOKEN_KEY = 'cb_refresh_token';
   var AUTH_READY_EVENT = 'auth:ready';
@@ -129,8 +161,25 @@ var RouteGuard = (function () {
     return (window.location.pathname || '/').toLowerCase();
   }
 
+  function getPermissionForRouteName(routeName) {
+    var legacyPath = ROUTE_NAME_TO_PERMISSION_PATH[routeName];
+    return legacyPath ? PAGE_PERMISSIONS[legacyPath] || null : null;
+  }
+
+  function getPermissionForPath(pathname) {
+    var pageKey = (pathname || '/').toLowerCase();
+    var directPermission = PAGE_PERMISSIONS[pageKey];
+    if (directPermission) return directPermission;
+
+    if (typeof Routes !== 'undefined' && Routes && typeof Routes.resolveName === 'function') {
+      return getPermissionForRouteName(Routes.resolveName(pageKey));
+    }
+
+    return null;
+  }
+
   function getCurrentPermission() {
-    return PAGE_PERMISSIONS[getCurrentPathname()] || null;
+    return getPermissionForPath(getCurrentPathname());
   }
 
   function isGuardedPermission(permission) {
@@ -241,8 +290,7 @@ var RouteGuard = (function () {
 
   async function check() {
     var pathname = window.location.pathname;
-    var pageKey = pathname.toLowerCase();
-    var permission = guardState.permission || PAGE_PERMISSIONS[pageKey];
+    var permission = guardState.permission || getPermissionForPath(pathname);
     if (!permission) return resolveGuard(true);
 
     await ensureAuthReadyForRefresh(permission);
@@ -315,6 +363,7 @@ var RouteGuard = (function () {
     check: check,
     normalizeRole: normalizeRole,
     PAGE_PERMISSIONS: PAGE_PERMISSIONS,
+    getPermissionForPath: getPermissionForPath,
     whenReady: function () { return readyPromise; },
     isPending: function () { return !guardState.resolved; }
   };

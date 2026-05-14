@@ -107,7 +107,8 @@ let modalSearchTerm = '';
 
 document.addEventListener('DOMContentLoaded', async () => {
   const params = new URLSearchParams(window.location.search);
-  filmId = params.get('id');
+  const routeParams = window.Routes?.getParams?.(window.location.pathname)?.params || {};
+  filmId = params.get('id') || routeParams.id;
   const cinemaParam = params.get('cinema');
 
   if (!filmId) {

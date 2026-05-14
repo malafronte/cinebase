@@ -13,7 +13,7 @@ Data aggiornamento: 2026-05-14
 | FASE 0 - Preflight, baseline e inventario rotte | **Completata** | 2026-05-14 | 28 pagine, ~90 route API, ~130 ref `.html`, 46 `window.location`, matrice collisioni compilata; baseline 398/398 PASS; vedi `docs/project/dev_iteration/5.1/FASE0_Inventario.md` |
 | FASE 1 - URL strategy e route manifest | **Completata** | 2026-05-14 | `routes.js` creato (31 route canoniche, mapping legacy, helper); `route-guard.js`, `auth.js`, `admin-shell.js`, `navbar.js` adottano Routes; 27 HTML aggiornati con `<script src="/js/routes.js">`; 398/398 PASS | |
 | FASE 2 - Namespace API `/api` e compat layer | **Completata** | 2026-05-14 | 16 endpoint file rifattorizzati a `IEndpointRouteBuilder`; `app.MapGroup("/api")` in `Program.cs`; legacy root alias preservati; Stripe webhook e OIDC callback immutati; frontend `api.js`/`auth.js`/page JS con `/api` prefix; `API_BASE_URL='/api'`; 0 hardcoded `localhost:5000` residui; 398/398 PASS |
-| FASE 3 - Clean routes frontend ASP.NET Core | **Da fare** | — | |
+| FASE 3 - Clean routes frontend ASP.NET Core | **Completata** | 2026-05-14 | `CineBase.Web` serve route canoniche pulite, redirect 301 legacy `.html` con query preservate, path dinamici `/film`, `/cinema`, `/prenotazione` supportati, `/api/*` e asset esclusi; route guard/template loader allineati; 398/398 PASS |
 | FASE 4 - Migrazione helper shared e navigazione | **Da fare** | — | |
 | FASE 5 - Hardening SEO tecnico | **Da fare** | — | |
 | FASE 6 - SEO reale superfici pubbliche | **Da fare** | — | |
@@ -21,6 +21,24 @@ Data aggiornamento: 2026-05-14
 | FASE 8 - Strategia alternativa conservativa | **Da fare** | — | |
 | FASE 9 - Test, smoke routing, verifiche | **Da fare** | — | |
 | FASE 10 - Documentazione finale e cutover | **Da fare** | — | |
+
+### Riepilogo FASE 3 — Clean routes frontend ASP.NET Core
+
+Data: 2026-05-14
+
+- `frontend/CineBase.Web/Program.cs`: introdotti mapping espliciti per tutte le route pagina canoniche senza `.html`; rimossi `UseDefaultFiles()` e redirect `/ -> /index.html`.
+- Redirect legacy 301 da tutte le pagine `.html` alle URL canoniche, con query preservate e parametri principali trasformati nel path (`id`, `IdCinema`, `showId`, `orderId`).
+- `routes.js`: `Routes.getPath()` passa ai path canonici e riconosce route dinamiche pulite.
+- `route-guard.js`, `template-loader.js`, `api.js`, `navbar.js`: riconoscimento dei path canonici per permessi, layout, admin area e active state.
+- `scheda-film.js`, `my-cinemas.js`, `acquista.js`, `pagamento.js`, `esito-acquisto.js`: parsing minimo dei parametri da path canonico per non rompere detail e checkout dopo redirect legacy.
+
+**Verifiche**:
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK** (0 warning, 0 errori).
+- `node --check` sui JS modificati: **OK**.
+- Smoke HTTP frontend: **OK** su route canoniche, redirect legacy, asset statici e isolamento `/api/*`.
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK** (0 warning, 0 errori).
+- `dotnet build tests/backend/FilmAPI.Tests.csproj`: **OK** (0 warning, 0 errori).
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **398/398 PASS, 0 FAIL, 0 SKIP**.
 
 ## Stato Iterazione 5
 

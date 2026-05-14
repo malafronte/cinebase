@@ -34,7 +34,7 @@ var Routes = (function () {
     ADMIN_RIMBORSI: 'ADMIN_RIMBORSI'
   };
 
-  // Canonical URL patterns (target state, currently unused for serving)
+  // Canonical URL patterns used by clean frontend routes
   var CANONICAL = {};
   CANONICAL[N.HOME] = '/';
   CANONICAL[N.PROGRAMMAZIONE] = '/programmazione';
@@ -108,12 +108,61 @@ var Routes = (function () {
     }
   }
 
+  function normalizePathname(pathname) {
+    var key = (pathname || '/').toLowerCase();
+    if (key.length > 1 && key.endsWith('/')) key = key.slice(0, -1);
+    return key;
+  }
+
+  function resolveDynamicName(pathname) {
+    if (pathname === '/film' || /^\/film\/[^/]+$/.test(pathname)) return N.FILM_DETAIL;
+    if (/^\/cinema\/[^/]+$/.test(pathname)) return N.CINEMA_DETAIL;
+    if (pathname === '/prenotazione/posti' || /^\/prenotazione\/posti\/[^/]+$/.test(pathname)) return N.PRENOTAZIONE_POSTI;
+    if (pathname === '/prenotazione/pagamento' || /^\/prenotazione\/pagamento\/[^/]+$/.test(pathname)) return N.PRENOTAZIONE_PAGAMENTO;
+    if (pathname === '/prenotazione/esito' || /^\/prenotazione\/esito\/[^/]+$/.test(pathname)) return N.PRENOTAZIONE_ESITO;
+    return null;
+  }
+
+  function extractIdSegment(segment) {
+    if (!segment) return null;
+    var decoded = segment;
+    try {
+      decoded = decodeURIComponent(segment);
+    } catch (e) {
+      decoded = segment;
+    }
+    var match = decoded.match(/^(\d+)/);
+    return match ? match[1] : decoded;
+  }
+
+  function getParams(pathname) {
+    var key = normalizePathname(pathname);
+    var match = key.match(/^\/film(?:\/([^/]+))?$/);
+    if (match) return { name: N.FILM_DETAIL, params: { id: extractIdSegment(match[1]) } };
+
+    match = key.match(/^\/cinema\/([^/]+)$/);
+    if (match) return { name: N.CINEMA_DETAIL, params: { id: extractIdSegment(match[1]) } };
+
+    match = key.match(/^\/prenotazione\/posti(?:\/([^/]+))?$/);
+    if (match) return { name: N.PRENOTAZIONE_POSTI, params: { showId: extractIdSegment(match[1]) } };
+
+    match = key.match(/^\/prenotazione\/pagamento(?:\/([^/]+))?$/);
+    if (match) return { name: N.PRENOTAZIONE_PAGAMENTO, params: { orderId: extractIdSegment(match[1]) } };
+
+    match = key.match(/^\/prenotazione\/esito(?:\/([^/]+))?$/);
+    if (match) return { name: N.PRENOTAZIONE_ESITO, params: { orderId: extractIdSegment(match[1]) } };
+
+    return { name: resolveName(key), params: {} };
+  }
+
   // Resolve any pathname (legacy or canonical) to a route name
   function resolveName(pathname) {
     if (!pathname) return null;
-    var key = pathname.toLowerCase();
+    var key = normalizePathname(pathname);
     if (key === '/') return N.HOME;
     if (LEGACY_TO_NAME[key]) return LEGACY_TO_NAME[key];
+    var dynamicName = resolveDynamicName(key);
+    if (dynamicName) return dynamicName;
     for (var name in CANONICAL) {
       if (CANONICAL.hasOwnProperty(name) && CANONICAL[name] === key) {
         return name;
@@ -122,9 +171,9 @@ var Routes = (function () {
     return null;
   }
 
-  // Get the current active path for a route (legacy during transition)
+  // Get the current active path for a route (canonical after clean routing cutover)
   function getPath(name, params) {
-    var path = NAME_TO_LEGACY[name] || CANONICAL[name];
+    var path = CANONICAL[name] || NAME_TO_LEGACY[name];
     if (!path) return null;
     return applyParams(path, params);
   }
@@ -143,6 +192,7 @@ var Routes = (function () {
         path = path.replace(':' + key, encodeURIComponent(params[key]));
       }
     }
+    path = path.replace(/-:slug\b/g, '');
     return path;
   }
 
@@ -173,6 +223,7 @@ var Routes = (function () {
     LEGACY_TO_NAME: LEGACY_TO_NAME,
     LEGACY_PATHS: LEGACY_PATHS,
     resolveName: resolveName,
+    getParams: getParams,
     getPath: getPath,
     getCanonical: getCanonical,
     isValidInternalPath: isValidInternalPath
