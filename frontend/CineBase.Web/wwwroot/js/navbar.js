@@ -15,7 +15,6 @@ function setActiveNavLink() {
       if (currentName && currentName === R.resolveName(linkPath)) return true;
     }
     if (currentPath === '/' && R && href === R.getPath(R.NAMES.HOME)) return true;
-    if (currentPath === '/' && href === '/index.html') return true;
     return false;
   }
 

@@ -17,9 +17,19 @@ const PROFILE_SECTION_IDS = [
   'tickets-section'
 ];
 
+function routePath(routeName, params, fallback) {
+  return window.Routes?.getPath?.(routeName, params) || fallback;
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
   if (!Auth?.isLoggedIn?.()) {
-    window.location.replace('/login.html?redirect=' + encodeURIComponent(window.location.pathname + window.location.search));
+    const redirectUrl = window.location.pathname + window.location.search;
+    if (Auth?.redirectToLogin) {
+      Auth.redirectToLogin(redirectUrl);
+    } else {
+      const loginPath = routePath(window.Routes?.NAMES.ACCEDI, null, '/accedi');
+      window.location.replace(`${loginPath}?redirect=${encodeURIComponent(redirectUrl)}`);
+    }
     return;
   }
 
@@ -58,7 +68,7 @@ function setupProfileAccordions() {
   });
 
   document.addEventListener('click', (event) => {
-    const link = event.target.closest('a[href*="/profilo.html#"], a[href^="#"]');
+    const link = event.target.closest('a[href*="/account#"], a[href^="#"]');
     if (!link) return;
 
     const href = link.getAttribute('href') || '';
@@ -196,6 +206,7 @@ async function loadCinemaPreferito() {
   try {
     const result = await API.getCinemaPreferito();
     cinemaPreferito = result;
+    const cinemaPath = routePath(window.Routes?.NAMES.CINEMA_LIST, null, '/cinema');
 
     if (result?.cinemaId) {
       localStorage.setItem(SELECTED_CINEMA_STORAGE_KEY, String(result.cinemaId));
@@ -205,7 +216,7 @@ async function loadCinemaPreferito() {
       container.innerHTML = `
         <div class="text-center py-4">
           <p class="text-sm text-brand-on-surface-variant mb-3">Nessun cinema preferito impostato</p>
-          <a href="/my-cinemas.html" class="btn-gold-sm">
+          <a href="${cinemaPath}" class="btn-gold-sm">
             <i class="fa-solid fa-location-dot mr-1"></i>Scegli cinema
           </a>
         </div>`;
@@ -223,7 +234,7 @@ async function loadCinemaPreferito() {
           <p class="text-sm text-brand-on-surface-variant">${cinema.citta}${cinema.indirizzo ? ` - ${cinema.indirizzo}` : ''}</p>
           ${cinema.telefono ? `<p class="text-xs text-brand-on-surface-variant mt-1"><i class="fa-solid fa-phone mr-1"></i>${cinema.telefono}</p>` : ''}
         </div>
-        <a href="/my-cinemas.html" class="btn-ghost text-xs" title="Cambia cinema preferito">
+        <a href="${cinemaPath}" class="btn-ghost text-xs" title="Cambia cinema preferito">
           <i class="fa-solid fa-pen"></i>
         </a>
       </div>`;
@@ -371,7 +382,7 @@ function renderOrdineCard(o) {
         </div>
         <div class="flex gap-1 sm:flex-col sm:ml-2 sm:flex-shrink-0">
           ${o.stato === 'Paid' ? `<button onclick="downloadPdf(${o.id})" class="btn-ghost text-xs" title="Scarica PDF"><i class="fa-solid fa-file-pdf mr-1"></i>PDF</button>` : ''}
-          <a href="/esito-acquisto.html?orderId=${o.id}" class="btn-ghost text-xs" title="Dettagli"><i class="fa-solid fa-eye mr-1"></i>Dettagli</a>
+          <a href="${routePath(window.Routes?.NAMES.PRENOTAZIONE_ESITO, { orderId: o.id }, `/prenotazione/esito/${encodeURIComponent(o.id)}`)}" class="btn-ghost text-xs" title="Dettagli"><i class="fa-solid fa-eye mr-1"></i>Dettagli</a>
         </div>
       </div>
     </div>`;

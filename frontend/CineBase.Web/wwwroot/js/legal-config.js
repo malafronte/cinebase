@@ -10,17 +10,17 @@ window.CineBaseLegal = {
     privacyPolicy: {
       version: '2026-05-10-draft-01',
       title: 'Informativa Privacy',
-      file: 'privacy.html'
+      path: '/privacy'
     },
     cookiePolicy: {
       version: '2026-05-10-draft-01',
       title: 'Cookie Policy',
-      file: 'cookie.html'
+      path: '/cookie'
     },
     termsConditions: {
       version: '2026-05-10-draft-01',
       title: 'Termini e Condizioni',
-      file: 'termini-condizioni.html'
+      path: '/termini-e-condizioni'
     }
   },
 

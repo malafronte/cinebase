@@ -160,7 +160,7 @@ public class AccountDeletionService : IAccountDeletionService
         var rawToken = await _tokenService.CreateTokenAsync(user.Id, AccountActionTokenPurpose.DeleteAccount, ttl, null, context);
 
         var frontendUrl = GetFrontendBaseUrl();
-        var confirmUrl = $"{frontendUrl}/conferma-cancellazione.html?token={Uri.EscapeDataString(rawToken)}";
+        var confirmUrl = $"{frontendUrl}/account/cancellazione/conferma?token={Uri.EscapeDataString(rawToken)}";
 
         await _auditService.LogAsync("AccountDeletionRequested", userId, actorUserId: userId,
             ipAddress: context.RequestIp, userAgent: context.UserAgent);

@@ -1,6 +1,8 @@
 document.addEventListener('DOMContentLoaded', () => {
   if (!window.Auth) return;
 
+  const homePath = window.Routes?.getPath?.(window.Routes.NAMES.HOME) || '/';
+
   const form = document.getElementById('register-form');
   const nomeInput = document.getElementById('nome');
   const cognomeInput = document.getElementById('cognome');
@@ -24,7 +26,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const legalError = document.getElementById('legal-error');
 
   if (Auth.isLoggedIn()) {
-    window.location.href = '/index.html';
+    window.location.href = homePath;
     return;
   }
 
@@ -33,13 +35,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (btnGoogle) {
     btnGoogle.addEventListener('click', () => {
-      Auth.startExternalLogin('google', '/index.html');
+      Auth.startExternalLogin('google', homePath);
     });
   }
 
   if (btnMicrosoft) {
     btnMicrosoft.addEventListener('click', () => {
-      Auth.startExternalLogin('microsoft', '/index.html');
+      Auth.startExternalLogin('microsoft', homePath);
     });
   }
 
@@ -244,7 +246,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (successAlert) successAlert.classList.remove('hidden');
       
       setTimeout(() => {
-        window.location.href = '/index.html';
+        window.location.href = homePath;
       }, 1500);
     } catch (err) {
       setLoading(false);

@@ -280,7 +280,7 @@ public static class AuthEndpoints
             catch (InvalidOperationException ex)
             {
                 var frontendUrl = (Environment.GetEnvironmentVariable("FRONTEND_BASE_URL") ?? "http://localhost:5001").TrimEnd('/');
-                return Results.Redirect($"{frontendUrl}/login.html?error={Uri.EscapeDataString(ex.Message)}");
+                return Results.Redirect($"{frontendUrl}/accedi?error={Uri.EscapeDataString(ex.Message)}");
             }
         }).AllowAnonymous();
 
@@ -311,7 +311,7 @@ public static class AuthEndpoints
             catch (InvalidOperationException ex)
             {
                 var frontendUrl = (Environment.GetEnvironmentVariable("FRONTEND_BASE_URL") ?? "http://localhost:5001").TrimEnd('/');
-                return Results.Redirect($"{frontendUrl}/login.html?error={Uri.EscapeDataString(ex.Message)}");
+                return Results.Redirect($"{frontendUrl}/accedi?error={Uri.EscapeDataString(ex.Message)}");
             }
         }).AllowAnonymous();
 

@@ -1,4 +1,22 @@
 var builder = WebApplication.CreateBuilder(args);
+var backendBaseUrl = (builder.Configuration["CineBase:BackendBaseUrl"]
+    ?? Environment.GetEnvironmentVariable("CINEBASE_BACKEND_BASE_URL")
+    ?? "http://localhost:5000").TrimEnd('/');
+
+if (!Uri.TryCreate(backendBaseUrl, UriKind.Absolute, out var backendBaseUri))
+{
+    throw new InvalidOperationException($"Backend base URL non valida: {backendBaseUrl}");
+}
+
+builder.Services.AddHttpClient("backend-api", client =>
+    {
+        client.BaseAddress = backendBaseUri;
+    })
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+    {
+        AllowAutoRedirect = false,
+        UseCookies = false
+    });
 
 var app = builder.Build();
 var webRootPath = app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot");
@@ -15,6 +33,9 @@ app.Use(async (context, next) =>
 });
 
 app.UseStaticFiles();
+
+app.MapMethods("/api/{**path}", ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"], ProxyApiRequestAsync);
+app.MapGet("/favicon.ico", () => Results.NoContent());
 
 MapPage("/", "index.html");
 MapPage("/programmazione", "programmazione.html");
@@ -55,6 +76,63 @@ app.Run();
 void MapPage(string route, string fileName)
 {
     app.MapGet(route, () => Results.File(Path.Combine(webRootPath, fileName), "text/html; charset=utf-8"));
+}
+
+static async Task ProxyApiRequestAsync(HttpContext context, IHttpClientFactory httpClientFactory)
+{
+    var client = httpClientFactory.CreateClient("backend-api");
+    var targetUri = new Uri(client.BaseAddress!, context.Request.Path.ToUriComponent() + context.Request.QueryString.ToUriComponent());
+    using var upstreamRequest = new HttpRequestMessage(new HttpMethod(context.Request.Method), targetUri);
+
+    if (!HttpMethods.IsGet(context.Request.Method) && !HttpMethods.IsHead(context.Request.Method))
+    {
+        upstreamRequest.Content = new StreamContent(context.Request.Body);
+    }
+
+    foreach (var header in context.Request.Headers)
+    {
+        if (IsHopByHopHeader(header.Key)) continue;
+
+        if (!upstreamRequest.Headers.TryAddWithoutValidation(header.Key, header.Value.ToArray()) && upstreamRequest.Content is not null)
+        {
+            upstreamRequest.Content.Headers.TryAddWithoutValidation(header.Key, header.Value.ToArray());
+        }
+    }
+
+    using var upstreamResponse = await client.SendAsync(upstreamRequest, HttpCompletionOption.ResponseHeadersRead, context.RequestAborted);
+    context.Response.StatusCode = (int)upstreamResponse.StatusCode;
+
+    foreach (var header in upstreamResponse.Headers)
+    {
+        if (!IsHopByHopHeader(header.Key))
+        {
+            context.Response.Headers[header.Key] = header.Value.ToArray();
+        }
+    }
+
+    foreach (var header in upstreamResponse.Content.Headers)
+    {
+        if (!IsHopByHopHeader(header.Key))
+        {
+            context.Response.Headers[header.Key] = header.Value.ToArray();
+        }
+    }
+
+    context.Response.Headers.Remove("transfer-encoding");
+    await upstreamResponse.Content.CopyToAsync(context.Response.Body, context.RequestAborted);
+}
+
+static bool IsHopByHopHeader(string headerName)
+{
+    return string.Equals(headerName, "Connection", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(headerName, "Host", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(headerName, "Keep-Alive", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(headerName, "Proxy-Authenticate", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(headerName, "Proxy-Authorization", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(headerName, "TE", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(headerName, "Trailer", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(headerName, "Transfer-Encoding", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(headerName, "Upgrade", StringComparison.OrdinalIgnoreCase);
 }
 
 static bool TryGetLegacyPageRedirect(HttpRequest request, out string redirectTo)

@@ -45,17 +45,6 @@ function isAdminAreaPath(pathname) {
   if (routeName.startsWith('ADMIN')) return true;
 
   const adminPaths = new Set([
-    '/dashboard.html',
-    '/films.html',
-    '/registi.html',
-    '/cinemas.html',
-    '/shows.html',
-    '/categorie.html',
-    '/sale.html',
-    '/ricarica-credito.html',
-    '/validazione-biglietti.html',
-    '/utenti.html',
-    '/refund-review.html',
     '/admin',
     '/admin/films',
     '/admin/registi',
@@ -76,7 +65,8 @@ function getPagePermission(pathname) {
     return window.RouteGuard.getPermissionForPath(pathname);
   }
 
-  return window.RouteGuard?.PAGE_PERMISSIONS?.[(pathname || '').toLowerCase()];
+  const routeName = window.Routes?.resolveName?.(pathname || '');
+  return routeName ? window.RouteGuard?.PAGE_PERMISSIONS?.[routeName] : null;
 }
 
 function enforceAdminAreaAccess() {
@@ -101,7 +91,7 @@ function enforceAdminAreaAccess() {
     return true;
   }
 
-  const homePath = window.Routes?.getPath?.(window.Routes.NAMES.HOME) || '/index.html';
+  const homePath = window.Routes?.getPath?.(window.Routes.NAMES.HOME) || '/';
   window.location.href = `${homePath}?forbidden=true`;
   return false;
 }

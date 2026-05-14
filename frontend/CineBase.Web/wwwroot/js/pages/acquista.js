@@ -16,7 +16,13 @@ let zoomIndex = DEFAULT_ZOOM_INDEX;
 
 document.addEventListener('DOMContentLoaded', async () => {
   if (!Auth?.isLoggedIn?.()) {
-    window.location.replace('/login.html?redirect=' + encodeURIComponent(window.location.pathname + window.location.search));
+    const redirectUrl = window.location.pathname + window.location.search;
+    if (Auth?.redirectToLogin) {
+      Auth.redirectToLogin(redirectUrl);
+    } else {
+      const loginPath = window.Routes?.getPath?.(window.Routes.NAMES.ACCEDI) || '/accedi';
+      window.location.replace(`${loginPath}?redirect=${encodeURIComponent(redirectUrl)}`);
+    }
     return;
   }
 
@@ -587,7 +593,7 @@ function setupActions() {
       stopKeepAlive();
       stopCountdown();
 
-      window.location.href = `/pagamento.html?orderId=${ordine.id}`;
+      window.location.href = window.Routes?.getPath?.(window.Routes.NAMES.PRENOTAZIONE_PAGAMENTO, { orderId: ordine.id }) || `/prenotazione/pagamento/${encodeURIComponent(ordine.id)}`;
     } catch (error) {
       handleApiError(error);
       btnContinue.disabled = false;

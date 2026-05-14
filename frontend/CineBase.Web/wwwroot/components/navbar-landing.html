@@ -2,7 +2,7 @@
 <nav class="sticky top-0 z-50 glass-panel ambient-shadow-sm border-b border-brand-outline-variant/20">
   <div class="container mx-auto px-4 h-20 flex items-center justify-between">
     <!-- Logo -->
-    <a href="/index.html" class="text-2xl font-bold text-brand-gold tracking-tight flex items-center gap-2">
+    <a href="/" class="text-2xl font-bold text-brand-gold tracking-tight flex items-center gap-2">
       <span class="text-3xl">🎬</span>
       CineBase
     </a>
@@ -14,7 +14,7 @@
         <i class="fa-solid fa-location-dot text-brand-gold text-sm"></i>
         <span id="navbar-selected-cinema" class="text-sm font-medium text-brand-on-surface max-w-32 truncate"></span>
       </div>
-      <a href="/programmazione.html" class="btn-outline-brand text-sm tracking-widest">
+      <a href="/programmazione" class="btn-outline-brand text-sm tracking-widest">
         Programmazione
       </a>
       <button onclick="CineBaseTheme.toggle()" class="theme-toggle-btn" title="Cambia tema">
@@ -23,15 +23,15 @@
       </button>
 
       <!-- Admin entry - shown only for CinemaStaff/PowerUser/Admin -->
-      <a href="/dashboard.html" id="admin-area-btn" class="hidden btn-gold text-sm tracking-widest admin-only">
+      <a href="/admin" id="admin-area-btn" class="hidden btn-gold text-sm tracking-widest admin-only">
         Area Admin
       </a>
 
       <!-- Auth Links - shown when NOT logged in -->
-      <a href="/login.html" id="login-btn" class="btn-outline-brand text-sm">
+      <a href="/accedi" id="login-btn" class="btn-outline-brand text-sm">
         Login
       </a>
-      <a href="/registrazione.html" id="register-btn" class="btn-gold text-sm">
+      <a href="/registrati" id="register-btn" class="btn-gold text-sm">
         Registrati
       </a>
 
@@ -43,10 +43,10 @@
           <i class="fa-solid fa-chevron-down text-xs"></i>
         </button>
         <div id="user-menu" class="hidden absolute right-0 mt-2 w-48 bg-brand-surface-container rounded-xl shadow-lg border border-brand-outline-variant/20 py-2">
-          <a href="/profilo.html" class="block px-4 py-2 text-brand-on-surface hover:text-brand-gold hover:bg-brand-surface-container-high">
+          <a href="/account" class="block px-4 py-2 text-brand-on-surface hover:text-brand-gold hover:bg-brand-surface-container-high">
             <i class="fa-solid fa-user mr-2"></i>Profilo
           </a>
-          <a href="/profilo.html#tickets-section" class="block px-4 py-2 text-brand-on-surface hover:text-brand-gold hover:bg-brand-surface-container-high">
+          <a href="/account#tickets-section" class="block px-4 py-2 text-brand-on-surface hover:text-brand-gold hover:bg-brand-surface-container-high">
             <i class="fa-solid fa-ticket mr-2"></i>Biglietti
           </a>
           <hr class="my-2 border-brand-outline-variant/30">
@@ -79,17 +79,17 @@
 
       <div class="space-y-1">
         <p class="text-xs uppercase tracking-widest text-brand-on-surface-variant">Navigazione</p>
-        <a href="/programmazione.html" class="block py-2 text-center rounded-xl btn-outline-brand">Programmazione</a>
+        <a href="/programmazione" class="block py-2 text-center rounded-xl btn-outline-brand">Programmazione</a>
         <!-- Admin entry mobile - shown only for CinemaStaff/PowerUser/Admin -->
-        <a href="/dashboard.html" id="mobile-admin-area-btn" class="hidden block py-2 text-center rounded-xl btn-gold admin-only">Area Admin</a>
+        <a href="/admin" id="mobile-admin-area-btn" class="hidden block py-2 text-center rounded-xl btn-gold admin-only">Area Admin</a>
       </div>
 
       <div class="border-t border-brand-outline-variant/20 pt-3">
         <!-- Auth Links Mobile - shown when NOT logged in -->
         <div id="mobile-auth-links" class="space-y-2">
           <p class="text-xs uppercase tracking-widest text-brand-on-surface-variant">Account</p>
-          <a href="/login.html" class="block py-2 text-center rounded-xl btn-outline-brand">Login</a>
-          <a href="/registrazione.html" class="block py-2 text-center rounded-xl btn-gold">Registrati</a>
+          <a href="/accedi" class="block py-2 text-center rounded-xl btn-outline-brand">Login</a>
+          <a href="/registrati" class="block py-2 text-center rounded-xl btn-gold">Registrati</a>
         </div>
 
         <!-- User Menu Mobile - shown when logged in -->
@@ -97,8 +97,8 @@
           <p class="text-xs uppercase tracking-widest text-brand-on-surface-variant">Account</p>
           <p id="mobile-user-name" class="py-1 text-brand-gold font-semibold"></p>
           <p id="mobile-user-role-badge" class="hidden text-xs"></p>
-          <a href="/profilo.html" class="block py-2 text-brand-on-surface hover:text-brand-gold">Profilo</a>
-          <a href="/profilo.html#tickets-section" class="block py-2 text-brand-on-surface hover:text-brand-gold">Biglietti</a>
+          <a href="/account" class="block py-2 text-brand-on-surface hover:text-brand-gold">Profilo</a>
+          <a href="/account#tickets-section" class="block py-2 text-brand-on-surface hover:text-brand-gold">Biglietti</a>
           <button id="mobile-logout-btn" class="nav-menu-danger w-full text-left py-3 rounded-xl mt-2">Logout</button>
         </div>
       </div>
@@ -207,10 +207,11 @@
   }
 
   function handleLogout() {
+    const homePath = window.Routes?.getPath?.(window.Routes.NAMES.HOME) || '/';
     Auth?.logout().then(() => {
-      window.location.href = '/index.html';
+      window.location.href = homePath;
     }).catch(() => {
-      window.location.href = '/index.html';
+      window.location.href = homePath;
     });
   }
 

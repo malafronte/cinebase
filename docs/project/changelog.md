@@ -2,6 +2,54 @@
 
 ## 2026-05-14
 
+### Iterazione 5.1 — Fix post-FASE 4: proxy dev `/api` e social login con acceptance legale
+
+#### Fixed — Runtime frontend development
+- `frontend/CineBase.Web/Program.cs`: aggiunto proxy same-origin per `/api/{**path}` verso il backend configurato, con inoltro di metodo, query string, body e header non hop-by-hop.
+- `frontend/CineBase.Web/Program.cs`: aggiunto `GET /favicon.ico` con risposta `204 No Content` per eliminare il rumore 404 durante gli smoke browser locali.
+- `frontend/CineBase.Web/appsettings.Development.json`: introdotta la chiave `CineBase.BackendBaseUrl` con default locale `http://localhost:5000`, più override via `CINEBASE_BACKEND_BASE_URL`.
+
+#### Fixed — Social login / legal acceptance
+- `frontend/CineBase.Web/wwwroot/js/pages/social-login-complete.js`: i token e il profilo utente vengono salvati prima di chiamare `POST /api/auth/me/legal-acceptance`, evitando il fallimento anonimo del flusso dopo exchange social riuscito.
+- In caso di errore durante l'acceptance legale, la sessione viene ripulita con `Auth.clearAuth()` per evitare stato auth parziale o incoerente nel browser.
+- Il redirect finale usa la route canonica home (`/`) come fallback, non il legacy `/index.html`.
+
+#### Verified
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/social-login-complete.js`: **OK**.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **0w/0e**.
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **0w/0e**.
+- `dotnet build tests/backend/FilmAPI.Tests.csproj`: **0w/0e**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **398/398 PASS**.
+
+### Iterazione 5.1 — FASE 4: Migrazione helper shared, navigazione e flussi critici
+
+#### Added — Helper canonici frontend
+- `routes.js`: aggiunti `appendQuery`, `buildUrl` e `toCanonicalUrl` per comporre URL canoniche, preservare query/hash e normalizzare redirect interni legacy verso clean routes.
+
+#### Changed — Auth, guard e shell
+- `route-guard.js`: permessi migrati da path `.html` a route names canonici; i legacy path restano supportati solo tramite `Routes.resolveName()`.
+- `auth.js`: `sanitizeRedirectPath()` usa la validazione Routes e normalizza redirect post-login/social verso URL pulite.
+- `AuthEndpoints.cs`, `ExternalAuthService.cs`, `AuthService.cs`, `UserAdminService.cs`, `AccountDeletionService.cs`, `BigliettoService.cs`, `PagamentoService.cs`: URL frontend generati dal backend allineati alle route canoniche per OIDC, reset/setup password, inviti admin, conferma cancellazione, validazione biglietti e ritorni Stripe.
+- `api.js`, `template-loader.js`, `admin-shell.js`, `navbar.js`: detection admin, layout, sidebar, active state e fallback di logout allineati a `/admin/*`, `/account` e `/`.
+
+#### Changed — Navigazione e flussi critici
+- `navbar-landing.html`, `footer-landing.html` e link HTML statici aggiornati alle route canoniche.
+- Programmazione, scheda film e cinema usano `/film/{id}`, `/cinema`, `/cinema/{id}` e `/prenotazione/posti/{showId}`.
+- Checkout e profilo usano `/prenotazione/pagamento/{orderId}`, `/prenotazione/esito/{orderId}` e `/account`.
+- Admin shows e rimborsi usano `/admin/rimborsi/revisioni?showCancellationId=...`.
+- Test backend aggiornati per aspettarsi URL canoniche nelle email e nei redirect auth.
+
+#### Verified
+- `node --check` sui JS modificati: **OK**.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **0w/0e**.
+- Grep strutturali: **OK**; nessun host locale hardcoded, nessun `window.location` diretto a `.html`, residui `.html` solo in `routes.js` (compat legacy) e `template-loader.js` (componenti statici).
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **0w/0e**.
+- `dotnet build tests/backend/FilmAPI.Tests.csproj`: **0w/0e**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **398/398 PASS**.
+
+#### Notes
+- I file `.html` fisici restano in `wwwroot` come dettaglio implementativo e compat layer; FASE 4 rimuove la dipendenza semantica dai link/redirect critici, non i file fisici.
+
 ### Iterazione 5.1 — FASE 3: Clean routes frontend ASP.NET Core e redirect legacy `.html`
 
 #### Changed — Serving frontend canonico

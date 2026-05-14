@@ -9,6 +9,10 @@ const Auth = {
   sanitizeRedirectPath(redirect) {
     if (!redirect || typeof redirect !== 'string') return null;
     const trimmed = redirect.trim();
+    if (typeof Routes !== 'undefined' && Routes?.isValidInternalPath) {
+      if (!Routes.isValidInternalPath(trimmed)) return null;
+      return Routes.toCanonicalUrl?.(trimmed) || trimmed;
+    }
     if (trimmed.indexOf('/') === 0 && trimmed.indexOf('//') !== 0) {
       return trimmed;
     }
@@ -109,8 +113,8 @@ const Auth = {
         : Routes.getPath(Routes.NAMES.HOME);
     }
     return role === 'cinemastaff' || role === 'poweruser' || role === 'admin'
-      ? '/dashboard.html'
-      : '/index.html';
+      ? '/admin'
+      : '/';
   },
 
   parseJwt(token) {
@@ -239,7 +243,7 @@ const Auth = {
   redirectToLogin(redirectUrl) {
     const loginPath = (typeof Routes !== 'undefined' && Routes)
       ? Routes.getPath(Routes.NAMES.ACCEDI)
-      : '/login.html';
+      : '/accedi';
     const url = new URL(loginPath, window.location.origin);
     if (redirectUrl) {
       url.searchParams.set('redirect', redirectUrl);

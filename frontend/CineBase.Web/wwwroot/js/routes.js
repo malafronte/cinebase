@@ -155,6 +155,111 @@ var Routes = (function () {
     return { name: resolveName(key), params: {} };
   }
 
+  function takeQueryParam(query, names) {
+    var normalizedNames = names.map(function (name) { return name.toLowerCase(); });
+    var found = null;
+
+    query.forEach(function (value, key) {
+      if (found != null) return;
+      if (normalizedNames.indexOf(String(key).toLowerCase()) !== -1) {
+        found = { key: key, value: value };
+      }
+    });
+
+    if (found) {
+      query.delete(found.key);
+      return found.value;
+    }
+
+    return null;
+  }
+
+  function appendQuery(path, queryParams) {
+    if (!queryParams) return path;
+
+    var hash = '';
+    var base = path || '/';
+    var hashIndex = base.indexOf('#');
+    if (hashIndex !== -1) {
+      hash = base.slice(hashIndex);
+      base = base.slice(0, hashIndex);
+    }
+
+    var queryIndex = base.indexOf('?');
+    var query = new URLSearchParams(queryIndex === -1 ? '' : base.slice(queryIndex + 1));
+    var pathname = queryIndex === -1 ? base : base.slice(0, queryIndex);
+
+    if (queryParams instanceof URLSearchParams) {
+      queryParams.forEach(function (value, key) {
+        if (value != null && value !== '') query.set(key, value);
+      });
+    } else {
+      for (var key in queryParams) {
+        if (!queryParams.hasOwnProperty(key)) continue;
+        var value = queryParams[key];
+        if (value == null || value === '') continue;
+        if (Array.isArray(value)) {
+          query.delete(key);
+          value.forEach(function (item) {
+            if (item != null && item !== '') query.append(key, item);
+          });
+        } else {
+          query.set(key, value);
+        }
+      }
+    }
+
+    var queryString = query.toString();
+    return pathname + (queryString ? '?' + queryString : '') + hash;
+  }
+
+  function buildUrl(name, params, queryParams, hash) {
+    var path = getPath(name, params) || '/';
+    var withQuery = appendQuery(path, queryParams);
+    if (!hash) return withQuery;
+    return withQuery + (String(hash).charAt(0) === '#' ? hash : '#' + hash);
+  }
+
+  function toCanonicalUrl(value) {
+    if (!isValidInternalPath(value)) return null;
+
+    var url;
+    try {
+      url = new URL(value, 'https://cinebase.local');
+    } catch (e) {
+      return null;
+    }
+
+    var pathname = normalizePathname(url.pathname);
+    var name = resolveName(pathname);
+    if (!name) return value;
+
+    var query = new URLSearchParams(url.search);
+    var params = getParams(pathname).params || {};
+
+    if (name === N.FILM_DETAIL) {
+      var filmId = params.id || takeQueryParam(query, ['id']);
+      if (filmId) params.id = filmId;
+    } else if (name === N.CINEMA_DETAIL || (name === N.CINEMA_LIST && pathname === '/my-cinemas.html')) {
+      var cinemaId = params.id || takeQueryParam(query, ['IdCinema', 'id']);
+      if (cinemaId) params.id = cinemaId;
+      if (params.id) name = N.CINEMA_DETAIL;
+    } else if (name === N.PRENOTAZIONE_POSTI) {
+      var showId = params.showId || takeQueryParam(query, ['showId']);
+      if (showId) params.showId = showId;
+    } else if (name === N.PRENOTAZIONE_PAGAMENTO || name === N.PRENOTAZIONE_ESITO) {
+      var orderId = params.orderId || takeQueryParam(query, ['orderId']);
+      if (orderId) params.orderId = orderId;
+    }
+
+    var canonicalPath = getPath(name, params);
+    if (!canonicalPath || canonicalPath.indexOf(':') !== -1) {
+      canonicalPath = CANONICAL[name] && CANONICAL[name].indexOf(':') === -1 ? CANONICAL[name] : pathname;
+    }
+
+    return appendQuery(canonicalPath + (url.hash || ''), query);
+  }
+
   // Resolve any pathname (legacy or canonical) to a route name
   function resolveName(pathname) {
     if (!pathname) return null;
@@ -226,6 +331,9 @@ var Routes = (function () {
     getParams: getParams,
     getPath: getPath,
     getCanonical: getCanonical,
+    appendQuery: appendQuery,
+    buildUrl: buildUrl,
+    toCanonicalUrl: toCanonicalUrl,
     isValidInternalPath: isValidInternalPath
   };
 })();

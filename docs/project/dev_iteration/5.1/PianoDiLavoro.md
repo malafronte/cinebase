@@ -16,7 +16,7 @@ Branch target suggerito: `dev_iteration_5_1`
 | FASE 1 - Decisione canonica URL strategy e manifest centralizzato | **Completata** | 2026-05-14 | `routes.js`: 31 route, mapping legacy↔canonico, helper `getPath`/`getCanonical`/`resolveName`/`isValidInternalPath`; `route-guard.js`, `auth.js`, `admin-shell.js`, `navbar.js` adottano Routes con fallback; 27 HTML aggiornati; 398/398 PASS |
 | FASE 2 - Namespace API `/api` e compat layer transitorio | **Completata** | 2026-05-14 | 16 endpoint rifattorizzati a `IEndpointRouteBuilder`; `app.MapGroup("/api")` in `Program.cs`; legacy root alias preservati; Stripe webhook e OIDC callback immutati; frontend `api.js`/`auth.js`/page JS con `/api` prefix e 0 hardcoded `localhost:5000`; 398/398 PASS |
 | FASE 3 - Clean routes frontend su ASP.NET Core con redirect legacy `.html` | **Completata** | 2026-05-14 | `CineBase.Web` serve le URL canoniche pulite; redirect 301 legacy `.html` con query preservate; `/api/*` e asset esclusi dal routing pagina; route guard/template loader compatibili con path canonici; 398/398 PASS |
-| FASE 4 - Migrazione helper shared, navigazione e flussi auth/checkout | **Da fare** | - | Eliminazione dipendenze hardcoded da `.html` in JS, componenti e redirect |
+| FASE 4 - Migrazione helper shared, navigazione e flussi auth/checkout | **Completata** | 2026-05-14 | Link, CTA, redirect auth/checkout/admin e navigazione pubblica migrati alle route canoniche; `.html` residuo solo in compat layer e component loader |
 | FASE 5 - Hardening SEO tecnico di base | **Da fare** | - | `title`, `description`, canonical, robots, sitemap, `noindex` coerente |
 | FASE 6 - SEO reale per superfici pubbliche ad alto valore | **Da fare** | - | HTML iniziale più ricco e strategia progressiva per home, scheda film e pagine cinema |
 | FASE 7 - Predisposizione deploy dual-mode: ASP.NET Core hosted + edge export | **Da fare** | - | Il frontend non deve dipendere strettamente dal web server .NET |
@@ -715,6 +715,52 @@ Devono aggiornare tutte le route verso la tassonomia nuova.
 - nessun link critico del frontend punta ancora direttamente a `.html`, salvo compat layer esplicitamente documentato;
 - route guard e auth redirect funzionano su canonical path;
 - tutte le CTA principali navigano correttamente.
+
+## 13.4 Esito implementazione
+
+Data completamento: 2026-05-14
+
+- `routes.js`: aggiunti helper condivisi `appendQuery`, `buildUrl` e `toCanonicalUrl` per costruire URL canoniche, preservare query/hash e normalizzare redirect legacy interni.
+- `route-guard.js`: matrice permessi spostata su route names canonici; i path legacy sono riconosciuti solo tramite `Routes.resolveName()` durante la fase transitoria.
+- `auth.js`: sanitizzazione redirect allineata a `Routes.isValidInternalPath()` e normalizzazione post-login verso URL canoniche.
+- Backend social/auth/checkout: callback OIDC, link email account, validazione biglietti e ritorni Stripe usano `/accedi`, `/accesso/social/callback`, `/password/reimposta`, `/account/cancellazione/conferma`, `/admin/biglietti/validazione` e `/prenotazione/esito/{orderId}`.
+- `api.js`, `template-loader.js`, `admin-shell.js`, `navbar.js`: detection admin, layout, sidebar, titolo pagina, logout e active state allineati a `/admin/*`, `/account` e `/`.
+- `navbar-landing.html`, `footer-landing.html` e pagine HTML pubbliche/utility aggiornate per puntare direttamente alle route pulite (`/`, `/programmazione`, `/accedi`, `/registrati`, `/privacy`, `/cookie`, `/termini-e-condizioni`, `/admin/*`).
+- Flussi critici migrati:
+  - programmazione e scheda film generano `/film/{id}` e `/prenotazione/posti/{showId}`;
+  - cinema list/detail generano `/cinema` e `/cinema/{id}`;
+  - checkout genera `/prenotazione/pagamento/{orderId}` e `/prenotazione/esito/{orderId}`;
+  - profilo e storico ordini generano `/account` e `/prenotazione/esito/{orderId}`;
+  - shows/admin genera deep link refund review su `/admin/rimborsi/revisioni?showCancellationId=...`.
+- Residui `.html` intenzionali e documentati: mapping legacy in `routes.js` e fetch dei componenti statici in `template-loader.js` (`/components/*.html`). Nessun redirect o link critico punta più direttamente a pagine `.html`.
+
+Verifiche eseguite:
+
+- `node --check` sui JS modificati: OK.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: OK, 0 warning, 0 errori.
+- Grep strutturali: OK; nessun host locale hardcoded; nessun `window.location` diretto verso `.html`; `.html` residuo solo nei compat/component layer attesi.
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: OK, 0 warning, 0 errori.
+- `dotnet build tests/backend/FilmAPI.Tests.csproj`: OK, 0 warning, 0 errori.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: 398/398 PASS, 0 FAIL, 0 SKIP.
+
+## 13.5 Fix post-FASE 4
+
+Data completamento: 2026-05-14
+
+- Problema runtime dev: dopo la migrazione a `API_BASE_URL = '/api'`, il frontend servito su `http://localhost:5001` non inoltrava automaticamente le richieste al backend `http://localhost:5000`; il browser riceveva quindi `404` su chiamate come `/api/shows`.
+- `frontend/CineBase.Web/Program.cs`: introdotto proxy same-origin `/api/{**path}` verso il backend configurato, con forwarding di metodo, query string, body e header ammessi; il backend target viene letto da `CineBase:BackendBaseUrl` o `CINEBASE_BACKEND_BASE_URL`.
+- `frontend/CineBase.Web/appsettings.Development.json`: aggiunta configurazione locale predefinita `CineBase.BackendBaseUrl = http://localhost:5000` per mantenere il flusso dev zero-config sul repository.
+- `frontend/CineBase.Web/Program.cs`: aggiunto handler `GET /favicon.ico` con risposta `204 No Content` per pulire gli smoke browser da errori non funzionali.
+- Problema social/Microsoft: il callback frontend mostrava correttamente l'interstitial legale, ma `social-login-complete.js` chiamava `API.acceptLegalDocuments()` prima di persistere `accessToken`/`refreshToken`; la richiesta risultava anonima e il login falliva pur avendo completato l'exchange code.
+- `frontend/CineBase.Web/wwwroot/js/pages/social-login-complete.js`: salvataggio sessione anticipato prima della acceptance, cleanup completo con `Auth.clearAuth()` in caso di errore e fallback redirect finale alla route canonica home `/`.
+
+Verifiche eseguite:
+
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/social-login-complete.js`: OK.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: OK, 0 warning, 0 errori.
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: OK, 0 warning, 0 errori.
+- `dotnet build tests/backend/FilmAPI.Tests.csproj`: OK, 0 warning, 0 errori.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: 398/398 PASS, 0 FAIL, 0 SKIP.
 
 ---
 

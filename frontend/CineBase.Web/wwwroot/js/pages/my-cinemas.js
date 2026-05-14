@@ -124,11 +124,11 @@ function renderCinemaList() {
 }
 
 function goToCinemaList() {
-  window.location.href = '/my-cinemas.html';
+  window.location.href = window.Routes?.getPath?.(window.Routes.NAMES.CINEMA_LIST) || '/cinema';
 }
 
 function goToCinemaDetail(id) {
-  window.location.href = `/my-cinemas.html?IdCinema=${id}`;
+  window.location.href = window.Routes?.getPath?.(window.Routes.NAMES.CINEMA_DETAIL, { id }) || `/cinema/${encodeURIComponent(id)}`;
 }
 
 // Cinema Detail View
@@ -248,7 +248,8 @@ async function setPreferredCinema(id) {
     if (auth?.redirectToLogin) {
       auth.redirectToLogin(redirectUrl);
     } else {
-      window.location.href = `/login.html?redirect=${encodeURIComponent(redirectUrl)}`;
+      const loginPath = window.Routes?.getPath?.(window.Routes.NAMES.ACCEDI) || '/accedi';
+      window.location.href = `${loginPath}?redirect=${encodeURIComponent(redirectUrl)}`;
     }
     return;
   }
@@ -422,7 +423,7 @@ function showLocationButton() {
 
   btnEl.innerHTML = '<button id="btn-use-location" class="text-brand-gold hover:text-brand-gold-light underline cursor-pointer inline-flex items-center gap-1">' +
     '<i class="fa-solid fa-location-crosshairs text-xs"></i> Usa la mia posizione per ordinare i cinema per distanza' +
-    '</button> &middot; <a href="/privacy.html#geolocalizzazione" class="text-brand-on-surface-variant hover:underline text-xs">Info</a>';
+    '</button> &middot; <a href="/privacy#geolocalizzazione" class="text-brand-on-surface-variant hover:underline text-xs">Info</a>';
 
   listView.insertBefore(btnEl, grid);
 
@@ -484,11 +485,16 @@ function renderTimeButton(time, show, showSalaBadge = false) {
 
 function handleShowClick(showId) {
   const auth = getAuthSafe();
+  const targetUrl = window.Routes?.getPath?.(window.Routes.NAMES.PRENOTAZIONE_POSTI, { showId }) || `/prenotazione/posti/${encodeURIComponent(showId)}`;
   if (auth && auth.isLoggedIn()) {
-    window.location.href = `/acquista.html?showId=${showId}`;
+    window.location.href = targetUrl;
   } else {
-    const targetUrl = `/acquista.html?showId=${showId}`;
-    window.location.href = `/login.html?redirect=${encodeURIComponent(targetUrl)}`;
+    if (auth?.redirectToLogin) {
+      auth.redirectToLogin(targetUrl);
+    } else {
+      const loginPath = window.Routes?.getPath?.(window.Routes.NAMES.ACCEDI) || '/accedi';
+      window.location.href = `${loginPath}?redirect=${encodeURIComponent(targetUrl)}`;
+    }
   }
 }
 

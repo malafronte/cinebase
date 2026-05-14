@@ -239,7 +239,7 @@ public class PasswordCredentialsIntegrationTests : IClassFixture<CustomWebApplic
         var sent = _factory.AccountEmailService.SentEmails;
         Assert.NotEmpty(sent);
         Assert.Equal("test@test.com", sent[0].RecipientEmail);
-        Assert.Contains("reimposta-password.html?token=", sent[0].ActionUrl!);
+        Assert.Contains("password/reimposta?token=", sent[0].ActionUrl!);
         Assert.Equal("PasswordReset", sent[0].Tipo);
 
         // Verify token exists in DB
@@ -512,7 +512,7 @@ public class PasswordCredentialsIntegrationTests : IClassFixture<CustomWebApplic
         var sent = _factory.AccountEmailService.SentEmails;
         Assert.NotEmpty(sent);
         Assert.Equal("test@test.com", sent[0].RecipientEmail);
-        Assert.Contains("reimposta-password.html?token=", sent[0].ActionUrl!);
+        Assert.Contains("password/reimposta?token=", sent[0].ActionUrl!);
         Assert.Equal("SetPassword", sent[0].Tipo);
     }
 

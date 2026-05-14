@@ -216,7 +216,7 @@ public class BigliettoService : IBigliettoService
         if (string.IsNullOrWhiteSpace(baseUrl))
         {
             var frontendBaseUrl = Environment.GetEnvironmentVariable("FRONTEND_BASE_URL") ?? "http://localhost:5001";
-            baseUrl = $"{frontendBaseUrl.TrimEnd('/')}/validazione-biglietti.html";
+            baseUrl = $"{frontendBaseUrl.TrimEnd('/')}/admin/biglietti/validazione";
         }
 
         var separator = baseUrl.Contains('?', StringComparison.Ordinal) ? "&" : "?";

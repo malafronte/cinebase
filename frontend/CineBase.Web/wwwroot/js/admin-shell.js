@@ -7,17 +7,17 @@
   function buildAdminPaths() {
     if (!R) {
       ADMIN_PATHS = new Set([
-        '/dashboard.html', '/films.html', '/registi.html', '/cinemas.html',
-        '/shows.html', '/categorie.html', '/sale.html', '/ricarica-credito.html',
-        '/validazione-biglietti.html', '/utenti.html', '/refund-review.html'
+        '/admin', '/admin/films', '/admin/registi', '/admin/cinema',
+        '/admin/shows', '/admin/categorie', '/admin/sale', '/admin/credito/ricariche',
+        '/admin/biglietti/validazione', '/admin/utenti', '/admin/rimborsi/revisioni'
       ]);
       PAGE_TITLES = {
-        '/dashboard.html': 'Dashboard', '/films.html': 'Film',
-        '/registi.html': 'Registi', '/cinemas.html': 'Cinema',
-        '/shows.html': 'Show', '/categorie.html': 'Categorie',
-        '/sale.html': 'Sale', '/ricarica-credito.html': 'Ricarica Credito',
-        '/validazione-biglietti.html': 'Validazione Biglietti',
-        '/utenti.html': 'Gestione Utenti', '/refund-review.html': 'Revisione Rimborsi'
+        '/admin': 'Dashboard', '/admin/films': 'Film',
+        '/admin/registi': 'Registi', '/admin/cinema': 'Cinema',
+        '/admin/shows': 'Show', '/admin/categorie': 'Categorie',
+        '/admin/sale': 'Sale', '/admin/credito/ricariche': 'Ricarica Credito',
+        '/admin/biglietti/validazione': 'Validazione Biglietti',
+        '/admin/utenti': 'Gestione Utenti', '/admin/rimborsi/revisioni': 'Revisione Rimborsi'
       };
       return;
     }
@@ -170,7 +170,7 @@
     }
 
     var handleLogout = function () {
-      var homePath = R ? R.getPath(R.NAMES.HOME) : '/index.html';
+      var homePath = R ? R.getPath(R.NAMES.HOME) : '/';
       if (typeof Auth === 'undefined' || !Auth || typeof Auth.logout !== 'function') {
         window.location.href = homePath;
         return;
@@ -187,19 +187,19 @@
     var currentPath = window.location.pathname.toLowerCase();
     var pageTitle = PAGE_TITLES[currentPath] || 'Area Admin';
 
-    var homeP = R ? R.getPath(R.NAMES.HOME) : '/index.html';
-    var dashboardP = R ? R.getPath(R.NAMES.ADMIN) : '/dashboard.html';
-    var filmsP = R ? R.getPath(R.NAMES.ADMIN_FILMS) : '/films.html';
-    var registiP = R ? R.getPath(R.NAMES.ADMIN_REGISTI) : '/registi.html';
-    var cinemasP = R ? R.getPath(R.NAMES.ADMIN_CINEMA) : '/cinemas.html';
-    var showsP = R ? R.getPath(R.NAMES.ADMIN_SHOWS) : '/shows.html';
-    var categorieP = R ? R.getPath(R.NAMES.ADMIN_CATEGORIE) : '/categorie.html';
-    var saleP = R ? R.getPath(R.NAMES.ADMIN_SALE) : '/sale.html';
-    var creditoP = R ? R.getPath(R.NAMES.ADMIN_CREDITO) : '/ricarica-credito.html';
-    var bigliettiP = R ? R.getPath(R.NAMES.ADMIN_BIGLIETTI) : '/validazione-biglietti.html';
-    var utentiP = R ? R.getPath(R.NAMES.ADMIN_UTENTI) : '/utenti.html';
-    var rimborsiP = R ? R.getPath(R.NAMES.ADMIN_RIMBORSI) : '/refund-review.html';
-    var accountP = R ? R.getPath(R.NAMES.ACCOUNT) : '/profilo.html';
+    var homeP = R ? R.getPath(R.NAMES.HOME) : '/';
+    var dashboardP = R ? R.getPath(R.NAMES.ADMIN) : '/admin';
+    var filmsP = R ? R.getPath(R.NAMES.ADMIN_FILMS) : '/admin/films';
+    var registiP = R ? R.getPath(R.NAMES.ADMIN_REGISTI) : '/admin/registi';
+    var cinemasP = R ? R.getPath(R.NAMES.ADMIN_CINEMA) : '/admin/cinema';
+    var showsP = R ? R.getPath(R.NAMES.ADMIN_SHOWS) : '/admin/shows';
+    var categorieP = R ? R.getPath(R.NAMES.ADMIN_CATEGORIE) : '/admin/categorie';
+    var saleP = R ? R.getPath(R.NAMES.ADMIN_SALE) : '/admin/sale';
+    var creditoP = R ? R.getPath(R.NAMES.ADMIN_CREDITO) : '/admin/credito/ricariche';
+    var bigliettiP = R ? R.getPath(R.NAMES.ADMIN_BIGLIETTI) : '/admin/biglietti/validazione';
+    var utentiP = R ? R.getPath(R.NAMES.ADMIN_UTENTI) : '/admin/utenti';
+    var rimborsiP = R ? R.getPath(R.NAMES.ADMIN_RIMBORSI) : '/admin/rimborsi/revisioni';
+    var accountP = R ? R.getPath(R.NAMES.ACCOUNT) : '/account';
 
     var shell = document.createElement('div');
     shell.innerHTML = '<div id="admin-shell-root">' +

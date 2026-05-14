@@ -171,6 +171,7 @@ function updateFeaturedDisplay(activeIndex) {
 function renderHeroCard(film, score) {
   const badge = score > 0 ? "Top della Settimana" : "Nuovo Arrivo";
   const subBadge = score > 0 ? `${score} spettacoli` : "";
+  const programmazionePath = window.Routes?.getPath?.(window.Routes.NAMES.PROGRAMMAZIONE) || "/programmazione";
   const categorie = film.categorie || [];
   const badgeHtml = categorie.length
     ? categorie.map(c => `<span class="bg-brand-surface/80 backdrop-blur-sm text-brand-on-surface text-xs px-2 py-0.5 rounded">${c.nome}</span>`).join('')
@@ -178,8 +179,8 @@ function renderHeroCard(film, score) {
   
   const isLoggedIn = typeof Auth !== 'undefined' && Auth?.isLoggedIn?.() || false;
   const cta = isLoggedIn
-    ? `<a href="/programmazione.html" class="btn-gold shadow-lg transform transition-transform hover:scale-105">Vai alla Programmazione</a>`
-    : `<a href="/programmazione.html" class="btn-outline-brand-light transform transition-transform hover:scale-105 backdrop-blur-sm">Scopri Orari</a>`;
+    ? `<a href="${programmazionePath}" class="btn-gold shadow-lg transform transition-transform hover:scale-105">Vai alla Programmazione</a>`
+    : `<a href="${programmazionePath}" class="btn-outline-brand-light transform transition-transform hover:scale-105 backdrop-blur-sm">Scopri Orari</a>`;
 
   return `
     <div class="card-elevated overflow-hidden group transition-all lg:col-span-2 relative w-full max-w-full h-[118vw] min-h-[420px] max-h-[780px] lg:h-[930px] lg:max-h-none rounded-xl animate-fade-in">
@@ -237,5 +238,5 @@ function renderCompactCard(film, score, originalIndex) {
 }
 
 window.handlePrenotaFilm = function(filmId) {
-  window.location.href = `/programmazione.html`;
+  window.location.href = window.Routes?.getPath?.(window.Routes.NAMES.PROGRAMMAZIONE) || '/programmazione';
 };

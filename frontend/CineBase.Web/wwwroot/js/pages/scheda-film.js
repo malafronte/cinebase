@@ -415,11 +415,16 @@ function renderTimeButton(time, show, showSalaBadge = false) {
 
 function handleShowClick(showId) {
   const auth = getAuthSafe();
+  const targetUrl = window.Routes?.getPath?.(window.Routes.NAMES.PRENOTAZIONE_POSTI, { showId }) || `/prenotazione/posti/${encodeURIComponent(showId)}`;
   if (auth && auth.isLoggedIn()) {
-    window.location.href = `/acquista.html?showId=${showId}`;
+    window.location.href = targetUrl;
   } else {
-    const targetUrl = `/acquista.html?showId=${showId}`;
-    window.location.href = `/login.html?redirect=${encodeURIComponent(targetUrl)}`;
+    if (auth?.redirectToLogin) {
+      auth.redirectToLogin(targetUrl);
+    } else {
+      const loginPath = window.Routes?.getPath?.(window.Routes.NAMES.ACCEDI) || '/accedi';
+      window.location.href = `${loginPath}?redirect=${encodeURIComponent(targetUrl)}`;
+    }
   }
 }
 
@@ -534,7 +539,7 @@ function showLocationButton() {
 
   btnContainer.innerHTML = '<button id="btn-use-location" class="text-brand-gold hover:text-brand-gold-light underline cursor-pointer inline-flex items-center gap-1">' +
     '<i class="fa-solid fa-location-crosshairs text-xs"></i> Usa la mia posizione per ordinare i cinema per distanza' +
-    '</button> &middot; <a href="/privacy.html#geolocalizzazione" class="text-brand-on-surface-variant hover:underline text-xs">Info</a>';
+    '</button> &middot; <a href="/privacy#geolocalizzazione" class="text-brand-on-surface-variant hover:underline text-xs">Info</a>';
 
   cinemaInfo.appendChild(btnContainer);
 

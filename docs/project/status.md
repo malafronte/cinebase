@@ -14,7 +14,7 @@ Data aggiornamento: 2026-05-14
 | FASE 1 - URL strategy e route manifest | **Completata** | 2026-05-14 | `routes.js` creato (31 route canoniche, mapping legacy, helper); `route-guard.js`, `auth.js`, `admin-shell.js`, `navbar.js` adottano Routes; 27 HTML aggiornati con `<script src="/js/routes.js">`; 398/398 PASS | |
 | FASE 2 - Namespace API `/api` e compat layer | **Completata** | 2026-05-14 | 16 endpoint file rifattorizzati a `IEndpointRouteBuilder`; `app.MapGroup("/api")` in `Program.cs`; legacy root alias preservati; Stripe webhook e OIDC callback immutati; frontend `api.js`/`auth.js`/page JS con `/api` prefix; `API_BASE_URL='/api'`; 0 hardcoded `localhost:5000` residui; 398/398 PASS |
 | FASE 3 - Clean routes frontend ASP.NET Core | **Completata** | 2026-05-14 | `CineBase.Web` serve route canoniche pulite, redirect 301 legacy `.html` con query preservate, path dinamici `/film`, `/cinema`, `/prenotazione` supportati, `/api/*` e asset esclusi; route guard/template loader allineati; 398/398 PASS |
-| FASE 4 - Migrazione helper shared e navigazione | **Da fare** | — | |
+| FASE 4 - Migrazione helper shared e navigazione | **Completata** | 2026-05-14 | Helper Routes estesi; route guard/auth/admin shell/navbar/footer e flussi checkout/account/admin migrati a URL canoniche; `.html` residuo solo in compat/component layer; 398/398 PASS |
 | FASE 5 - Hardening SEO tecnico | **Da fare** | — | |
 | FASE 6 - SEO reale superfici pubbliche | **Da fare** | — | |
 | FASE 7 - Predisposizione deploy dual-mode | **Da fare** | — | |
@@ -36,6 +36,43 @@ Data: 2026-05-14
 - `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK** (0 warning, 0 errori).
 - `node --check` sui JS modificati: **OK**.
 - Smoke HTTP frontend: **OK** su route canoniche, redirect legacy, asset statici e isolamento `/api/*`.
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK** (0 warning, 0 errori).
+- `dotnet build tests/backend/FilmAPI.Tests.csproj`: **OK** (0 warning, 0 errori).
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **398/398 PASS, 0 FAIL, 0 SKIP**.
+
+### Riepilogo FASE 4 — Migrazione helper shared, navigazione e flussi critici
+
+Data: 2026-05-14
+
+- `routes.js`: aggiunti helper per query/hash e normalizzazione canonica dei redirect legacy interni.
+- `route-guard.js`: permessi basati su route names canonici; legacy riconosciuto solo tramite manifest Routes.
+- `auth.js` e URL generati dal backend: redirect login/post-login/social, link email account, validazione biglietti e ritorni Stripe normalizzati su route pulite (`/accedi`, `/accesso/social/callback`, `/password/reimposta`, `/account/cancellazione/conferma`, `/admin/biglietti/validazione`, `/prenotazione/esito/{orderId}`).
+- `api.js`, `template-loader.js`, `admin-shell.js`, `navbar.js`: detection/admin shell/sidebar/logout/active state allineati a `/admin/*`, `/account` e `/`.
+- `navbar-landing.html`, `footer-landing.html` e link statici HTML aggiornati alle route canoniche.
+- Flussi programmazione/film/cinema/checkout/profilo/shows migrati a `/film/{id}`, `/cinema/{id}`, `/prenotazione/*/{id}` e `/admin/rimborsi/revisioni`.
+- Residui `.html` attesi: solo mapping legacy in `routes.js` e fetch componenti `/components/*.html` in `template-loader.js`.
+
+**Verifiche**:
+- `node --check` sui JS modificati: **OK**.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK** (0 warning, 0 errori).
+- Grep strutturali: **OK**; nessun host locale hardcoded, nessun redirect `window.location` diretto a `.html`, residui `.html` solo compat/component.
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK** (0 warning, 0 errori).
+- `dotnet build tests/backend/FilmAPI.Tests.csproj`: **OK** (0 warning, 0 errori).
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **398/398 PASS, 0 FAIL, 0 SKIP**.
+
+### Fix post-FASE 4 — Runtime dev `/api` e social login
+
+Data: 2026-05-14
+
+- `frontend/CineBase.Web/Program.cs`: aggiunto proxy same-origin `/api/{**path}` verso il backend configurato, con esclusione degli header hop-by-hop e forwarding di query/body/header.
+- `frontend/CineBase.Web/appsettings.Development.json`: aggiunta configurazione `CineBase.BackendBaseUrl = http://localhost:5000`, con supporto a override via environment variable `CINEBASE_BACKEND_BASE_URL`.
+- `frontend/CineBase.Web/Program.cs`: aggiunto handler `GET /favicon.ico` che risponde `204 No Content` per evitare 404 locali non significativi.
+- `frontend/CineBase.Web/wwwroot/js/pages/social-login-complete.js`: salvataggio sessione anticipato prima di `API.acceptLegalDocuments()`, cleanup auth su failure e fallback redirect finale alla route canonica home `/`.
+- Root cause corretti: richieste browser a `/api/*` su porta frontend senza proxy e legal acceptance social eseguita senza bearer token persistito lato client.
+
+**Verifiche**:
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/social-login-complete.js`: **OK**.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK** (0 warning, 0 errori).
 - `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK** (0 warning, 0 errori).
 - `dotnet build tests/backend/FilmAPI.Tests.csproj`: **OK** (0 warning, 0 errori).
 - `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **398/398 PASS, 0 FAIL, 0 SKIP**.
