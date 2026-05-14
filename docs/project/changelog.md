@@ -1,5 +1,29 @@
 # Changelog Progetto
 
+## 2026-05-14
+
+### Iterazione 5.1 — FASE 0: Preflight, baseline e inventario rotte
+
+#### Added — Documentazione
+- `docs/project/dev_iteration/5.1/FASE0_Inventario.md`: inventario completo di 28 pagine HTML, ~90 route API, ~130 riferimenti `.html` in 34 file, 46 `window.location` redirect in 19 file JS, 16 query params, 3 hash section; matrice collisioni tra URL canoniche proposte e API esistenti; evidenziate 3 collisioni critiche (`/admin/*`, `/programmazione`, `/film` vs `/films`).
+
+#### Verified — Baseline
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **0w/0e**
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **0w/0e**
+- `dotnet build tests/backend/FilmAPI.Tests.csproj`: **0w/0e**
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **398/398 PASS**
+- `node --check` su api.js, auth.js, route-guard.js, template-loader.js, admin-shell.js, navbar.js: **OK**
+
+#### Changed — Documentazione progetto
+- `docs/project/status.md`: aggiunta sezione Stato Iterazione 5.1 con tabella FASI 0-10.
+- `docs/project/changelog.md`: questa voce.
+
+#### Notes
+- La strategia `/api` namespace è architetturalmente obbligatoria: senza, le collisioni tra `/admin/*` API e `/admin/*` UI rendono impraticabile la mappa URL proposta.
+- La baseline a 398 test PASS è il punto di riferimento per tutte le fasi successive.
+
+---
+
 ## 2026-05-11
 
 ### Iterazione 5 — Allineamento `.env` con `.env.example`

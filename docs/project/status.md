@@ -4,6 +4,23 @@ Data aggiornamento: 2026-05-11
 
 ## Branch di lavoro
 - `dev_iteration_5` (iterazione 5 - autenticazione e identità)
+- `dev_iteration_5_1` (iterazione 5.1 - MPA SEO-friendly, clean URLs, `/api` namespace)
+
+## Stato Iterazione 5.1
+
+| Fase | Stato | Data | Note |
+| --- | --- | --- | --- |
+| FASE 0 - Preflight, baseline e inventario rotte | **Completata** | 2026-05-14 | 28 pagine, ~90 route API, ~130 ref `.html`, 46 `window.location`, matrice collisioni compilata; baseline 398/398 PASS; vedi `docs/project/dev_iteration/5.1/FASE0_Inventario.md` |
+| FASE 1 - URL strategy e route manifest | **Da fare** | — | |
+| FASE 2 - Namespace API `/api` e compat layer | **Da fare** | — | |
+| FASE 3 - Clean routes frontend ASP.NET Core | **Da fare** | — | |
+| FASE 4 - Migrazione helper shared e navigazione | **Da fare** | — | |
+| FASE 5 - Hardening SEO tecnico | **Da fare** | — | |
+| FASE 6 - SEO reale superfici pubbliche | **Da fare** | — | |
+| FASE 7 - Predisposizione deploy dual-mode | **Da fare** | — | |
+| FASE 8 - Strategia alternativa conservativa | **Da fare** | — | |
+| FASE 9 - Test, smoke routing, verifiche | **Da fare** | — | |
+| FASE 10 - Documentazione finale e cutover | **Da fare** | — | |
 
 ## Stato Iterazione 5
 

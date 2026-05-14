@@ -12,7 +12,7 @@ Branch target suggerito: `dev_iteration_5_1`
 
 | Fase | Stato | Data | Note |
 | --- | --- | --- | --- |
-| FASE 0 - Preflight, baseline e inventario rotte | **Da fare** | - | Censimento completo di pagine, helper, query string, deep link, route API e collisioni |
+| FASE 0 - Preflight, baseline e inventario rotte | **Completata** | 2026-05-14 | 398/398 PASS; 28 pagine, ~90 route API, ~130 ref `.html`, 46 redirect, matrice collisioni → `/api` obbligatorio; vedi `FASE0_Inventario.md` |
 | FASE 1 - Decisione canonica URL strategy e manifest centralizzato | **Da fare** | - | Introduzione di una sorgente unica per route pagina, redirect e parsing parametri |
 | FASE 2 - Namespace API `/api` e compat layer transitorio | **Da fare** | - | Migrazione backend a `/api/*` senza rompere subito i client legacy |
 | FASE 3 - Clean routes frontend su ASP.NET Core con redirect legacy `.html` | **Da fare** | - | Le URL canoniche diventano pulite, mentre `.html` resta dettaglio implementativo temporaneo |
