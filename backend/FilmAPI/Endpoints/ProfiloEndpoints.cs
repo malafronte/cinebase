@@ -7,9 +7,9 @@ namespace FilmAPI.Endpoints;
 
 public static class ProfiloEndpoints
 {
-    public static void MapProfiloEndpoints(this WebApplication app)
+    public static void MapProfiloEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var group = app.MapGroup("/profilo");
+        var group = endpoints.MapGroup("/profilo");
 
         group.MapGet("", async (HttpContext context, IProfiloService service) =>
         {

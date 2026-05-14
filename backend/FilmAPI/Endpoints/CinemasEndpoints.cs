@@ -7,9 +7,9 @@ namespace FilmAPI.Endpoints;
 
 public static class CinemasEndpoints
 {
-    public static void MapCinemasEndpoints(this WebApplication app)
+    public static void MapCinemasEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var group = app.MapGroup("/cinemas");
+        var group = endpoints.MapGroup("/cinemas");
 
         group.MapGet("", async (int? page, int? pageSize, string? search, ICinemaService service) =>
         {

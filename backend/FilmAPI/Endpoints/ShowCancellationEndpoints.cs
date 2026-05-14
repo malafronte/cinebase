@@ -7,9 +7,9 @@ namespace FilmAPI.Endpoints;
 
 public static class ShowCancellationEndpoints
 {
-    public static void MapShowCancellationEndpoints(this WebApplication app)
+    public static void MapShowCancellationEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var group = app.MapGroup("/shows").RequireAuthorization();
+        var group = endpoints.MapGroup("/shows").RequireAuthorization();
 
         group.MapGet("/{id}/cancellation-preview", async (int id, IShowCancellationService service, ClaimsPrincipal user) =>
         {
@@ -59,7 +59,7 @@ public static class ShowCancellationEndpoints
             }
         }).RequireAuthorization("GlobalBackoffice");
 
-        var cancellationGroup = app.MapGroup("/show-cancellations").RequireAuthorization();
+        var cancellationGroup = endpoints.MapGroup("/show-cancellations").RequireAuthorization();
 
         cancellationGroup.MapGet("/{id}", async (int id, IShowCancellationService service) =>
         {

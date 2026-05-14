@@ -1,5 +1,5 @@
-// Configurazione base
-const API_BASE_URL = 'http://localhost:5000';
+// Configurazione base — relativa a /api (nessun host hardcoded)
+const API_BASE_URL = '/api';
 
 let isRefreshing = false;
 let refreshSubscribers = [];

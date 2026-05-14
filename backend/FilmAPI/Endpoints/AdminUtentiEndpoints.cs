@@ -8,9 +8,9 @@ namespace FilmAPI.Endpoints;
 
 public static class AdminUtentiEndpoints
 {
-    public static void MapAdminUtentiEndpoints(this WebApplication app)
+    public static void MapAdminUtentiEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var group = app.MapGroup("/admin/utenti");
+        var group = endpoints.MapGroup("/admin/utenti");
 
         group.MapGet("", async (IUserAdminService service, int? page, int? pageSize, string? search, string? role) =>
         {
@@ -197,7 +197,7 @@ public static class AdminUtentiEndpoints
             }
         }).RequireAuthorization("AdminOnly");
 
-        var staffGroup = app.MapGroup("/staff")
+        var staffGroup = endpoints.MapGroup("/staff")
             .RequireAuthorization("CinemaStaffOrPowerUserOrAdmin");
 
         staffGroup.MapGet("/me/cinemas", async (HttpContext context, ICinemaAccessService accessService) =>

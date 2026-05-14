@@ -222,6 +222,39 @@ if (app.Environment.IsDevelopment())
     });
 }
 
+// === FASE 2: canonical API namespace /api ===
+var api = app.MapGroup("/api");
+
+api.MapRegistiEndpoints();
+api.MapFilmsEndpoints();
+api.MapCinemasEndpoints();
+api.MapMediaEndpoints();
+api.MapCategorieEndpoints();
+api.MapAuthEndpoints();
+api.MapProfiloEndpoints();
+api.MapAdminUtentiEndpoints();
+api.MapProgrammazioneEndpoints();
+api.MapSaleEndpoints();
+api.MapShowsEndpoints();
+api.MapCheckoutEndpoints();
+api.MapCreditoEndpoints();
+api.MapValidazioneBigliettiEndpoints();
+api.MapShowCancellationEndpoints();
+
+// Frontend runtime config — under /api namespace
+api.MapGet("/config/frontend", (FrontendRuntimeConfig config) => Results.Ok(new
+{
+    stripePublishableKey = config.StripePublishableKey,
+    legal = new
+    {
+        privacyPolicyVersion = config.PrivacyPolicyVersion,
+        termsConditionsVersion = config.TermsConditionsVersion,
+        cookiePolicyVersion = config.CookiePolicyVersion,
+        dpoEnabled = config.LegalDpoEnabled
+    }
+})).AllowAnonymous();
+
+// === Legacy root aliases (deprecated, will be removed in a later iteration) ===
 app.MapRegistiEndpoints();
 app.MapFilmsEndpoints();
 app.MapCinemasEndpoints();
@@ -235,10 +268,10 @@ app.MapSaleEndpoints();
 app.MapShowsEndpoints();
 app.MapCheckoutEndpoints();
 app.MapCreditoEndpoints();
-app.MapPagamentoEndpoints();
 app.MapValidazioneBigliettiEndpoints();
 app.MapShowCancellationEndpoints();
 
+// Legacy /config/frontend at root (deprecated)
 app.MapGet("/config/frontend", (FrontendRuntimeConfig config) => Results.Ok(new
 {
     stripePublishableKey = config.StripePublishableKey,
@@ -250,6 +283,9 @@ app.MapGet("/config/frontend", (FrontendRuntimeConfig config) => Results.Ok(new
         dpoEnabled = config.LegalDpoEnabled
     }
 })).AllowAnonymous();
+
+// Stripe webhook — always at root (external callback, not an API endpoint)
+app.MapPagamentoEndpoints();
 
 using (var scope = app.Services.CreateScope())
 {

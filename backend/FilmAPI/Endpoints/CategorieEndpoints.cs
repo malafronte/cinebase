@@ -5,9 +5,9 @@ namespace FilmAPI.Endpoints;
 
 public static class CategorieEndpoints
 {
-    public static void MapCategorieEndpoints(this WebApplication app)
+    public static void MapCategorieEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var group = app.MapGroup("/categorie");
+        var group = endpoints.MapGroup("/categorie");
 
         group.MapGet("", async (ICategoriaService service) =>
             await service.GetAllAsync())

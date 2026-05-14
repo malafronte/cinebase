@@ -5,17 +5,17 @@ namespace FilmAPI.Endpoints;
 
 public static class ProgrammazioneEndpoints
 {
-    public static void MapProgrammazioneEndpoints(this WebApplication app)
+    public static void MapProgrammazioneEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        MapProgrammazioneFilms(app);
-        MapProgrammazioneCinemas(app);
-        MapFilmScheda(app);
-        MapMyCinemas(app);
+        MapProgrammazioneFilms(endpoints);
+        MapProgrammazioneCinemas(endpoints);
+        MapFilmScheda(endpoints);
+        MapMyCinemas(endpoints);
     }
 
-    private static void MapProgrammazioneFilms(WebApplication app)
+    private static void MapProgrammazioneFilms(IEndpointRouteBuilder endpoints)
     {
-        app.MapGet("/programmazione/films", async (
+        endpoints.MapGet("/programmazione/films", async (
             string? tab,
             string? search,
             int? categoriaId,
@@ -29,9 +29,9 @@ public static class ProgrammazioneEndpoints
         }).AllowAnonymous();
     }
 
-    private static void MapProgrammazioneCinemas(WebApplication app)
+    private static void MapProgrammazioneCinemas(IEndpointRouteBuilder endpoints)
     {
-        app.MapGet("/programmazione/cinemas", async (
+        endpoints.MapGet("/programmazione/cinemas", async (
             double? lat,
             double? lng,
             IProgrammazioneService service) =>
@@ -41,9 +41,9 @@ public static class ProgrammazioneEndpoints
         }).AllowAnonymous();
     }
 
-    private static void MapFilmScheda(WebApplication app)
+    private static void MapFilmScheda(IEndpointRouteBuilder endpoints)
     {
-        app.MapGet("/films/{id}/scheda", async (
+        endpoints.MapGet("/films/{id}/scheda", async (
             int id,
             int? cinemaId,
             IProgrammazioneService service) =>
@@ -53,9 +53,9 @@ public static class ProgrammazioneEndpoints
         }).AllowAnonymous();
     }
 
-    private static void MapMyCinemas(WebApplication app)
+    private static void MapMyCinemas(IEndpointRouteBuilder endpoints)
     {
-        app.MapGet("/my-cinemas", async (
+        endpoints.MapGet("/my-cinemas", async (
             double? lat,
             double? lng,
             IProgrammazioneService service) =>
@@ -64,7 +64,7 @@ public static class ProgrammazioneEndpoints
             return Results.Ok(results);
         }).AllowAnonymous();
 
-        app.MapGet("/my-cinemas/{cinemaId}/schedule", async (
+        endpoints.MapGet("/my-cinemas/{cinemaId}/schedule", async (
             int cinemaId,
             DateOnly? date,
             IProgrammazioneService service) =>

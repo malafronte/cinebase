@@ -27,6 +27,34 @@
 - Durante la FASE 1, `Routes.getPath()` restituisce ancora i path legacy (`.html`) perché il serving frontend non è ancora migrato. Il comportamento cambierà in FASE 3.
 - Tutti i file toccati mantengono fallback safe se `Routes` non è disponibile.
 
+### Iterazione 5.1 — FASE 2: Namespace API `/api` e compat layer transitorio
+
+#### Changed — Backend: `/api` namespace canonico
+- Tutti i 16 file endpoint (`*Endpoints.cs`): firma `Map*Endpoints(this WebApplication app)` → `Map*Endpoints(this IEndpointRouteBuilder endpoints)`, inclusi metodi privati in `ProgrammazioneEndpoints.cs`, `AuthEndpoints.cs`.
+- `Program.cs`: introdotto `var api = app.MapGroup("/api")`; tutti gli endpoint registrati sotto `/api` **e** in root come legacy alias.
+- `/config/frontend` spostato sotto `/api/config/frontend` (canonico) e mantenuto anche a root (legacy).
+- Stripe webhook (`/payments/stripe/webhook`) mantenuto solo a root — callback esterno, non API frontend.
+- OIDC callback Google/Microsoft (`/auth/external/google/callback`, `/auth/external/microsoft/callback`) preservati ai path originali registrati nei provider console.
+
+#### Changed — Frontend: `/api` prefix e rimozione host hardcoded
+- `api.js`: `API_BASE_URL` da `'http://localhost:5000'` a `'/api'`; `apiFetch` usa `${API_BASE_URL}${endpoint}`; `uploadCover` e `getOrdinePdf` usano `${API_BASE_URL}/...`.
+- `auth.js`: tutti i 10 fetch diretti usano `${API_BASE_URL}/auth/...` → risolti a `/api/auth/...`.
+- `scheda-film.js`, `programmazione.js`, `my-cinemas.js`, `home.js`, `films.js`: `getCoverImage` senza host (path relativi `/media/...`).
+- `acquista.js`: `navigator.sendBeacon` a `/api/checkout/holds/...`.
+
+#### Verified
+- `dotnet build backend`: **0w/0e**
+- `dotnet build frontend`: **0w/0e**
+- `dotnet build tests`: **0w/0e**
+- `dotnet test`: **398/398 PASS**
+- `node --check` su `api.js`, `auth.js`, `routes.js`, `scheda-film.js`, `programmazione.js`, `my-cinemas.js`, `home.js`, `acquista.js`, `films.js`: **OK**
+- `rg localhost:5000` su `frontend/wwwroot` (JS/HTML): **nessun riscontro**
+
+#### Notes
+- Il compat layer legacy (alias root) è documentato come **temporaneo** — sarà rimosso dopo FASE 3 e FASE 4 quando il frontend sarà completamente migrato.
+- `API_BASE_URL` relativo a `/api` funziona in deployment same-origin; per dev cross-origin (port 5001 → 5000) serve un proxy o CORS, gestito nella FASE 7.
+- I webhook Stripe e le callback OIDC social restano ai path esterni originali per compatibilita con le registrazioni console provider.
+
 ### Iterazione 5.1 — FASE 0: Preflight, baseline e inventario rotte
 
 #### Added — Documentazione

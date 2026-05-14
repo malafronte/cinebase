@@ -14,7 +14,7 @@ Branch target suggerito: `dev_iteration_5_1`
 | --- | --- | --- | --- |
 | FASE 0 - Preflight, baseline e inventario rotte | **Completata** | 2026-05-14 | 398/398 PASS; 28 pagine, ~90 route API, ~130 ref `.html`, 46 redirect, matrice collisioni → `/api` obbligatorio; vedi `FASE0_Inventario.md` |
 | FASE 1 - Decisione canonica URL strategy e manifest centralizzato | **Completata** | 2026-05-14 | `routes.js`: 31 route, mapping legacy↔canonico, helper `getPath`/`getCanonical`/`resolveName`/`isValidInternalPath`; `route-guard.js`, `auth.js`, `admin-shell.js`, `navbar.js` adottano Routes con fallback; 27 HTML aggiornati; 398/398 PASS |
-| FASE 2 - Namespace API `/api` e compat layer transitorio | **Da fare** | - | Migrazione backend a `/api/*` senza rompere subito i client legacy |
+| FASE 2 - Namespace API `/api` e compat layer transitorio | **Completata** | 2026-05-14 | 16 endpoint rifattorizzati a `IEndpointRouteBuilder`; `app.MapGroup("/api")` in `Program.cs`; legacy root alias preservati; Stripe webhook e OIDC callback immutati; frontend `api.js`/`auth.js`/page JS con `/api` prefix e 0 hardcoded `localhost:5000`; 398/398 PASS |
 | FASE 3 - Clean routes frontend su ASP.NET Core con redirect legacy `.html` | **Da fare** | - | Le URL canoniche diventano pulite, mentre `.html` resta dettaglio implementativo temporaneo |
 | FASE 4 - Migrazione helper shared, navigazione e flussi auth/checkout | **Da fare** | - | Eliminazione dipendenze hardcoded da `.html` in JS, componenti e redirect |
 | FASE 5 - Hardening SEO tecnico di base | **Da fare** | - | `title`, `description`, canonical, robots, sitemap, `noindex` coerente |

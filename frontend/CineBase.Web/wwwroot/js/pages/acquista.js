@@ -633,7 +633,7 @@ window.addEventListener('beforeunload', async () => {
     const token = holdToken;
     try {
       navigator.sendBeacon(
-        `http://localhost:5000/checkout/holds/${encodeURIComponent(token)}`,
+        `/api/checkout/holds/${encodeURIComponent(token)}`,
         JSON.stringify({})
       );
     } catch {

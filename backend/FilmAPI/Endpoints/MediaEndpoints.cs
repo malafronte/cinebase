@@ -5,9 +5,9 @@ namespace FilmAPI.Endpoints;
 
 public static class MediaEndpoints
 {
-    public static void MapMediaEndpoints(this WebApplication app)
+    public static void MapMediaEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var group = app.MapGroup("/media").RequireAuthorization("PowerUserOrAdmin");
+        var group = endpoints.MapGroup("/media").RequireAuthorization("PowerUserOrAdmin");
 
         group.MapPost("/covers", async (HttpRequest request, IMediaService service) =>
         {

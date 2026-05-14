@@ -5,9 +5,9 @@ namespace FilmAPI.Endpoints;
 
 public static class SaleEndpoints
 {
-    public static void MapSaleEndpoints(this WebApplication app)
+    public static void MapSaleEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var group = app.MapGroup("/cinemas/{cinemaId}/sale");
+        var group = endpoints.MapGroup("/cinemas/{cinemaId}/sale");
 
         group.MapGet("", async (int cinemaId, ISalaService service) =>
             await service.GetByCinemaAsync(cinemaId))
@@ -33,7 +33,7 @@ public static class SaleEndpoints
             }
         }).RequireAuthorization("PowerUserOrAdmin");
 
-        var salaGroup = app.MapGroup("/sale");
+        var salaGroup = endpoints.MapGroup("/sale");
 
         salaGroup.MapGet("/{salaId}", async (int salaId, ISalaService service) =>
         {

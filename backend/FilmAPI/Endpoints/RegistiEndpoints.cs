@@ -7,9 +7,9 @@ namespace FilmAPI.Endpoints;
 
 public static class RegistiEndpoints
 {
-    public static void MapRegistiEndpoints(this WebApplication app)
+    public static void MapRegistiEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var group = app.MapGroup("/registi").RequireAuthorization("PowerUserOrAdmin");
+        var group = endpoints.MapGroup("/registi").RequireAuthorization("PowerUserOrAdmin");
 
         group.MapGet("", async (int? page, int? pageSize, string? search, IRegistaService service) =>
         {

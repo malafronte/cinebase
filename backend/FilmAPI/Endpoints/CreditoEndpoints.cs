@@ -7,9 +7,9 @@ namespace FilmAPI.Endpoints;
 
 public static class CreditoEndpoints
 {
-    public static void MapCreditoEndpoints(this WebApplication app)
+    public static void MapCreditoEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        app.MapGet("/credito/me", async (ClaimsPrincipal user, ICreditoService service) =>
+        endpoints.MapGet("/credito/me", async (ClaimsPrincipal user, ICreditoService service) =>
         {
             var userId = int.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier) ?? "0");
             if (userId == 0)
@@ -19,7 +19,7 @@ public static class CreditoEndpoints
             return result is null ? Results.NotFound() : Results.Ok(result);
         }).RequireAuthorization("Authenticated");
 
-        var adminGroup = app.MapGroup("/admin/credito")
+        var adminGroup = endpoints.MapGroup("/admin/credito")
             .RequireAuthorization("CinemaStaffOrPowerUserOrAdmin");
 
         adminGroup.MapGet("/users", async (string? email, HttpContext context, ICreditoService service, ICinemaAccessService accessService) =>

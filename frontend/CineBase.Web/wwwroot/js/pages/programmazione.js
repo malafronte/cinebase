@@ -582,15 +582,15 @@ function goToSchedaFilm(filmId) {
 function getCoverImage(copertinaPath) {
   if (!copertinaPath) return '/assets/images/defaults/cover-default.jpg';
   if (copertinaPath.startsWith('/media/')) {
-    return `http://localhost:5000${copertinaPath}`;
+    return `${copertinaPath}`;
   }
   if (!copertinaPath.includes('/') && !copertinaPath.startsWith('http')) {
-    return `http://localhost:5000/media/${copertinaPath}`;
+    return `/media/${copertinaPath}`;
   }
   if (copertinaPath.startsWith('http')) {
     return copertinaPath;
   }
-  return '/assets/images/defaults/cover-default.jpg';
+  return copertinaPath;
 }
 
 // Cinema Modal

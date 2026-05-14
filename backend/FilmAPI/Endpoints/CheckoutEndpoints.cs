@@ -6,9 +6,9 @@ namespace FilmAPI.Endpoints;
 
 public static class CheckoutEndpoints
 {
-    public static void MapCheckoutEndpoints(this WebApplication app)
+    public static void MapCheckoutEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var checkoutGroup = app.MapGroup("/checkout");
+        var checkoutGroup = endpoints.MapGroup("/checkout");
 
         checkoutGroup.MapGet("/shows/{showId}/seat-map", async (
             int showId,
