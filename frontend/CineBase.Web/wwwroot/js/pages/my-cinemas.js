@@ -187,6 +187,26 @@ function renderCinemaDetail() {
   if (tipologieEl) tipologieEl.innerHTML = tipologie;
 
   updatePreferredCinemaButton(cinema.id);
+  updateCinemaSeo(cinema);
+}
+
+function updateCinemaSeo(cinema) {
+  if (!window.SEO || !cinema) return;
+
+  const canonicalPath = window.Routes?.getPath?.(window.Routes.NAMES.CINEMA_DETAIL, { id: cinema.id }) || `/cinema/${encodeURIComponent(cinema.id)}`;
+  const detailParts = [cinema.citta, cinema.indirizzo].filter(Boolean);
+  let description = `Consulta programmazione, sale e servizi del cinema ${cinema.nome} su CineBase.`;
+
+  if (detailParts.length) {
+    description = `Scopri orari, sale e programmazione di ${cinema.nome} a ${detailParts.join(', ')} con la rete CineBase.`;
+  }
+
+  window.SEO.update({
+    title: `${cinema.nome} | Programmazione e sale | CineBase`,
+    description,
+    canonicalPath,
+    robots: 'index,follow'
+  });
 }
 
 function getLocalPreferredCinemaId() {

@@ -18,7 +18,7 @@ Branch target suggerito: `dev_iteration_5_1`
 | FASE 3 - Clean routes frontend su ASP.NET Core con redirect legacy `.html` | **Completata** | 2026-05-14 | `CineBase.Web` serve le URL canoniche pulite; redirect 301 legacy `.html` con query preservate; `/api/*` e asset esclusi dal routing pagina; route guard/template loader compatibili con path canonici; 398/398 PASS |
 | FASE 4 - Migrazione helper shared, navigazione e flussi auth/checkout | **Completata** | 2026-05-14 | Link, CTA, redirect auth/checkout/admin e navigazione pubblica migrati alle route canoniche; `.html` residuo solo in compat layer e component loader |
 | FASE 4.1 - Audit frontend post-migrazione, cleanup legacy e consolidamento routing | **Completata** | 2026-05-15 | Audit consolidato nella fonte unica; rimossi residui frontend verificati, corretto il loader admin, refactor minimo di `Program.cs`; 398/398 PASS |
-| FASE 5 - Hardening SEO tecnico di base | **Da fare** | - | `title`, `description`, canonical, robots, sitemap, `noindex` coerente sulle superfici consolidate dopo FASE 4.1 |
+| FASE 5 - Hardening SEO tecnico di base | **Completata** | 2026-05-15 | Metadata minimi allineati sulle route canoniche, `seo.js` per detail dinamici, `robots.txt`, `sitemap.xml`, `Link rel=canonical` e `X-Robots-Tag` sulle superfici `noindex` |
 | FASE 6 - SEO reale per superfici pubbliche ad alto valore | **Da fare** | - | HTML iniziale più ricco e strategia progressiva per home, scheda film e pagine cinema |
 | FASE 7 - Predisposizione deploy dual-mode: ASP.NET Core hosted + edge export | **Da fare** | - | Il frontend non deve dipendere strettamente dal web server .NET; rewrites e artefatti basati sul routing consolidato post-FASE 4.1 |
 | FASE 8 - Strategia alternativa conservativa e fallback plan | **Da fare** | - | Documentazione di un piano B se `/api` non può essere introdotto subito |
@@ -895,6 +895,27 @@ Verifiche eseguite:
 - tutte le pagine pubbliche canoniche hanno metadata minimi corretti;
 - le pagine utility e admin hanno `noindex` coerente;
 - sitemap e robots sono presenti e consistenti.
+
+## 14.6 Esito implementazione
+
+Data completamento: 2026-05-15
+
+- `frontend/CineBase.Web/wwwroot/js/seo.js`: nuovo helper condiviso che sincronizza `title`, `description`, `canonical`, `robots`, Open Graph e Twitter card a partire dalle route canoniche consolidate.
+- Pagine pubbliche indicizzabili (`index.html`, `programmazione.html`, `scheda-film.html`, `my-cinemas.html`, `privacy.html`, `cookie.html`, `termini-condizioni.html`): head HTML aggiornato con metadata SEO minimi coerenti.
+- Pagine utility, area account, checkout e backoffice: aggiunti `meta description`, `canonical` canonico e `robots noindex,nofollow` coerenti con la tassonomia FASE 5.
+- `frontend/CineBase.Web/Program.cs`: aggiunti `GET /robots.txt` e `GET /sitemap.xml`; introdotti header `Link rel="canonical"` su tutte le route pagina e `X-Robots-Tag: noindex, nofollow` sulle superfici non indicizzabili.
+- Hardening specifico del fallback condiviso `/film`: la route senza identificativo resta servita come rete di sicurezza tecnica, ma viene ora marcata `noindex` lato server per non competere con i detail canonici reali.
+- `scheda-film.js` e `my-cinemas.js`: title, description, canonical e metadata social vengono raffinati lato client quando sono disponibili i dati reali di film e cinema.
+- `sitemap.xml`: include sempre le superfici statiche indicizzabili e prova ad aggiungere anche detail film/cinema quando il backend canonico è raggiungibile; in caso contrario resta disponibile una sitemap valida con il perimetro statico minimo.
+
+Verifiche eseguite:
+
+- `node --check frontend/CineBase.Web/wwwroot/js/seo.js`: OK.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/scheda-film.js`: OK.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/my-cinemas.js`: OK.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: OK, 0 warning, 0 errori.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: 398/398 PASS, 0 FAIL, 0 SKIP.
+- Smoke HTTP dedicato su istanza temporanea frontend: `robots.txt` 200, `sitemap.xml` 200, header `X-Robots-Tag` su `/film`, header `Link rel=canonical` su `/film` e `/programmazione` verificati.
 
 ---
 

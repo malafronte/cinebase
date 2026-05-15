@@ -2,6 +2,30 @@
 
 ## 2026-05-15
 
+### Iterazione 5.1 — FASE 5 completata: hardening SEO tecnico di base
+
+#### Added — SEO helper e superfici tecniche
+- `frontend/CineBase.Web/wwwroot/js/seo.js`: nuovo helper condiviso che allinea `title`, `description`, `canonical`, `robots`, Open Graph e Twitter card alle route canoniche consolidate.
+- `frontend/CineBase.Web/Program.cs`: aggiunti `GET /robots.txt` e `GET /sitemap.xml` per esporre artefatti SEO coerenti con il routing MPA canonico.
+
+#### Changed — Metadata e indicizzazione
+- `frontend/CineBase.Web/wwwroot/index.html`, `programmazione.html`, `scheda-film.html`, `my-cinemas.html`, `privacy.html`, `cookie.html`, `termini-condizioni.html`: aggiunti metadata SEO minimi per le superfici pubbliche indicizzabili.
+- Pagine auth, account, checkout e backoffice: aggiunti `meta description`, `canonical` e `robots="noindex,nofollow"` coerenti con la tassonomia `utility/admin noindex pages`.
+- `frontend/CineBase.Web/wwwroot/js/pages/scheda-film.js` e `my-cinemas.js`: title, description, canonical e metadata social vengono raffinati quando i detail reali sono caricati lato client.
+
+#### Fixed — Fallback e enforcement server-side
+- `frontend/CineBase.Web/Program.cs`: ogni route pagina espone ora header `Link rel="canonical"`; le superfici non indicizzabili espongono anche `X-Robots-Tag: noindex, nofollow`.
+- `frontend/CineBase.Web/Program.cs`: il fallback tecnico `/film` senza identificativo viene marcato `noindex` per evitare collisioni SEO con i detail reali `/film/{id}`.
+- `sitemap.xml`: pubblica sempre l'insieme statico indicizzabile e prova ad arricchirsi con detail film/cinema quando il backend canonico è disponibile, senza andare in errore se il backend non è raggiungibile.
+
+#### Verified
+- `node --check frontend/CineBase.Web/wwwroot/js/seo.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/scheda-film.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/my-cinemas.js`: **OK**.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK** (0 warning, 0 errori).
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **398/398 PASS**.
+- Smoke HTTP su istanza temporanea frontend: `robots.txt` **200**, `sitemap.xml` **200**, `X-Robots-Tag` su `/film` e `Link rel="canonical"` su `/film` e `/programmazione` verificati.
+
 ### Iterazione 5.1 — FASE 4.1 completata: cleanup mirato e consolidamento routing
 
 #### Fixed — Loader admin e residui orfani

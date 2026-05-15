@@ -112,6 +112,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const cinemaParam = params.get('cinema');
 
   if (!filmId) {
+    window.SEO?.setNoindex?.();
     showError('ID film non specificato');
     return;
   }
@@ -187,6 +188,8 @@ function renderFilm() {
   const title = document.getElementById('film-title');
   if (title) title.textContent = filmData.titolo;
 
+  updateFilmSeo();
+
   // Duration
   const duration = document.getElementById('film-duration');
   if (duration) {
@@ -255,6 +258,41 @@ function renderFilm() {
 
   // Store show calendar
   showCalendar = filmData.showCalendar || [];
+}
+
+function updateFilmSeo() {
+  if (!window.SEO || !filmData) return;
+
+  const resolvedFilmId = filmData.id || filmId;
+  const canonicalPath = window.Routes?.getPath?.(window.Routes.NAMES.FILM_DETAIL, { id: resolvedFilmId }) || `/film/${encodeURIComponent(resolvedFilmId)}`;
+  const categoryLabel = (filmData.categorie || []).map(c => c.nome).filter(Boolean).slice(0, 3).join(', ');
+  const directorLabel = [filmData.registaNome, filmData.registaCognome].filter(Boolean).join(' ').trim();
+  const summaryParts = [];
+
+  if (categoryLabel) summaryParts.push(categoryLabel);
+  if (filmData.durata) summaryParts.push(`${filmData.durata} min`);
+  if (directorLabel) summaryParts.push(`regia di ${directorLabel}`);
+
+  let description = `Consulta trama, cast e spettacoli di ${filmData.titolo} su CineBase.`;
+  if (filmData.descrizioneLunga) {
+    description = truncateSeoText(filmData.descrizioneLunga, 155);
+  } else if (summaryParts.length) {
+    description = `Scopri ${filmData.titolo} su CineBase: ${summaryParts.join(' · ')}.`;
+  }
+
+  window.SEO.update({
+    title: `${filmData.titolo} | Trama, orari e spettacoli | CineBase`,
+    description,
+    canonicalPath,
+    imagePath: getCoverImage(filmData.copertinaPath),
+    robots: resolvedFilmId ? 'index,follow' : 'noindex,nofollow'
+  });
+}
+
+function truncateSeoText(text, maxLength) {
+  const normalized = String(text || '').replace(/\s+/g, ' ').trim();
+  if (normalized.length <= maxLength) return normalized;
+  return normalized.slice(0, maxLength - 1).trimEnd() + '…';
 }
 
 function renderCinemaInfo() {

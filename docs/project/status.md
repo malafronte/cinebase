@@ -16,7 +16,7 @@ Data aggiornamento: 2026-05-15
 | FASE 3 - Clean routes frontend ASP.NET Core | **Completata** | 2026-05-14 | `CineBase.Web` serve route canoniche pulite, redirect 301 legacy `.html` con query preservate, path dinamici `/film`, `/cinema`, `/prenotazione` supportati, `/api/*` e asset esclusi; route guard/template loader allineati; 398/398 PASS |
 | FASE 4 - Migrazione helper shared e navigazione | **Completata** | 2026-05-14 | Helper Routes estesi; route guard/auth/admin shell/navbar/footer e flussi checkout/account/admin migrati a URL canoniche; `.html` residuo solo in compat/component layer; 398/398 PASS |
 | FASE 4.1 - Audit frontend post-migrazione e consolidamento routing | **Completata** | 2026-05-15 | Audit consolidato nella fonte unica; corretti loader/admin shell, rimossi residui frontend verificati, refactor minimo di `Program.cs`; frontend build OK, backend test 398/398 PASS |
-| FASE 5 - Hardening SEO tecnico | **Da fare** | — | Metadata e canonical sulle superfici consolidate dopo FASE 4.1 |
+| FASE 5 - Hardening SEO tecnico | **Completata** | 2026-05-15 | Metadata minimi su pagine canoniche, `seo.js` per detail dinamici, `robots.txt`, `sitemap.xml`, canonical header e `noindex` coerente |
 | FASE 6 - SEO reale superfici pubbliche | **Da fare** | — | |
 | FASE 7 - Predisposizione deploy dual-mode | **Da fare** | — | Rewrites e artefatti basati sul routing consolidato post-FASE 4.1 |
 | FASE 8 - Strategia alternativa conservativa | **Da fare** | — | |
@@ -98,6 +98,25 @@ Data completamento: 2026-05-15
 - `node --check` su `routes.js`, `route-guard.js`, `template-loader.js`, `api.js`, `auth.js`: **OK**.
 - `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK** (0 warning, 0 errori).
 - `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **398/398 PASS, 0 FAIL, 0 SKIP**.
+
+### Riepilogo FASE 5 — Hardening SEO tecnico
+
+Data: 2026-05-15
+
+- `frontend/CineBase.Web/wwwroot/js/seo.js`: nuovo helper condiviso per `title`, `description`, `canonical`, `robots`, Open Graph e Twitter card coerenti con le route canoniche.
+- Pagine pubbliche indicizzabili aggiornate con metadata SEO minimi direttamente nell'HTML; pagine utility/account/checkout/admin marcate con `noindex,nofollow` e canonical coerente.
+- `frontend/CineBase.Web/Program.cs`: aggiunti `robots.txt`, `sitemap.xml`, header `Link rel="canonical"` su tutte le pagine e `X-Robots-Tag` sulle superfici non indicizzabili.
+- `scheda-film.js` e `my-cinemas.js`: metadata raffinati con titolo e descrizione reali quando vengono caricati i dati del detail.
+- La route di sicurezza `/film` senza identificativo non è più candidabile all'indice: resta disponibile come fallback tecnico ma viene esplicitamente marcata `noindex` lato server.
+- `sitemap.xml` pubblica sempre le superfici statiche indicizzabili e aggiunge i detail dinamici quando il backend canonico è raggiungibile.
+
+**Verifiche**:
+- `node --check frontend/CineBase.Web/wwwroot/js/seo.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/scheda-film.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/my-cinemas.js`: **OK**.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK** (0 warning, 0 errori).
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **398/398 PASS, 0 FAIL, 0 SKIP**.
+- Smoke HTTP su istanza temporanea frontend: `robots.txt` **200**, `sitemap.xml` **200**, `X-Robots-Tag` su `/film` e `Link rel="canonical"` su `/film` e `/programmazione` verificati.
 
 ## Stato Iterazione 5
 

@@ -1,3 +1,6 @@
+using System.Text.Json;
+using System.Xml.Linq;
+
 var builder = WebApplication.CreateBuilder(args);
 var backendBaseUrl = (builder.Configuration["CineBase:BackendBaseUrl"]
     ?? Environment.GetEnvironmentVariable("CINEBASE_BACKEND_BASE_URL")
@@ -36,65 +39,200 @@ app.UseStaticFiles();
 
 app.MapMethods("/api/{**path}", ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"], ProxyApiRequestAsync);
 app.MapGet("/favicon.ico", () => Results.NoContent());
+app.MapGet("/robots.txt", GetRobotsTxt);
+app.MapGet("/sitemap.xml", GenerateSitemapAsync);
 
 MapPages(
-    ("/", "index.html"),
-    ("/programmazione", "programmazione.html"),
-    ("/film", "scheda-film.html"),
-    ("/film/{idSlug}", "scheda-film.html"),
-    ("/cinema", "my-cinemas.html"),
-    ("/cinema/{idSlug}", "my-cinemas.html"),
-    ("/privacy", "privacy.html"),
-    ("/cookie", "cookie.html"),
-    ("/termini-e-condizioni", "termini-condizioni.html")
+    new PageRoute("/", "index.html", true),
+    new PageRoute("/programmazione", "programmazione.html", true),
+    new PageRoute("/film", "scheda-film.html", false),
+    new PageRoute("/film/{idSlug}", "scheda-film.html", true),
+    new PageRoute("/cinema", "my-cinemas.html", true),
+    new PageRoute("/cinema/{idSlug}", "my-cinemas.html", true),
+    new PageRoute("/privacy", "privacy.html", true),
+    new PageRoute("/cookie", "cookie.html", true),
+    new PageRoute("/termini-e-condizioni", "termini-condizioni.html", true)
 );
 
 MapPages(
-    ("/accedi", "login.html"),
-    ("/registrati", "registrazione.html"),
-    ("/password/dimenticata", "recupera-password.html"),
-    ("/password/reimposta", "reimposta-password.html"),
-    ("/accesso/social/callback", "social-login-complete.html"),
-    ("/account/cancellazione/conferma", "conferma-cancellazione.html"),
-    ("/account", "profilo.html")
+    new PageRoute("/accedi", "login.html", false),
+    new PageRoute("/registrati", "registrazione.html", false),
+    new PageRoute("/password/dimenticata", "recupera-password.html", false),
+    new PageRoute("/password/reimposta", "reimposta-password.html", false),
+    new PageRoute("/accesso/social/callback", "social-login-complete.html", false),
+    new PageRoute("/account/cancellazione/conferma", "conferma-cancellazione.html", false),
+    new PageRoute("/account", "profilo.html", false)
 );
 
 MapPages(
-    ("/prenotazione/posti", "acquista.html"),
-    ("/prenotazione/posti/{showId}", "acquista.html"),
-    ("/prenotazione/pagamento", "pagamento.html"),
-    ("/prenotazione/pagamento/{orderId}", "pagamento.html"),
-    ("/prenotazione/esito", "esito-acquisto.html"),
-    ("/prenotazione/esito/{orderId}", "esito-acquisto.html")
+    new PageRoute("/prenotazione/posti", "acquista.html", false),
+    new PageRoute("/prenotazione/posti/{showId}", "acquista.html", false),
+    new PageRoute("/prenotazione/pagamento", "pagamento.html", false),
+    new PageRoute("/prenotazione/pagamento/{orderId}", "pagamento.html", false),
+    new PageRoute("/prenotazione/esito", "esito-acquisto.html", false),
+    new PageRoute("/prenotazione/esito/{orderId}", "esito-acquisto.html", false)
 );
 
 MapPages(
-    ("/admin", "dashboard.html"),
-    ("/admin/films", "films.html"),
-    ("/admin/registi", "registi.html"),
-    ("/admin/cinema", "cinemas.html"),
-    ("/admin/shows", "shows.html"),
-    ("/admin/categorie", "categorie.html"),
-    ("/admin/sale", "sale.html"),
-    ("/admin/credito/ricariche", "ricarica-credito.html"),
-    ("/admin/biglietti/validazione", "validazione-biglietti.html"),
-    ("/admin/utenti", "utenti.html"),
-    ("/admin/rimborsi/revisioni", "refund-review.html")
+    new PageRoute("/admin", "dashboard.html", false),
+    new PageRoute("/admin/films", "films.html", false),
+    new PageRoute("/admin/registi", "registi.html", false),
+    new PageRoute("/admin/cinema", "cinemas.html", false),
+    new PageRoute("/admin/shows", "shows.html", false),
+    new PageRoute("/admin/categorie", "categorie.html", false),
+    new PageRoute("/admin/sale", "sale.html", false),
+    new PageRoute("/admin/credito/ricariche", "ricarica-credito.html", false),
+    new PageRoute("/admin/biglietti/validazione", "validazione-biglietti.html", false),
+    new PageRoute("/admin/utenti", "utenti.html", false),
+    new PageRoute("/admin/rimborsi/revisioni", "refund-review.html", false)
 );
 
 app.Run();
 
-void MapPage(string route, string fileName)
+void MapPage(PageRoute page)
 {
-    app.MapGet(route, () => Results.File(Path.Combine(webRootPath, fileName), "text/html; charset=utf-8"));
+    app.MapGet(page.Route, (HttpContext context) =>
+    {
+        ApplySeoHeaders(context, page.Indexable);
+        return Results.File(Path.Combine(webRootPath, page.FileName), "text/html; charset=utf-8");
+    });
 }
 
-void MapPages(params (string Route, string FileName)[] pages)
+void MapPages(params PageRoute[] pages)
 {
-    foreach (var (route, fileName) in pages)
+    foreach (var page in pages)
     {
-        MapPage(route, fileName);
+        MapPage(page);
     }
+}
+
+static void ApplySeoHeaders(HttpContext context, bool indexable)
+{
+    var canonicalPath = context.Request.Path.HasValue ? context.Request.Path.Value! : "/";
+    if (canonicalPath.Length > 1 && canonicalPath.EndsWith('/'))
+    {
+        canonicalPath = canonicalPath.TrimEnd('/');
+    }
+
+    var canonicalUrl = $"{context.Request.Scheme}://{context.Request.Host}{canonicalPath}";
+    context.Response.Headers["Link"] = $"<{canonicalUrl}>; rel=\"canonical\"";
+
+    if (!indexable)
+    {
+        context.Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
+    }
+}
+
+static IResult GetRobotsTxt(HttpContext context)
+{
+    var sitemapUrl = $"{context.Request.Scheme}://{context.Request.Host}/sitemap.xml";
+    var content = string.Join("\n",
+    [
+        "User-agent: *",
+        "Allow: /",
+        "Disallow: /api/",
+        string.Empty,
+        $"Sitemap: {sitemapUrl}"
+    ]);
+
+    return Results.Text(content, "text/plain; charset=utf-8");
+}
+
+static async Task<IResult> GenerateSitemapAsync(HttpContext context, IHttpClientFactory httpClientFactory, CancellationToken cancellationToken)
+{
+    var baseUrl = $"{context.Request.Scheme}://{context.Request.Host}";
+    var urls = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        baseUrl + "/",
+        baseUrl + "/programmazione",
+        baseUrl + "/cinema",
+        baseUrl + "/privacy",
+        baseUrl + "/cookie",
+        baseUrl + "/termini-e-condizioni"
+    };
+
+    var client = httpClientFactory.CreateClient("backend-api");
+
+    try
+    {
+        foreach (var filmId in await FetchIdsAsync(client, "/api/films?page=1&pageSize=5000", cancellationToken))
+        {
+            urls.Add(baseUrl + "/film/" + Uri.EscapeDataString(filmId.ToString()));
+        }
+    }
+    catch
+    {
+        // Keep the static sitemap available even if backend data is temporarily unavailable.
+    }
+
+    try
+    {
+        foreach (var cinemaId in await FetchIdsAsync(client, "/api/my-cinemas", cancellationToken))
+        {
+            urls.Add(baseUrl + "/cinema/" + Uri.EscapeDataString(cinemaId.ToString()));
+        }
+    }
+    catch
+    {
+        // Keep the static sitemap available even if backend data is temporarily unavailable.
+    }
+
+    var ns = XNamespace.Get("http://www.sitemaps.org/schemas/sitemap/0.9");
+    var document = new XDocument(
+        new XDeclaration("1.0", "utf-8", null),
+        new XElement(ns + "urlset",
+            urls.OrderBy(url => url, StringComparer.OrdinalIgnoreCase)
+                .Select(url => new XElement(ns + "url", new XElement(ns + "loc", url)))));
+
+    var xml = (document.Declaration is null ? string.Empty : document.Declaration + "\n")
+        + document.Root?.ToString() ?? string.Empty;
+
+    return Results.Text(xml, "application/xml; charset=utf-8");
+}
+
+static async Task<List<int>> FetchIdsAsync(HttpClient client, string requestUri, CancellationToken cancellationToken)
+{
+    using var response = await client.GetAsync(requestUri, cancellationToken);
+    response.EnsureSuccessStatusCode();
+
+    await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+    using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+
+    return ExtractIds(document.RootElement);
+}
+
+static List<int> ExtractIds(JsonElement root)
+{
+    IEnumerable<JsonElement> items = Enumerable.Empty<JsonElement>();
+
+    if (root.ValueKind == JsonValueKind.Array)
+    {
+        items = root.EnumerateArray();
+    }
+    else if (root.ValueKind == JsonValueKind.Object)
+    {
+        if (root.TryGetProperty("items", out var pagedItems) && pagedItems.ValueKind == JsonValueKind.Array)
+        {
+            items = pagedItems.EnumerateArray();
+        }
+        else if (root.TryGetProperty("$values", out var values) && values.ValueKind == JsonValueKind.Array)
+        {
+            items = values.EnumerateArray();
+        }
+    }
+
+    var ids = new List<int>();
+    foreach (var item in items)
+    {
+        if (item.ValueKind == JsonValueKind.Object
+            && item.TryGetProperty("id", out var idElement)
+            && idElement.TryGetInt32(out var id))
+        {
+            ids.Add(id);
+        }
+    }
+
+    return ids;
 }
 
 static async Task ProxyApiRequestAsync(HttpContext context, IHttpClientFactory httpClientFactory)
@@ -240,3 +378,5 @@ static string BuildQueryString(HttpRequest request, params string[] excludedKeys
 
     return queryParts.Count == 0 ? string.Empty : "?" + string.Join("&", queryParts);
 }
+
+readonly record struct PageRoute(string Route, string FileName, bool Indexable);
