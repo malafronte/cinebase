@@ -1,5 +1,70 @@
 # Changelog Progetto
 
+## 2026-05-15
+
+### Iterazione 5.1 — FASE 4.1 completata: cleanup mirato e consolidamento routing
+
+#### Fixed — Loader admin e residui orfani
+- `frontend/CineBase.Web/wwwroot/js/template-loader.js`: `/admin` e tutte le route admin legacy/canoniche vengono ora trattate come `admin shell`, evitando il fetch di `navbar-admin.html` e `footer-admin.html`.
+- `frontend/CineBase.Web/wwwroot/js/template-loader.js`: il caricamento di `cookie-banner.js` resta coerente anche sulle superfici admin, indipendentemente dall'ordine di bootstrap tra loader e admin shell.
+- `frontend/CineBase.Web/wwwroot/components/footer-admin.html`: rimosso come file orfano.
+
+#### Changed — Cleanup frontend a basso rischio
+- `frontend/CineBase.Web/wwwroot/js/routes.js`: rimossi gli export pubblici non consumati `buildUrl`, `LEGACY_PATHS`, `CANONICAL` e `LEGACY_TO_NAME`; il compat layer interno resta attivo dove serve.
+- `frontend/CineBase.Web/wwwroot/js/route-guard.js`: rimossi gli eventi custom `routeguard:*` senza listener nel repository.
+- `frontend/CineBase.Web/wwwroot/js/api.js`: rimosso `API.getAccountSecurity()` perché il consumer reale usa `Auth.getAccountSecurity()`.
+- `frontend/CineBase.Web/Program.cs`: refactor minimo dei mapping pagina tramite `MapPages(...)`, senza variazioni funzionali dei path canonici o dei redirect legacy.
+
+#### Notes
+- Fonte unica dettagliata dell'audit e dello stato finale della fase: `docs/project/dev_iteration/5.1/FASE4_1_AuditFrontend.md`.
+- Compat layer mantenuto intenzionalmente: redirect legacy `.html`, mapping legacy in `routes.js`, parsing legacy nei page script e fallback server-side senza ID ancora classificati come reti di sicurezza.
+- I fallback server-side `/film` e `/prenotazione/*` senza identificativo non sono stati irrigiditi in questa voce per evitare regressioni fuori perimetro.
+
+#### Verified
+- `node --check frontend/CineBase.Web/wwwroot/js/routes.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/route-guard.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/template-loader.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/api.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/auth.js`: **OK**.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **0w/0e**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **398/398 PASS**.
+
+### Iterazione 5.1 — FASE 4.1: audit statico frontend completato
+
+#### Changed — Classificazione residui frontend
+- Audit completato su `frontend/CineBase.Web/Program.cs`, `routes.js`, `route-guard.js`, `template-loader.js`, `admin-shell.js`, `api.js`, `auth.js`, componenti HTML e page script.
+- `Program.cs`: nessun metodo morto rilevato; confermati invece compat layer attivi e struttura migliorabile per duplicazioni con il routing JS.
+- Compat layer classificati come ancora attivi: redirect legacy `.html`, mapping `LEGACY_TO_NAME`, parsing query legacy nei page script che supportano ancora il cutover e il rollback.
+
+#### Found — Candidati cleanup e fragilità
+- `frontend/CineBase.Web/wwwroot/components/footer-admin.html`: componente di fatto irraggiungibile nel bootstrap corrente.
+- `frontend/CineBase.Web/wwwroot/js/template-loader.js`: reference fantasma a `navbar-admin.html`, file non presente in `wwwroot/components`.
+- `frontend/CineBase.Web/wwwroot/js/routes.js`: export pubblici non consumati (`buildUrl`, `LEGACY_PATHS`, esposizione diretta di `CANONICAL`/`LEGACY_TO_NAME`).
+- `frontend/CineBase.Web/wwwroot/js/route-guard.js`: eventi `routeguard:*` emessi senza listener noti nel repository.
+- `frontend/CineBase.Web/Program.cs`: fallback `/film`, `/prenotazione/posti`, `/prenotazione/pagamento`, `/prenotazione/esito` senza identificativo classificati come reti di sicurezza da rivalutare, non come flussi canonici target.
+
+#### Notes
+- Fonte unica dettagliata dell'audit: `docs/project/dev_iteration/5.1/FASE4_1_AuditFrontend.md`.
+- Nessun cleanup o refactor applicato in questa voce: la fase documenta l'audit e separa chiaramente i residui legacy ancora necessari dai candidati morti o ridondanti.
+- Le fasi successive restano allineate al principio di non rimuovere il compat layer senza decisione esplicita e verifica dedicata.
+
+#### Verified
+- Nessun test automatico eseguito: audit statico/documentale.
+
+### Iterazione 5.1 — FASE 4.1 pianificata: audit frontend post-migrazione e consolidamento routing
+
+#### Added — Documentazione di piano e stato
+- `docs/project/dev_iteration/5.1/PianoDiLavoro.md`: aggiunta `FASE 4.1` dedicata ad audit frontend post-migrazione, classificazione del codice (`attivo`, `compat layer temporaneo`, `probabilmente morto`, `morto verificato`), consolidamento di `frontend/CineBase.Web/Program.cs` e impatto sulle fasi successive.
+- `docs/project/status.md`: aggiornata la tabella di avanzamento Iterazione 5.1 con `FASE 4.1` in corso e aggiunto riepilogo sintetico del suo perimetro.
+
+#### Notes
+- La `FASE 4.1` nasce per separare il consolidamento post-migrazione dal lavoro SEO della `FASE 5`, evitando cleanup fuori piano o rimozioni premature del compat layer.
+- Il compat layer legacy resta transitorio ma ancora attivo finché l'audit non distingue chiaramente ciò che è necessario da ciò che è davvero morto o ridondante.
+- Le fasi successive (`FASE 5`, `FASE 7`, `FASE 9`, `FASE 10`) vengono riallineate per dipendere dal routing consolidato e dall'inventario prodotto dalla `FASE 4.1`.
+
+#### Verified
+- Nessun test automatico eseguito: aggiornamento documentale/pianificazione.
+
 ## 2026-05-14
 
 ### Iterazione 5.1 — Fix post-FASE 4: proxy dev `/api` e social login con acceptance legale

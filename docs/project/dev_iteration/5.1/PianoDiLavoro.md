@@ -17,12 +17,13 @@ Branch target suggerito: `dev_iteration_5_1`
 | FASE 2 - Namespace API `/api` e compat layer transitorio | **Completata** | 2026-05-14 | 16 endpoint rifattorizzati a `IEndpointRouteBuilder`; `app.MapGroup("/api")` in `Program.cs`; legacy root alias preservati; Stripe webhook e OIDC callback immutati; frontend `api.js`/`auth.js`/page JS con `/api` prefix e 0 hardcoded `localhost:5000`; 398/398 PASS |
 | FASE 3 - Clean routes frontend su ASP.NET Core con redirect legacy `.html` | **Completata** | 2026-05-14 | `CineBase.Web` serve le URL canoniche pulite; redirect 301 legacy `.html` con query preservate; `/api/*` e asset esclusi dal routing pagina; route guard/template loader compatibili con path canonici; 398/398 PASS |
 | FASE 4 - Migrazione helper shared, navigazione e flussi auth/checkout | **Completata** | 2026-05-14 | Link, CTA, redirect auth/checkout/admin e navigazione pubblica migrati alle route canoniche; `.html` residuo solo in compat layer e component loader |
-| FASE 5 - Hardening SEO tecnico di base | **Da fare** | - | `title`, `description`, canonical, robots, sitemap, `noindex` coerente |
+| FASE 4.1 - Audit frontend post-migrazione, cleanup legacy e consolidamento routing | **Completata** | 2026-05-15 | Audit consolidato nella fonte unica; rimossi residui frontend verificati, corretto il loader admin, refactor minimo di `Program.cs`; 398/398 PASS |
+| FASE 5 - Hardening SEO tecnico di base | **Da fare** | - | `title`, `description`, canonical, robots, sitemap, `noindex` coerente sulle superfici consolidate dopo FASE 4.1 |
 | FASE 6 - SEO reale per superfici pubbliche ad alto valore | **Da fare** | - | HTML iniziale più ricco e strategia progressiva per home, scheda film e pagine cinema |
-| FASE 7 - Predisposizione deploy dual-mode: ASP.NET Core hosted + edge export | **Da fare** | - | Il frontend non deve dipendere strettamente dal web server .NET |
+| FASE 7 - Predisposizione deploy dual-mode: ASP.NET Core hosted + edge export | **Da fare** | - | Il frontend non deve dipendere strettamente dal web server .NET; rewrites e artefatti basati sul routing consolidato post-FASE 4.1 |
 | FASE 8 - Strategia alternativa conservativa e fallback plan | **Da fare** | - | Documentazione di un piano B se `/api` non può essere introdotto subito |
-| FASE 9 - Test automatici, smoke routing e verifiche manuali | **Da fare** | - | Nessuna regressione su auth, checkout, admin, deep link, metadata e routing |
-| FASE 10 - Documentazione finale, cutover e rollback | **Da fare** | - | Changelog, status, note deploy, criteri di accettazione e rimozione alias legacy |
+| FASE 9 - Test automatici, smoke routing e verifiche manuali | **Da fare** | - | Nessuna regressione su auth, checkout, admin, deep link, metadata e routing; includere compat layer residuo e cleanup emersi dalla FASE 4.1 |
+| FASE 10 - Documentazione finale, cutover e rollback | **Da fare** | - | Changelog, status, note deploy, criteri di accettazione, consuntivo FASE 4.1 e rimozione alias legacy |
 
 ---
 
@@ -334,6 +335,8 @@ Esempi:
 - redirect legacy dalle vecchie `.html`;
 - centralizzazione route manifest lato frontend;
 - revisione di route guard, auth redirect, admin shell, navbar, footer e page scripts;
+- audit frontend post-migrazione con classificazione `attivo` / `compat layer temporaneo` / `probabilmente morto` / `morto verificato`;
+- consolidamento del routing frontend/server e di `frontend/CineBase.Web/Program.cs` dopo audit;
 - hardening SEO tecnico di base;
 - predisposizione a deploy dual-mode;
 - documentazione di strategia alternativa conservativa e strategia edge;
@@ -430,11 +433,12 @@ Ordine consigliato:
 4. aggiornamento del frontend per usare `/api` e route canoniche;
 5. clean routes lato frontend server;
 6. redirect legacy `.html`;
-7. hardening SEO tecnico;
-8. predisposizione dual-mode edge/static;
-9. test completi e smoke;
-10. documentazione finale;
-11. solo a stabilizzazione avvenuta, valutazione rimozione alias legacy.
+7. audit frontend post-migrazione, classificazione compat/dead code e consolidamento routing;
+8. hardening SEO tecnico;
+9. predisposizione dual-mode edge/static;
+10. test completi e smoke;
+11. documentazione finale;
+12. solo a stabilizzazione avvenuta, valutazione rimozione alias legacy.
 
 ## 8.2 Regole per evitare regressioni gravi
 
@@ -762,6 +766,85 @@ Verifiche eseguite:
 - `dotnet build tests/backend/FilmAPI.Tests.csproj`: OK, 0 warning, 0 errori.
 - `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: 398/398 PASS, 0 FAIL, 0 SKIP.
 
+## 13.6 FASE 4.1 - Audit frontend post-migrazione, cleanup legacy e consolidamento routing
+
+## 13.6.1 Obiettivi
+
+- classificare il codice frontend tra comportamento attivo, compat layer temporaneo, codice probabilmente morto e codice morto verificato;
+- distinguere i residui legacy ancora necessari dai veri refusi post-migrazione;
+- consolidare `frontend/CineBase.Web/Program.cs` e ridurre i punti di drift tra routing server-side e `routes.js`;
+- preparare una base più stabile per le fasi SEO, dual-mode, test finali e documentazione di cutover.
+
+## 13.6.2 Scope
+
+- audit statico di `frontend/CineBase.Web/Program.cs`, `wwwroot/js`, componenti HTML e pagine che partecipano al routing;
+- inventario di route canoniche, redirect legacy `.html`, route tecniche (`/api`, `favicon`, asset`) e fallback dinamici;
+- classificazione per file, helper, export e mapping in quattro categorie: `attivo`, `compat layer temporaneo`, `probabilmente morto`, `morto verificato`;
+- identificazione di duplicazioni o disallineamenti tra `Program.cs`, `routes.js`, `route-guard.js`, `template-loader.js` e page script principali;
+- proposta di refactor minimo e mirato per `Program.cs` e per gli helper di routing condivisi.
+
+## 13.6.3 Non obiettivi
+
+- rimuovere in blocco tutto il compat layer legacy senza verifica e senza finestra di stabilizzazione;
+- cambiare la UX applicativa, la business logic o anticipare lavori SEO delle fasi successive;
+- eliminare i file `.html` fisici da `wwwroot` solo per ragioni estetiche o di naming.
+
+## 13.6.4 Attività dettagliate
+
+1. Eseguire un audit completo del frontend con focus su routing, redirect, component loader, fallback e helper shared.
+2. Produrre un inventario ragionato di simboli, mapping e file, classificandoli come `attivo`, `compat layer temporaneo`, `probabilmente morto` o `morto verificato`.
+3. Verificare in particolare `frontend/CineBase.Web/Program.cs` per capire se contiene codice realmente inutilizzato, fallback ancora necessari o solo struttura migliorabile.
+4. Identificare i punti di drift tra `Program.cs` e `routes.js` che possono generare debito tecnico o divergenze future.
+5. Applicare eventuale cleanup solo sul codice verificato come inutilizzato, seguito da build, `node --check` e grep strutturali coerenti con la migrazione canonica.
+6. Documentare in `status.md`, `changelog.md` e nel presente piano cosa resta come compat layer e cosa viene rimosso o consolidato.
+
+## 13.6.5 Exit criteria
+
+- esiste un inventario frontend aggiornato con classificazione esplicita dei residui legacy e dei candidati dead code;
+- `frontend/CineBase.Web/Program.cs` ha una valutazione documentata dei suoi mapping, helper e fallback;
+- nessun simbolo viene rimosso senza evidenza di inutilizzo o senza una ragione architetturale esplicita;
+- eventuali cleanup o refactor eseguiti non introducono regressioni in build, `node --check`, grep strutturali e test backend esistenti;
+- il compat layer residuo è documentato come temporaneo con motivazione e impatto sul cutover finale.
+
+## 13.6.6 Impatto sulle fasi successive
+
+- **FASE 5**: metadata, canonical e `noindex` verranno applicati solo alle superfici e ai path consolidati, evitando investimenti SEO su fallback destinati a cambiare.
+- **FASE 6**: il lavoro sulle superfici pubbliche ad alto valore partirà da helper e route già ripuliti o almeno classificati, riducendo il rischio di rifare lavoro poco dopo.
+- **FASE 7**: gli artefatti dual-mode (`_redirects`, `vercel.json`, manifest edge) potranno riflettere il routing consolidato reale, non una fotografia mista tra compat layer e canonical path.
+- **FASE 9**: smoke test e grep strutturali potranno includere verifiche esplicite sul compat layer residuo e sui cleanup effettuati nella FASE 4.1.
+- **FASE 10**: il consuntivo finale potrà documentare con precisione cosa è stato classificato come legacy, cosa è stato rimosso e quale phase-out resta da completare.
+
+## 13.6.7 Esito audit e implementazione
+
+Data completamento: 2026-05-15
+
+Fonte unica dettagliata:
+
+- `docs/project/dev_iteration/5.1/FASE4_1_AuditFrontend.md`
+
+Sintesi:
+
+- `frontend/CineBase.Web/Program.cs` non presenta metodi morti, ma resta strutturalmente verboso e duplicato rispetto al routing JS.
+- Il compat layer è ancora in parte necessario e non va rimosso in blocco senza strategia.
+- Cleanup applicato sul perimetro verificato:
+  - `template-loader.js`: `/admin` e le route admin legacy/canoniche vengono trattate come `admin shell`; rimosse le reference runtime a `navbar-admin.html` e `footer-admin.html`; caricamento `cookie-banner.js` reso coerente anche sulle pagine admin.
+  - `frontend/CineBase.Web/wwwroot/components/footer-admin.html`: rimosso come file orfano.
+  - `routes.js`: rimossi gli export pubblici non consumati `buildUrl`, `LEGACY_PATHS`, `CANONICAL` e `LEGACY_TO_NAME`.
+  - `route-guard.js`: rimossi gli eventi custom `routeguard:*` senza listener nel repository.
+  - `api.js`: rimosso `API.getAccountSecurity()` perché ridondante rispetto al consumer reale `Auth.getAccountSecurity()`.
+  - `frontend/CineBase.Web/Program.cs`: refactor minimo con raggruppamento dei mapping tramite `MapPages(...)`, senza cambi di comportamento.
+- Compat layer mantenuto intenzionalmente:
+  - redirect legacy `.html` lato server;
+  - mapping legacy interno di `routes.js`;
+  - parsing legacy nei page script;
+  - fallback server-side senza ID su `/film` e `/prenotazione/*`, classificati come reti di sicurezza da rivalutare separatamente.
+
+Verifiche eseguite:
+
+- `node --check` su `routes.js`, `route-guard.js`, `template-loader.js`, `api.js`, `auth.js`: OK.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: OK, 0 warning, 0 errori.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: 398/398 PASS, 0 FAIL, 0 SKIP.
+
 ---
 
 ## 14) FASE 5 - Hardening SEO tecnico di base
@@ -1087,10 +1170,11 @@ Per le pagine non indicizzabili verificare:
 1. Aggiornare `docs/project/status.md` con l'avanzamento 5.1.
 2. Aggiornare `docs/project/changelog.md` con le modifiche architetturali.
 3. Documentare:
-   - route canoniche nuove;
-   - route legacy da deprecare;
-   - durata prevista del compat layer;
-   - strategia deploy hosted e edge.
+    - route canoniche nuove;
+    - route legacy da deprecare;
+    - durata prevista del compat layer;
+    - esito della classificazione FASE 4.1 (`attivo`, `compat`, `rimosso`);
+    - strategia deploy hosted e edge.
 4. Preparare un rollback plan.
 
 ## 19.2 Rollback plan minimo

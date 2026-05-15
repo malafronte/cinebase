@@ -1,6 +1,6 @@
 # Stato Progetto
 
-Data aggiornamento: 2026-05-14
+Data aggiornamento: 2026-05-15
 
 ## Branch di lavoro
 - `dev_iteration_5` (iterazione 5 - autenticazione e identità)
@@ -15,12 +15,13 @@ Data aggiornamento: 2026-05-14
 | FASE 2 - Namespace API `/api` e compat layer | **Completata** | 2026-05-14 | 16 endpoint file rifattorizzati a `IEndpointRouteBuilder`; `app.MapGroup("/api")` in `Program.cs`; legacy root alias preservati; Stripe webhook e OIDC callback immutati; frontend `api.js`/`auth.js`/page JS con `/api` prefix; `API_BASE_URL='/api'`; 0 hardcoded `localhost:5000` residui; 398/398 PASS |
 | FASE 3 - Clean routes frontend ASP.NET Core | **Completata** | 2026-05-14 | `CineBase.Web` serve route canoniche pulite, redirect 301 legacy `.html` con query preservate, path dinamici `/film`, `/cinema`, `/prenotazione` supportati, `/api/*` e asset esclusi; route guard/template loader allineati; 398/398 PASS |
 | FASE 4 - Migrazione helper shared e navigazione | **Completata** | 2026-05-14 | Helper Routes estesi; route guard/auth/admin shell/navbar/footer e flussi checkout/account/admin migrati a URL canoniche; `.html` residuo solo in compat/component layer; 398/398 PASS |
-| FASE 5 - Hardening SEO tecnico | **Da fare** | — | |
+| FASE 4.1 - Audit frontend post-migrazione e consolidamento routing | **Completata** | 2026-05-15 | Audit consolidato nella fonte unica; corretti loader/admin shell, rimossi residui frontend verificati, refactor minimo di `Program.cs`; frontend build OK, backend test 398/398 PASS |
+| FASE 5 - Hardening SEO tecnico | **Da fare** | — | Metadata e canonical sulle superfici consolidate dopo FASE 4.1 |
 | FASE 6 - SEO reale superfici pubbliche | **Da fare** | — | |
-| FASE 7 - Predisposizione deploy dual-mode | **Da fare** | — | |
+| FASE 7 - Predisposizione deploy dual-mode | **Da fare** | — | Rewrites e artefatti basati sul routing consolidato post-FASE 4.1 |
 | FASE 8 - Strategia alternativa conservativa | **Da fare** | — | |
-| FASE 9 - Test, smoke routing, verifiche | **Da fare** | — | |
-| FASE 10 - Documentazione finale e cutover | **Da fare** | — | |
+| FASE 9 - Test, smoke routing, verifiche | **Da fare** | — | Includere compat layer residuo e cleanup emersi dalla FASE 4.1 |
+| FASE 10 - Documentazione finale e cutover | **Da fare** | — | Consuntivo FASE 4.1 e piano di phase-out del compat layer |
 
 ### Riepilogo FASE 3 — Clean routes frontend ASP.NET Core
 
@@ -75,6 +76,27 @@ Data: 2026-05-14
 - `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK** (0 warning, 0 errori).
 - `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK** (0 warning, 0 errori).
 - `dotnet build tests/backend/FilmAPI.Tests.csproj`: **OK** (0 warning, 0 errori).
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **398/398 PASS, 0 FAIL, 0 SKIP**.
+
+### FASE 4.1 — Audit frontend post-migrazione e consolidamento routing
+
+Data completamento: 2026-05-15
+
+- Obiettivo: classificare il frontend tra codice attivo, compat layer temporaneo, codice probabilmente morto e codice morto verificato, senza rimuovere alla cieca il layer legacy.
+- Perimetro iniziale: `frontend/CineBase.Web/Program.cs`, `wwwroot/js/routes.js`, `route-guard.js`, `template-loader.js`, `api.js`, `auth.js`, componenti HTML e page script che partecipano al routing.
+- Output atteso: inventario dei residui legacy, raccomandazioni di cleanup sicuro, proposta di consolidamento di `Program.cs` e riduzione dei punti di drift con `routes.js`.
+- Vincolo operativo: nessuna rimozione indiscriminata del compat layer; ogni eventuale cleanup deve essere preceduto da classificazione e verifica.
+- Impatto atteso: baseline più stabile per FASE 5 (SEO tecnico), FASE 7 (dual-mode), FASE 9 (smoke/grep) e FASE 10 (documentazione finale e phase-out legacy).
+
+**Esito**:
+- Fonte unica dettagliata: `docs/project/dev_iteration/5.1/FASE4_1_AuditFrontend.md`.
+- Nessun metodo morto in `Program.cs`; compat layer ancora parzialmente necessario e documentato come residuo temporaneo.
+- Cleanup applicato: rimossi `footer-admin.html`, reference runtime a `navbar-admin.html`/`footer-admin.html`, export non consumati di `routes.js`, eventi `routeguard:*` senza listener e `API.getAccountSecurity()` ridondante.
+- Consolidamento applicato: `template-loader.js` ora tratta coerentemente anche `/admin` come `admin shell`; `Program.cs` raggruppa i mapping pagina via `MapPages(...)` senza cambiare comportamento.
+
+**Verifiche**:
+- `node --check` su `routes.js`, `route-guard.js`, `template-loader.js`, `api.js`, `auth.js`: **OK**.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK** (0 warning, 0 errori).
 - `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **398/398 PASS, 0 FAIL, 0 SKIP**.
 
 ## Stato Iterazione 5

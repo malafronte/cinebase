@@ -182,11 +182,6 @@ var RouteGuard = (function () {
       readyResolver = null;
     }
 
-    if (typeof document !== 'undefined') {
-      document.dispatchEvent(new Event(guardState.allowed ? 'routeguard:authorized' : 'routeguard:blocked'));
-      document.dispatchEvent(new Event('routeguard:resolved'));
-    }
-
     return guardState.allowed;
   }
 

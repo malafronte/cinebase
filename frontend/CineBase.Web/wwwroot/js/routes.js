@@ -213,13 +213,6 @@ var Routes = (function () {
     return pathname + (queryString ? '?' + queryString : '') + hash;
   }
 
-  function buildUrl(name, params, queryParams, hash) {
-    var path = getPath(name, params) || '/';
-    var withQuery = appendQuery(path, queryParams);
-    if (!hash) return withQuery;
-    return withQuery + (String(hash).charAt(0) === '#' ? hash : '#' + hash);
-  }
-
   function toCanonicalUrl(value) {
     if (!isValidInternalPath(value)) return null;
 
@@ -301,17 +294,6 @@ var Routes = (function () {
     return path;
   }
 
-  // Legacy path set (for fast .has() checks)
-  function makeLegacySet() {
-    var s = new Set();
-    for (var p in LEGACY_TO_NAME) {
-      if (LEGACY_TO_NAME.hasOwnProperty(p)) s.add(p);
-    }
-    return s;
-  }
-
-  var LEGACY_PATHS = makeLegacySet();
-
   // Valid redirect check: internal relative path only
   function isValidInternalPath(path) {
     if (!path || typeof path !== 'string') return false;
@@ -324,15 +306,11 @@ var Routes = (function () {
 
   return {
     NAMES: N,
-    CANONICAL: CANONICAL,
-    LEGACY_TO_NAME: LEGACY_TO_NAME,
-    LEGACY_PATHS: LEGACY_PATHS,
     resolveName: resolveName,
     getParams: getParams,
     getPath: getPath,
     getCanonical: getCanonical,
     appendQuery: appendQuery,
-    buildUrl: buildUrl,
     toCanonicalUrl: toCanonicalUrl,
     isValidInternalPath: isValidInternalPath
   };

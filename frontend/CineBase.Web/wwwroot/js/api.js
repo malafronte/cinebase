@@ -370,9 +370,6 @@ deleteFilm: (id) => apiFetch(`/films/${id}`, { method: 'DELETE' }),
     method: 'POST'
   }),
 
-  // Account security (profile)
-  getAccountSecurity: () => apiFetch('/auth/security/me'),
-
   // Admin Utenti (v2 paginato)
   getUtenti: (params = {}) => {
     const query = new URLSearchParams();

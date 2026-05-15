@@ -37,45 +37,64 @@ app.UseStaticFiles();
 app.MapMethods("/api/{**path}", ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"], ProxyApiRequestAsync);
 app.MapGet("/favicon.ico", () => Results.NoContent());
 
-MapPage("/", "index.html");
-MapPage("/programmazione", "programmazione.html");
-MapPage("/film", "scheda-film.html");
-MapPage("/film/{idSlug}", "scheda-film.html");
-MapPage("/cinema", "my-cinemas.html");
-MapPage("/cinema/{idSlug}", "my-cinemas.html");
-MapPage("/privacy", "privacy.html");
-MapPage("/cookie", "cookie.html");
-MapPage("/termini-e-condizioni", "termini-condizioni.html");
-MapPage("/accedi", "login.html");
-MapPage("/registrati", "registrazione.html");
-MapPage("/password/dimenticata", "recupera-password.html");
-MapPage("/password/reimposta", "reimposta-password.html");
-MapPage("/accesso/social/callback", "social-login-complete.html");
-MapPage("/account/cancellazione/conferma", "conferma-cancellazione.html");
-MapPage("/account", "profilo.html");
-MapPage("/prenotazione/posti", "acquista.html");
-MapPage("/prenotazione/posti/{showId}", "acquista.html");
-MapPage("/prenotazione/pagamento", "pagamento.html");
-MapPage("/prenotazione/pagamento/{orderId}", "pagamento.html");
-MapPage("/prenotazione/esito", "esito-acquisto.html");
-MapPage("/prenotazione/esito/{orderId}", "esito-acquisto.html");
-MapPage("/admin", "dashboard.html");
-MapPage("/admin/films", "films.html");
-MapPage("/admin/registi", "registi.html");
-MapPage("/admin/cinema", "cinemas.html");
-MapPage("/admin/shows", "shows.html");
-MapPage("/admin/categorie", "categorie.html");
-MapPage("/admin/sale", "sale.html");
-MapPage("/admin/credito/ricariche", "ricarica-credito.html");
-MapPage("/admin/biglietti/validazione", "validazione-biglietti.html");
-MapPage("/admin/utenti", "utenti.html");
-MapPage("/admin/rimborsi/revisioni", "refund-review.html");
+MapPages(
+    ("/", "index.html"),
+    ("/programmazione", "programmazione.html"),
+    ("/film", "scheda-film.html"),
+    ("/film/{idSlug}", "scheda-film.html"),
+    ("/cinema", "my-cinemas.html"),
+    ("/cinema/{idSlug}", "my-cinemas.html"),
+    ("/privacy", "privacy.html"),
+    ("/cookie", "cookie.html"),
+    ("/termini-e-condizioni", "termini-condizioni.html")
+);
+
+MapPages(
+    ("/accedi", "login.html"),
+    ("/registrati", "registrazione.html"),
+    ("/password/dimenticata", "recupera-password.html"),
+    ("/password/reimposta", "reimposta-password.html"),
+    ("/accesso/social/callback", "social-login-complete.html"),
+    ("/account/cancellazione/conferma", "conferma-cancellazione.html"),
+    ("/account", "profilo.html")
+);
+
+MapPages(
+    ("/prenotazione/posti", "acquista.html"),
+    ("/prenotazione/posti/{showId}", "acquista.html"),
+    ("/prenotazione/pagamento", "pagamento.html"),
+    ("/prenotazione/pagamento/{orderId}", "pagamento.html"),
+    ("/prenotazione/esito", "esito-acquisto.html"),
+    ("/prenotazione/esito/{orderId}", "esito-acquisto.html")
+);
+
+MapPages(
+    ("/admin", "dashboard.html"),
+    ("/admin/films", "films.html"),
+    ("/admin/registi", "registi.html"),
+    ("/admin/cinema", "cinemas.html"),
+    ("/admin/shows", "shows.html"),
+    ("/admin/categorie", "categorie.html"),
+    ("/admin/sale", "sale.html"),
+    ("/admin/credito/ricariche", "ricarica-credito.html"),
+    ("/admin/biglietti/validazione", "validazione-biglietti.html"),
+    ("/admin/utenti", "utenti.html"),
+    ("/admin/rimborsi/revisioni", "refund-review.html")
+);
 
 app.Run();
 
 void MapPage(string route, string fileName)
 {
     app.MapGet(route, () => Results.File(Path.Combine(webRootPath, fileName), "text/html; charset=utf-8"));
+}
+
+void MapPages(params (string Route, string FileName)[] pages)
+{
+    foreach (var (route, fileName) in pages)
+    {
+        MapPage(route, fileName);
+    }
 }
 
 static async Task ProxyApiRequestAsync(HttpContext context, IHttpClientFactory httpClientFactory)
