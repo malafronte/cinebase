@@ -2,6 +2,45 @@
 
 ## 2026-05-16
 
+### Iterazione 5.1 — FASE 7 completata: predisposizione deploy dual-mode hosted + edge
+
+#### Added — Runtime config e artefatti edge
+- `frontend/CineBase.Web/wwwroot/js/runtime-config.js`: nuova configurazione runtime condivisa per `apiBaseUrl`, `mediaBaseUrl` e `deploymentMode`, con default same-origin ma override possibili per deploy separato frontend/backend.
+- `frontend/CineBase.Web/edge/_redirects`: template Cloudflare/Netlify-style con proxy `/api/*` + `/media/*`, redirect legacy `.html` e rewrite delle route canoniche verso gli HTML fisici.
+- `frontend/CineBase.Web/edge/vercel.json`: template Vercel con `redirects`, `rewrites` e header prudente su `js/runtime-config.js`.
+- `frontend/CineBase.Web/edge/routes-manifest.json` ed `edge/README.md`: descrizione strutturata di route canoniche, compat layer legacy, proxy richiesti, limiti SEO residui e note operative di cutover edge.
+
+#### Changed — Runtime hosted e separazione origine frontend/backend
+- `frontend/CineBase.Web/Program.cs`: il proxy same-origin del frontend hosted copre ora anche `/media/*`, oltre a `/api/*`, così immagini e asset backend restano raggiungibili anche quando il browser parla solo con il frontend ASP.NET Core.
+- Tutte le pagine HTML del frontend caricano `runtime-config.js`; `api.js`, `auth.js` e gli helper cover image delle superfici pubbliche/admin usano la config runtime invece di assumere implicitamente che API e media vivano sempre sullo stesso origin hardcoded.
+- `backend/FilmAPI/Program.cs`: la policy CORS `AllowCineBaseFrontend` deriva ora da `FRONTEND_BASE_URL` e può essere estesa via `FRONTEND_ALLOWED_ORIGINS`, rendendo praticabile il deploy su origin frontend separato senza toccare il codice a ogni ambiente.
+- `backend/.env.example`: aggiunta la variabile `FRONTEND_ALLOWED_ORIGINS` per documentare il caso multi-origin o preview deploy.
+
+#### Notes — Limiti residui esplicitati
+- La promozione server-side dei query param legacy verso path canonici (`?id`, `?IdCinema`, `?showId`, `?orderId`) resta più ricca in hosted mode ASP.NET Core; nei template edge la query viene preservata sul path canonico base, senza re-encoding automatico nel pathname.
+- L'enrichment SEO server-assisted di `/film/{id}` e `/cinema/{id}` resta una capacità del frontend hosted: il pure static export mantiene la funzionalità delle pagine ma non ancora la stessa ricchezza dell'HTML iniziale senza un successivo step di prerender/generazione.
+- `robots.txt` e `sitemap.xml` restano per ora generati dal frontend hosted; l'eventuale parità completa su static hosting è documentata come follow-up esplicito, non implicita.
+
+#### Verified
+- `node --check frontend/CineBase.Web/wwwroot/js/runtime-config.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/api.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/auth.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/home.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/programmazione.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/scheda-film.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/my-cinemas.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/films.js`: **OK**.
+- Parsing JSON di `frontend/CineBase.Web/edge/vercel.json`: **OK**.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK** (0 warning, 0 errori).
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK** (0 warning, 0 errori).
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **398/398 PASS**.
+- Grep su `frontend/CineBase.Web/wwwroot`: nessun `http://localhost:5000` o `http://localhost:5001` residuo nel runtime pubblico.
+
+#### Changed — Chiusura documentale dei limiti residui
+- `docs/project/dev_iteration/5.1/PianoDiLavoro.md`: FASE 9 aggiornata per imporre la verifica e la classificazione esplicita dei tre limiti residui dual-mode (`query -> path` legacy, SEO detail hosted-only, `robots`/`sitemap` hosted-only).
+- `docs/project/dev_iteration/5.1/PianoDiLavoro.md`: FASE 10 aggiornata per trasformare quei limiti in una decisione di cutover esplicita, distinguendo tra gap accettati, gap da chiudere prima di un deploy edge reale e follow-up più costosi.
+- Priorità raccomandata documentata: prima chiudere `robots.txt`/`sitemap.xml` se si passa davvero a edge; la promozione completa query -> path resta migliorativa; la parity SEO dei detail in pure static export richiede invece una fase dedicata di prerender o rendering edge.
+
 ### Iterazione 5.1 — Aggiornamento post-FASE 6: copy home e refresh palinsesto locale
 
 #### Changed — Copy pubblico

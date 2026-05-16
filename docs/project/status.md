@@ -18,10 +18,10 @@ Data aggiornamento: 2026-05-16
 | FASE 4.1 - Audit frontend post-migrazione e consolidamento routing | **Completata** | 2026-05-15 | Audit consolidato nella fonte unica; corretti loader/admin shell, rimossi residui frontend verificati, refactor minimo di `Program.cs`; frontend build OK, backend test 398/398 PASS |
 | FASE 5 - Hardening SEO tecnico | **Completata** | 2026-05-15 | Metadata minimi su pagine canoniche, `seo.js` per detail dinamici, `robots.txt`, `sitemap.xml`, canonical header e `noindex` coerente |
 | FASE 6 - SEO reale superfici pubbliche | **Completata** | 2026-05-16 | Home e programmazione con HTML iniziale più utile; detail film/cinema con metadata e structured data server-assisted; 398/398 PASS |
-| FASE 7 - Predisposizione deploy dual-mode | **Da fare** | — | Rewrites e artefatti basati sul routing consolidato post-FASE 4.1 |
+| FASE 7 - Predisposizione deploy dual-mode | **Completata** | 2026-05-16 | `runtime-config.js`, proxy same-origin `/media`, artefatti edge (`_redirects`, `vercel.json`, manifest, README`) e CORS backend derivabile dal dominio frontend; 398/398 PASS |
 | FASE 8 - Strategia alternativa conservativa | **Da fare** | — | |
-| FASE 9 - Test, smoke routing, verifiche | **Da fare** | — | Includere compat layer residuo e cleanup emersi dalla FASE 4.1 |
-| FASE 10 - Documentazione finale e cutover | **Da fare** | — | Consuntivo FASE 4.1 e piano di phase-out del compat layer |
+| FASE 9 - Test, smoke routing, verifiche | **Da fare** | — | Includere compat layer residuo e cleanup emersi dalla FASE 4.1; classificare esplicitamente i 3 limiti dual-mode residui |
+| FASE 10 - Documentazione finale e cutover | **Da fare** | — | Consuntivo FASE 4.1, piano di phase-out del compat layer e decisione finale sui limiti dual-mode residui |
 
 ### Riepilogo FASE 3 — Clean routes frontend ASP.NET Core
 
@@ -154,6 +154,41 @@ Data: 2026-05-16
 - `dotnet build backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj`: **OK**.
 - `dotnet run --project backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj -- --reset-shows --force`: **OK**.
 - `mysqlsh` su DB locale: prossimo show `2026-05-16 08:30:00 UTC`, ultimo show `2026-05-22 20:00:00 UTC`.
+
+### Riepilogo FASE 7 — Predisposizione deploy dual-mode hosted + edge
+
+Data: 2026-05-16
+
+- `frontend/CineBase.Web/wwwroot/js/runtime-config.js`: introdotta una sorgente runtime condivisa per `apiBaseUrl`, `mediaBaseUrl` e modalità di deploy, con default same-origin (`/api`, `/media`) ma override possibili per hosting separato.
+- Tutte le pagine HTML del frontend caricano ora `runtime-config.js`; `api.js`, `auth.js` e gli helper che risolvono le copertine film usano la configurazione runtime invece di assumere un host implicito o un path media fisso.
+- `frontend/CineBase.Web/Program.cs`: il proxy same-origin del frontend hosted non copre più solo `/api/*`, ma anche `/media/*`, così la build resta coerente anche quando il browser parla con il frontend ASP.NET Core anziché direttamente con il backend.
+- `backend/FilmAPI/Program.cs`: la policy CORS del backend deriva ora dal dominio `FRONTEND_BASE_URL` e può essere estesa con `FRONTEND_ALLOWED_ORIGINS`, così il dual-mode non si ferma a rewrite teorici ma resta compatibile con frontend servito su un origin separato.
+- `backend/.env.example`: documentata la nuova variabile `FRONTEND_ALLOWED_ORIGINS`.
+- Aggiunti gli artefatti `frontend/CineBase.Web/edge/_redirects`, `edge/vercel.json`, `edge/routes-manifest.json` ed `edge/README.md` per descrivere rewrites, redirect legacy, proxy `/api` + `/media`, caching prudente e limiti residui del pure static export.
+- Limiti documentati esplicitamente: la promozione query -> path dei legacy detail resta piena solo in hosted mode ASP.NET Core; l'enrichment SEO server-assisted di `/film/{id}` e `/cinema/{id}` resta hosted-only finché non verrà introdotto prerender o generazione statica dedicata.
+
+**Verifiche**:
+- `node --check frontend/CineBase.Web/wwwroot/js/runtime-config.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/api.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/auth.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/home.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/programmazione.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/scheda-film.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/my-cinemas.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/films.js`: **OK**.
+- Parsing JSON di `frontend/CineBase.Web/edge/vercel.json`: **OK**.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK** (0 warning, 0 errori).
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK** (0 warning, 0 errori).
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **398/398 PASS, 0 FAIL, 0 SKIP**.
+- Grep strutturale su `frontend/CineBase.Web/wwwroot`: nessun `http://localhost:5000` o `http://localhost:5001` residuo nel runtime frontend pubblico.
+
+### Aggiornamento documentale — indirizzo FASE 9/10 sui limiti dual-mode residui
+
+Data: 2026-05-16
+
+- `docs/project/dev_iteration/5.1/PianoDiLavoro.md`: FASE 9 e FASE 10 chiarite per trattare esplicitamente i tre limiti residui del dual-mode, non come nota generica ma come decisione operativa da verificare e classificare.
+- Priorità raccomandata per un futuro cutover edge reale: prima `robots.txt` e `sitemap.xml`, poi l'eventuale promozione completa query -> path dei legacy detail solo se il traffico legacy lo giustifica; l'enrichment SEO hosted-only dei detail resta invece follow-up dedicato, non micro-fix da infilare nella FASE 9.
+- Criterio documentale introdotto: a chiusura iterazione i limiti residui devono risultare marcati come `accettati`, `pre-cutover edge` o `follow-up`, così il passaggio hosted -> edge non resta ambiguo.
 
 ## Stato Iterazione 5
 

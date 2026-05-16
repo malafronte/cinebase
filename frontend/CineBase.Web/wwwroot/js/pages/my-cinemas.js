@@ -616,6 +616,10 @@ function showError(message) {
 
 function getCoverImage(copertinaPath) {
   if (!copertinaPath) return '/assets/images/defaults/cover-default.jpg';
+  const runtimePath = window.CineBaseRuntime?.buildMediaUrl?.(copertinaPath);
+  if (runtimePath) {
+    return runtimePath;
+  }
   if (copertinaPath.startsWith('/media/')) {
     return `${copertinaPath}`;
   }

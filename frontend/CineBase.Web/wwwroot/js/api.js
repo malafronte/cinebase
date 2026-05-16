@@ -1,5 +1,13 @@
-// Configurazione base — relativa a /api (nessun host hardcoded)
-const API_BASE_URL = '/api';
+// Configurazione runtime: stessa build servibile hosted o dietro proxy edge.
+const API_BASE_URL = window.CineBaseRuntime?.getApiBaseUrl?.() || '/api';
+
+function buildApiRequestUrl(endpoint) {
+  if (window.CineBaseRuntime?.buildApiUrl) {
+    return window.CineBaseRuntime.buildApiUrl(endpoint);
+  }
+
+  return `${API_BASE_URL}${endpoint}`;
+}
 
 let isRefreshing = false;
 let refreshSubscribers = [];
@@ -142,7 +150,7 @@ async function apiFetch(endpoint, options = {}) {
   let response;
 
   try {
-    response = await fetch(`${API_BASE_URL}${endpoint}`, requestOptions);
+    response = await fetch(buildApiRequestUrl(endpoint), requestOptions);
   } catch {
     throw {
       status: 0,
@@ -164,7 +172,7 @@ async function apiFetch(endpoint, options = {}) {
                 Authorization: `Bearer ${newToken}`
               }
             };
-            const retryResponse = await fetch(`${API_BASE_URL}${endpoint}`, retryOptions);
+            const retryResponse = await fetch(buildApiRequestUrl(endpoint), retryOptions);
             if (retryResponse.ok) {
               resolve(parseSuccessfulResponse(retryResponse));
             } else {
@@ -193,7 +201,7 @@ async function apiFetch(endpoint, options = {}) {
           Authorization: `Bearer ${newToken}`
         }
       };
-      const retryResponse = await fetch(`${API_BASE_URL}${endpoint}`, retryOptions);
+      const retryResponse = await fetch(buildApiRequestUrl(endpoint), retryOptions);
 
       if (retryResponse.ok) {
         return parseSuccessfulResponse(retryResponse);
@@ -300,7 +308,7 @@ deleteFilm: (id) => apiFetch(`/films/${id}`, { method: 'DELETE' }),
         const formData = new FormData();
         formData.append('file', file);
         
-        const response = await fetch(`${API_BASE_URL}/media/covers`, {
+        const response = await fetch(buildApiRequestUrl('/media/covers'), {
             method: 'POST',
             body: formData
         });
@@ -536,7 +544,7 @@ deleteFilm: (id) => apiFetch(`/films/${id}`, { method: 'DELETE' }),
   getOrdinePdf: async (orderId) => {
     const auth = getAuthSafe();
     const accessToken = auth?.getAccessToken?.();
-    const response = await fetch(`${API_BASE_URL}/checkout/orders/${orderId}/pdf`, {
+    const response = await fetch(buildApiRequestUrl(`/checkout/orders/${orderId}/pdf`), {
       headers: {
         'Authorization': `Bearer ${accessToken}`
       }

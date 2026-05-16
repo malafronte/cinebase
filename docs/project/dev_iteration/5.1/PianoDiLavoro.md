@@ -20,10 +20,10 @@ Branch target suggerito: `dev_iteration_5_1`
 | FASE 4.1 - Audit frontend post-migrazione, cleanup legacy e consolidamento routing | **Completata** | 2026-05-15 | Audit consolidato nella fonte unica; rimossi residui frontend verificati, corretto il loader admin, refactor minimo di `Program.cs`; 398/398 PASS |
 | FASE 5 - Hardening SEO tecnico di base | **Completata** | 2026-05-15 | Metadata minimi allineati sulle route canoniche, `seo.js` per detail dinamici, `robots.txt`, `sitemap.xml`, `Link rel=canonical` e `X-Robots-Tag` sulle superfici `noindex` |
 | FASE 6 - SEO reale per superfici pubbliche ad alto valore | **Completata** | 2026-05-16 | Home/programmazione con HTML iniziale più utile; detail film/cinema con metadata e structured data server-assisted; base chiara per prerender futuro |
-| FASE 7 - Predisposizione deploy dual-mode: ASP.NET Core hosted + edge export | **Da fare** | - | Il frontend non deve dipendere strettamente dal web server .NET; rewrites e artefatti basati sul routing consolidato post-FASE 4.1 |
+| FASE 7 - Predisposizione deploy dual-mode: ASP.NET Core hosted + edge export | **Completata** | 2026-05-16 | `runtime-config.js`, proxy `/media`, CORS backend allineato al dominio frontend e artefatti edge (`_redirects`, `vercel.json`, manifest, `README.md`); 398/398 PASS |
 | FASE 8 - Strategia alternativa conservativa e fallback plan | **Da fare** | - | Documentazione di un piano B se `/api` non può essere introdotto subito |
-| FASE 9 - Test automatici, smoke routing e verifiche manuali | **Da fare** | - | Nessuna regressione su auth, checkout, admin, deep link, metadata e routing; includere compat layer residuo e cleanup emersi dalla FASE 4.1 |
-| FASE 10 - Documentazione finale, cutover e rollback | **Da fare** | - | Changelog, status, note deploy, criteri di accettazione, consuntivo FASE 4.1 e rimozione alias legacy |
+| FASE 9 - Test automatici, smoke routing e verifiche manuali | **Da fare** | - | Nessuna regressione su auth, checkout, admin, deep link, metadata e routing; verificare esplicitamente anche i 3 limiti dual-mode residui (`query -> path`, SEO detail hosted-only, `robots`/`sitemap` hosted-only) |
+| FASE 10 - Documentazione finale, cutover e rollback | **Da fare** | - | Changelog, status, note deploy, criteri di accettazione, consuntivo FASE 4.1, decisione finale sui limiti dual-mode residui e piano di phase-out compat layer |
 
 ---
 
@@ -1047,6 +1047,39 @@ Non significa implementare subito un build pipeline di export, ma assicurare che
 - il frontend non dipende più da `http://localhost:5000` o equivalenti hardcoded;
 - le regole di rewrite necessarie sono esplicitate in artefatti o documentazione.
 
+## 16.6 Esito implementazione
+
+Data completamento: 2026-05-16
+
+- `frontend/CineBase.Web/wwwroot/js/runtime-config.js`: introdotta una config runtime condivisa per `apiBaseUrl`, `mediaBaseUrl` e `deploymentMode`; il comportamento standard resta same-origin (`/api`, `/media`), ma la stessa build può ora essere riallineata a origin separati senza cambiare i page script.
+- Tutte le pagine HTML del frontend caricano `runtime-config.js`; `api.js`, `auth.js` e gli helper che risolvono le copertine film usano la config runtime invece di assumere implicitamente lo stesso host di esecuzione o una base media immutabile.
+- `frontend/CineBase.Web/Program.cs`: il proxy hosted già presente per `/api/*` è stato esteso anche a `/media/*`, così la build servita da ASP.NET Core continua a funzionare in same-origin anche per gli asset backend pubblici.
+- `backend/FilmAPI/Program.cs`: la policy CORS del backend non è più limitata al solo `localhost:5001`, ma deriva dal dominio `FRONTEND_BASE_URL` e da eventuali origini aggiuntive in `FRONTEND_ALLOWED_ORIGINS`, aprendo il deploy edge a origin frontend separato senza patch manuali al codice.
+- `backend/.env.example`: documentata `FRONTEND_ALLOWED_ORIGINS`.
+- Creati gli artefatti `frontend/CineBase.Web/edge/_redirects`, `edge/vercel.json`, `edge/routes-manifest.json` ed `edge/README.md` per descrivere redirect legacy, rewrite delle route canoniche, proxy `/api` + `/media`, strategia di caching prudente e procedura minima di cutover verso hosting statico/edge.
+
+Limiti residui documentati:
+
+- La promozione query -> path dei legacy detail (`scheda-film.html?id=...`, `my-cinemas.html?IdCinema=...`, checkout legacy con `showId`/`orderId`) resta più ricca nel frontend hosted ASP.NET Core; nei template edge la query viene preservata sul path canonico base, senza re-encoding automatico nel pathname.
+- L'enrichment SEO server-assisted di `/film/{id}` e `/cinema/{id}` introdotto in FASE 6 resta una capacità hosted-only in questa iterazione; il pure static export mantiene la funzionalità, ma non la stessa ricchezza del primo HTML senza un successivo step di prerender o generazione.
+- `robots.txt` e `sitemap.xml` restano generati dal frontend hosted; la parità piena su static hosting è rimandata a una fase successiva esplicitamente documentata.
+
+Verifiche eseguite:
+
+- `node --check frontend/CineBase.Web/wwwroot/js/runtime-config.js`: OK.
+- `node --check frontend/CineBase.Web/wwwroot/js/api.js`: OK.
+- `node --check frontend/CineBase.Web/wwwroot/js/auth.js`: OK.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/home.js`: OK.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/programmazione.js`: OK.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/scheda-film.js`: OK.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/my-cinemas.js`: OK.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/films.js`: OK.
+- Parsing JSON di `frontend/CineBase.Web/edge/vercel.json`: OK.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: OK, 0 warning, 0 errori.
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: OK, 0 warning, 0 errori.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: 398/398 PASS, 0 FAIL, 0 SKIP.
+- Grep strutturale su `frontend/CineBase.Web/wwwroot`: nessun `http://localhost:5000` o `http://localhost:5001` residuo nel runtime frontend pubblico.
+
 ---
 
 ## 17) FASE 8 - Strategia alternativa conservativa e fallback plan
@@ -1214,13 +1247,39 @@ Per le pagine non indicizzabili verificare:
 - validazione biglietti;
 - ricarica credito.
 
-## 18.8 Exit criteria
+## 18.8 Focalizzazione obbligatoria sui limiti residui dual-mode
+
+La FASE 9 non deve limitarsi a verificare che "funzioni tutto" in hosted mode: deve anche classificare in modo esplicito i tre limiti residui emersi dopo la FASE 7.
+
+1. **Promozione query -> path dei legacy detail**
+   - Verificare in hosted mode che i redirect server-side continuino a promuovere correttamente `id`, `IdCinema`, `showId` e `orderId` nel pathname canonico.
+   - Verificare sugli artefatti edge che il comportamento declassato sia almeno coerente e documentato: redirect al path canonico base con query preservata, non path promotion completa.
+   - Esito atteso della FASE 9: stabilire se il comportamento edge declassato è accettabile per il cutover iniziale oppure se esiste un requisito reale che impone Worker/middleware dedicato.
+
+2. **Enrichment SEO server-assisted di `/film/{id}` e `/cinema/{id}`**
+   - Verificare in hosted mode che il primo HTML continui a contenere metadata, canonical e structured data coerenti.
+   - Verificare che in pure static mode la pagina resti funzionale, pur senza parity piena del primo HTML.
+   - Esito atteso della FASE 9: classificare questo gap come semplice limitazione accettabile del pure static export oppure come blocker esplicito per un eventuale edge cutover con obiettivo di parity SEO.
+
+3. **`robots.txt` e `sitemap.xml` generati dal frontend hosted**
+   - Verificare in hosted mode che entrambi restino raggiungibili, coerenti con host corrente e non regressi dopo il lavoro dual-mode.
+   - Verificare che gli artefatti edge non diano una falsa impressione di parity totale su questo punto.
+   - Esito atteso della FASE 9: decidere se serva chiudere questo gap prima di un vero deploy edge oppure se possa restare come differenza documentata finché il target produttivo resta hosted.
+
+Priorità consigliata per un futuro cutover edge reale:
+
+- **Primo gap da chiudere se serve parity edge concreta**: `robots.txt` + `sitemap.xml`, perché è il più circoscritto, a basso rischio tecnico e con impatto immediato su crawler e discovery.
+- **Secondo gap da valutare solo se esiste traffico legacy significativo**: query -> path promotion dei legacy detail, perché oggi il fallback resta funzionale e il problema è soprattutto di eleganza/canonicalizzazione del redirect.
+- **Gap più costoso, da non infilare in FASE 9 senza requisito esplicito**: enrichment SEO server-assisted dei detail in pure static mode, perché richiede prerender, static generation o funzioni edge più intelligenti.
+
+## 18.9 Exit criteria
 
 - build completa verde;
 - suite backend verde;
 - smoke routing verde;
 - grep strutturali coerenti;
-- nessuna regressione critica manuale nei flussi principali.
+- nessuna regressione critica manuale nei flussi principali;
+- i 3 limiti dual-mode residui sono verificati e classificati come `accettato per il cutover`, `da chiudere prima del cutover edge` oppure `follow-up esplicito`.
 
 ---
 
@@ -1235,7 +1294,10 @@ Per le pagine non indicizzabili verificare:
     - route legacy da deprecare;
     - durata prevista del compat layer;
     - esito della classificazione FASE 4.1 (`attivo`, `compat`, `rimosso`);
-    - strategia deploy hosted e edge.
+    - strategia deploy hosted e edge;
+    - comportamento atteso dei redirect legacy in hosted vs edge;
+    - scope reale della parity SEO tra hosted e pure static export;
+    - strategia finale per `robots.txt` e `sitemap.xml` in caso di cutover edge.
 4. Preparare un rollback plan.
 
 ## 19.2 Rollback plan minimo
@@ -1247,7 +1309,28 @@ In caso di problemi gravi dopo il cutover:
 - disattivare solo i redirect più invasivi se compromettono i flow critici;
 - non rimuovere mai insieme route canoniche e route legacy nella stessa finestra di rollback.
 
-## 19.3 Criteri di chiusura iterazione
+## 19.3 Decisione operativa sui limiti residui dual-mode
+
+La FASE 10 deve chiudere formalmente la decisione su ciascuno dei tre limiti residui, non solo ripeterli.
+
+Decisione raccomandata salvo nuovi requisiti emersi in FASE 9:
+
+1. **Query -> path promotion legacy**
+   - Trattarlo come compat layer migliorativo, non come blocker di chiusura iterazione.
+   - Accettare per il cutover hosted e anche per un eventuale primo edge cutover se il fallback con query preservata resta funzionale.
+   - Aprire follow-up solo se analytics, SEO o supporto utenti mostrano valore reale nel ripristinare la promozione completa anche fuori da ASP.NET Core.
+
+2. **Enrichment SEO server-assisted di `/film/{id}` e `/cinema/{id}`**
+   - Non considerarlo blocker per la chiusura dell'iterazione 5.1, perché l'obiettivo principale dell'iterazione resta compatibilità dual-mode, non parity assoluta tra hosted e pure static.
+   - Considerarlo invece blocker solo se il cutover target dichiarato diventa "frontend edge/static con parity SEO dei detail rispetto all'hosted".
+   - In quel caso il follow-up corretto non è un micro-fix, ma una fase dedicata di prerender/static generation o edge rendering leggero.
+
+3. **`robots.txt` e `sitemap.xml` hosted-only**
+   - Questo è il gap più ragionevole da chiudere prima di un deploy edge reale orientato all'indicizzazione.
+   - Se il target produttivo immediato resta hosted ASP.NET Core, può restare differenza documentata.
+   - Se invece si prepara un cutover edge reale nel breve, la FASE 10 deve dichiarare esplicitamente se questi artefatti verranno generati staticamente, serviti da funzione edge oppure mantenuti dietro origin hosted.
+
+## 19.4 Criteri di chiusura iterazione
 
 L'iterazione può essere chiusa solo se:
 
@@ -1257,7 +1340,8 @@ L'iterazione può essere chiusa solo se:
 4. auth, checkout, admin e deep link non risultano regressi;
 5. la SEO tecnica minima è stata introdotta;
 6. il frontend è compatibile sia con hosting ASP.NET Core sia con futuro edge/static hosting;
-7. il piano di rimozione del compat layer legacy è documentato.
+7. il piano di rimozione del compat layer legacy è documentato;
+8. i limiti dual-mode residui sono stati classificati esplicitamente come `accettati`, `pre-cutover edge` o `follow-up`.
 
 ---
 
@@ -1331,6 +1415,7 @@ Non eseguire ancora il deploy edge, ma produrre:
 - [ ] Build backend/frontend/test verdi
 - [ ] `node --check` dei file critici verde
 - [ ] Smoke HTTP e smoke manuale principali verdi
+- [ ] Decisione esplicita sui limiti dual-mode residui
 - [ ] `status.md` e `changelog.md` aggiornati
 
 ---

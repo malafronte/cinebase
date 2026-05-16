@@ -40,7 +40,8 @@ app.Use(async (context, next) =>
 
 app.UseStaticFiles();
 
-app.MapMethods("/api/{**path}", ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"], ProxyApiRequestAsync);
+app.MapMethods("/api/{**path}", ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"], ProxyBackendRequestAsync);
+app.MapMethods("/media/{**path}", ["GET", "HEAD"], ProxyBackendRequestAsync);
 app.MapGet("/favicon.ico", () => Results.NoContent());
 app.MapGet("/robots.txt", GetRobotsTxt);
 app.MapGet("/sitemap.xml", GenerateSitemapAsync);
@@ -251,7 +252,7 @@ static List<int> ExtractIds(JsonElement root)
     return ids;
 }
 
-static async Task ProxyApiRequestAsync(HttpContext context, IHttpClientFactory httpClientFactory)
+static async Task ProxyBackendRequestAsync(HttpContext context, IHttpClientFactory httpClientFactory)
 {
     var client = httpClientFactory.CreateClient("backend-api");
     var targetUri = new Uri(client.BaseAddress!, context.Request.Path.ToUriComponent() + context.Request.QueryString.ToUriComponent());

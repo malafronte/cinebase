@@ -1,0 +1,70 @@
+# Replace backend.example.com with the real backend origin before deploy.
+
+/api/* https://backend.example.com/api/:splat 200
+/media/* https://backend.example.com/media/:splat 200
+
+/index.html / 301
+/programmazione.html /programmazione 301
+/scheda-film.html /film 301
+/my-cinemas.html /cinema 301
+/privacy.html /privacy 301
+/cookie.html /cookie 301
+/termini-condizioni.html /termini-e-condizioni 301
+/login.html /accedi 301
+/registrazione.html /registrati 301
+/recupera-password.html /password/dimenticata 301
+/reimposta-password.html /password/reimposta 301
+/social-login-complete.html /accesso/social/callback 301
+/conferma-cancellazione.html /account/cancellazione/conferma 301
+/profilo.html /account 301
+/acquista.html /prenotazione/posti 301
+/pagamento.html /prenotazione/pagamento 301
+/esito-acquisto.html /prenotazione/esito 301
+/dashboard.html /admin 301
+/films.html /admin/films 301
+/registi.html /admin/registi 301
+/cinemas.html /admin/cinema 301
+/shows.html /admin/shows 301
+/categorie.html /admin/categorie 301
+/sale.html /admin/sale 301
+/ricarica-credito.html /admin/credito/ricariche 301
+/validazione-biglietti.html /admin/biglietti/validazione 301
+/utenti.html /admin/utenti 301
+/refund-review.html /admin/rimborsi/revisioni 301
+
+# Query to path promotion for legacy detail routes remains an ASP.NET Core feature.
+# In pure static hosting the query string is preserved on the canonical base path.
+
+/ /index.html 200
+/programmazione /programmazione.html 200
+/film /scheda-film.html 200
+/film/* /scheda-film.html 200
+/cinema /my-cinemas.html 200
+/cinema/* /my-cinemas.html 200
+/privacy /privacy.html 200
+/cookie /cookie.html 200
+/termini-e-condizioni /termini-condizioni.html 200
+/accedi /login.html 200
+/registrati /registrazione.html 200
+/password/dimenticata /recupera-password.html 200
+/password/reimposta /reimposta-password.html 200
+/accesso/social/callback /social-login-complete.html 200
+/account/cancellazione/conferma /conferma-cancellazione.html 200
+/account /profilo.html 200
+/prenotazione/posti /acquista.html 200
+/prenotazione/posti/* /acquista.html 200
+/prenotazione/pagamento /pagamento.html 200
+/prenotazione/pagamento/* /pagamento.html 200
+/prenotazione/esito /esito-acquisto.html 200
+/prenotazione/esito/* /esito-acquisto.html 200
+/admin /dashboard.html 200
+/admin/films /films.html 200
+/admin/registi /registi.html 200
+/admin/cinema /cinemas.html 200
+/admin/shows /shows.html 200
+/admin/categorie /categorie.html 200
+/admin/sale /sale.html 200
+/admin/credito/ricariche /ricarica-credito.html 200
+/admin/biglietti/validazione /validazione-biglietti.html 200
+/admin/utenti /utenti.html 200
+/admin/rimborsi/revisioni /refund-review.html 200

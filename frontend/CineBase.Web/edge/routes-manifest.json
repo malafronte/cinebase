@@ -1,0 +1,358 @@
+{
+  "version": 1,
+  "routingMode": "canonical-pages-plus-proxied-backend",
+  "runtimeConfig": {
+    "file": "/js/runtime-config.js",
+    "defaults": {
+      "apiBaseUrl": "/api",
+      "mediaBaseUrl": "/media",
+      "deploymentMode": "same-origin-proxy"
+    },
+    "overrideKeys": [
+      "apiBaseUrl",
+      "mediaBaseUrl",
+      "deploymentMode"
+    ]
+  },
+  "proxyRoutes": [
+    {
+      "path": "/api/:path*",
+      "target": "https://backend.example.com/api/:path*"
+    },
+    {
+      "path": "/media/:path*",
+      "target": "https://backend.example.com/media/:path*"
+    }
+  ],
+  "pages": [
+    {
+      "name": "HOME",
+      "canonicalPath": "/",
+      "targetFile": "index.html",
+      "indexable": true,
+      "mode": "static-first"
+    },
+    {
+      "name": "PROGRAMMAZIONE",
+      "canonicalPath": "/programmazione",
+      "targetFile": "programmazione.html",
+      "indexable": true,
+      "mode": "client-driven"
+    },
+    {
+      "name": "FILM_DETAIL_BASE",
+      "canonicalPath": "/film",
+      "targetFile": "scheda-film.html",
+      "indexable": false,
+      "mode": "client-driven-fallback"
+    },
+    {
+      "name": "FILM_DETAIL",
+      "canonicalPath": "/film/:idSlug",
+      "targetFile": "scheda-film.html",
+      "indexable": true,
+      "mode": "server-assisted-hosted-or-client-static"
+    },
+    {
+      "name": "CINEMA_LIST",
+      "canonicalPath": "/cinema",
+      "targetFile": "my-cinemas.html",
+      "indexable": true,
+      "mode": "client-driven"
+    },
+    {
+      "name": "CINEMA_DETAIL",
+      "canonicalPath": "/cinema/:idSlug",
+      "targetFile": "my-cinemas.html",
+      "indexable": true,
+      "mode": "server-assisted-hosted-or-client-static"
+    },
+    {
+      "name": "PRIVACY",
+      "canonicalPath": "/privacy",
+      "targetFile": "privacy.html",
+      "indexable": true,
+      "mode": "static"
+    },
+    {
+      "name": "COOKIE",
+      "canonicalPath": "/cookie",
+      "targetFile": "cookie.html",
+      "indexable": true,
+      "mode": "static"
+    },
+    {
+      "name": "TERMINI",
+      "canonicalPath": "/termini-e-condizioni",
+      "targetFile": "termini-condizioni.html",
+      "indexable": true,
+      "mode": "static"
+    },
+    {
+      "name": "ACCEDI",
+      "canonicalPath": "/accedi",
+      "targetFile": "login.html",
+      "indexable": false,
+      "mode": "static"
+    },
+    {
+      "name": "REGISTRATI",
+      "canonicalPath": "/registrati",
+      "targetFile": "registrazione.html",
+      "indexable": false,
+      "mode": "static"
+    },
+    {
+      "name": "PASSWORD_DIMENTICATA",
+      "canonicalPath": "/password/dimenticata",
+      "targetFile": "recupera-password.html",
+      "indexable": false,
+      "mode": "static"
+    },
+    {
+      "name": "PASSWORD_REIMPOSTA",
+      "canonicalPath": "/password/reimposta",
+      "targetFile": "reimposta-password.html",
+      "indexable": false,
+      "mode": "static"
+    },
+    {
+      "name": "SOCIAL_CALLBACK",
+      "canonicalPath": "/accesso/social/callback",
+      "targetFile": "social-login-complete.html",
+      "indexable": false,
+      "mode": "static"
+    },
+    {
+      "name": "ACCOUNT_CANCELLAZIONE",
+      "canonicalPath": "/account/cancellazione/conferma",
+      "targetFile": "conferma-cancellazione.html",
+      "indexable": false,
+      "mode": "static"
+    },
+    {
+      "name": "ACCOUNT",
+      "canonicalPath": "/account",
+      "targetFile": "profilo.html",
+      "indexable": false,
+      "mode": "static"
+    },
+    {
+      "name": "PRENOTAZIONE_POSTI",
+      "canonicalPath": "/prenotazione/posti/:showId?",
+      "targetFile": "acquista.html",
+      "indexable": false,
+      "mode": "static"
+    },
+    {
+      "name": "PRENOTAZIONE_PAGAMENTO",
+      "canonicalPath": "/prenotazione/pagamento/:orderId?",
+      "targetFile": "pagamento.html",
+      "indexable": false,
+      "mode": "static"
+    },
+    {
+      "name": "PRENOTAZIONE_ESITO",
+      "canonicalPath": "/prenotazione/esito/:orderId?",
+      "targetFile": "esito-acquisto.html",
+      "indexable": false,
+      "mode": "static"
+    },
+    {
+      "name": "ADMIN",
+      "canonicalPath": "/admin",
+      "targetFile": "dashboard.html",
+      "indexable": false,
+      "mode": "static"
+    },
+    {
+      "name": "ADMIN_FILMS",
+      "canonicalPath": "/admin/films",
+      "targetFile": "films.html",
+      "indexable": false,
+      "mode": "static"
+    },
+    {
+      "name": "ADMIN_REGISTI",
+      "canonicalPath": "/admin/registi",
+      "targetFile": "registi.html",
+      "indexable": false,
+      "mode": "static"
+    },
+    {
+      "name": "ADMIN_CINEMA",
+      "canonicalPath": "/admin/cinema",
+      "targetFile": "cinemas.html",
+      "indexable": false,
+      "mode": "static"
+    },
+    {
+      "name": "ADMIN_SHOWS",
+      "canonicalPath": "/admin/shows",
+      "targetFile": "shows.html",
+      "indexable": false,
+      "mode": "static"
+    },
+    {
+      "name": "ADMIN_CATEGORIE",
+      "canonicalPath": "/admin/categorie",
+      "targetFile": "categorie.html",
+      "indexable": false,
+      "mode": "static"
+    },
+    {
+      "name": "ADMIN_SALE",
+      "canonicalPath": "/admin/sale",
+      "targetFile": "sale.html",
+      "indexable": false,
+      "mode": "static"
+    },
+    {
+      "name": "ADMIN_CREDITO",
+      "canonicalPath": "/admin/credito/ricariche",
+      "targetFile": "ricarica-credito.html",
+      "indexable": false,
+      "mode": "static"
+    },
+    {
+      "name": "ADMIN_BIGLIETTI",
+      "canonicalPath": "/admin/biglietti/validazione",
+      "targetFile": "validazione-biglietti.html",
+      "indexable": false,
+      "mode": "static"
+    },
+    {
+      "name": "ADMIN_UTENTI",
+      "canonicalPath": "/admin/utenti",
+      "targetFile": "utenti.html",
+      "indexable": false,
+      "mode": "static"
+    },
+    {
+      "name": "ADMIN_RIMBORSI",
+      "canonicalPath": "/admin/rimborsi/revisioni",
+      "targetFile": "refund-review.html",
+      "indexable": false,
+      "mode": "static"
+    }
+  ],
+  "legacyRedirects": [
+    {
+      "from": "/index.html",
+      "to": "/"
+    },
+    {
+      "from": "/programmazione.html",
+      "to": "/programmazione"
+    },
+    {
+      "from": "/scheda-film.html",
+      "to": "/film"
+    },
+    {
+      "from": "/my-cinemas.html",
+      "to": "/cinema"
+    },
+    {
+      "from": "/privacy.html",
+      "to": "/privacy"
+    },
+    {
+      "from": "/cookie.html",
+      "to": "/cookie"
+    },
+    {
+      "from": "/termini-condizioni.html",
+      "to": "/termini-e-condizioni"
+    },
+    {
+      "from": "/login.html",
+      "to": "/accedi"
+    },
+    {
+      "from": "/registrazione.html",
+      "to": "/registrati"
+    },
+    {
+      "from": "/recupera-password.html",
+      "to": "/password/dimenticata"
+    },
+    {
+      "from": "/reimposta-password.html",
+      "to": "/password/reimposta"
+    },
+    {
+      "from": "/social-login-complete.html",
+      "to": "/accesso/social/callback"
+    },
+    {
+      "from": "/conferma-cancellazione.html",
+      "to": "/account/cancellazione/conferma"
+    },
+    {
+      "from": "/profilo.html",
+      "to": "/account"
+    },
+    {
+      "from": "/acquista.html",
+      "to": "/prenotazione/posti"
+    },
+    {
+      "from": "/pagamento.html",
+      "to": "/prenotazione/pagamento"
+    },
+    {
+      "from": "/esito-acquisto.html",
+      "to": "/prenotazione/esito"
+    },
+    {
+      "from": "/dashboard.html",
+      "to": "/admin"
+    },
+    {
+      "from": "/films.html",
+      "to": "/admin/films"
+    },
+    {
+      "from": "/registi.html",
+      "to": "/admin/registi"
+    },
+    {
+      "from": "/cinemas.html",
+      "to": "/admin/cinema"
+    },
+    {
+      "from": "/shows.html",
+      "to": "/admin/shows"
+    },
+    {
+      "from": "/categorie.html",
+      "to": "/admin/categorie"
+    },
+    {
+      "from": "/sale.html",
+      "to": "/admin/sale"
+    },
+    {
+      "from": "/ricarica-credito.html",
+      "to": "/admin/credito/ricariche"
+    },
+    {
+      "from": "/validazione-biglietti.html",
+      "to": "/admin/biglietti/validazione"
+    },
+    {
+      "from": "/utenti.html",
+      "to": "/admin/utenti"
+    },
+    {
+      "from": "/refund-review.html",
+      "to": "/admin/rimborsi/revisioni"
+    }
+  ],
+  "notes": [
+    "ASP.NET Core promotes legacy query parameters to path segments; edge templates keep the query string on the canonical base path instead of re-encoding it into the path.",
+    "Server-assisted metadata for /film/{id} and /cinema/{id} stay available only in hosted mode in this iteration; pure static export keeps the pages functional but loses the initial SEO enrichment unless prerender is introduced.",
+    "robots.txt and sitemap.xml are still generated by the hosted frontend and require a dedicated follow-up if strict parity is needed on fully static hosting."
+  ]
+}
