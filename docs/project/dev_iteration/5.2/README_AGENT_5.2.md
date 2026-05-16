@@ -11,8 +11,9 @@ Briefing rapido da far leggere a un agent prima di iniziare qualunque attività 
 5. `docs/project/dev_iteration/5.2/FASE2_BackendCanonicalOnly.md`
 6. `docs/project/dev_iteration/5.2/FASE3_FrontendCanonicalOnly.md`
 7. `docs/project/dev_iteration/5.2/FASE4_HostMinimaleFrontendHosted.md`
-8. `docs/project/dev_iteration/5.2/StrategiaPrerenderBuildTime.md`
-9. `docs/project/dev_iteration/5.2/PreviewNoIndex.md`
+8. `docs/project/dev_iteration/5.2/FASE5_CorsFirstClassESeparazioneConfig.md`
+9. `docs/project/dev_iteration/5.2/StrategiaPrerenderBuildTime.md`
+10. `docs/project/dev_iteration/5.2/PreviewNoIndex.md`
 
 ## Direzione vincolante della 5.2
 
@@ -21,6 +22,7 @@ Briefing rapido da far leggere a un agent prima di iniziare qualunque attività 
 - frontend static-first;
 - backend canonical-only;
 - rimozione completa del compat layer legacy;
+- `FRONTEND_PUBLIC_BASE_URL` separato da `CORS_ALLOWED_ORIGINS`;
 - same-origin proxy o edge rewrite ammessi solo come opzione infrastrutturale, non come target di prodotto;
 - SEO edge-compatible con `robots.txt` e `sitemap.xml` generati in pipeline;
 - prerender build-time per i detail pubblici;
@@ -64,6 +66,7 @@ Prima di iniziare leggi questi documenti e usali come fonte autorevole:
 - docs/project/dev_iteration/5.2/FASE2_BackendCanonicalOnly.md
 - docs/project/dev_iteration/5.2/FASE3_FrontendCanonicalOnly.md
 - docs/project/dev_iteration/5.2/FASE4_HostMinimaleFrontendHosted.md
+- docs/project/dev_iteration/5.2/FASE5_CorsFirstClassESeparazioneConfig.md
 - docs/project/dev_iteration/5.2/StrategiaPrerenderBuildTime.md
 - docs/project/dev_iteration/5.2/PreviewNoIndex.md
 

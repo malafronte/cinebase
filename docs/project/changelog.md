@@ -2,6 +2,25 @@
 
 ## 2026-05-16
 
+### Iterazione 5.2 - FASE 5 completata: CORS first-class e contratto backend separato
+
+#### Added - Deliverable operativo della fase
+- `docs/project/dev_iteration/5.2/FASE5_CorsFirstClassESeparazioneConfig.md`: documenta la separazione tra `FRONTEND_PUBLIC_BASE_URL` e `CORS_ALLOWED_ORIGINS`, il nuovo helper condiviso backend e la copertura test dedicata su CORS/preflight.
+- `tests/backend/Integration/CorsConfigurationIntegrationTests.cs`: nuova suite di integrazione per origini allowed/disallowed, preflight `OPTIONS`, header `Authorization`/`Content-Type`, upload media e fetch autenticati.
+
+#### Changed - Backend, configurazione e note edge
+- `backend/FilmAPI/Services/FrontendEnvironment.cs`: introdotto helper centralizzato per leggere `FRONTEND_PUBLIC_BASE_URL`, comporre URL frontend pubbliche e normalizzare `CORS_ALLOWED_ORIGINS`.
+- `backend/FilmAPI/Program.cs`: la policy CORS `AllowCineBaseFrontend` dipende ora solo da `CORS_ALLOWED_ORIGINS`, senza riusare la variabile pubblica del frontend per decidere le origini browser consentite.
+- `backend/FilmAPI/Services/AuthService.cs`, `AccountDeletionService.cs`, `ExternalAuthService.cs`, `UserAdminService.cs`, `PagamentoService.cs`, `BigliettoService.cs` e `backend/FilmAPI/Endpoints/AuthEndpoints.cs`: i link frontend, redirect utente, callback social, ritorni checkout hosted e URL di validazione ticket usano ora `FRONTEND_PUBLIC_BASE_URL` come fonte esplicita.
+- `backend/.env` e `backend/.env.example`: sostituiti `FRONTEND_BASE_URL` e `FRONTEND_ALLOWED_ORIGINS` con `FRONTEND_PUBLIC_BASE_URL` e `CORS_ALLOWED_ORIGINS`.
+- `frontend/CineBase.Web/edge/README.md`: aggiornate le note deploy per distinguere i casi direct-to-backend da quelli preview edge same-origin con rewrite opzionale.
+- `docs/project/dev_iteration/5.2/PianoDiLavoro.md`, `docs/project/dev_iteration/5.2/README_AGENT_5.2.md` e `docs/project/status.md`: aggiornati con il completamento della FASE 5.
+
+#### Verified
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~CorsConfigurationIntegrationTests|FullyQualifiedName~ExternalAuthIntegrationTests|FullyQualifiedName~AccountDeletionIntegrationTests|FullyQualifiedName~AccountTokenIntegrationTests|FullyQualifiedName~CheckoutHostedIntegrationTests|FullyQualifiedName~BigliettoServiceTests" --verbosity minimal`: **OK**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **442/442 PASS**.
+
 ### Iterazione 5.2 - FASE 4 completata: `frontend/CineBase.Web` ridotto a host minimale
 
 #### Added - Deliverable operativo della fase

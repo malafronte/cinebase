@@ -214,7 +214,7 @@ public class BigliettoService : IBigliettoService
     {
         var baseUrl = ResolveValidationBaseUrl(
             Environment.GetEnvironmentVariable("TICKET_VALIDATION_BASE_URL"),
-            Environment.GetEnvironmentVariable("FRONTEND_BASE_URL"));
+            FrontendEnvironment.GetFrontendPublicBaseUrl());
 
         var separator = baseUrl.Contains('?', StringComparison.Ordinal) ? "&" : "?";
         return $"{baseUrl}{separator}codice={Uri.EscapeDataString(ticketCode)}";

@@ -159,8 +159,7 @@ public class AccountDeletionService : IAccountDeletionService
         var ttl = TimeSpan.FromMinutes(GetDeletionTokenTtlMinutes());
         var rawToken = await _tokenService.CreateTokenAsync(user.Id, AccountActionTokenPurpose.DeleteAccount, ttl, null, context);
 
-        var frontendUrl = GetFrontendBaseUrl();
-        var confirmUrl = $"{frontendUrl}/account/cancellazione/conferma?token={Uri.EscapeDataString(rawToken)}";
+        var confirmUrl = FrontendEnvironment.BuildFrontendUrl($"/account/cancellazione/conferma?token={Uri.EscapeDataString(rawToken)}");
 
         await _auditService.LogAsync("AccountDeletionRequested", userId, actorUserId: userId,
             ipAddress: context.RequestIp, userAgent: context.UserAgent);
@@ -355,8 +354,4 @@ public class AccountDeletionService : IAccountDeletionService
         return int.Parse(Environment.GetEnvironmentVariable("ACCOUNT_DELETION_TOKEN_TTL_MINUTES") ?? "60");
     }
 
-    private static string GetFrontendBaseUrl()
-    {
-        return (Environment.GetEnvironmentVariable("FRONTEND_BASE_URL") ?? "http://localhost:5001").TrimEnd('/');
-    }
 }

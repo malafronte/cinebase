@@ -274,8 +274,7 @@ public partial class AuthService : IAuthService
         var ttl = TimeSpan.FromMinutes(GetTokenTtlMinutes(purpose));
         var rawToken = await _tokenService.CreateTokenAsync(user.Id, purpose, ttl, null, context);
 
-        var frontendUrl = GetFrontendBaseUrl();
-        var resetUrl = $"{frontendUrl}/password/reimposta?token={Uri.EscapeDataString(rawToken)}";
+        var resetUrl = FrontendEnvironment.BuildFrontendUrl($"/password/reimposta?token={Uri.EscapeDataString(rawToken)}");
 
         await _auditService.LogAsync("PasswordResetRequested", user.Id, actorUserId: user.Id,
             ipAddress: context.RequestIp, userAgent: context.UserAgent);
@@ -335,8 +334,7 @@ public partial class AuthService : IAuthService
         var ttl = TimeSpan.FromMinutes(GetTokenTtlMinutes(AccountActionTokenPurpose.SetPassword));
         var rawToken = await _tokenService.CreateTokenAsync(user.Id, AccountActionTokenPurpose.SetPassword, ttl, null, context);
 
-        var frontendUrl = GetFrontendBaseUrl();
-        var setupUrl = $"{frontendUrl}/password/reimposta?token={Uri.EscapeDataString(rawToken)}";
+        var setupUrl = FrontendEnvironment.BuildFrontendUrl($"/password/reimposta?token={Uri.EscapeDataString(rawToken)}");
 
         await _emailService.SendSetPasswordAsync(user.Email, $"{user.Nome} {user.Cognome}", setupUrl);
         await _auditService.LogAsync("SetPasswordRequested", userId, actorUserId: userId,
@@ -415,11 +413,6 @@ public partial class AuthService : IAuthService
             AccountActionTokenPurpose.DeleteAccount => int.Parse(Environment.GetEnvironmentVariable("ACCOUNT_DELETION_TOKEN_TTL_MINUTES") ?? "60"),
             _ => 30
         };
-    }
-
-    private static string GetFrontendBaseUrl()
-    {
-        return (Environment.GetEnvironmentVariable("FRONTEND_BASE_URL") ?? "http://localhost:5001").TrimEnd('/');
     }
 
     public static void ValidateNewPassword(string password)

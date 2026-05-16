@@ -16,8 +16,6 @@ public class AccountEmailService : IAccountEmailService
     private readonly string? _smtpPassword;
     private readonly string? _fromEmail;
     private readonly string? _fromName;
-    private readonly string _frontendBaseUrl;
-
     public AccountEmailService(ILogger<AccountEmailService> logger)
     {
         _logger = logger;
@@ -27,7 +25,6 @@ public class AccountEmailService : IAccountEmailService
         _smtpPassword = ReadSetting("SMTP_PASSWORD");
         _fromEmail = ReadSetting("SMTP_FROM_EMAIL");
         _fromName = ReadSetting("SMTP_FROM_NAME") ?? "CineBase";
-        _frontendBaseUrl = (Environment.GetEnvironmentVariable("FRONTEND_BASE_URL") ?? "http://localhost:5001").TrimEnd('/');
     }
 
     public Task<EmailSendResult> SendPasswordResetAsync(string toEmail, string toName, string resetUrl, CancellationToken cancellationToken = default)

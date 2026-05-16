@@ -38,6 +38,8 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
         Environment.SetEnvironmentVariable("FORGOT_PASSWORD_RATE_LIMIT_WINDOW_SECONDS", "1");
         Environment.SetEnvironmentVariable("AUTH_EXTERNAL_STATE_TTL_MINUTES", "10");
         Environment.SetEnvironmentVariable("AUTH_EXTERNAL_EXCHANGE_TTL_MINUTES", "2");
+        Environment.SetEnvironmentVariable("FRONTEND_PUBLIC_BASE_URL", "http://localhost:5001");
+        Environment.SetEnvironmentVariable("CORS_ALLOWED_ORIGINS", "http://localhost:5001,http://127.0.0.1:5001");
         Environment.SetEnvironmentVariable("GOOGLE_OAUTH_CLIENT_ID", "fake-google-client-id");
         Environment.SetEnvironmentVariable("GOOGLE_OAUTH_CLIENT_SECRET", "fake-google-client-secret");
         Environment.SetEnvironmentVariable("MICROSOFT_OAUTH_CLIENT_ID", "fake-ms-client-id");

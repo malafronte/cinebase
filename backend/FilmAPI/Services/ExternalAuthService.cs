@@ -51,22 +51,22 @@ public class ExternalAuthService : IExternalAuthService
 
         if (IsGoogleConfigured())
         {
-            list.Add(new ExternalProviderDTO
-            {
-                Provider = "Google",
-                DisplayName = "Google",
-                AuthorizationUrl = GetFrontendBaseUrl() + "/api/auth/external/google/start"
-            });
+                list.Add(new ExternalProviderDTO
+                {
+                    Provider = "Google",
+                    DisplayName = "Google",
+                    AuthorizationUrl = FrontendEnvironment.BuildFrontendUrl("/api/auth/external/google/start")
+                });
         }
 
         if (IsMicrosoftConfigured())
         {
-            list.Add(new ExternalProviderDTO
-            {
-                Provider = "Microsoft",
-                DisplayName = "Microsoft",
-                AuthorizationUrl = GetFrontendBaseUrl() + "/api/auth/external/microsoft/start"
-            });
+                list.Add(new ExternalProviderDTO
+                {
+                    Provider = "Microsoft",
+                    DisplayName = "Microsoft",
+                    AuthorizationUrl = FrontendEnvironment.BuildFrontendUrl("/api/auth/external/microsoft/start")
+                });
         }
 
         return list;
@@ -141,8 +141,7 @@ public class ExternalAuthService : IExternalAuthService
 
         var exchangeCode = await CreateExchangeCodeAsync(user.Id, provider, stateEntity.RedirectPath);
 
-        var frontendUrl = GetFrontendBaseUrl();
-        var redirectUrl = $"{frontendUrl}/accesso/social/callback?code={Uri.EscapeDataString(exchangeCode)}&redirect={Uri.EscapeDataString(stateEntity.RedirectPath)}";
+        var redirectUrl = FrontendEnvironment.BuildFrontendUrl($"/accesso/social/callback?code={Uri.EscapeDataString(exchangeCode)}&redirect={Uri.EscapeDataString(stateEntity.RedirectPath)}");
 
         return new ExternalCallbackResult(exchangeCode, redirectUrl);
     }
@@ -440,11 +439,6 @@ public class ExternalAuthService : IExternalAuthService
     {
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes(input));
         return Convert.ToHexStringLower(hash);
-    }
-
-    private static string GetFrontendBaseUrl()
-    {
-        return (Environment.GetEnvironmentVariable("FRONTEND_BASE_URL") ?? "http://localhost:5001").TrimEnd('/');
     }
 
     private static bool IsGoogleConfigured()

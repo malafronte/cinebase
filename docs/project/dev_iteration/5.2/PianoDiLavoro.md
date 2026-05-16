@@ -28,7 +28,7 @@ Conseguenza operativa:
 
 I CORS non sono "diventati un problema" perché il backend non li supporti più.
 
-Il backend oggi li supporta già in `backend/FilmAPI/Program.cs:105-114`, con allowlist derivata da `FRONTEND_BASE_URL` e `FRONTEND_ALLOWED_ORIGINS` (`backend/FilmAPI/Program.cs:300-346`).
+Il backend li supporta già in `backend/FilmAPI/Program.cs:105-114`, con allowlist esplicita letta da `CORS_ALLOWED_ORIGINS` e separata da `FRONTEND_PUBLIC_BASE_URL` tramite `backend/FilmAPI/Services/FrontendEnvironment.cs`.
 
 Il punto è un altro:
 
@@ -46,7 +46,7 @@ Il punto è un altro:
 | FASE 2 - Backend canonico puro `/api` e `/media` | **Completata** | Rimossi gli alias root legacy; backend canonico sotto `/api`; callback tecniche root residue documentate in `FASE2_BackendCanonicalOnly.md`; follow-up grep runtime frontend chiuso |
 | FASE 3 - Frontend canonical-only e rimozione compat layer | **Completata** | Rimossi mapping `.html`, redirect legacy e parsing query storici; host frontend allineato a `404` sulle vecchie page route; dettaglio in `FASE3_FrontendCanonicalOnly.md` |
 | FASE 4 - Refactor e alleggerimento di `frontend/CineBase.Web/Program.cs` | **Completata** | `Program.cs` ridotto a host minimale canonico; rimossi proxy, `robots/sitemap` hosted e SEO request-time; dettaglio in `FASE4_HostMinimaleFrontendHosted.md` |
-| FASE 5 - CORS first-class e separazione configurazione frontend/backend | **Pianificata** | Definire allowlist solide per dev, prod e preview |
+| FASE 5 - CORS first-class e separazione configurazione frontend/backend | **Completata** | `FRONTEND_PUBLIC_BASE_URL` e `CORS_ALLOWED_ORIGINS` separati; test CORS/preflight verdi |
 | FASE 6 - Contratto runtime corretto per `/api` e `/media` | **Pianificata** | Default API-first con base URL assolute o esplicitamente configurate |
 | FASE 7 - Deploy recipe Vercel/Cloudflare come opzione | **Pianificata** | Modalità canonica direct-to-backend + modalità opzionale edge rewrite |
 | FASE 8 - SEO/static parity senza dipendenze hosted-only | **Pianificata** | Uscire dalla dipendenza da `robots/sitemap` generati solo dal host ASP.NET Core |
@@ -550,6 +550,16 @@ Verifiche:
 - origini non autorizzate respinte;
 - preview environment gestibili senza allargare impropriamente la prod.
 
+Esito implementazione (2026-05-16):
+
+- introdotto `backend/FilmAPI/Services/FrontendEnvironment.cs` come helper condiviso per `FRONTEND_PUBLIC_BASE_URL`, composizione URL frontend e normalizzazione di `CORS_ALLOWED_ORIGINS`;
+- `backend/FilmAPI/Program.cs` ora legge solo `CORS_ALLOWED_ORIGINS` per la policy `AllowCineBaseFrontend`, mantenendo il modello bearer-token senza `AllowCredentials()`;
+- migrati a `FRONTEND_PUBLIC_BASE_URL` i consumer backend che costruiscono URL frontend pubbliche: reset/setup password, account deletion, social login callback/error redirect, inviti admin, ritorni checkout hosted e ticket validation URL;
+- rimossi dal backend i riferimenti runtime a `FRONTEND_BASE_URL` e `FRONTEND_ALLOWED_ORIGINS`; `backend/.env` e `backend/.env.example` riallineati al nuovo contratto;
+- aggiunti `tests/backend/Integration/CorsConfigurationIntegrationTests.cs` per request semplici, preflight `OPTIONS`, header `Authorization`/`Content-Type`, upload media e origini consentite/non consentite;
+- note edge aggiornate per chiarire che `CORS_ALLOWED_ORIGINS` serve solo nelle topologie direct-to-backend, mentre i preview edge same-origin possono non richiedere aperture CORS dedicate lato backend;
+- verifiche verdi con `dotnet build backend/FilmAPI/FilmAPI.csproj` e `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal` (**442/442 PASS**); dettaglio operativo in `docs/project/dev_iteration/5.2/FASE5_CorsFirstClassESeparazioneConfig.md`.
+
 ## FASE 6 - Contratto runtime corretto per `/api` e `/media`
 
 Obiettivo:
@@ -689,9 +699,7 @@ Rischi residui da gestire:
 
 ## 7.3 Separazione configurazione pubblica vs tecnica
 
-Oggi diverse parti backend costruiscono link frontend usando `FRONTEND_BASE_URL`.
-
-In 5.2 serve evitare che la stessa variabile continui a guidare anche la policy CORS, altrimenti l'architettura resta accoppiata in modo improprio.
+La FASE 5 ha chiuso questo punto introducendo `FRONTEND_PUBLIC_BASE_URL` per link/redirect pubblici e `CORS_ALLOWED_ORIGINS` per la policy browser -> backend.
 
 ---
 

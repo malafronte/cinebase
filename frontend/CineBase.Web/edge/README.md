@@ -15,8 +15,9 @@ In 5.2 il frontend hosted ASP.NET Core non è più la front door applicativa del
 1. Pubblicare il contenuto di `frontend/CineBase.Web/wwwroot` come root statica del sito.
 2. Copiare uno tra `_redirects` o `vercel.json` nella root del deploy edge, in base alla piattaforma.
 3. Sostituire `https://backend.example.com` con l'origine reale del backend in entrambe le regole `/api/*` e `/media/*`.
-4. Sul backend impostare `FRONTEND_BASE_URL` al dominio pubblico del frontend.
-5. Se servono più origini browser consentite, impostare anche `FRONTEND_ALLOWED_ORIGINS` come lista separata da virgole o punto e virgola.
+4. Sul backend impostare `FRONTEND_PUBLIC_BASE_URL` al dominio pubblico del frontend.
+5. Se il browser chiama direttamente il backend, impostare `CORS_ALLOWED_ORIGINS` con le origini frontend reali consentite.
+6. In preview edge same-origin con rewrite `/api` e `/media`, il backend può non dover conoscere l'origine preview nel CORS.
 
 ## Runtime config
 

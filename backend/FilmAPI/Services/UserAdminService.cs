@@ -220,8 +220,7 @@ public class UserAdminService : IUserAdminService
         var ttl = TimeSpan.FromHours(int.Parse(Environment.GetEnvironmentVariable("ADMIN_INVITE_TOKEN_TTL_HOURS") ?? "24"));
         var rawToken = await _tokenService.CreateTokenAsync(user.Id, AccountActionTokenPurpose.AdminInvite, ttl, requestingUserId, context);
 
-        var frontendUrl = GetFrontendBaseUrl();
-        var inviteUrl = $"{frontendUrl}/password/reimposta?token={Uri.EscapeDataString(rawToken)}";
+        var inviteUrl = FrontendEnvironment.BuildFrontendUrl($"/password/reimposta?token={Uri.EscapeDataString(rawToken)}");
 
         await _auditService.LogAsync("AdminInviteCreated", user.Id, actorUserId: requestingUserId,
             ipAddress: context.RequestIp, userAgent: context.UserAgent, metadataJson: $"{{\"ruolo\":\"{targetRole}\"}}");
@@ -258,8 +257,7 @@ public class UserAdminService : IUserAdminService
         var ttl = TimeSpan.FromMinutes(int.Parse(Environment.GetEnvironmentVariable("SET_PASSWORD_TOKEN_TTL_MINUTES") ?? "60"));
         var rawToken = await _tokenService.CreateTokenAsync(user.Id, AccountActionTokenPurpose.SetPassword, ttl, requestingUserId, context);
 
-        var frontendUrl = GetFrontendBaseUrl();
-        var setupUrl = $"{frontendUrl}/password/reimposta?token={Uri.EscapeDataString(rawToken)}";
+        var setupUrl = FrontendEnvironment.BuildFrontendUrl($"/password/reimposta?token={Uri.EscapeDataString(rawToken)}");
 
         await _auditService.LogAsync("SetPasswordRequested", userId, actorUserId: requestingUserId,
             ipAddress: context.RequestIp, userAgent: context.UserAgent);
@@ -626,8 +624,4 @@ public class UserAdminService : IUserAdminService
             .ToListAsync();
     }
 
-    private static string GetFrontendBaseUrl()
-    {
-        return (Environment.GetEnvironmentVariable("FRONTEND_BASE_URL") ?? "http://localhost:5001").TrimEnd('/');
-    }
 }

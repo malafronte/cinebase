@@ -16,6 +16,7 @@ Data aggiornamento: 2026-05-16
 - Backend canonical-only FASE 2 in `docs/project/dev_iteration/5.2/FASE2_BackendCanonicalOnly.md`
 - Frontend canonical-only FASE 3 in `docs/project/dev_iteration/5.2/FASE3_FrontendCanonicalOnly.md`
 - Frontend hosted minimale FASE 4 in `docs/project/dev_iteration/5.2/FASE4_HostMinimaleFrontendHosted.md`
+- CORS first-class FASE 5 in `docs/project/dev_iteration/5.2/FASE5_CorsFirstClassESeparazioneConfig.md`
 - Strategia SEO edge-compatible dettagliata in `docs/project/dev_iteration/5.2/StrategiaPrerenderBuildTime.md` e `docs/project/dev_iteration/5.2/PreviewNoIndex.md`
 - Tutorial di confronto architetturale: `docs/tutorials/TUTORIAL_CONFRONTO_ARCHITETTURA_CINEBASE_API_FIRST_VS_SPA_REACT.md`
 - Direzione fissata: target API-first, rimozione completa del compat layer legacy, frontend static-first, backend canonical-only e strategia SEO edge-compatible con `robots.txt`/`sitemap.xml` generati in pipeline, prerender build-time per i detail pubblici e preview deploy `noindex`
@@ -30,6 +31,23 @@ Data aggiornamento: 2026-05-16
 | FASE 2 - Backend canonico puro `/api` e `/media` | **Completata** | 2026-05-16 | `FASE2_BackendCanonicalOnly.md`; rimossi alias root legacy API e `/config/frontend` root; callback tecniche root residue documentate; follow-up grep chiuso su runtime frontend (`sendBeacon` API canonico e fallback media same-origin rimossi); **434/434 PASS** |
 | FASE 3 - Frontend canonical-only e rimozione compat layer | **Completata** | 2026-05-16 | `FASE3_FrontendCanonicalOnly.md`; rimossi mapping `.html` e query fallback legacy da `routes.js` e page script; il frontend hosted non redirige più le page route legacy e i path dinamici incompleti; **438/438 PASS** |
 | FASE 4 - Refactor e alleggerimento di `frontend/CineBase.Web/Program.cs` | **Completata** | 2026-05-16 | `FASE4_HostMinimaleFrontendHosted.md`; host frontend ridotto a serving statico canonico; rimossi proxy `/api` e `/media`, `robots.txt`, `sitemap.xml`, header SEO runtime e detail server-assisted; **437/437 PASS** |
+| FASE 5 - CORS first-class e separazione configurazione frontend/backend | **Completata** | 2026-05-16 | `FASE5_CorsFirstClassESeparazioneConfig.md`; introdotti `FRONTEND_PUBLIC_BASE_URL` e `CORS_ALLOWED_ORIGINS`; helper condiviso backend; test su origini allowed/disallowed e preflight; **442/442 PASS** |
+
+### Riepilogo FASE 5 - CORS first-class e configurazione separata
+
+Data: 2026-05-16
+
+- `backend/FilmAPI/Services/FrontendEnvironment.cs`: nuovo helper condiviso per distinguere URL pubblica frontend e allowlist CORS, con normalizzazione centralizzata di entrambe le superfici.
+- `backend/FilmAPI/Program.cs`: la policy `AllowCineBaseFrontend` legge ora `CORS_ALLOWED_ORIGINS` invece di derivare le origini browser dalla stessa variabile usata per i link frontend.
+- `backend/FilmAPI/Services/AuthService.cs`, `AccountDeletionService.cs`, `ExternalAuthService.cs`, `UserAdminService.cs`, `PagamentoService.cs`, `BigliettoService.cs` e `backend/FilmAPI/Endpoints/AuthEndpoints.cs`: i link/redirect frontend pubblici sono ora composti a partire da `FRONTEND_PUBLIC_BASE_URL`.
+- `backend/.env` e `backend/.env.example`: contratto ambiente riallineato a `FRONTEND_PUBLIC_BASE_URL` + `CORS_ALLOWED_ORIGINS`.
+- `tests/backend/Integration/CorsConfigurationIntegrationTests.cs`: aggiunte verifiche su origin consentite/non consentite, preflight `OPTIONS`, header `Authorization`/`Content-Type`, fetch autenticati e upload media senza `AllowCredentials()`.
+- `frontend/CineBase.Web/edge/README.md`: chiarito che le preview edge same-origin possono evitare aperture CORS non-prod lato backend.
+
+**Verifiche**:
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~CorsConfigurationIntegrationTests|FullyQualifiedName~ExternalAuthIntegrationTests|FullyQualifiedName~AccountDeletionIntegrationTests|FullyQualifiedName~AccountTokenIntegrationTests|FullyQualifiedName~CheckoutHostedIntegrationTests|FullyQualifiedName~BigliettoServiceTests" --verbosity minimal`: **OK**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **442/442 PASS, 0 FAIL, 0 SKIP**.
 
 ### Riepilogo FASE 4 - Frontend hosted minimale
 
