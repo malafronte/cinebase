@@ -52,13 +52,13 @@ public class FrontendHostedSmokeTests : IClassFixture<FrontendWebApplicationFact
     }
 
     [Theory]
-    [InlineData("/index.html", "/")]
-    [InlineData("/programmazione.html", "/programmazione")]
-    [InlineData("/login.html", "/accedi")]
-    [InlineData("/registrazione.html", "/registrati")]
-    [InlineData("/profilo.html", "/account")]
-    [InlineData("/dashboard.html", "/admin")]
-    public async Task FE3_LegacyStaticPages_RedirectToCanonical(string legacyPath, string expectedTarget)
+    [InlineData("/index.html")]
+    [InlineData("/programmazione.html")]
+    [InlineData("/login.html")]
+    [InlineData("/registrazione.html")]
+    [InlineData("/profilo.html")]
+    [InlineData("/dashboard.html")]
+    public async Task FE3_LegacyStaticPages_Return404(string legacyPath)
     {
         var client = _factory.CreateClient(new WebApplicationFactoryClientOptions
         {
@@ -67,17 +67,16 @@ public class FrontendHostedSmokeTests : IClassFixture<FrontendWebApplicationFact
 
         var response = await client.GetAsync(legacyPath);
 
-        Assert.Equal(HttpStatusCode.MovedPermanently, response.StatusCode);
-        Assert.Equal(expectedTarget, response.Headers.Location?.ToString());
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     [Theory]
-    [InlineData("/scheda-film.html?id=42&cinema=7", "/film/42?cinema=7")]
-    [InlineData("/my-cinemas.html?IdCinema=9&foo=bar", "/cinema/9?foo=bar")]
-    [InlineData("/acquista.html?showId=88", "/prenotazione/posti/88")]
-    [InlineData("/pagamento.html?orderId=123&retry=true", "/prenotazione/pagamento/123?retry=true")]
-    [InlineData("/esito-acquisto.html?orderId=456&success=true", "/prenotazione/esito/456?success=true")]
-    public async Task FE4_LegacyDynamicPages_PromoteQueryToCanonicalPath(string legacyPath, string expectedTarget)
+    [InlineData("/scheda-film.html?id=42&cinema=7")]
+    [InlineData("/my-cinemas.html?IdCinema=9&foo=bar")]
+    [InlineData("/acquista.html?showId=88")]
+    [InlineData("/pagamento.html?orderId=123&retry=true")]
+    [InlineData("/esito-acquisto.html?orderId=456&success=true")]
+    public async Task FE4_LegacyDynamicPages_Return404(string legacyPath)
     {
         var client = _factory.CreateClient(new WebApplicationFactoryClientOptions
         {
@@ -86,12 +85,25 @@ public class FrontendHostedSmokeTests : IClassFixture<FrontendWebApplicationFact
 
         var response = await client.GetAsync(legacyPath);
 
-        Assert.Equal(HttpStatusCode.MovedPermanently, response.StatusCode);
-        Assert.Equal(expectedTarget, response.Headers.Location?.ToString());
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("/film")]
+    [InlineData("/prenotazione/posti")]
+    [InlineData("/prenotazione/pagamento")]
+    [InlineData("/prenotazione/esito")]
+    public async Task FE5_IncompleteDynamicRoutes_Return404(string path)
+    {
+        var client = _factory.CreateClient();
+
+        var response = await client.GetAsync(path);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     [Fact]
-    public async Task FE5_RobotsTxt_And_Sitemap_AreHostedAndCoherent()
+    public async Task FE6_RobotsTxt_And_Sitemap_AreHostedAndCoherent()
     {
         var client = _factory.CreateClient();
 
@@ -113,7 +125,7 @@ public class FrontendHostedSmokeTests : IClassFixture<FrontendWebApplicationFact
     }
 
     [Fact]
-    public async Task FE6_IndexableAndNoindexPages_ExposeExpectedSeoHeaders()
+    public async Task FE7_IndexableAndNoindexPages_ExposeExpectedSeoHeaders()
     {
         var client = _factory.CreateClient();
 
@@ -129,7 +141,7 @@ public class FrontendHostedSmokeTests : IClassFixture<FrontendWebApplicationFact
     }
 
     [Fact]
-    public async Task FE7_FilmDetail_HostedSeoEnrichment_IsPresentInInitialHtml()
+    public async Task FE8_FilmDetail_HostedSeoEnrichment_IsPresentInInitialHtml()
     {
         var client = _factory.CreateClient();
 
@@ -147,7 +159,7 @@ public class FrontendHostedSmokeTests : IClassFixture<FrontendWebApplicationFact
     }
 
     [Fact]
-    public async Task FE8_CinemaDetail_HostedSeoEnrichment_IsPresentInInitialHtml()
+    public async Task FE9_CinemaDetail_HostedSeoEnrichment_IsPresentInInitialHtml()
     {
         var client = _factory.CreateClient();
 
@@ -163,7 +175,7 @@ public class FrontendHostedSmokeTests : IClassFixture<FrontendWebApplicationFact
     }
 
     [Fact]
-    public async Task FE9_RuntimeProxies_Api_And_Media_SameOriginRequests()
+    public async Task FE10_RuntimeProxies_Api_And_Media_SameOriginRequests()
     {
         var client = _factory.CreateClient();
 
@@ -179,7 +191,7 @@ public class FrontendHostedSmokeTests : IClassFixture<FrontendWebApplicationFact
     }
 
     [Fact]
-    public async Task FE10_EdgeArtifacts_ClassifyResidualDualModeGaps_WithoutFalseParity()
+    public async Task FE11_EdgeArtifacts_ClassifyResidualDualModeGaps_WithoutFalseParity()
     {
         var redirects = await File.ReadAllTextAsync(Path.Combine(_repoRoot, "frontend", "CineBase.Web", "edge", "_redirects"));
         var readme = await File.ReadAllTextAsync(Path.Combine(_repoRoot, "frontend", "CineBase.Web", "edge", "README.md"));

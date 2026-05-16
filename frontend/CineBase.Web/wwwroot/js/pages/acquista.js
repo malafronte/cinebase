@@ -35,9 +35,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     return;
   }
 
-  const params = new URLSearchParams(window.location.search);
   const routeParams = window.Routes?.getParams?.(window.location.pathname)?.params || {};
-  showId = parseInt(params.get('showId') || routeParams.showId, 10);
+  showId = parseInt(routeParams.showId, 10);
 
   if (!showId) {
     showError('Parametro showId mancante');

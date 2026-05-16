@@ -44,7 +44,7 @@ Il punto è un altro:
 | FASE 0 - Baseline 5.2 e inventario residui | **Completata** | Baseline build/test fissata, matrice residui compilata e file classificati in `docs/project/dev_iteration/5.2/FASE0_BaselineInventarioResidui.md` |
 | FASE 1 - Decisione architetturale API-first e contratto runtime | **Completata** | Contratto runtime target e topologie supportate formalizzati in `DecisioneArchitetturale.md` e `FASE1_ContrattoRuntimeETopologie.md` |
 | FASE 2 - Backend canonico puro `/api` e `/media` | **Completata** | Rimossi gli alias root legacy; backend canonico sotto `/api`; callback tecniche root residue documentate in `FASE2_BackendCanonicalOnly.md`; follow-up grep runtime frontend chiuso |
-| FASE 3 - Frontend canonical-only e rimozione compat layer | **Pianificata** | Eliminazione mapping `.html`, redirect legacy e parsing query storici |
+| FASE 3 - Frontend canonical-only e rimozione compat layer | **Completata** | Rimossi mapping `.html`, redirect legacy e parsing query storici; host frontend allineato a `404` sulle vecchie page route; dettaglio in `FASE3_FrontendCanonicalOnly.md` |
 | FASE 4 - Refactor e alleggerimento di `frontend/CineBase.Web/Program.cs` | **Pianificata** | Trasformare il frontend hosted in host minimale/dev host, non in proxy applicativo |
 | FASE 5 - CORS first-class e separazione configurazione frontend/backend | **Pianificata** | Definire allowlist solide per dev, prod e preview |
 | FASE 6 - Contratto runtime corretto per `/api` e `/media` | **Pianificata** | Default API-first con base URL assolute o esplicitamente configurate |
@@ -144,6 +144,7 @@ Riferimento operativo di dettaglio:
 - `docs/project/dev_iteration/5.2/README_AGENT_5.2.md`
 - `docs/project/dev_iteration/5.2/FASE1_ContrattoRuntimeETopologie.md`
 - `docs/project/dev_iteration/5.2/FASE2_BackendCanonicalOnly.md`
+- `docs/project/dev_iteration/5.2/FASE3_FrontendCanonicalOnly.md`
 - `docs/project/dev_iteration/5.2/StrategiaPrerenderBuildTime.md`
 - `docs/project/dev_iteration/5.2/PreviewNoIndex.md`
 - [Tutorial confronto architetturale CineBase 5.1 vs 5.2 API-first vs SPA React](../../../tutorials/TUTORIAL_CONFRONTO_ARCHITETTURA_CINEBASE_API_FIRST_VS_SPA_REACT.md)
@@ -486,6 +487,16 @@ Verifiche:
 - nessuna dipendenza del routing JS da percorsi legacy;
 - smoke su tutte le route canoniche principali.
 
+Esito implementazione (2026-05-16):
+
+- `frontend/CineBase.Web/wwwroot/js/routes.js` ripulito da `LEGACY_TO_NAME`, `NAME_TO_LEGACY`, `toCanonicalUrl(...)` e dalla risoluzione delle route dinamiche incomplete senza identificativo;
+- `frontend/CineBase.Web/wwwroot/js/auth.js` e `route-guard.js` non accettano più redirect verso page route `.html`;
+- `frontend/CineBase.Web/wwwroot/js/pages/scheda-film.js`, `my-cinemas.js`, `acquista.js`, `pagamento.js`, `esito-acquisto.js` non leggono più i vecchi query param route-based `id`, `IdCinema`, `showId`, `orderId`;
+- `frontend/CineBase.Web/Program.cs` non esegue più redirect legacy `.html` e non serve più i fallback senza identificativo `/film`, `/prenotazione/posti`, `/prenotazione/pagamento`, `/prenotazione/esito`;
+- `tests/backend/Integration/FrontendHostedSmokeTests.cs` riallineato per verificare `404` sulle superfici legacy rimosse e `200` sulle sole route canoniche ancora supportate;
+- verifiche verdi con `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`, `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal` (**438/438 PASS**) e grep strutturali senza residui runtime `.html` o query route-based legacy;
+- dettaglio operativo registrato in `docs/project/dev_iteration/5.2/FASE3_FrontendCanonicalOnly.md`.
+
 ## FASE 4 - Refactor e alleggerimento di `frontend/CineBase.Web/Program.cs`
 
 Obiettivo:
@@ -703,6 +714,8 @@ La raccomandazione è:
 - `docs/project/dev_iteration/5.2/FASE0_BaselineInventarioResidui.md`
 - `docs/project/dev_iteration/5.2/FASE1_ContrattoRuntimeETopologie.md`
 - `docs/project/dev_iteration/5.2/FASE2_BackendCanonicalOnly.md`
+- `docs/project/dev_iteration/5.2/FASE3_FrontendCanonicalOnly.md`
+- `docs/project/dev_iteration/5.2/StrategiaPrerenderBuildTime.md`
 - `docs/project/dev_iteration/5.2/README_AGENT_5.2.md`
 - `docs/project/dev_iteration/5.2/PreviewNoIndex.md`
 - [Tutorial confronto architetturale CineBase 5.1 vs 5.2 API-first vs SPA React](../../../tutorials/TUTORIAL_CONFRONTO_ARCHITETTURA_CINEBASE_API_FIRST_VS_SPA_REACT.md)

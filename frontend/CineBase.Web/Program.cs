@@ -26,12 +26,43 @@ builder.Services.AddHttpClient("backend-api", client =>
 
 var app = builder.Build();
 var webRootPath = app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot");
+var removedLegacyPagePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+{
+    "/index.html",
+    "/programmazione.html",
+    "/scheda-film.html",
+    "/my-cinemas.html",
+    "/privacy.html",
+    "/cookie.html",
+    "/termini-condizioni.html",
+    "/login.html",
+    "/registrazione.html",
+    "/recupera-password.html",
+    "/reimposta-password.html",
+    "/social-login-complete.html",
+    "/conferma-cancellazione.html",
+    "/profilo.html",
+    "/acquista.html",
+    "/pagamento.html",
+    "/esito-acquisto.html",
+    "/dashboard.html",
+    "/films.html",
+    "/registi.html",
+    "/cinemas.html",
+    "/shows.html",
+    "/categorie.html",
+    "/sale.html",
+    "/ricarica-credito.html",
+    "/validazione-biglietti.html",
+    "/utenti.html",
+    "/refund-review.html"
+};
 
 app.Use(async (context, next) =>
 {
-    if (TryGetLegacyPageRedirect(context.Request, out var redirectTo))
+    if (removedLegacyPagePaths.Contains(context.Request.Path.Value ?? string.Empty))
     {
-        context.Response.Redirect(redirectTo, permanent: true);
+        context.Response.StatusCode = StatusCodes.Status404NotFound;
         return;
     }
 
@@ -49,7 +80,6 @@ app.MapGet("/sitemap.xml", GenerateSitemapAsync);
 MapPages(
     new PageRoute("/", "index.html", true),
     new PageRoute("/programmazione", "programmazione.html", true),
-    new PageRoute("/film", "scheda-film.html", false),
     new PageRoute("/film/{idSlug}", "scheda-film.html", true),
     new PageRoute("/cinema", "my-cinemas.html", true),
     new PageRoute("/cinema/{idSlug}", "my-cinemas.html", true),
@@ -69,11 +99,8 @@ MapPages(
 );
 
 MapPages(
-    new PageRoute("/prenotazione/posti", "acquista.html", false),
     new PageRoute("/prenotazione/posti/{showId}", "acquista.html", false),
-    new PageRoute("/prenotazione/pagamento", "pagamento.html", false),
     new PageRoute("/prenotazione/pagamento/{orderId}", "pagamento.html", false),
-    new PageRoute("/prenotazione/esito", "esito-acquisto.html", false),
     new PageRoute("/prenotazione/esito/{orderId}", "esito-acquisto.html", false)
 );
 
@@ -307,93 +334,6 @@ static bool IsHopByHopHeader(string headerName)
         || string.Equals(headerName, "Trailer", StringComparison.OrdinalIgnoreCase)
         || string.Equals(headerName, "Transfer-Encoding", StringComparison.OrdinalIgnoreCase)
         || string.Equals(headerName, "Upgrade", StringComparison.OrdinalIgnoreCase);
-}
-
-static bool TryGetLegacyPageRedirect(HttpRequest request, out string redirectTo)
-{
-    var path = (request.Path.Value ?? string.Empty).ToLowerInvariant();
-
-    redirectTo = path switch
-    {
-        "/index.html" => WithQuery(request, "/"),
-        "/programmazione.html" => WithQuery(request, "/programmazione"),
-        "/scheda-film.html" => WithPathParameter(request, "id", "/film", "/film"),
-        "/my-cinemas.html" => WithPathParameter(request, "IdCinema", "/cinema", "/cinema"),
-        "/privacy.html" => WithQuery(request, "/privacy"),
-        "/cookie.html" => WithQuery(request, "/cookie"),
-        "/termini-condizioni.html" => WithQuery(request, "/termini-e-condizioni"),
-        "/login.html" => WithQuery(request, "/accedi"),
-        "/registrazione.html" => WithQuery(request, "/registrati"),
-        "/recupera-password.html" => WithQuery(request, "/password/dimenticata"),
-        "/reimposta-password.html" => WithQuery(request, "/password/reimposta"),
-        "/social-login-complete.html" => WithQuery(request, "/accesso/social/callback"),
-        "/conferma-cancellazione.html" => WithQuery(request, "/account/cancellazione/conferma"),
-        "/profilo.html" => WithQuery(request, "/account"),
-        "/acquista.html" => WithPathParameter(request, "showId", "/prenotazione/posti", "/prenotazione/posti"),
-        "/pagamento.html" => WithPathParameter(request, "orderId", "/prenotazione/pagamento", "/prenotazione/pagamento"),
-        "/esito-acquisto.html" => WithPathParameter(request, "orderId", "/prenotazione/esito", "/prenotazione/esito"),
-        "/dashboard.html" => WithQuery(request, "/admin"),
-        "/films.html" => WithQuery(request, "/admin/films"),
-        "/registi.html" => WithQuery(request, "/admin/registi"),
-        "/cinemas.html" => WithQuery(request, "/admin/cinema"),
-        "/shows.html" => WithQuery(request, "/admin/shows"),
-        "/categorie.html" => WithQuery(request, "/admin/categorie"),
-        "/sale.html" => WithQuery(request, "/admin/sale"),
-        "/ricarica-credito.html" => WithQuery(request, "/admin/credito/ricariche"),
-        "/validazione-biglietti.html" => WithQuery(request, "/admin/biglietti/validazione"),
-        "/utenti.html" => WithQuery(request, "/admin/utenti"),
-        "/refund-review.html" => WithQuery(request, "/admin/rimborsi/revisioni"),
-        _ => string.Empty
-    };
-
-    return redirectTo.Length > 0;
-}
-
-static string WithQuery(HttpRequest request, string targetPath)
-{
-    return targetPath + BuildQueryString(request);
-}
-
-static string WithPathParameter(HttpRequest request, string parameterName, string targetPrefix, string fallbackPath)
-{
-    var value = GetQueryValue(request, parameterName);
-    if (string.IsNullOrWhiteSpace(value))
-    {
-        return fallbackPath + BuildQueryString(request);
-    }
-
-    return targetPrefix + "/" + Uri.EscapeDataString(value) + BuildQueryString(request, parameterName);
-}
-
-static string? GetQueryValue(HttpRequest request, string parameterName)
-{
-    foreach (var item in request.Query)
-    {
-        if (string.Equals(item.Key, parameterName, StringComparison.OrdinalIgnoreCase))
-        {
-            return item.Value.FirstOrDefault();
-        }
-    }
-
-    return null;
-}
-
-static string BuildQueryString(HttpRequest request, params string[] excludedKeys)
-{
-    var excluded = new HashSet<string>(excludedKeys, StringComparer.OrdinalIgnoreCase);
-    var queryParts = new List<string>();
-
-    foreach (var item in request.Query)
-    {
-        if (excluded.Contains(item.Key)) continue;
-
-        foreach (var value in item.Value)
-        {
-            queryParts.Add(Uri.EscapeDataString(item.Key) + "=" + Uri.EscapeDataString(value ?? string.Empty));
-        }
-    }
-
-    return queryParts.Count == 0 ? string.Empty : "?" + string.Join("&", queryParts);
 }
 
 static async Task<RenderedPage?> TryRenderSeoPageAsync(PageRoute page, HttpContext context, IHttpClientFactory httpClientFactory, string webRootPath, CancellationToken cancellationToken)

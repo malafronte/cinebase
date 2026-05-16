@@ -259,7 +259,16 @@ var RouteGuard = (function () {
     var R = (typeof Routes !== 'undefined') ? Routes : null;
     if (R && typeof R.isValidInternalPath === 'function' && !R.isValidInternalPath(redirect)) return null;
     if (!R && (!redirect || redirect.indexOf('/') !== 0 || redirect.indexOf('//') === 0)) return null;
-    return R && typeof R.toCanonicalUrl === 'function' ? R.toCanonicalUrl(redirect) || redirect : redirect;
+
+    if (!R) {
+      try {
+        if (/\.html$/i.test(new URL(redirect, 'https://cinebase.local').pathname)) return null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    return redirect;
   }
 
   async function ensureAuthReadyForRefresh(permission) {

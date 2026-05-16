@@ -5,6 +5,7 @@ Data aggiornamento: 2026-05-16
 ## Branch di lavoro
 - `dev_iteration_5` (iterazione 5 - autenticazione e identità)
 - `dev_iteration_5_1` (iterazione 5.1 - MPA SEO-friendly, clean URLs, `/api` namespace)
+- `dev_iteration_5_2` (iterazione 5.2 - riallineamento API-first, cleanup compat layer e strategia static-first)
 
 ## Pianificazione successiva
 
@@ -13,6 +14,7 @@ Data aggiornamento: 2026-05-16
 - Baseline FASE 0 5.2 in `docs/project/dev_iteration/5.2/FASE0_BaselineInventarioResidui.md`
 - Contratto runtime e topologie FASE 1 in `docs/project/dev_iteration/5.2/FASE1_ContrattoRuntimeETopologie.md`
 - Backend canonical-only FASE 2 in `docs/project/dev_iteration/5.2/FASE2_BackendCanonicalOnly.md`
+- Frontend canonical-only FASE 3 in `docs/project/dev_iteration/5.2/FASE3_FrontendCanonicalOnly.md`
 - Strategia SEO edge-compatible dettagliata in `docs/project/dev_iteration/5.2/StrategiaPrerenderBuildTime.md` e `docs/project/dev_iteration/5.2/PreviewNoIndex.md`
 - Tutorial di confronto architetturale: `docs/tutorials/TUTORIAL_CONFRONTO_ARCHITETTURA_CINEBASE_API_FIRST_VS_SPA_REACT.md`
 - Direzione fissata: target API-first, rimozione completa del compat layer legacy, frontend static-first, backend canonical-only e strategia SEO edge-compatible con `robots.txt`/`sitemap.xml` generati in pipeline, prerender build-time per i detail pubblici e preview deploy `noindex`
@@ -25,6 +27,7 @@ Data aggiornamento: 2026-05-16
 | FASE 0 - Baseline 5.2 e inventario residui | **Completata** | 2026-05-16 | `docs/project/dev_iteration/5.2/FASE0_BaselineInventarioResidui.md`; baseline build/test fissata; matrice residui su frontend, backend, edge, test e docs; **432/432 PASS** |
 | FASE 1 - Decisione architetturale API-first e contratto runtime | **Completata** | 2026-05-16 | `DecisioneArchitetturale.md` esteso; nuovo `FASE1_ContrattoRuntimeETopologie.md`; topologie supportate ed esempi runtime/backend formalizzati |
 | FASE 2 - Backend canonico puro `/api` e `/media` | **Completata** | 2026-05-16 | `FASE2_BackendCanonicalOnly.md`; rimossi alias root legacy API e `/config/frontend` root; callback tecniche root residue documentate; follow-up grep chiuso su runtime frontend (`sendBeacon` API canonico e fallback media same-origin rimossi); **434/434 PASS** |
+| FASE 3 - Frontend canonical-only e rimozione compat layer | **Completata** | 2026-05-16 | `FASE3_FrontendCanonicalOnly.md`; rimossi mapping `.html` e query fallback legacy da `routes.js` e page script; il frontend hosted non redirige più le page route legacy e i path dinamici incompleti; **438/438 PASS** |
 
 ### Aggiornamento post-FASE 2 — Hardening runtime frontend API-first
 
@@ -41,6 +44,29 @@ Data: 2026-05-16
 - `node --check frontend/CineBase.Web/wwwroot/js/pages/programmazione.js`: **OK**.
 - `node --check frontend/CineBase.Web/wwwroot/js/pages/my-cinemas.js`: **OK**.
 - `node --check frontend/CineBase.Web/wwwroot/js/pages/films.js`: **OK**.
+
+### Riepilogo FASE 3 - Frontend canonical-only
+
+Data: 2026-05-16
+
+- `frontend/CineBase.Web/wwwroot/js/routes.js`: rimossi `LEGACY_TO_NAME`, `NAME_TO_LEGACY`, `toCanonicalUrl(...)` e la risoluzione delle route dinamiche senza identificativo; il runtime riconosce solo path canonici.
+- `frontend/CineBase.Web/wwwroot/js/auth.js` e `route-guard.js`: i redirect interni non accettano più target `.html`, quindi login e social callback non ricostruiscono compatibilità legacy nascosta.
+- `frontend/CineBase.Web/wwwroot/js/pages/scheda-film.js`, `my-cinemas.js`, `acquista.js`, `pagamento.js`, `esito-acquisto.js`: eliminato il parsing dei vecchi query param route-based (`id`, `IdCinema`, `showId`, `orderId`).
+- `frontend/CineBase.Web/Program.cs`: rimosso il redirect automatico delle vecchie page route `.html`; le vecchie entry page ora restituiscono `404`, e i fallback senza identificativo `/film`, `/prenotazione/posti`, `/prenotazione/pagamento`, `/prenotazione/esito` non sono più serviti.
+- `tests/backend/Integration/FrontendHostedSmokeTests.cs`: riallineati gli smoke per verificare `404` sulle superfici legacy rimosse e `200` sulle sole route canoniche ancora supportate.
+
+**Verifiche**:
+- `node --check frontend/CineBase.Web/wwwroot/js/routes.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/auth.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/route-guard.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/acquista.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/pagamento.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/esito-acquisto.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/my-cinemas.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/scheda-film.js`: **OK**.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **438/438 PASS, 0 FAIL, 0 SKIP**.
+- Grep strutturali su `frontend/CineBase.Web/wwwroot/js`: nessun riferimento residuo a page route `.html`, `LEGACY_TO_NAME`, `NAME_TO_LEGACY`, `toCanonicalUrl(...)` o parsing query route-based legacy.
 
 ## Stato Iterazione 5.1
 

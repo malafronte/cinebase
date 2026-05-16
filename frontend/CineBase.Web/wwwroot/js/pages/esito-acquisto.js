@@ -17,7 +17,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const params = new URLSearchParams(window.location.search);
   const routeParams = window.Routes?.getParams?.(window.location.pathname)?.params || {};
-  orderId = parseInt(params.get('orderId') || routeParams.orderId, 10);
+  orderId = parseInt(routeParams.orderId, 10);
   returnFlags = {
     success: params.get('success') === 'true',
     cancelled: params.get('cancelled') === 'true'

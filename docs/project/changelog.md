@@ -2,6 +2,35 @@
 
 ## 2026-05-16
 
+### Iterazione 5.2 - FASE 3 completata: frontend canonical-only senza compat layer page-route
+
+#### Added - Deliverable operativo della fase
+- `docs/project/dev_iteration/5.2/FASE3_FrontendCanonicalOnly.md`: documenta la rimozione del compat layer frontend, la nuova politica `404` per le vecchie page route `.html` e il riallineamento degli smoke test hosted.
+
+#### Changed - Routing frontend, host locale e smoke test
+- `frontend/CineBase.Web/wwwroot/js/routes.js`: rimossi `LEGACY_TO_NAME`, `NAME_TO_LEGACY`, `toCanonicalUrl(...)` e la risoluzione delle route dinamiche incomplete; il runtime riconosce solo path canonici.
+- `frontend/CineBase.Web/wwwroot/js/auth.js` e `frontend/CineBase.Web/wwwroot/js/route-guard.js`: i redirect interni rifiutano ora target `.html`, evitando la reintroduzione implicita del compat layer nei flussi login/social e guard.
+- `frontend/CineBase.Web/wwwroot/js/pages/scheda-film.js`, `my-cinemas.js`, `acquista.js`, `pagamento.js`, `esito-acquisto.js`: rimosso il parsing dei vecchi query param route-based (`id`, `IdCinema`, `showId`, `orderId`).
+- `frontend/CineBase.Web/Program.cs`: rimosso il redirect automatico delle vecchie page route `.html`; le vecchie entry page ora rispondono `404` e i fallback senza identificativo `/film`, `/prenotazione/posti`, `/prenotazione/pagamento`, `/prenotazione/esito` non sono più serviti.
+- `tests/backend/Integration/FrontendHostedSmokeTests.cs`: gli smoke hosted verificano ora `404` per superfici legacy rimosse e `200` solo sulle route canoniche ancora supportate.
+- `docs/project/dev_iteration/5.2/PianoDiLavoro.md`, `docs/project/dev_iteration/5.2/README_AGENT_5.2.md` e `docs/project/status.md`: aggiornati con il completamento della FASE 3.
+
+#### Verified
+- `node --check frontend/CineBase.Web/wwwroot/js/routes.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/auth.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/route-guard.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/acquista.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/pagamento.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/esito-acquisto.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/my-cinemas.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/scheda-film.js`: **OK**.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **438/438 PASS**.
+- Grep strutturali su `frontend/CineBase.Web/wwwroot/js`: nessun riferimento residuo a page route `.html`, `LEGACY_TO_NAME`, `NAME_TO_LEGACY`, `toCanonicalUrl(...)` o parsing query route-based legacy.
+
+#### Notes
+- `docs/project/status.md` e `docs/project/dev_iteration/5.2/PianoDiLavoro.md` ora riflettono esplicitamente il completamento della FASE 3 nel flusso 5.2 e la presenza del branch di lavoro `dev_iteration_5_2`.
+
 ### Iterazione 5.2 - FASE 2 completata: backend canonical-only sotto `/api` e `/media`
 
 #### Added - Deliverable operativo della fase

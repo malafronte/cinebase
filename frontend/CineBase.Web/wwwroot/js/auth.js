@@ -21,9 +21,16 @@ const Auth = {
     const trimmed = redirect.trim();
     if (typeof Routes !== 'undefined' && Routes?.isValidInternalPath) {
       if (!Routes.isValidInternalPath(trimmed)) return null;
-      return Routes.toCanonicalUrl?.(trimmed) || trimmed;
+      return trimmed;
     }
     if (trimmed.indexOf('/') === 0 && trimmed.indexOf('//') !== 0) {
+      try {
+        if (/\.html$/i.test(new URL(trimmed, 'https://cinebase.local').pathname)) {
+          return null;
+        }
+      } catch {
+        return null;
+      }
       return trimmed;
     }
     return null;
