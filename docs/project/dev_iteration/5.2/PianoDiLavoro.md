@@ -45,7 +45,7 @@ Il punto è un altro:
 | FASE 1 - Decisione architetturale API-first e contratto runtime | **Completata** | Contratto runtime target e topologie supportate formalizzati in `DecisioneArchitetturale.md` e `FASE1_ContrattoRuntimeETopologie.md` |
 | FASE 2 - Backend canonico puro `/api` e `/media` | **Completata** | Rimossi gli alias root legacy; backend canonico sotto `/api`; callback tecniche root residue documentate in `FASE2_BackendCanonicalOnly.md`; follow-up grep runtime frontend chiuso |
 | FASE 3 - Frontend canonical-only e rimozione compat layer | **Completata** | Rimossi mapping `.html`, redirect legacy e parsing query storici; host frontend allineato a `404` sulle vecchie page route; dettaglio in `FASE3_FrontendCanonicalOnly.md` |
-| FASE 4 - Refactor e alleggerimento di `frontend/CineBase.Web/Program.cs` | **Pianificata** | Trasformare il frontend hosted in host minimale/dev host, non in proxy applicativo |
+| FASE 4 - Refactor e alleggerimento di `frontend/CineBase.Web/Program.cs` | **Completata** | `Program.cs` ridotto a host minimale canonico; rimossi proxy, `robots/sitemap` hosted e SEO request-time; dettaglio in `FASE4_HostMinimaleFrontendHosted.md` |
 | FASE 5 - CORS first-class e separazione configurazione frontend/backend | **Pianificata** | Definire allowlist solide per dev, prod e preview |
 | FASE 6 - Contratto runtime corretto per `/api` e `/media` | **Pianificata** | Default API-first con base URL assolute o esplicitamente configurate |
 | FASE 7 - Deploy recipe Vercel/Cloudflare come opzione | **Pianificata** | Modalità canonica direct-to-backend + modalità opzionale edge rewrite |
@@ -145,6 +145,7 @@ Riferimento operativo di dettaglio:
 - `docs/project/dev_iteration/5.2/FASE1_ContrattoRuntimeETopologie.md`
 - `docs/project/dev_iteration/5.2/FASE2_BackendCanonicalOnly.md`
 - `docs/project/dev_iteration/5.2/FASE3_FrontendCanonicalOnly.md`
+- `docs/project/dev_iteration/5.2/FASE4_HostMinimaleFrontendHosted.md`
 - `docs/project/dev_iteration/5.2/StrategiaPrerenderBuildTime.md`
 - `docs/project/dev_iteration/5.2/PreviewNoIndex.md`
 - [Tutorial confronto architetturale CineBase 5.1 vs 5.2 API-first vs SPA React](../../../tutorials/TUTORIAL_CONFRONTO_ARCHITETTURA_CINEBASE_API_FIRST_VS_SPA_REACT.md)
@@ -517,6 +518,15 @@ Verifiche:
 - nessuna responsabilità proxy residua;
 - host locale ancora utilizzabile per sviluppo e smoke test.
 
+Esito implementazione (2026-05-16):
+
+- `frontend/CineBase.Web/Program.cs` riscritto come host minimale che serve solo asset statici e route canoniche frontend, mantenendo `404` sulle vecchie page route `.html` già rimosse in FASE 3;
+- rimossi il proxy `/api` e `/media`, la configurazione `CineBase:BackendBaseUrl`, `robots.txt`, `sitemap.xml`, gli header SEO runtime e il rendering SEO request-time dei detail film/cinema;
+- `frontend/CineBase.Web/appsettings.Development.json` alleggerito rimuovendo la dipendenza dal backend del dev host;
+- `tests/backend/Integration/FrontendHostedSmokeTests.cs` riallineato per verificare il nuovo contratto minimale del host frontend, inclusa l'assenza delle superfici `/api`, `/media`, `/robots.txt` e `/sitemap.xml`;
+- note edge/manifest aggiornate per chiarire che il frontend hosted non è più proxy applicativo o runtime SEO di prodotto;
+- verifiche verdi con `dotnet build frontend/CineBase.Web/CineBase.Web.csproj` e `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal` (**437/437 PASS**); dettaglio operativo in `docs/project/dev_iteration/5.2/FASE4_HostMinimaleFrontendHosted.md`.
+
 ## FASE 5 - CORS first-class e separazione configurazione frontend/backend
 
 Obiettivo:
@@ -715,6 +725,7 @@ La raccomandazione è:
 - `docs/project/dev_iteration/5.2/FASE1_ContrattoRuntimeETopologie.md`
 - `docs/project/dev_iteration/5.2/FASE2_BackendCanonicalOnly.md`
 - `docs/project/dev_iteration/5.2/FASE3_FrontendCanonicalOnly.md`
+- `docs/project/dev_iteration/5.2/FASE4_HostMinimaleFrontendHosted.md`
 - `docs/project/dev_iteration/5.2/StrategiaPrerenderBuildTime.md`
 - `docs/project/dev_iteration/5.2/README_AGENT_5.2.md`
 - `docs/project/dev_iteration/5.2/PreviewNoIndex.md`

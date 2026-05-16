@@ -15,6 +15,7 @@ Data aggiornamento: 2026-05-16
 - Contratto runtime e topologie FASE 1 in `docs/project/dev_iteration/5.2/FASE1_ContrattoRuntimeETopologie.md`
 - Backend canonical-only FASE 2 in `docs/project/dev_iteration/5.2/FASE2_BackendCanonicalOnly.md`
 - Frontend canonical-only FASE 3 in `docs/project/dev_iteration/5.2/FASE3_FrontendCanonicalOnly.md`
+- Frontend hosted minimale FASE 4 in `docs/project/dev_iteration/5.2/FASE4_HostMinimaleFrontendHosted.md`
 - Strategia SEO edge-compatible dettagliata in `docs/project/dev_iteration/5.2/StrategiaPrerenderBuildTime.md` e `docs/project/dev_iteration/5.2/PreviewNoIndex.md`
 - Tutorial di confronto architetturale: `docs/tutorials/TUTORIAL_CONFRONTO_ARCHITETTURA_CINEBASE_API_FIRST_VS_SPA_REACT.md`
 - Direzione fissata: target API-first, rimozione completa del compat layer legacy, frontend static-first, backend canonical-only e strategia SEO edge-compatible con `robots.txt`/`sitemap.xml` generati in pipeline, prerender build-time per i detail pubblici e preview deploy `noindex`
@@ -28,6 +29,22 @@ Data aggiornamento: 2026-05-16
 | FASE 1 - Decisione architetturale API-first e contratto runtime | **Completata** | 2026-05-16 | `DecisioneArchitetturale.md` esteso; nuovo `FASE1_ContrattoRuntimeETopologie.md`; topologie supportate ed esempi runtime/backend formalizzati |
 | FASE 2 - Backend canonico puro `/api` e `/media` | **Completata** | 2026-05-16 | `FASE2_BackendCanonicalOnly.md`; rimossi alias root legacy API e `/config/frontend` root; callback tecniche root residue documentate; follow-up grep chiuso su runtime frontend (`sendBeacon` API canonico e fallback media same-origin rimossi); **434/434 PASS** |
 | FASE 3 - Frontend canonical-only e rimozione compat layer | **Completata** | 2026-05-16 | `FASE3_FrontendCanonicalOnly.md`; rimossi mapping `.html` e query fallback legacy da `routes.js` e page script; il frontend hosted non redirige più le page route legacy e i path dinamici incompleti; **438/438 PASS** |
+| FASE 4 - Refactor e alleggerimento di `frontend/CineBase.Web/Program.cs` | **Completata** | 2026-05-16 | `FASE4_HostMinimaleFrontendHosted.md`; host frontend ridotto a serving statico canonico; rimossi proxy `/api` e `/media`, `robots.txt`, `sitemap.xml`, header SEO runtime e detail server-assisted; **437/437 PASS** |
+
+### Riepilogo FASE 4 - Frontend hosted minimale
+
+Data: 2026-05-16
+
+- `frontend/CineBase.Web/Program.cs`: riscritto come host minimale che serve solo asset statici e route canoniche, senza dipendenza runtime dal backend.
+- Rimosse dal frontend hosted tutte le responsabilità fuori target 5.2: proxy `/api/*` e `/media/*`, `robots.txt`, `sitemap.xml`, header `Link`/`X-Robots-Tag` e SEO request-time dei detail.
+- `frontend/CineBase.Web/appsettings.Development.json`: eliminata la configurazione `CineBase.BackendBaseUrl`, non più necessaria a un dev host static-first.
+- `tests/backend/Integration/FrontendHostedSmokeTests.cs`: smoke riallineati per verificare shell canoniche, `404` sulle superfici backend/SEO rimosse e disponibilità degli asset statici locali utili allo sviluppo.
+- `frontend/CineBase.Web/edge/README.md` e `edge/routes-manifest.json`: chiarito che il frontend hosted è ora solo un host minimale, mentre recipe edge e pipeline SEO completa restano lavori delle fasi successive.
+
+**Verifiche**:
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~FrontendHostedSmokeTests" --verbosity minimal`: **OK**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **437/437 PASS, 0 FAIL, 0 SKIP**.
 
 ### Aggiornamento post-FASE 2 — Hardening runtime frontend API-first
 

@@ -2,6 +2,23 @@
 
 ## 2026-05-16
 
+### Iterazione 5.2 - FASE 4 completata: `frontend/CineBase.Web` ridotto a host minimale
+
+#### Added - Deliverable operativo della fase
+- `docs/project/dev_iteration/5.2/FASE4_HostMinimaleFrontendHosted.md`: documenta il refactor di `Program.cs`, l'uscita delle responsabilità proxy/SEO dal frontend hosted e il nuovo perimetro del dev host.
+
+#### Changed - Host frontend, smoke test e note operative
+- `frontend/CineBase.Web/Program.cs`: riscritto come host minimale per sviluppo e smoke test; ora serve solo asset statici e route canoniche frontend, senza proxy `/api` o `/media`, `robots.txt`, `sitemap.xml`, header SEO runtime o detail server-assisted.
+- `frontend/CineBase.Web/appsettings.Development.json`: rimossa la configurazione `CineBase.BackendBaseUrl`, non più necessaria dopo l'uscita del proxy applicativo dal frontend hosted.
+- `tests/backend/Integration/FrontendHostedSmokeTests.cs`: gli smoke hosted verificano ora l'assenza delle superfici backend/SEO rimosse, la consegna dei template canonici statici e la disponibilità degli asset locali del dev host.
+- `frontend/CineBase.Web/edge/README.md` e `frontend/CineBase.Web/edge/routes-manifest.json`: note riallineate al fatto che il frontend hosted non è più una front door applicativa o SEO runtime del prodotto.
+- `docs/project/dev_iteration/5.2/PianoDiLavoro.md`, `docs/project/dev_iteration/5.2/README_AGENT_5.2.md` e `docs/project/status.md`: aggiornati con il completamento della FASE 4.
+
+#### Verified
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~FrontendHostedSmokeTests" --verbosity minimal`: **OK**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **437/437 PASS**.
+
 ### Iterazione 5.2 - FASE 3 completata: frontend canonical-only senza compat layer page-route
 
 #### Added - Deliverable operativo della fase

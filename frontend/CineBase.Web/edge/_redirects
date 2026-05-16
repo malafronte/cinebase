@@ -32,8 +32,8 @@
 /utenti.html /admin/utenti 301
 /refund-review.html /admin/rimborsi/revisioni 301
 
-# Query to path promotion for legacy detail routes remains an ASP.NET Core feature.
-# In pure static hosting the query string is preserved on the canonical base path.
+# Legacy query-based detail URLs are no longer supported by the hosted frontend in 5.2.
+# These templates only preserve canonical path rewrites while FASE 7 completes the edge cleanup.
 
 / /index.html 200
 /programmazione /programmazione.html 200
