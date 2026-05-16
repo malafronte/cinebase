@@ -2,6 +2,25 @@
 
 ## 2026-05-16
 
+### Iterazione 5.2 - FASE 0 completata: baseline tecnica e inventario residui
+
+#### Added - Baseline 5.2 esplicita
+- `docs/project/dev_iteration/5.2/FASE0_BaselineInventarioResidui.md`: nuova baseline operativa della 5.2 con build/test verdi, matrice dei residui hosted/legacy/proxy, classificazione dei file da pulire e isolamento dei template HTML da preservare per il prerender build-time.
+
+#### Changed - Stato piano e tracking progetto
+- `docs/project/dev_iteration/5.2/PianoDiLavoro.md`: FASE 0 marcata completata e collegata al nuovo deliverable documentale.
+- `docs/project/status.md`: aggiunta la sezione `Stato Iterazione 5.2` con completamento FASE 0 e riferimento alla baseline condivisa.
+
+#### Verified
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK**.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK**.
+- `dotnet build tests/backend/FilmAPI.Tests.csproj`: **OK**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **432/432 PASS**.
+- `node --check frontend/CineBase.Web/wwwroot/js/runtime-config.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/routes.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/api.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/auth.js`: **OK**.
+
 ### Iterazione 5.2 — Pianificazione API-first, SEO edge-compatible e tutorial di confronto architetturale
 
 #### Added — Nuovi documenti di piano e approfondimento

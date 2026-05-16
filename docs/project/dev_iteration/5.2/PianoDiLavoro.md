@@ -41,7 +41,7 @@ Il punto è un altro:
 
 | Fase | Stato | Note |
 | --- | --- | --- |
-| FASE 0 - Baseline 5.2 e inventario residui | **Pianificata** | Fotografare i residui hosted/legacy/proxy introdotti o mantenuti in 5.1 |
+| FASE 0 - Baseline 5.2 e inventario residui | **Completata** | Baseline build/test fissata, matrice residui compilata e file classificati in `docs/project/dev_iteration/5.2/FASE0_BaselineInventarioResidui.md` |
 | FASE 1 - Decisione architetturale API-first e contratto runtime | **Pianificata** | Rendere canonico il modello browser -> backend diretto |
 | FASE 2 - Backend canonico puro `/api` e `/media` | **Pianificata** | Rimozione alias root legacy e stabilizzazione superfici pubbliche API/media |
 | FASE 3 - Frontend canonical-only e rimozione compat layer | **Pianificata** | Eliminazione mapping `.html`, redirect legacy e parsing query storici |
@@ -141,6 +141,7 @@ Riferimento decisionale:
 
 Riferimento operativo di dettaglio:
 
+- `docs/project/dev_iteration/5.2/README_AGENT_5.2.md`
 - `docs/project/dev_iteration/5.2/StrategiaPrerenderBuildTime.md`
 - `docs/project/dev_iteration/5.2/PreviewNoIndex.md`
 - [Tutorial confronto architetturale CineBase 5.1 vs 5.2 API-first vs SPA React](../../../tutorials/TUTORIAL_CONFRONTO_ARCHITETTURA_CINEBASE_API_FIRST_VS_SPA_REACT.md)
@@ -398,6 +399,12 @@ Output atteso:
 
 - matrice dei residui da eliminare;
 - baseline tecnica condivisa per evitare regressioni durante il cleanup.
+
+Esito implementazione (2026-05-16):
+
+- baseline build/test aggiornata a **432/432 PASS**;
+- matrice dei residui hosted/legacy/proxy compilata con riferimenti puntuali a frontend, backend, edge artifacts, test e documentazione;
+- classificazione dei file da pulire e dei template HTML da preservare registrata in `docs/project/dev_iteration/5.2/FASE0_BaselineInventarioResidui.md`.
 
 ## FASE 1 - Decisione architetturale API-first e contratto runtime
 
@@ -676,5 +683,7 @@ La raccomandazione è:
 - `docs/project/dev_iteration/5.1/PianoDiLavoro.md`
 - `docs/project/dev_iteration/5.1/Q_A_Program_CompatLayer_Proxy_Edge.md`
 - `docs/project/dev_iteration/5.2/DecisioneArchitetturale.md`
+- `docs/project/dev_iteration/5.2/FASE0_BaselineInventarioResidui.md`
+- `docs/project/dev_iteration/5.2/README_AGENT_5.2.md`
 - `docs/project/dev_iteration/5.2/PreviewNoIndex.md`
 - [Tutorial confronto architetturale CineBase 5.1 vs 5.2 API-first vs SPA React](../../../tutorials/TUTORIAL_CONFRONTO_ARCHITETTURA_CINEBASE_API_FIRST_VS_SPA_REACT.md)
