@@ -170,6 +170,8 @@ async function loadFilm() {
 function renderFilm() {
   hideLoading();
 
+  document.getElementById('seo-film-preface')?.classList.add('hidden');
+
   const content = document.getElementById('film-content');
   if (content) content.classList.remove('hidden');
 
@@ -264,7 +266,9 @@ function updateFilmSeo() {
   if (!window.SEO || !filmData) return;
 
   const resolvedFilmId = filmData.id || filmId;
-  const canonicalPath = window.Routes?.getPath?.(window.Routes.NAMES.FILM_DETAIL, { id: resolvedFilmId }) || `/film/${encodeURIComponent(resolvedFilmId)}`;
+  const canonicalPath = /^\/film\/[^/]+$/.test(window.location.pathname || '')
+    ? window.location.pathname
+    : (window.Routes?.getPath?.(window.Routes.NAMES.FILM_DETAIL, { id: resolvedFilmId }) || `/film/${encodeURIComponent(resolvedFilmId)}`);
   const categoryLabel = (filmData.categorie || []).map(c => c.nome).filter(Boolean).slice(0, 3).join(', ');
   const directorLabel = [filmData.registaNome, filmData.registaCognome].filter(Boolean).join(' ').trim();
   const summaryParts = [];
@@ -285,8 +289,33 @@ function updateFilmSeo() {
     description,
     canonicalPath,
     imagePath: getCoverImage(filmData.copertinaPath),
-    robots: resolvedFilmId ? 'index,follow' : 'noindex,nofollow'
+    robots: resolvedFilmId ? 'index,follow' : 'noindex,nofollow',
+    ogType: 'video.movie',
+    structuredData: buildFilmStructuredData(canonicalPath, description)
   });
+}
+
+function buildFilmStructuredData(canonicalPath, description) {
+  if (!filmData) return null;
+
+  const directorName = [filmData.registaNome, filmData.registaCognome].filter(Boolean).join(' ').trim();
+  const genres = (filmData.categorie || []).map(c => c.nome).filter(Boolean);
+
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Movie',
+    name: filmData.titolo,
+    description,
+    url: new URL(canonicalPath, window.location.origin).toString(),
+    image: getCoverImage(filmData.copertinaPath),
+    duration: filmData.durata ? `PT${filmData.durata}M` : undefined,
+    datePublished: filmData.dataRilascio || undefined,
+    director: directorName ? {
+      '@type': 'Person',
+      name: directorName
+    } : undefined,
+    genre: genres.length ? genres : undefined
+  };
 }
 
 function truncateSeoText(text, maxLength) {

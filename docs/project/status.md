@@ -1,6 +1,6 @@
 # Stato Progetto
 
-Data aggiornamento: 2026-05-15
+Data aggiornamento: 2026-05-16
 
 ## Branch di lavoro
 - `dev_iteration_5` (iterazione 5 - autenticazione e identità)
@@ -17,7 +17,7 @@ Data aggiornamento: 2026-05-15
 | FASE 4 - Migrazione helper shared e navigazione | **Completata** | 2026-05-14 | Helper Routes estesi; route guard/auth/admin shell/navbar/footer e flussi checkout/account/admin migrati a URL canoniche; `.html` residuo solo in compat/component layer; 398/398 PASS |
 | FASE 4.1 - Audit frontend post-migrazione e consolidamento routing | **Completata** | 2026-05-15 | Audit consolidato nella fonte unica; corretti loader/admin shell, rimossi residui frontend verificati, refactor minimo di `Program.cs`; frontend build OK, backend test 398/398 PASS |
 | FASE 5 - Hardening SEO tecnico | **Completata** | 2026-05-15 | Metadata minimi su pagine canoniche, `seo.js` per detail dinamici, `robots.txt`, `sitemap.xml`, canonical header e `noindex` coerente |
-| FASE 6 - SEO reale superfici pubbliche | **Da fare** | — | |
+| FASE 6 - SEO reale superfici pubbliche | **Completata** | 2026-05-16 | Home e programmazione con HTML iniziale più utile; detail film/cinema con metadata e structured data server-assisted; 398/398 PASS |
 | FASE 7 - Predisposizione deploy dual-mode | **Da fare** | — | Rewrites e artefatti basati sul routing consolidato post-FASE 4.1 |
 | FASE 8 - Strategia alternativa conservativa | **Da fare** | — | |
 | FASE 9 - Test, smoke routing, verifiche | **Da fare** | — | Includere compat layer residuo e cleanup emersi dalla FASE 4.1 |
@@ -117,6 +117,43 @@ Data: 2026-05-15
 - `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK** (0 warning, 0 errori).
 - `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **398/398 PASS, 0 FAIL, 0 SKIP**.
 - Smoke HTTP su istanza temporanea frontend: `robots.txt` **200**, `sitemap.xml` **200**, `X-Robots-Tag` su `/film` e `Link rel="canonical"` su `/film` e `/programmazione` verificati.
+
+### Riepilogo FASE 6 — SEO reale superfici pubbliche
+
+Data: 2026-05-16
+
+- `frontend/CineBase.Web/Program.cs`: introdotto un layer server-assisted minimo per le superfici detail `/film/{id}` e `/cinema/{id}`; la risposta iniziale può ora includere `title`, `description`, `canonical`, social metadata e structured data coerenti con la risorsa richiesta.
+- `frontend/CineBase.Web/wwwroot/index.html`: hero e contenuto introduttivo riscritti in ottica utente finale; aggiunto structured data `WebSite` per dare al crawler una home meno povera e meno dipendente dal fetch client-side.
+- `frontend/CineBase.Web/wwwroot/programmazione.html`: aggiunta intro semantica con `h1`, testo reale e linking interno utile; la pagina resta client-driven per cinema selezionato, filtri e geolocalizzazione opzionale, ma non è più una shell SEO-povera.
+- `frontend/CineBase.Web/wwwroot/scheda-film.html` e `my-cinemas.html`: aggiunti hook per preface HTML e structured data; `scheda-film.js` e `my-cinemas.js` rifiniscono metadata e JSON-LD quando l'idratazione client completa i dati.
+- `frontend/CineBase.Web/wwwroot/js/seo.js`: esteso per gestire anche `application/ld+json`, così le superfici pubbliche possono evolvere verso prerender leggero o structured data più ricca senza introdurre un nuovo helper parallelo.
+
+**Decisione documentata sulle pagine client-driven**:
+- Home: resta static-first con featured grid idratata lato client, perché la priorità della fase era arricchire l'HTML iniziale senza accoppiare la home a query runtime complesse.
+- Programmazione: resta client-driven perché dipende da cinema selezionato, ricerca, categoria, tab dinamiche e geolocalizzazione opzionale.
+- Scheda film e dettaglio cinema: ricevono invece un supporto server-assisted mirato, perché sono le superfici più condivisibili e più adatte a metadata deterministici basati su ID.
+
+**Verifiche**:
+- `node --check frontend/CineBase.Web/wwwroot/js/seo.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/scheda-film.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/my-cinemas.js`: **OK**.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK** (0 warning, 0 errori).
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **398/398 PASS**.
+- Smoke HTTP dedicato su istanze temporanee backend/frontend: detail film e cinema restituiscono HTML iniziale con titolo/nome reali e header `Link rel="canonical"` coerente.
+
+### Aggiornamento operativo — copy home e refresh palinsesto locale
+
+Data: 2026-05-16
+
+- `frontend/CineBase.Web/wwwroot/index.html`: raffinato il copy della card "Scelta rapida" sostituendo la formulazione tecnica `superficie pubblica` con `pagina del sito`.
+- Verifica DB reale: la programmazione seedata due settimane prima risultava scaduta, con `0` show futuri disponibili e ultima data `2026-05-15`.
+- `backend/scripts/FilmApiSeeder/Program.cs`: corretto il reset `--reset-shows` per includere anche `ManualRefundReviews`, `OrdineRefunds` e `ShowCancellations`, così la rigenerazione del palinsesto torna compatibile con lo schema corrente.
+- Rigenerazione completata con `FilmApiSeeder`: ripristinati `1992` show futuri tra `2026-05-16` e `2026-05-22`, distribuiti su `20` cinema e `64` film.
+
+**Verifiche**:
+- `dotnet build backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj`: **OK**.
+- `dotnet run --project backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj -- --reset-shows --force`: **OK**.
+- `mysqlsh` su DB locale: prossimo show `2026-05-16 08:30:00 UTC`, ultimo show `2026-05-22 20:00:00 UTC`.
 
 ## Stato Iterazione 5
 

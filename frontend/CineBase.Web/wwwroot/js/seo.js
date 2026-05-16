@@ -208,6 +208,17 @@ var SEO = (function () {
     return element;
   }
 
+  function ensureStructuredDataScript() {
+    var element = document.head.querySelector('#seo-structured-data');
+    if (!element) {
+      element = document.createElement('script');
+      element.id = 'seo-structured-data';
+      element.type = 'application/ld+json';
+      document.head.appendChild(element);
+    }
+    return element;
+  }
+
   function removeMeta(attributeName, attributeValue) {
     var element = document.head.querySelector('meta[' + attributeName + '="' + attributeValue + '"]');
     if (element && element.parentNode) {
@@ -235,13 +246,17 @@ var SEO = (function () {
   function resolveCanonicalPath(routeName, params) {
     if (!routeName) return window.location.pathname || '/';
 
+    var currentPath = window.location.pathname || '/';
+
     if (routeName === 'FILM_DETAIL') {
       if (!params.id) return '/film';
+      if (/^\/film\/[^/]+$/.test(currentPath)) return currentPath;
       return window.Routes?.getPath?.(window.Routes.NAMES.FILM_DETAIL, { id: params.id }) || '/film/' + encodeURIComponent(params.id);
     }
 
     if (routeName === 'CINEMA_DETAIL') {
       if (!params.id) return '/cinema';
+      if (/^\/cinema\/[^/]+$/.test(currentPath)) return currentPath;
       return window.Routes?.getPath?.(window.Routes.NAMES.CINEMA_DETAIL, { id: params.id }) || '/cinema/' + encodeURIComponent(params.id);
     }
 
@@ -324,6 +339,20 @@ var SEO = (function () {
       removeMeta('property', 'og:image');
       removeMeta('name', 'twitter:image');
     }
+
+    if (Object.prototype.hasOwnProperty.call(meta, 'structuredData')) {
+      applyStructuredData(meta.structuredData);
+    }
+  }
+
+  function applyStructuredData(structuredData) {
+    var script = ensureStructuredDataScript();
+    if (!structuredData) {
+      script.textContent = '';
+      return;
+    }
+
+    script.textContent = JSON.stringify(structuredData);
   }
 
   function applyCurrentPage() {
@@ -352,7 +381,8 @@ var SEO = (function () {
   return {
     applyCurrentPage: applyCurrentPage,
     update: update,
-    setNoindex: setNoindex
+    setNoindex: setNoindex,
+    updateStructuredData: applyStructuredData
   };
 })();
 

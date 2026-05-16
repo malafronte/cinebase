@@ -17,6 +17,9 @@
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="CineBase | Programmazione cinema, film in evidenza e rete sale">
   <meta name="twitter:description" content="Scopri film in evidenza, programmazione aggiornata e cinema della rete CineBase: un hub unico per sale, spettacoli e acquisto biglietti.">
+  <script id="seo-structured-data" type="application/ld+json">
+    {"@context":"https://schema.org","@type":"WebSite","name":"CineBase","url":"/","inLanguage":"it-IT","description":"Scopri film in evidenza, programmazione aggiornata e cinema della rete CineBase: un hub unico per sale, spettacoli e acquisto biglietti."}
+  </script>
 
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
 
@@ -45,12 +48,47 @@
     <div class="relative z-20 container mx-auto px-4">
       <div class="max-w-3xl">
         <h1 class="hero-section-text text-4xl md:text-5xl lg:text-6xl font-bold mb-6 leading-tight">
-          CineBase, <span class="hero-section-text-accent">piattaforma completa per la gestione di sale cinematografiche</span>
+          Scopri film, cinema e spettacoli nella <span class="hero-section-text-accent">rete CineBase</span>
         </h1>
         <p class="hero-section-text text-xl text-brand-on-surface-variant mb-8 leading-relaxed opacity-90">
-          Centralizza operazioni, catalogo film, programmazione e controllo della rete cinema in un'unica soluzione.
-          Progettata per estendersi con prenotazione e acquisto biglietti per offrire un ecosistema end-to-end.
+          Consulta la programmazione aggiornata, confronta i cinema disponibili e passa rapidamente dalla scoperta del film alla scelta dello spettacolo più adatto.
         </p>
+        <div class="flex flex-wrap gap-3">
+          <a href="/programmazione" class="btn-gold">
+            <i class="fa-solid fa-calendar-days mr-2"></i>Vai alla programmazione
+          </a>
+          <a href="/cinema" class="btn-outline-brand-light">
+            <i class="fa-solid fa-film mr-2"></i>Esplora i cinema
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="py-12 bg-brand-surface">
+    <div class="container mx-auto px-4">
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <article class="card-elevated p-6">
+          <p class="mb-2 text-xs uppercase tracking-[0.24em] text-brand-on-surface-variant">Programmazione</p>
+          <h2 class="mb-3 text-xl font-semibold text-brand-on-surface">Film in evidenza e titoli in uscita</h2>
+          <p class="text-sm leading-relaxed text-brand-on-surface-variant md:text-base">
+            Parti dai film più rilevanti della settimana, consulta durata e disponibilità nel cinema selezionato e arriva velocemente alla scheda completa.
+          </p>
+        </article>
+        <article class="card-elevated p-6">
+          <p class="mb-2 text-xs uppercase tracking-[0.24em] text-brand-on-surface-variant">Rete sale</p>
+          <h2 class="mb-3 text-xl font-semibold text-brand-on-surface">Cinema confrontabili in una sola vista</h2>
+          <p class="text-sm leading-relaxed text-brand-on-surface-variant md:text-base">
+            Esplora città, servizi e tipologie di sala, poi approfondisci la programmazione del singolo cinema senza cambiare percorso di navigazione.
+          </p>
+        </article>
+        <article class="card-elevated p-6">
+          <p class="mb-2 text-xs uppercase tracking-[0.24em] text-brand-on-surface-variant">Scelta rapida</p>
+          <h2 class="mb-3 text-xl font-semibold text-brand-on-surface">Dal film allo show in pochi passaggi</h2>
+          <p class="text-sm leading-relaxed text-brand-on-surface-variant md:text-base">
+            Ogni pagina del sito è pensata per accompagnarti dalla scoperta di un titolo alla scelta del cinema e dello spettacolo più adatto.
+          </p>
+        </article>
       </div>
     </div>
   </section>
@@ -65,7 +103,7 @@
 
       <div class="mb-8 flex flex-wrap items-center justify-between gap-4">
         <p class="text-brand-on-surface-variant max-w-2xl">
-          Una selezione dei titoli piu rilevanti del momento, scelti in base alla programmazione della settimana e alle nuove uscite.
+          Una selezione dei titoli più rilevanti del momento, scelti in base alla programmazione della settimana e alle nuove uscite.
         </p>
         <a href="/programmazione" class="btn-outline-brand">
           <i class="fa-solid fa-calendar-days mr-2"></i>Vai alla Programmazione

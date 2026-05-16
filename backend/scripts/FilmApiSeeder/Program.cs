@@ -477,37 +477,62 @@ internal static class Program
     {
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
 
-        var movimenti = await dbContext.MovimentiCredito.ToListAsync(cancellationToken);
-        if (movimenti.Count > 0)
+        var manualReviews = await dbContext.ManualRefundReviews.ToListAsync(cancellationToken);
+        if (manualReviews.Count > 0)
         {
-            dbContext.MovimentiCredito.RemoveRange(movimenti);
+            dbContext.ManualRefundReviews.RemoveRange(manualReviews);
+            await dbContext.SaveChangesAsync(cancellationToken);
         }
 
         var biglietti = await dbContext.Biglietti.ToListAsync(cancellationToken);
         if (biglietti.Count > 0)
         {
             dbContext.Biglietti.RemoveRange(biglietti);
+            await dbContext.SaveChangesAsync(cancellationToken);
         }
 
         var seatStates = await dbContext.ShowPostiStato.ToListAsync(cancellationToken);
         if (seatStates.Count > 0)
         {
             dbContext.ShowPostiStato.RemoveRange(seatStates);
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+
+        var refunds = await dbContext.OrdineRefunds.ToListAsync(cancellationToken);
+        if (refunds.Count > 0)
+        {
+            dbContext.OrdineRefunds.RemoveRange(refunds);
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+
+        var showCancellations = await dbContext.ShowCancellations.ToListAsync(cancellationToken);
+        if (showCancellations.Count > 0)
+        {
+            dbContext.ShowCancellations.RemoveRange(showCancellations);
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+
+        var movimenti = await dbContext.MovimentiCredito.ToListAsync(cancellationToken);
+        if (movimenti.Count > 0)
+        {
+            dbContext.MovimentiCredito.RemoveRange(movimenti);
+            await dbContext.SaveChangesAsync(cancellationToken);
         }
 
         var ordini = await dbContext.Ordini.ToListAsync(cancellationToken);
         if (ordini.Count > 0)
         {
             dbContext.Ordini.RemoveRange(ordini);
+            await dbContext.SaveChangesAsync(cancellationToken);
         }
 
         var shows = await dbContext.Shows.ToListAsync(cancellationToken);
         if (shows.Count > 0)
         {
             dbContext.Shows.RemoveRange(shows);
+            await dbContext.SaveChangesAsync(cancellationToken);
         }
 
-        await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
     }
 

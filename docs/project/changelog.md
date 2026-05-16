@@ -1,5 +1,45 @@
 # Changelog Progetto
 
+## 2026-05-16
+
+### Iterazione 5.1 — Aggiornamento post-FASE 6: copy home e refresh palinsesto locale
+
+#### Changed — Copy pubblico
+- `frontend/CineBase.Web/wwwroot/index.html`: nella card "Scelta rapida" la formulazione `superficie pubblica` è stata sostituita con `pagina del sito`, per mantenere il tono più naturale e meno tecnico.
+
+#### Fixed — Tooling rigenerazione show
+- `backend/scripts/FilmApiSeeder/Program.cs`: `--reset-shows` ora elimina anche `ManualRefundReviews`, `OrdineRefunds` e `ShowCancellations` prima di rimuovere ticketing e show, allineandosi allo schema introdotto dopo la FASE 7.5.
+- Verificato che il palinsesto locale fosse scaduto (`0` show futuri, ultima data `2026-05-15`) e rigenerato con il seeder per ripristinare superfici pubbliche con programmazione reale disponibile.
+
+#### Verified
+- `dotnet build backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj`: **OK**.
+- `dotnet run --project backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj -- --reset-shows --force`: **OK**.
+- Verifica DB reale via `mysqlsh`: `1992` show futuri schedulati tra `2026-05-16` e `2026-05-22`, su `20` cinema e `64` film.
+
+### Iterazione 5.1 — FASE 6 completata: SEO reale sulle superfici pubbliche ad alto valore
+
+#### Added — Structured data e contenuto iniziale più utile
+- `frontend/CineBase.Web/wwwroot/index.html`: introdotti contenuti introduttivi orientati all'utente finale e structured data `WebSite`, così la home non dipende più solo dal grid caricato lato client per risultare significativa ai crawler.
+- `frontend/CineBase.Web/wwwroot/programmazione.html`: aggiunti `h1`, intro semantica e linking interno utile; la pagina resta dinamica, ma la risposta iniziale contiene ora testo reale e contesto SEO.
+- `frontend/CineBase.Web/wwwroot/js/seo.js`: esteso per gestire anche `application/ld+json`, unificando metadata head e structured data nello stesso helper condiviso.
+
+#### Changed — Detail film/cinema con supporto server-assisted
+- `frontend/CineBase.Web/Program.cs`: le route `/film/{id}` e `/cinema/{id}` fanno ora un enrichment minimo server-assisted della risposta HTML iniziale, recuperando dal backend i dati necessari per `title`, `description`, `canonical`, metadata social e JSON-LD coerenti con la risorsa richiesta.
+- `frontend/CineBase.Web/wwwroot/scheda-film.html` e `my-cinemas.html`: predisposti hook per preface HTML SEO e structured data, così la pagina detail espone contenuto utile già nella risposta iniziale e viene poi rifinita dall'idratazione client.
+- `frontend/CineBase.Web/wwwroot/js/pages/scheda-film.js` e `my-cinemas.js`: canonical detail preservata sul pathname reale e structured data aggiornata a runtime con schema `Movie`, `MovieTheater` e `ItemList` quando i dati completi sono disponibili lato browser.
+
+#### Notes — Decisione sul perimetro client-driven
+- Home e programmazione restano intenzionalmente client-driven per il contenuto operativo variabile, ma con HTML iniziale molto meno povero.
+- Scheda film e dettaglio cinema ricevono invece il supporto server-assisted perché sono le superfici pubbliche più condivisibili, deterministiche e ad alto valore SEO.
+
+#### Verified
+- `node --check frontend/CineBase.Web/wwwroot/js/seo.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/scheda-film.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/my-cinemas.js`: **OK**.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK** (0 warning, 0 errori).
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **398/398 PASS**.
+- Smoke HTTP su istanze temporanee backend/frontend: detail film e cinema espongono HTML iniziale con titolo/nome reali e header `Link rel="canonical"` coerenti.
+
 ## 2026-05-15
 
 ### Iterazione 5.1 — FASE 5 completata: hardening SEO tecnico di base

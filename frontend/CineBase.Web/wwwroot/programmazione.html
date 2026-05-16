@@ -17,6 +17,9 @@
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="Programmazione cinema | Film in sala e orari | CineBase">
   <meta name="twitter:description" content="Consulta la programmazione CineBase con film in sala, titoli in uscita, filtri per categoria e accesso rapido agli spettacoli disponibili.">
+  <script id="seo-structured-data" type="application/ld+json">
+    {"@context":"https://schema.org","@type":"CollectionPage","name":"Programmazione cinema | Film in sala e orari | CineBase","url":"/programmazione","description":"Consulta la programmazione CineBase con film in sala, titoli in uscita, filtri per categoria e accesso rapido agli spettacoli disponibili."}
+  </script>
 
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
 
@@ -36,6 +39,22 @@
   <div id="navbar-container"></div>
 
   <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <header class="card-elevated mb-6 p-6">
+      <p class="mb-2 text-xs uppercase tracking-[0.24em] text-brand-on-surface-variant">Guida alla visione</p>
+      <h1 class="mb-3 text-2xl font-bold text-brand-on-surface md:text-3xl">Programmazione cinema CineBase</h1>
+      <p class="max-w-3xl text-sm leading-relaxed text-brand-on-surface-variant md:text-base">
+        Consulta i film in evidenza, individua i titoli in uscita e filtra rapidamente la disponibilità nel tuo cinema di riferimento. La pagina resta client-driven perché dipende da selezione cinema, ricerca e geolocalizzazione opzionale.
+      </p>
+      <div class="mt-4 flex flex-wrap gap-3 text-sm">
+        <a href="/cinema" class="btn-outline-brand">
+          <i class="fa-solid fa-film mr-2"></i>Esplora i cinema
+        </a>
+        <a href="/privacy#geolocalizzazione" class="inline-flex items-center text-brand-on-surface-variant hover:text-brand-on-surface hover:underline">
+          <i class="fa-solid fa-location-crosshairs mr-2 text-brand-gold"></i>Come funziona l'ordinamento per distanza
+        </a>
+      </div>
+    </header>
+
     <!-- Cinema Header -->
     <div id="cinema-header" class="card-elevated mb-6 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
       <div class="flex items-center gap-3">
@@ -120,7 +139,7 @@
     <div id="no-cinema-state" class="hidden text-center py-16">
       <i class="fa-solid fa-location-dot text-6xl text-brand-on-surface-variant mb-4"></i>
       <h3 class="text-xl font-semibold text-brand-on-surface mb-2">Seleziona un cinema</h3>
-      <p class="text-brand-on-surface-variant mb-4">Scegli il cinema piu vicino per vedere la programmazione</p>
+      <p class="text-brand-on-surface-variant mb-4">Scegli il cinema più vicino per vedere la programmazione</p>
       <button id="select-cinema-cta" class="btn-gold">
         <i class="fa-solid fa-film mr-2"></i>Scegli cinema
       </button>

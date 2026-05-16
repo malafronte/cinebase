@@ -19,7 +19,7 @@ Branch target suggerito: `dev_iteration_5_1`
 | FASE 4 - Migrazione helper shared, navigazione e flussi auth/checkout | **Completata** | 2026-05-14 | Link, CTA, redirect auth/checkout/admin e navigazione pubblica migrati alle route canoniche; `.html` residuo solo in compat layer e component loader |
 | FASE 4.1 - Audit frontend post-migrazione, cleanup legacy e consolidamento routing | **Completata** | 2026-05-15 | Audit consolidato nella fonte unica; rimossi residui frontend verificati, corretto il loader admin, refactor minimo di `Program.cs`; 398/398 PASS |
 | FASE 5 - Hardening SEO tecnico di base | **Completata** | 2026-05-15 | Metadata minimi allineati sulle route canoniche, `seo.js` per detail dinamici, `robots.txt`, `sitemap.xml`, `Link rel=canonical` e `X-Robots-Tag` sulle superfici `noindex` |
-| FASE 6 - SEO reale per superfici pubbliche ad alto valore | **Da fare** | - | HTML iniziale più ricco e strategia progressiva per home, scheda film e pagine cinema |
+| FASE 6 - SEO reale per superfici pubbliche ad alto valore | **Completata** | 2026-05-16 | Home/programmazione con HTML iniziale più utile; detail film/cinema con metadata e structured data server-assisted; base chiara per prerender futuro |
 | FASE 7 - Predisposizione deploy dual-mode: ASP.NET Core hosted + edge export | **Da fare** | - | Il frontend non deve dipendere strettamente dal web server .NET; rewrites e artefatti basati sul routing consolidato post-FASE 4.1 |
 | FASE 8 - Strategia alternativa conservativa e fallback plan | **Da fare** | - | Documentazione di un piano B se `/api` non può essere introdotto subito |
 | FASE 9 - Test automatici, smoke routing e verifiche manuali | **Da fare** | - | Nessuna regressione su auth, checkout, admin, deep link, metadata e routing; includere compat layer residuo e cleanup emersi dalla FASE 4.1 |
@@ -967,6 +967,46 @@ Lasciare inizialmente programmazione listing come pagina parzialmente dinamica, 
 
 - le superfici pubbliche prioritarie non risultano più SEO-povere a causa di placeholder generici e metadata assenti;
 - esiste una base tecnica chiara per eventuale prerender successivo.
+
+## 15.6 Esito implementazione
+
+Data completamento: 2026-05-16
+
+- `frontend/CineBase.Web/wwwroot/index.html`: hero e contenuto introduttivo riposizionati in ottica utente finale; aggiunto structured data `WebSite` e una sezione statica che spiega chiaramente il valore di home, programmazione e rete cinema anche senza attendere il caricamento client-side dei film in evidenza.
+- `frontend/CineBase.Web/wwwroot/programmazione.html`: introdotti `h1`, testo introduttivo reale e linking interno; la pagina non è più una shell quasi vuota dal punto di vista SEO, pur restando dinamica nella parte operativa.
+- `frontend/CineBase.Web/Program.cs`: implementato un enrichment server-assisted minimo su `/film/{id}` e `/cinema/{id}`. La risposta HTML iniziale può ora contenere `title`, `description`, `canonical`, metadata social, structured data e un preface HTML coerenti con il film o il cinema richiesto.
+- `frontend/CineBase.Web/wwwroot/scheda-film.html` e `my-cinemas.html`: aggiunti hook per structured data e preface SEO; `scheda-film.js` e `my-cinemas.js` nascondono il preface iniziale quando l'idratazione client completa il rendering effettivo della pagina.
+- `frontend/CineBase.Web/wwwroot/js/seo.js`: esteso per gestire anche `application/ld+json`, così metadata e structured data restano allineati nello stesso helper e la base tecnica è pronta per prerender leggero o ulteriori schemi futuri.
+
+Decisione documentata sulle superfici che restano client-driven:
+
+- **Home**: resta static-first con sezione featured idratata lato client. In questa fase era più importante arricchire il contenuto iniziale senza introdurre fetch server-side multipli o coupling superfluo con il catalogo operativo.
+- **Programmazione**: resta client-driven perché dipende da cinema selezionato, ricerca, filtri categoria, tab dinamiche e geolocalizzazione opzionale. Il guadagno SEO realistico deriva dall'intro HTML e dai metadata coerenti, non da un falso SSR parziale di uno stato altamente variabile.
+- **Scheda film** e **dettaglio cinema**: ricevono invece supporto server-assisted mirato, perché sono superfici detail deterministiche, ad alto valore di condivisione e molto più adatte a metadata iniziali coerenti basati su ID.
+
+Verifiche eseguite:
+
+- `node --check frontend/CineBase.Web/wwwroot/js/seo.js`: OK.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/scheda-film.js`: OK.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/my-cinemas.js`: OK.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: OK, 0 warning, 0 errori.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: 398/398 PASS, 0 FAIL, 0 SKIP.
+- Smoke HTTP dedicato su istanze temporanee backend/frontend: `/film/{sample}` e `/cinema/{sample}` restituiscono HTML iniziale con titolo/nome reali e header `Link rel=canonical` coerenti.
+
+## 15.7 Aggiornamento operativo post-FASE 6
+
+Data: 2026-05-16
+
+- `frontend/CineBase.Web/wwwroot/index.html`: affinato il copy della card "Scelta rapida" sostituendo la locuzione tecnica `superficie pubblica` con `pagina del sito`, più naturale per il tono editoriale della home.
+- Durante la verifica operativa delle superfici pubbliche è emerso che il palinsesto locale seedato in precedenza era scaduto: `0` show futuri disponibili, ultima data `2026-05-15`.
+- `backend/scripts/FilmApiSeeder/Program.cs`: aggiornato il reset `--reset-shows` per rimuovere anche `ManualRefundReviews`, `OrdineRefunds` e `ShowCancellations`, evitando il fallimento del tool sullo schema introdotto dopo la FASE 7.5.
+- Rigenerazione eseguita con il seeder per ripristinare un contesto realistico di verifica su home, programmazione e detail pubblici: `1992` show futuri, `20` cinema, `64` film, orizzonte `2026-05-16` → `2026-05-22`.
+
+Verifiche eseguite:
+
+- `dotnet build backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj`: OK.
+- `dotnet run --project backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj -- --reset-shows --force`: OK.
+- `mysqlsh` su DB locale: prossimo show `2026-05-16 08:30:00 UTC`, ultimo show `2026-05-22 20:00:00 UTC`.
 
 ---
 

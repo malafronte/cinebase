@@ -71,6 +71,7 @@ async function loadCinemaList() {
     if (listView) listView.classList.remove('hidden');
 
     renderCinemaList();
+    updateCinemaListStructuredData();
   } catch (error) {
     console.error('Errore caricamento cinema:', error);
     showError(error.message || 'Errore nel caricamento dei cinema');
@@ -169,6 +170,8 @@ function renderCinemaDetail() {
   const cinema = scheduleData.cinema;
   if (!cinema) return;
 
+  document.getElementById('seo-cinema-preface')?.classList.add('hidden');
+
   const nameEl = document.getElementById('cinema-name');
   if (nameEl) nameEl.textContent = cinema.nome;
 
@@ -193,7 +196,9 @@ function renderCinemaDetail() {
 function updateCinemaSeo(cinema) {
   if (!window.SEO || !cinema) return;
 
-  const canonicalPath = window.Routes?.getPath?.(window.Routes.NAMES.CINEMA_DETAIL, { id: cinema.id }) || `/cinema/${encodeURIComponent(cinema.id)}`;
+  const canonicalPath = /^\/cinema\/[^/]+$/.test(window.location.pathname || '')
+    ? window.location.pathname
+    : (window.Routes?.getPath?.(window.Routes.NAMES.CINEMA_DETAIL, { id: cinema.id }) || `/cinema/${encodeURIComponent(cinema.id)}`);
   const detailParts = [cinema.citta, cinema.indirizzo].filter(Boolean);
   let description = `Consulta programmazione, sale e servizi del cinema ${cinema.nome} su CineBase.`;
 
@@ -201,12 +206,65 @@ function updateCinemaSeo(cinema) {
     description = `Scopri orari, sale e programmazione di ${cinema.nome} a ${detailParts.join(', ')} con la rete CineBase.`;
   }
 
+  const filmsCount = Array.isArray(scheduleData?.films) ? scheduleData.films.length : 0;
+  if (filmsCount > 0) {
+    description = `Scopri ${filmsCount} film in programmazione al ${cinema.nome}${detailParts.length ? ` a ${detailParts.join(', ')}` : ''} con la rete CineBase.`;
+  }
+
   window.SEO.update({
     title: `${cinema.nome} | Programmazione e sale | CineBase`,
     description,
     canonicalPath,
-    robots: 'index,follow'
+    robots: 'index,follow',
+    structuredData: buildCinemaStructuredData(cinema, canonicalPath, description)
   });
+}
+
+function updateCinemaListStructuredData() {
+  if (!window.SEO) return;
+
+  const items = allCinemas
+    .filter(cinema => cinema && cinema.id)
+    .slice(0, 25)
+    .map((cinema, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      name: cinema.nome,
+      url: new URL(
+        window.Routes?.getPath?.(window.Routes.NAMES.CINEMA_DETAIL, { id: cinema.id }) || `/cinema/${encodeURIComponent(cinema.id)}`,
+        window.location.origin
+      ).toString()
+    }));
+
+  window.SEO.update({
+    structuredData: {
+      '@context': 'https://schema.org',
+      '@type': 'CollectionPage',
+      name: 'Cinema CineBase | Sale, servizi e programmazione',
+      description: 'Esplora i cinema della rete CineBase, confronta città, servizi e accesso alla programmazione aggiornata.',
+      url: new URL('/cinema', window.location.origin).toString(),
+      mainEntity: items.length ? {
+        '@type': 'ItemList',
+        itemListElement: items
+      } : undefined
+    }
+  });
+}
+
+function buildCinemaStructuredData(cinema, canonicalPath, description) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'MovieTheater',
+    name: cinema.nome,
+    description,
+    url: new URL(canonicalPath, window.location.origin).toString(),
+    address: {
+      '@type': 'PostalAddress',
+      streetAddress: cinema.indirizzo || undefined,
+      addressLocality: cinema.citta || undefined,
+      addressCountry: 'IT'
+    }
+  };
 }
 
 function getLocalPreferredCinemaId() {
