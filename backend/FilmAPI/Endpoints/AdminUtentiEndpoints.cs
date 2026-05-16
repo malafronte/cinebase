@@ -8,9 +8,9 @@ namespace FilmAPI.Endpoints;
 
 public static class AdminUtentiEndpoints
 {
-    public static void MapAdminUtentiEndpoints(this WebApplication app)
+    public static void MapAdminUtentiEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var group = app.MapGroup("/admin/utenti");
+        var group = endpoints.MapGroup("/admin/utenti");
 
         group.MapGet("", async (IUserAdminService service, int? page, int? pageSize, string? search, string? role) =>
         {
@@ -41,7 +41,7 @@ public static class AdminUtentiEndpoints
                     context.Request.Headers.UserAgent.ToString());
 
                 var result = await service.CreateInviteAsync(dto, requestingUserId.Value, ctx);
-                return Results.Created($"/admin/utenti/{result.Id}", result);
+                return Results.Created(EndpointRouteLocation.BuildCreatedLocation(context, $"/admin/utenti/{result.Id}"), result);
             }
             catch (InvalidOperationException ex)
             {
@@ -197,7 +197,7 @@ public static class AdminUtentiEndpoints
             }
         }).RequireAuthorization("AdminOnly");
 
-        var staffGroup = app.MapGroup("/staff")
+        var staffGroup = endpoints.MapGroup("/staff")
             .RequireAuthorization("CinemaStaffOrPowerUserOrAdmin");
 
         staffGroup.MapGet("/me/cinemas", async (HttpContext context, ICinemaAccessService accessService) =>

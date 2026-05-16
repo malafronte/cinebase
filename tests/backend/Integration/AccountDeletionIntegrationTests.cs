@@ -107,7 +107,7 @@ public class AccountDeletionIntegrationTests : IClassFixture<CustomWebApplicatio
         Assert.NotNull(record);
         Assert.Equal("delete@test.com", record.RecipientEmail);
         Assert.NotNull(record.ActionUrl);
-        Assert.Contains("conferma-cancellazione.html?token=", record.ActionUrl);
+        Assert.Contains("account/cancellazione/conferma?token=", record.ActionUrl);
     }
 
     [Fact]

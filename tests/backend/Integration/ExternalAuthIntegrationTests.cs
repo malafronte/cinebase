@@ -58,7 +58,7 @@ public class ExternalAuthIntegrationTests : IClassFixture<CustomWebApplicationFa
 
         var noRedirectClient = CreateNoRedirectClient();
 
-        var state = await StartExternalLogin(noRedirectClient, "/auth/external/google/start?redirect=/profilo.html");
+        var state = await StartExternalLogin(noRedirectClient, "/auth/external/google/start?redirect=/account");
         Assert.NotNull(state);
 
         var exchangeCode = await CompleteCallback(noRedirectClient, "/auth/external/google/callback", state!);
@@ -366,7 +366,7 @@ public class ExternalAuthIntegrationTests : IClassFixture<CustomWebApplicationFa
 
         var noRedirectClient = CreateNoRedirectClient();
 
-        var validResp = await noRedirectClient.GetAsync("/auth/external/google/start?redirect=/profilo.html");
+        var validResp = await noRedirectClient.GetAsync("/auth/external/google/start?redirect=/account");
         Assert.Equal(HttpStatusCode.Redirect, validResp.StatusCode);
         var validLocation = validResp.Headers.Location?.ToString();
         Assert.NotNull(validLocation);

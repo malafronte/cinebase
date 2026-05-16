@@ -4,7 +4,22 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>CineBase - I Nostri Cinema</title>
+  <title>Cinema CineBase | Sale, servizi e programmazione</title>
+  <meta name="description" content="Esplora i cinema della rete CineBase, consulta città, sale disponibili e accedi alla programmazione del tuo cinema preferito.">
+  <meta name="robots" content="index,follow">
+  <link rel="canonical" href="/cinema">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Cinema CineBase | Sale, servizi e programmazione">
+  <meta property="og:description" content="Esplora i cinema della rete CineBase, consulta città, sale disponibili e accedi alla programmazione del tuo cinema preferito.">
+  <meta property="og:url" content="/cinema">
+  <meta property="og:site_name" content="CineBase">
+  <meta property="og:locale" content="it_IT">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Cinema CineBase | Sale, servizi e programmazione">
+  <meta name="twitter:description" content="Esplora i cinema della rete CineBase, consulta città, sale disponibili e accedi alla programmazione del tuo cinema preferito.">
+  <script id="seo-structured-data" type="application/ld+json">
+    {"@context":"https://schema.org","@type":"CollectionPage","name":"Cinema CineBase | Sale, servizi e programmazione","url":"/cinema","description":"Esplora i cinema della rete CineBase, consulta città, sale disponibili e accedi alla programmazione del tuo cinema preferito."}
+  </script>
 
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
 
@@ -15,6 +30,9 @@
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
   <link href="/css/styles.css" rel="stylesheet">
   <script src="/js/theme.js"></script>
+  <script src="/js/routes.js"></script>
+  <script src="/js/runtime-config.js"></script>
+  <script src="/js/seo.js"></script>
   <script src="/js/route-guard.js"></script>
 </head>
 
@@ -22,6 +40,8 @@
   <div id="navbar-container"></div>
 
   <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <!-- SEO_PREFACE -->
+
     <!-- Loading State -->
     <div id="loading-state" class="text-center py-16">
       <i class="fa-solid fa-spinner fa-spin text-4xl mb-4 text-brand-gold"></i>
@@ -43,6 +63,13 @@
       <h1 class="text-2xl md:text-3xl font-bold text-brand-on-surface mb-6">
         <i class="fa-solid fa-film text-brand-gold mr-2"></i>I Nostri Cinema
       </h1>
+
+      <section class="card-elevated mb-6 p-6">
+        <p class="mb-2 text-xs uppercase tracking-[0.24em] text-brand-on-surface-variant">Rete sale CineBase</p>
+        <p class="max-w-3xl text-sm leading-relaxed text-brand-on-surface-variant md:text-base">
+          Confronta città, servizi disponibili e programmazione dei cinema CineBase. Puoi anche ordinare l'elenco per distanza in modo opzionale, senza memorizzare le coordinate nel browser.
+        </p>
+      </section>
 
       <div id="cinemas-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
       </div>

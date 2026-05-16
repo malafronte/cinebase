@@ -1,34 +1,50 @@
 var RouteGuard = (function () {
-  var PAGE_PERMISSIONS = {
-    '/index.html': { roles: ['anonimo', 'user', 'cinemastaff', 'poweruser', 'admin'], authRequired: false },
-    '/programmazione.html': { roles: ['anonimo', 'user', 'cinemastaff', 'poweruser', 'admin'], authRequired: false },
-    '/scheda-film.html': { roles: ['anonimo', 'user', 'cinemastaff', 'poweruser', 'admin'], authRequired: false },
-    '/my-cinemas.html': { roles: ['anonimo', 'user', 'cinemastaff', 'poweruser', 'admin'], authRequired: false },
-    '/login.html': { roles: ['anonimo'], authRequired: false, anonymousOnly: true },
-    '/registrazione.html': { roles: ['anonimo'], authRequired: false, anonymousOnly: true },
-    '/dashboard.html': { roles: ['cinemastaff', 'poweruser', 'admin'], authRequired: true },
-    '/films.html': { roles: ['poweruser', 'admin'], authRequired: true },
-    '/registi.html': { roles: ['poweruser', 'admin'], authRequired: true },
-    '/cinemas.html': { roles: ['admin'], authRequired: true },
-    '/shows.html': { roles: ['cinemastaff', 'poweruser', 'admin'], authRequired: true },
-    '/categorie.html': { roles: ['poweruser', 'admin'], authRequired: true },
-    '/sale.html': { roles: ['poweruser', 'admin'], authRequired: true },
-    '/ricarica-credito.html': { roles: ['cinemastaff', 'poweruser', 'admin'], authRequired: true },
-    '/validazione-biglietti.html': { roles: ['cinemastaff', 'poweruser', 'admin'], authRequired: true },
-    '/utenti.html': { roles: ['admin'], authRequired: true },
-    '/refund-review.html': { roles: ['poweruser', 'admin'], authRequired: true },
-    '/profilo.html': { roles: ['user', 'cinemastaff', 'poweruser', 'admin'], authRequired: true },
-    '/acquista.html': { roles: ['user', 'cinemastaff', 'poweruser', 'admin'], authRequired: true },
-    '/pagamento.html': { roles: ['user', 'cinemastaff', 'poweruser', 'admin'], authRequired: true },
-    '/esito-acquisto.html': { roles: ['user', 'cinemastaff', 'poweruser', 'admin'], authRequired: true },
-    '/recupera-password.html': { roles: ['anonimo', 'user', 'cinemastaff', 'poweruser', 'admin'], authRequired: false },
-    '/reimposta-password.html': { roles: ['anonimo', 'user', 'cinemastaff', 'poweruser', 'admin'], authRequired: false },
-    '/social-login-complete.html': { roles: ['anonimo', 'user', 'cinemastaff', 'poweruser', 'admin'], authRequired: false },
-    '/conferma-cancellazione.html': { roles: ['anonimo', 'user', 'cinemastaff', 'poweruser', 'admin'], authRequired: false },
-    '/privacy.html': { roles: ['anonimo', 'user', 'cinemastaff', 'poweruser', 'admin'], authRequired: false },
-    '/cookie.html': { roles: ['anonimo', 'user', 'cinemastaff', 'poweruser', 'admin'], authRequired: false },
-    '/termini-condizioni.html': { roles: ['anonimo', 'user', 'cinemastaff', 'poweruser', 'admin'], authRequired: false }
+  var N = (typeof Routes !== 'undefined' && Routes && Routes.NAMES) ? Routes.NAMES : {
+    HOME: 'HOME', PROGRAMMAZIONE: 'PROGRAMMAZIONE', FILM_DETAIL: 'FILM_DETAIL', CINEMA_LIST: 'CINEMA_LIST', CINEMA_DETAIL: 'CINEMA_DETAIL',
+    PRIVACY: 'PRIVACY', COOKIE: 'COOKIE', TERMINI: 'TERMINI', ACCEDI: 'ACCEDI', REGISTRATI: 'REGISTRATI',
+    PASSWORD_DIMENTICATA: 'PASSWORD_DIMENTICATA', PASSWORD_REIMPOSTA: 'PASSWORD_REIMPOSTA', SOCIAL_CALLBACK: 'SOCIAL_CALLBACK',
+    ACCOUNT_CANCELLAZIONE: 'ACCOUNT_CANCELLAZIONE', ACCOUNT: 'ACCOUNT', PRENOTAZIONE_POSTI: 'PRENOTAZIONE_POSTI',
+    PRENOTAZIONE_PAGAMENTO: 'PRENOTAZIONE_PAGAMENTO', PRENOTAZIONE_ESITO: 'PRENOTAZIONE_ESITO', ADMIN: 'ADMIN',
+    ADMIN_FILMS: 'ADMIN_FILMS', ADMIN_REGISTI: 'ADMIN_REGISTI', ADMIN_CINEMA: 'ADMIN_CINEMA', ADMIN_SHOWS: 'ADMIN_SHOWS',
+    ADMIN_CATEGORIE: 'ADMIN_CATEGORIE', ADMIN_SALE: 'ADMIN_SALE', ADMIN_CREDITO: 'ADMIN_CREDITO', ADMIN_BIGLIETTI: 'ADMIN_BIGLIETTI',
+    ADMIN_UTENTI: 'ADMIN_UTENTI', ADMIN_RIMBORSI: 'ADMIN_RIMBORSI'
   };
+
+  var publicRoles = ['anonimo', 'user', 'cinemastaff', 'poweruser', 'admin'];
+  var userRoles = ['user', 'cinemastaff', 'poweruser', 'admin'];
+  var backofficeRoles = ['cinemastaff', 'poweruser', 'admin'];
+  var powerRoles = ['poweruser', 'admin'];
+
+  var PAGE_PERMISSIONS = {};
+  PAGE_PERMISSIONS[N.HOME] = { roles: publicRoles, authRequired: false };
+  PAGE_PERMISSIONS[N.PROGRAMMAZIONE] = { roles: publicRoles, authRequired: false };
+  PAGE_PERMISSIONS[N.FILM_DETAIL] = { roles: publicRoles, authRequired: false };
+  PAGE_PERMISSIONS[N.CINEMA_LIST] = { roles: publicRoles, authRequired: false };
+  PAGE_PERMISSIONS[N.CINEMA_DETAIL] = { roles: publicRoles, authRequired: false };
+  PAGE_PERMISSIONS[N.PRIVACY] = { roles: publicRoles, authRequired: false };
+  PAGE_PERMISSIONS[N.COOKIE] = { roles: publicRoles, authRequired: false };
+  PAGE_PERMISSIONS[N.TERMINI] = { roles: publicRoles, authRequired: false };
+  PAGE_PERMISSIONS[N.ACCEDI] = { roles: ['anonimo'], authRequired: false, anonymousOnly: true };
+  PAGE_PERMISSIONS[N.REGISTRATI] = { roles: ['anonimo'], authRequired: false, anonymousOnly: true };
+  PAGE_PERMISSIONS[N.PASSWORD_DIMENTICATA] = { roles: publicRoles, authRequired: false };
+  PAGE_PERMISSIONS[N.PASSWORD_REIMPOSTA] = { roles: publicRoles, authRequired: false };
+  PAGE_PERMISSIONS[N.SOCIAL_CALLBACK] = { roles: publicRoles, authRequired: false };
+  PAGE_PERMISSIONS[N.ACCOUNT_CANCELLAZIONE] = { roles: publicRoles, authRequired: false };
+  PAGE_PERMISSIONS[N.ACCOUNT] = { roles: userRoles, authRequired: true };
+  PAGE_PERMISSIONS[N.PRENOTAZIONE_POSTI] = { roles: userRoles, authRequired: true };
+  PAGE_PERMISSIONS[N.PRENOTAZIONE_PAGAMENTO] = { roles: userRoles, authRequired: true };
+  PAGE_PERMISSIONS[N.PRENOTAZIONE_ESITO] = { roles: userRoles, authRequired: true };
+  PAGE_PERMISSIONS[N.ADMIN] = { roles: backofficeRoles, authRequired: true };
+  PAGE_PERMISSIONS[N.ADMIN_FILMS] = { roles: powerRoles, authRequired: true };
+  PAGE_PERMISSIONS[N.ADMIN_REGISTI] = { roles: powerRoles, authRequired: true };
+  PAGE_PERMISSIONS[N.ADMIN_CINEMA] = { roles: ['admin'], authRequired: true };
+  PAGE_PERMISSIONS[N.ADMIN_SHOWS] = { roles: backofficeRoles, authRequired: true };
+  PAGE_PERMISSIONS[N.ADMIN_CATEGORIE] = { roles: powerRoles, authRequired: true };
+  PAGE_PERMISSIONS[N.ADMIN_SALE] = { roles: powerRoles, authRequired: true };
+  PAGE_PERMISSIONS[N.ADMIN_CREDITO] = { roles: backofficeRoles, authRequired: true };
+  PAGE_PERMISSIONS[N.ADMIN_BIGLIETTI] = { roles: backofficeRoles, authRequired: true };
+  PAGE_PERMISSIONS[N.ADMIN_UTENTI] = { roles: ['admin'], authRequired: true };
+  PAGE_PERMISSIONS[N.ADMIN_RIMBORSI] = { roles: powerRoles, authRequired: true };
 
   var ACCESS_TOKEN_KEY = 'cb_access_token';
   var REFRESH_TOKEN_KEY = 'cb_refresh_token';
@@ -129,8 +145,22 @@ var RouteGuard = (function () {
     return (window.location.pathname || '/').toLowerCase();
   }
 
+  function getPermissionForRouteName(routeName) {
+    return routeName ? PAGE_PERMISSIONS[routeName] || null : null;
+  }
+
+  function getPermissionForPath(pathname) {
+    var pageKey = (pathname || '/').toLowerCase();
+
+    if (typeof Routes !== 'undefined' && Routes && typeof Routes.resolveName === 'function') {
+      return getPermissionForRouteName(Routes.resolveName(pageKey));
+    }
+
+    return null;
+  }
+
   function getCurrentPermission() {
-    return PAGE_PERMISSIONS[getCurrentPathname()] || null;
+    return getPermissionForPath(getCurrentPathname());
   }
 
   function isGuardedPermission(permission) {
@@ -150,11 +180,6 @@ var RouteGuard = (function () {
     if (readyResolver) {
       readyResolver(guardState.allowed);
       readyResolver = null;
-    }
-
-    if (typeof document !== 'undefined') {
-      document.dispatchEvent(new Event(guardState.allowed ? 'routeguard:authorized' : 'routeguard:blocked'));
-      document.dispatchEvent(new Event('routeguard:resolved'));
     }
 
     return guardState.allowed;
@@ -224,9 +249,17 @@ var RouteGuard = (function () {
   }
 
   function getDefaultLandingPath(role) {
+    var R = (typeof Routes !== 'undefined') ? Routes : null;
     return role === 'cinemastaff' || role === 'poweruser' || role === 'admin'
-      ? '/dashboard.html'
-      : '/index.html';
+      ? (R ? R.getPath(R.NAMES.ADMIN) : '/admin')
+      : (R ? R.getPath(R.NAMES.HOME) : '/');
+  }
+
+  function sanitizeRedirectPath(redirect) {
+    var R = (typeof Routes !== 'undefined') ? Routes : null;
+    if (R && typeof R.isValidInternalPath === 'function' && !R.isValidInternalPath(redirect)) return null;
+    if (!R && (!redirect || redirect.indexOf('/') !== 0 || redirect.indexOf('//') === 0)) return null;
+    return R && typeof R.toCanonicalUrl === 'function' ? R.toCanonicalUrl(redirect) || redirect : redirect;
   }
 
   async function ensureAuthReadyForRefresh(permission) {
@@ -240,8 +273,7 @@ var RouteGuard = (function () {
 
   async function check() {
     var pathname = window.location.pathname;
-    var pageKey = pathname.toLowerCase();
-    var permission = guardState.permission || PAGE_PERMISSIONS[pageKey];
+    var permission = guardState.permission || getPermissionForPath(pathname);
     if (!permission) return resolveGuard(true);
 
     await ensureAuthReadyForRefresh(permission);
@@ -258,8 +290,8 @@ var RouteGuard = (function () {
 
     if (permission.anonymousOnly && isLoggedIn) {
       var params = new URLSearchParams(window.location.search);
-      var redirect = params.get('redirect');
-      if (redirect && redirect.indexOf('/') === 0 && redirect.indexOf('//') !== 0) {
+      var redirect = sanitizeRedirectPath(params.get('redirect'));
+      if (redirect) {
         resolveGuard(false);
         window.location.replace(redirect);
       } else {
@@ -272,13 +304,15 @@ var RouteGuard = (function () {
     if (permission.authRequired && !isLoggedIn) {
       var redirectUrl = pathname + window.location.search;
       resolveGuard(false);
-      window.location.replace('/login.html?redirect=' + encodeURIComponent(redirectUrl));
+      var loginP = (typeof Routes !== 'undefined') ? Routes.getPath(Routes.NAMES.ACCEDI) : '/accedi';
+      window.location.replace(loginP + '?redirect=' + encodeURIComponent(redirectUrl));
       return false;
     }
 
     if (!permission.roles.includes(role)) {
       resolveGuard(false);
-      window.location.replace('/index.html?forbidden=true');
+      var homeP = (typeof Routes !== 'undefined') ? Routes.getPath(Routes.NAMES.HOME) : '/';
+      window.location.replace(homeP + '?forbidden=true');
       return false;
     }
 
@@ -312,6 +346,7 @@ var RouteGuard = (function () {
     check: check,
     normalizeRole: normalizeRole,
     PAGE_PERMISSIONS: PAGE_PERMISSIONS,
+    getPermissionForPath: getPermissionForPath,
     whenReady: function () { return readyPromise; },
     isPending: function () { return !guardState.resolved; }
   };

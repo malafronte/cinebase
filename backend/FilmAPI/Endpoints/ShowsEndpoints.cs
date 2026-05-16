@@ -7,9 +7,9 @@ namespace FilmAPI.Endpoints;
 
 public static class ShowsEndpoints
 {
-    public static void MapShowsEndpoints(this WebApplication app)
+    public static void MapShowsEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var group = app.MapGroup("/shows");
+        var group = endpoints.MapGroup("/shows");
 
         group.MapGet("", async (
             int? page,
@@ -56,7 +56,7 @@ public static class ShowsEndpoints
                 }
 
                 var result = await service.CreateAsync(dto);
-                return Results.Created($"/shows/{result.Id}", result);
+                return Results.Created(EndpointRouteLocation.BuildCreatedLocation(context, $"/shows/{result.Id}"), result);
             }
             catch (ArgumentException ex)
             {

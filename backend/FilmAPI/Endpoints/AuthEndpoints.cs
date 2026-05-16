@@ -8,9 +8,9 @@ namespace FilmAPI.Endpoints;
 
 public static class AuthEndpoints
 {
-    public static void MapAuthEndpoints(this WebApplication app)
+    public static void MapAuthEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var group = app.MapGroup("/auth");
+        var group = endpoints.MapGroup("/auth");
 
         group.MapPost("/register", async (RegisterRequestDTO dto, IAuthService service) =>
         {
@@ -240,12 +240,12 @@ public static class AuthEndpoints
             }
         }).AllowAnonymous();
 
-        MapExternalAuthEndpoints(app);
+        MapExternalAuthEndpoints(endpoints);
     }
 
-    private static void MapExternalAuthEndpoints(WebApplication app)
+    private static void MapExternalAuthEndpoints(IEndpointRouteBuilder endpoints)
     {
-        var group = app.MapGroup("/auth/external");
+        var group = endpoints.MapGroup("/auth/external");
 
         group.MapGet("/providers", (IExternalAuthService service) =>
         {
@@ -280,7 +280,7 @@ public static class AuthEndpoints
             catch (InvalidOperationException ex)
             {
                 var frontendUrl = (Environment.GetEnvironmentVariable("FRONTEND_BASE_URL") ?? "http://localhost:5001").TrimEnd('/');
-                return Results.Redirect($"{frontendUrl}/login.html?error={Uri.EscapeDataString(ex.Message)}");
+                return Results.Redirect($"{frontendUrl}/accedi?error={Uri.EscapeDataString(ex.Message)}");
             }
         }).AllowAnonymous();
 
@@ -311,7 +311,7 @@ public static class AuthEndpoints
             catch (InvalidOperationException ex)
             {
                 var frontendUrl = (Environment.GetEnvironmentVariable("FRONTEND_BASE_URL") ?? "http://localhost:5001").TrimEnd('/');
-                return Results.Redirect($"{frontendUrl}/login.html?error={Uri.EscapeDataString(ex.Message)}");
+                return Results.Redirect($"{frontendUrl}/accedi?error={Uri.EscapeDataString(ex.Message)}");
             }
         }).AllowAnonymous();
 

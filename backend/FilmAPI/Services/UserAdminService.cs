@@ -221,7 +221,7 @@ public class UserAdminService : IUserAdminService
         var rawToken = await _tokenService.CreateTokenAsync(user.Id, AccountActionTokenPurpose.AdminInvite, ttl, requestingUserId, context);
 
         var frontendUrl = GetFrontendBaseUrl();
-        var inviteUrl = $"{frontendUrl}/reimposta-password.html?token={Uri.EscapeDataString(rawToken)}";
+        var inviteUrl = $"{frontendUrl}/password/reimposta?token={Uri.EscapeDataString(rawToken)}";
 
         await _auditService.LogAsync("AdminInviteCreated", user.Id, actorUserId: requestingUserId,
             ipAddress: context.RequestIp, userAgent: context.UserAgent, metadataJson: $"{{\"ruolo\":\"{targetRole}\"}}");
@@ -259,7 +259,7 @@ public class UserAdminService : IUserAdminService
         var rawToken = await _tokenService.CreateTokenAsync(user.Id, AccountActionTokenPurpose.SetPassword, ttl, requestingUserId, context);
 
         var frontendUrl = GetFrontendBaseUrl();
-        var setupUrl = $"{frontendUrl}/reimposta-password.html?token={Uri.EscapeDataString(rawToken)}";
+        var setupUrl = $"{frontendUrl}/password/reimposta?token={Uri.EscapeDataString(rawToken)}";
 
         await _auditService.LogAsync("SetPasswordRequested", userId, actorUserId: requestingUserId,
             ipAddress: context.RequestIp, userAgent: context.UserAgent);

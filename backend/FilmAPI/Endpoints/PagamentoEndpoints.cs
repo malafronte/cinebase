@@ -4,9 +4,9 @@ namespace FilmAPI.Endpoints;
 
 public static class PagamentoEndpoints
 {
-    public static void MapPagamentoEndpoints(this WebApplication app)
+    public static void MapPagamentoEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        app.MapPost("/payments/stripe/webhook", async (HttpContext context, IPagamentoService service) =>
+        endpoints.MapPost("/payments/stripe/webhook", async (HttpContext context, IPagamentoService service) =>
         {
             using var reader = new StreamReader(context.Request.Body);
             var payload = await reader.ReadToEndAsync();

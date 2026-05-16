@@ -68,14 +68,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (btnGoogle) {
     btnGoogle.addEventListener('click', () => {
-      const safeRedirect = Auth.sanitizeRedirectPath(redirect) || '/index.html';
+      const safeRedirect = Auth.sanitizeRedirectPath(redirect) || (window.Routes?.getPath?.(window.Routes.NAMES.HOME) || '/');
       Auth.startExternalLogin('google', safeRedirect);
     });
   }
 
   if (btnMicrosoft) {
     btnMicrosoft.addEventListener('click', () => {
-      const safeRedirect = Auth.sanitizeRedirectPath(redirect) || '/index.html';
+      const safeRedirect = Auth.sanitizeRedirectPath(redirect) || (window.Routes?.getPath?.(window.Routes.NAMES.HOME) || '/');
       Auth.startExternalLogin('microsoft', safeRedirect);
     });
   }

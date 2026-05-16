@@ -6,9 +6,9 @@ namespace FilmAPI.Endpoints;
 
 public static class CheckoutEndpoints
 {
-    public static void MapCheckoutEndpoints(this WebApplication app)
+    public static void MapCheckoutEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var checkoutGroup = app.MapGroup("/checkout");
+        var checkoutGroup = endpoints.MapGroup("/checkout");
 
         checkoutGroup.MapGet("/shows/{showId}/seat-map", async (
             int showId,
@@ -93,6 +93,7 @@ public static class CheckoutEndpoints
 
         checkoutGroup.MapPost("/orders", async (
             CreateOrdineRequestDTO dto,
+            HttpContext context,
             ClaimsPrincipal user,
             ICheckoutService service) =>
         {
@@ -103,7 +104,7 @@ public static class CheckoutEndpoints
             try
             {
                 var result = await service.CreateOrdineAsync(userId, dto);
-                return Results.Created($"/checkout/orders/{result.Id}", result);
+                return Results.Created(EndpointRouteLocation.BuildCreatedLocation(context, $"/checkout/orders/{result.Id}"), result);
             }
             catch (ArgumentException ex)
             {

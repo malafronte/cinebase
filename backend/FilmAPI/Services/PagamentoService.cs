@@ -780,8 +780,8 @@ public class PagamentoService : IPagamentoService
         var split = ComputePaymentSplit(metodo, total, ordine.User!.CreditoResiduo, dto.ImportoCreditoRichiesto);
 
         var frontendBaseUrl = Environment.GetEnvironmentVariable("FRONTEND_BASE_URL") ?? "http://localhost:5001";
-        var successUrl = $"{frontendBaseUrl}/esito-acquisto.html?orderId={orderId}&success=true";
-        var cancelUrl = $"{frontendBaseUrl}/esito-acquisto.html?orderId={orderId}&cancelled=true";
+        var successUrl = $"{frontendBaseUrl}/prenotazione/esito/{orderId}?success=true";
+        var cancelUrl = $"{frontendBaseUrl}/prenotazione/esito/{orderId}?cancelled=true";
 
         if (ordine.CreditoRiservato > 0)
         {

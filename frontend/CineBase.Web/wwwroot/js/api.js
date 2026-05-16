@@ -1,5 +1,13 @@
-// Configurazione base
-const API_BASE_URL = 'http://localhost:5000';
+// Configurazione runtime: stessa build servibile hosted o dietro proxy edge.
+const API_BASE_URL = window.CineBaseRuntime?.getApiBaseUrl?.() || '/api';
+
+function buildApiRequestUrl(endpoint) {
+  if (window.CineBaseRuntime?.buildApiUrl) {
+    return window.CineBaseRuntime.buildApiUrl(endpoint);
+  }
+
+  return `${API_BASE_URL}${endpoint}`;
+}
 
 let isRefreshing = false;
 let refreshSubscribers = [];
@@ -40,19 +48,33 @@ function normalizeRole(role) {
 }
 
 function isAdminAreaPath(pathname) {
+  const normalizedPath = (pathname || '').toLowerCase();
+  const routeName = window.Routes?.resolveName?.(normalizedPath) || '';
+  if (routeName.startsWith('ADMIN')) return true;
+
   const adminPaths = new Set([
-    '/dashboard.html',
-    '/films.html',
-    '/registi.html',
-    '/cinemas.html',
-    '/shows.html',
-    '/categorie.html',
-    '/sale.html',
-    '/ricarica-credito.html',
-    '/validazione-biglietti.html',
-    '/utenti.html'
+    '/admin',
+    '/admin/films',
+    '/admin/registi',
+    '/admin/cinema',
+    '/admin/shows',
+    '/admin/categorie',
+    '/admin/sale',
+    '/admin/credito/ricariche',
+    '/admin/biglietti/validazione',
+    '/admin/utenti',
+    '/admin/rimborsi/revisioni'
   ]);
-  return adminPaths.has((pathname || '').toLowerCase());
+  return adminPaths.has(normalizedPath);
+}
+
+function getPagePermission(pathname) {
+  if (window.RouteGuard?.getPermissionForPath) {
+    return window.RouteGuard.getPermissionForPath(pathname);
+  }
+
+  const routeName = window.Routes?.resolveName?.(pathname || '');
+  return routeName ? window.RouteGuard?.PAGE_PERMISSIONS?.[routeName] : null;
 }
 
 function enforceAdminAreaAccess() {
@@ -68,7 +90,7 @@ function enforceAdminAreaAccess() {
   }
 
   const role = normalizeRole(auth.getUserRole?.());
-  const pagePermissions = window.RouteGuard?.PAGE_PERMISSIONS?.[pathname];
+  const pagePermissions = getPagePermission(pathname);
   if (pagePermissions) {
     return pagePermissions.roles?.includes(role) === true;
   }
@@ -77,7 +99,8 @@ function enforceAdminAreaAccess() {
     return true;
   }
 
-  window.location.href = '/index.html?forbidden=true';
+  const homePath = window.Routes?.getPath?.(window.Routes.NAMES.HOME) || '/';
+  window.location.href = `${homePath}?forbidden=true`;
   return false;
 }
 
@@ -127,7 +150,7 @@ async function apiFetch(endpoint, options = {}) {
   let response;
 
   try {
-    response = await fetch(`${API_BASE_URL}${endpoint}`, requestOptions);
+    response = await fetch(buildApiRequestUrl(endpoint), requestOptions);
   } catch {
     throw {
       status: 0,
@@ -149,7 +172,7 @@ async function apiFetch(endpoint, options = {}) {
                 Authorization: `Bearer ${newToken}`
               }
             };
-            const retryResponse = await fetch(`${API_BASE_URL}${endpoint}`, retryOptions);
+            const retryResponse = await fetch(buildApiRequestUrl(endpoint), retryOptions);
             if (retryResponse.ok) {
               resolve(parseSuccessfulResponse(retryResponse));
             } else {
@@ -178,7 +201,7 @@ async function apiFetch(endpoint, options = {}) {
           Authorization: `Bearer ${newToken}`
         }
       };
-      const retryResponse = await fetch(`${API_BASE_URL}${endpoint}`, retryOptions);
+      const retryResponse = await fetch(buildApiRequestUrl(endpoint), retryOptions);
 
       if (retryResponse.ok) {
         return parseSuccessfulResponse(retryResponse);
@@ -285,7 +308,7 @@ deleteFilm: (id) => apiFetch(`/films/${id}`, { method: 'DELETE' }),
         const formData = new FormData();
         formData.append('file', file);
         
-        const response = await fetch(`${API_BASE_URL}/media/covers`, {
+        const response = await fetch(buildApiRequestUrl('/media/covers'), {
             method: 'POST',
             body: formData
         });
@@ -354,9 +377,6 @@ deleteFilm: (id) => apiFetch(`/films/${id}`, { method: 'DELETE' }),
   acceptLegalDocuments: () => apiFetch('/auth/me/legal-acceptance', {
     method: 'POST'
   }),
-
-  // Account security (profile)
-  getAccountSecurity: () => apiFetch('/auth/security/me'),
 
   // Admin Utenti (v2 paginato)
   getUtenti: (params = {}) => {
@@ -524,7 +544,7 @@ deleteFilm: (id) => apiFetch(`/films/${id}`, { method: 'DELETE' }),
   getOrdinePdf: async (orderId) => {
     const auth = getAuthSafe();
     const accessToken = auth?.getAccessToken?.();
-    const response = await fetch(`${API_BASE_URL}/checkout/orders/${orderId}/pdf`, {
+    const response = await fetch(buildApiRequestUrl(`/checkout/orders/${orderId}/pdf`), {
       headers: {
         'Authorization': `Bearer ${accessToken}`
       }

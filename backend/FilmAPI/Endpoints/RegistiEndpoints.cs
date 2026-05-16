@@ -7,9 +7,9 @@ namespace FilmAPI.Endpoints;
 
 public static class RegistiEndpoints
 {
-    public static void MapRegistiEndpoints(this WebApplication app)
+    public static void MapRegistiEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var group = app.MapGroup("/registi").RequireAuthorization("PowerUserOrAdmin");
+        var group = endpoints.MapGroup("/registi").RequireAuthorization("PowerUserOrAdmin");
 
         group.MapGet("", async (int? page, int? pageSize, string? search, IRegistaService service) =>
         {
@@ -28,12 +28,12 @@ public static class RegistiEndpoints
             return result is null ? Results.NotFound() : Results.Ok(result);
         });
 
-        group.MapPost("", async (RegistaCreateDTO dto, IRegistaService service) =>
+        group.MapPost("", async (RegistaCreateDTO dto, HttpContext context, IRegistaService service) =>
         {
             try
             {
                 var result = await service.CreateAsync(dto);
-                return Results.Created($"/registi/{result.Id}", result);
+                return Results.Created(EndpointRouteLocation.BuildCreatedLocation(context, $"/registi/{result.Id}"), result);
             }
             catch (ArgumentException ex)
             {
@@ -66,7 +66,7 @@ public static class RegistiEndpoints
             return Results.Ok(result);
         });
 
-        group.MapPost("/{id}/films", async (int id, FilmCreateDTO dto, IFilmService filmService) =>
+        group.MapPost("/{id}/films", async (int id, FilmCreateDTO dto, HttpContext context, IFilmService filmService) =>
         {
             try
             {
@@ -80,7 +80,7 @@ public static class RegistiEndpoints
                     FilmatoPath = dto.FilmatoPath
                 };
                 var result = await filmService.CreateAsync(filmDto);
-                return Results.Created($"/films/{result.Id}", result);
+                return Results.Created(EndpointRouteLocation.BuildCreatedLocation(context, $"/films/{result.Id}"), result);
             }
             catch (ArgumentException ex)
             {

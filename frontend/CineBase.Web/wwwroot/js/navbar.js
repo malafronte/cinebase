@@ -1,10 +1,27 @@
 function setActiveNavLink() {
-  const currentPath = window.location.pathname;
+  var currentPath = window.location.pathname;
+  var R = (typeof Routes !== 'undefined') ? Routes : null;
 
-  const desktopLinks = document.querySelectorAll('nav .nav-link');
-  desktopLinks.forEach(link => {
-    const href = link.getAttribute('href');
-    const isActive = href === currentPath || (currentPath === '/' && href === '/index.html');
+  function matchActive(href) {
+    if (href === currentPath) return true;
+    if (R && typeof R.resolveName === 'function') {
+      var currentName = R.resolveName(currentPath);
+      var linkPath = href;
+      try {
+        linkPath = new URL(href, window.location.origin).pathname;
+      } catch (e) {
+        linkPath = href;
+      }
+      if (currentName && currentName === R.resolveName(linkPath)) return true;
+    }
+    if (currentPath === '/' && R && href === R.getPath(R.NAMES.HOME)) return true;
+    return false;
+  }
+
+  var desktopLinks = document.querySelectorAll('nav .nav-link');
+  desktopLinks.forEach(function (link) {
+    var href = link.getAttribute('href');
+    var isActive = matchActive(href);
 
     if (isActive) {
       link.classList.add('text-brand-gold', 'border-b-2', 'border-brand-gold');
@@ -15,10 +32,10 @@ function setActiveNavLink() {
     }
   });
 
-  const mobileLinks = document.querySelectorAll('#mobile-menu a');
-  mobileLinks.forEach(link => {
-    const href = link.getAttribute('href');
-    const isActive = href === currentPath || (currentPath === '/' && href === '/index.html');
+  var mobileLinks = document.querySelectorAll('#mobile-menu a');
+  mobileLinks.forEach(function (link) {
+    var href = link.getAttribute('href');
+    var isActive = matchActive(href);
 
     if (isActive) {
       link.classList.add('text-brand-gold', 'bg-brand-surface-container');

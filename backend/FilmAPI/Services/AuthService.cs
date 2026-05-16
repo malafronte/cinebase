@@ -275,7 +275,7 @@ public partial class AuthService : IAuthService
         var rawToken = await _tokenService.CreateTokenAsync(user.Id, purpose, ttl, null, context);
 
         var frontendUrl = GetFrontendBaseUrl();
-        var resetUrl = $"{frontendUrl}/reimposta-password.html?token={Uri.EscapeDataString(rawToken)}";
+        var resetUrl = $"{frontendUrl}/password/reimposta?token={Uri.EscapeDataString(rawToken)}";
 
         await _auditService.LogAsync("PasswordResetRequested", user.Id, actorUserId: user.Id,
             ipAddress: context.RequestIp, userAgent: context.UserAgent);
@@ -336,7 +336,7 @@ public partial class AuthService : IAuthService
         var rawToken = await _tokenService.CreateTokenAsync(user.Id, AccountActionTokenPurpose.SetPassword, ttl, null, context);
 
         var frontendUrl = GetFrontendBaseUrl();
-        var setupUrl = $"{frontendUrl}/reimposta-password.html?token={Uri.EscapeDataString(rawToken)}";
+        var setupUrl = $"{frontendUrl}/password/reimposta?token={Uri.EscapeDataString(rawToken)}";
 
         await _emailService.SendSetPasswordAsync(user.Email, $"{user.Nome} {user.Cognome}", setupUrl);
         await _auditService.LogAsync("SetPasswordRequested", userId, actorUserId: userId,

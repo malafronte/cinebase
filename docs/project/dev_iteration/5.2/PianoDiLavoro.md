@@ -1,0 +1,680 @@
+# Piano di Lavoro - Iterazione 5.2
+
+Autore: OpenCode
+
+Documento operativo per portare CineBase dallo stato attuale post-5.1, ancora condizionato da compat layer legacy e runtime hosted-first, a un assetto più pulito e coerente con un obiettivo esplicitamente API-first:
+
+- frontend static-first e deployabile su hosting edge o statico;
+- backend esposto su origine API separata e stabile;
+- chiamate browser dirette al backend come modello canonico;
+- CORS trattato come requisito di primo livello, non come dettaglio aggirato via proxy;
+- eliminazione totale del compat layer legacy e delle vecchie superfici root non canoniche.
+
+## Premessa
+
+Il committente ha chiarito che:
+
+- prima della 5.1 il frontend chiamava già direttamente il backend;
+- il proxy introdotto in `frontend/CineBase.Web/Program.cs` non rappresenta il target architetturale desiderato, ma una soluzione adottata nella 5.1 per un cutover hosted con compatibilità transitoria;
+- il progetto non è ancora stato deployato realmente, quindi non esiste un vincolo forte di retrocompatibilità pubblica con versioni precedenti;
+- l'obiettivo architetturale desiderato è andare verso un assetto più API-first, con frontend statico o static-first, dominio API separato stabile, CORS ben definiti e nessuna dipendenza strutturale dal proxy same-origin.
+
+Conseguenza operativa:
+
+- la 5.2 non deve ottimizzare ulteriormente il modello hosted+compat della 5.1;
+- la 5.2 deve invece superarlo in modo esplicito e pianificato.
+
+## Nota su CORS
+
+I CORS non sono "diventati un problema" perché il backend non li supporti più.
+
+Il backend oggi li supporta già in `backend/FilmAPI/Program.cs:105-114`, con allowlist derivata da `FRONTEND_BASE_URL` e `FRONTEND_ALLOWED_ORIGINS` (`backend/FilmAPI/Program.cs:300-346`).
+
+Il punto è un altro:
+
+- nella 5.1 i CORS sono stati messi in secondo piano perché il target operativo era same-origin hosted con proxy `/api` e `/media`;
+- nella 5.2, dato il nuovo obiettivo API-first, i CORS tornano a essere una superficie architetturale primaria e vanno riprogettati in modo esplicito, pulito e separato dalle logiche di link generation del frontend.
+
+---
+
+## Stato Avanzamento Fasi
+
+| Fase | Stato | Note |
+| --- | --- | --- |
+| FASE 0 - Baseline 5.2 e inventario residui | **Pianificata** | Fotografare i residui hosted/legacy/proxy introdotti o mantenuti in 5.1 |
+| FASE 1 - Decisione architetturale API-first e contratto runtime | **Pianificata** | Rendere canonico il modello browser -> backend diretto |
+| FASE 2 - Backend canonico puro `/api` e `/media` | **Pianificata** | Rimozione alias root legacy e stabilizzazione superfici pubbliche API/media |
+| FASE 3 - Frontend canonical-only e rimozione compat layer | **Pianificata** | Eliminazione mapping `.html`, redirect legacy e parsing query storici |
+| FASE 4 - Refactor e alleggerimento di `frontend/CineBase.Web/Program.cs` | **Pianificata** | Trasformare il frontend hosted in host minimale/dev host, non in proxy applicativo |
+| FASE 5 - CORS first-class e separazione configurazione frontend/backend | **Pianificata** | Definire allowlist solide per dev, prod e preview |
+| FASE 6 - Contratto runtime corretto per `/api` e `/media` | **Pianificata** | Default API-first con base URL assolute o esplicitamente configurate |
+| FASE 7 - Deploy recipe Vercel/Cloudflare come opzione | **Pianificata** | Modalità canonica direct-to-backend + modalità opzionale edge rewrite |
+| FASE 8 - SEO/static parity senza dipendenze hosted-only | **Pianificata** | Uscire dalla dipendenza da `robots/sitemap` generati solo dal host ASP.NET Core |
+| FASE 9 - Test automatici e smoke multi-topologia | **Pianificata** | Verifiche su backend canonico, frontend static-first, CORS e deploy edge |
+| FASE 10 - Documentazione finale e consuntivo 5.2 | **Pianificata** | Chiusura iterazione e formalizzazione del nuovo target architetturale |
+
+---
+
+## 0.1 Checklist SEO operativa 5.2
+
+Questa checklist traduce la decisione SEO in attività verificabili distribuite lungo le fasi.
+
+### FASE 0
+
+- censire tutto ciò che oggi dipende da `frontend/CineBase.Web/Program.cs` per SEO o metadata iniziali;
+- isolare i template HTML che dovranno essere compatibili con prerender build-time.
+
+### FASE 1
+
+- formalizzare che la SEO canonica non dipende più da request-time hosted;
+- fissare i domini canonici di produzione e il comportamento `noindex` dei preview.
+
+### FASE 2
+
+- verificare che gli endpoint backend necessari al prerender siano disponibili e canonici;
+- garantire che `/api` e `/media` bastino al generatore build-time senza dipendere da alias legacy.
+
+### FASE 3
+
+- rimuovere il compat layer frontend senza perdere le route canoniche usate dal prerender;
+- mantenere la forma canonica dei detail pubblici come destinazione finale della generazione statica.
+
+### FASE 4
+
+- eliminare dal frontend hosted le responsabilità SEO request-time che vengono sostituite dal build-time;
+- lasciare al dev host solo responsabilità minime di test o serving locale.
+
+### FASE 5
+
+- garantire che la pipeline di prerender possa leggere il backend canonico in ambienti build/staging/prod;
+- non accoppiare la strategia SEO alla policy CORS browser.
+
+### FASE 6
+
+- allineare `runtime-config.js` al fatto che il primo HTML SEO-utile arriva da artefatti statici prerenderizzati;
+- evitare che il runtime frontend rompa canonical o metadata costruiti in build.
+
+### FASE 7
+
+- documentare produzione e preview separatamente;
+- garantire preview `noindex` e produzione indicizzabile;
+- chiarire che eventuali rewrites edge non sono la fonte della SEO, ma solo una scelta di topologia.
+
+### FASE 8
+
+- implementare generazione build-time di `robots.txt` e `sitemap.xml`;
+- implementare prerender build-time dei detail pubblici;
+- verificare canonical, metadata social e JSON-LD sui file generati.
+
+### FASE 9
+
+- aggiungere smoke su artefatti statici generati;
+- verificare `robots.txt` prod vs preview;
+- verificare che Vercel/Cloudflare servano gli stessi artifact SEO attesi.
+
+### FASE 10
+
+- documentare la strategia finale come standard di progetto;
+- esplicitare che hosted SEO request-time non è più il modello canonico.
+
+---
+
+## 1) Obiettivo Iterazione
+
+La 5.2 deve ripulire l'assetto ibrido della 5.1 e stabilire una direzione architetturale più netta.
+
+## 1.0 Decisione architetturale vincolante per la SEO
+
+La 5.2 non lascia aperta la scelta SEO.
+
+Decisione già fissata:
+
+- la SEO di produzione non deve più dipendere dal rendering request-time di `frontend/CineBase.Web/Program.cs`;
+- `robots.txt` e `sitemap.xml` devono diventare artefatti statici generati in pipeline build/deploy;
+- i detail pubblici `/film/{idSlug}` e `/cinema/{idSlug}` devono avere primo HTML SEO-utile tramite prerender build-time;
+- i preview deploy Vercel/Cloudflare devono essere `noindex` di default;
+- i rewrites edge same-origin possono restare opzionali, ma non devono essere la base della strategia SEO.
+
+Riferimento decisionale:
+
+- `docs/project/dev_iteration/5.2/DecisioneArchitetturale.md`
+
+Riferimento operativo di dettaglio:
+
+- `docs/project/dev_iteration/5.2/StrategiaPrerenderBuildTime.md`
+- `docs/project/dev_iteration/5.2/PreviewNoIndex.md`
+- [Tutorial confronto architetturale CineBase 5.1 vs 5.2 API-first vs SPA React](../../../tutorials/TUTORIAL_CONFRONTO_ARCHITETTURA_CINEBASE_API_FIRST_VS_SPA_REACT.md)
+
+### 1.1 Obiettivo principale
+
+Portare CineBase a un modello in cui:
+
+- il frontend è consumabile come sito statico o static-first;
+- il browser chiama direttamente il backend API come comportamento canonico;
+- il backend espone solo superfici canoniche, senza alias legacy root;
+- il compat layer legacy viene rimosso del tutto;
+- CORS, `/api` e `/media` sono definiti in modo esplicito e pulito;
+- Vercel e Cloudflare diventano opzioni reali di deploy, non semplici note preparatorie.
+
+### 1.2 Risultato finale atteso
+
+Al termine della 5.2 il sistema dovrà avere:
+
+- frontend canonical-only, senza redirect legacy `.html` e senza mapping legacy nel runtime JS;
+- backend canonical-only sotto `/api/*`, con `/media/*` come superficie pubblica dedicata per gli asset media;
+- nessun alias root legacy delle API;
+- `frontend/CineBase.Web/Program.cs` ridotto a host minimale o dev host, senza responsabilità di proxy runtime applicativo;
+- configurazione frontend basata su `apiBaseUrl` e `mediaBaseUrl` coerente con topologia API-first;
+- configurazione backend che separa chiaramente link generation del frontend da allowlist CORS;
+- recipe di deploy documentate per:
+  - frontend statico + backend diretto;
+  - frontend statico + edge rewrite opzionale;
+- strategia chiara per `robots.txt`, `sitemap.xml` e per le superfici pubbliche che oggi dipendono dal server-assisted SEO hosted.
+
+### 1.3 Non obiettivi
+
+Questa iterazione non deve:
+
+- introdurre una riscrittura completa del frontend in un nuovo framework solo per ragioni architetturali;
+- conservare compatibilità legacy non richiesta dal committente;
+- mantenere il proxy same-origin come requisito strutturale del prodotto finale;
+- lasciare ambigua la distinzione tra configurazione di runtime del frontend e politica CORS del backend.
+
+---
+
+## 2) Stato reale di partenza post-5.1
+
+## 2.1 Frontend hosted ancora carico di responsabilità
+
+`frontend/CineBase.Web/Program.cs` oggi non fa solo da host statico, ma anche da:
+
+- redirector legacy `.html` -> canonical: `frontend/CineBase.Web/Program.cs:30-39`, `312-349`
+- reverse proxy `/api/*` e `/media/*`: `frontend/CineBase.Web/Program.cs:43-44`, `255-297`
+- generatore di `robots.txt` e `sitemap.xml`: `frontend/CineBase.Web/Program.cs:45-47`, `143-208`
+- renderer SEO server-assisted per detail film/cinema: `frontend/CineBase.Web/Program.cs:399-524`
+
+Questo è uno dei principali punti di complessità accumulata.
+
+## 2.2 Compat layer ancora presente nel frontend
+
+Il routing frontend mantiene ancora esplicitamente il layer legacy:
+
+- `LEGACY_TO_NAME` e `NAME_TO_LEGACY` in `frontend/CineBase.Web/wwwroot/js/routes.js:69-109`
+- normalizzazione legacy -> canonical via `toCanonicalUrl(...)` in `frontend/CineBase.Web/wwwroot/js/routes.js:216-254`
+- supporto a vecchie route `.html` e vecchi query parameter nei flow di dettaglio/checkout.
+
+## 2.3 Compat layer ancora presente nel backend
+
+Il backend oggi espone:
+
+- namespace canonico `/api`: `backend/FilmAPI/Program.cs:227-257`
+- alias root legacy: `backend/FilmAPI/Program.cs:259-287`
+
+In particolare risultano ancora mappati anche:
+
+- gli endpoint root legacy delle API;
+- `MapMediaEndpoints()` anche fuori da `/api`;
+- `/config/frontend` anche in root.
+
+## 2.4 Runtime frontend ancora orientato al same-origin proxy
+
+`frontend/CineBase.Web/wwwroot/js/runtime-config.js` oggi ha come default:
+
+- `apiBaseUrl = '/api'`
+- `mediaBaseUrl = '/media'`
+- `deploymentMode = 'same-origin-proxy'`
+
+Riferimento:
+
+- `frontend/CineBase.Web/wwwroot/js/runtime-config.js:1-5`
+
+Questo default è coerente con la 5.1, ma non con l'obiettivo API-first dichiarato per la 5.2.
+
+## 2.5 CORS già esistenti ma troppo intrecciati alla configurazione frontend
+
+Il backend già gestisce CORS, ma la configurazione attuale ha un problema di modellazione:
+
+- `FRONTEND_BASE_URL` viene usato sia per generare link frontend in servizi backend, sia come fonte per permettere origini browser;
+- `FRONTEND_ALLOWED_ORIGINS` estende la policy CORS, ma non separa concettualmente il dominio canonico del frontend dalle origini browser temporanee o di preview.
+
+Questa ambiguità oggi è tollerabile nel modello hosted della 5.1, ma è troppo debole per una 5.2 veramente API-first e multi-topologia.
+
+## 2.6 Deploy edge attualmente predisposto ma ancora centrato sul modello same-origin
+
+Gli artefatti `frontend/CineBase.Web/edge/` oggi assumono principalmente rewrites same-origin:
+
+- `_redirects`: `frontend/CineBase.Web/edge/_redirects`
+- `vercel.json`: `frontend/CineBase.Web/edge/vercel.json`
+- README: `frontend/CineBase.Web/edge/README.md`
+
+Inoltre la documentazione 5.1 approva ancora come target primario il frontend hosted con proxy same-origin.
+
+---
+
+## 3) Decisione architetturale canonica 5.2
+
+## 3.1 Modello canonico: browser -> backend diretto
+
+La decisione raccomandata per la 5.2 è:
+
+- frontend static-first su origine pubblica dedicata;
+- backend API su origine pubblica separata e stabile;
+- il browser chiama direttamente il backend tramite `apiBaseUrl` e `mediaBaseUrl` configurati esplicitamente.
+
+### Diagramma modello canonico
+
+```mermaid
+flowchart LR
+  B[Browser] --> F[Frontend statico]
+  B --> A[Backend API origin]
+  B --> M[Media origin]
+```
+
+Nel caso più semplice `A` e `M` coincidono sulla stessa origine backend, ad esempio:
+
+- `https://app.cinebase.example`
+- `https://api.cinebase.example/api`
+- `https://api.cinebase.example/media`
+
+## 3.2 Modalità opzionale: edge rewrite same-origin
+
+Per Vercel o Cloudflare si può comunque mantenere una modalità opzionale con rewrites edge:
+
+- utile per preview, staging o esigenze specifiche di topologia;
+- non più modello canonico dell'architettura;
+- non più assunzione di default del runtime frontend.
+
+### Diagramma modalità opzionale
+
+```mermaid
+flowchart LR
+  B[Browser] --> E[Cloudflare o Vercel]
+  E --> S[Static frontend]
+  E -->|rewrite opzionale /api| A[Backend API]
+  E -->|rewrite opzionale /media| M[Backend media]
+```
+
+## 3.3 Policy canonica delle superfici HTTP
+
+La 5.2 deve convergere a questa distinzione netta:
+
+- pagine frontend: solo URL canoniche;
+- API browser-consumate: solo `/api/*`;
+- media pubblici: solo `/media/*`;
+- callback tecniche esterne: solo dove realmente richiesto da provider esterni, valutate esplicitamente e non lasciate come residui storici.
+
+## 3.4 CORS come requisito di primo livello
+
+Con il browser che parla direttamente al backend, CORS va trattato come parte del contratto architetturale, non come postilla.
+
+Regole guida:
+
+- allowlist esplicita per produzione;
+- nessun `AllowCredentials()` se il frontend continua a usare bearer token e non cookie di sessione browser;
+- separazione chiara tra:
+  - URL frontend canonica usata per link, email, ticket, redirect utente;
+  - origini browser autorizzate a chiamare il backend;
+- strategia distinta per preview environment, senza allargare in modo indiscriminato la produzione.
+
+## 3.5 Ruolo target di `frontend/CineBase.Web`
+
+In 5.2 `frontend/CineBase.Web` non deve più essere il luogo dove vive la topologia proxy applicativa del prodotto.
+
+Il suo ruolo target deve diventare uno di questi:
+
+- host minimale per sviluppo locale e smoke test;
+- host opzionale per static serving canonico durante i test;
+- contenitore della build frontend, ma non reverse proxy applicativo di default.
+
+---
+
+## 4) Contratto di configurazione target
+
+## 4.1 Frontend runtime
+
+Il frontend deve usare un contratto chiaro e coerente con il modello API-first.
+
+Chiavi target:
+
+- `apiBaseUrl`
+- `mediaBaseUrl`
+- `deploymentMode`
+
+Decisione proposta:
+
+- il runtime non deve più assumere `same-origin-proxy` come default implicito di prodotto;
+- il deploy deve poter impostare in modo esplicito URL assolute backend;
+- il same-origin via edge rewrite resta una modalità opzionale, non il default semantico.
+
+## 4.2 Backend configuration
+
+La configurazione backend va separata in modo più pulito.
+
+Modello proposto:
+
+- `FRONTEND_PUBLIC_BASE_URL`: URL canonica del frontend usata per link, email, ticket, redirect browser e ritorni utente;
+- `CORS_ALLOWED_ORIGINS`: allowlist esplicita delle origini browser che possono chiamare il backend;
+- eventuale configurazione separata non-prod per preview origin controllate.
+
+Questo evita di sovraccaricare una sola variabile con due responsabilità diverse.
+
+## 4.3 Media
+
+Decisione target consigliata:
+
+- `mediaBaseUrl` punta a `/media` sulla stessa origine backend API, salvo futura introduzione di CDN;
+- la lettura asset resta semplice;
+- l'upload continua a passare dagli endpoint API canonici autorizzati;
+- il frontend non deve più dipendere da un host intermedio per comporre o risolvere i media path.
+
+## 4.4 Strategia SEO target
+
+Decisione target già definita:
+
+- `robots.txt` e `sitemap.xml` escono dal runtime hosted e vengono generati in pipeline;
+- `/film/{idSlug}` e `/cinema/{idSlug}` usano prerender build-time come soluzione canonica;
+- home, programmazione e pagine statiche pubbliche restano static-first con metadata curati;
+- preview environment edge devono essere `noindex`.
+
+Questa scelta serve a mantenere compatibilità reale con Vercel/Cloudflare senza perdere la qualità SEO del primo HTML sulle superfici pubbliche più importanti.
+
+---
+
+## 5) Fasi operative dettagliate
+
+## FASE 0 - Baseline 5.2 e inventario residui
+
+Obiettivo:
+
+- congelare lo stato post-5.1 e trasformarlo in baseline esplicita della 5.2.
+
+Attività:
+
+- inventario dei punti ancora legacy/proxy/hosted-only;
+- baseline build e test;
+- classificazione dei file da pulire in frontend, backend, docs, edge artifacts.
+
+Output atteso:
+
+- matrice dei residui da eliminare;
+- baseline tecnica condivisa per evitare regressioni durante il cleanup.
+
+## FASE 1 - Decisione architetturale API-first e contratto runtime
+
+Obiettivo:
+
+- formalizzare il nuovo target come decisione architetturale, non come dettaglio implementativo.
+
+Attività:
+
+- stabilire che il modello canonico è browser -> backend diretto;
+- ridefinire il contratto `apiBaseUrl` / `mediaBaseUrl`;
+- stabilire le topologie supportate:
+  - locale sviluppo;
+  - produzione frontend statico + backend diretto;
+  - preview edge con rewrite opzionale.
+
+Verifiche:
+
+- documento di decisione coerente;
+- esempi di configurazione per ogni ambiente.
+
+## FASE 2 - Backend canonico puro `/api` e `/media`
+
+Obiettivo:
+
+- rimuovere definitivamente le superfici legacy root.
+
+Attività:
+
+- eliminare gli alias root legacy in `backend/FilmAPI/Program.cs`;
+- rimuovere `/config/frontend` root legacy;
+- mantenere solo namespace canonici per le API browser-consumate;
+- verificare che `Location` headers e link generati siano sempre coerenti col namespace canonico;
+- riesaminare callback esterne per capire se debbano restare fuori da `/api` per motivi reali o se possano essere riallineate.
+
+Verifiche:
+
+- `/api/*` funziona;
+- vecchi root alias non esistono più;
+- test su `Location` e su endpoint media canonici verdi.
+
+## FASE 3 - Frontend canonical-only e rimozione compat layer
+
+Obiettivo:
+
+- togliere completamente la retrocompatibilità legacy non richiesta.
+
+Attività:
+
+- rimuovere `LEGACY_TO_NAME`, `NAME_TO_LEGACY` e la logica di promozione legacy in `routes.js`;
+- eliminare redirect `.html` dal runtime hosted;
+- rimuovere parsing di query legacy non più necessari nei page script;
+- lasciare solo le URL canoniche come contratto del frontend.
+
+Nota:
+
+- i componenti HTML come `navbar-landing.html` e `footer-landing.html` non sono legacy page route; non vanno confusi con il compat layer delle pagine pubbliche.
+
+Verifiche:
+
+- nessun riferimento runtime a pagine `.html` legacy;
+- nessuna dipendenza del routing JS da percorsi legacy;
+- smoke su tutte le route canoniche principali.
+
+## FASE 4 - Refactor e alleggerimento di `frontend/CineBase.Web/Program.cs`
+
+Obiettivo:
+
+- trasformare `Program.cs` in un entry point minimale e pulito.
+
+Attività:
+
+- rimuovere il proxy `/api` e `/media`;
+- rimuovere il middleware di redirect legacy;
+- rimuovere la logica SEO request-time hosted-only, riallocando le responsabilità SEO verso pipeline build-time e artefatti statici;
+- ridurre `Program.cs` a host minimale per sviluppo e test;
+- se serve, mantenere solo una mappatura canonica minimale o manifest-driven per servire le pagine pulite in locale.
+
+Verifiche:
+
+- `Program.cs` drasticamente più piccolo e leggibile;
+- nessuna responsabilità proxy residua;
+- host locale ancora utilizzabile per sviluppo e smoke test.
+
+## FASE 5 - CORS first-class e separazione configurazione frontend/backend
+
+Obiettivo:
+
+- rendere CORS espliciti, robusti e coerenti con i deployment target.
+
+Attività:
+
+- separare configurazione link frontend e configurazione allowlist CORS;
+- progettare allowlist per:
+  - locale;
+  - produzione;
+  - preview Vercel/Cloudflare;
+- evitare wildcard pericolose in produzione;
+- mantenere modello bearer-token senza `AllowCredentials()` se non necessario;
+- verificare preflight `OPTIONS`, header `Authorization`, `Content-Type`, upload media e fetch autenticati.
+
+Verifiche:
+
+- origini autorizzate accettate;
+- origini non autorizzate respinte;
+- preview environment gestibili senza allargare impropriamente la prod.
+
+## FASE 6 - Contratto runtime corretto per `/api` e `/media`
+
+Obiettivo:
+
+- riallineare il frontend al modello API-first.
+
+Attività:
+
+- aggiornare `runtime-config.js` perché non assuma più implicitamente il same-origin-proxy come modello primario;
+- verificare tutti i punti che costruiscono URL API/media;
+- garantire che il frontend funzioni con `apiBaseUrl` e `mediaBaseUrl` assolute;
+- verificare upload cover, immagini, auth, checkout, ticket validation, config frontend e callback applicative.
+
+Verifiche:
+
+- il frontend funziona in direct-to-backend senza proxy locale;
+- nessun punto del codice richiede più `/api` same-origin come assunzione nascosta.
+
+## FASE 7 - Deploy recipe Vercel/Cloudflare come opzione reale
+
+Obiettivo:
+
+- rendere Vercel e Cloudflare opzioni effettivamente praticabili.
+
+Attività:
+
+- documentare due modalità esplicite:
+  - direct-to-backend come modello canonico;
+  - edge rewrite come opzione infrastrutturale;
+- aggiornare `_redirects`, `vercel.json`, `README.md` e manifest edge;
+- introdurre la regola documentale e tecnica per cui i preview deploy sono `noindex` di default;
+- chiarire cosa appartiene al runtime frontend e cosa all'infrastruttura edge.
+
+Verifiche:
+
+- deploy recipe ripetibili;
+- nessuna dipendenza dal proxy ASP.NET Core per il funzionamento base.
+
+## FASE 8 - SEO/static parity senza dipendenze hosted-only
+
+Obiettivo:
+
+- implementare la strategia SEO già definita per un assetto static-first ed edge-compatible.
+
+Attività:
+
+- generare `robots.txt` e `sitemap.xml` in pipeline usando il dominio frontend canonico;
+- introdurre prerender build-time per `/film/{idSlug}` e `/cinema/{idSlug}`;
+- definire il perimetro dei detail prerenderizzati e la sorgente dati build-time;
+- garantire che le superfici pubbliche non dipendano più dal rendering request-time del frontend hosted;
+- configurare i preview deploy come `noindex`.
+
+Verifiche:
+
+- il primo HTML dei detail pubblici resta SEO-utile senza host .NET pubblico;
+- `robots.txt` e `sitemap.xml` esistono anche in deploy statico/edge;
+- i preview environment non sono indicizzabili;
+- il deploy edge/static ha una storia SEO coerente.
+
+## FASE 9 - Test automatici e smoke multi-topologia
+
+Obiettivo:
+
+- verificare il sistema non solo nel codice, ma nelle topologie davvero supportate.
+
+Attività:
+
+- test backend canonical-only;
+- test CORS allowed/disallowed;
+- smoke frontend direct-to-backend;
+- smoke deploy statico con Vercel/Cloudflare config;
+- grep strutturali per verificare l'assenza di proxy legacy e alias root legacy.
+
+Verifiche minime attese:
+
+- build backend/frontend/test verdi;
+- suite test aggiornata verde;
+- smoke diretti browser/API verdi;
+- no riferimenti runtime ai vecchi alias root o alle vecchie route `.html`.
+
+## FASE 10 - Documentazione finale e consuntivo 5.2
+
+Obiettivo:
+
+- chiudere la 5.2 con una documentazione che non lasci ambiguità.
+
+Attività:
+
+- aggiornare `status.md`, `changelog.md` e documenti iterazione;
+- documentare il nuovo target API-first come decisione finale;
+- marcare ciò che è stato rimosso, ciò che resta opzionale e ciò che è stato promosso a comportamento canonico.
+
+---
+
+## 6) Criteri di accettazione della 5.2
+
+La 5.2 potrà dirsi conclusa quando saranno veri tutti questi punti:
+
+1. Il browser può consumare tutto il frontend senza dipendere dal proxy di `frontend/CineBase.Web/Program.cs`.
+2. Il backend espone solo le superfici canoniche richieste dal prodotto, senza alias API root legacy.
+3. Il frontend non contiene più compat layer legacy per pagine `.html` o vecchie query route-based.
+4. `Program.cs` del frontend è nettamente più piccolo e con responsabilità chiare.
+5. CORS sono configurati in modo robusto per dev/prod/preview.
+6. Il deploy su Vercel o Cloudflare è documentato e verificabile come opzione reale.
+7. La gestione di `/api` e `/media` è coerente in tutte le topologie supportate.
+8. La strategia SEO/statica non dipende più implicitamente dal runtime hosted della 5.1.
+
+---
+
+## 7) Rischi e decisioni da gestire esplicitamente
+
+## 7.1 Preview origin e CORS
+
+Se si vogliono supportare preview dinamiche Vercel/Cloudflare, serve decidere se:
+
+- aprire in modo controllato origini non-prod sul backend preview;
+- oppure usare domini preview stabili e prevedibili;
+- oppure usare rewrites edge same-origin in preview invece del direct-to-backend.
+
+Questa decisione va trattata come scelta architetturale, non come workaround locale.
+
+## 7.2 SEO detail hosted-only
+
+Il cleanup del frontend hosted impatta il rendering SEO detail introdotto nella 5.1.
+
+Decisione già presa:
+
+- il rendering SEO detail hosted-only non resta la soluzione canonica;
+- viene sostituito da prerender build-time;
+- il dev host può eventualmente continuare a offrire supporto locale minimo, ma non rappresenta più la strategia SEO di prodotto.
+
+Rischi residui da gestire:
+
+- costo build-time e tempi di generazione;
+- selezione del perimetro di pagine prerenderizzate;
+- coerenza tra dati prerenderizzati e aggiornamenti runtime lato client.
+
+## 7.3 Separazione configurazione pubblica vs tecnica
+
+Oggi diverse parti backend costruiscono link frontend usando `FRONTEND_BASE_URL`.
+
+In 5.2 serve evitare che la stessa variabile continui a guidare anche la policy CORS, altrimenti l'architettura resta accoppiata in modo improprio.
+
+---
+
+## 8) Raccomandazione finale
+
+La 5.2 deve essere trattata come una vera iterazione di riallineamento architetturale, non come un'estensione minore della 5.1.
+
+La raccomandazione è:
+
+- usare la 5.1 come baseline tecnica già funzionante;
+- usare la 5.2 per rimuovere consapevolmente ciò che nella 5.1 era stato mantenuto per prudenza di migrazione;
+- promuovere il modello API-first a comportamento canonico del progetto;
+- chiudere contestualmente la strategia SEO in modo edge-compatible, senza lasciare dipendenze strutturali dal frontend hosted.
+
+## Riferimenti iniziali
+
+- `backend/FilmAPI/Program.cs`
+- `backend/FilmAPI/Endpoints/MediaEndpoints.cs`
+- `frontend/CineBase.Web/Program.cs`
+- `frontend/CineBase.Web/wwwroot/js/runtime-config.js`
+- `frontend/CineBase.Web/wwwroot/js/api.js`
+- `frontend/CineBase.Web/wwwroot/js/auth.js`
+- `frontend/CineBase.Web/wwwroot/js/routes.js`
+- `frontend/CineBase.Web/edge/README.md`
+- `frontend/CineBase.Web/edge/_redirects`
+- `frontend/CineBase.Web/edge/vercel.json`
+- `docs/project/dev_iteration/5.1/PianoDiLavoro.md`
+- `docs/project/dev_iteration/5.1/Q_A_Program_CompatLayer_Proxy_Edge.md`
+- `docs/project/dev_iteration/5.2/DecisioneArchitetturale.md`
+- `docs/project/dev_iteration/5.2/PreviewNoIndex.md`
+- [Tutorial confronto architetturale CineBase 5.1 vs 5.2 API-first vs SPA React](../../../tutorials/TUTORIAL_CONFRONTO_ARCHITETTURA_CINEBASE_API_FIRST_VS_SPA_REACT.md)

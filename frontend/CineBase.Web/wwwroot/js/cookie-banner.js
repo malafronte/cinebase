@@ -19,8 +19,8 @@
           'alcune preferenze browser e alcune risorse esterne di presentazione attualmente in uso. ' +
           '<strong>Non utilizziamo cookie di profilazione, analytics o marketing.</strong> ' +
           'Per maggiori dettagli, consulta la nostra ' +
-          '<a href="/cookie.html" class="text-brand-gold hover:underline font-medium">Cookie Policy</a> e ' +
-          'la <a href="/privacy.html" class="text-brand-gold hover:underline font-medium">Privacy Policy</a>.' +
+          '<a href="/cookie" class="text-brand-gold hover:underline font-medium">Cookie Policy</a> e ' +
+          'la <a href="/privacy" class="text-brand-gold hover:underline font-medium">Privacy Policy</a>.' +
         '</p>' +
       '</div>' +
       '<button id="cookie-notice-dismiss" class="btn-gold px-5 py-2 rounded-xl text-sm font-semibold whitespace-nowrap">' +

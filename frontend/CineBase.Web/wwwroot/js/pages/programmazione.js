@@ -575,22 +575,27 @@ async function handleCarouselInfiniteLoad() {
 }
 
 function goToSchedaFilm(filmId) {
-  const url = `/scheda-film.html?id=${filmId}${selectedCinemaId ? `&cinema=${selectedCinemaId}` : ''}`;
+  const filmPath = window.Routes?.getPath?.(window.Routes.NAMES.FILM_DETAIL, { id: filmId }) || `/film/${encodeURIComponent(filmId)}`;
+  const url = window.Routes?.appendQuery?.(filmPath, { cinema: selectedCinemaId }) || `${filmPath}${selectedCinemaId ? `?cinema=${encodeURIComponent(selectedCinemaId)}` : ''}`;
   window.location.href = url;
 }
 
 function getCoverImage(copertinaPath) {
   if (!copertinaPath) return '/assets/images/defaults/cover-default.jpg';
+  const runtimePath = window.CineBaseRuntime?.buildMediaUrl?.(copertinaPath);
+  if (runtimePath) {
+    return runtimePath;
+  }
   if (copertinaPath.startsWith('/media/')) {
-    return `http://localhost:5000${copertinaPath}`;
+    return `${copertinaPath}`;
   }
   if (!copertinaPath.includes('/') && !copertinaPath.startsWith('http')) {
-    return `http://localhost:5000/media/${copertinaPath}`;
+    return `/media/${copertinaPath}`;
   }
   if (copertinaPath.startsWith('http')) {
     return copertinaPath;
   }
-  return '/assets/images/defaults/cover-default.jpg';
+  return copertinaPath;
 }
 
 // Cinema Modal
@@ -692,7 +697,7 @@ function showLocationButton() {
 
   btnContainer.innerHTML = '<button id="btn-use-location" class="text-brand-gold hover:text-brand-gold-light underline cursor-pointer inline-flex items-center gap-1">' +
     '<i class="fa-solid fa-location-crosshairs text-xs"></i> Usa la mia posizione per ordinare i cinema per distanza' +
-    '</button> &middot; <a href="/privacy.html#geolocalizzazione" class="text-brand-on-surface-variant hover:underline text-xs">Info</a>';
+    '</button> &middot; <a href="/privacy#geolocalizzazione" class="text-brand-on-surface-variant hover:underline text-xs">Info</a>';
 
   header.appendChild(btnContainer);
 

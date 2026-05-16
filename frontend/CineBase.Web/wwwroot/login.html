@@ -4,7 +4,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>CineBase - Login</title>
+  <title>Accedi al tuo account CineBase</title>
+  <meta name="description" content="Accedi a CineBase per gestire account, ordini, biglietti e funzionalità riservate.">
+  <meta name="robots" content="noindex,nofollow">
+  <link rel="canonical" href="/accedi">
 
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
 
@@ -15,6 +18,9 @@
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
   <link href="/css/styles.css" rel="stylesheet">
   <script src="/js/theme.js"></script>
+  <script src="/js/routes.js"></script>
+  <script src="/js/runtime-config.js"></script>
+  <script src="/js/seo.js"></script>
   <script src="/js/route-guard.js"></script>
 </head>
 
@@ -25,7 +31,7 @@
     <div class="w-full max-w-md">
       <!-- Logo -->
       <div class="text-center mb-8">
-        <a href="/index.html" class="text-3xl font-bold text-brand-gold tracking-tight inline-flex items-center gap-2">
+        <a href="/" class="text-3xl font-bold text-brand-gold tracking-tight inline-flex items-center gap-2">
           <span class="text-4xl">🎬</span>
           CineBase
         </a>
@@ -83,7 +89,7 @@
 
         <!-- Forgot Password -->
         <div class="text-center mt-4">
-          <a href="/recupera-password.html" class="text-brand-gold hover:text-brand-gold-light text-sm">
+          <a href="/password/dimenticata" class="text-brand-gold hover:text-brand-gold-light text-sm">
             Ho dimenticato la password
           </a>
         </div>
@@ -129,7 +135,7 @@
         <div class="text-center mt-6">
           <p class="text-brand-on-surface-variant text-sm">
             Non hai un account?
-            <a href="/registrazione.html" class="text-brand-gold hover:text-brand-gold-light font-medium ml-1">
+            <a href="/registrati" class="text-brand-gold hover:text-brand-gold-light font-medium ml-1">
               Registrati
             </a>
           </p>
@@ -138,16 +144,16 @@
         <!-- Legal Links -->
         <div class="text-center mt-3 pt-3 border-t border-brand-outline-variant/10">
           <p class="text-xs text-brand-on-surface-variant">
-            <a href="/privacy.html" class="hover:text-brand-gold transition-colors">Informativa Privacy</a> &middot;
-            <a href="/cookie.html" class="hover:text-brand-gold transition-colors">Cookie Policy</a> &middot;
-            <a href="/termini-condizioni.html" class="hover:text-brand-gold transition-colors">Termini e Condizioni</a>
+            <a href="/privacy" class="hover:text-brand-gold transition-colors">Informativa Privacy</a> &middot;
+            <a href="/cookie" class="hover:text-brand-gold transition-colors">Cookie Policy</a> &middot;
+            <a href="/termini-e-condizioni" class="hover:text-brand-gold transition-colors">Termini e Condizioni</a>
           </p>
         </div>
       </div>
 
       <!-- Back to Home -->
       <div class="text-center mt-6">
-        <a href="/index.html"
+        <a href="/"
           class="text-brand-on-surface-variant hover:text-brand-gold text-sm inline-flex items-center gap-1">
           <i class="fa-solid fa-arrow-left text-xs"></i>
           Torna alla home

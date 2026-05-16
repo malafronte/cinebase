@@ -1,0 +1,298 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "headers": [
+    {
+      "source": "/js/runtime-config.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
+      ]
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/index.html",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/programmazione.html",
+      "destination": "/programmazione",
+      "permanent": true
+    },
+    {
+      "source": "/scheda-film.html",
+      "destination": "/film",
+      "permanent": true
+    },
+    {
+      "source": "/my-cinemas.html",
+      "destination": "/cinema",
+      "permanent": true
+    },
+    {
+      "source": "/privacy.html",
+      "destination": "/privacy",
+      "permanent": true
+    },
+    {
+      "source": "/cookie.html",
+      "destination": "/cookie",
+      "permanent": true
+    },
+    {
+      "source": "/termini-condizioni.html",
+      "destination": "/termini-e-condizioni",
+      "permanent": true
+    },
+    {
+      "source": "/login.html",
+      "destination": "/accedi",
+      "permanent": true
+    },
+    {
+      "source": "/registrazione.html",
+      "destination": "/registrati",
+      "permanent": true
+    },
+    {
+      "source": "/recupera-password.html",
+      "destination": "/password/dimenticata",
+      "permanent": true
+    },
+    {
+      "source": "/reimposta-password.html",
+      "destination": "/password/reimposta",
+      "permanent": true
+    },
+    {
+      "source": "/social-login-complete.html",
+      "destination": "/accesso/social/callback",
+      "permanent": true
+    },
+    {
+      "source": "/conferma-cancellazione.html",
+      "destination": "/account/cancellazione/conferma",
+      "permanent": true
+    },
+    {
+      "source": "/profilo.html",
+      "destination": "/account",
+      "permanent": true
+    },
+    {
+      "source": "/acquista.html",
+      "destination": "/prenotazione/posti",
+      "permanent": true
+    },
+    {
+      "source": "/pagamento.html",
+      "destination": "/prenotazione/pagamento",
+      "permanent": true
+    },
+    {
+      "source": "/esito-acquisto.html",
+      "destination": "/prenotazione/esito",
+      "permanent": true
+    },
+    {
+      "source": "/dashboard.html",
+      "destination": "/admin",
+      "permanent": true
+    },
+    {
+      "source": "/films.html",
+      "destination": "/admin/films",
+      "permanent": true
+    },
+    {
+      "source": "/registi.html",
+      "destination": "/admin/registi",
+      "permanent": true
+    },
+    {
+      "source": "/cinemas.html",
+      "destination": "/admin/cinema",
+      "permanent": true
+    },
+    {
+      "source": "/shows.html",
+      "destination": "/admin/shows",
+      "permanent": true
+    },
+    {
+      "source": "/categorie.html",
+      "destination": "/admin/categorie",
+      "permanent": true
+    },
+    {
+      "source": "/sale.html",
+      "destination": "/admin/sale",
+      "permanent": true
+    },
+    {
+      "source": "/ricarica-credito.html",
+      "destination": "/admin/credito/ricariche",
+      "permanent": true
+    },
+    {
+      "source": "/validazione-biglietti.html",
+      "destination": "/admin/biglietti/validazione",
+      "permanent": true
+    },
+    {
+      "source": "/utenti.html",
+      "destination": "/admin/utenti",
+      "permanent": true
+    },
+    {
+      "source": "/refund-review.html",
+      "destination": "/admin/rimborsi/revisioni",
+      "permanent": true
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://backend.example.com/api/:path*"
+    },
+    {
+      "source": "/media/:path*",
+      "destination": "https://backend.example.com/media/:path*"
+    },
+    {
+      "source": "/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/programmazione",
+      "destination": "/programmazione.html"
+    },
+    {
+      "source": "/film",
+      "destination": "/scheda-film.html"
+    },
+    {
+      "source": "/film/:path*",
+      "destination": "/scheda-film.html"
+    },
+    {
+      "source": "/cinema",
+      "destination": "/my-cinemas.html"
+    },
+    {
+      "source": "/cinema/:path*",
+      "destination": "/my-cinemas.html"
+    },
+    {
+      "source": "/privacy",
+      "destination": "/privacy.html"
+    },
+    {
+      "source": "/cookie",
+      "destination": "/cookie.html"
+    },
+    {
+      "source": "/termini-e-condizioni",
+      "destination": "/termini-condizioni.html"
+    },
+    {
+      "source": "/accedi",
+      "destination": "/login.html"
+    },
+    {
+      "source": "/registrati",
+      "destination": "/registrazione.html"
+    },
+    {
+      "source": "/password/dimenticata",
+      "destination": "/recupera-password.html"
+    },
+    {
+      "source": "/password/reimposta",
+      "destination": "/reimposta-password.html"
+    },
+    {
+      "source": "/accesso/social/callback",
+      "destination": "/social-login-complete.html"
+    },
+    {
+      "source": "/account/cancellazione/conferma",
+      "destination": "/conferma-cancellazione.html"
+    },
+    {
+      "source": "/account",
+      "destination": "/profilo.html"
+    },
+    {
+      "source": "/prenotazione/posti",
+      "destination": "/acquista.html"
+    },
+    {
+      "source": "/prenotazione/posti/:path*",
+      "destination": "/acquista.html"
+    },
+    {
+      "source": "/prenotazione/pagamento",
+      "destination": "/pagamento.html"
+    },
+    {
+      "source": "/prenotazione/pagamento/:path*",
+      "destination": "/pagamento.html"
+    },
+    {
+      "source": "/prenotazione/esito",
+      "destination": "/esito-acquisto.html"
+    },
+    {
+      "source": "/prenotazione/esito/:path*",
+      "destination": "/esito-acquisto.html"
+    },
+    {
+      "source": "/admin",
+      "destination": "/dashboard.html"
+    },
+    {
+      "source": "/admin/films",
+      "destination": "/films.html"
+    },
+    {
+      "source": "/admin/registi",
+      "destination": "/registi.html"
+    },
+    {
+      "source": "/admin/cinema",
+      "destination": "/cinemas.html"
+    },
+    {
+      "source": "/admin/shows",
+      "destination": "/shows.html"
+    },
+    {
+      "source": "/admin/categorie",
+      "destination": "/categorie.html"
+    },
+    {
+      "source": "/admin/sale",
+      "destination": "/sale.html"
+    },
+    {
+      "source": "/admin/credito/ricariche",
+      "destination": "/ricarica-credito.html"
+    },
+    {
+      "source": "/admin/biglietti/validazione",
+      "destination": "/validazione-biglietti.html"
+    },
+    {
+      "source": "/admin/utenti",
+      "destination": "/utenti.html"
+    },
+    {
+      "source": "/admin/rimborsi/revisioni",
+      "destination": "/refund-review.html"
+    }
+  ]
+}

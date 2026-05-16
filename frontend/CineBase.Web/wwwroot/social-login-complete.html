@@ -4,7 +4,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>CineBase - Accesso in corso...</title>
+  <title>Completamento accesso social | CineBase</title>
+  <meta name="description" content="Finalizzazione dell'accesso social al tuo account CineBase.">
+  <meta name="robots" content="noindex,nofollow">
+  <link rel="canonical" href="/accesso/social/callback">
 
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
 
@@ -15,6 +18,9 @@
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
   <link href="/css/styles.css" rel="stylesheet">
   <script src="/js/theme.js"></script>
+  <script src="/js/routes.js"></script>
+  <script src="/js/runtime-config.js"></script>
+  <script src="/js/seo.js"></script>
   <script src="/js/route-guard.js"></script>
 </head>
 
@@ -24,7 +30,7 @@
   <div class="flex-1 flex items-center justify-center px-4 py-12">
     <div class="w-full max-w-md">
       <div class="text-center mb-8">
-        <a href="/index.html" class="text-3xl font-bold text-brand-gold tracking-tight inline-flex items-center gap-2">
+        <a href="/" class="text-3xl font-bold text-brand-gold tracking-tight inline-flex items-center gap-2">
           <span class="text-4xl">🎬</span>
           CineBase
         </a>
@@ -58,13 +64,13 @@
             <label class="flex items-start gap-2 cursor-pointer">
               <input type="checkbox" id="legal-accept-privacy" class="mt-0.5 accent-brand-gold">
               <span class="text-brand-on-surface-variant">
-                Ho letto l'<a href="/privacy.html" target="_blank" class="text-brand-gold hover:underline">Informativa Privacy</a> e acconsento al trattamento dei miei dati personali.
+                Ho letto l'<a href="/privacy" target="_blank" class="text-brand-gold hover:underline">Informativa Privacy</a> e acconsento al trattamento dei miei dati personali.
               </span>
             </label>
             <label class="flex items-start gap-2 cursor-pointer">
               <input type="checkbox" id="legal-accept-terms" class="mt-0.5 accent-brand-gold">
               <span class="text-brand-on-surface-variant">
-                Accetto i <a href="/termini-condizioni.html" target="_blank" class="text-brand-gold hover:underline">Termini e Condizioni</a> di CineBase.
+                Accetto i <a href="/termini-e-condizioni" target="_blank" class="text-brand-gold hover:underline">Termini e Condizioni</a> di CineBase.
               </span>
             </label>
           </div>
@@ -84,7 +90,7 @@
             </div>
             <h2 class="text-lg font-semibold text-brand-on-surface mb-2">Accesso fallito</h2>
             <p id="error-message" class="text-sm text-brand-on-surface-variant mb-4"></p>
-            <a href="/login.html" class="btn-gold inline-block px-6 py-2 rounded-xl">
+            <a href="/accedi" class="btn-gold inline-block px-6 py-2 rounded-xl">
               Torna al login
             </a>
           </div>

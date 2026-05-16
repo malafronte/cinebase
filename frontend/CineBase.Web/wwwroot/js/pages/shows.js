@@ -10,6 +10,11 @@ let currentRole = '';
 
 const TIPO_SALA_LABELS = { 0: '2D', 1: '3D', 2: 'ISENSE', 3: 'XL' };
 
+function getRefundReviewPath(showCancellationId) {
+  const path = window.Routes?.getPath?.(window.Routes.NAMES.ADMIN_RIMBORSI) || '/admin/rimborsi/revisioni';
+  return window.Routes?.appendQuery?.(path, { showCancellationId }) || `${path}?showCancellationId=${encodeURIComponent(showCancellationId)}`;
+}
+
 function normalizeCollection(data) {
   if (Array.isArray(data)) return data;
   if (Array.isArray(data?.$values)) return data.$values;
@@ -332,7 +337,7 @@ function renderShows(shows) {
       ? `<button onclick="openCancellationDetail(${cancellationId})" class="text-blue-600 hover:text-blue-900 mr-3" title="Dettaglio annullamento e retry"><i class="fa-solid fa-clipboard-list"></i></button>`
       : '';
     const manualReviewBtn = isCancelled && cancellationId > 0 && manualReviewCount > 0
-      ? `<a href="/refund-review.html?showCancellationId=${cancellationId}" class="text-purple-600 hover:text-purple-900 mr-3" title="Apri revisioni manuali"><i class="fa-solid fa-rotate-left"></i></a>`
+      ? `<a href="${getRefundReviewPath(cancellationId)}" class="text-purple-600 hover:text-purple-900 mr-3" title="Apri revisioni manuali"><i class="fa-solid fa-rotate-left"></i></a>`
       : '';
     const deleteDisabled = isCancelled;
     const deleteBtn = deleteDisabled
@@ -717,7 +722,7 @@ function renderCancellationPreview(preview) {
       await loadShows();
 
       if (result.manualReviewCount > 0 && result.cancellationId && confirm('Aprire il workspace Revisione Rimborsi per questi casi manuali?')) {
-        window.location.href = `/refund-review.html?showCancellationId=${encodeURIComponent(result.cancellationId)}`;
+        window.location.href = getRefundReviewPath(result.cancellationId);
       }
     } catch (error) {
       const message = error.message || 'Errore durante l\'annullamento';
@@ -821,7 +826,7 @@ function renderCancellationDetail(detail) {
   ];
 
   if (manualReviewCount > 0) {
-    actionButtons.unshift(`<a href="/refund-review.html?showCancellationId=${encodeURIComponent(detail.id)}" class="px-4 py-2 rounded-lg text-sm font-medium bg-purple-600 text-white hover:bg-purple-700">Apri revisioni manuali</a>`);
+    actionButtons.unshift(`<a href="${getRefundReviewPath(detail.id)}" class="px-4 py-2 rounded-lg text-sm font-medium bg-purple-600 text-white hover:bg-purple-700">Apri revisioni manuali</a>`);
   }
   if (pendingRefunds > 0) {
     actionButtons.unshift('<button type="button" class="px-4 py-2 rounded-lg text-sm font-medium bg-green-600 text-white hover:bg-green-700" onclick="runCancellationAction(\'process\')">Processa pending</button>');

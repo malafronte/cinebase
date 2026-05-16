@@ -38,17 +38,23 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   if (!responseData) return;
 
-  function finalizeAndRedirect() {
+  function saveAuthSession() {
     Auth.saveTokens(responseData.accessToken, responseData.refreshToken);
     if (responseData.user) {
       Auth.saveUser(responseData.user);
+    }
+  }
+
+  function finalizeAndRedirect(sessionSaved) {
+    if (!sessionSaved) {
+      saveAuthSession();
     }
 
     if (loadingCard) loadingCard.classList.add('hidden');
     if (legalAcceptanceCard) legalAcceptanceCard.classList.add('hidden');
     if (successCard) successCard.classList.remove('hidden');
 
-    const safeRedirect = Auth.sanitizeRedirectPath(redirect) || '/index.html';
+    const safeRedirect = Auth.sanitizeRedirectPath(redirect) || (window.Routes?.getPath?.(window.Routes.NAMES.HOME) || '/');
     setTimeout(() => {
       window.location.href = safeRedirect;
     }, 800);
@@ -88,9 +94,11 @@ document.addEventListener('DOMContentLoaded', async () => {
       acceptBtn.textContent = 'Salvataggio in corso...';
 
       try {
+        saveAuthSession();
         await API.acceptLegalDocuments();
-        finalizeAndRedirect();
+        finalizeAndRedirect(true);
       } catch {
+        Auth.clearAuth();
         acceptBtn.disabled = false;
         acceptBtn.textContent = 'Continua';
         if (legalError) {

@@ -100,11 +100,13 @@ builder.Services.AddHostedService<ExpiredHoldCleanupService>();
 builder.Services.AddOpenApi();
 builder.Services.AddEndpointsApiExplorer();
 
+var allowedFrontendOrigins = GetAllowedFrontendOrigins();
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowCineBaseFrontend", policy =>
     {
-        policy.WithOrigins("http://localhost:5001", "http://127.0.0.1:5001")
+        policy.WithOrigins(allowedFrontendOrigins)
               .AllowAnyHeader()
               .AllowAnyMethod()
               .WithExposedHeaders("Authorization");
@@ -222,6 +224,39 @@ if (app.Environment.IsDevelopment())
     });
 }
 
+// === FASE 2: canonical API namespace /api ===
+var api = app.MapGroup("/api");
+
+api.MapRegistiEndpoints();
+api.MapFilmsEndpoints();
+api.MapCinemasEndpoints();
+api.MapMediaEndpoints();
+api.MapCategorieEndpoints();
+api.MapAuthEndpoints();
+api.MapProfiloEndpoints();
+api.MapAdminUtentiEndpoints();
+api.MapProgrammazioneEndpoints();
+api.MapSaleEndpoints();
+api.MapShowsEndpoints();
+api.MapCheckoutEndpoints();
+api.MapCreditoEndpoints();
+api.MapValidazioneBigliettiEndpoints();
+api.MapShowCancellationEndpoints();
+
+// Frontend runtime config — under /api namespace
+api.MapGet("/config/frontend", (FrontendRuntimeConfig config) => Results.Ok(new
+{
+    stripePublishableKey = config.StripePublishableKey,
+    legal = new
+    {
+        privacyPolicyVersion = config.PrivacyPolicyVersion,
+        termsConditionsVersion = config.TermsConditionsVersion,
+        cookiePolicyVersion = config.CookiePolicyVersion,
+        dpoEnabled = config.LegalDpoEnabled
+    }
+})).AllowAnonymous();
+
+// === Legacy root aliases (deprecated, will be removed in a later iteration) ===
 app.MapRegistiEndpoints();
 app.MapFilmsEndpoints();
 app.MapCinemasEndpoints();
@@ -235,10 +270,10 @@ app.MapSaleEndpoints();
 app.MapShowsEndpoints();
 app.MapCheckoutEndpoints();
 app.MapCreditoEndpoints();
-app.MapPagamentoEndpoints();
 app.MapValidazioneBigliettiEndpoints();
 app.MapShowCancellationEndpoints();
 
+// Legacy /config/frontend at root (deprecated)
 app.MapGet("/config/frontend", (FrontendRuntimeConfig config) => Results.Ok(new
 {
     stripePublishableKey = config.StripePublishableKey,
@@ -251,6 +286,9 @@ app.MapGet("/config/frontend", (FrontendRuntimeConfig config) => Results.Ok(new
     }
 })).AllowAnonymous();
 
+// Stripe webhook — always at root (external callback, not an API endpoint)
+app.MapPagamentoEndpoints();
+
 using (var scope = app.Services.CreateScope())
 {
     var seeder = new DataSeeder(scope.ServiceProvider.GetRequiredService<FilmDbContext>());
@@ -258,6 +296,54 @@ using (var scope = app.Services.CreateScope())
 }
 
 app.Run();
+
+static string[] GetAllowedFrontendOrigins()
+{
+    var origins = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "http://localhost:5001",
+        "http://127.0.0.1:5001"
+    };
+
+    AddOriginFromUrl(Environment.GetEnvironmentVariable("FRONTEND_BASE_URL"), origins);
+    AddOriginsFromList(Environment.GetEnvironmentVariable("FRONTEND_ALLOWED_ORIGINS"), origins);
+
+    return origins.ToArray();
+}
+
+static void AddOriginsFromList(string? rawOrigins, HashSet<string> origins)
+{
+    if (string.IsNullOrWhiteSpace(rawOrigins))
+    {
+        return;
+    }
+
+    foreach (var item in rawOrigins.Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+    {
+        AddOriginFromUrl(item, origins);
+    }
+}
+
+static void AddOriginFromUrl(string? rawUrl, HashSet<string> origins)
+{
+    if (string.IsNullOrWhiteSpace(rawUrl))
+    {
+        return;
+    }
+
+    if (!Uri.TryCreate(rawUrl, UriKind.Absolute, out var uri))
+    {
+        return;
+    }
+
+    if (!string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)
+        && !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+    {
+        return;
+    }
+
+    origins.Add(uri.GetLeftPart(UriPartial.Authority));
+}
 
 public partial class Program;
 

@@ -7,9 +7,9 @@ namespace FilmAPI.Endpoints;
 
 public static class ValidazioneBigliettiEndpoints
 {
-    public static void MapValidazioneBigliettiEndpoints(this WebApplication app)
+    public static void MapValidazioneBigliettiEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var validationGroup = app.MapGroup("/admin/tickets/validate")
+        var validationGroup = endpoints.MapGroup("/admin/tickets/validate")
             .RequireAuthorization("CinemaStaffOrPowerUserOrAdmin");
 
         validationGroup.MapGet("/{code}", async (string code, int? cinemaId, HttpContext context, IValidazioneBigliettoService service, ICinemaAccessService accessService) =>

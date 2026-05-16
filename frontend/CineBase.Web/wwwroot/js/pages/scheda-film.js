@@ -107,10 +107,12 @@ let modalSearchTerm = '';
 
 document.addEventListener('DOMContentLoaded', async () => {
   const params = new URLSearchParams(window.location.search);
-  filmId = params.get('id');
+  const routeParams = window.Routes?.getParams?.(window.location.pathname)?.params || {};
+  filmId = params.get('id') || routeParams.id;
   const cinemaParam = params.get('cinema');
 
   if (!filmId) {
+    window.SEO?.setNoindex?.();
     showError('ID film non specificato');
     return;
   }
@@ -168,6 +170,8 @@ async function loadFilm() {
 function renderFilm() {
   hideLoading();
 
+  document.getElementById('seo-film-preface')?.classList.add('hidden');
+
   const content = document.getElementById('film-content');
   if (content) content.classList.remove('hidden');
 
@@ -185,6 +189,8 @@ function renderFilm() {
   // Title
   const title = document.getElementById('film-title');
   if (title) title.textContent = filmData.titolo;
+
+  updateFilmSeo();
 
   // Duration
   const duration = document.getElementById('film-duration');
@@ -254,6 +260,68 @@ function renderFilm() {
 
   // Store show calendar
   showCalendar = filmData.showCalendar || [];
+}
+
+function updateFilmSeo() {
+  if (!window.SEO || !filmData) return;
+
+  const resolvedFilmId = filmData.id || filmId;
+  const canonicalPath = /^\/film\/[^/]+$/.test(window.location.pathname || '')
+    ? window.location.pathname
+    : (window.Routes?.getPath?.(window.Routes.NAMES.FILM_DETAIL, { id: resolvedFilmId }) || `/film/${encodeURIComponent(resolvedFilmId)}`);
+  const categoryLabel = (filmData.categorie || []).map(c => c.nome).filter(Boolean).slice(0, 3).join(', ');
+  const directorLabel = [filmData.registaNome, filmData.registaCognome].filter(Boolean).join(' ').trim();
+  const summaryParts = [];
+
+  if (categoryLabel) summaryParts.push(categoryLabel);
+  if (filmData.durata) summaryParts.push(`${filmData.durata} min`);
+  if (directorLabel) summaryParts.push(`regia di ${directorLabel}`);
+
+  let description = `Consulta trama, cast e spettacoli di ${filmData.titolo} su CineBase.`;
+  if (filmData.descrizioneLunga) {
+    description = truncateSeoText(filmData.descrizioneLunga, 155);
+  } else if (summaryParts.length) {
+    description = `Scopri ${filmData.titolo} su CineBase: ${summaryParts.join(' · ')}.`;
+  }
+
+  window.SEO.update({
+    title: `${filmData.titolo} | Trama, orari e spettacoli | CineBase`,
+    description,
+    canonicalPath,
+    imagePath: getCoverImage(filmData.copertinaPath),
+    robots: resolvedFilmId ? 'index,follow' : 'noindex,nofollow',
+    ogType: 'video.movie',
+    structuredData: buildFilmStructuredData(canonicalPath, description)
+  });
+}
+
+function buildFilmStructuredData(canonicalPath, description) {
+  if (!filmData) return null;
+
+  const directorName = [filmData.registaNome, filmData.registaCognome].filter(Boolean).join(' ').trim();
+  const genres = (filmData.categorie || []).map(c => c.nome).filter(Boolean);
+
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Movie',
+    name: filmData.titolo,
+    description,
+    url: new URL(canonicalPath, window.location.origin).toString(),
+    image: getCoverImage(filmData.copertinaPath),
+    duration: filmData.durata ? `PT${filmData.durata}M` : undefined,
+    datePublished: filmData.dataRilascio || undefined,
+    director: directorName ? {
+      '@type': 'Person',
+      name: directorName
+    } : undefined,
+    genre: genres.length ? genres : undefined
+  };
+}
+
+function truncateSeoText(text, maxLength) {
+  const normalized = String(text || '').replace(/\s+/g, ' ').trim();
+  if (normalized.length <= maxLength) return normalized;
+  return normalized.slice(0, maxLength - 1).trimEnd() + '…';
 }
 
 function renderCinemaInfo() {
@@ -414,11 +482,16 @@ function renderTimeButton(time, show, showSalaBadge = false) {
 
 function handleShowClick(showId) {
   const auth = getAuthSafe();
+  const targetUrl = window.Routes?.getPath?.(window.Routes.NAMES.PRENOTAZIONE_POSTI, { showId }) || `/prenotazione/posti/${encodeURIComponent(showId)}`;
   if (auth && auth.isLoggedIn()) {
-    window.location.href = `/acquista.html?showId=${showId}`;
+    window.location.href = targetUrl;
   } else {
-    const targetUrl = `/acquista.html?showId=${showId}`;
-    window.location.href = `/login.html?redirect=${encodeURIComponent(targetUrl)}`;
+    if (auth?.redirectToLogin) {
+      auth.redirectToLogin(targetUrl);
+    } else {
+      const loginPath = window.Routes?.getPath?.(window.Routes.NAMES.ACCEDI) || '/accedi';
+      window.location.href = `${loginPath}?redirect=${encodeURIComponent(targetUrl)}`;
+    }
   }
 }
 
@@ -533,7 +606,7 @@ function showLocationButton() {
 
   btnContainer.innerHTML = '<button id="btn-use-location" class="text-brand-gold hover:text-brand-gold-light underline cursor-pointer inline-flex items-center gap-1">' +
     '<i class="fa-solid fa-location-crosshairs text-xs"></i> Usa la mia posizione per ordinare i cinema per distanza' +
-    '</button> &middot; <a href="/privacy.html#geolocalizzazione" class="text-brand-on-surface-variant hover:underline text-xs">Info</a>';
+    '</button> &middot; <a href="/privacy#geolocalizzazione" class="text-brand-on-surface-variant hover:underline text-xs">Info</a>';
 
   cinemaInfo.appendChild(btnContainer);
 
@@ -688,16 +761,20 @@ function showError(message) {
 
 function getCoverImage(copertinaPath) {
   if (!copertinaPath) return '/assets/images/defaults/cover-default.jpg';
+  const runtimePath = window.CineBaseRuntime?.buildMediaUrl?.(copertinaPath);
+  if (runtimePath) {
+    return runtimePath;
+  }
   if (copertinaPath.startsWith('/media/')) {
-    return `http://localhost:5000${copertinaPath}`;
+    return `${copertinaPath}`;
   }
   if (!copertinaPath.includes('/') && !copertinaPath.startsWith('http')) {
-    return `http://localhost:5000/media/${copertinaPath}`;
+    return `/media/${copertinaPath}`;
   }
   if (copertinaPath.startsWith('http')) {
     return copertinaPath;
   }
-  return '/assets/images/defaults/cover-default.jpg';
+  return copertinaPath;
 }
 
 function formatLocalTime(dateTimeStr) {

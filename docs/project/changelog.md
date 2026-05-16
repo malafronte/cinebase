@@ -1,5 +1,415 @@
 # Changelog Progetto
 
+## 2026-05-16
+
+### Iterazione 5.2 — Pianificazione API-first, SEO edge-compatible e tutorial di confronto architetturale
+
+#### Added — Nuovi documenti di piano e approfondimento
+- `docs/project/dev_iteration/5.2/PianoDiLavoro.md`: nuovo piano operativo per superare il modello hosted/compat della 5.1 e convergere a frontend static-first, browser -> backend diretto, backend canonical-only e deploy edge come opzione reale.
+- `docs/project/dev_iteration/5.2/DecisioneArchitetturale.md`: formalizza la direzione 5.2 come target API-first e fissa la strategia SEO canonica compatibile con Vercel/Cloudflare.
+- `docs/project/dev_iteration/5.2/StrategiaPrerenderBuildTime.md`: dettaglia la strategia build-time per detail pubblici, `robots.txt`, `sitemap.xml` e artefatti SEO non più dipendenti dal frontend hosted.
+- `docs/project/dev_iteration/5.2/PreviewNoIndex.md`: chiarisce come gestire preview deploy `noindex` su Vercel/Cloudflare, con `robots.txt`, meta/header robots e distinzione netta tra preview e produzione.
+- `docs/tutorials/TUTORIAL_CONFRONTO_ARCHITETTURA_CINEBASE_API_FIRST_VS_SPA_REACT.md`: tutorial comparativo tra CineBase 5.1 hosted/proxy, CineBase 5.2 API-first e una SPA React classica.
+
+#### Changed — Riallineamento documentale tra 5.1 e 5.2
+- `docs/project/status.md`: aggiunta la pianificazione successiva 5.2 con riferimenti ai nuovi documenti, al tutorial architetturale e alla nuova direzione di progetto API-first.
+- `docs/project/dev_iteration/5.1/Q_A_Program_CompatLayer_Proxy_Edge.md`: la conclusione pro same-origin/proxy viene chiarita come raccomandazione valida nel solo contesto hosted-first della 5.1 e viene marcata come superata dal target 5.2.
+- `docs/project/dev_iteration/5.1/PianoDiLavoro.md`: aggiunto il link al Q&A di approfondimento 5.1.
+
+#### Notes — Direzione fissata per la 5.2
+- Modello canonico: browser -> backend diretto, con same-origin proxy o rewrite edge relegati a opzione infrastrutturale e non più a target di prodotto.
+- Compat layer legacy: da rimuovere completamente, senza obbligo di retrocompatibilità con il pre-5.1 perché il progetto non è ancora stato deployato pubblicamente.
+- SEO di produzione: da spostare su pipeline e prerender build-time, con preview deploy `noindex` e deploy edge/static trattati come scenari di primo livello.
+
+#### Verified
+- Nessuna nuova build o suite test eseguita in questa voce: aggiornamento documentale e di pianificazione.
+
+### Iterazione 5.1 — Follow-up ticket validation URL: supporto robusto a base URL assoluta o relativa
+
+#### Fixed — Generazione link/QR di validazione ticket
+- `backend/FilmAPI/Services/BigliettoService.cs`: la generazione di `ValidationUrl` distingue ora correttamente tra `TICKET_VALIDATION_BASE_URL` assoluta, relativa o assente; il caso standard con path relativo viene composto con `FRONTEND_BASE_URL`, evitando QR/PDF con URL monca senza host.
+- `tests/backend/Unit/BigliettoServiceTests.cs`: aggiunti test dedicati per i casi `assoluto`, `relativo`, `fallback` e normalizzazione del path.
+- `backend/FilmAPI/FilmAPI.csproj`: aggiunto `InternalsVisibleTo` verso `FilmAPI.Tests` per coprire il nuovo helper senza esporlo pubblicamente.
+
+#### Changed — Configurazione documentata
+- `backend/.env` e `backend/.env.example`: chiarito che `TICKET_VALIDATION_BASE_URL` è un override opzionale; nel caso standard va mantenuto relativo (`/admin/biglietti/validazione`) e viene composto con `FRONTEND_BASE_URL`.
+
+#### Verified
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~BigliettoServiceTests|FullyQualifiedName~TicketIntegrationTests|FullyQualifiedName~ValidazioneTicketIntegrationTests" --verbosity minimal`: **11/11 PASS**.
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: non pulito per file lock su `FilmAPI.exe` già in esecuzione, ma le DLL aggiornate sono state compilate tramite il test project e i test mirati sono passati.
+
+### Iterazione 5.1 — FASE 10 completata: decisione di cutover hosted, phase-out compat layer e rollback
+
+#### Changed — Documentazione finale e note deploy
+- `docs/project/status.md`: FASE 10 marcata completata, con decisione finale di cutover hosted, riepilogo del phase-out del compat layer e rollback minimo esplicitato.
+- `docs/project/dev_iteration/5.1/PianoDiLavoro.md`: FASE 10 marcata completata; aggiunto `§19.5` con esito implementazione, strategia finale hosted vs edge, durata prevista del compat layer, piano di phase-out e chiusura formale degli 8 criteri di iterazione.
+- `frontend/CineBase.Web/edge/README.md`: note deploy estese con decisione operativa FASE 10, comportamento atteso dei redirect legacy in hosted vs edge, strategia futura per `robots.txt` / `sitemap.xml` e rollback rapido.
+
+#### Notes — Decisione finale di cutover
+- Il cutover approvato a fine iterazione 5.1 è quello hosted su ASP.NET Core; il target edge/static resta predisposto ma non ancora approvato come cutover pubblico orientato alla parità SEO.
+- Il compat layer resta intenzionalmente attivo per la prima finestra di stabilizzazione post-cutover; gli alias API root sono il primo candidato alla rimozione, mentre i redirect 301 delle `.html` restano l'ultimo layer da rivalutare.
+- I limiti dual-mode restano chiusi con questa decisione: `query -> path` accettato, SEO detail hosted-only come follow-up, `robots.txt`/`sitemap.xml` come gap pre-cutover edge.
+
+#### Verified
+- Nessuna nuova build o suite test eseguita in questa voce: aggiornamento solo documentale, basato sulle verifiche verdi della FASE 9 (`427/427 PASS`, smoke hosted e browser Edge headless).
+
+### Iterazione 5.1 — FASE 9 completata: smoke hosted, parità `/api` e classificazione dei gap dual-mode
+
+#### Added — Nuova copertura test e smoke
+- `tests/backend/Integration/ApiCanonicalNamespaceIntegrationTests.cs`: 6 test mirati per validare la parità del namespace `/api` su auth, external exchange, catalogo pubblico, checkout, profilo, admin utenti e coerenza degli header `Location` sotto il namespace canonico.
+- `tests/backend/Integration/FrontendHostedSmokeTests.cs`: 23 smoke test hosted per route canoniche, redirect legacy `.html`, promozione query -> path in ASP.NET Core, `robots.txt`, `sitemap.xml`, header SEO, detail server-assisted e classificazione documentata dei limiti edge.
+- `frontend/CineBase.Web/FrontendAssemblyMarker.cs`: marker minimale per permettere alla suite test di hostare `CineBase.Web` con `WebApplicationFactory`.
+
+#### Fixed — Bug emersi durante la FASE 9
+- `backend/FilmAPI/Endpoints/EndpointRouteLocation.cs` e gli endpoint POST interessati (`Registi`, `Films`, `Cinemas`, `Categorie`, `Sale`, `Shows`, `Checkout`, `AdminUtenti`): quando l'endpoint viene chiamato tramite `/api/*`, l'header `Location` della `201 Created` resta ora nel namespace canonico e non rientra più sugli alias legacy root.
+- `frontend/CineBase.Web/Program.cs`: il JSON-LD dei detail hosted preserva ora correttamente `@context` e `@type` (`Movie`, `MovieTheater`), così la structured data dichiarata nelle FASI 6-7 e verificata in FASE 9 risulta davvero presente nel primo HTML.
+- `frontend/CineBase.Web/wwwroot/css/styles.css`: rimossi riferimenti `.html` non runtime dai commenti, per evitare falsi positivi nel grep strutturale finale della fase.
+
+#### Verified
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK**.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK**.
+- `dotnet build tests/backend/FilmAPI.Tests.csproj`: **OK**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **427/427 PASS**.
+- `node --check` sui file JS critici della fase: **OK**.
+- Grep strutturali: nessun host locale hardcoded residuo; nessun redirect hardcoded `window.location` verso `.html`; residui `.html` solo nei compat layer documentati (`routes.js`, `template-loader.js`).
+- Smoke browser reale via Microsoft Edge headless: **OK** su route pubbliche, route protette, deep link utente e superfici admin principali.
+
+#### Dual-mode classification
+- `query -> path` legacy detail: **accettato per il cutover**.
+- SEO server-assisted dei detail in pure static mode: **follow-up esplicito**.
+- `robots.txt` e `sitemap.xml` hosted-only: **da chiudere prima di un cutover edge reale**.
+
+### Iterazione 5.1 — FASE 8 chiusa come fallback non necessario
+
+#### Changed — Riallineamento stato piano
+- `docs/project/status.md`: FASE 8 marcata `Non necessaria` invece di `Da fare`, perché il suo scopo era un piano B documentale da usare solo in caso di blocco sull'introduzione di `/api`.
+- `docs/project/dev_iteration/5.1/PianoDiLavoro.md`: FASE 8 marcata `Non necessaria` e chiarita come fallback non attivato.
+
+#### Notes
+- Il fallback conservativo (`API` in root + UI sotto `/app/*` e `/backoffice/*`) era già documentato nel piano (`§3.4` e `§17`), quindi non mancava un'implementazione tecnica: mancava solo il riallineamento dello stato.
+- Poiché `/api` è stato introdotto con successo in FASE 2 e poi consolidato dalle fasi successive, non ha senso mantenere FASE 8 come lavoro ancora aperto.
+
+### Iterazione 5.1 — FASE 7 completata: predisposizione deploy dual-mode hosted + edge
+
+#### Added — Runtime config e artefatti edge
+- `frontend/CineBase.Web/wwwroot/js/runtime-config.js`: nuova configurazione runtime condivisa per `apiBaseUrl`, `mediaBaseUrl` e `deploymentMode`, con default same-origin ma override possibili per deploy separato frontend/backend.
+- `frontend/CineBase.Web/edge/_redirects`: template Cloudflare/Netlify-style con proxy `/api/*` + `/media/*`, redirect legacy `.html` e rewrite delle route canoniche verso gli HTML fisici.
+- `frontend/CineBase.Web/edge/vercel.json`: template Vercel con `redirects`, `rewrites` e header prudente su `js/runtime-config.js`.
+- `frontend/CineBase.Web/edge/routes-manifest.json` ed `edge/README.md`: descrizione strutturata di route canoniche, compat layer legacy, proxy richiesti, limiti SEO residui e note operative di cutover edge.
+
+#### Changed — Runtime hosted e separazione origine frontend/backend
+- `frontend/CineBase.Web/Program.cs`: il proxy same-origin del frontend hosted copre ora anche `/media/*`, oltre a `/api/*`, così immagini e asset backend restano raggiungibili anche quando il browser parla solo con il frontend ASP.NET Core.
+- Tutte le pagine HTML del frontend caricano `runtime-config.js`; `api.js`, `auth.js` e gli helper cover image delle superfici pubbliche/admin usano la config runtime invece di assumere implicitamente che API e media vivano sempre sullo stesso origin hardcoded.
+- `backend/FilmAPI/Program.cs`: la policy CORS `AllowCineBaseFrontend` deriva ora da `FRONTEND_BASE_URL` e può essere estesa via `FRONTEND_ALLOWED_ORIGINS`, rendendo praticabile il deploy su origin frontend separato senza toccare il codice a ogni ambiente.
+- `backend/.env.example`: aggiunta la variabile `FRONTEND_ALLOWED_ORIGINS` per documentare il caso multi-origin o preview deploy.
+
+#### Notes — Limiti residui esplicitati
+- La promozione server-side dei query param legacy verso path canonici (`?id`, `?IdCinema`, `?showId`, `?orderId`) resta più ricca in hosted mode ASP.NET Core; nei template edge la query viene preservata sul path canonico base, senza re-encoding automatico nel pathname.
+- L'enrichment SEO server-assisted di `/film/{id}` e `/cinema/{id}` resta una capacità del frontend hosted: il pure static export mantiene la funzionalità delle pagine ma non ancora la stessa ricchezza dell'HTML iniziale senza un successivo step di prerender/generazione.
+- `robots.txt` e `sitemap.xml` restano per ora generati dal frontend hosted; l'eventuale parità completa su static hosting è documentata come follow-up esplicito, non implicita.
+
+#### Verified
+- `node --check frontend/CineBase.Web/wwwroot/js/runtime-config.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/api.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/auth.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/home.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/programmazione.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/scheda-film.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/my-cinemas.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/films.js`: **OK**.
+- Parsing JSON di `frontend/CineBase.Web/edge/vercel.json`: **OK**.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK** (0 warning, 0 errori).
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK** (0 warning, 0 errori).
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **398/398 PASS**.
+- Grep su `frontend/CineBase.Web/wwwroot`: nessun `http://localhost:5000` o `http://localhost:5001` residuo nel runtime pubblico.
+
+#### Changed — Chiusura documentale dei limiti residui
+- `docs/project/dev_iteration/5.1/PianoDiLavoro.md`: FASE 9 aggiornata per imporre la verifica e la classificazione esplicita dei tre limiti residui dual-mode (`query -> path` legacy, SEO detail hosted-only, `robots`/`sitemap` hosted-only).
+- `docs/project/dev_iteration/5.1/PianoDiLavoro.md`: FASE 10 aggiornata per trasformare quei limiti in una decisione di cutover esplicita, distinguendo tra gap accettati, gap da chiudere prima di un deploy edge reale e follow-up più costosi.
+- Priorità raccomandata documentata: prima chiudere `robots.txt`/`sitemap.xml` se si passa davvero a edge; la promozione completa query -> path resta migliorativa; la parity SEO dei detail in pure static export richiede invece una fase dedicata di prerender o rendering edge.
+
+### Iterazione 5.1 — Aggiornamento post-FASE 6: copy home e refresh palinsesto locale
+
+#### Changed — Copy pubblico
+- `frontend/CineBase.Web/wwwroot/index.html`: nella card "Scelta rapida" la formulazione `superficie pubblica` è stata sostituita con `pagina del sito`, per mantenere il tono più naturale e meno tecnico.
+
+#### Fixed — Tooling rigenerazione show
+- `backend/scripts/FilmApiSeeder/Program.cs`: `--reset-shows` ora elimina anche `ManualRefundReviews`, `OrdineRefunds` e `ShowCancellations` prima di rimuovere ticketing e show, allineandosi allo schema introdotto dopo la FASE 7.5.
+- Verificato che il palinsesto locale fosse scaduto (`0` show futuri, ultima data `2026-05-15`) e rigenerato con il seeder per ripristinare superfici pubbliche con programmazione reale disponibile.
+
+#### Verified
+- `dotnet build backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj`: **OK**.
+- `dotnet run --project backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj -- --reset-shows --force`: **OK**.
+- Verifica DB reale via `mysqlsh`: `1992` show futuri schedulati tra `2026-05-16` e `2026-05-22`, su `20` cinema e `64` film.
+
+### Iterazione 5.1 — FASE 6 completata: SEO reale sulle superfici pubbliche ad alto valore
+
+#### Added — Structured data e contenuto iniziale più utile
+- `frontend/CineBase.Web/wwwroot/index.html`: introdotti contenuti introduttivi orientati all'utente finale e structured data `WebSite`, così la home non dipende più solo dal grid caricato lato client per risultare significativa ai crawler.
+- `frontend/CineBase.Web/wwwroot/programmazione.html`: aggiunti `h1`, intro semantica e linking interno utile; la pagina resta dinamica, ma la risposta iniziale contiene ora testo reale e contesto SEO.
+- `frontend/CineBase.Web/wwwroot/js/seo.js`: esteso per gestire anche `application/ld+json`, unificando metadata head e structured data nello stesso helper condiviso.
+
+#### Changed — Detail film/cinema con supporto server-assisted
+- `frontend/CineBase.Web/Program.cs`: le route `/film/{id}` e `/cinema/{id}` fanno ora un enrichment minimo server-assisted della risposta HTML iniziale, recuperando dal backend i dati necessari per `title`, `description`, `canonical`, metadata social e JSON-LD coerenti con la risorsa richiesta.
+- `frontend/CineBase.Web/wwwroot/scheda-film.html` e `my-cinemas.html`: predisposti hook per preface HTML SEO e structured data, così la pagina detail espone contenuto utile già nella risposta iniziale e viene poi rifinita dall'idratazione client.
+- `frontend/CineBase.Web/wwwroot/js/pages/scheda-film.js` e `my-cinemas.js`: canonical detail preservata sul pathname reale e structured data aggiornata a runtime con schema `Movie`, `MovieTheater` e `ItemList` quando i dati completi sono disponibili lato browser.
+
+#### Notes — Decisione sul perimetro client-driven
+- Home e programmazione restano intenzionalmente client-driven per il contenuto operativo variabile, ma con HTML iniziale molto meno povero.
+- Scheda film e dettaglio cinema ricevono invece il supporto server-assisted perché sono le superfici pubbliche più condivisibili, deterministiche e ad alto valore SEO.
+
+#### Verified
+- `node --check frontend/CineBase.Web/wwwroot/js/seo.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/scheda-film.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/my-cinemas.js`: **OK**.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK** (0 warning, 0 errori).
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **398/398 PASS**.
+- Smoke HTTP su istanze temporanee backend/frontend: detail film e cinema espongono HTML iniziale con titolo/nome reali e header `Link rel="canonical"` coerenti.
+
+## 2026-05-15
+
+### Iterazione 5.1 — FASE 5 completata: hardening SEO tecnico di base
+
+#### Added — SEO helper e superfici tecniche
+- `frontend/CineBase.Web/wwwroot/js/seo.js`: nuovo helper condiviso che allinea `title`, `description`, `canonical`, `robots`, Open Graph e Twitter card alle route canoniche consolidate.
+- `frontend/CineBase.Web/Program.cs`: aggiunti `GET /robots.txt` e `GET /sitemap.xml` per esporre artefatti SEO coerenti con il routing MPA canonico.
+
+#### Changed — Metadata e indicizzazione
+- `frontend/CineBase.Web/wwwroot/index.html`, `programmazione.html`, `scheda-film.html`, `my-cinemas.html`, `privacy.html`, `cookie.html`, `termini-condizioni.html`: aggiunti metadata SEO minimi per le superfici pubbliche indicizzabili.
+- Pagine auth, account, checkout e backoffice: aggiunti `meta description`, `canonical` e `robots="noindex,nofollow"` coerenti con la tassonomia `utility/admin noindex pages`.
+- `frontend/CineBase.Web/wwwroot/js/pages/scheda-film.js` e `my-cinemas.js`: title, description, canonical e metadata social vengono raffinati quando i detail reali sono caricati lato client.
+
+#### Fixed — Fallback e enforcement server-side
+- `frontend/CineBase.Web/Program.cs`: ogni route pagina espone ora header `Link rel="canonical"`; le superfici non indicizzabili espongono anche `X-Robots-Tag: noindex, nofollow`.
+- `frontend/CineBase.Web/Program.cs`: il fallback tecnico `/film` senza identificativo viene marcato `noindex` per evitare collisioni SEO con i detail reali `/film/{id}`.
+- `sitemap.xml`: pubblica sempre l'insieme statico indicizzabile e prova ad arricchirsi con detail film/cinema quando il backend canonico è disponibile, senza andare in errore se il backend non è raggiungibile.
+
+#### Verified
+- `node --check frontend/CineBase.Web/wwwroot/js/seo.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/scheda-film.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/my-cinemas.js`: **OK**.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK** (0 warning, 0 errori).
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **398/398 PASS**.
+- Smoke HTTP su istanza temporanea frontend: `robots.txt` **200**, `sitemap.xml` **200**, `X-Robots-Tag` su `/film` e `Link rel="canonical"` su `/film` e `/programmazione` verificati.
+
+### Iterazione 5.1 — FASE 4.1 completata: cleanup mirato e consolidamento routing
+
+#### Fixed — Loader admin e residui orfani
+- `frontend/CineBase.Web/wwwroot/js/template-loader.js`: `/admin` e tutte le route admin legacy/canoniche vengono ora trattate come `admin shell`, evitando il fetch di `navbar-admin.html` e `footer-admin.html`.
+- `frontend/CineBase.Web/wwwroot/js/template-loader.js`: il caricamento di `cookie-banner.js` resta coerente anche sulle superfici admin, indipendentemente dall'ordine di bootstrap tra loader e admin shell.
+- `frontend/CineBase.Web/wwwroot/components/footer-admin.html`: rimosso come file orfano.
+
+#### Changed — Cleanup frontend a basso rischio
+- `frontend/CineBase.Web/wwwroot/js/routes.js`: rimossi gli export pubblici non consumati `buildUrl`, `LEGACY_PATHS`, `CANONICAL` e `LEGACY_TO_NAME`; il compat layer interno resta attivo dove serve.
+- `frontend/CineBase.Web/wwwroot/js/route-guard.js`: rimossi gli eventi custom `routeguard:*` senza listener nel repository.
+- `frontend/CineBase.Web/wwwroot/js/api.js`: rimosso `API.getAccountSecurity()` perché il consumer reale usa `Auth.getAccountSecurity()`.
+- `frontend/CineBase.Web/Program.cs`: refactor minimo dei mapping pagina tramite `MapPages(...)`, senza variazioni funzionali dei path canonici o dei redirect legacy.
+
+#### Notes
+- Fonte unica dettagliata dell'audit e dello stato finale della fase: `docs/project/dev_iteration/5.1/FASE4_1_AuditFrontend.md`.
+- Compat layer mantenuto intenzionalmente: redirect legacy `.html`, mapping legacy in `routes.js`, parsing legacy nei page script e fallback server-side senza ID ancora classificati come reti di sicurezza.
+- I fallback server-side `/film` e `/prenotazione/*` senza identificativo non sono stati irrigiditi in questa voce per evitare regressioni fuori perimetro.
+
+#### Verified
+- `node --check frontend/CineBase.Web/wwwroot/js/routes.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/route-guard.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/template-loader.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/api.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/auth.js`: **OK**.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **0w/0e**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **398/398 PASS**.
+
+### Iterazione 5.1 — FASE 4.1: audit statico frontend completato
+
+#### Changed — Classificazione residui frontend
+- Audit completato su `frontend/CineBase.Web/Program.cs`, `routes.js`, `route-guard.js`, `template-loader.js`, `admin-shell.js`, `api.js`, `auth.js`, componenti HTML e page script.
+- `Program.cs`: nessun metodo morto rilevato; confermati invece compat layer attivi e struttura migliorabile per duplicazioni con il routing JS.
+- Compat layer classificati come ancora attivi: redirect legacy `.html`, mapping `LEGACY_TO_NAME`, parsing query legacy nei page script che supportano ancora il cutover e il rollback.
+
+#### Found — Candidati cleanup e fragilità
+- `frontend/CineBase.Web/wwwroot/components/footer-admin.html`: componente di fatto irraggiungibile nel bootstrap corrente.
+- `frontend/CineBase.Web/wwwroot/js/template-loader.js`: reference fantasma a `navbar-admin.html`, file non presente in `wwwroot/components`.
+- `frontend/CineBase.Web/wwwroot/js/routes.js`: export pubblici non consumati (`buildUrl`, `LEGACY_PATHS`, esposizione diretta di `CANONICAL`/`LEGACY_TO_NAME`).
+- `frontend/CineBase.Web/wwwroot/js/route-guard.js`: eventi `routeguard:*` emessi senza listener noti nel repository.
+- `frontend/CineBase.Web/Program.cs`: fallback `/film`, `/prenotazione/posti`, `/prenotazione/pagamento`, `/prenotazione/esito` senza identificativo classificati come reti di sicurezza da rivalutare, non come flussi canonici target.
+
+#### Notes
+- Fonte unica dettagliata dell'audit: `docs/project/dev_iteration/5.1/FASE4_1_AuditFrontend.md`.
+- Nessun cleanup o refactor applicato in questa voce: la fase documenta l'audit e separa chiaramente i residui legacy ancora necessari dai candidati morti o ridondanti.
+- Le fasi successive restano allineate al principio di non rimuovere il compat layer senza decisione esplicita e verifica dedicata.
+
+#### Verified
+- Nessun test automatico eseguito: audit statico/documentale.
+
+### Iterazione 5.1 — FASE 4.1 pianificata: audit frontend post-migrazione e consolidamento routing
+
+#### Added — Documentazione di piano e stato
+- `docs/project/dev_iteration/5.1/PianoDiLavoro.md`: aggiunta `FASE 4.1` dedicata ad audit frontend post-migrazione, classificazione del codice (`attivo`, `compat layer temporaneo`, `probabilmente morto`, `morto verificato`), consolidamento di `frontend/CineBase.Web/Program.cs` e impatto sulle fasi successive.
+- `docs/project/status.md`: aggiornata la tabella di avanzamento Iterazione 5.1 con `FASE 4.1` in corso e aggiunto riepilogo sintetico del suo perimetro.
+
+#### Notes
+- La `FASE 4.1` nasce per separare il consolidamento post-migrazione dal lavoro SEO della `FASE 5`, evitando cleanup fuori piano o rimozioni premature del compat layer.
+- Il compat layer legacy resta transitorio ma ancora attivo finché l'audit non distingue chiaramente ciò che è necessario da ciò che è davvero morto o ridondante.
+- Le fasi successive (`FASE 5`, `FASE 7`, `FASE 9`, `FASE 10`) vengono riallineate per dipendere dal routing consolidato e dall'inventario prodotto dalla `FASE 4.1`.
+
+#### Verified
+- Nessun test automatico eseguito: aggiornamento documentale/pianificazione.
+
+## 2026-05-14
+
+### Iterazione 5.1 — Fix post-FASE 4: proxy dev `/api` e social login con acceptance legale
+
+#### Fixed — Runtime frontend development
+- `frontend/CineBase.Web/Program.cs`: aggiunto proxy same-origin per `/api/{**path}` verso il backend configurato, con inoltro di metodo, query string, body e header non hop-by-hop.
+- `frontend/CineBase.Web/Program.cs`: aggiunto `GET /favicon.ico` con risposta `204 No Content` per eliminare il rumore 404 durante gli smoke browser locali.
+- `frontend/CineBase.Web/appsettings.Development.json`: introdotta la chiave `CineBase.BackendBaseUrl` con default locale `http://localhost:5000`, più override via `CINEBASE_BACKEND_BASE_URL`.
+
+#### Fixed — Social login / legal acceptance
+- `frontend/CineBase.Web/wwwroot/js/pages/social-login-complete.js`: i token e il profilo utente vengono salvati prima di chiamare `POST /api/auth/me/legal-acceptance`, evitando il fallimento anonimo del flusso dopo exchange social riuscito.
+- In caso di errore durante l'acceptance legale, la sessione viene ripulita con `Auth.clearAuth()` per evitare stato auth parziale o incoerente nel browser.
+- Il redirect finale usa la route canonica home (`/`) come fallback, non il legacy `/index.html`.
+
+#### Verified
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/social-login-complete.js`: **OK**.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **0w/0e**.
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **0w/0e**.
+- `dotnet build tests/backend/FilmAPI.Tests.csproj`: **0w/0e**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **398/398 PASS**.
+
+### Iterazione 5.1 — FASE 4: Migrazione helper shared, navigazione e flussi critici
+
+#### Added — Helper canonici frontend
+- `routes.js`: aggiunti `appendQuery`, `buildUrl` e `toCanonicalUrl` per comporre URL canoniche, preservare query/hash e normalizzare redirect interni legacy verso clean routes.
+
+#### Changed — Auth, guard e shell
+- `route-guard.js`: permessi migrati da path `.html` a route names canonici; i legacy path restano supportati solo tramite `Routes.resolveName()`.
+- `auth.js`: `sanitizeRedirectPath()` usa la validazione Routes e normalizza redirect post-login/social verso URL pulite.
+- `AuthEndpoints.cs`, `ExternalAuthService.cs`, `AuthService.cs`, `UserAdminService.cs`, `AccountDeletionService.cs`, `BigliettoService.cs`, `PagamentoService.cs`: URL frontend generati dal backend allineati alle route canoniche per OIDC, reset/setup password, inviti admin, conferma cancellazione, validazione biglietti e ritorni Stripe.
+- `api.js`, `template-loader.js`, `admin-shell.js`, `navbar.js`: detection admin, layout, sidebar, active state e fallback di logout allineati a `/admin/*`, `/account` e `/`.
+
+#### Changed — Navigazione e flussi critici
+- `navbar-landing.html`, `footer-landing.html` e link HTML statici aggiornati alle route canoniche.
+- Programmazione, scheda film e cinema usano `/film/{id}`, `/cinema`, `/cinema/{id}` e `/prenotazione/posti/{showId}`.
+- Checkout e profilo usano `/prenotazione/pagamento/{orderId}`, `/prenotazione/esito/{orderId}` e `/account`.
+- Admin shows e rimborsi usano `/admin/rimborsi/revisioni?showCancellationId=...`.
+- Test backend aggiornati per aspettarsi URL canoniche nelle email e nei redirect auth.
+
+#### Verified
+- `node --check` sui JS modificati: **OK**.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **0w/0e**.
+- Grep strutturali: **OK**; nessun host locale hardcoded, nessun `window.location` diretto a `.html`, residui `.html` solo in `routes.js` (compat legacy) e `template-loader.js` (componenti statici).
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **0w/0e**.
+- `dotnet build tests/backend/FilmAPI.Tests.csproj`: **0w/0e**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **398/398 PASS**.
+
+#### Notes
+- I file `.html` fisici restano in `wwwroot` come dettaglio implementativo e compat layer; FASE 4 rimuove la dipendenza semantica dai link/redirect critici, non i file fisici.
+
+### Iterazione 5.1 — FASE 3: Clean routes frontend ASP.NET Core e redirect legacy `.html`
+
+#### Changed — Serving frontend canonico
+- `frontend/CineBase.Web/Program.cs`: rimosso il redirect `/ -> /index.html`; introdotti mapping espliciti per le route canoniche pulite (`/`, `/programmazione`, `/film/{idSlug}`, `/cinema`, `/cinema/{idSlug}`, `/accedi`, `/account`, `/prenotazione/*`, `/admin/*`, pagine legali e utility).
+- I file `.html` restano in `wwwroot` come dettaglio implementativo, serviti tramite route canoniche.
+- `/api/*` non viene intercettato dal frontend; gli asset statici continuano a passare da `UseStaticFiles()`.
+
+#### Added — Redirect legacy pagine
+- Redirect 301 da tutte le pagine `.html` alle URL canoniche.
+- Query string preservate; i parametri dinamici principali vengono promossi nel path canonico: `id` -> `/film/{id}`, `IdCinema` -> `/cinema/{id}`, `showId` -> `/prenotazione/posti/{showId}`, `orderId` -> `/prenotazione/pagamento/{orderId}` e `/prenotazione/esito/{orderId}`.
+
+#### Changed — Compatibilità runtime canonica
+- `routes.js`: `Routes.getPath()` restituisce ora path canonici; aggiunto riconoscimento delle route dinamiche pulite e parsing parametri base.
+- `route-guard.js`: permessi risolti anche da route canoniche, inclusi path dinamici e area admin.
+- `template-loader.js`: landing/admin shell riconosciute anche tramite route names canonici.
+- `api.js`: admin area detection e fallback forbidden allineati alle route canoniche.
+- `navbar.js`: active state compatibile con equivalenza legacy/canonica.
+- `scheda-film.js`, `my-cinemas.js`, `acquista.js`, `pagamento.js`, `esito-acquisto.js`: lettura dei parametri da path canonico oltre che da query legacy.
+
+#### Verified
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **0w/0e**
+- `node --check` su `routes.js`, `route-guard.js`, `template-loader.js`, `api.js`, `navbar.js`, `scheda-film.js`, `my-cinemas.js`, `acquista.js`, `pagamento.js`, `esito-acquisto.js`: **OK**
+- Smoke HTTP frontend: **OK** su route canoniche, redirect legacy `.html`, asset statici e `/api/*` non intercettato
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **0w/0e**
+- `dotnet build tests/backend/FilmAPI.Tests.csproj`: **0w/0e**
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **398/398 PASS**
+
+#### Notes
+- I link hardcoded `.html` ancora presenti in componenti e page script restano compatibili grazie ai redirect legacy; la loro rimozione sistematica è prevista nella FASE 4.
+
+### Iterazione 5.1 — FASE 1: URL strategy canonica e route manifest centralizzato
+
+#### Added — `routes.js`
+- `frontend/CineBase.Web/wwwroot/js/routes.js`: modulo centralizzato con 31 route canoniche (pubbliche, auth, account, admin), mapping legacy `.html` → nome canonico, mapping nome → legacy path, helper `getPath(name, params)`, `getCanonical(name, params)`, `resolveName(pathname)`, `isValidInternalPath(path)`, `LEGACY_PATHS` set.
+
+#### Changed — Adozione Routes in helper condivisi
+- `route-guard.js`: `getDefaultLandingPath` usa `Routes.getPath()` con fallback; `login redirect` e `forbidden redirect` usano Routes.
+- `auth.js`: `getDefaultLandingPath()` e `redirectToLogin()` usano `Routes.getPath()` con fallback.
+- `admin-shell.js`: `ADMIN_PATHS` e `PAGE_TITLES` costruiti dinamicamente da Routes; sidebar link, user menu e logout usano `Routes.getPath()` con fallback.
+- `navbar.js`: active state check usa Routes per risolvere `/` ↔ home path.
+
+#### Changed — HTML aggiornati
+- 27 file HTML: aggiunto `<script src="/js/routes.js">` prima di `route-guard.js` (`conferma-cancellazione.html` escluso perché non carica route-guard).
+
+#### Verified
+- `node --check` routes.js, route-guard.js, auth.js, admin-shell.js, navbar.js: **OK**
+- `dotnet build backend`: **0w/0e**
+- `dotnet build frontend`: **0w/0e**
+- `dotnet build tests`: **0w/0e**
+- `dotnet test`: **398/398 PASS**
+
+#### Notes
+- Durante la FASE 1, `Routes.getPath()` restituisce ancora i path legacy (`.html`) perché il serving frontend non è ancora migrato. Il comportamento cambierà in FASE 3.
+- Tutti i file toccati mantengono fallback safe se `Routes` non è disponibile.
+
+### Iterazione 5.1 — FASE 2: Namespace API `/api` e compat layer transitorio
+
+#### Changed — Backend: `/api` namespace canonico
+- Tutti i 16 file endpoint (`*Endpoints.cs`): firma `Map*Endpoints(this WebApplication app)` → `Map*Endpoints(this IEndpointRouteBuilder endpoints)`, inclusi metodi privati in `ProgrammazioneEndpoints.cs`, `AuthEndpoints.cs`.
+- `Program.cs`: introdotto `var api = app.MapGroup("/api")`; tutti gli endpoint registrati sotto `/api` **e** in root come legacy alias.
+- `/config/frontend` spostato sotto `/api/config/frontend` (canonico) e mantenuto anche a root (legacy).
+- Stripe webhook (`/payments/stripe/webhook`) mantenuto solo a root — callback esterno, non API frontend.
+- OIDC callback Google/Microsoft (`/auth/external/google/callback`, `/auth/external/microsoft/callback`) preservati ai path originali registrati nei provider console.
+
+#### Changed — Frontend: `/api` prefix e rimozione host hardcoded
+- `api.js`: `API_BASE_URL` da `'http://localhost:5000'` a `'/api'`; `apiFetch` usa `${API_BASE_URL}${endpoint}`; `uploadCover` e `getOrdinePdf` usano `${API_BASE_URL}/...`.
+- `auth.js`: tutti i 10 fetch diretti usano `${API_BASE_URL}/auth/...` → risolti a `/api/auth/...`.
+- `scheda-film.js`, `programmazione.js`, `my-cinemas.js`, `home.js`, `films.js`: `getCoverImage` senza host (path relativi `/media/...`).
+- `acquista.js`: `navigator.sendBeacon` a `/api/checkout/holds/...`.
+
+#### Verified
+- `dotnet build backend`: **0w/0e**
+- `dotnet build frontend`: **0w/0e**
+- `dotnet build tests`: **0w/0e**
+- `dotnet test`: **398/398 PASS**
+- `node --check` su `api.js`, `auth.js`, `routes.js`, `scheda-film.js`, `programmazione.js`, `my-cinemas.js`, `home.js`, `acquista.js`, `films.js`: **OK**
+- `rg localhost:5000` su `frontend/wwwroot` (JS/HTML): **nessun riscontro**
+
+#### Notes
+- Il compat layer legacy (alias root) è documentato come **temporaneo** — sarà rimosso dopo FASE 3 e FASE 4 quando il frontend sarà completamente migrato.
+- `API_BASE_URL` relativo a `/api` funziona in deployment same-origin; per dev cross-origin (port 5001 → 5000) serve un proxy o CORS, gestito nella FASE 7.
+- I webhook Stripe e le callback OIDC social restano ai path esterni originali per compatibilita con le registrazioni console provider.
+
+### Iterazione 5.1 — FASE 0: Preflight, baseline e inventario rotte
+
+#### Added — Documentazione
+- `docs/project/dev_iteration/5.1/FASE0_Inventario.md`: inventario completo di 28 pagine HTML, ~90 route API, ~130 riferimenti `.html` in 34 file, 46 `window.location` redirect in 19 file JS, 16 query params, 3 hash section; matrice collisioni tra URL canoniche proposte e API esistenti; evidenziate 3 collisioni critiche (`/admin/*`, `/programmazione`, `/film` vs `/films`).
+
+#### Verified — Baseline
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **0w/0e**
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **0w/0e**
+- `dotnet build tests/backend/FilmAPI.Tests.csproj`: **0w/0e**
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **398/398 PASS**
+- `node --check` su api.js, auth.js, route-guard.js, template-loader.js, admin-shell.js, navbar.js: **OK**
+
+#### Changed — Documentazione progetto
+- `docs/project/status.md`: aggiunta sezione Stato Iterazione 5.1 con tabella FASI 0-10.
+- `docs/project/changelog.md`: questa voce.
+
+#### Notes
+- La strategia `/api` namespace è architetturalmente obbligatoria: senza, le collisioni tra `/admin/*` API e `/admin/*` UI rendono impraticabile la mappa URL proposta.
+- La baseline a 398 test PASS è il punto di riferimento per tutte le fasi successive.
+
+---
+
 ## 2026-05-11
 
 ### Iterazione 5 — Allineamento `.env` con `.env.example`

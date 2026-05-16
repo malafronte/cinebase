@@ -1,3 +1,13 @@
+const AUTH_API_BASE_URL = window.CineBaseRuntime?.getApiBaseUrl?.() || '/api';
+
+function buildAuthApiUrl(endpoint) {
+  if (window.CineBaseRuntime?.buildApiUrl) {
+    return window.CineBaseRuntime.buildApiUrl(endpoint);
+  }
+
+  return `${AUTH_API_BASE_URL}${endpoint}`;
+}
+
 const Auth = {
   STORAGE_KEYS: {
     ACCESS_TOKEN: 'cb_access_token',
@@ -9,6 +19,10 @@ const Auth = {
   sanitizeRedirectPath(redirect) {
     if (!redirect || typeof redirect !== 'string') return null;
     const trimmed = redirect.trim();
+    if (typeof Routes !== 'undefined' && Routes?.isValidInternalPath) {
+      if (!Routes.isValidInternalPath(trimmed)) return null;
+      return Routes.toCanonicalUrl?.(trimmed) || trimmed;
+    }
     if (trimmed.indexOf('/') === 0 && trimmed.indexOf('//') !== 0) {
       return trimmed;
     }
@@ -103,9 +117,14 @@ const Auth = {
 
   getDefaultLandingPath() {
     const role = this.normalizeRole(this.getUserRole());
+    if (typeof Routes !== 'undefined' && Routes) {
+      return role === 'cinemastaff' || role === 'poweruser' || role === 'admin'
+        ? Routes.getPath(Routes.NAMES.ADMIN)
+        : Routes.getPath(Routes.NAMES.HOME);
+    }
     return role === 'cinemastaff' || role === 'poweruser' || role === 'admin'
-      ? '/dashboard.html'
-      : '/index.html';
+      ? '/admin'
+      : '/';
   },
 
   parseJwt(token) {
@@ -127,7 +146,7 @@ const Auth = {
 
   async login(email, password) {
     try {
-      const response = await fetch(`${API_BASE_URL}/auth/login`, {
+      const response = await fetch(buildAuthApiUrl('/auth/login'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password, deviceId: this.getOrCreateDeviceId() })
@@ -154,7 +173,7 @@ const Auth = {
 
   async register(registerData) {
     try {
-      const response = await fetch(`${API_BASE_URL}/auth/register`, {
+      const response = await fetch(buildAuthApiUrl('/auth/register'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...registerData, deviceId: this.getOrCreateDeviceId() })
@@ -191,7 +210,7 @@ const Auth = {
         throw { status: 401, message: 'Nessun refresh token disponibile' };
       }
 
-      const response = await fetch(`${API_BASE_URL}/auth/refresh`, {
+      const response = await fetch(buildAuthApiUrl('/auth/refresh'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ refreshToken, deviceId: this.getOrCreateDeviceId() })
@@ -216,7 +235,7 @@ const Auth = {
 
   async logout() {
     try {
-      await fetch(`${API_BASE_URL}/auth/logout`, {
+      await fetch(buildAuthApiUrl('/auth/logout'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -232,7 +251,10 @@ const Auth = {
   },
 
   redirectToLogin(redirectUrl) {
-    const url = new URL('/login.html', window.location.origin);
+    const loginPath = (typeof Routes !== 'undefined' && Routes)
+      ? Routes.getPath(Routes.NAMES.ACCEDI)
+      : '/accedi';
+    const url = new URL(loginPath, window.location.origin);
     if (redirectUrl) {
       url.searchParams.set('redirect', redirectUrl);
     }
@@ -253,12 +275,12 @@ const Auth = {
   startExternalLogin(provider, redirect) {
     const safeRedirect = this.sanitizeRedirectPath(redirect) || '/';
     const queryRedirect = encodeURIComponent(safeRedirect);
-    window.location.href = `${API_BASE_URL}/auth/external/${provider}/start?redirect=${queryRedirect}`;
+    window.location.href = `${buildAuthApiUrl(`/auth/external/${provider}/start`)}?redirect=${queryRedirect}`;
   },
 
   async forgotPassword(email) {
     try {
-      const response = await fetch(`${API_BASE_URL}/auth/forgot-password`, {
+      const response = await fetch(buildAuthApiUrl('/auth/forgot-password'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email })
@@ -271,7 +293,7 @@ const Auth = {
   },
 
   async resetPassword(token, newPassword) {
-    const response = await fetch(`${API_BASE_URL}/auth/reset-password`, {
+    const response = await fetch(buildAuthApiUrl('/auth/reset-password'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ token, newPassword })
@@ -287,7 +309,7 @@ const Auth = {
     const token = this.getAccessToken();
     if (!token) throw { status: 401, message: 'Non autenticato' };
 
-    const response = await fetch(`${API_BASE_URL}/auth/change-password`, {
+    const response = await fetch(buildAuthApiUrl('/auth/change-password'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -309,7 +331,7 @@ const Auth = {
     const token = this.getAccessToken();
     if (!token) throw { status: 401, message: 'Non autenticato' };
 
-    const response = await fetch(`${API_BASE_URL}/auth/set-password/request`, {
+    const response = await fetch(buildAuthApiUrl('/auth/set-password/request'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

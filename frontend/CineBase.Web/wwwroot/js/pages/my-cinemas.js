@@ -39,7 +39,8 @@ let preferredCinemaId = null;
 
 document.addEventListener('DOMContentLoaded', async () => {
   const params = new URLSearchParams(window.location.search);
-  cinemaId = params.get('IdCinema');
+  const routeParams = window.Routes?.getParams?.(window.location.pathname)?.params || {};
+  cinemaId = params.get('IdCinema') || routeParams.id;
 
   if (cinemaId) {
     await loadCinemaDetail();
@@ -70,6 +71,7 @@ async function loadCinemaList() {
     if (listView) listView.classList.remove('hidden');
 
     renderCinemaList();
+    updateCinemaListStructuredData();
   } catch (error) {
     console.error('Errore caricamento cinema:', error);
     showError(error.message || 'Errore nel caricamento dei cinema');
@@ -123,11 +125,11 @@ function renderCinemaList() {
 }
 
 function goToCinemaList() {
-  window.location.href = '/my-cinemas.html';
+  window.location.href = window.Routes?.getPath?.(window.Routes.NAMES.CINEMA_LIST) || '/cinema';
 }
 
 function goToCinemaDetail(id) {
-  window.location.href = `/my-cinemas.html?IdCinema=${id}`;
+  window.location.href = window.Routes?.getPath?.(window.Routes.NAMES.CINEMA_DETAIL, { id }) || `/cinema/${encodeURIComponent(id)}`;
 }
 
 // Cinema Detail View
@@ -168,6 +170,8 @@ function renderCinemaDetail() {
   const cinema = scheduleData.cinema;
   if (!cinema) return;
 
+  document.getElementById('seo-cinema-preface')?.classList.add('hidden');
+
   const nameEl = document.getElementById('cinema-name');
   if (nameEl) nameEl.textContent = cinema.nome;
 
@@ -186,6 +190,81 @@ function renderCinemaDetail() {
   if (tipologieEl) tipologieEl.innerHTML = tipologie;
 
   updatePreferredCinemaButton(cinema.id);
+  updateCinemaSeo(cinema);
+}
+
+function updateCinemaSeo(cinema) {
+  if (!window.SEO || !cinema) return;
+
+  const canonicalPath = /^\/cinema\/[^/]+$/.test(window.location.pathname || '')
+    ? window.location.pathname
+    : (window.Routes?.getPath?.(window.Routes.NAMES.CINEMA_DETAIL, { id: cinema.id }) || `/cinema/${encodeURIComponent(cinema.id)}`);
+  const detailParts = [cinema.citta, cinema.indirizzo].filter(Boolean);
+  let description = `Consulta programmazione, sale e servizi del cinema ${cinema.nome} su CineBase.`;
+
+  if (detailParts.length) {
+    description = `Scopri orari, sale e programmazione di ${cinema.nome} a ${detailParts.join(', ')} con la rete CineBase.`;
+  }
+
+  const filmsCount = Array.isArray(scheduleData?.films) ? scheduleData.films.length : 0;
+  if (filmsCount > 0) {
+    description = `Scopri ${filmsCount} film in programmazione al ${cinema.nome}${detailParts.length ? ` a ${detailParts.join(', ')}` : ''} con la rete CineBase.`;
+  }
+
+  window.SEO.update({
+    title: `${cinema.nome} | Programmazione e sale | CineBase`,
+    description,
+    canonicalPath,
+    robots: 'index,follow',
+    structuredData: buildCinemaStructuredData(cinema, canonicalPath, description)
+  });
+}
+
+function updateCinemaListStructuredData() {
+  if (!window.SEO) return;
+
+  const items = allCinemas
+    .filter(cinema => cinema && cinema.id)
+    .slice(0, 25)
+    .map((cinema, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      name: cinema.nome,
+      url: new URL(
+        window.Routes?.getPath?.(window.Routes.NAMES.CINEMA_DETAIL, { id: cinema.id }) || `/cinema/${encodeURIComponent(cinema.id)}`,
+        window.location.origin
+      ).toString()
+    }));
+
+  window.SEO.update({
+    structuredData: {
+      '@context': 'https://schema.org',
+      '@type': 'CollectionPage',
+      name: 'Cinema CineBase | Sale, servizi e programmazione',
+      description: 'Esplora i cinema della rete CineBase, confronta città, servizi e accesso alla programmazione aggiornata.',
+      url: new URL('/cinema', window.location.origin).toString(),
+      mainEntity: items.length ? {
+        '@type': 'ItemList',
+        itemListElement: items
+      } : undefined
+    }
+  });
+}
+
+function buildCinemaStructuredData(cinema, canonicalPath, description) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'MovieTheater',
+    name: cinema.nome,
+    description,
+    url: new URL(canonicalPath, window.location.origin).toString(),
+    address: {
+      '@type': 'PostalAddress',
+      streetAddress: cinema.indirizzo || undefined,
+      addressLocality: cinema.citta || undefined,
+      addressCountry: 'IT'
+    }
+  };
 }
 
 function getLocalPreferredCinemaId() {
@@ -247,7 +326,8 @@ async function setPreferredCinema(id) {
     if (auth?.redirectToLogin) {
       auth.redirectToLogin(redirectUrl);
     } else {
-      window.location.href = `/login.html?redirect=${encodeURIComponent(redirectUrl)}`;
+      const loginPath = window.Routes?.getPath?.(window.Routes.NAMES.ACCEDI) || '/accedi';
+      window.location.href = `${loginPath}?redirect=${encodeURIComponent(redirectUrl)}`;
     }
     return;
   }
@@ -421,7 +501,7 @@ function showLocationButton() {
 
   btnEl.innerHTML = '<button id="btn-use-location" class="text-brand-gold hover:text-brand-gold-light underline cursor-pointer inline-flex items-center gap-1">' +
     '<i class="fa-solid fa-location-crosshairs text-xs"></i> Usa la mia posizione per ordinare i cinema per distanza' +
-    '</button> &middot; <a href="/privacy.html#geolocalizzazione" class="text-brand-on-surface-variant hover:underline text-xs">Info</a>';
+    '</button> &middot; <a href="/privacy#geolocalizzazione" class="text-brand-on-surface-variant hover:underline text-xs">Info</a>';
 
   listView.insertBefore(btnEl, grid);
 
@@ -483,11 +563,16 @@ function renderTimeButton(time, show, showSalaBadge = false) {
 
 function handleShowClick(showId) {
   const auth = getAuthSafe();
+  const targetUrl = window.Routes?.getPath?.(window.Routes.NAMES.PRENOTAZIONE_POSTI, { showId }) || `/prenotazione/posti/${encodeURIComponent(showId)}`;
   if (auth && auth.isLoggedIn()) {
-    window.location.href = `/acquista.html?showId=${showId}`;
+    window.location.href = targetUrl;
   } else {
-    const targetUrl = `/acquista.html?showId=${showId}`;
-    window.location.href = `/login.html?redirect=${encodeURIComponent(targetUrl)}`;
+    if (auth?.redirectToLogin) {
+      auth.redirectToLogin(targetUrl);
+    } else {
+      const loginPath = window.Routes?.getPath?.(window.Routes.NAMES.ACCEDI) || '/accedi';
+      window.location.href = `${loginPath}?redirect=${encodeURIComponent(targetUrl)}`;
+    }
   }
 }
 
@@ -531,16 +616,20 @@ function showError(message) {
 
 function getCoverImage(copertinaPath) {
   if (!copertinaPath) return '/assets/images/defaults/cover-default.jpg';
+  const runtimePath = window.CineBaseRuntime?.buildMediaUrl?.(copertinaPath);
+  if (runtimePath) {
+    return runtimePath;
+  }
   if (copertinaPath.startsWith('/media/')) {
-    return `http://localhost:5000${copertinaPath}`;
+    return `${copertinaPath}`;
   }
   if (!copertinaPath.includes('/') && !copertinaPath.startsWith('http')) {
-    return `http://localhost:5000/media/${copertinaPath}`;
+    return `/media/${copertinaPath}`;
   }
   if (copertinaPath.startsWith('http')) {
     return copertinaPath;
   }
-  return '/assets/images/defaults/cover-default.jpg';
+  return copertinaPath;
 }
 
 function formatLocalTime(dateTimeStr) {

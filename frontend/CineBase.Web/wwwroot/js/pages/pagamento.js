@@ -5,12 +5,19 @@ let frontendConfig = null;
 
 document.addEventListener('DOMContentLoaded', async () => {
   if (!Auth?.isLoggedIn?.()) {
-    window.location.replace('/login.html?redirect=' + encodeURIComponent(window.location.pathname + window.location.search));
+    const redirectUrl = window.location.pathname + window.location.search;
+    if (Auth?.redirectToLogin) {
+      Auth.redirectToLogin(redirectUrl);
+    } else {
+      const loginPath = window.Routes?.getPath?.(window.Routes.NAMES.ACCEDI) || '/accedi';
+      window.location.replace(`${loginPath}?redirect=${encodeURIComponent(redirectUrl)}`);
+    }
     return;
   }
 
   const params = new URLSearchParams(window.location.search);
-  orderId = parseInt(params.get('orderId'));
+  const routeParams = window.Routes?.getParams?.(window.location.pathname)?.params || {};
+  orderId = parseInt(params.get('orderId') || routeParams.orderId, 10);
 
   if (!orderId) {
     showError('Parametro orderId mancante');
@@ -21,7 +28,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   if (!ordine) return;
   if (ordine.stato !== 'Pending') {
-    window.location.href = `/esito-acquisto.html?orderId=${ordine.id}`;
+    window.location.href = getEsitoPath(ordine.id);
     return;
   }
 
@@ -221,7 +228,7 @@ function setupActions() {
 
     try {
       await API.cancelOrdine(orderId);
-      window.location.href = `/acquista.html?showId=${ordine?.showId}`;
+      window.location.href = getPostiPath(ordine?.showId);
     } catch (error) {
       handleApiError(error);
       btnCancel.disabled = false;
@@ -252,11 +259,11 @@ async function handlePayment() {
       const result = await API.payOrdine(orderId, metodoPagamento, importoCreditoRichiesto, idempotencyKey);
 
       if (result.statoPagamento === 'Paid' || result.ordine?.stato === 'Paid') {
-        window.location.href = `/esito-acquisto.html?orderId=${orderId}&success=true`;
+        window.location.href = getEsitoPath(orderId, { success: 'true' });
       } else {
         showToast(result.messaggio || 'Pagamento in elaborazione', 'info');
         setTimeout(() => {
-          window.location.href = `/esito-acquisto.html?orderId=${orderId}`;
+          window.location.href = getEsitoPath(orderId);
         }, 2000);
       }
       return;
@@ -304,6 +311,15 @@ function getStripePublishableKey() {
   const configKey = frontendConfig?.stripePublishableKey;
   if (configKey) return configKey;
   return '';
+}
+
+function getPostiPath(showId) {
+  return window.Routes?.getPath?.(window.Routes.NAMES.PRENOTAZIONE_POSTI, { showId }) || `/prenotazione/posti/${encodeURIComponent(showId)}`;
+}
+
+function getEsitoPath(id, query) {
+  const path = window.Routes?.getPath?.(window.Routes.NAMES.PRENOTAZIONE_ESITO, { orderId: id }) || `/prenotazione/esito/${encodeURIComponent(id)}`;
+  return window.Routes?.appendQuery?.(path, query) || `${path}${query?.success ? '?success=true' : ''}`;
 }
 
 function formatCurrency(amount) {

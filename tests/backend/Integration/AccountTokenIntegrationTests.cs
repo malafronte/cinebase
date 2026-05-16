@@ -330,7 +330,7 @@ public class AccountTokenIntegrationTests : IClassFixture<CustomWebApplicationFa
         using var scope = _factory.Services.CreateScope();
         var emailService = scope.ServiceProvider.GetRequiredService<IAccountEmailService>();
 
-        var resetUrl = "http://localhost:5001/reimposta-password.html?token=abc123";
+        var resetUrl = "http://localhost:5001/password/reimposta?token=abc123";
         var result = await emailService.SendPasswordResetAsync("test@test.com", "Test User", resetUrl);
 
         Assert.True(result.Success);
@@ -353,7 +353,7 @@ public class AccountTokenIntegrationTests : IClassFixture<CustomWebApplicationFa
         using var scope = _factory.Services.CreateScope();
         var emailService = scope.ServiceProvider.GetRequiredService<IAccountEmailService>();
 
-        var setupUrl = "http://localhost:5001/reimposta-password.html?token=xyz789";
+        var setupUrl = "http://localhost:5001/password/reimposta?token=xyz789";
         var result = await emailService.SendSetPasswordAsync("user@test.com", "User Name", setupUrl);
 
         Assert.True(result.Success);
@@ -375,7 +375,7 @@ public class AccountTokenIntegrationTests : IClassFixture<CustomWebApplicationFa
         using var scope = _factory.Services.CreateScope();
         var emailService = scope.ServiceProvider.GetRequiredService<IAccountEmailService>();
 
-        var inviteUrl = "http://localhost:5001/reimposta-password.html?token=inv123";
+        var inviteUrl = "http://localhost:5001/password/reimposta?token=inv123";
         var result = await emailService.SendAdminInviteAsync("admin@test.com", "Admin User", inviteUrl, "Admin");
 
         Assert.True(result.Success);
@@ -451,10 +451,10 @@ public class AccountTokenIntegrationTests : IClassFixture<CustomWebApplicationFa
     [Fact]
     public async Task R1_RedirectUrlValidator_ValidPaths()
     {
-        Assert.True(RedirectUrlValidator.IsValidInternalRedirect("/profilo.html"));
-        Assert.True(RedirectUrlValidator.IsValidInternalRedirect("/login.html?foo=bar"));
-        Assert.True(RedirectUrlValidator.IsValidInternalRedirect("/admin/utenti.html"));
-        Assert.True(RedirectUrlValidator.IsValidInternalRedirect("/reimposta-password.html?token=abc"));
+        Assert.True(RedirectUrlValidator.IsValidInternalRedirect("/account"));
+        Assert.True(RedirectUrlValidator.IsValidInternalRedirect("/accedi?foo=bar"));
+        Assert.True(RedirectUrlValidator.IsValidInternalRedirect("/admin/utenti"));
+        Assert.True(RedirectUrlValidator.IsValidInternalRedirect("/password/reimposta?token=abc"));
     }
 
     [Fact]
@@ -462,7 +462,7 @@ public class AccountTokenIntegrationTests : IClassFixture<CustomWebApplicationFa
     {
         Assert.False(RedirectUrlValidator.IsValidInternalRedirect("https://evil.com"));
         Assert.False(RedirectUrlValidator.IsValidInternalRedirect("//evil.com"));
-        Assert.False(RedirectUrlValidator.IsValidInternalRedirect("http://localhost:5001/profilo.html"));
+        Assert.False(RedirectUrlValidator.IsValidInternalRedirect("http://localhost:5001/account"));
         Assert.False(RedirectUrlValidator.IsValidInternalRedirect("ftp://example.com"));
     }
 
@@ -483,7 +483,7 @@ public class AccountTokenIntegrationTests : IClassFixture<CustomWebApplicationFa
     [Fact]
     public async Task R5_RedirectUrlValidator_Normalize()
     {
-        Assert.Equal("/profilo.html", RedirectUrlValidator.Normalize("/profilo.html"));
+        Assert.Equal("/account", RedirectUrlValidator.Normalize("/account"));
         Assert.Null(RedirectUrlValidator.Normalize("https://evil.com"));
         Assert.Null(RedirectUrlValidator.Normalize(null));
     }

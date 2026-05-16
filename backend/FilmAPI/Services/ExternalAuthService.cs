@@ -80,7 +80,7 @@ public class ExternalAuthService : IExternalAuthService
         var codeVerifier = GenerateCodeVerifier();
         var codeChallenge = GenerateCodeChallenge(codeVerifier);
 
-        redirectPath = RedirectUrlValidator.Normalize(redirectPath) ?? "/profilo.html";
+        redirectPath = RedirectUrlValidator.Normalize(redirectPath) ?? "/account";
 
         var stateEntity = new ExternalAuthState
         {
@@ -142,7 +142,7 @@ public class ExternalAuthService : IExternalAuthService
         var exchangeCode = await CreateExchangeCodeAsync(user.Id, provider, stateEntity.RedirectPath);
 
         var frontendUrl = GetFrontendBaseUrl();
-        var redirectUrl = $"{frontendUrl}/social-login-complete.html?code={Uri.EscapeDataString(exchangeCode)}&redirect={Uri.EscapeDataString(stateEntity.RedirectPath)}";
+        var redirectUrl = $"{frontendUrl}/accesso/social/callback?code={Uri.EscapeDataString(exchangeCode)}&redirect={Uri.EscapeDataString(stateEntity.RedirectPath)}";
 
         return new ExternalCallbackResult(exchangeCode, redirectUrl);
     }
