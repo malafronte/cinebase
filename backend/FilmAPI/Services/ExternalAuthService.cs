@@ -55,7 +55,7 @@ public class ExternalAuthService : IExternalAuthService
             {
                 Provider = "Google",
                 DisplayName = "Google",
-                AuthorizationUrl = GetFrontendBaseUrl() + "/auth/external/google/start"
+                AuthorizationUrl = GetFrontendBaseUrl() + "/api/auth/external/google/start"
             });
         }
 
@@ -65,7 +65,7 @@ public class ExternalAuthService : IExternalAuthService
             {
                 Provider = "Microsoft",
                 DisplayName = "Microsoft",
-                AuthorizationUrl = GetFrontendBaseUrl() + "/auth/external/microsoft/start"
+                AuthorizationUrl = GetFrontendBaseUrl() + "/api/auth/external/microsoft/start"
             });
         }
 

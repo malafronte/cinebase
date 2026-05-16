@@ -243,6 +243,12 @@ public static class AuthEndpoints
         MapExternalAuthEndpoints(endpoints);
     }
 
+    public static void MapExternalAuthCallbackEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        MapGoogleCallbackEndpoint(endpoints, "/auth/external/google/callback");
+        MapMicrosoftCallbackEndpoint(endpoints, "/auth/external/microsoft/callback");
+    }
+
     private static void MapExternalAuthEndpoints(IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/auth/external");
@@ -270,19 +276,7 @@ public static class AuthEndpoints
             }
         }).AllowAnonymous();
 
-        group.MapGet("/google/callback", async (string code, string state, IExternalAuthService service) =>
-        {
-            try
-            {
-                var result = await service.HandleCallbackAsync(ExternalLoginProvider.Google, code, state);
-                return Results.Redirect(result.RedirectUrl);
-            }
-            catch (InvalidOperationException ex)
-            {
-                var frontendUrl = (Environment.GetEnvironmentVariable("FRONTEND_BASE_URL") ?? "http://localhost:5001").TrimEnd('/');
-                return Results.Redirect($"{frontendUrl}/accedi?error={Uri.EscapeDataString(ex.Message)}");
-            }
-        }).AllowAnonymous();
+        MapGoogleCallbackEndpoint(group, "/google/callback");
 
         group.MapGet("/microsoft/start", async (string? redirect, HttpContext context, IExternalAuthService service) =>
         {
@@ -301,19 +295,7 @@ public static class AuthEndpoints
             }
         }).AllowAnonymous();
 
-        group.MapGet("/microsoft/callback", async (string code, string state, IExternalAuthService service) =>
-        {
-            try
-            {
-                var result = await service.HandleCallbackAsync(ExternalLoginProvider.Microsoft, code, state);
-                return Results.Redirect(result.RedirectUrl);
-            }
-            catch (InvalidOperationException ex)
-            {
-                var frontendUrl = (Environment.GetEnvironmentVariable("FRONTEND_BASE_URL") ?? "http://localhost:5001").TrimEnd('/');
-                return Results.Redirect($"{frontendUrl}/accedi?error={Uri.EscapeDataString(ex.Message)}");
-            }
-        }).AllowAnonymous();
+        MapMicrosoftCallbackEndpoint(group, "/microsoft/callback");
 
         group.MapPost("/exchange", async (ExternalExchangeRequestDTO dto, IExternalAuthService service) =>
         {
@@ -325,6 +307,40 @@ public static class AuthEndpoints
             catch (InvalidOperationException ex)
             {
                 return Results.BadRequest(ex.Message);
+            }
+        }).AllowAnonymous();
+    }
+
+    private static RouteHandlerBuilder MapGoogleCallbackEndpoint(IEndpointRouteBuilder endpoints, string routePattern)
+    {
+        return endpoints.MapGet(routePattern, async (string code, string state, IExternalAuthService service) =>
+        {
+            try
+            {
+                var result = await service.HandleCallbackAsync(ExternalLoginProvider.Google, code, state);
+                return Results.Redirect(result.RedirectUrl);
+            }
+            catch (InvalidOperationException ex)
+            {
+                var frontendUrl = (Environment.GetEnvironmentVariable("FRONTEND_BASE_URL") ?? "http://localhost:5001").TrimEnd('/');
+                return Results.Redirect($"{frontendUrl}/accedi?error={Uri.EscapeDataString(ex.Message)}");
+            }
+        }).AllowAnonymous();
+    }
+
+    private static RouteHandlerBuilder MapMicrosoftCallbackEndpoint(IEndpointRouteBuilder endpoints, string routePattern)
+    {
+        return endpoints.MapGet(routePattern, async (string code, string state, IExternalAuthService service) =>
+        {
+            try
+            {
+                var result = await service.HandleCallbackAsync(ExternalLoginProvider.Microsoft, code, state);
+                return Results.Redirect(result.RedirectUrl);
+            }
+            catch (InvalidOperationException ex)
+            {
+                var frontendUrl = (Environment.GetEnvironmentVariable("FRONTEND_BASE_URL") ?? "http://localhost:5001").TrimEnd('/');
+                return Results.Redirect($"{frontendUrl}/accedi?error={Uri.EscapeDataString(ex.Message)}");
             }
         }).AllowAnonymous();
     }

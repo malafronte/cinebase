@@ -256,35 +256,8 @@ api.MapGet("/config/frontend", (FrontendRuntimeConfig config) => Results.Ok(new
     }
 })).AllowAnonymous();
 
-// === Legacy root aliases (deprecated, will be removed in a later iteration) ===
-app.MapRegistiEndpoints();
-app.MapFilmsEndpoints();
-app.MapCinemasEndpoints();
-app.MapMediaEndpoints();
-app.MapCategorieEndpoints();
-app.MapAuthEndpoints();
-app.MapProfiloEndpoints();
-app.MapAdminUtentiEndpoints();
-app.MapProgrammazioneEndpoints();
-app.MapSaleEndpoints();
-app.MapShowsEndpoints();
-app.MapCheckoutEndpoints();
-app.MapCreditoEndpoints();
-app.MapValidazioneBigliettiEndpoints();
-app.MapShowCancellationEndpoints();
-
-// Legacy /config/frontend at root (deprecated)
-app.MapGet("/config/frontend", (FrontendRuntimeConfig config) => Results.Ok(new
-{
-    stripePublishableKey = config.StripePublishableKey,
-    legal = new
-    {
-        privacyPolicyVersion = config.PrivacyPolicyVersion,
-        termsConditionsVersion = config.TermsConditionsVersion,
-        cookiePolicyVersion = config.CookiePolicyVersion,
-        dpoEnabled = config.LegalDpoEnabled
-    }
-})).AllowAnonymous();
+// External OIDC callbacks stay reachable at root because providers redirect directly to them.
+app.MapExternalAuthCallbackEndpoints();
 
 // Stripe webhook — always at root (external callback, not an API endpoint)
 app.MapPagamentoEndpoints();

@@ -88,7 +88,7 @@ public class CinemaStaffAuthorizationIntegrationTests : IClassFixture<CustomWebA
 
         _factory.GoogleExternalAuth.UserInfoToReturn = new FilmAPI.Services.ExternalUserInfo("g-sub-staff", null, "staffsocial@test.com", "Staff Social", true);
         var noRedirectClient = _factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        var stateResponse = await noRedirectClient.GetAsync("/auth/external/google/start?redirect=/account");
+        var stateResponse = await noRedirectClient.GetAsync("/api/auth/external/google/start?redirect=/account");
         var redirectUrl = stateResponse.Headers.Location?.ToString();
         Assert.NotNull(redirectUrl);
         Assert.Contains("state=", redirectUrl);
@@ -111,7 +111,7 @@ public class CinemaStaffAuthorizationIntegrationTests : IClassFixture<CustomWebA
 
         _factory.MicrosoftExternalAuth.UserInfoToReturn = new FilmAPI.Services.ExternalUserInfo("ms-oid-staff", "9188040d-6c67-4c5b-b112-36a304b66dad", "staffmssocial@test.com", "Staff MS", true);
         var noRedirectClient = _factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        var stateResponse = await noRedirectClient.GetAsync("/auth/external/microsoft/start?redirect=/account");
+        var stateResponse = await noRedirectClient.GetAsync("/api/auth/external/microsoft/start?redirect=/account");
         var redirectUrl = stateResponse.Headers.Location?.ToString();
         Assert.NotNull(redirectUrl);
         Assert.Contains("state=", redirectUrl);

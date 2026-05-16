@@ -112,7 +112,7 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
 
     public HttpClient CreateAdminClient(int userId = 1)
     {
-        var client = CreateDefaultClient();
+        var client = CreateCanonicalApiClient();
         client.DefaultRequestHeaders.Add("X-Test-Role", "Admin");
         client.DefaultRequestHeaders.Add("X-Test-UserId", userId.ToString());
         return client;
@@ -120,7 +120,7 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
 
     public HttpClient CreatePowerUserClient(int userId = 1)
     {
-        var client = CreateDefaultClient();
+        var client = CreateCanonicalApiClient();
         client.DefaultRequestHeaders.Add("X-Test-Role", "PowerUser");
         client.DefaultRequestHeaders.Add("X-Test-UserId", userId.ToString());
         return client;
@@ -128,7 +128,7 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
 
     public HttpClient CreateUserClient(int userId = 1)
     {
-        var client = CreateDefaultClient();
+        var client = CreateCanonicalApiClient();
         client.DefaultRequestHeaders.Add("X-Test-Role", "User");
         client.DefaultRequestHeaders.Add("X-Test-UserId", userId.ToString());
         return client;
@@ -136,17 +136,22 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
 
     public HttpClient CreateAnonymousClient()
     {
-        return CreateDefaultClient();
+        return CreateCanonicalApiClient();
     }
 
     public HttpClient CreateAuthenticatedClient(string role, int userId = 1, string email = "test@test.com", string nome = "Test")
     {
-        var client = CreateDefaultClient();
+        var client = CreateCanonicalApiClient();
         client.DefaultRequestHeaders.Add("X-Test-Role", role);
         client.DefaultRequestHeaders.Add("X-Test-UserId", userId.ToString());
         client.DefaultRequestHeaders.Add("X-Test-Email", email);
         client.DefaultRequestHeaders.Add("X-Test-Nome", nome);
         return client;
+    }
+
+    private HttpClient CreateCanonicalApiClient()
+    {
+        return CreateDefaultClient(new CanonicalApiPathPrefixHandler());
     }
 
     public FakeStripePaymentGateway StripeGateway => _stripeGateway;
@@ -191,6 +196,76 @@ public class TestAuthHandler : AuthenticationHandler<AuthenticationSchemeOptions
         var ticket = new AuthenticationTicket(principal, "Test");
 
         return Task.FromResult(AuthenticateResult.Success(ticket));
+    }
+}
+
+internal sealed class CanonicalApiPathPrefixHandler : DelegatingHandler
+{
+    private static readonly string[] CanonicalApiRoots =
+    [
+        "/auth",
+        "/films",
+        "/cinemas",
+        "/shows",
+        "/checkout",
+        "/profilo",
+        "/registi",
+        "/categorie",
+        "/sale",
+        "/programmazione",
+        "/my-cinemas",
+        "/admin",
+        "/staff",
+        "/credito",
+        "/show-cancellations",
+        "/media/covers",
+        "/config/frontend"
+    ];
+
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        if (request.RequestUri is not null && ShouldPrefix(request.RequestUri.AbsolutePath))
+        {
+            var builder = new UriBuilder(request.RequestUri)
+            {
+                Path = "/api" + request.RequestUri.AbsolutePath
+            };
+
+            request.RequestUri = builder.Uri;
+        }
+
+        return base.SendAsync(request, cancellationToken);
+    }
+
+    private static bool ShouldPrefix(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return false;
+        }
+
+        if (path.StartsWith("/api", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (string.Equals(path, "/payments/stripe/webhook", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(path, "/auth/external/google/callback", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(path, "/auth/external/microsoft/callback", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        foreach (var root in CanonicalApiRoots)
+        {
+            if (string.Equals(path, root, StringComparison.OrdinalIgnoreCase)
+                || path.StartsWith(root + "/", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
 

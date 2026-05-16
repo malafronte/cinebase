@@ -43,7 +43,7 @@ Il punto è un altro:
 | --- | --- | --- |
 | FASE 0 - Baseline 5.2 e inventario residui | **Completata** | Baseline build/test fissata, matrice residui compilata e file classificati in `docs/project/dev_iteration/5.2/FASE0_BaselineInventarioResidui.md` |
 | FASE 1 - Decisione architetturale API-first e contratto runtime | **Completata** | Contratto runtime target e topologie supportate formalizzati in `DecisioneArchitetturale.md` e `FASE1_ContrattoRuntimeETopologie.md` |
-| FASE 2 - Backend canonico puro `/api` e `/media` | **Pianificata** | Rimozione alias root legacy e stabilizzazione superfici pubbliche API/media |
+| FASE 2 - Backend canonico puro `/api` e `/media` | **Completata** | Rimossi gli alias root legacy; backend canonico sotto `/api`; callback tecniche root residue documentate in `FASE2_BackendCanonicalOnly.md`; follow-up grep runtime frontend chiuso |
 | FASE 3 - Frontend canonical-only e rimozione compat layer | **Pianificata** | Eliminazione mapping `.html`, redirect legacy e parsing query storici |
 | FASE 4 - Refactor e alleggerimento di `frontend/CineBase.Web/Program.cs` | **Pianificata** | Trasformare il frontend hosted in host minimale/dev host, non in proxy applicativo |
 | FASE 5 - CORS first-class e separazione configurazione frontend/backend | **Pianificata** | Definire allowlist solide per dev, prod e preview |
@@ -143,6 +143,7 @@ Riferimento operativo di dettaglio:
 
 - `docs/project/dev_iteration/5.2/README_AGENT_5.2.md`
 - `docs/project/dev_iteration/5.2/FASE1_ContrattoRuntimeETopologie.md`
+- `docs/project/dev_iteration/5.2/FASE2_BackendCanonicalOnly.md`
 - `docs/project/dev_iteration/5.2/StrategiaPrerenderBuildTime.md`
 - `docs/project/dev_iteration/5.2/PreviewNoIndex.md`
 - [Tutorial confronto architetturale CineBase 5.1 vs 5.2 API-first vs SPA React](../../../tutorials/TUTORIAL_CONFRONTO_ARCHITETTURA_CINEBASE_API_FIRST_VS_SPA_REACT.md)
@@ -453,6 +454,15 @@ Verifiche:
 - vecchi root alias non esistono più;
 - test su `Location` e su endpoint media canonici verdi.
 
+Esito implementazione (2026-05-16):
+
+- rimossi da `backend/FilmAPI/Program.cs` gli alias root legacy delle API e `/config/frontend` root;
+- confermati come canonici `/api/*`, `/api/config/frontend` e `/api/media/covers`, con `/media/*` mantenuto per la lettura pubblica degli asset;
+- mantenute a root solo le callback tecniche esterne realmente motivate: `/payments/stripe/webhook`, `/auth/external/google/callback` e `/auth/external/microsoft/callback`;
+- suite backend verde con **434/434 PASS** e verifiche esplicite sui root alias rimossi in `tests/backend/Integration/ApiCanonicalNamespaceIntegrationTests.cs`;
+- chiuso anche il follow-up grep sul runtime frontend: `acquista.js` non hardcoda più `/api`, e i page script pubblici non reintroducono fallback `/media` same-origin fuori da `runtime-config.js`;
+- dettaglio operativo registrato in `docs/project/dev_iteration/5.2/FASE2_BackendCanonicalOnly.md`.
+
 ## FASE 3 - Frontend canonical-only e rimozione compat layer
 
 Obiettivo:
@@ -692,6 +702,7 @@ La raccomandazione è:
 - `docs/project/dev_iteration/5.2/DecisioneArchitetturale.md`
 - `docs/project/dev_iteration/5.2/FASE0_BaselineInventarioResidui.md`
 - `docs/project/dev_iteration/5.2/FASE1_ContrattoRuntimeETopologie.md`
+- `docs/project/dev_iteration/5.2/FASE2_BackendCanonicalOnly.md`
 - `docs/project/dev_iteration/5.2/README_AGENT_5.2.md`
 - `docs/project/dev_iteration/5.2/PreviewNoIndex.md`
 - [Tutorial confronto architetturale CineBase 5.1 vs 5.2 API-first vs SPA React](../../../tutorials/TUTORIAL_CONFRONTO_ARCHITETTURA_CINEBASE_API_FIRST_VS_SPA_REACT.md)

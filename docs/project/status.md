@@ -12,6 +12,7 @@ Data aggiornamento: 2026-05-16
 - Decisione architetturale 5.2 in `docs/project/dev_iteration/5.2/DecisioneArchitetturale.md`
 - Baseline FASE 0 5.2 in `docs/project/dev_iteration/5.2/FASE0_BaselineInventarioResidui.md`
 - Contratto runtime e topologie FASE 1 in `docs/project/dev_iteration/5.2/FASE1_ContrattoRuntimeETopologie.md`
+- Backend canonical-only FASE 2 in `docs/project/dev_iteration/5.2/FASE2_BackendCanonicalOnly.md`
 - Strategia SEO edge-compatible dettagliata in `docs/project/dev_iteration/5.2/StrategiaPrerenderBuildTime.md` e `docs/project/dev_iteration/5.2/PreviewNoIndex.md`
 - Tutorial di confronto architetturale: `docs/tutorials/TUTORIAL_CONFRONTO_ARCHITETTURA_CINEBASE_API_FIRST_VS_SPA_REACT.md`
 - Direzione fissata: target API-first, rimozione completa del compat layer legacy, frontend static-first, backend canonical-only e strategia SEO edge-compatible con `robots.txt`/`sitemap.xml` generati in pipeline, prerender build-time per i detail pubblici e preview deploy `noindex`
@@ -23,6 +24,23 @@ Data aggiornamento: 2026-05-16
 | --- | --- | --- | --- |
 | FASE 0 - Baseline 5.2 e inventario residui | **Completata** | 2026-05-16 | `docs/project/dev_iteration/5.2/FASE0_BaselineInventarioResidui.md`; baseline build/test fissata; matrice residui su frontend, backend, edge, test e docs; **432/432 PASS** |
 | FASE 1 - Decisione architetturale API-first e contratto runtime | **Completata** | 2026-05-16 | `DecisioneArchitetturale.md` esteso; nuovo `FASE1_ContrattoRuntimeETopologie.md`; topologie supportate ed esempi runtime/backend formalizzati |
+| FASE 2 - Backend canonico puro `/api` e `/media` | **Completata** | 2026-05-16 | `FASE2_BackendCanonicalOnly.md`; rimossi alias root legacy API e `/config/frontend` root; callback tecniche root residue documentate; follow-up grep chiuso su runtime frontend (`sendBeacon` API canonico e fallback media same-origin rimossi); **434/434 PASS** |
+
+### Aggiornamento post-FASE 2 — Hardening runtime frontend API-first
+
+Data: 2026-05-16
+
+- `frontend/CineBase.Web/wwwroot/js/pages/acquista.js`: il `sendBeacon` di rilascio hold non usa più un path hardcoded `/api/...`, ma la risoluzione canonica via runtime config.
+- `frontend/CineBase.Web/wwwroot/js/pages/home.js`, `scheda-film.js`, `programmazione.js`, `my-cinemas.js`, `films.js`: rimossi i fallback che forzavano `/media` same-origin; i page script delegano ora a `window.CineBaseRuntime.buildMediaUrl(...)` senza reintrodurre assunzioni nascoste di topologia.
+- Verifica grep finale sul runtime pubblico: nessun hardcoded `/api/...` residuo nei page script; residui intenzionali solo in `runtime-config.js` per la normalizzazione media e in `api.js` per l'endpoint canonico `buildApiRequestUrl('/media/covers')`.
+
+**Verifiche**:
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/acquista.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/home.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/scheda-film.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/programmazione.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/my-cinemas.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/films.js`: **OK**.
 
 ## Stato Iterazione 5.1
 

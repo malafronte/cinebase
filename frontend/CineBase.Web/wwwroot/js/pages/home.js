@@ -85,20 +85,7 @@ function buildFeaturedSelection(films, shows) {
 
 function getCoverImage(copertinaPath) {
   if (!copertinaPath) return "/assets/images/defaults/cover-default.jpg";
-  const runtimePath = window.CineBaseRuntime?.buildMediaUrl?.(copertinaPath);
-  if (runtimePath) {
-    return runtimePath;
-  }
-  if (copertinaPath.startsWith("/media/")) {
-    return `${copertinaPath}`;
-  }
-  if (!copertinaPath.includes("/") && !copertinaPath.startsWith("http")) {
-    return `/media/${copertinaPath}`;
-  }
-  if (copertinaPath.startsWith("http")) {
-    return copertinaPath;
-  }
-  return copertinaPath;
+  return window.CineBaseRuntime?.buildMediaUrl?.(copertinaPath) || copertinaPath;
 }
 
 function getDirectorName(film) {

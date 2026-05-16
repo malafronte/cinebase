@@ -14,6 +14,15 @@ let keepAliveInterval = null;
 let pollInterval = null;
 let zoomIndex = DEFAULT_ZOOM_INDEX;
 
+function buildCanonicalApiUrl(path) {
+  if (!path) return path;
+  if (window.CineBaseRuntime?.buildApiUrl) {
+    return window.CineBaseRuntime.buildApiUrl(path);
+  }
+
+  return path;
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
   if (!Auth?.isLoggedIn?.()) {
     const redirectUrl = window.location.pathname + window.location.search;
@@ -640,7 +649,7 @@ window.addEventListener('beforeunload', async () => {
     const token = holdToken;
     try {
       navigator.sendBeacon(
-        `/api/checkout/holds/${encodeURIComponent(token)}`,
+        buildCanonicalApiUrl(`/checkout/holds/${encodeURIComponent(token)}`),
         JSON.stringify({})
       );
     } catch {

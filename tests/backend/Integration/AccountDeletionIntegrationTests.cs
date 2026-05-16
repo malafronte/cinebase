@@ -589,7 +589,7 @@ public class AccountDeletionIntegrationTests : IClassFixture<CustomWebApplicatio
 
         _factory.GoogleExternalAuth.UserInfoToReturn = new ExternalUserInfo("g-sub-new-reg", null, "socialgone@test.com", "Reregistered User", true);
         var noRedirectClient = _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        var state = await noRedirectClient.GetAsync("/auth/external/google/start");
+        var state = await noRedirectClient.GetAsync("/api/auth/external/google/start");
         var redirectUrl = state.Headers.Location?.ToString();
         Assert.NotNull(redirectUrl);
         var stateParam = System.Web.HttpUtility.ParseQueryString(new Uri(redirectUrl).Query)["state"];

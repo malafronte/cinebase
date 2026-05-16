@@ -345,7 +345,7 @@ public class ExternalAuthIntegrationTests : IClassFixture<CustomWebApplicationFa
         var firstResult = await ExchangeCode(anonClient, code!);
         Assert.NotNull(firstResult.AccessToken);
 
-        var exchangeResponse = await anonClient.PostAsJsonAsync("/auth/external/exchange", new { code = code });
+        var exchangeResponse = await anonClient.PostAsJsonAsync("/api/auth/external/exchange", new { code = code });
         Assert.Equal(HttpStatusCode.BadRequest, exchangeResponse.StatusCode);
     }
 
@@ -355,7 +355,7 @@ public class ExternalAuthIntegrationTests : IClassFixture<CustomWebApplicationFa
         await _factory.ResetDatabaseAsync();
 
         var client = _factory.CreateAnonymousClient();
-        var exchangeResponse = await client.PostAsJsonAsync("/auth/external/exchange", new { code = "invalid-exchange-code" });
+        var exchangeResponse = await client.PostAsJsonAsync("/api/auth/external/exchange", new { code = "invalid-exchange-code" });
         Assert.Equal(HttpStatusCode.BadRequest, exchangeResponse.StatusCode);
     }
 
@@ -366,13 +366,13 @@ public class ExternalAuthIntegrationTests : IClassFixture<CustomWebApplicationFa
 
         var noRedirectClient = CreateNoRedirectClient();
 
-        var validResp = await noRedirectClient.GetAsync("/auth/external/google/start?redirect=/account");
+        var validResp = await noRedirectClient.GetAsync("/api/auth/external/google/start?redirect=/account");
         Assert.Equal(HttpStatusCode.Redirect, validResp.StatusCode);
         var validLocation = validResp.Headers.Location?.ToString();
         Assert.NotNull(validLocation);
         Assert.Contains("fake-provider.test", validLocation);
 
-        var invalidResp = await noRedirectClient.GetAsync("/auth/external/google/start?redirect=https://evil.com");
+        var invalidResp = await noRedirectClient.GetAsync("/api/auth/external/google/start?redirect=https://evil.com");
         Assert.Equal(HttpStatusCode.Redirect, invalidResp.StatusCode);
     }
 
@@ -517,7 +517,11 @@ public class ExternalAuthIntegrationTests : IClassFixture<CustomWebApplicationFa
 
     private static async Task<string?> StartExternalLogin(HttpClient noRedirectClient, string url)
     {
-        var response = await noRedirectClient.GetAsync(url);
+        var requestUrl = url.StartsWith("/api/", StringComparison.OrdinalIgnoreCase)
+            ? url
+            : "/api" + url;
+
+        var response = await noRedirectClient.GetAsync(requestUrl);
         if (response.StatusCode == HttpStatusCode.BadRequest)
             return null;
 
@@ -538,7 +542,7 @@ public class ExternalAuthIntegrationTests : IClassFixture<CustomWebApplicationFa
 
     private static async Task<AuthResponseDTO> ExchangeCode(HttpClient client, string exchangeCode)
     {
-        var exchangeResponse = await client.PostAsJsonAsync("/auth/external/exchange", new { code = exchangeCode });
+        var exchangeResponse = await client.PostAsJsonAsync("/api/auth/external/exchange", new { code = exchangeCode });
         exchangeResponse.EnsureSuccessStatusCode();
         var result = await exchangeResponse.Content.ReadFromJsonAsync<AuthResponseDTO>();
         return result!;

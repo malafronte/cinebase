@@ -94,7 +94,7 @@ public class LegalAcceptanceIntegrationTests : IClassFixture<CustomWebApplicatio
         var noRedirectClient = CreateNoRedirectClient();
         var anonClient = _factory.CreateAnonymousClient();
 
-        var state = await noRedirectClient.GetAsync("/auth/external/google/start");
+        var state = await noRedirectClient.GetAsync("/api/auth/external/google/start");
         var redirectUrl = state.Headers.Location?.ToString();
         Assert.NotNull(redirectUrl);
         var stateParam = ExtractQueryParam(redirectUrl, "state");
@@ -107,7 +107,7 @@ public class LegalAcceptanceIntegrationTests : IClassFixture<CustomWebApplicatio
         var codeParam = ExtractQueryParam(location, "code");
         Assert.NotNull(codeParam);
 
-        var exchangeResponse = await anonClient.PostAsJsonAsync("/auth/external/exchange", new ExternalExchangeRequestDTO { Code = codeParam });
+        var exchangeResponse = await anonClient.PostAsJsonAsync("/api/auth/external/exchange", new ExternalExchangeRequestDTO { Code = codeParam });
         Assert.Equal(HttpStatusCode.OK, exchangeResponse.StatusCode);
         var authResult = await exchangeResponse.Content.ReadFromJsonAsync<AuthResponseDTO>();
         Assert.NotNull(authResult);
@@ -170,7 +170,7 @@ public class LegalAcceptanceIntegrationTests : IClassFixture<CustomWebApplicatio
         await _factory.ResetDatabaseAsync();
 
         var client = _factory.CreateAnonymousClient();
-        var response = await client.GetAsync("/config/frontend");
+        var response = await client.GetAsync("/api/config/frontend");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         var json = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();

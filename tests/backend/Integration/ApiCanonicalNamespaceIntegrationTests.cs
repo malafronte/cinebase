@@ -398,6 +398,65 @@ public class ApiCanonicalNamespaceIntegrationTests : IClassFixture<CustomWebAppl
         Assert.Equal("/api/admin/utenti/2", inviteResponse.Headers.Location?.ToString());
     }
 
+    [Fact]
+    public async Task API7_MediaUpload_WorksUnderCanonicalApiNamespace()
+    {
+        await _factory.ResetDatabaseAsync();
+
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Test-Role", "PowerUser");
+        client.DefaultRequestHeaders.Add("X-Test-UserId", "1");
+
+        using var content = CreateCoverUploadContent();
+        var response = await client.PostAsync("/api/media/covers", content);
+        response.EnsureSuccessStatusCode();
+
+        var payload = await response.Content.ReadFromJsonAsync<MediaUploadResultDTO>();
+        Assert.NotNull(payload);
+        Assert.StartsWith("/media/covers/", payload.Path, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task API8_LegacyRootAliases_AreRemoved_ButTechnicalRootCallbacksRemain()
+    {
+        await _factory.ResetDatabaseAsync();
+
+        var rawClient = _factory.CreateClient();
+
+        var loginResponse = await rawClient.PostAsJsonAsync("/auth/login", new LoginRequestDTO
+        {
+            Email = "nobody@test.com",
+            Password = "Password123!"
+        });
+        Assert.Equal(HttpStatusCode.NotFound, loginResponse.StatusCode);
+
+        var configResponse = await rawClient.GetAsync("/config/frontend");
+        Assert.Equal(HttpStatusCode.NotFound, configResponse.StatusCode);
+
+        var filmsResponse = await rawClient.GetAsync("/films");
+        Assert.Equal(HttpStatusCode.NotFound, filmsResponse.StatusCode);
+
+        using var legacyContent = CreateCoverUploadContent();
+        var mediaUploadResponse = await rawClient.PostAsync("/media/covers", legacyContent);
+        Assert.Equal(HttpStatusCode.NotFound, mediaUploadResponse.StatusCode);
+
+        var noRedirectClient = _factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false
+        });
+        var callbackResponse = await noRedirectClient.GetAsync("/auth/external/google/callback?code=fake-auth-code&state=invalid-state");
+        Assert.Equal(HttpStatusCode.Redirect, callbackResponse.StatusCode);
+    }
+
+    private static MultipartFormDataContent CreateCoverUploadContent()
+    {
+        var content = new MultipartFormDataContent();
+        var fileContent = new ByteArrayContent([137, 80, 78, 71]);
+        fileContent.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/png");
+        content.Add(fileContent, "file", "cover.png");
+        return content;
+    }
+
     private static string? ExtractQueryParam(string? url, string paramName)
     {
         if (string.IsNullOrWhiteSpace(url))

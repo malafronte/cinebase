@@ -2,6 +2,31 @@
 
 ## 2026-05-16
 
+### Iterazione 5.2 - FASE 2 completata: backend canonical-only sotto `/api` e `/media`
+
+#### Added - Deliverable operativo della fase
+- `docs/project/dev_iteration/5.2/FASE2_BackendCanonicalOnly.md`: documenta la rimozione degli alias root legacy backend, la distinzione tra `/api/*`, `/api/media/covers` e `/media/*`, e le sole callback tecniche mantenute a root con motivazione esplicita.
+
+#### Changed - Backend e suite test
+- `backend/FilmAPI/Program.cs`: rimossi gli alias root legacy delle API e `GET /config/frontend` a root; mantenuti solo `POST /payments/stripe/webhook` e le callback OIDC root deliberate.
+- `backend/FilmAPI/Endpoints/AuthEndpoints.cs`: estratte le callback Google/Microsoft in mapping dedicati, così le route browser-consumate restano canoniche sotto `/api/auth/external/*` mentre le callback provider restano raggiungibili a root.
+- `backend/FilmAPI/Services/ExternalAuthService.cs`: gli authorization URL esposti al frontend puntano ora ai path canonici `/api/auth/external/google/start` e `/api/auth/external/microsoft/start`.
+- `frontend/CineBase.Web/wwwroot/js/pages/acquista.js`: il `sendBeacon` di rilascio hold usa ora la risoluzione canonica dell'API runtime invece di un path hardcoded same-origin.
+- `frontend/CineBase.Web/wwwroot/js/pages/home.js`, `scheda-film.js`, `programmazione.js`, `my-cinemas.js`, `films.js`: rimossi i fallback che reintroducevano `/media` same-origin fuori da `runtime-config.js`.
+- `tests/backend/Integration/CustomWebApplicationFactory.cs`: introdotto un adapter di test che riallinea a `/api` i vecchi path root della suite storica, lasciando esclusi webhook Stripe e callback OIDC root legittime.
+- `tests/backend/Integration/ApiCanonicalNamespaceIntegrationTests.cs`: aggiunti test espliciti su upload media canonico e assenza dei root alias legacy.
+- `docs/project/dev_iteration/5.2/PianoDiLavoro.md`, `docs/project/dev_iteration/5.2/README_AGENT_5.2.md` e `docs/project/status.md`: aggiornati con il completamento della FASE 2.
+
+#### Verified
+- `dotnet build tests/backend/FilmAPI.Tests.csproj`: **OK**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **434/434 PASS**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/acquista.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/home.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/scheda-film.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/programmazione.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/my-cinemas.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/films.js`: **OK**.
+
 ### Iterazione 5.2 - FASE 1 completata: formalizza contratto runtime e topologie supportate
 
 #### Added - Nuovo riferimento operativo della fase

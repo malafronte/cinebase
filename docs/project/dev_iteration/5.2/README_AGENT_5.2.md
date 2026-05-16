@@ -8,8 +8,9 @@ Briefing rapido da far leggere a un agent prima di iniziare qualunque attività 
 2. `docs/project/dev_iteration/5.2/FASE0_BaselineInventarioResidui.md`
 3. `docs/project/dev_iteration/5.2/DecisioneArchitetturale.md`
 4. `docs/project/dev_iteration/5.2/FASE1_ContrattoRuntimeETopologie.md`
-5. `docs/project/dev_iteration/5.2/StrategiaPrerenderBuildTime.md`
-6. `docs/project/dev_iteration/5.2/PreviewNoIndex.md`
+5. `docs/project/dev_iteration/5.2/FASE2_BackendCanonicalOnly.md`
+6. `docs/project/dev_iteration/5.2/StrategiaPrerenderBuildTime.md`
+7. `docs/project/dev_iteration/5.2/PreviewNoIndex.md`
 
 ## Direzione vincolante della 5.2
 
@@ -58,6 +59,7 @@ Prima di iniziare leggi questi documenti e usali come fonte autorevole:
 - docs/project/dev_iteration/5.2/FASE0_BaselineInventarioResidui.md
 - docs/project/dev_iteration/5.2/DecisioneArchitetturale.md
 - docs/project/dev_iteration/5.2/FASE1_ContrattoRuntimeETopologie.md
+- docs/project/dev_iteration/5.2/FASE2_BackendCanonicalOnly.md
 - docs/project/dev_iteration/5.2/StrategiaPrerenderBuildTime.md
 - docs/project/dev_iteration/5.2/PreviewNoIndex.md
 
