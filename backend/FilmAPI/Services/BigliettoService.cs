@@ -212,15 +212,46 @@ public class BigliettoService : IBigliettoService
 
     private string BuildValidationUrl(string ticketCode)
     {
-        var baseUrl = Environment.GetEnvironmentVariable("TICKET_VALIDATION_BASE_URL");
-        if (string.IsNullOrWhiteSpace(baseUrl))
-        {
-            var frontendBaseUrl = Environment.GetEnvironmentVariable("FRONTEND_BASE_URL") ?? "http://localhost:5001";
-            baseUrl = $"{frontendBaseUrl.TrimEnd('/')}/admin/biglietti/validazione";
-        }
+        var baseUrl = ResolveValidationBaseUrl(
+            Environment.GetEnvironmentVariable("TICKET_VALIDATION_BASE_URL"),
+            Environment.GetEnvironmentVariable("FRONTEND_BASE_URL"));
 
         var separator = baseUrl.Contains('?', StringComparison.Ordinal) ? "&" : "?";
         return $"{baseUrl}{separator}codice={Uri.EscapeDataString(ticketCode)}";
+    }
+
+    internal static string ResolveValidationBaseUrl(string? configuredValidationBaseUrl, string? frontendBaseUrl)
+    {
+        var configured = configuredValidationBaseUrl?.Trim();
+        var frontend = NormalizeFrontendBaseUrl(frontendBaseUrl);
+
+        if (string.IsNullOrWhiteSpace(configured))
+        {
+            return frontend + "/admin/biglietti/validazione";
+        }
+
+        if (Uri.TryCreate(configured, UriKind.Absolute, out _))
+        {
+            return configured;
+        }
+
+        if (configured.StartsWith('/'))
+        {
+            return frontend + configured;
+        }
+
+        return frontend + "/" + configured.TrimStart('/');
+    }
+
+    private static string NormalizeFrontendBaseUrl(string? frontendBaseUrl)
+    {
+        var normalized = frontendBaseUrl?.Trim();
+        if (string.IsNullOrWhiteSpace(normalized))
+        {
+            normalized = "http://localhost:5001";
+        }
+
+        return normalized.TrimEnd('/');
     }
 
     private async Task<string> GenerateUniqueTicketCodeAsync()

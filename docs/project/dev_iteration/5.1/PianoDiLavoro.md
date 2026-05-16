@@ -22,8 +22,8 @@ Branch target suggerito: `dev_iteration_5_1`
 | FASE 6 - SEO reale per superfici pubbliche ad alto valore | **Completata** | 2026-05-16 | Home/programmazione con HTML iniziale più utile; detail film/cinema con metadata e structured data server-assisted; base chiara per prerender futuro |
 | FASE 7 - Predisposizione deploy dual-mode: ASP.NET Core hosted + edge export | **Completata** | 2026-05-16 | `runtime-config.js`, proxy `/media`, CORS backend allineato al dominio frontend e artefatti edge (`_redirects`, `vercel.json`, manifest, `README.md`); 398/398 PASS |
 | FASE 8 - Strategia alternativa conservativa e fallback plan | **Non necessaria** | 2026-05-16 | Piano B già documentato, ma non attivato: `/api` è stato introdotto con successo in FASE 2 |
-| FASE 9 - Test automatici, smoke routing e verifiche manuali | **Da fare** | - | Nessuna regressione su auth, checkout, admin, deep link, metadata e routing; verificare esplicitamente anche i 3 limiti dual-mode residui (`query -> path`, SEO detail hosted-only, `robots`/`sitemap` hosted-only) |
-| FASE 10 - Documentazione finale, cutover e rollback | **Da fare** | - | Changelog, status, note deploy, criteri di accettazione, consuntivo FASE 4.1, decisione finale sui limiti dual-mode residui e piano di phase-out compat layer |
+| FASE 9 - Test automatici, smoke routing e verifiche manuali | **Completata** | 2026-05-16 | Build backend/frontend/test OK; 427/427 PASS; smoke hosted e browser Edge headless su route critiche; gap dual-mode classificati: query -> path `accettato`, SEO detail hosted-only `follow-up`, `robots`/`sitemap` hosted-only `pre-cutover edge` |
+| FASE 10 - Documentazione finale, cutover e rollback | **Completata** | 2026-05-16 | Changelog, status e note deploy allineati; cutover hosted approvato; piano di rollback e phase-out compat layer formalizzati |
 
 ---
 
@@ -1289,6 +1289,53 @@ Priorità consigliata per un futuro cutover edge reale:
 - nessuna regressione critica manuale nei flussi principali;
 - i 3 limiti dual-mode residui sono verificati e classificati come `accettato per il cutover`, `da chiudere prima del cutover edge` oppure `follow-up esplicito`.
 
+## 18.10 Esito implementazione
+
+Data completamento: 2026-05-16
+
+- `tests/backend/Integration/ApiCanonicalNamespaceIntegrationTests.cs`: introdotti 6 test per fissare la parità del namespace canonico `/api` su auth, social exchange, catalogo, checkout, profilo, admin utenti e header `Location` coerenti sulle `201 Created`.
+- `tests/backend/Integration/FrontendHostedSmokeTests.cs`: introdotti 23 smoke test sul frontend hosted per route canoniche, redirect legacy `.html`, promozione query -> path in hosted mode, `robots.txt`, `sitemap.xml`, header SEO e classificazione dei limiti edge.
+- `tests/backend/FilmAPI.Tests.csproj`: aggiunto riferimento al progetto `frontend/CineBase.Web`, così la suite può hostare direttamente il frontend ASP.NET Core durante la fase di smoke.
+- `frontend/CineBase.Web/FrontendAssemblyMarker.cs`: aggiunto marker pubblico minimale per supportare `WebApplicationFactory` senza accoppiare la suite test al file top-level `Program.cs` del frontend.
+- `backend/FilmAPI/Endpoints/EndpointRouteLocation.cs`: introdotto helper condiviso per mantenere canonici gli header `Location` quando gli endpoint POST vengono chiamati sotto `/api/*`; gli alias root legacy restano disponibili, ma la risposta canonica non regredisce più al path deprecated.
+- `frontend/CineBase.Web/Program.cs`: corretto il rendering della structured data nei detail hosted; gli smoke FASE 9 hanno evidenziato che le chiavi JSON-LD `@context` e `@type` non venivano serializzate correttamente, quindi la generazione è stata riscritta in forma esplicita tramite dizionari serializzati.
+- `frontend/CineBase.Web/wwwroot/css/styles.css`: rimossi due riferimenti `.html` puramente commentali, per ridurre i falsi positivi nel grep strutturale finale.
+
+Verifiche eseguite:
+
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: OK, 0 warning, 0 errori.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: OK, 0 warning, 0 errori.
+- `dotnet build tests/backend/FilmAPI.Tests.csproj`: OK, 0 warning, 0 errori.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: 427/427 PASS, 0 FAIL, 0 SKIP.
+- `node --check` su `routes.js`, `runtime-config.js`, `api.js`, `auth.js`, `route-guard.js`, `template-loader.js`, `admin-shell.js`, `navbar.js`, `programmazione.js`, `scheda-film.js`, `my-cinemas.js`, `profilo.js`, `pagamento.js`, `shows.js`: OK.
+- Grep strutturali:
+  - nessun `http://localhost:5000` o `http://localhost:5001` residuo in `frontend/CineBase.Web/wwwroot`;
+  - nessun redirect hardcoded `window.location` verso `.html` in `frontend/CineBase.Web/wwwroot/js`;
+  - riferimenti `.html` residui solo nei compat layer intenzionali (`routes.js` per il mapping legacy e `template-loader.js` per il caricamento dei componenti statici).
+- Smoke browser reale via Microsoft Edge headless:
+  - superfici pubbliche: `/`, `/programmazione`, `/film/{id}`, `/cinema/{id}`, `/privacy`;
+  - auth/utility: `/accedi`, `/registrati`, `/password/dimenticata`, `/password/reimposta`;
+  - route protette: anonimo su `/account` -> redirect a login; utente autenticato su `/account` -> rendering corretto;
+  - guard admin: utente autenticato su `/admin` -> ritorno alla home con query `forbidden` consumata da `home.js`; admin autenticato -> accesso corretto a `/admin`, `/admin/films`, `/admin/shows`, `/admin/sale`, `/admin/utenti`, `/admin/rimborsi/revisioni`, `/admin/biglietti/validazione`, `/admin/credito/ricariche`;
+  - deep link utente: `/prenotazione/posti/{showId}`, `/prenotazione/pagamento/{orderId}`, `/prenotazione/esito/{orderId}` caricati con backend/frontend reali locali.
+
+Classificazione finale dei 3 limiti dual-mode residui:
+
+1. **Promozione query -> path dei legacy detail**
+   - Hosted mode ASP.NET Core: verificata e ancora completa su `id`, `IdCinema`, `showId` e `orderId`.
+   - Artefatti edge: verificato il comportamento declassato ma coerente e documentato (`_redirects` e `routes-manifest.json`), con redirect al path canonico base e query preservata.
+   - Classificazione finale FASE 9: **accettato per il cutover**.
+
+2. **Enrichment SEO server-assisted di `/film/{id}` e `/cinema/{id}`**
+   - Hosted mode: verificata la presenza del primo HTML arricchito con `title`, `description`, `canonical`, metadata social e structured data corretta (`Movie`, `MovieTheater`).
+   - Pure static/edge mode: confermato che la pagina resta funzionale, ma non mantiene la stessa ricchezza del primo HTML senza prerender o logica edge dedicata.
+   - Classificazione finale FASE 9: **follow-up esplicito**.
+
+3. **`robots.txt` e `sitemap.xml` generati dal frontend hosted**
+   - Hosted mode: verificati raggiungibilità, coerenza con host corrente e assenza di regressioni dopo la FASE 7.
+   - Artefatti edge: confermato che non promettono parità totale su questo punto e che il gap è già documentato come differenza esplicita.
+   - Classificazione finale FASE 9: **da chiudere prima del cutover edge** se il target diventa davvero un deploy statico orientato all'indicizzazione; finché il target resta hosted, può restare differenza documentata.
+
 ---
 
 ## 19) FASE 10 - Documentazione finale, cutover e rollback
@@ -1351,6 +1398,25 @@ L'iterazione può essere chiusa solo se:
 7. il piano di rimozione del compat layer legacy è documentato;
 8. i limiti dual-mode residui sono stati classificati esplicitamente come `accettati`, `pre-cutover edge` o `follow-up`.
 
+Tutti gli 8 criteri risultano soddisfatti al 2026-05-16.
+
+## 19.5 Esito implementazione
+
+Data completamento: 2026-05-16
+
+- `docs/project/status.md`, `docs/project/changelog.md` e `frontend/CineBase.Web/edge/README.md` sono stati aggiornati per riflettere la chiusura formale della FASE 10 e la decisione finale di cutover.
+- Decisione di cutover: il target approvato a fine iterazione è il frontend hosted su ASP.NET Core con proxy same-origin `/api` + `/media`; gli artefatti edge restano pronti per prove tecniche o preview, ma non costituiscono ancora un cutover pubblico approvato con parità SEO.
+- Route canoniche ufficiali: restano quelle elencate nel `§4`, esposte dal manifest `frontend/CineBase.Web/wwwroot/js/routes.js` e replicate in `frontend/CineBase.Web/edge/routes-manifest.json`.
+- Route legacy da deprecare: tutte le `.html` pubbliche/protette/admin, gli alias API root pre-`/api`, i fallback senza identificativo `/film` e `/prenotazione/*`, e il parsing query legacy mantenuto nei page script come rete di sicurezza.
+- Durata prevista del compat layer: mantenere attivi tutti i layer legacy per l'intera prima finestra di stabilizzazione post-cutover hosted; nessuna rimozione nella 5.1 e nessuna rimozione simultanea di canonical + legacy nello stesso rilascio.
+- Esito finale della classificazione FASE 4.1: `attivo` per routing server-side, manifest `routes.js`, route guard, loader e page script canonici; `compat` per redirect `*.html`, mapping `LEGACY_TO_NAME`, parsing query legacy e fallback server-side senza identificativo; `rimosso` per `footer-admin.html`, reference runtime admin orfane, export `routes.js` non consumati, eventi `routeguard:*` senza listener e `API.getAccountSecurity()` ridondante.
+- Strategia finale hosted vs edge: hosted ASP.NET Core approvato per il cutover immediato; edge/static compatibile ma destinato solo a preview, follow-up tecnico o futuro cutover esplicito.
+- Comportamento atteso dei redirect legacy: in hosted mode resta la promozione completa query -> path su detail e checkout; in edge mode il redirect degrada in modo documentato verso il path canonico base con query preservata.
+- Scope reale della parità SEO: home, programmazione, metadata minimi, canonical e noindex restano coerenti nei due modi; l'enrichment server-assisted dei detail `/film/{id}` e `/cinema/{id}` resta hosted-only finché non esiste prerender o rendering edge dedicato.
+- Strategia finale per `robots.txt` e `sitemap.xml` in caso di cutover edge: preferire generazione statica in pipeline come soluzione target; finché questa automazione non esiste, un cutover edge orientato all'indicizzazione non è approvato.
+- Piano di phase-out del compat layer: mantenere invariati alias API root e redirect `.html` nel primo rilascio post-iterazione; monitorare log/accessi su alias API root, redirect `.html` e fallback senza identificativo; rimuovere per primi gli alias API root in una fase dedicata; rivalutare poi fallback senza identificativo e parsing query legacy; tenere i redirect 301 delle `.html` come ultimo layer da rimuovere, oppure mantenerli se il costo resta trascurabile e il traffico legacy persiste.
+- Rollback plan operativo: ripuntare il traffico al frontend hosted, conservare attivi alias API root e redirect `.html`, disattivare solo le regole che mostrano regressioni nei flow critici e non rimuovere mai nello stesso rollback sia il path canonico sia il path legacy corrispondente.
+
 ---
 
 ## 20) Strategia dettagliata per Cloudflare Pages o Vercel
@@ -1408,23 +1474,23 @@ Non eseguire ancora il deploy edge, ma produrre:
 
 ## 22) Check-list finale per l'agente AI
 
-- [ ] Baseline build/test acquisita
-- [ ] Inventario route legacy e route canoniche completato
-- [ ] Manifest route frontend creato
-- [ ] Runtime config frontend creata
-- [ ] API canoniche `/api/*` introdotte
-- [ ] Compat layer API legacy definito e testato
-- [ ] Clean routes frontend introdotte
-- [ ] Redirect legacy `.html` introdotti
-- [ ] Auth redirect, profilo, checkout e admin aggiornati
-- [ ] Metadata SEO minimi aggiunti
-- [ ] `robots.txt` e `sitemap.xml` introdotti
-- [ ] Artefatti edge `_redirects` / `vercel.json` predisposti
-- [ ] Build backend/frontend/test verdi
-- [ ] `node --check` dei file critici verde
-- [ ] Smoke HTTP e smoke manuale principali verdi
-- [ ] Decisione esplicita sui limiti dual-mode residui
-- [ ] `status.md` e `changelog.md` aggiornati
+- [x] Baseline build/test acquisita
+- [x] Inventario route legacy e route canoniche completato
+- [x] Manifest route frontend creato
+- [x] Runtime config frontend creata
+- [x] API canoniche `/api/*` introdotte
+- [x] Compat layer API legacy definito e testato
+- [x] Clean routes frontend introdotte
+- [x] Redirect legacy `.html` introdotti
+- [x] Auth redirect, profilo, checkout e admin aggiornati
+- [x] Metadata SEO minimi aggiunti
+- [x] `robots.txt` e `sitemap.xml` introdotti
+- [x] Artefatti edge `_redirects` / `vercel.json` predisposti
+- [x] Build backend/frontend/test verdi
+- [x] `node --check` dei file critici verde
+- [x] Smoke HTTP e smoke manuale principali verdi
+- [x] Decisione esplicita sui limiti dual-mode residui
+- [x] `status.md` e `changelog.md` aggiornati
 
 ---
 

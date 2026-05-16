@@ -655,18 +655,24 @@ static object BuildFilmStructuredData(string canonicalUrl, string description, s
     var directorName = string.Join(' ', new[] { film.RegistaNome, film.RegistaCognome }.Where(v => !string.IsNullOrWhiteSpace(v))).Trim();
     var genres = (film.Categorie ?? []).Select(c => c.Nome).Where(n => !string.IsNullOrWhiteSpace(n)).ToArray();
 
-    return new
+    return new Dictionary<string, object?>
     {
-        @context = "https://schema.org",
-        @type = "Movie",
-        name = film.Titolo,
-        description,
-        url = canonicalUrl,
-        image = string.IsNullOrWhiteSpace(imageUrl) ? null : imageUrl,
-        duration = film.Durata > 0 ? $"PT{film.Durata}M" : null,
-        datePublished = film.DataRilascio?.ToString("yyyy-MM-dd"),
-        director = string.IsNullOrWhiteSpace(directorName) ? null : new { @type = "Person", name = directorName },
-        genre = genres.Length == 0 ? null : genres
+        ["@context"] = "https://schema.org",
+        ["@type"] = "Movie",
+        ["name"] = film.Titolo,
+        ["description"] = description,
+        ["url"] = canonicalUrl,
+        ["image"] = string.IsNullOrWhiteSpace(imageUrl) ? null : imageUrl,
+        ["duration"] = film.Durata > 0 ? $"PT{film.Durata}M" : null,
+        ["datePublished"] = film.DataRilascio?.ToString("yyyy-MM-dd"),
+        ["director"] = string.IsNullOrWhiteSpace(directorName)
+            ? null
+            : new Dictionary<string, object?>
+            {
+                ["@type"] = "Person",
+                ["name"] = directorName
+            },
+        ["genre"] = genres.Length == 0 ? null : genres
     };
 }
 
@@ -674,20 +680,20 @@ static object BuildCinemaStructuredData(string canonicalUrl, string description,
 {
     var cinema = schedule.Cinema!;
 
-    return new
+    return new Dictionary<string, object?>
     {
-        @context = "https://schema.org",
-        @type = "MovieTheater",
-        name = cinema.Nome,
-        description,
-        url = canonicalUrl,
-        telephone = string.IsNullOrWhiteSpace(cinema.Telefono) ? null : cinema.Telefono,
-        address = new
+        ["@context"] = "https://schema.org",
+        ["@type"] = "MovieTheater",
+        ["name"] = cinema.Nome,
+        ["description"] = description,
+        ["url"] = canonicalUrl,
+        ["telephone"] = string.IsNullOrWhiteSpace(cinema.Telefono) ? null : cinema.Telefono,
+        ["address"] = new Dictionary<string, object?>
         {
-            @type = "PostalAddress",
-            streetAddress = string.IsNullOrWhiteSpace(cinema.Indirizzo) ? null : cinema.Indirizzo,
-            addressLocality = string.IsNullOrWhiteSpace(cinema.Citta) ? null : cinema.Citta,
-            addressCountry = "IT"
+            ["@type"] = "PostalAddress",
+            ["streetAddress"] = string.IsNullOrWhiteSpace(cinema.Indirizzo) ? null : cinema.Indirizzo,
+            ["addressLocality"] = string.IsNullOrWhiteSpace(cinema.Citta) ? null : cinema.Citta,
+            ["addressCountry"] = "IT"
         }
     };
 }

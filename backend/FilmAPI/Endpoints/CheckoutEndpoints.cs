@@ -93,6 +93,7 @@ public static class CheckoutEndpoints
 
         checkoutGroup.MapPost("/orders", async (
             CreateOrdineRequestDTO dto,
+            HttpContext context,
             ClaimsPrincipal user,
             ICheckoutService service) =>
         {
@@ -103,7 +104,7 @@ public static class CheckoutEndpoints
             try
             {
                 var result = await service.CreateOrdineAsync(userId, dto);
-                return Results.Created($"/checkout/orders/{result.Id}", result);
+                return Results.Created(EndpointRouteLocation.BuildCreatedLocation(context, $"/checkout/orders/{result.Id}"), result);
             }
             catch (ArgumentException ex)
             {

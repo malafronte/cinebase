@@ -28,6 +28,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\backend\FilmAPI\FilmAPI.csproj" />
+    <ProjectReference Include="..\..\frontend\CineBase.Web\CineBase.Web.csproj" />
   </ItemGroup>
 
 </Project>

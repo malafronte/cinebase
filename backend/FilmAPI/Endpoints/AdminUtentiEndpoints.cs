@@ -41,7 +41,7 @@ public static class AdminUtentiEndpoints
                     context.Request.Headers.UserAgent.ToString());
 
                 var result = await service.CreateInviteAsync(dto, requestingUserId.Value, ctx);
-                return Results.Created($"/admin/utenti/{result.Id}", result);
+                return Results.Created(EndpointRouteLocation.BuildCreatedLocation(context, $"/admin/utenti/{result.Id}"), result);
             }
             catch (InvalidOperationException ex)
             {

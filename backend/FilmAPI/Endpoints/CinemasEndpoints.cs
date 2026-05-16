@@ -29,10 +29,10 @@ public static class CinemasEndpoints
             return result is null ? Results.NotFound() : Results.Ok(result);
         }).AllowAnonymous();
 
-        group.MapPost("", async (CinemaCreateDTO dto, ICinemaService service) =>
+        group.MapPost("", async (CinemaCreateDTO dto, HttpContext context, ICinemaService service) =>
         {
             var result = await service.CreateAsync(dto);
-            return Results.Created($"/cinemas/{result.Id}", result);
+            return Results.Created(EndpointRouteLocation.BuildCreatedLocation(context, $"/cinemas/{result.Id}"), result);
         }).RequireAuthorization("AdminOnly");
 
         group.MapPut("/{id}", async (int id, CinemaUpdateDTO dto, ICinemaService service) =>

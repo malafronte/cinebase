@@ -19,12 +19,12 @@ public static class CategorieEndpoints
             return result is null ? Results.NotFound() : Results.Ok(result);
         }).AllowAnonymous();
 
-        group.MapPost("", async (CategoriaCreateDTO dto, ICategoriaService service) =>
+        group.MapPost("", async (CategoriaCreateDTO dto, HttpContext context, ICategoriaService service) =>
         {
             try
             {
                 var result = await service.CreateAsync(dto);
-                return Results.Created($"/categorie/{result.Id}", result);
+                return Results.Created(EndpointRouteLocation.BuildCreatedLocation(context, $"/categorie/{result.Id}"), result);
             }
             catch (ArgumentException ex)
             {

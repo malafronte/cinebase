@@ -13,7 +13,7 @@ public static class SaleEndpoints
             await service.GetByCinemaAsync(cinemaId))
             .AllowAnonymous();
 
-        group.MapPost("", async (int cinemaId, SalaCreateDTO dto, ISalaService service) =>
+        group.MapPost("", async (int cinemaId, SalaCreateDTO dto, HttpContext context, ISalaService service) =>
         {
             if (dto.CinemaId != cinemaId)
                 return Results.BadRequest("Il cinemaId nel body non corrisponde a quello nella route.");
@@ -21,7 +21,7 @@ public static class SaleEndpoints
             try
             {
                 var result = await service.CreateAsync(dto);
-                return Results.Created($"/sale/{result.Id}", result);
+                return Results.Created(EndpointRouteLocation.BuildCreatedLocation(context, $"/sale/{result.Id}"), result);
             }
             catch (ArgumentException ex)
             {

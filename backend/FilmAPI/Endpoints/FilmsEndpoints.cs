@@ -28,12 +28,12 @@ public static class FilmsEndpoints
             return result is null ? Results.NotFound() : Results.Ok(result);
         }).AllowAnonymous();
 
-        group.MapPost("", async (FilmCreateDTO dto, IFilmService service) =>
+        group.MapPost("", async (FilmCreateDTO dto, HttpContext context, IFilmService service) =>
         {
             try
             {
                 var result = await service.CreateAsync(dto);
-                return Results.Created($"/films/{result.Id}", result);
+                return Results.Created(EndpointRouteLocation.BuildCreatedLocation(context, $"/films/{result.Id}"), result);
             }
             catch (ArgumentException ex)
             {

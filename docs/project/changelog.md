@@ -2,6 +2,61 @@
 
 ## 2026-05-16
 
+### Iterazione 5.1 — Follow-up ticket validation URL: supporto robusto a base URL assoluta o relativa
+
+#### Fixed — Generazione link/QR di validazione ticket
+- `backend/FilmAPI/Services/BigliettoService.cs`: la generazione di `ValidationUrl` distingue ora correttamente tra `TICKET_VALIDATION_BASE_URL` assoluta, relativa o assente; il caso standard con path relativo viene composto con `FRONTEND_BASE_URL`, evitando QR/PDF con URL monca senza host.
+- `tests/backend/Unit/BigliettoServiceTests.cs`: aggiunti test dedicati per i casi `assoluto`, `relativo`, `fallback` e normalizzazione del path.
+- `backend/FilmAPI/FilmAPI.csproj`: aggiunto `InternalsVisibleTo` verso `FilmAPI.Tests` per coprire il nuovo helper senza esporlo pubblicamente.
+
+#### Changed — Configurazione documentata
+- `backend/.env` e `backend/.env.example`: chiarito che `TICKET_VALIDATION_BASE_URL` è un override opzionale; nel caso standard va mantenuto relativo (`/admin/biglietti/validazione`) e viene composto con `FRONTEND_BASE_URL`.
+
+#### Verified
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~BigliettoServiceTests|FullyQualifiedName~TicketIntegrationTests|FullyQualifiedName~ValidazioneTicketIntegrationTests" --verbosity minimal`: **11/11 PASS**.
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: non pulito per file lock su `FilmAPI.exe` già in esecuzione, ma le DLL aggiornate sono state compilate tramite il test project e i test mirati sono passati.
+
+### Iterazione 5.1 — FASE 10 completata: decisione di cutover hosted, phase-out compat layer e rollback
+
+#### Changed — Documentazione finale e note deploy
+- `docs/project/status.md`: FASE 10 marcata completata, con decisione finale di cutover hosted, riepilogo del phase-out del compat layer e rollback minimo esplicitato.
+- `docs/project/dev_iteration/5.1/PianoDiLavoro.md`: FASE 10 marcata completata; aggiunto `§19.5` con esito implementazione, strategia finale hosted vs edge, durata prevista del compat layer, piano di phase-out e chiusura formale degli 8 criteri di iterazione.
+- `frontend/CineBase.Web/edge/README.md`: note deploy estese con decisione operativa FASE 10, comportamento atteso dei redirect legacy in hosted vs edge, strategia futura per `robots.txt` / `sitemap.xml` e rollback rapido.
+
+#### Notes — Decisione finale di cutover
+- Il cutover approvato a fine iterazione 5.1 è quello hosted su ASP.NET Core; il target edge/static resta predisposto ma non ancora approvato come cutover pubblico orientato alla parità SEO.
+- Il compat layer resta intenzionalmente attivo per la prima finestra di stabilizzazione post-cutover; gli alias API root sono il primo candidato alla rimozione, mentre i redirect 301 delle `.html` restano l'ultimo layer da rivalutare.
+- I limiti dual-mode restano chiusi con questa decisione: `query -> path` accettato, SEO detail hosted-only come follow-up, `robots.txt`/`sitemap.xml` come gap pre-cutover edge.
+
+#### Verified
+- Nessuna nuova build o suite test eseguita in questa voce: aggiornamento solo documentale, basato sulle verifiche verdi della FASE 9 (`427/427 PASS`, smoke hosted e browser Edge headless).
+
+### Iterazione 5.1 — FASE 9 completata: smoke hosted, parità `/api` e classificazione dei gap dual-mode
+
+#### Added — Nuova copertura test e smoke
+- `tests/backend/Integration/ApiCanonicalNamespaceIntegrationTests.cs`: 6 test mirati per validare la parità del namespace `/api` su auth, external exchange, catalogo pubblico, checkout, profilo, admin utenti e coerenza degli header `Location` sotto il namespace canonico.
+- `tests/backend/Integration/FrontendHostedSmokeTests.cs`: 23 smoke test hosted per route canoniche, redirect legacy `.html`, promozione query -> path in ASP.NET Core, `robots.txt`, `sitemap.xml`, header SEO, detail server-assisted e classificazione documentata dei limiti edge.
+- `frontend/CineBase.Web/FrontendAssemblyMarker.cs`: marker minimale per permettere alla suite test di hostare `CineBase.Web` con `WebApplicationFactory`.
+
+#### Fixed — Bug emersi durante la FASE 9
+- `backend/FilmAPI/Endpoints/EndpointRouteLocation.cs` e gli endpoint POST interessati (`Registi`, `Films`, `Cinemas`, `Categorie`, `Sale`, `Shows`, `Checkout`, `AdminUtenti`): quando l'endpoint viene chiamato tramite `/api/*`, l'header `Location` della `201 Created` resta ora nel namespace canonico e non rientra più sugli alias legacy root.
+- `frontend/CineBase.Web/Program.cs`: il JSON-LD dei detail hosted preserva ora correttamente `@context` e `@type` (`Movie`, `MovieTheater`), così la structured data dichiarata nelle FASI 6-7 e verificata in FASE 9 risulta davvero presente nel primo HTML.
+- `frontend/CineBase.Web/wwwroot/css/styles.css`: rimossi riferimenti `.html` non runtime dai commenti, per evitare falsi positivi nel grep strutturale finale della fase.
+
+#### Verified
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK**.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK**.
+- `dotnet build tests/backend/FilmAPI.Tests.csproj`: **OK**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **427/427 PASS**.
+- `node --check` sui file JS critici della fase: **OK**.
+- Grep strutturali: nessun host locale hardcoded residuo; nessun redirect hardcoded `window.location` verso `.html`; residui `.html` solo nei compat layer documentati (`routes.js`, `template-loader.js`).
+- Smoke browser reale via Microsoft Edge headless: **OK** su route pubbliche, route protette, deep link utente e superfici admin principali.
+
+#### Dual-mode classification
+- `query -> path` legacy detail: **accettato per il cutover**.
+- SEO server-assisted dei detail in pure static mode: **follow-up esplicito**.
+- `robots.txt` e `sitemap.xml` hosted-only: **da chiudere prima di un cutover edge reale**.
+
 ### Iterazione 5.1 — FASE 8 chiusa come fallback non necessario
 
 #### Changed — Riallineamento stato piano

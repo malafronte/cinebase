@@ -20,8 +20,8 @@ Data aggiornamento: 2026-05-16
 | FASE 6 - SEO reale superfici pubbliche | **Completata** | 2026-05-16 | Home e programmazione con HTML iniziale più utile; detail film/cinema con metadata e structured data server-assisted; 398/398 PASS |
 | FASE 7 - Predisposizione deploy dual-mode | **Completata** | 2026-05-16 | `runtime-config.js`, proxy same-origin `/media`, artefatti edge (`_redirects`, `vercel.json`, manifest, README`) e CORS backend derivabile dal dominio frontend; 398/398 PASS |
 | FASE 8 - Strategia alternativa conservativa | **Non necessaria** | 2026-05-16 | Piano B già documentato nel piano, ma non attivato: `/api` è stato introdotto con successo in FASE 2 e consolidato nelle fasi successive |
-| FASE 9 - Test, smoke routing, verifiche | **Da fare** | — | Includere compat layer residuo e cleanup emersi dalla FASE 4.1; classificare esplicitamente i 3 limiti dual-mode residui |
-| FASE 10 - Documentazione finale e cutover | **Da fare** | — | Consuntivo FASE 4.1, piano di phase-out del compat layer e decisione finale sui limiti dual-mode residui |
+| FASE 9 - Test, smoke routing, verifiche | **Completata** | 2026-05-16 | Build/test/smoke/grep verdi; 427/427 PASS; Edge headless OK su route pubbliche/protette/admin; limiti dual-mode classificati: query -> path `accettato`, SEO detail hosted-only `follow-up`, `robots`/`sitemap` hosted-only `pre-cutover edge` |
+| FASE 10 - Documentazione finale e cutover | **Completata** | 2026-05-16 | Cutover hosted approvato; target edge/static predisposto ma non ancora approvato per parità SEO; phase-out del compat layer e rollback documentati |
 
 ### Riepilogo FASE 3 — Clean routes frontend ASP.NET Core
 
@@ -197,6 +197,47 @@ Data: 2026-05-16
 - La FASE 8 non richiede ulteriori cambi codice: il suo scopo era documentare un piano B solo per il caso in cui l'introduzione di `/api` risultasse troppo costosa o bloccante.
 - Quel piano B risulta già descritto in `docs/project/dev_iteration/5.1/PianoDiLavoro.md` (`§3.4` e `§17`), quindi il deliverable documentale esiste già.
 - Poiché la FASE 2 ha introdotto con successo il namespace `/api` e le FASI 3-7 lo hanno consolidato nel runtime hosted/dual-mode, il fallback `/app/*` + `/backoffice/*` resta solo come opzione storica di mitigazione e viene marcato come **non necessario** per questa iterazione.
+
+### Riepilogo FASE 9 — smoke routing, parita `/api` e classificazione gap dual-mode
+
+Data: 2026-05-16
+
+- `tests/backend/Integration/ApiCanonicalNamespaceIntegrationTests.cs`: aggiunti 6 test per fissare la parita del namespace canonico `/api` su auth, external exchange, catalogo pubblico, checkout, profilo, admin utenti e header `Location` delle create.
+- `tests/backend/Integration/FrontendHostedSmokeTests.cs`: aggiunti 23 smoke test hosted su route canoniche, redirect legacy `.html`, promozione query -> path in hosted mode, `robots.txt`, `sitemap.xml`, header SEO, detail server-assisted e artefatti edge.
+- `tests/backend/FilmAPI.Tests.csproj`: aggiunto riferimento a `frontend/CineBase.Web/CineBase.Web.csproj`; `frontend/CineBase.Web/FrontendAssemblyMarker.cs` introdotto per hostare il frontend direttamente nella suite test.
+- `backend/FilmAPI/Endpoints/EndpointRouteLocation.cs` + endpoint POST interessati: corretti gli header `Location` in modo che, quando la richiesta entra da `/api/*`, la risposta non torni ai path legacy root ma resti coerente con il namespace canonico.
+- `frontend/CineBase.Web/Program.cs`: corretto il rendering JSON-LD dei detail hosted, che nei nuovi smoke FASE 9 ha evidenziato la perdita di chiavi `@context` e `@type`; ora `Movie` e `MovieTheater` risultano serializzati correttamente nel primo HTML.
+- `frontend/CineBase.Web/wwwroot/css/styles.css`: rimossi riferimenti `.html` non runtime nei commenti, così il grep finale separa meglio i residui compat intenzionali dal rumore documentale.
+
+**Verifiche**:
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK** (0 warning, 0 errori).
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK** (0 warning, 0 errori).
+- `dotnet build tests/backend/FilmAPI.Tests.csproj`: **OK** (0 warning, 0 errori).
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **427/427 PASS, 0 FAIL, 0 SKIP**.
+- `node --check` sui 14 file JS richiesti dalla fase: **OK**.
+- Grep strutturali: nessun host locale hardcoded residuo; nessun redirect hardcoded `window.location` verso `.html`; riferimenti `.html` residui solo nei compat layer intenzionali (`routes.js` per mapping legacy, `template-loader.js` per componenti statici).
+- Smoke browser reale via Microsoft Edge headless: **OK** su home, programmazione, route protette (`/account` anonimo -> login; utente autenticato su `/account`), guard admin (`/admin` utente -> home con `forbidden` consumato da `home.js`), deep link utente (`/prenotazione/posti/{showId}`, `/prenotazione/pagamento/{orderId}`, `/prenotazione/esito/{orderId}`) e route admin principali.
+
+**Classificazione esplicita dei 3 limiti dual-mode residui**:
+- Promozione query -> path dei legacy detail: **accettata per il cutover hosted e anche per un primo cutover edge**, perché in hosted mode la promozione resta completa e negli artefatti edge il fallback degradato verso path canonico base con query preservata e documentato risulta coerente e funzionale.
+- Enrichment SEO server-assisted di `/film/{id}` e `/cinema/{id}` in pure static mode: **follow-up esplicito**, non blocker della chiusura FASE 9; la parità richiede una fase dedicata di prerender/static generation o edge rendering leggero.
+- `robots.txt` e `sitemap.xml` hosted-only: **da chiudere prima di un cutover edge reale orientato all'indicizzazione**; finché il target produttivo resta hosted ASP.NET Core, il gap può restare documentato senza bloccare la chiusura della fase.
+
+### Riepilogo FASE 10 — documentazione finale, cutover e rollback
+
+Data: 2026-05-16
+
+- `docs/project/status.md`, `docs/project/changelog.md`, `docs/project/dev_iteration/5.1/PianoDiLavoro.md` e `frontend/CineBase.Web/edge/README.md`: allineati per chiudere formalmente l'iterazione 5.1.
+- Decisione di cutover: approvato il target produttivo hosted ASP.NET Core con proxy same-origin; il target edge/static resta predisposto per preview o follow-up tecnico, ma non è approvato come cutover orientato alla parità SEO.
+- Fonti autorevoli delle route canoniche: `frontend/CineBase.Web/wwwroot/js/routes.js`, `docs/project/dev_iteration/5.1/PianoDiLavoro.md` (`§4`) e `frontend/CineBase.Web/edge/routes-manifest.json`.
+- Route legacy da deprecare ma ancora attive: pagine `.html` con redirect 301, alias API root pre-`/api`, fallback senza identificativo (`/film`, `/prenotazione/posti`, `/prenotazione/pagamento`, `/prenotazione/esito`) e parsing query legacy nei page script.
+- Durata prevista del compat layer: mantenerlo per l'intera prima finestra di stabilizzazione successiva al cutover hosted; nessuna rimozione nella 5.1, con revisione solo in una fase dedicata supportata da smoke e osservabilità.
+- Esito sintetico FASE 4.1: routing/frontend classificati come `attivo` con `compat layer temporaneo`; candidati morti verificati già rimossi (`footer-admin.html`, reference admin orfane, export `routes.js` non consumati, eventi `routeguard:*`, `API.getAccountSecurity()`).
+- Ordine raccomandato di phase-out: prima gli alias API root legacy, poi i fallback senza identificativo e il parsing query legacy ormai non usato; mantenere invece più a lungo i redirect 301 delle `.html`, che sono il layer meno costoso e più utile per link esterni e rollback.
+- Rollback minimo documentato: tenere attivi gli alias API legacy, poter deviare temporaneamente le route canoniche verso gli HTML legacy, disattivare solo i redirect più invasivi se rompono flow critici e non rimuovere mai insieme canonical e legacy nello stesso rollback.
+- Decisione finale sui gap dual-mode: `query -> path` accettato per il cutover, SEO server-assisted detail classificato come follow-up, `robots.txt`/`sitemap.xml` da chiudere prima di un cutover edge reale orientato all'indicizzazione.
+- Hardening post-FASE 10: `BigliettoService` ora normalizza `TICKET_VALIDATION_BASE_URL` sia assoluto sia relativo; nel caso standard `.env` e `.env.example` mantengono il path relativo `/admin/biglietti/validazione`, che viene composto automaticamente con `FRONTEND_BASE_URL`.
+- Verifiche aggiuntive FASE 10: nessuna nuova build o suite test, perché la fase è solo documentale; le decisioni si basano sulle verifiche verdi della FASE 9 (`427/427 PASS`, smoke hosted e browser Edge headless).
 
 ## Stato Iterazione 5
 
