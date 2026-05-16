@@ -21,7 +21,7 @@ Branch target suggerito: `dev_iteration_5_1`
 | FASE 5 - Hardening SEO tecnico di base | **Completata** | 2026-05-15 | Metadata minimi allineati sulle route canoniche, `seo.js` per detail dinamici, `robots.txt`, `sitemap.xml`, `Link rel=canonical` e `X-Robots-Tag` sulle superfici `noindex` |
 | FASE 6 - SEO reale per superfici pubbliche ad alto valore | **Completata** | 2026-05-16 | Home/programmazione con HTML iniziale più utile; detail film/cinema con metadata e structured data server-assisted; base chiara per prerender futuro |
 | FASE 7 - Predisposizione deploy dual-mode: ASP.NET Core hosted + edge export | **Completata** | 2026-05-16 | `runtime-config.js`, proxy `/media`, CORS backend allineato al dominio frontend e artefatti edge (`_redirects`, `vercel.json`, manifest, `README.md`); 398/398 PASS |
-| FASE 8 - Strategia alternativa conservativa e fallback plan | **Da fare** | - | Documentazione di un piano B se `/api` non può essere introdotto subito |
+| FASE 8 - Strategia alternativa conservativa e fallback plan | **Non necessaria** | 2026-05-16 | Piano B già documentato, ma non attivato: `/api` è stato introdotto con successo in FASE 2 |
 | FASE 9 - Test automatici, smoke routing e verifiche manuali | **Da fare** | - | Nessuna regressione su auth, checkout, admin, deep link, metadata e routing; verificare esplicitamente anche i 3 limiti dual-mode residui (`query -> path`, SEO detail hosted-only, `robots`/`sitemap` hosted-only) |
 | FASE 10 - Documentazione finale, cutover e rollback | **Da fare** | - | Changelog, status, note deploy, criteri di accettazione, consuntivo FASE 4.1, decisione finale sui limiti dual-mode residui e piano di phase-out compat layer |
 
@@ -1106,6 +1106,14 @@ Solo se introdurre `/api` si rivelasse troppo costoso o bloccante nella prima fi
 ## 17.4 Uso consigliato del fallback
 
 Usare il piano B solo come fallback di delivery, non come target architetturale desiderato.
+
+## 17.5 Esito finale della fase
+
+Data: 2026-05-16
+
+- La FASE 8 viene chiusa come **non necessaria** per l'iterazione 5.1.
+- Motivo: il trigger del piano B non si è verificato, perché `/api` è stato introdotto con successo in FASE 2 e poi consolidato da clean routes, SEO e predisposizione dual-mode.
+- Il valore della fase resta comunque preservato come documentazione di fallback: la strategia alternativa conservativa è già descritta in `§3.4` e nella presente sezione `§17`, quindi non serve un'ulteriore implementazione separata.
 
 ---
 

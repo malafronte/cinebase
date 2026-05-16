@@ -2,6 +2,16 @@
 
 ## 2026-05-16
 
+### Iterazione 5.1 — FASE 8 chiusa come fallback non necessario
+
+#### Changed — Riallineamento stato piano
+- `docs/project/status.md`: FASE 8 marcata `Non necessaria` invece di `Da fare`, perché il suo scopo era un piano B documentale da usare solo in caso di blocco sull'introduzione di `/api`.
+- `docs/project/dev_iteration/5.1/PianoDiLavoro.md`: FASE 8 marcata `Non necessaria` e chiarita come fallback non attivato.
+
+#### Notes
+- Il fallback conservativo (`API` in root + UI sotto `/app/*` e `/backoffice/*`) era già documentato nel piano (`§3.4` e `§17`), quindi non mancava un'implementazione tecnica: mancava solo il riallineamento dello stato.
+- Poiché `/api` è stato introdotto con successo in FASE 2 e poi consolidato dalle fasi successive, non ha senso mantenere FASE 8 come lavoro ancora aperto.
+
 ### Iterazione 5.1 — FASE 7 completata: predisposizione deploy dual-mode hosted + edge
 
 #### Added — Runtime config e artefatti edge

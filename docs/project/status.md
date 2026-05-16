@@ -19,7 +19,7 @@ Data aggiornamento: 2026-05-16
 | FASE 5 - Hardening SEO tecnico | **Completata** | 2026-05-15 | Metadata minimi su pagine canoniche, `seo.js` per detail dinamici, `robots.txt`, `sitemap.xml`, canonical header e `noindex` coerente |
 | FASE 6 - SEO reale superfici pubbliche | **Completata** | 2026-05-16 | Home e programmazione con HTML iniziale più utile; detail film/cinema con metadata e structured data server-assisted; 398/398 PASS |
 | FASE 7 - Predisposizione deploy dual-mode | **Completata** | 2026-05-16 | `runtime-config.js`, proxy same-origin `/media`, artefatti edge (`_redirects`, `vercel.json`, manifest, README`) e CORS backend derivabile dal dominio frontend; 398/398 PASS |
-| FASE 8 - Strategia alternativa conservativa | **Da fare** | — | |
+| FASE 8 - Strategia alternativa conservativa | **Non necessaria** | 2026-05-16 | Piano B già documentato nel piano, ma non attivato: `/api` è stato introdotto con successo in FASE 2 e consolidato nelle fasi successive |
 | FASE 9 - Test, smoke routing, verifiche | **Da fare** | — | Includere compat layer residuo e cleanup emersi dalla FASE 4.1; classificare esplicitamente i 3 limiti dual-mode residui |
 | FASE 10 - Documentazione finale e cutover | **Da fare** | — | Consuntivo FASE 4.1, piano di phase-out del compat layer e decisione finale sui limiti dual-mode residui |
 
@@ -189,6 +189,14 @@ Data: 2026-05-16
 - `docs/project/dev_iteration/5.1/PianoDiLavoro.md`: FASE 9 e FASE 10 chiarite per trattare esplicitamente i tre limiti residui del dual-mode, non come nota generica ma come decisione operativa da verificare e classificare.
 - Priorità raccomandata per un futuro cutover edge reale: prima `robots.txt` e `sitemap.xml`, poi l'eventuale promozione completa query -> path dei legacy detail solo se il traffico legacy lo giustifica; l'enrichment SEO hosted-only dei detail resta invece follow-up dedicato, non micro-fix da infilare nella FASE 9.
 - Criterio documentale introdotto: a chiusura iterazione i limiti residui devono risultare marcati come `accettati`, `pre-cutover edge` o `follow-up`, così il passaggio hosted -> edge non resta ambiguo.
+
+### Decisione FASE 8 — fallback plan non attivato
+
+Data: 2026-05-16
+
+- La FASE 8 non richiede ulteriori cambi codice: il suo scopo era documentare un piano B solo per il caso in cui l'introduzione di `/api` risultasse troppo costosa o bloccante.
+- Quel piano B risulta già descritto in `docs/project/dev_iteration/5.1/PianoDiLavoro.md` (`§3.4` e `§17`), quindi il deliverable documentale esiste già.
+- Poiché la FASE 2 ha introdotto con successo il namespace `/api` e le FASI 3-7 lo hanno consolidato nel runtime hosted/dual-mode, il fallback `/app/*` + `/backoffice/*` resta solo come opzione storica di mitigazione e viene marcato come **non necessario** per questa iterazione.
 
 ## Stato Iterazione 5
 
