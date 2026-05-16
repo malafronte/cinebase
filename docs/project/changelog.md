@@ -2,6 +2,20 @@
 
 ## 2026-05-16
 
+### Iterazione 5.2 - FASE 1 completata: formalizza contratto runtime e topologie supportate
+
+#### Added - Nuovo riferimento operativo della fase
+- `docs/project/dev_iteration/5.2/FASE1_ContrattoRuntimeETopologie.md`: fissa il contratto runtime target (`apiBaseUrl`, `mediaBaseUrl`, `deploymentMode`), separa concettualmente `FRONTEND_PUBLIC_BASE_URL` da `CORS_ALLOWED_ORIGINS` e documenta esempi per sviluppo locale API-first, produzione static-first + backend diretto e preview edge con rewrite opzionale.
+
+#### Changed - Decisione architetturale e documenti guida
+- `docs/project/dev_iteration/5.2/DecisioneArchitetturale.md`: estesa con la decisione esplicita sul contratto runtime target e sulle topologie supportate della 5.2.
+- `docs/project/dev_iteration/5.2/PianoDiLavoro.md`: FASE 1 marcata completata e collegata al nuovo deliverable documentale.
+- `docs/project/dev_iteration/5.2/README_AGENT_5.2.md`: aggiornato l'elenco dei documenti da leggere sempre, includendo baseline FASE 0 e contratto runtime FASE 1.
+- `docs/project/status.md`: aggiornata la sezione `Stato Iterazione 5.2` con il completamento della FASE 1.
+
+#### Verified
+- Nessuna nuova build o suite test eseguita in questa voce: fase puramente documentale e architetturale.
+
 ### Iterazione 5.2 - FASE 0 completata: baseline tecnica e inventario residui
 
 #### Added - Baseline 5.2 esplicita

@@ -42,7 +42,7 @@ Il punto è un altro:
 | Fase | Stato | Note |
 | --- | --- | --- |
 | FASE 0 - Baseline 5.2 e inventario residui | **Completata** | Baseline build/test fissata, matrice residui compilata e file classificati in `docs/project/dev_iteration/5.2/FASE0_BaselineInventarioResidui.md` |
-| FASE 1 - Decisione architetturale API-first e contratto runtime | **Pianificata** | Rendere canonico il modello browser -> backend diretto |
+| FASE 1 - Decisione architetturale API-first e contratto runtime | **Completata** | Contratto runtime target e topologie supportate formalizzati in `DecisioneArchitetturale.md` e `FASE1_ContrattoRuntimeETopologie.md` |
 | FASE 2 - Backend canonico puro `/api` e `/media` | **Pianificata** | Rimozione alias root legacy e stabilizzazione superfici pubbliche API/media |
 | FASE 3 - Frontend canonical-only e rimozione compat layer | **Pianificata** | Eliminazione mapping `.html`, redirect legacy e parsing query storici |
 | FASE 4 - Refactor e alleggerimento di `frontend/CineBase.Web/Program.cs` | **Pianificata** | Trasformare il frontend hosted in host minimale/dev host, non in proxy applicativo |
@@ -142,6 +142,7 @@ Riferimento decisionale:
 Riferimento operativo di dettaglio:
 
 - `docs/project/dev_iteration/5.2/README_AGENT_5.2.md`
+- `docs/project/dev_iteration/5.2/FASE1_ContrattoRuntimeETopologie.md`
 - `docs/project/dev_iteration/5.2/StrategiaPrerenderBuildTime.md`
 - `docs/project/dev_iteration/5.2/PreviewNoIndex.md`
 - [Tutorial confronto architetturale CineBase 5.1 vs 5.2 API-first vs SPA React](../../../tutorials/TUTORIAL_CONFRONTO_ARCHITETTURA_CINEBASE_API_FIRST_VS_SPA_REACT.md)
@@ -426,6 +427,12 @@ Verifiche:
 - documento di decisione coerente;
 - esempi di configurazione per ogni ambiente.
 
+Esito implementazione (2026-05-16):
+
+- `docs/project/dev_iteration/5.2/DecisioneArchitetturale.md` esteso con contratto runtime target e topologie supportate;
+- nuovo `docs/project/dev_iteration/5.2/FASE1_ContrattoRuntimeETopologie.md` con esempi per locale sviluppo API-first, produzione static-first + backend diretto e preview edge con rewrite opzionale;
+- `docs/project/dev_iteration/5.2/README_AGENT_5.2.md` aggiornato per includere il nuovo riferimento operativo tra i documenti autorevoli della 5.2.
+
 ## FASE 2 - Backend canonico puro `/api` e `/media`
 
 Obiettivo:
@@ -684,6 +691,7 @@ La raccomandazione è:
 - `docs/project/dev_iteration/5.1/Q_A_Program_CompatLayer_Proxy_Edge.md`
 - `docs/project/dev_iteration/5.2/DecisioneArchitetturale.md`
 - `docs/project/dev_iteration/5.2/FASE0_BaselineInventarioResidui.md`
+- `docs/project/dev_iteration/5.2/FASE1_ContrattoRuntimeETopologie.md`
 - `docs/project/dev_iteration/5.2/README_AGENT_5.2.md`
 - `docs/project/dev_iteration/5.2/PreviewNoIndex.md`
 - [Tutorial confronto architetturale CineBase 5.1 vs 5.2 API-first vs SPA React](../../../tutorials/TUTORIAL_CONFRONTO_ARCHITETTURA_CINEBASE_API_FIRST_VS_SPA_REACT.md)

@@ -7,6 +7,7 @@ Data: 2026-05-16
 Fissare in modo esplicito le decisioni architetturali della 5.2 su:
 
 - modello di comunicazione frontend/backend;
+- contratto runtime frontend/backend e topologie supportate;
 - rimozione del compat layer legacy;
 - ruolo futuro di `frontend/CineBase.Web`;
 - strategia SEO compatibile con possibili deploy su Vercel o Cloudflare.
@@ -187,6 +188,52 @@ La SEO deve restare valida anche senza:
 - rendering request-time lato frontend hosted;
 - runtime edge custom per il primo HTML.
 
+## Decisione 6 - Contratto runtime target
+
+La 5.2 fissa come contratto runtime target del frontend queste tre chiavi:
+
+- `apiBaseUrl`;
+- `mediaBaseUrl`;
+- `deploymentMode`.
+
+Regole vincolanti:
+
+- `apiBaseUrl` e `mediaBaseUrl` devono poter puntare in modo esplicito all'origine backend canonica, senza assumere il same-origin come semantica implicita di prodotto;
+- `deploymentMode` deve distinguere almeno tra `direct-backend` ed `edge-rewrite`;
+- `same-origin-proxy` non è più il nome del comportamento canonico della 5.2, anche se potrà restare temporaneamente nel codice fino al riallineamento della FASE 6;
+- i path relativi `/api` e `/media` restano ammessi solo quando esiste una rewrite edge dichiarata e documentata.
+
+Sul backend la configurazione target deve essere separata in modo esplicito:
+
+- `FRONTEND_PUBLIC_BASE_URL` per link, email, ticket, redirect utente e ritorni browser;
+- `CORS_ALLOWED_ORIGINS` per la allowlist delle origini browser che chiamano direttamente il backend.
+
+Conseguenza:
+
+- `FRONTEND_BASE_URL` non deve più restare la variabile unica che guida insieme link generation e CORS.
+
+Dettaglio operativo dedicato:
+
+- `docs/project/dev_iteration/5.2/FASE1_ContrattoRuntimeETopologie.md`
+
+## Decisione 7 - Topologie supportate
+
+La 5.2 documenta esplicitamente tre topologie supportate:
+
+1. locale sviluppo API-first;
+2. produzione frontend statico + backend diretto;
+3. preview edge con rewrite opzionale e `noindex`.
+
+Regole guida:
+
+- la topologia canonica di prodotto è la numero 2;
+- la topologia numero 1 serve a rendere il direct-to-backend normale già in sviluppo;
+- la topologia numero 3 serve a rendere praticabili preview Vercel/Cloudflare senza promuovere il rewrite edge a modello architetturale primario.
+
+Esempi di configurazione per ciascun ambiente:
+
+- `docs/project/dev_iteration/5.2/FASE1_ContrattoRuntimeETopologie.md`
+
 ## Alternative considerate e scartate
 
 ### A. Mantenere il rendering SEO request-time nel frontend hosted
@@ -240,8 +287,11 @@ La 5.2 dovrà quindi produrre questi risultati concreti:
 ## Riferimenti
 
 - `docs/project/dev_iteration/5.2/PianoDiLavoro.md`
+- `docs/project/dev_iteration/5.2/FASE0_BaselineInventarioResidui.md`
+- `docs/project/dev_iteration/5.2/FASE1_ContrattoRuntimeETopologie.md`
 - `docs/project/dev_iteration/5.1/PianoDiLavoro.md`
 - `docs/project/dev_iteration/5.1/Q_A_Program_CompatLayer_Proxy_Edge.md`
+- `docs/project/dev_iteration/5.2/StrategiaPrerenderBuildTime.md`
 - `docs/project/dev_iteration/5.2/PreviewNoIndex.md`
 - [Tutorial confronto architetturale CineBase 5.1 vs 5.2 API-first vs SPA React](../../../tutorials/TUTORIAL_CONFRONTO_ARCHITETTURA_CINEBASE_API_FIRST_VS_SPA_REACT.md)
 - `frontend/CineBase.Web/Program.cs`
