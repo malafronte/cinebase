@@ -2,6 +2,28 @@
 
 ## 2026-05-16
 
+### Iterazione 5.2 — Pianificazione API-first, SEO edge-compatible e tutorial di confronto architetturale
+
+#### Added — Nuovi documenti di piano e approfondimento
+- `docs/project/dev_iteration/5.2/PianoDiLavoro.md`: nuovo piano operativo per superare il modello hosted/compat della 5.1 e convergere a frontend static-first, browser -> backend diretto, backend canonical-only e deploy edge come opzione reale.
+- `docs/project/dev_iteration/5.2/DecisioneArchitetturale.md`: formalizza la direzione 5.2 come target API-first e fissa la strategia SEO canonica compatibile con Vercel/Cloudflare.
+- `docs/project/dev_iteration/5.2/StrategiaPrerenderBuildTime.md`: dettaglia la strategia build-time per detail pubblici, `robots.txt`, `sitemap.xml` e artefatti SEO non più dipendenti dal frontend hosted.
+- `docs/project/dev_iteration/5.2/PreviewNoIndex.md`: chiarisce come gestire preview deploy `noindex` su Vercel/Cloudflare, con `robots.txt`, meta/header robots e distinzione netta tra preview e produzione.
+- `docs/tutorials/TUTORIAL_CONFRONTO_ARCHITETTURA_CINEBASE_API_FIRST_VS_SPA_REACT.md`: tutorial comparativo tra CineBase 5.1 hosted/proxy, CineBase 5.2 API-first e una SPA React classica.
+
+#### Changed — Riallineamento documentale tra 5.1 e 5.2
+- `docs/project/status.md`: aggiunta la pianificazione successiva 5.2 con riferimenti ai nuovi documenti, al tutorial architetturale e alla nuova direzione di progetto API-first.
+- `docs/project/dev_iteration/5.1/Q_A_Program_CompatLayer_Proxy_Edge.md`: la conclusione pro same-origin/proxy viene chiarita come raccomandazione valida nel solo contesto hosted-first della 5.1 e viene marcata come superata dal target 5.2.
+- `docs/project/dev_iteration/5.1/PianoDiLavoro.md`: aggiunto il link al Q&A di approfondimento 5.1.
+
+#### Notes — Direzione fissata per la 5.2
+- Modello canonico: browser -> backend diretto, con same-origin proxy o rewrite edge relegati a opzione infrastrutturale e non più a target di prodotto.
+- Compat layer legacy: da rimuovere completamente, senza obbligo di retrocompatibilità con il pre-5.1 perché il progetto non è ancora stato deployato pubblicamente.
+- SEO di produzione: da spostare su pipeline e prerender build-time, con preview deploy `noindex` e deploy edge/static trattati come scenari di primo livello.
+
+#### Verified
+- Nessuna nuova build o suite test eseguita in questa voce: aggiornamento documentale e di pianificazione.
+
 ### Iterazione 5.1 — Follow-up ticket validation URL: supporto robusto a base URL assoluta o relativa
 
 #### Fixed — Generazione link/QR di validazione ticket

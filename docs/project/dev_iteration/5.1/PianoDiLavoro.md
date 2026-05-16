@@ -6,6 +6,10 @@ Documento operativo per trasformare CineBase da MPA statica con file `.html` esp
 
 Branch target suggerito: `dev_iteration_5_1`
 
+## Approfondimenti
+
+- [Q&A - Program.cs, compat layer, proxy e deploy edge](Q_A_Program_CompatLayer_Proxy_Edge.md) - approfondimento su refactor di `Program.cs`, stato del compat layer legacy, proxy `/api` e `/media`, deploy Cloudflare/Vercel e gap residui per un cutover edge SEO-safe.
+
 ---
 
 ## Stato Avanzamento Fasi

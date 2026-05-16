@@ -6,6 +6,15 @@ Data aggiornamento: 2026-05-16
 - `dev_iteration_5` (iterazione 5 - autenticazione e identità)
 - `dev_iteration_5_1` (iterazione 5.1 - MPA SEO-friendly, clean URLs, `/api` namespace)
 
+## Pianificazione successiva
+
+- Iterazione 5.2 pianificata in `docs/project/dev_iteration/5.2/PianoDiLavoro.md`
+- Decisione architetturale 5.2 in `docs/project/dev_iteration/5.2/DecisioneArchitetturale.md`
+- Strategia SEO edge-compatible dettagliata in `docs/project/dev_iteration/5.2/StrategiaPrerenderBuildTime.md` e `docs/project/dev_iteration/5.2/PreviewNoIndex.md`
+- Tutorial di confronto architetturale: `docs/tutorials/TUTORIAL_CONFRONTO_ARCHITETTURA_CINEBASE_API_FIRST_VS_SPA_REACT.md`
+- Direzione fissata: target API-first, rimozione completa del compat layer legacy, frontend static-first, backend canonical-only e strategia SEO edge-compatible con `robots.txt`/`sitemap.xml` generati in pipeline, prerender build-time per i detail pubblici e preview deploy `noindex`
+- Nota di continuità documentale: le raccomandazioni hosted/proxy raccolte nei documenti 5.1 restano la fotografia corretta dello stato a fine 5.1, ma risultano ora superate come target di progetto dalla pianificazione 5.2
+
 ## Stato Iterazione 5.1
 
 | Fase | Stato | Data | Note |
