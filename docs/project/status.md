@@ -9,6 +9,13 @@ Data aggiornamento: 2026-05-17
 
 ## Pianificazione successiva
 
+- Iterazione 5.3 pianificata in `docs/project/dev_iteration/5.3/PianoDiLavoro.md`
+- Audit sicurezza autenticazione e hardening in `docs/project/dev_iteration/5.3/AuditSicurezzaAutenticazioneEHardening.md`
+- Tutorial operativo 5.3 con diagrammi Mermaid e glossario in `docs/project/dev_iteration/5.3/TutorialHardeningAutenticazioneApiFirst.md`
+- Direzione 5.3 proposta: hardening auth e sicurezza in coerenza con lo standard 5.2, senza reintrodurre proxy applicativo, BFF o sessione server-side; target preferito `access token` in memoria + `refresh token` `HttpOnly`
+
+Riferimenti architetturali 5.2 che restano autorevoli:
+
 - Iterazione 5.2 pianificata in `docs/project/dev_iteration/5.2/PianoDiLavoro.md`
 - Decisione architetturale 5.2 in `docs/project/dev_iteration/5.2/DecisioneArchitetturale.md`
 - Baseline FASE 0 5.2 in `docs/project/dev_iteration/5.2/FASE0_BaselineInventarioResidui.md`
@@ -28,6 +35,31 @@ Data aggiornamento: 2026-05-17
 - Tutorial di confronto architetturale: `docs/tutorials/TUTORIAL_CONFRONTO_ARCHITETTURA_CINEBASE_API_FIRST_VS_SPA_REACT.md`
 - Direzione fissata: target API-first, rimozione completa del compat layer legacy, frontend static-first, backend canonical-only e strategia SEO edge-compatible con `robots.txt`/`sitemap.xml` generati in pipeline, prerender build-time per i detail pubblici e preview deploy `noindex`
 - Nota di continuità documentale: le raccomandazioni hosted/proxy raccolte nei documenti 5.1 restano la fotografia corretta dello stato a fine 5.1, ma risultano ora superate come target di progetto dalla pianificazione 5.2
+
+## Stato Iterazione 5.3
+
+| Fase | Stato | Data | Note |
+| --- | --- | --- | --- |
+| FASE 0 - Chiusura requisiti e threat model 5.3 | **Proposta** | 2026-05-17 | Confermare domini, topologie da coprire, uso di `edge-rewrite` sui preview auth-sensitive e criteri di accettazione security |
+| FASE 1 - Riduzione superficie XSS e rimozione pattern DOM pericolosi | **Proposta** | 2026-05-17 | Priorità massima: sink pubblici, auth-adjacent, toast globali, handler inline e script inline nei componenti |
+| FASE 2 - Security headers, CSP e dipendenze terze | **Proposta** | 2026-05-17 | Header su ASP.NET host e generator edge; introduzione progressiva di CSP e riduzione delle dipendenze che la rendono troppo permissiva |
+| FASE 3 - Hardening backend auth, segreti, log e token storage | **Proposta** | 2026-05-17 | Fail-fast su segreti, log safe fuori da `Development`, refresh token hashed e semantica logout/expiry coerente |
+| FASE 4 - Migrazione auth a memoria + cookie HttpOnly | **Proposta** | 2026-05-17 | Evoluzione del modello auth restando nel perimetro 5.2 `API-first` e `direct-backend` |
+| FASE 5 - Test automatici, smoke multi-topologia e checklist finale | **Proposta** | 2026-05-17 | Regressione su XSS/base rendering, header, cookie/CORS e topologie produzione/preview |
+
+## Completato in sessione 2026-05-17 (Preparazione Iterazione 5.3 - audit sicurezza e piano di hardening)
+
+### Audit, piano e tutorial
+- `docs/project/dev_iteration/5.3/AuditSicurezzaAutenticazioneEHardening.md`: nuova review di sicurezza sull'autenticazione web con findings, impatto architetturale e raccomandazione esplicita sul passaggio a `access token` in memoria + `refresh token` `HttpOnly`.
+- `docs/project/dev_iteration/5.3/PianoDiLavoro.md`: nuovo piano 5.3 con fasi ordinate per riduzione XSS, security headers/CSP, hardening backend auth, migrazione auth e verifiche finali.
+- `docs/project/dev_iteration/5.3/TutorialHardeningAutenticazioneApiFirst.md`: tutorial operativo di supporto con diagrammi Mermaid, spiegazione della CSP, glossario e collegamenti interni ai termini chiave.
+
+### Direzione proposta
+- La review considera non più sufficiente lo stato attuale con token in `localStorage`, dato il combinato disposto tra token leggibili da JavaScript e sink XSS concreti nel frontend.
+- La 5.3 proposta resta coerente con la 5.2: hardening senza tornare al modello hosted/proxy come target di prodotto.
+
+**Verifiche**:
+- Nessuna nuova build o suite test eseguita: fase solo documentale.
 
 ## Stato Iterazione 5.2
 

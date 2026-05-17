@@ -2,6 +2,23 @@
 
 ## 2026-05-17
 
+### Iterazione 5.3 - Audit sicurezza autenticazione e piano di hardening API-first
+
+#### Added - Nuova baseline documentale della 5.3
+- `docs/project/dev_iteration/5.3/AuditSicurezzaAutenticazioneEHardening.md`: audit di sicurezza sull'autenticazione web con review dei rischi attuali, valutazione dello schema production-grade del tutorial auth e strategia di hardening compatibile con l'architettura 5.2.
+- `docs/project/dev_iteration/5.3/PianoDiLavoro.md`: nuovo piano di lavoro della 5.3 con fasi dedicate a riduzione XSS, security headers/CSP, hardening backend auth, migrazione a `access token` in memoria + `refresh token` `HttpOnly` e test finali.
+- `docs/project/dev_iteration/5.3/TutorialHardeningAutenticazioneApiFirst.md`: tutorial dettagliato con spiegazione del percorso di hardening, diagrammi Mermaid dei flussi target, glossario essenziale e link interni ai termini chiave.
+
+#### Changed - Tracking progetto riallineato alla 5.3
+- `docs/project/status.md`: aggiunta la pianificazione successiva 5.3, con stato delle fasi proposte e riepilogo della sessione documentale dedicata ad audit, tutorial e piano di hardening.
+
+#### Notes - Direzione proposta
+- La review conclude che il modello attuale con `access token` e `refresh token` in `localStorage` non può più essere considerato sufficientemente hardenizzato nello stato attuale del codice, soprattutto per la combinazione tra token leggibili da JavaScript e superficie XSS concreta.
+- La direzione raccomandata per la 5.3 resta coerente con la 5.2: niente ritorno a proxy applicativo, BFF o sessione server-side come target di prodotto; target preferito `access token` in memoria + `refresh token` in cookie `HttpOnly`.
+
+#### Verified
+- Nessuna nuova build o suite test eseguita: fase solo documentale.
+
 ### Iterazione 5.2 - FASE 10 completata: consuntivo finale e standard API-first formalizzato
 
 #### Added - Fonte unica di chiusura iterazione
