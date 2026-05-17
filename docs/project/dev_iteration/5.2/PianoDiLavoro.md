@@ -53,7 +53,7 @@ Il punto è un altro:
 | FASE 8 - SEO/static parity senza dipendenze hosted-only | **Completata** | `robots.txt` e `sitemap.xml` build-time, prerender reale di `/film/{idSlug}` e `/cinema/{idSlug}`, preview `noindex` coerente anche dopo l'idratazione; **444/444 PASS** |
 | FASE 8.1 - Fix backoffice catalogo film e KPI reali | **Completata** | `/admin/films` ripulita dal bottone `Export` inattivo, card summary riallineate a metriche reali del catalogo e smoke FE12 dedicato; **445/445 PASS** |
 | FASE 9 - Test automatici e smoke multi-topologia | **Completata** | Copertura automatica riallineata a backend `/api`, CORS, generator multi-provider/multi-topologia e guardrail strutturali contro proxy legacy e alias root; **447/447 PASS** |
-| FASE 10 - Documentazione finale e consuntivo 5.2 | **Pianificata** | Chiusura iterazione e formalizzazione del nuovo target architetturale |
+| FASE 10 - Documentazione finale e consuntivo 5.2 | **Completata** | `FASE10_ConsuntivoFinaleEStandardApiFirst.md`; standard API-first formalizzato, classificazione finale canonico/opzionale/rimosso e chiusura degli 8 criteri di iterazione; **447/447 PASS** |
 
 ---
 
@@ -154,6 +154,7 @@ Riferimento operativo di dettaglio:
 - `docs/project/dev_iteration/5.2/GuidaOperativaDeployVercelCloudflare.md`
 - `docs/project/dev_iteration/5.2/FASE8_SeoStaticParitySenzaHostedOnly.md`
 - `docs/project/dev_iteration/5.2/FASE9_TestAutomaticiESmokeMultiTopologia.md`
+- `docs/project/dev_iteration/5.2/FASE10_ConsuntivoFinaleEStandardApiFirst.md`
 - `docs/project/dev_iteration/5.2/PreviewNoIndex.md`
 - [Tutorial confronto architetturale CineBase 5.1 vs 5.2 API-first vs SPA React](../../../tutorials/TUTORIAL_CONFRONTO_ARCHITETTURA_CINEBASE_API_FIRST_VS_SPA_REACT.md)
 
@@ -738,6 +739,20 @@ Attività:
 - documentare il nuovo target API-first come decisione finale;
 - marcare ciò che è stato rimosso, ciò che resta opzionale e ciò che è stato promosso a comportamento canonico.
 
+Verifiche:
+
+- coerenza tra `PianoDiLavoro.md`, `README_AGENT_5.2.md`, `docs/project/status.md` e `docs/project/changelog.md`;
+- esistenza di una fonte unica di consuntivo finale 5.2;
+- chiusura esplicita degli 8 criteri di accettazione dell'iterazione.
+
+Esito implementazione (2026-05-17):
+
+- creato `docs/project/dev_iteration/5.2/FASE10_ConsuntivoFinaleEStandardApiFirst.md` come fonte unica di chiusura iterazione, con decisione finale sullo standard API-first post-5.2;
+- `docs/project/dev_iteration/5.2/PianoDiLavoro.md`, `README_AGENT_5.2.md`, `docs/project/status.md` e `docs/project/changelog.md` riallineati per marcare completata la FASE 10 e fissare la classificazione finale tra comportamento canonico, opzionale e rimosso/superato;
+- formalizzato che il modello standard di progetto è `direct-backend` + backend canonical-only + SEO build-time + preview `noindex`, mentre `edge-rewrite` resta solo opzione infrastrutturale;
+- chiusi formalmente gli 8 criteri di accettazione della 5.2;
+- nessuna nuova build o suite test eseguita in FASE 10: il consuntivo si basa sulle verifiche verdi della FASE 9 con suite completa a **447/447 PASS**.
+
 ---
 
 ## 6) Criteri di accettazione della 5.2
@@ -752,6 +767,8 @@ La 5.2 potrà dirsi conclusa quando saranno veri tutti questi punti:
 6. Il deploy su Vercel o Cloudflare è documentato e verificabile come opzione reale.
 7. La gestione di `/api` e `/media` è coerente in tutte le topologie supportate.
 8. La strategia SEO/statica non dipende più implicitamente dal runtime hosted della 5.1.
+
+Tutti gli 8 criteri risultano soddisfatti al 2026-05-17.
 
 ---
 
@@ -827,6 +844,7 @@ La raccomandazione è:
 - `docs/project/dev_iteration/5.2/GuidaOperativaDeployVercelCloudflare.md`
 - `docs/project/dev_iteration/5.2/FASE8_SeoStaticParitySenzaHostedOnly.md`
 - `docs/project/dev_iteration/5.2/FASE9_TestAutomaticiESmokeMultiTopologia.md`
+- `docs/project/dev_iteration/5.2/FASE10_ConsuntivoFinaleEStandardApiFirst.md`
 - `docs/project/dev_iteration/5.2/StrategiaPrerenderBuildTime.md`
 - `docs/project/dev_iteration/5.2/README_AGENT_5.2.md`
 - `docs/project/dev_iteration/5.2/PreviewNoIndex.md`

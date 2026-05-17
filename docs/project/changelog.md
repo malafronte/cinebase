@@ -2,6 +2,18 @@
 
 ## 2026-05-17
 
+### Iterazione 5.2 - FASE 10 completata: consuntivo finale e standard API-first formalizzato
+
+#### Added - Fonte unica di chiusura iterazione
+- `docs/project/dev_iteration/5.2/FASE10_ConsuntivoFinaleEStandardApiFirst.md`: nuovo documento conclusivo della 5.2 con decisione finale sul modello API-first, classificazione tra comportamento canonico/opzionale/rimosso e chiusura esplicita degli 8 criteri di accettazione.
+
+#### Changed - Piano, stato e briefing 5.2 chiusi formalmente
+- `docs/project/dev_iteration/5.2/PianoDiLavoro.md`, `docs/project/dev_iteration/5.2/README_AGENT_5.2.md` e `docs/project/status.md`: FASE 10 marcata completata, riferimenti autorevoli estesi al nuovo consuntivo finale e standard 5.2 reso non ambiguo per i task successivi.
+
+#### Verified
+- Nessuna nuova build o suite test eseguita: fase solo documentale.
+- Consuntivo finale basato sulle verifiche verdi della FASE 9: **447/447 PASS**.
+
 ### Iterazione 5.2 - FASE 9 completata: smoke multi-topologia e guardrail architetturali
 
 #### Added - Copertura automatica finale di iterazione

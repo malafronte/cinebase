@@ -18,8 +18,9 @@ Briefing rapido da far leggere a un agent prima di iniziare qualunque attività 
 12. `docs/project/dev_iteration/5.2/GuidaOperativaDeployVercelCloudflare.md`
 13. `docs/project/dev_iteration/5.2/FASE8_SeoStaticParitySenzaHostedOnly.md`
 14. `docs/project/dev_iteration/5.2/FASE9_TestAutomaticiESmokeMultiTopologia.md`
-15. `docs/project/dev_iteration/5.2/StrategiaPrerenderBuildTime.md`
-16. `docs/project/dev_iteration/5.2/PreviewNoIndex.md`
+15. `docs/project/dev_iteration/5.2/FASE10_ConsuntivoFinaleEStandardApiFirst.md`
+16. `docs/project/dev_iteration/5.2/StrategiaPrerenderBuildTime.md`
+17. `docs/project/dev_iteration/5.2/PreviewNoIndex.md`
 
 ## Direzione vincolante della 5.2
 
@@ -79,6 +80,7 @@ Prima di iniziare leggi questi documenti e usali come fonte autorevole:
 - docs/project/dev_iteration/5.2/GuidaOperativaDeployVercelCloudflare.md
 - docs/project/dev_iteration/5.2/FASE8_SeoStaticParitySenzaHostedOnly.md
 - docs/project/dev_iteration/5.2/FASE9_TestAutomaticiESmokeMultiTopologia.md
+- docs/project/dev_iteration/5.2/FASE10_ConsuntivoFinaleEStandardApiFirst.md
 - docs/project/dev_iteration/5.2/StrategiaPrerenderBuildTime.md
 - docs/project/dev_iteration/5.2/PreviewNoIndex.md
 

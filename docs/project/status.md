@@ -23,6 +23,7 @@ Data aggiornamento: 2026-05-17
 - Guida operativa deploy Vercel/Cloudflare in `docs/project/dev_iteration/5.2/GuidaOperativaDeployVercelCloudflare.md`
 - SEO/static parity FASE 8 in `docs/project/dev_iteration/5.2/FASE8_SeoStaticParitySenzaHostedOnly.md`
 - Test automatici e smoke multi-topologia FASE 9 in `docs/project/dev_iteration/5.2/FASE9_TestAutomaticiESmokeMultiTopologia.md`
+- Consuntivo finale e standard API-first FASE 10 in `docs/project/dev_iteration/5.2/FASE10_ConsuntivoFinaleEStandardApiFirst.md`
 - Strategia SEO edge-compatible dettagliata in `docs/project/dev_iteration/5.2/StrategiaPrerenderBuildTime.md` e `docs/project/dev_iteration/5.2/PreviewNoIndex.md`
 - Tutorial di confronto architetturale: `docs/tutorials/TUTORIAL_CONFRONTO_ARCHITETTURA_CINEBASE_API_FIRST_VS_SPA_REACT.md`
 - Direzione fissata: target API-first, rimozione completa del compat layer legacy, frontend static-first, backend canonical-only e strategia SEO edge-compatible con `robots.txt`/`sitemap.xml` generati in pipeline, prerender build-time per i detail pubblici e preview deploy `noindex`
@@ -44,6 +45,24 @@ Data aggiornamento: 2026-05-17
 | FASE 8 - SEO/static parity senza dipendenze hosted-only | **Completata** | 2026-05-17 | `FASE8_SeoStaticParitySenzaHostedOnly.md`; `robots.txt` e `sitemap.xml` build-time, prerender detail pubblici in `/_prerender/`, canonical assolute stabili anche dopo l'idratazione e smoke end-to-end del generator; **444/444 PASS** |
 | FASE 8.1 - Fix backoffice catalogo film e KPI reali | **Completata** | 2026-05-17 | `/admin/films` senza bottone `Export` inattivo, KPI summary riallineati a metriche reali del catalogo e smoke FE12 dedicato sulla shell admin; **445/445 PASS** |
 | FASE 9 - Test automatici e smoke multi-topologia | **Completata** | 2026-05-17 | `FASE9_TestAutomaticiESmokeMultiTopologia.md`; completata la matrice automatica Cloudflare/Vercel e `direct-backend`/`edge-rewrite`, con guardrail strutturali contro proxy legacy frontend e alias root backend; **447/447 PASS** |
+| FASE 10 - Documentazione finale e consuntivo 5.2 | **Completata** | 2026-05-17 | `FASE10_ConsuntivoFinaleEStandardApiFirst.md`; standard finale 5.2 formalizzato, distinzione esplicita tra canonico/opzionale/rimosso e chiusura degli 8 criteri di iterazione; consuntivo basato su **447/447 PASS** |
+
+## Completato in sessione 2026-05-17 (FASE 10 - Documentazione finale e consuntivo 5.2)
+
+### Standard finale 5.2 formalizzato
+- `docs/project/dev_iteration/5.2/FASE10_ConsuntivoFinaleEStandardApiFirst.md`: nuova fonte unica di chiusura iterazione con decisione finale sul modello API-first, static-first ed edge-compatible.
+- Formalizzato come comportamento canonico il modello `direct-backend`, il backend browser-consumato sotto `/api` e `/media`, la separazione `FRONTEND_PUBLIC_BASE_URL` / `CORS_ALLOWED_ORIGINS`, la SEO build-time e i preview `noindex`.
+- Formalizzato come opzionale il solo `edge-rewrite` same-origin su Vercel/Cloudflare, limitato a preview o scelte infrastrutturali deliberate.
+- Formalizzato come rimosso/superato il modello hosted/proxy della 5.1, inclusi proxy frontend `/api` e `/media`, compat layer `.html`, marker legacy in `routes.js` e responsabilità SEO request-time del dev host frontend.
+
+### Documentazione riallineata
+- `docs/project/dev_iteration/5.2/PianoDiLavoro.md`: FASE 10 marcata completata, con esito implementazione e chiusura formale degli 8 criteri di accettazione.
+- `docs/project/dev_iteration/5.2/README_AGENT_5.2.md`: aggiunto il consuntivo finale tra i documenti autorevoli da leggere sempre nella 5.2.
+- `docs/project/changelog.md`: aggiunta la voce di chiusura della FASE 10.
+
+**Verifiche**:
+- Nessuna nuova build o suite test eseguita: fase solo documentale.
+- Consuntivo finale basato sulle verifiche verdi della FASE 9: **447/447 PASS, 0 FAIL, 0 SKIP**.
 
 ## Completato in sessione 2026-05-17 (FASE 9 - Test automatici e smoke multi-topologia)
 
