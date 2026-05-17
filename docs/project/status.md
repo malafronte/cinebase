@@ -41,6 +41,20 @@ Data aggiornamento: 2026-05-17
 | FASE 6.1 - Allineamenti applicativi e dati seed post-FASE 6 | **Completata** | 2026-05-17 | `FASE6_1_AllineamentiApplicativiESeed.md`; trailer TMDB in `scheda-film`, semantica `In uscita` senza show, hardening cambio cinema, seeder esteso a 28 giorni e palinsesto rigenerato; **443/443 PASS** |
 | FASE 7 - Deploy recipe Vercel/Cloudflare come opzione reale | **Completata** | 2026-05-17 | `FASE7_DeployRecipeVercelCloudflare.md`; generator deploy static-first per Vercel/Cloudflare, `runtime-config.js` riscritto per topologia, esempi committed `direct-backend`, preview `noindex` tecnico e smoke compatibili con output isolati; **443/443 PASS** |
 | FASE 8 - SEO/static parity senza dipendenze hosted-only | **Completata** | 2026-05-17 | `FASE8_SeoStaticParitySenzaHostedOnly.md`; `robots.txt` e `sitemap.xml` build-time, prerender detail pubblici in `/_prerender/`, canonical assolute stabili anche dopo l'idratazione e smoke end-to-end del generator; **444/444 PASS** |
+| FASE 8.1 - Fix backoffice catalogo film e KPI reali | **Completata** | 2026-05-17 | `/admin/films` senza bottone `Export` inattivo, KPI summary riallineati a metriche reali del catalogo e smoke FE12 dedicato sulla shell admin; **445/445 PASS** |
+
+## Completato in sessione 2026-05-17 (FASE 8.1 - Fix backoffice catalogo film)
+
+### Workspace admin film
+- `frontend/CineBase.Web/wwwroot/films.html`: rimosso il bottone `Export` privo di azione e sostituite le label placeholder con KPI coerenti (`In uscita`, `Con trailer`, `Categorie attive`).
+- `frontend/CineBase.Web/wwwroot/js/pages/films.js`: ricerca, filtro categoria e paginazione operano ora sul catalogo completo; i KPI usano dati reali e il conteggio `In uscita` arriva da `API.getProgrammazioneFilms({ tab: 'uscita' })`, quindi resta allineato alla semantica backend già fissata.
+
+### Guardrail test
+- `tests/backend/Integration/FrontendHostedSmokeTests.cs`: aggiunto `FE12_AdminFilmsShell_RemovesDeadExport_And_UsesRealStatLabels` per bloccare la ricomparsa di CTA non cablate e card fake sulla shell `/admin/films`.
+
+**Verifiche**:
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/films.js`: **OK**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **445/445 PASS, 0 FAIL, 0 SKIP**.
 
 ## Completato in sessione 2026-05-17 (FASE 8 - SEO/static parity senza hosted-only)
 

@@ -2,6 +2,20 @@
 
 ## 2026-05-17
 
+### Iterazione 5.2 - FASE 8.1 completata: fix backoffice catalogo film prima della FASE 9
+
+#### Changed - Workspace admin film e KPI coerenti
+- `frontend/CineBase.Web/wwwroot/films.html`: rimosso il bottone `Export` senza comportamento reale e sostituite le card placeholder con KPI coerenti col dominio (`In uscita`, `Con trailer`, `Categorie attive`).
+- `frontend/CineBase.Web/wwwroot/js/pages/films.js`: la pagina carica il catalogo completo, applica ricerca/filtro/paginazione sul dataset reale e alimenta i KPI con dati veri; il conteggio `In uscita` usa `API.getProgrammazioneFilms({ tab: 'uscita' })` per restare allineato alla semantica backend già formalizzata.
+- `docs/project/dev_iteration/5.2/PianoDiLavoro.md` e `docs/project/status.md`: introdotta e marcata completata la `FASE 8.1` come delta esplicito prima dell'avvio della FASE 9.
+
+#### Added - Guardrail dedicato
+- `tests/backend/Integration/FrontendHostedSmokeTests.cs`: aggiunto `FE12_AdminFilmsShell_RemovesDeadExport_And_UsesRealStatLabels` per bloccare la regressione del CTA morto e delle label fake nella shell `/admin/films`.
+
+#### Verified
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/films.js`: **OK**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **445/445 PASS**.
+
 ### Iterazione 5.2 - FASE 8 completata: SEO/static parity senza dipendenze hosted-only
 
 #### Added - Deliverable operativo e smoke end-to-end

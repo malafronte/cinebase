@@ -1,14 +1,14 @@
 // Films Page JavaScript
-let allFilms = [];
+let catalogFilms = [];
 let allRegisti = [];
 let allCategorie = [];
 let isUploading = false;
 let currentPage = 1;
 const pageSize = 10;
 let totalPages = 1;
-let totalFilmsCount = 0;
 let currentSearch = '';
 let currentGenre = 'all';
+let upcomingFilmsCount = 0;
 
 document.addEventListener('DOMContentLoaded', async () => {
   await Promise.all([
@@ -37,63 +37,87 @@ function getFilmCoverImage(copertinaPath) {
 async function loadFilms() {
   const tableBody = document.getElementById('films-table-body');
   if (!tableBody) return;
-  
+
   try {
-    const response = await API.getFilms({
-      page: currentPage,
-      pageSize,
-      search: currentSearch || undefined
-    });
+    const [filmsResponse, upcomingResponse] = await Promise.all([
+      API.getFilms(),
+      API.getProgrammazioneFilms({
+        tab: 'uscita',
+        page: 1,
+        pageSize: 1
+      })
+    ]);
 
-    const paged = normalizePagedFilms(response);
-    totalPages = paged.totalPages;
-    totalFilmsCount = paged.totalCount;
-    currentPage = paged.page;
-
-    allFilms = applyGenreFilter(paged.items);
-    renderFilms(allFilms);
-    updateStats(totalFilmsCount, allFilms);
-    renderPagination(allFilms.length);
+    catalogFilms = sortFilmsById(normalizeCollection(filmsResponse));
+    upcomingFilmsCount = normalizeTotalCount(upcomingResponse);
+    renderCurrentPage();
   } catch (error) {
     handleApiError(error);
-    tableBody.innerHTML = '<tr><td colspan="7" class="px-6 py-4 text-center text-brand-error">Errore nel caricamento dei film</td></tr>';
+    upcomingFilmsCount = 0;
+    tableBody.innerHTML = '<tr><td colspan="8" class="px-6 py-4 text-center text-brand-error">Errore nel caricamento dei film</td></tr>';
+    updateStats([]);
     renderPagination(0);
   }
 }
 
-function normalizePagedFilms(data) {
-  if (Array.isArray(data) || Array.isArray(data?.$values)) {
-    const items = normalizeCollection(data);
-    return {
-      items,
-      page: 1,
-      pageSize: items.length || pageSize,
-      totalCount: items.length,
-      totalPages: 1
-    };
-  }
-
-  const items = normalizeCollection(data?.items ?? data?.Items ?? []);
-  const resolvedPage = Number(data?.page ?? data?.Page ?? 1);
-  const resolvedPageSize = Number(data?.pageSize ?? data?.PageSize ?? pageSize);
-  const resolvedTotalCount = Number(data?.totalCount ?? data?.TotalCount ?? items.length);
-  const resolvedTotalPages = Number(data?.totalPages ?? data?.TotalPages ?? 1);
-
-  return {
-    items,
-    page: Number.isFinite(resolvedPage) && resolvedPage > 0 ? resolvedPage : 1,
-    pageSize: Number.isFinite(resolvedPageSize) && resolvedPageSize > 0 ? resolvedPageSize : pageSize,
-    totalCount: Number.isFinite(resolvedTotalCount) && resolvedTotalCount >= 0 ? resolvedTotalCount : items.length,
-    totalPages: Number.isFinite(resolvedTotalPages) && resolvedTotalPages > 0 ? resolvedTotalPages : 1
-  };
+function sortFilmsById(films) {
+  return [...films].sort((left, right) => Number(left?.id || 0) - Number(right?.id || 0));
 }
 
-function applyGenreFilter(films) {
-  if (!currentGenre || currentGenre === 'all') return films;
-  return films.filter(f => {
-    if (!f.categorie || !Array.isArray(f.categorie)) return false;
-    return f.categorie.some(c => String(c.id) === currentGenre || c.nome?.toLowerCase() === currentGenre.toLowerCase());
+function normalizeTotalCount(data) {
+  const resolvedTotalCount = Number(data?.totalCount ?? data?.TotalCount ?? normalizeCollection(data?.items ?? data?.Items ?? data).length);
+  return Number.isFinite(resolvedTotalCount) && resolvedTotalCount >= 0 ? resolvedTotalCount : 0;
+}
+
+function renderCurrentPage() {
+  const filteredFilms = getFilteredFilms(catalogFilms);
+  const totalFilmsCount = filteredFilms.length;
+
+  totalPages = Math.max(1, Math.ceil(totalFilmsCount / pageSize));
+  currentPage = totalFilmsCount === 0
+    ? 1
+    : Math.min(currentPage, totalPages);
+
+  const startIndex = (currentPage - 1) * pageSize;
+  const pageFilms = filteredFilms.slice(startIndex, startIndex + pageSize);
+
+  renderFilms(pageFilms);
+  updateStats(catalogFilms);
+  renderPagination(totalFilmsCount);
+}
+
+function getFilteredFilms(films) {
+  let filteredFilms = films;
+
+  if (currentSearch) {
+    const normalizedSearch = normalizeSearchText(currentSearch);
+    filteredFilms = filteredFilms.filter(film => matchesFilmSearch(film, normalizedSearch));
+  }
+
+  if (!currentGenre || currentGenre === 'all') {
+    return filteredFilms;
+  }
+
+  return filteredFilms.filter(film => {
+    const categorie = Array.isArray(film?.categorie) ? film.categorie : [];
+    return categorie.some(categoria => {
+      const categoriaId = String(categoria?.id ?? '');
+      const categoriaNome = normalizeSearchText(categoria?.nome || '');
+      return categoriaId === currentGenre || categoriaNome === normalizeSearchText(currentGenre);
+    });
   });
+}
+
+function matchesFilmSearch(film, normalizedSearch) {
+  if (!normalizedSearch) return true;
+
+  const title = normalizeSearchText(film?.titolo || '');
+  const directorName = normalizeSearchText(getRegistaName(film));
+  return title.includes(normalizedSearch) || directorName.includes(normalizedSearch);
+}
+
+function normalizeSearchText(value) {
+  return String(value || '').trim().toLowerCase();
 }
 
 async function loadRegistiList() {
@@ -140,40 +164,41 @@ function populateCategorieCheckboxes() {
 function renderFilms(films) {
   const tableBody = document.getElementById('films-table-body');
   if (!tableBody) return;
-  
-if (!films.length) {
-        tableBody.innerHTML = '<tr><td colspan="8" class="px-6 py-4 text-center text-brand-on-surface-variant">Nessun film trovato</td></tr>';
-        return;
-    }
+  if (!films.length) {
+    tableBody.innerHTML = '<tr><td colspan="8" class="px-6 py-4 text-center text-brand-on-surface-variant">Nessun film trovato</td></tr>';
+    return;
+  }
 
-    tableBody.innerHTML = films.map(film => {
-      const categorie = film.categorie || [];
-      const categorieBadges = categorie.length
-        ? categorie.map(c => `<span class="inline-block bg-brand-surface-container text-brand-on-surface text-xs px-1.5 py-0.5 rounded mr-1">${c.nome}</span>`).join('')
-        : '<span class="text-brand-on-surface-variant text-xs">-</span>';
-      return `
-        <tr class="row-hover">
-            <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${film.id}</td>
-            <td class="px-6 py-4 whitespace-nowrap">
-                <div class="h-10 w-8 flex-shrink-0 bg-brand-surface-container rounded overflow-hidden">
-                    <img class="h-full w-full object-cover" src="${getFilmCoverImage(film.copertinaPath)}" alt="${film.titolo}">
-                </div>
-            </td>
-      <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-brand-on-surface">${film.titolo}</td>
-      <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${formatDate(film.dataProduzione)}</td>
-      <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${getRegistaName(film)}</td>
-      <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${film.durata || '-'} min</td>
-      <td class="px-6 py-4 whitespace-nowrap">${categorieBadges}</td>
-      <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-        <button onclick="editFilm(${film.id})" class="text-brand-gold hover:text-brand-gold-dark mr-3">
-          <i class="fa-solid fa-pencil"></i>
-        </button>
-        <button onclick="deleteFilm(${film.id}, '${escapeHtml(film.titolo)}')" class="text-red-600 hover:text-red-900">
-          <i class="fa-solid fa-trash"></i>
-        </button>
-      </td>
-    </tr>
-  `}).join('');
+  tableBody.innerHTML = films.map(film => {
+    const categorie = film.categorie || [];
+    const categorieBadges = categorie.length
+      ? categorie.map(c => `<span class="inline-block bg-brand-surface-container text-brand-on-surface text-xs px-1.5 py-0.5 rounded mr-1">${c.nome}</span>`).join('')
+      : '<span class="text-brand-on-surface-variant text-xs">-</span>';
+
+    return `
+      <tr class="row-hover">
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${film.id}</td>
+        <td class="px-6 py-4 whitespace-nowrap">
+          <div class="h-10 w-8 flex-shrink-0 bg-brand-surface-container rounded overflow-hidden">
+            <img class="h-full w-full object-cover" src="${getFilmCoverImage(film.copertinaPath)}" alt="${film.titolo}">
+          </div>
+        </td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-brand-on-surface">${film.titolo}</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${formatDate(film.dataProduzione)}</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${getRegistaName(film)}</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${film.durata || '-'} min</td>
+        <td class="px-6 py-4 whitespace-nowrap">${categorieBadges}</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
+          <button onclick="editFilm(${film.id})" class="text-brand-gold hover:text-brand-gold-dark mr-3">
+            <i class="fa-solid fa-pencil"></i>
+          </button>
+          <button onclick="deleteFilm(${film.id}, '${escapeHtml(film.titolo)}')" class="text-red-600 hover:text-red-900">
+            <i class="fa-solid fa-trash"></i>
+          </button>
+        </td>
+      </tr>
+    `;
+  }).join('');
 }
 
 function escapeHtml(text) {
@@ -182,7 +207,7 @@ function escapeHtml(text) {
   return div.innerHTML;
 }
 
- function getRegistaName(film) {
+function getRegistaName(film) {
   if (film.registaNome || film.registaCognome) {
     return `${film.registaNome || ''} ${film.registaCognome || ''}`.trim();
   }
@@ -191,13 +216,29 @@ function escapeHtml(text) {
   return regista ? `${regista.nome} ${regista.cognome}` : `ID ${film.registaId}`;
 }
 
-function updateStats(totalCount, films) {
+function updateStats(films) {
   const totalFilmsEl = document.getElementById('total-films');
-  if (totalFilmsEl) totalFilmsEl.textContent = String(totalCount);
+  if (totalFilmsEl) totalFilmsEl.textContent = String(films.length);
 
-  const newReleases = films.filter(f => f.dataUscita && new Date(f.dataUscita) > new Date(Date.now() - 90 * 24 * 60 * 60 * 1000)).length;
   const newReleasesEl = document.getElementById('new-releases');
-  if (newReleasesEl) newReleasesEl.textContent = String(newReleases);
+  if (newReleasesEl) newReleasesEl.textContent = String(upcomingFilmsCount);
+
+  const filmsWithTrailer = films.filter(film => typeof film?.filmatoPath === 'string' && film.filmatoPath.trim().length > 0).length;
+  const filmsWithTrailerEl = document.getElementById('films-with-trailer');
+  if (filmsWithTrailerEl) filmsWithTrailerEl.textContent = String(filmsWithTrailer);
+
+  const activeCategories = new Set();
+  films.forEach(film => {
+    const categorie = Array.isArray(film?.categorie) ? film.categorie : [];
+    categorie.forEach(categoria => {
+      if (categoria?.id != null) {
+        activeCategories.add(String(categoria.id));
+      }
+    });
+  });
+
+  const activeCategoriesEl = document.getElementById('active-categories');
+  if (activeCategoriesEl) activeCategoriesEl.textContent = String(activeCategories.size);
 }
 
 function setupFilters() {
@@ -209,13 +250,13 @@ function setupFilters() {
   searchInput?.addEventListener('input', async (e) => {
     currentSearch = (e.target.value || '').trim();
     currentPage = 1;
-    await loadFilms();
+    renderCurrentPage();
   });
 
   categoriaFilter?.addEventListener('change', async (e) => {
     currentGenre = e.target.value || 'all';
     currentPage = 1;
-    await loadFilms();
+    renderCurrentPage();
   });
 }
 
@@ -232,7 +273,7 @@ function populateCategoriaFilter() {
   });
 }
 
-function renderPagination(serverItemsCount) {
+function renderPagination(totalFilmsCount) {
   const paginationInfo = document.getElementById('pagination-info');
   const pageIndicator = document.getElementById('page-indicator');
   const firstBtn = document.getElementById('pagination-first');
@@ -242,7 +283,7 @@ function renderPagination(serverItemsCount) {
 
   if (!paginationInfo || !pageIndicator || !firstBtn || !prevBtn || !nextBtn || !lastBtn) return;
 
-  if (totalFilmsCount === 0 || serverItemsCount === 0) {
+  if (totalFilmsCount === 0) {
     paginationInfo.textContent = 'Nessun risultato';
     pageIndicator.textContent = 'Pagina 1 di 1';
     firstBtn.disabled = true;
@@ -267,7 +308,7 @@ function renderPagination(serverItemsCount) {
 async function goToPage(page) {
   if (page < 1 || page > totalPages || page === currentPage) return;
   currentPage = page;
-  await loadFilms();
+  renderCurrentPage();
 }
 
 function goToFirstPage() {

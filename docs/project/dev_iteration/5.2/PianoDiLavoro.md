@@ -51,6 +51,7 @@ Il punto è un altro:
 | FASE 6.1 - Allineamenti applicativi e dati seed post-FASE 6 | **Completata** | Delta emersi fuori scope FASE 6 documentati in `FASE6_1_AllineamentiApplicativiESeed.md`: trailer TMDB in scheda film, semantica `In uscita` senza show, hardening `scheda-film.js`, seeder esteso a 28 giorni e rigenerazione palinsesto |
 | FASE 7 - Deploy recipe Vercel/Cloudflare come opzione | **Completata** | Recipe ripetibili per produzione `direct-backend` e preview `edge-rewrite`, con preview `noindex` tecnico e smoke test compatibili con run isolati; **443/443 PASS** |
 | FASE 8 - SEO/static parity senza dipendenze hosted-only | **Completata** | `robots.txt` e `sitemap.xml` build-time, prerender reale di `/film/{idSlug}` e `/cinema/{idSlug}`, preview `noindex` coerente anche dopo l'idratazione; **444/444 PASS** |
+| FASE 8.1 - Fix backoffice catalogo film e KPI reali | **Completata** | `/admin/films` ripulita dal bottone `Export` inattivo, card summary riallineate a metriche reali del catalogo e smoke FE12 dedicato; **445/445 PASS** |
 | FASE 9 - Test automatici e smoke multi-topologia | **Pianificata** | Verifiche su backend canonico, frontend static-first, CORS e deploy edge |
 | FASE 10 - Documentazione finale e consuntivo 5.2 | **Pianificata** | Chiusura iterazione e formalizzazione del nuovo target architetturale |
 
@@ -668,6 +669,32 @@ Esito implementazione (2026-05-17):
 - `frontend/CineBase.Web/edge/routes-manifest.json` e `edge/README.md` documentano ora `/_prerender/`, gli artefatti SEO di produzione e il fatto che la FASE 8 non è più un follow-up aperto ma una capacità reale della recipe edge;
 - `tests/backend/Integration/FrontendHostedSmokeTests.cs` include uno smoke end-to-end che mocka gli endpoint backend canonici usati in build, esegue il generator in produzione e preview e verifica `robots.txt`, `sitemap.xml`, rewrite prerender, canonical assolute e preview `noindex`;
 - verifiche verdi con `node --check` sui file JS/script modificati e `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal` con suite completa a **444/444 PASS**; dettaglio operativo registrato in `docs/project/dev_iteration/5.2/FASE8_SeoStaticParitySenzaHostedOnly.md`.
+
+## FASE 8.1 - Fix backoffice catalogo film e KPI reali
+
+Obiettivo:
+
+- chiudere il delta UX/dati emerso su `/admin/films` prima dell'ingresso nella FASE 9.
+
+Attività:
+
+- rimuovere il bottone `Export` non collegato ad alcuna azione reale per `PowerUser` e `Admin`;
+- sostituire le card placeholder con metriche realmente supportate dal catalogo (`In uscita`, `Con trailer`, `Categorie attive`);
+- rendere coerenti ricerca, filtro categoria e paginazione con il dataset completo della pagina;
+- aggiungere uno smoke test dedicato alla shell admin film.
+
+Verifiche:
+
+- nessun CTA morto visibile nella pagina `/admin/films`;
+- card di riepilogo alimentate da dati reali e non da placeholder statici;
+- suite test verde con guardrail dedicato sulla shell admin film.
+
+Esito implementazione (2026-05-17):
+
+- `frontend/CineBase.Web/wwwroot/films.html`: rimosso il bottone `Export`; `Nuove Uscite` riallineato a `In uscita`; `Valutazione Media` e `Genres` sostituiti con `Con trailer` e `Categorie attive`;
+- `frontend/CineBase.Web/wwwroot/js/pages/films.js`: la pagina carica il catalogo completo una sola volta, applica ricerca/filtro/paginazione in modo coerente sul dataset reale, alimenta i KPI con dati veri e usa `API.getProgrammazioneFilms({ tab: 'uscita' })` per il conteggio `In uscita` con la semantica backend già formalizzata;
+- `tests/backend/Integration/FrontendHostedSmokeTests.cs`: aggiunto `FE12_AdminFilmsShell_RemovesDeadExport_And_UsesRealStatLabels` per evitare il ritorno di CTA non cablate e label placeholder nella pagina admin film;
+- verifiche verdi con `node --check frontend/CineBase.Web/wwwroot/js/pages/films.js` e `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal` con suite completa a **445/445 PASS**.
 
 ## FASE 9 - Test automatici e smoke multi-topologia
 

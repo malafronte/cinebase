@@ -316,6 +316,23 @@ public class FrontendHostedSmokeTests : IClassFixture<FrontendWebApplicationFact
         }
     }
 
+    [Fact]
+    public async Task FE12_AdminFilmsShell_RemovesDeadExport_And_UsesRealStatLabels()
+    {
+        var client = _factory.CreateClient();
+
+        var response = await client.GetAsync("/admin/films");
+        response.EnsureSuccessStatusCode();
+        var html = await response.Content.ReadAsStringAsync();
+
+        Assert.DoesNotContain("fa-download", html);
+        Assert.DoesNotContain("Valutazione Media", html);
+        Assert.DoesNotContain(">Genres<", html);
+        Assert.Contains("In uscita", html);
+        Assert.Contains("Con trailer", html);
+        Assert.Contains("Categorie attive", html);
+    }
+
     private static async Task RunNodeProcessAsync(string workingDirectory, string scriptPath, params string[] arguments)
     {
         using var process = new Process();
