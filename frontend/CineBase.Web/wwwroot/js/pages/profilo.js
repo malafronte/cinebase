@@ -21,6 +21,15 @@ function routePath(routeName, params, fallback) {
   return window.Routes?.getPath?.(routeName, params) || fallback;
 }
 
+function escapeHtml(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
   if (!Auth?.isLoggedIn?.()) {
     const redirectUrl = window.location.pathname + window.location.search;
@@ -34,6 +43,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   setupProfileAccordions();
+  setupPaginationControls();
 
   await Promise.all([
     loadProfilo(),
@@ -48,6 +58,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   setupChangePasswordForm();
   setupSetPasswordButton();
 });
+
+function setupPaginationControls() {
+  document.getElementById('ordini-prev')?.addEventListener('click', goToOrdiniPrevPage);
+  document.getElementById('ordini-next')?.addEventListener('click', goToOrdiniNextPage);
+  document.getElementById('biglietti-prev')?.addEventListener('click', goToBigliettiPrevPage);
+  document.getElementById('biglietti-next')?.addEventListener('click', goToBigliettiNextPage);
+}
 
 function setupProfileAccordions() {
   if (document.body.dataset.profileAccordionsBound === 'true') return;
@@ -207,6 +224,7 @@ async function loadCinemaPreferito() {
     const result = await API.getCinemaPreferito();
     cinemaPreferito = result;
     const cinemaPath = routePath(window.Routes?.NAMES.CINEMA_LIST, null, '/cinema');
+    const safeCinemaPath = escapeHtml(cinemaPath);
 
     if (result?.cinemaId) {
       localStorage.setItem(SELECTED_CINEMA_STORAGE_KEY, String(result.cinemaId));
@@ -216,25 +234,28 @@ async function loadCinemaPreferito() {
       container.innerHTML = `
         <div class="text-center py-4">
           <p class="text-sm text-brand-on-surface-variant mb-3">Nessun cinema preferito impostato</p>
-          <a href="${cinemaPath}" class="btn-gold-sm">
+          <a href="${safeCinemaPath}" class="btn-gold-sm">
             <i class="fa-solid fa-location-dot mr-1"></i>Scegli cinema
           </a>
         </div>`;
       return;
     }
 
-    const cinema = result.cinema;
+    const cinema = result.cinema || {};
+    const safeCinemaName = escapeHtml(cinema.nome || 'Cinema');
+    const safeLocation = escapeHtml([cinema.citta, cinema.indirizzo].filter(Boolean).join(' - '));
+    const safePhone = escapeHtml(cinema.telefono || '');
     container.innerHTML = `
       <div class="flex items-start gap-4">
         <div class="flex-shrink-0 w-12 h-12 rounded-xl bg-brand-gold/15 flex items-center justify-center">
           <i class="fa-solid fa-location-dot text-brand-gold text-xl"></i>
         </div>
         <div class="flex-1 min-w-0">
-          <h3 class="font-semibold text-brand-on-surface truncate">${cinema.nome}</h3>
-          <p class="text-sm text-brand-on-surface-variant">${cinema.citta}${cinema.indirizzo ? ` - ${cinema.indirizzo}` : ''}</p>
-          ${cinema.telefono ? `<p class="text-xs text-brand-on-surface-variant mt-1"><i class="fa-solid fa-phone mr-1"></i>${cinema.telefono}</p>` : ''}
+          <h3 class="font-semibold text-brand-on-surface truncate">${safeCinemaName}</h3>
+          <p class="text-sm text-brand-on-surface-variant">${safeLocation}</p>
+          ${safePhone ? `<p class="text-xs text-brand-on-surface-variant mt-1"><i class="fa-solid fa-phone mr-1"></i>${safePhone}</p>` : ''}
         </div>
-        <a href="${cinemaPath}" class="btn-ghost text-xs" title="Cambia cinema preferito">
+        <a href="${safeCinemaPath}" class="btn-ghost text-xs" title="Cambia cinema preferito">
           <i class="fa-solid fa-pen"></i>
         </a>
       </div>`;
@@ -255,7 +276,7 @@ async function loadCredito() {
       <div class="flex items-center justify-between mb-4">
         <div>
           <p class="text-sm text-brand-on-surface-variant">Saldo disponibile</p>
-          <p class="text-2xl font-bold text-brand-gold">${formatCurrency(saldo)}</p>
+          <p class="text-2xl font-bold text-brand-gold">${escapeHtml(formatCurrency(saldo))}</p>
         </div>
         <div class="w-12 h-12 rounded-xl bg-brand-gold/15 flex items-center justify-center">
           <i class="fa-solid fa-wallet text-brand-gold text-xl"></i>
@@ -274,16 +295,19 @@ async function loadCredito() {
         const color = isPositive ? 'text-emerald-500' : 'text-red-400';
         const sign = isPositive ? '+' : '';
         const date = new Date(m.createdAtUtc);
+        const safeLabel = escapeHtml(getMovimentoLabel(m.tipo));
+        const safeAmount = escapeHtml(`${sign}${formatCurrency(m.importo)}`);
+        const safeDate = escapeHtml(date.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }));
 
         html += `
           <div class="flex items-center justify-between text-sm">
             <div class="flex items-center gap-2">
               <i class="fa-solid ${icon} ${color} text-xs"></i>
-              <span class="text-brand-on-surface">${getMovimentoLabel(m.tipo)}</span>
+              <span class="text-brand-on-surface">${safeLabel}</span>
             </div>
             <div class="text-right">
-              <span class="${color} font-semibold">${sign}${formatCurrency(m.importo)}</span>
-              <p class="text-xs text-brand-on-surface-variant">${date.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' })}</p>
+              <span class="${color} font-semibold">${safeAmount}</span>
+              <p class="text-xs text-brand-on-surface-variant">${safeDate}</p>
             </div>
           </div>`;
       });
@@ -350,39 +374,64 @@ function renderOrdini() {
   const pageItems = ordiniData.slice(startIndex, startIndex + PROFILE_PAGE_SIZE);
 
   container.innerHTML = pageItems.map(renderOrdineCard).join('');
+  bindOrdiniActions(container);
   updatePagination('ordini', ordiniCurrentPage, totalPages, ordiniData.length, startIndex + 1, startIndex + pageItems.length, 'ordini');
+}
+
+function bindOrdiniActions(container) {
+  container.querySelectorAll('[data-download-pdf]').forEach((button) => {
+    if (button.dataset.bound === 'true') return;
+
+    button.addEventListener('click', () => {
+      const orderId = button.getAttribute('data-download-pdf');
+      if (orderId) {
+        downloadPdf(orderId);
+      }
+    });
+
+    button.dataset.bound = 'true';
+  });
 }
 
 function renderOrdineCard(o) {
   const startDate = new Date(o.startAtUtc);
   const dateStr = startDate.toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   const statoBadge = getStatoBadge(o.stato);
+  const safeFilmTitle = escapeHtml(o.filmTitolo || 'Film');
+  const safeCinemaName = escapeHtml(o.cinemaNome || 'Cinema');
+  const safeSalaName = escapeHtml(o.salaNome || 'Sala');
+  const safeDate = escapeHtml(dateStr);
+  const ticketCount = Number.isFinite(Number(o.numeroBiglietti)) ? Number(o.numeroBiglietti) : 0;
+  const safeTotal = escapeHtml(formatCurrency(o.totaleLordo || 0));
+  const safeOrderCode = escapeHtml(o.codiceOrdine || '');
+  const safeOrderId = escapeHtml(String(o.id ?? ''));
+  const detailsHref = escapeHtml(routePath(window.Routes?.NAMES.PRENOTAZIONE_ESITO, { orderId: o.id }, `/prenotazione/esito/${encodeURIComponent(o.id)}`));
 
   return `
     <div class="border border-brand-outline-variant/20 rounded-xl p-4 mb-3 hover:bg-brand-surface-container-high/50 transition-colors">
       <div class="flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-start">
         <div class="flex-1 min-w-0">
           <div class="flex items-center gap-2 mb-1">
-            <h3 class="font-semibold text-brand-on-surface truncate">${o.filmTitolo}</h3>
+            <h3 class="font-semibold text-brand-on-surface truncate">${safeFilmTitle}</h3>
             ${statoBadge}
           </div>
           <p class="text-sm text-brand-on-surface-variant">
-            <i class="fa-solid fa-location-dot mr-1"></i>${o.cinemaNome} - ${o.salaNome}
+            <i class="fa-solid fa-location-dot mr-1"></i>${safeCinemaName} - ${safeSalaName}
           </p>
           <p class="text-sm text-brand-on-surface-variant">
-            <i class="fa-regular fa-calendar mr-1"></i>${dateStr}
+            <i class="fa-regular fa-calendar mr-1"></i>${safeDate}
           </p>
           <div class="flex flex-wrap gap-3 mt-2 text-sm">
             <span class="text-brand-on-surface-variant">
-              <i class="fa-solid fa-ticket mr-1"></i>${o.numeroBiglietti} bigliett${o.numeroBiglietti === 1 ? 'o' : 'i'}
+              <i class="fa-solid fa-ticket mr-1"></i>${ticketCount} bigliett${ticketCount === 1 ? 'o' : 'i'}
             </span>
-            <span class="text-brand-gold font-semibold">${formatCurrency(o.totaleLordo)}</span>
+            <span class="text-brand-gold font-semibold">${safeTotal}</span>
           </div>
-          <p class="text-xs text-brand-on-surface-variant mt-1 font-mono">${o.codiceOrdine}</p>
+          <p class="text-xs text-brand-on-surface-variant mt-1 font-mono">${safeOrderCode}</p>
         </div>
         <div class="flex gap-1 sm:flex-col sm:ml-2 sm:flex-shrink-0">
-          ${o.stato === 'Paid' ? `<button onclick="downloadPdf(${o.id})" class="btn-ghost text-xs" title="Scarica PDF"><i class="fa-solid fa-file-pdf mr-1"></i>PDF</button>` : ''}
-          <a href="${routePath(window.Routes?.NAMES.PRENOTAZIONE_ESITO, { orderId: o.id }, `/prenotazione/esito/${encodeURIComponent(o.id)}`)}" class="btn-ghost text-xs" title="Dettagli"><i class="fa-solid fa-eye mr-1"></i>Dettagli</a>
+          ${o.stato === 'Paid' && safeOrderId ? `<button type="button" data-download-pdf="${safeOrderId}" class="btn-ghost text-xs" title="Scarica PDF"><i class="fa-solid fa-file-pdf mr-1"></i>PDF</button>` : ''}
+          <a href="${detailsHref}" class="btn-ghost text-xs" title="Dettagli"><i class="fa-solid fa-eye mr-1"></i>Dettagli</a>
         </div>
       </div>
     </div>`;
@@ -419,29 +468,39 @@ function renderBigliettoCard(b) {
   const dateStr = startDate.toLocaleDateString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const statoClass = b.stato === 'Issued' ? 'text-emerald-500' : b.stato === 'Validated' ? 'text-blue-500' : 'text-brand-on-surface-variant';
   const statoLabel = b.stato === 'Issued' ? 'Emesso' : b.stato === 'Validated' ? 'Validato' : b.stato === 'Cancelled' ? 'Annullato' : b.stato;
+  const safeFilmTitle = escapeHtml(b.filmTitolo || 'Film');
+  const safeCinemaName = escapeHtml(b.cinemaNome || 'Cinema');
+  const safeSalaName = escapeHtml(b.salaNome || 'Sala');
+  const safeDate = escapeHtml(dateStr);
+  const safeSeatLabel = escapeHtml(`${b.settore || 'Settore'} - Fila ${b.fila ?? '-'}, Posto ${b.numero ?? '-'}`);
+  const safePrice = escapeHtml(formatCurrency(b.prezzoTotale || 0));
+  const safeCode = escapeHtml(b.codiceBiglietto || '');
+  const validatedAt = b.validatoAtUtc
+    ? escapeHtml(new Date(b.validatoAtUtc).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }))
+    : '';
 
   return `
     <div class="border border-brand-outline-variant/20 rounded-xl p-4 mb-3 hover:bg-brand-surface-container-high/50 transition-colors">
       <div class="flex justify-between items-start">
         <div class="flex-1 min-w-0">
           <div class="flex items-center gap-2 mb-1">
-            <h3 class="font-semibold text-brand-on-surface truncate">${b.filmTitolo}</h3>
-            <span class="${statoClass} text-xs font-semibold">${statoLabel}</span>
+            <h3 class="font-semibold text-brand-on-surface truncate">${safeFilmTitle}</h3>
+            <span class="${statoClass} text-xs font-semibold">${escapeHtml(statoLabel)}</span>
           </div>
           <p class="text-sm text-brand-on-surface-variant">
-            <i class="fa-solid fa-location-dot mr-1"></i>${b.cinemaNome} - ${b.salaNome}
+            <i class="fa-solid fa-location-dot mr-1"></i>${safeCinemaName} - ${safeSalaName}
           </p>
           <p class="text-sm text-brand-on-surface-variant">
-            <i class="fa-regular fa-calendar mr-1"></i>${dateStr}
+            <i class="fa-regular fa-calendar mr-1"></i>${safeDate}
           </p>
           <div class="flex flex-wrap gap-3 mt-2 text-sm">
             <span class="text-brand-on-surface-variant">
-              <i class="fa-solid fa-chair mr-1"></i>${b.settore} - Fila ${b.fila}, Posto ${b.numero}
+              <i class="fa-solid fa-chair mr-1"></i>${safeSeatLabel}
             </span>
-            <span class="text-brand-gold font-semibold">${formatCurrency(b.prezzoTotale)}</span>
+            <span class="text-brand-gold font-semibold">${safePrice}</span>
           </div>
-          <p class="text-xs text-brand-on-surface-variant mt-1 font-mono">${b.codiceBiglietto}</p>
-          ${b.validatoAtUtc ? `<p class="text-xs text-blue-500 mt-1"><i class="fa-solid fa-check mr-1"></i>Validato il ${new Date(b.validatoAtUtc).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>` : ''}
+          <p class="text-xs text-brand-on-surface-variant mt-1 font-mono">${safeCode}</p>
+          ${validatedAt ? `<p class="text-xs text-blue-500 mt-1"><i class="fa-solid fa-check mr-1"></i>Validato il ${validatedAt}</p>` : ''}
         </div>
       </div>
     </div>`;
@@ -818,7 +877,7 @@ function getStatoBadge(stato) {
     case 'Expired':
       return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-brand-on-surface-variant/15 text-brand-on-surface-variant"><i class="fa-solid fa-hourglass-end text-[10px]"></i>Scaduto</span>';
     default:
-      return `<span class="text-xs">${stato}</span>`;
+      return `<span class="text-xs">${escapeHtml(stato)}</span>`;
   }
 }
 

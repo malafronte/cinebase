@@ -2,6 +2,93 @@
 
 ## 2026-05-17
 
+### Iterazione 5.3 - FASE 1 completata: riduzione superficie XSS e rimozione pattern DOM pericolosi
+
+#### Added - Deliverable operativo della fase
+- `docs/project/dev_iteration/5.3/FASE1_RiduzioneSuperficieXssERimozionePatternDomPericolosi.md`: nuovo documento di chiusura della fase con scopo, modifiche applicate, verifiche eseguite e limiti residui esplicitati.
+
+#### Changed - Hardening frontend e tracking 5.3
+- `frontend/CineBase.Web/wwwroot/js/template-loader.js`, `components/navbar-landing.html`, `components/footer-landing.html` e `js/navbar.js`: rimossi script inline e dipendenze da handler `on*` nei componenti caricati dinamicamente.
+- `frontend/CineBase.Web/wwwroot/js/pages/shows.js` e `frontend/CineBase.Web/wwwroot/js/pages/refund-review.js`: gli ultimi render errore che interpolavano `error.message` via `innerHTML` usano ora helper DOM-safe con `textContent`.
+- `docs/project/dev_iteration/5.3/PianoDiLavoro.md` e `docs/project/status.md`: `FASE 1` marcata completata con riferimento esplicito al nuovo deliverable.
+
+#### Notes - Perimetro chiuso e residui espliciti
+- La chiusura della fase vale per i criteri 5.3 su sink XSS critici, messaggi errore HTML e rimozione degli handler inline dei flussi principali.
+- Restano fuori dalla FASE 1 i temi di security headers/CSP, hardening backend auth, storage token e gli smoke browser manuali/E2E completi, che appartengono alle fasi successive o a verifiche più ampie di iterazione.
+
+#### Verified
+- grep `onclick=|onchange=` su `frontend/CineBase.Web/wwwroot`: nessun match.
+- grep `\.onclick\s*=|onclick\s*=|insertAdjacentHTML\(` su `frontend/CineBase.Web/wwwroot/js`: nessun match.
+- grep `innerHTML\s*=.*(error\.message|err\.message)` su `frontend/CineBase.Web/wwwroot/js`: nessun match.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/shows.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/refund-review.js`: **OK**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~FrontendHostedSmokeTests" --verbosity minimal`: **30/30 PASS**.
+
+### Iterazione 5.3 - Tutorial scenario ASP.NET Core/reverse proxy e guida decisionale topologie
+
+#### Added - Nuovi documenti di supporto 5.3
+- `docs/project/dev_iteration/5.3/TutorialFrontendAspNetCoreReverseProxyEContainer_ConcettiEFlussi.md`: tutorial dedicato allo scenario con frontend ASP.NET Core, reverse proxy e servizi containerizzati, focalizzato sui flussi reali di pagina, login, API e `/media` e sulla distinzione tra `direct-backend` e same-origin via reverse proxy.
+- `docs/project/dev_iteration/5.3/GuidaDecisionaleTopologieDeployEAuth.md`: guida decisionale sintetica per scegliere la topologia corretta in base allo scenario concreto e distinguere cosa appartiene alla 5.3 da ciò che verrà affrontato in iterazione 6.
+
+#### Changed - Tracking 5.3 esteso e percorso didattico futuro esplicitato
+- `docs/project/status.md`: aggiunti i due nuovi documenti 5.3 e una nota esplicita che il percorso `docker compose` locale -> `Azure Container Apps (ACA)` appartiene alla futura iterazione 6.
+
+#### Notes - Chiarimenti resi espliciti
+- I nuovi documenti fissano che usare container non decide da solo la topologia: lo stesso stack può essere esposto come `direct-backend` oppure come same-origin via reverse proxy, a seconda dell'architettura pubblica vista dal browser.
+- Viene reso esplicito che la 5.3 deve chiarire topologie, flussi e vincoli auth, mentre la containerizzazione locale e il deploy reale su Azure saranno trattati come esecuzione operativa nella futura iterazione 6.
+
+#### Verified
+- Nessuna nuova build o suite test eseguita: aggiornamento solo documentale.
+
+### Iterazione 5.3 - Tutorial introduttivo su produzione vs preview nei deploy frontend edge
+
+#### Added - Nuovo tutorial 5.3 per lettori non esperti
+- `docs/project/dev_iteration/5.3/TutorialDeployFrontendVercelCloudflare_ProduzioneVsPreview.md`: tutorial introduttivo che spiega da zero che cosa siano produzione, preview, build output, edge, rewrite, `runtime-config.js`, `direct-backend`, `edge-rewrite` e `noindex` nel contesto dei deploy frontend su Vercel/Cloudflare.
+
+#### Changed - Tracking 5.3 esteso con riferimento didattico dedicato
+- `docs/project/status.md`: aggiunto il nuovo tutorial tra i riferimenti 5.3 e inserito un riepilogo sessione dedicato alla distinzione concettuale e tecnica tra produzione e preview.
+
+#### Notes - Chiarimenti resi espliciti
+- Il tutorial fissa in modo semplice ma accurato che, nel caso CineBase, la produzione è il sito ufficiale pubblicato con topologia `direct-backend`, mentre la preview è una copia di verifica non canonica che, per i flussi auth-sensitive, usa `edge-rewrite`.
+- Viene chiarito anche che su Vercel/Cloudflare si deploya un output statico generato, non il frontend ASP.NET Core come application server di prodotto, e che la rete edge distribuisce file e regole senza custodire lo stato della sessione utente.
+- Il tutorial include ora anche un esempio completo dal push di una branch alla preview, poi al merge e al deploy di produzione, oltre a un confronto con URL fittizie complete e giri `browser -> edge -> backend` riga per riga.
+
+#### Verified
+- Nessuna nuova build o suite test eseguita: aggiornamento solo documentale.
+
+### Iterazione 5.3 - Approfondimento flussi auth, API, media e topologie deploy
+
+#### Added - Nuovo documento esplicativo 5.3
+- `docs/project/dev_iteration/5.3/ApprofondimentoFlussiAuthApiMediaETopologie.md`: spiegazione dettagliata dei flussi di login locale e social, bootstrap auth, chiamate `/api/*`, richieste `/media/*`, differenze tra frontend ASP.NET Core e deploy Vercel/Cloudflare, e implicazioni reali di `HTTPS`, `same-origin` e `same-site`.
+
+#### Changed - Tracking 5.3 esteso con riferimento operativo
+- `docs/project/status.md`: aggiunto il nuovo approfondimento tra i riferimenti 5.3 e inserito un riepilogo sessione dedicato ai flussi architetturali target.
+
+#### Notes - Chiarimenti fissati dal documento
+- In 5.3 il frontend, sia ASP.NET Core sia edge/static, resta il punto di consegna della UI, mentre l'autenticazione reale continua a vivere nel backend; cambia soprattutto la collocazione dei token e il ruolo di `credentials: 'include'` sugli endpoint auth cookie-based.
+- La produzione `direct-backend` resta compatibile con `SameSite=Strict` se frontend e backend sono same-site in HTTPS; le preview su domini provider eterogenei richiedono `edge-rewrite` per evitare topologie cookie/CORS più deboli.
+- Il documento chiarisce anche che il social login in preview richiede comunque URL pubbliche stabili lato provider e backend, quindi `edge-rewrite` non risolve da solo il tema delle redirect URI dinamiche.
+
+#### Verified
+- Nessuna nuova build o suite test eseguita: aggiornamento solo documentale.
+
+### Iterazione 5.3 - FASE 0 completata: chiusura requisiti e threat model auth
+
+#### Added - Deliverable di chiusura della fase
+- `docs/project/dev_iteration/5.3/FASE0_ChiusuraRequisitiEThreatModel.md`: nuovo documento che fissa il perimetro operativo della 5.3, la topologia approvata per produzione e preview auth-sensitive, la compatibilità di `SameSite=Strict` e la matrice sintetica delle minacce da trattare.
+
+#### Changed - Piano e tracking 5.3 riallineati
+- `docs/project/dev_iteration/5.3/PianoDiLavoro.md`: `FASE 0` marcata completata con riferimento esplicito al nuovo deliverable e alle decisioni chiuse su `direct-backend`, `edge-rewrite` e HTTPS locale per le fasi cookie-based.
+- `docs/project/status.md`: stato 5.3 aggiornato con `FASE 0` completata e riepilogo sessione dedicato a topologie, cookie auth e threat model.
+
+#### Notes - Decisioni chiuse dalla fase
+- Produzione confermata nel perimetro 5.2 come `direct-backend` same-site in HTTPS; preview che devono verificare i flussi auth confermati su `edge-rewrite` per evitare configurazioni cross-site più deboli solo per comodità di test.
+- `SameSite=Strict` è approvato come target default del refresh cookie, con cookie host-only e `Path` ristretto al perimetro auth.
+- I profili locali HTTP attuali restano validi per il lavoro preparatorio, ma la chiusura delle fasi cookie-based richiederà HTTPS locale reale.
+
+#### Verified
+- Nessuna nuova build o suite test eseguita: FASE 0 solo documentale.
+
 ### Iterazione 5.3 - Audit sicurezza autenticazione e piano di hardening API-first
 
 #### Added - Nuova baseline documentale della 5.3

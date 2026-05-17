@@ -18,11 +18,48 @@ function normalizeCollection(data) {
   return [];
 }
 
+function setElementHandler(element, eventName, handler) {
+  if (!element) return;
+  const key = `__${eventName}Handler`;
+  if (element[key]) {
+    element.removeEventListener(eventName, element[key]);
+  }
+  element[key] = handler;
+  element.addEventListener(eventName, handler);
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
+  setupStaticControls();
   await loadCinemas();
   setupCinemaFilter();
   setupSalaForm();
 });
+
+function setupStaticControls() {
+  document.getElementById('btn-add-sala')?.addEventListener('click', openCreateSalaModal);
+  document.getElementById('close-sala-modal-btn')?.addEventListener('click', closeSalaModal);
+  document.getElementById('cancel-sala-modal-btn')?.addEventListener('click', closeSalaModal);
+  document.getElementById('close-seat-editor-btn')?.addEventListener('click', closeSeatEditor);
+  document.getElementById('generate-seat-grid-btn')?.addEventListener('click', generateSeatGrid);
+  document.getElementById('clear-seat-grid-btn')?.addEventListener('click', clearSeatGrid);
+  document.getElementById('toggle-wheelchair-seat-btn')?.addEventListener('click', toggleWheelchairSeat);
+  document.getElementById('toggle-seat-active-btn')?.addEventListener('click', toggleSeatActive);
+  document.getElementById('cancel-seat-editor-btn')?.addEventListener('click', closeSeatEditor);
+  document.getElementById('save-seat-layout-btn')?.addEventListener('click', saveSeatLayout);
+  document.getElementById('cancel-delete-modal-btn')?.addEventListener('click', closeDeleteModal);
+}
+
+function closeSalaModal() {
+  document.getElementById('sala-modal')?.classList.add('hidden');
+}
+
+function closeSeatEditor() {
+  document.getElementById('seat-editor-modal')?.classList.add('hidden');
+}
+
+function closeDeleteModal() {
+  document.getElementById('delete-modal')?.classList.add('hidden');
+}
 
 async function loadCinemas() {
   try {
@@ -82,6 +119,8 @@ function renderSale(sale) {
   tableBody.innerHTML = sale.map(s => {
     const tipoLabel = TIPO_SALA_LABELS[s.tipoSala] || s.tipoSala;
     const postoCount = s.posti ? s.posti.length : 0;
+    const safeSalaId = escapeHtml(s.id);
+    const safeSalaName = escapeHtml(s.nome || (`Sala ${s.numeroProgressivo}`));
     const statusBadge = s.isAttiva
       ? '<span class="chip-active inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium">Attiva</span>'
       : '<span class="chip-past inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium">Non attiva</span>';
@@ -95,19 +134,47 @@ function renderSale(sale) {
         <td class="px-6 py-4 whitespace-nowrap">${statusBadge}</td>
         <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${postoCount}</td>
         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-          <button onclick="editSala(${s.id})" class="text-brand-gold hover:text-brand-gold-dark mr-3" title="Modifica sala">
+          <button type="button" data-sala-action="edit" data-sala-id="${safeSalaId}" class="text-brand-gold hover:text-brand-gold-dark mr-3" title="Modifica sala">
             <i class="fa-solid fa-pencil"></i>
           </button>
-          <button onclick="openSeatEditor(${s.id}, '${escapeHtml(s.nome || ('Sala ' + s.numeroProgressivo))}')" class="text-brand-cyan hover:text-brand-cyan-light mr-3" title="Editor piantina">
+          <button type="button" data-sala-action="editor" data-sala-id="${safeSalaId}" data-sala-name="${safeSalaName}" class="text-brand-cyan hover:text-brand-cyan-light mr-3" title="Editor piantina">
             <i class="fa-solid fa-chair"></i>
           </button>
-          <button onclick="deleteSala(${s.id}, '${escapeHtml(s.nome || ('Sala ' + s.numeroProgressivo))}')" class="text-red-600 hover:text-red-900" title="Elimina sala">
+          <button type="button" data-sala-action="delete" data-sala-id="${safeSalaId}" data-sala-name="${safeSalaName}" class="text-red-600 hover:text-red-900" title="Elimina sala">
             <i class="fa-solid fa-trash"></i>
           </button>
         </td>
       </tr>
     `;
   }).join('');
+
+  if (tableBody.dataset.bound !== 'true') {
+    tableBody.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-sala-action]');
+      if (!button || !tableBody.contains(button)) return;
+
+      const action = button.getAttribute('data-sala-action');
+      const salaId = Number(button.getAttribute('data-sala-id'));
+      const salaName = button.getAttribute('data-sala-name') || '';
+      if (!Number.isFinite(salaId)) return;
+
+      if (action === 'edit') {
+        editSala(salaId);
+        return;
+      }
+
+      if (action === 'editor') {
+        openSeatEditor(salaId, salaName);
+        return;
+      }
+
+      if (action === 'delete') {
+        deleteSala(salaId, salaName);
+      }
+    });
+
+    tableBody.dataset.bound = 'true';
+  }
 }
 
 function escapeHtml(text) {
@@ -186,7 +253,7 @@ function setupSalaForm() {
 async function deleteSala(salaId, name) {
   document.getElementById('delete-message').textContent = `Sei sicuro di voler eliminare "${name}"?`;
   document.getElementById('delete-modal').classList.remove('hidden');
-  document.getElementById('confirm-delete-btn').onclick = async () => {
+  setElementHandler(document.getElementById('confirm-delete-btn'), 'click', async () => {
     try {
       await API.deleteSala(salaId);
       showToast('Sala eliminata con successo');
@@ -196,7 +263,7 @@ async function deleteSala(salaId, name) {
       handleApiError(error);
       closeDeleteModal();
     }
-  };
+  });
 }
 
 // ---- Seat Layout Editor ----
@@ -345,7 +412,7 @@ function renderSeatGrid() {
           if (!seat.isAttivo) seatClass = 'seat-inactive';
           else if (seat.isWheelchair) seatClass = 'seat-wheelchair';
 
-          html += `<button onclick="onSeatClick(${seat._idx})" 
+          html += `<button type="button" data-seat-index="${seat._idx}" 
             class="seat-btn ${seatClass} w-7 h-7 rounded text-[10px] font-medium transition-colors"
             title="Fila ${seat.fila} Posto ${seat.numero}${seat.isWheelchair ? ' ♿' : ''}${!seat.isAttivo ? ' (disattivato)' : ''}">${seat.numero}</button>`;
         } else {
@@ -359,6 +426,20 @@ function renderSeatGrid() {
 
   container.innerHTML = html;
   if (countLabel) countLabel.textContent = `Totale posti: ${seatLayoutSeats.length} (attivi: ${activeCount})`;
+
+  if (container.dataset.bound !== 'true') {
+    container.addEventListener('click', (event) => {
+      const seatButton = event.target.closest('[data-seat-index]');
+      if (!seatButton || !container.contains(seatButton)) return;
+
+      const seatIndex = Number(seatButton.getAttribute('data-seat-index'));
+      if (Number.isFinite(seatIndex)) {
+        onSeatClick(seatIndex);
+      }
+    });
+
+    container.dataset.bound = 'true';
+  }
 }
 
 async function saveSeatLayout() {

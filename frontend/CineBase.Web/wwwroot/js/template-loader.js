@@ -12,13 +12,23 @@ async function waitForRouteGuardIfNeeded() {
   }
 }
 
-function executeInlineScripts(container) {
-  const scripts = container.querySelectorAll('script');
-  scripts.forEach(script => {
-    const newScript = document.createElement('script');
-    newScript.textContent = script.textContent;
-    script.parentNode.replaceChild(newScript, script);
+function createSafeComponentFragment(html) {
+  const template = document.createElement('template');
+  template.innerHTML = html;
+
+  template.content.querySelectorAll('script').forEach((script) => {
+    script.remove();
   });
+
+  template.content.querySelectorAll('*').forEach((element) => {
+    Array.from(element.attributes).forEach((attribute) => {
+      if (/^on/i.test(attribute.name)) {
+        element.removeAttribute(attribute.name);
+      }
+    });
+  });
+
+  return template.content;
 }
 
 async function loadComponent(elementId, componentPath) {
@@ -35,8 +45,7 @@ async function loadComponent(elementId, componentPath) {
       templateCache[componentPath] = html;
     }
 
-    container.innerHTML = html;
-    executeInlineScripts(container);
+    container.replaceChildren(createSafeComponentFragment(html));
   } catch (error) {
     console.error('Errore caricamento componente:', error);
   }

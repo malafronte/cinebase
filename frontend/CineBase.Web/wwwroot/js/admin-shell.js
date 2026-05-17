@@ -227,7 +227,7 @@
             '<a data-admin-link href="' + rimborsiP + '" data-admin-roles="poweruser,admin" class="flex items-center gap-3 px-4 py-3 rounded-xl hidden"><i class="fa-solid fa-rotate-left"></i>Rimborsi</a>' +
           '</nav>' +
           '<div class="p-4 border-t border-slate-800 space-y-1">' +
-            '<button onclick="CineBaseTheme.toggle()" class="sidebar-theme-toggle w-full px-4 py-3 rounded-xl text-left">' +
+            '<button id="admin-theme-toggle" type="button" class="sidebar-theme-toggle w-full px-4 py-3 rounded-xl text-left">' +
               '<i class="fa-solid fa-moon theme-toggle-icon-moon"></i>' +
               '<i class="fa-solid fa-sun theme-toggle-icon-sun hidden"></i>' +
               '<span class="theme-toggle-label">Cambia tema</span>' +
@@ -272,6 +272,13 @@
     if (!target) return;
     main.className = '';
     target.appendChild(main);
+
+    var themeToggle = document.getElementById('admin-theme-toggle');
+    if (themeToggle) {
+      themeToggle.addEventListener('click', function () {
+        CineBaseTheme.toggle();
+      });
+    }
   }
 
   document.addEventListener('DOMContentLoaded', async function () {

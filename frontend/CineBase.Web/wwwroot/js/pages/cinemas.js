@@ -82,20 +82,41 @@ function renderCinemas(cinemas) {
 
   tableBody.innerHTML = cinemas.map(cinema => `
     <tr class="row-hover">
-      <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${cinema.id}</td>
-      <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-brand-on-surface">${cinema.nome}</td>
-      <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${cinema.indirizzo || '-'}</td>
-      <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${cinema.citta || '-'}</td>
+      <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${escapeHtml(cinema.id)}</td>
+      <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-brand-on-surface">${escapeHtml(cinema.nome)}</td>
+      <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${escapeHtml(cinema.indirizzo || '-')}</td>
+      <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${escapeHtml(cinema.citta || '-')}</td>
       <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-        <button onclick="editCinema(${cinema.id})" class="text-brand-gold hover:text-brand-gold-dark mr-3">
+        <button type="button" data-cinema-action="edit" data-cinema-id="${escapeHtml(cinema.id)}" class="text-brand-gold hover:text-brand-gold-dark mr-3">
           <i class="fa-solid fa-pencil"></i>
         </button>
-        <button onclick="deleteCinema(${cinema.id}, '${escapeHtml(cinema.nome || '')}')" class="text-red-600 hover:text-red-900">
+        <button type="button" data-cinema-action="delete" data-cinema-id="${escapeHtml(cinema.id)}" data-cinema-name="${escapeHtml(cinema.nome || '')}" class="text-red-600 hover:text-red-900">
           <i class="fa-solid fa-trash"></i>
         </button>
       </td>
     </tr>
   `).join('');
+
+  if (tableBody.dataset.bound !== 'true') {
+    tableBody.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-cinema-action]');
+      if (!button || !tableBody.contains(button)) return;
+
+      const id = Number(button.getAttribute('data-cinema-id'));
+      if (!Number.isFinite(id)) return;
+
+      if (button.getAttribute('data-cinema-action') === 'edit') {
+        editCinema(id);
+        return;
+      }
+
+      if (button.getAttribute('data-cinema-action') === 'delete') {
+        deleteCinema(id, button.getAttribute('data-cinema-name') || '');
+      }
+    });
+
+    tableBody.dataset.bound = 'true';
+  }
 }
 
 function renderPagination(serverItemsCount) {

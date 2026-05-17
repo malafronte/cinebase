@@ -3,6 +3,23 @@ let ordine = null;
 let pollingInterval = null;
 let returnFlags = { success: false, cancelled: false };
 
+function escapeHtml(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function setButtonIconText(button, iconClass, text) {
+  if (!button) return;
+  button.replaceChildren();
+  const icon = document.createElement('i');
+  icon.className = iconClass;
+  button.append(icon, document.createTextNode(text));
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
   if (!Auth?.isLoggedIn?.()) {
     const redirectUrl = window.location.pathname + window.location.search;
@@ -148,23 +165,23 @@ function renderOrderDetails() {
   container.innerHTML = `
     <div class="flex justify-between text-sm">
       <span class="text-brand-on-surface-variant">Film</span>
-      <span class="font-medium text-brand-on-surface">${ordine.filmTitolo}</span>
+      <span class="font-medium text-brand-on-surface">${escapeHtml(ordine.filmTitolo)}</span>
     </div>
     <div class="flex justify-between text-sm">
       <span class="text-brand-on-surface-variant">Cinema</span>
-      <span class="font-medium text-brand-on-surface">${ordine.cinemaNome}</span>
+      <span class="font-medium text-brand-on-surface">${escapeHtml(ordine.cinemaNome)}</span>
     </div>
     <div class="flex justify-between text-sm">
       <span class="text-brand-on-surface-variant">Sala</span>
-      <span class="font-medium text-brand-on-surface">${ordine.salaNome}</span>
+      <span class="font-medium text-brand-on-surface">${escapeHtml(ordine.salaNome)}</span>
     </div>
     <div class="flex justify-between text-sm">
       <span class="text-brand-on-surface-variant">Data e ora</span>
-      <span class="font-medium text-brand-on-surface">${dateStr}</span>
+      <span class="font-medium text-brand-on-surface">${escapeHtml(dateStr)}</span>
     </div>
     <div class="flex justify-between text-sm">
       <span class="text-brand-on-surface-variant">Numero biglietti</span>
-      <span class="font-medium text-brand-on-surface">${ordine.numeroBiglietti}</span>
+      <span class="font-medium text-brand-on-surface">${escapeHtml(ordine.numeroBiglietti)}</span>
     </div>
     <div class="flex justify-between text-sm">
       <span class="text-brand-on-surface-variant">Stato</span>
@@ -196,13 +213,13 @@ function renderTickets() {
         </div>
         <div>
           <p class="font-semibold text-brand-on-surface text-sm">
-            ${t.settore} - Fila ${t.fila}, Posto ${t.numero}
+            ${escapeHtml(t.settore)} - Fila ${escapeHtml(t.fila)}, Posto ${escapeHtml(t.numero)}
           </p>
-          <p class="text-xs text-brand-on-surface-variant font-mono">${t.codiceBiglietto}</p>
+          <p class="text-xs text-brand-on-surface-variant font-mono">${escapeHtml(t.codiceBiglietto)}</p>
         </div>
       </div>
       <div class="text-right">
-        <p class="font-semibold text-brand-gold text-sm">${formatCurrency(t.prezzoTotale)}</p>
+        <p class="font-semibold text-brand-gold text-sm">${escapeHtml(formatCurrency(t.prezzoTotale))}</p>
         <p class="text-xs ${t.stato === 'Issued' ? 'text-emerald-500' : t.stato === 'Validated' ? 'text-blue-500' : 'text-brand-on-surface-variant'}">${getStatoBiglietto(t.stato)}</p>
       </div>
     </div>
@@ -240,9 +257,9 @@ function renderEmailStatus() {
 
 function setupActions() {
   const btnPdf = document.getElementById('btn-download-pdf');
-  btnPdf.onclick = async () => {
+  btnPdf.addEventListener('click', async () => {
     btnPdf.disabled = true;
-    btnPdf.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i>Download in corso...';
+    setButtonIconText(btnPdf, 'fa-solid fa-spinner fa-spin mr-2', 'Download in corso...');
 
     try {
       const blob = await API.getOrdinePdf(orderId);
@@ -258,9 +275,9 @@ function setupActions() {
       showToast('Errore nel download del PDF', 'danger');
     } finally {
       btnPdf.disabled = false;
-      btnPdf.innerHTML = '<i class="fa-solid fa-file-pdf mr-2"></i>Scarica PDF';
+      setButtonIconText(btnPdf, 'fa-solid fa-file-pdf mr-2', 'Scarica PDF');
     }
-  };
+  });
 }
 
 function getStatoBadge(stato) {

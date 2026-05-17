@@ -155,8 +155,8 @@ function populateCategorieCheckboxes() {
 
   container.innerHTML = allCategorie.map(cat => `
     <label class="inline-flex items-center gap-1 cursor-pointer">
-      <input type="checkbox" name="categoria" value="${cat.id}" class="w-4 h-4 rounded border-brand-outline text-brand-gold focus:ring-brand-gold">
-      <span class="text-sm text-brand-on-surface">${cat.nome}</span>
+      <input type="checkbox" name="categoria" value="${escapeHtml(cat.id)}" class="w-4 h-4 rounded border-brand-outline text-brand-gold focus:ring-brand-gold">
+      <span class="text-sm text-brand-on-surface">${escapeHtml(cat.nome)}</span>
     </label>
   `).join('');
 }
@@ -172,33 +172,60 @@ function renderFilms(films) {
   tableBody.innerHTML = films.map(film => {
     const categorie = film.categorie || [];
     const categorieBadges = categorie.length
-      ? categorie.map(c => `<span class="inline-block bg-brand-surface-container text-brand-on-surface text-xs px-1.5 py-0.5 rounded mr-1">${c.nome}</span>`).join('')
+      ? categorie.map(c => `<span class="inline-block bg-brand-surface-container text-brand-on-surface text-xs px-1.5 py-0.5 rounded mr-1">${escapeHtml(c.nome)}</span>`).join('')
       : '<span class="text-brand-on-surface-variant text-xs">-</span>';
+    const safeId = escapeHtml(film.id);
+    const safeTitle = escapeHtml(film.titolo);
+    const safeCover = escapeHtml(getFilmCoverImage(film.copertinaPath));
+    const safeDate = escapeHtml(formatDate(film.dataProduzione));
+    const safeDirector = escapeHtml(getRegistaName(film));
+    const safeDuration = escapeHtml(film.durata || '-');
 
     return `
       <tr class="row-hover">
-        <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${film.id}</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${safeId}</td>
         <td class="px-6 py-4 whitespace-nowrap">
           <div class="h-10 w-8 flex-shrink-0 bg-brand-surface-container rounded overflow-hidden">
-            <img class="h-full w-full object-cover" src="${getFilmCoverImage(film.copertinaPath)}" alt="${film.titolo}">
+            <img class="h-full w-full object-cover" src="${safeCover}" alt="${safeTitle}">
           </div>
         </td>
-        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-brand-on-surface">${film.titolo}</td>
-        <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${formatDate(film.dataProduzione)}</td>
-        <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${getRegistaName(film)}</td>
-        <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${film.durata || '-'} min</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-brand-on-surface">${safeTitle}</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${safeDate}</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${safeDirector}</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${safeDuration} min</td>
         <td class="px-6 py-4 whitespace-nowrap">${categorieBadges}</td>
         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-          <button onclick="editFilm(${film.id})" class="text-brand-gold hover:text-brand-gold-dark mr-3">
+          <button type="button" data-film-action="edit" data-film-id="${safeId}" class="text-brand-gold hover:text-brand-gold-dark mr-3">
             <i class="fa-solid fa-pencil"></i>
           </button>
-          <button onclick="deleteFilm(${film.id}, '${escapeHtml(film.titolo)}')" class="text-red-600 hover:text-red-900">
+          <button type="button" data-film-action="delete" data-film-id="${safeId}" data-film-title="${safeTitle}" class="text-red-600 hover:text-red-900">
             <i class="fa-solid fa-trash"></i>
           </button>
         </td>
       </tr>
     `;
   }).join('');
+
+  if (tableBody.dataset.bound !== 'true') {
+    tableBody.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-film-action]');
+      if (!button || !tableBody.contains(button)) return;
+
+      const id = Number(button.getAttribute('data-film-id'));
+      if (!Number.isFinite(id)) return;
+
+      if (button.getAttribute('data-film-action') === 'edit') {
+        editFilm(id);
+        return;
+      }
+
+      if (button.getAttribute('data-film-action') === 'delete') {
+        deleteFilm(id, button.getAttribute('data-film-title') || '');
+      }
+    });
+
+    tableBody.dataset.bound = 'true';
+  }
 }
 
 function escapeHtml(text) {

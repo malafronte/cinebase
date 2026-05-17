@@ -32,7 +32,7 @@
         <p class="text-sm text-brand-on-surface-variant mt-1">Gestisci gli spettacoli multi-sala</p>
       </div>
       <div class="mt-4 md:mt-0">
-        <button onclick="openShowModal()" class="btn-gold text-white px-4 py-2 rounded-lg text-sm font-medium">
+        <button id="open-show-modal-btn" type="button" class="btn-gold text-white px-4 py-2 rounded-lg text-sm font-medium">
           <i class="fa-solid fa-plus mr-2"></i>Aggiungi Show
         </button>
       </div>
@@ -91,20 +91,20 @@
       <div class="px-6 py-4 border-t border-brand-outline-variant/10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <p id="pagination-info" class="text-sm text-brand-on-surface-variant">Caricamento...</p>
         <div class="flex items-center gap-2">
-          <button id="pagination-first" onclick="goToFirstPage()" type="button" title="Prima pagina" aria-label="Vai alla prima pagina"
+          <button id="pagination-first" type="button" title="Prima pagina" aria-label="Vai alla prima pagina"
             class="px-3 py-1.5 border border-brand-outline-variant rounded-lg text-sm text-brand-on-surface btn-page disabled:opacity-50 disabled:cursor-not-allowed">
             <i class="fa-solid fa-angles-left"></i>
           </button>
-          <button id="pagination-prev" onclick="goToPrevPage()" type="button" title="Pagina precedente" aria-label="Vai alla pagina precedente"
+          <button id="pagination-prev" type="button" title="Pagina precedente" aria-label="Vai alla pagina precedente"
             class="px-3 py-1.5 border border-brand-outline-variant rounded-lg text-sm text-brand-on-surface btn-page disabled:opacity-50 disabled:cursor-not-allowed">
             <i class="fa-solid fa-chevron-left"></i>
           </button>
           <span id="page-indicator" class="text-sm text-brand-on-surface px-2">Pagina 1 di 1</span>
-          <button id="pagination-next" onclick="goToNextPage()" type="button" title="Pagina successiva" aria-label="Vai alla pagina successiva"
+          <button id="pagination-next" type="button" title="Pagina successiva" aria-label="Vai alla pagina successiva"
             class="px-3 py-1.5 border border-brand-outline-variant rounded-lg text-sm text-brand-on-surface btn-page disabled:opacity-50 disabled:cursor-not-allowed">
             <i class="fa-solid fa-chevron-right"></i>
           </button>
-          <button id="pagination-last" onclick="goToLastPage()" type="button" title="Ultima pagina" aria-label="Vai all'ultima pagina"
+          <button id="pagination-last" type="button" title="Ultima pagina" aria-label="Vai all'ultima pagina"
             class="px-3 py-1.5 border border-brand-outline-variant rounded-lg text-sm text-brand-on-surface btn-page disabled:opacity-50 disabled:cursor-not-allowed">
             <i class="fa-solid fa-angles-right"></i>
           </button>
@@ -124,8 +124,8 @@
         <div class="relative transform overflow-hidden rounded-xl bg-brand-surface-container-lowest text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg">
           <div class="bg-brand-surface-container-lowest px-6 pt-6 pb-4">
             <h3 class="text-lg font-bold text-brand-on-surface" id="modal-title">Aggiungi Show</h3>
-            <button type="button" class="absolute top-4 right-4 text-brand-on-surface-variant hover:text-brand-on-surface"
-              onclick="closeShowModal()" title="Chiudi" aria-label="Chiudi modal">
+            <button id="close-show-modal-btn" type="button" class="absolute top-4 right-4 text-brand-on-surface-variant hover:text-brand-on-surface"
+              title="Chiudi" aria-label="Chiudi modal">
               <i class="fa-solid fa-xmark text-xl"></i>
             </button>
           </div>
@@ -165,7 +165,7 @@
             </form>
           </div>
           <div class="bg-brand-surface-container-low px-6 py-4 flex justify-end gap-3">
-            <button type="button" class="btn-outline-brand px-4 py-2 rounded-lg text-sm font-medium" onclick="closeShowModal()">Annulla</button>
+            <button id="cancel-show-modal-btn" type="button" class="btn-outline-brand px-4 py-2 rounded-lg text-sm font-medium">Annulla</button>
             <button type="submit" form="show-form" class="btn-gold">Salva</button>
           </div>
         </div>
@@ -191,7 +191,7 @@
             </div>
           </div>
           <div class="bg-brand-surface-container-low px-6 py-4 flex justify-end gap-3">
-            <button type="button" class="btn-outline-brand px-4 py-2 rounded-lg text-sm font-medium" onclick="closeDeleteModal()">Annulla</button>
+            <button id="cancel-delete-modal-btn" type="button" class="btn-outline-brand px-4 py-2 rounded-lg text-sm font-medium">Annulla</button>
             <button type="button" class="px-4 py-2 bg-red-600 text-white rounded-lg text-sm font-medium hover:bg-red-700" id="confirm-delete-btn">Elimina</button>
           </div>
         </div>
@@ -241,7 +241,7 @@
             </div>
           </div>
           <div class="bg-brand-surface-container-low px-6 py-4 flex justify-end gap-3">
-            <button type="button" class="btn-outline-brand px-4 py-2 rounded-lg text-sm font-medium" onclick="closeCancelModal()">Annulla</button>
+            <button id="cancel-cancel-modal-btn" type="button" class="btn-outline-brand px-4 py-2 rounded-lg text-sm font-medium">Annulla</button>
             <button type="button" id="cancel-preview-btn" class="px-4 py-2 bg-orange-600 text-white rounded-lg text-sm font-medium hover:bg-orange-700">Anteprima</button>
             <button type="button" id="cancel-confirm-btn" class="hidden px-4 py-2 bg-red-600 text-white rounded-lg text-sm font-medium hover:bg-red-700">Conferma Annullamento</button>
           </div>
@@ -252,7 +252,7 @@
 
   <!-- Cancellation Detail Modal -->
   <div id="cancellation-detail-modal" class="fixed inset-0 z-50 hidden">
-    <div class="fixed inset-0 bg-gray-500/75 modal-backdrop" onclick="closeCancellationDetailModal()"></div>
+    <div id="cancellation-detail-backdrop" class="fixed inset-0 bg-gray-500/75 modal-backdrop"></div>
     <div class="fixed inset-0 z-10 overflow-y-auto">
       <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
         <div class="relative transform overflow-hidden rounded-xl bg-brand-surface-container-lowest text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-3xl max-h-[90vh] overflow-y-auto">
@@ -262,14 +262,14 @@
                 <h3 class="text-lg font-bold text-brand-on-surface">Dettaglio annullamento</h3>
                 <p class="text-sm text-brand-on-surface-variant">Rimborsi, email e revisioni manuali collegate allo show</p>
               </div>
-              <button type="button" class="text-brand-on-surface-variant hover:text-brand-on-surface" onclick="closeCancellationDetailModal()" title="Chiudi" aria-label="Chiudi modal">
+              <button id="close-cancellation-detail-btn" type="button" class="text-brand-on-surface-variant hover:text-brand-on-surface" title="Chiudi" aria-label="Chiudi modal">
                 <i class="fa-solid fa-xmark text-xl"></i>
               </button>
             </div>
             <div id="cancellation-detail-content" class="text-sm space-y-4"></div>
           </div>
           <div class="bg-brand-surface-container-low px-6 py-4 flex flex-wrap justify-end gap-3" id="cancellation-detail-actions">
-            <button type="button" class="btn-outline-brand px-4 py-2 rounded-lg text-sm font-medium" onclick="closeCancellationDetailModal()">Chiudi</button>
+            <button id="cancel-cancellation-detail-btn" type="button" class="btn-outline-brand px-4 py-2 rounded-lg text-sm font-medium">Chiudi</button>
           </div>
         </div>
       </div>
@@ -284,10 +284,6 @@
   <script src="/js/form-handlers.js"></script>
   <script src="/js/navbar.js"></script>
   <script src="/js/pages/shows.js"></script>
-  <script>
-    function closeShowModal() { document.getElementById('show-modal').classList.add('hidden'); }
-    function closeDeleteModal() { document.getElementById('delete-modal').classList.add('hidden'); }
-  </script>
 </body>
 
 </html>

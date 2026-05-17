@@ -35,7 +35,7 @@
         <p class="text-sm text-brand-on-surface-variant mt-1">Gestisci le categorie dei film</p>
       </div>
       <div class="mt-4 md:mt-0">
-        <button onclick="openModal('categoria-modal', 'Aggiungi Categoria')"
+        <button id="open-categoria-modal-btn" type="button"
           class="btn-gold text-white px-4 py-2 rounded-lg text-sm font-medium">
           <i class="fa-solid fa-plus mr-2"></i>Aggiungi Categoria
         </button>
@@ -75,9 +75,9 @@
           class="relative transform overflow-hidden rounded-xl bg-brand-surface-container-lowest text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-md">
           <div class="bg-brand-surface-container-lowest px-6 pt-6 pb-4">
             <h3 class="text-lg font-bold text-brand-on-surface" id="modal-title">Aggiungi Categoria</h3>
-            <button type="button"
+            <button id="close-categoria-modal-btn" type="button"
               class="absolute top-4 right-4 text-brand-on-surface-variant hover:text-brand-on-surface"
-              onclick="closeModal('categoria-modal')" title="Chiudi" aria-label="Chiudi modal">
+              title="Chiudi" aria-label="Chiudi modal">
               <i class="fa-solid fa-xmark text-xl"></i>
             </button>
           </div>
@@ -92,8 +92,7 @@
             </form>
           </div>
           <div class="bg-brand-surface-container-low px-6 py-4 flex justify-end gap-3">
-            <button type="button" class="btn-outline-brand px-4 py-2 rounded-lg text-sm font-medium"
-              onclick="closeModal('categoria-modal')">Annulla</button>
+            <button id="cancel-categoria-modal-btn" type="button" class="btn-outline-brand px-4 py-2 rounded-lg text-sm font-medium">Annulla</button>
             <button type="submit" form="categoria-form" class="btn-gold">Salva</button>
           </div>
         </div>
@@ -121,8 +120,7 @@
             </div>
           </div>
           <div class="bg-brand-surface-container-low px-6 py-4 flex justify-end gap-3">
-            <button type="button" class="btn-outline-brand px-4 py-2 rounded-lg text-sm font-medium"
-              onclick="closeDeleteModal()">Annulla</button>
+            <button id="cancel-delete-modal-btn" type="button" class="btn-outline-brand px-4 py-2 rounded-lg text-sm font-medium">Annulla</button>
             <button type="button"
               class="px-4 py-2 bg-red-600 text-white rounded-lg text-sm font-medium hover:bg-red-700"
               id="confirm-delete-btn">Elimina</button>
@@ -164,6 +162,11 @@
     function closeDeleteModal() {
       document.getElementById('delete-modal').classList.add('hidden');
     }
+
+    document.getElementById('open-categoria-modal-btn')?.addEventListener('click', () => openModal('categoria-modal', 'Aggiungi Categoria'));
+    document.getElementById('close-categoria-modal-btn')?.addEventListener('click', () => closeModal('categoria-modal'));
+    document.getElementById('cancel-categoria-modal-btn')?.addEventListener('click', () => closeModal('categoria-modal'));
+    document.getElementById('cancel-delete-modal-btn')?.addEventListener('click', () => closeDeleteModal());
   </script>
 </body>
 

@@ -55,7 +55,7 @@
         <option value="InReview">In revisione</option>
         <option value="Resolved">Risolti</option>
       </select>
-      <button onclick="loadReviews()" class="px-4 py-1.5 bg-brand-gold text-white rounded-lg text-sm hover:bg-brand-gold-dark">Filtra</button>
+      <button id="filter-reviews-btn" type="button" class="px-4 py-1.5 bg-brand-gold text-white rounded-lg text-sm hover:bg-brand-gold-dark">Filtra</button>
     </div>
 
     <div id="reviews-table-container" class="overflow-x-auto">
@@ -81,13 +81,13 @@
   <div id="toast-container" class="fixed bottom-4 right-4 z-50"></div>
 
   <div id="review-detail-modal" class="fixed inset-0 z-50 hidden">
-    <div class="fixed inset-0 bg-gray-500/75 modal-backdrop" onclick="closeDetailModal()"></div>
+    <div id="review-detail-backdrop" class="fixed inset-0 bg-gray-500/75 modal-backdrop"></div>
     <div class="fixed inset-0 z-10 overflow-y-auto">
       <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
         <div class="relative transform overflow-hidden rounded-xl bg-brand-surface-container-lowest text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl max-h-[90vh] overflow-y-auto">
           <div id="review-detail-content" class="p-6"></div>
           <div class="bg-brand-surface-container-low px-6 py-4 flex justify-end gap-3">
-            <button type="button" class="btn-outline-brand px-4 py-2 rounded-lg text-sm" onclick="closeDetailModal()">Chiudi</button>
+            <button id="close-review-detail-btn" type="button" class="btn-outline-brand px-4 py-2 rounded-lg text-sm">Chiudi</button>
           </div>
         </div>
       </div>

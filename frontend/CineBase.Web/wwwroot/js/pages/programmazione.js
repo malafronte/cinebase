@@ -413,6 +413,7 @@ function renderFilmsGridWithLoadMore(films, pagedResult) {
 
   grid.className = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6';
   grid.innerHTML = films.map(renderFilmCard).join('');
+  bindFilmCardNavigation(grid);
 
   if (loadMore) {
     if (pagedResult?.hasNextPage) {
@@ -436,6 +437,7 @@ function renderFilmsCarousel(films) {
       `).join('')}
     </div>
   `;
+  bindFilmCardNavigation(grid);
 
   const track = document.getElementById('films-carousel-track');
   if (track) {
@@ -449,23 +451,29 @@ function renderFilmsCarousel(films) {
 function renderFilmCard(film) {
   const categorie = film.categorie || [];
   const categorieBadges = categorie.slice(0, 3).map(c =>
-    `<span class="inline-block bg-brand-surface-container text-brand-on-surface text-xs px-2 py-0.5 rounded-full">${c.nome}</span>`
+    `<span class="inline-block bg-brand-surface-container text-brand-on-surface text-xs px-2 py-0.5 rounded-full">${escapeHtml(c.nome)}</span>`
   ).join('');
+  const safeFilmId = escapeHtml(film.id);
+  const safeFilmTitle = escapeHtml(film.titolo || 'Film');
+  const safeCoverImage = escapeHtml(getCoverImage(film.copertinaPath));
+  const safeDuration = escapeHtml(film.durata || '-');
 
   let availabilityBadge;
   if (film.disponibileNelCinemaSelezionato) {
     const prossimoShow = film.prossimoShowNelCinemaSelezionato;
+    const nextShowLabel = prossimoShow ? ` - Prossimo: ${escapeHtml(formatDateTimeLocal(prossimoShow))}` : '';
     availabilityBadge = `
       <div class="flex items-center gap-1 text-emerald-600 dark:text-emerald-400 text-xs font-medium">
         <i class="fa-solid fa-circle-check"></i>
-        <span>Disponibile${prossimoShow ? ` - Prossimo: ${formatDateTimeLocal(prossimoShow)}` : ''}</span>
+        <span>Disponibile${nextShowLabel}</span>
       </div>
     `;
   } else if (film.inUscita) {
+    const releaseLabel = film.dataRilascio ? ` - ${escapeHtml(formatDateOnly(film.dataRilascio))}` : '';
     availabilityBadge = `
       <div class="flex items-center gap-1 text-amber-600 dark:text-amber-400 text-xs font-medium">
         <i class="fa-solid fa-clock"></i>
-        <span>In uscita${film.dataRilascio ? ` - ${formatDateOnly(film.dataRilascio)}` : ''}</span>
+        <span>In uscita${releaseLabel}</span>
       </div>
     `;
   } else {
@@ -478,10 +486,10 @@ function renderFilmCard(film) {
   }
 
   return `
-    <div class="card-elevated overflow-hidden card-hover cursor-pointer group h-full" onclick='goToSchedaFilm(${film.id}, ${JSON.stringify(film.titolo || '')})'>
+    <div class="card-elevated overflow-hidden card-hover cursor-pointer group h-full" data-film-card-id="${safeFilmId}" data-film-card-title="${safeFilmTitle}" role="button" tabindex="0">
       <div class="aspect-[2/3] bg-slate-700 relative overflow-hidden">
-        <img src="${getCoverImage(film.copertinaPath)}"
-              alt="${film.titolo}"
+        <img src="${safeCoverImage}"
+              alt="${safeFilmTitle}"
               class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
               loading="lazy"
               decoding="async"
@@ -492,15 +500,43 @@ function renderFilmCard(film) {
           ${categorieBadges}
         </div>
         <div class="absolute bottom-3 left-3 right-3">
-          <span class="bg-brand-gold text-black text-xs font-bold px-2 py-1 rounded-full">${film.durata || '-'} min</span>
+          <span class="bg-brand-gold text-black text-xs font-bold px-2 py-1 rounded-full">${safeDuration} min</span>
         </div>
       </div>
       <div class="p-4">
-        <h3 class="text-brand-on-surface font-semibold text-lg mb-2 line-clamp-2">${film.titolo}</h3>
+        <h3 class="text-brand-on-surface font-semibold text-lg mb-2 line-clamp-2">${safeFilmTitle}</h3>
         ${availabilityBadge}
       </div>
     </div>
   `;
+}
+
+function bindFilmCardNavigation(container) {
+  if (!container || container.dataset.filmCardBound === 'true') return;
+
+  const activateCard = (card) => {
+    const filmId = Number(card.getAttribute('data-film-card-id'));
+    const filmTitle = card.getAttribute('data-film-card-title') || '';
+    if (Number.isFinite(filmId)) {
+      goToSchedaFilm(filmId, filmTitle);
+    }
+  };
+
+  container.addEventListener('click', (event) => {
+    const card = event.target.closest('[data-film-card-id]');
+    if (!card || !container.contains(card)) return;
+    activateCard(card);
+  });
+
+  container.addEventListener('keydown', (event) => {
+    const card = event.target.closest('[data-film-card-id]');
+    if (!card || !container.contains(card)) return;
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    activateCard(card);
+  });
+
+  container.dataset.filmCardBound = 'true';
 }
 
 function getCarouselVisibleEstimate(track) {
@@ -743,6 +779,15 @@ async function requestUserLocationInBackground() {
   showLocationButton();
 }
 
+function escapeHtml(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function renderCinemaList(search = '') {
   const list = document.getElementById('cinema-list');
   if (!list) return;
@@ -772,11 +817,15 @@ function renderCinemaList(search = '') {
     const isSelected = Number(cinema.id) === Number(selectedCinemaId);
     const distance = cinema.distanzaKm != null ? `${cinema.distanzaKm.toFixed(1)} km` : '';
     const tipologie = (cinema.tipologieSalePresenti || []).slice(0, 4).map(t =>
-      `<span class="inline-block bg-brand-surface-container text-brand-on-surface text-xs px-2 py-0.5 rounded-full">${formatTipoSalaLabel(t)}</span>`
+      `<span class="inline-block bg-brand-surface-container text-brand-on-surface text-xs px-2 py-0.5 rounded-full">${escapeHtml(formatTipoSalaLabel(t))}</span>`
     ).join('');
+    const safeCinemaId = escapeHtml(cinema.id);
+    const safeCinemaName = escapeHtml(cinema.nome || 'Cinema');
+    const safeLocation = escapeHtml(`${cinema.citta || ''}${cinema.indirizzo ? ` - ${cinema.indirizzo}` : ''}`);
+    const safeDistance = escapeHtml(distance);
 
     return `
-    <button onclick="selectCinema(${cinema.id})"
+    <button type="button" data-select-cinema="${safeCinemaId}"
       class="w-full text-left p-4 rounded-xl border transition-colors ${isSelected
         ? 'border-brand-gold bg-brand-surface-container-high'
         : 'border-brand-outline-variant/20 hover:border-brand-gold/50 hover:bg-brand-surface-container-low'
@@ -784,17 +833,31 @@ function renderCinemaList(search = '') {
       <div class="flex items-start justify-between gap-3">
         <div class="flex-1 min-w-0">
           <div class="flex items-center gap-2 mb-1">
-            <h3 class="font-semibold text-brand-on-surface truncate">${cinema.nome}</h3>
+            <h3 class="font-semibold text-brand-on-surface truncate">${safeCinemaName}</h3>
             ${isSelected ? '<i class="fa-solid fa-circle-check text-brand-gold"></i>' : ''}
           </div>
-          <p class="text-sm text-brand-on-surface-variant">${cinema.citta}${cinema.indirizzo ? ` - ${cinema.indirizzo}` : ''}</p>
-          ${distance ? `<p class="text-xs text-brand-on-surface-variant mt-1"><i class="fa-solid fa-location-dot mr-1"></i>${distance}</p>` : ''}
+          <p class="text-sm text-brand-on-surface-variant">${safeLocation}</p>
+          ${distance ? `<p class="text-xs text-brand-on-surface-variant mt-1"><i class="fa-solid fa-location-dot mr-1"></i>${safeDistance}</p>` : ''}
           ${tipologie ? `<div class="flex flex-wrap gap-1 mt-2">${tipologie}</div>` : ''}
         </div>
       </div>
     </button>
   `;
   }).join('');
+
+  if (list.dataset.bound !== 'true') {
+    list.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-select-cinema]');
+      if (!button || !list.contains(button)) return;
+
+      const cinemaId = Number(button.getAttribute('data-select-cinema'));
+      if (Number.isFinite(cinemaId)) {
+        selectCinema(cinemaId);
+      }
+    });
+
+    list.dataset.bound = 'true';
+  }
 }
 
 function selectCinema(cinemaId) {

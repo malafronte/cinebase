@@ -18,8 +18,60 @@ const STATUS_BADGES = {
   Resolved: { bg: 'bg-green-100 dark:bg-green-900/40', text: 'text-green-700 dark:text-green-300', label: 'Risolto' }
 };
 
+function renderTextMessage(container, text, className) {
+  if (!container) return;
+  container.replaceChildren();
+  const element = document.createElement('p');
+  element.className = className;
+  element.textContent = text;
+  container.appendChild(element);
+}
+
+function renderTableError(tbody, text) {
+  if (!tbody) return;
+  tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-4 text-center text-red-600"></td></tr>';
+  const cell = tbody.querySelector('td');
+  if (cell) cell.textContent = text;
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('filter-search').addEventListener('keydown', (e) => { if (e.key === 'Enter') loadReviews(); });
+  document.getElementById('filter-reviews-btn')?.addEventListener('click', () => loadReviews());
+  document.getElementById('review-detail-backdrop')?.addEventListener('click', closeDetailModal);
+  document.getElementById('close-review-detail-btn')?.addEventListener('click', closeDetailModal);
+
+  document.getElementById('reviews-table-body')?.addEventListener('click', (event) => {
+    const control = event.target.closest('[data-review-action]');
+    if (control) {
+      event.stopPropagation();
+      const reviewId = Number(control.getAttribute('data-review-id'));
+      if (Number.isFinite(reviewId)) openDetail(reviewId);
+      return;
+    }
+
+    const row = event.target.closest('[data-review-row-id]');
+    if (!row) return;
+    const reviewId = Number(row.getAttribute('data-review-row-id'));
+    if (Number.isFinite(reviewId)) openDetail(reviewId);
+  });
+
+  document.getElementById('reviews-pagination')?.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-review-page]');
+    if (!button) return;
+    const page = Number(button.getAttribute('data-review-page'));
+    if (Number.isFinite(page)) loadReviews(page);
+  });
+
+  document.getElementById('review-detail-content')?.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-review-decision]');
+    if (!button) return;
+    const reviewId = Number(button.getAttribute('data-review-id'));
+    const decision = button.getAttribute('data-review-decision');
+    if (Number.isFinite(reviewId) && decision) {
+      resolveReview(reviewId, decision);
+    }
+  });
+
   loadReviews();
 });
 
@@ -46,7 +98,7 @@ async function loadReviews(page) {
     renderPagination();
     updateKPIs(result.items || []);
   } catch (error) {
-    document.getElementById('reviews-table-body').innerHTML = `<tr><td colspan="8" class="px-4 py-4 text-center text-red-600">Errore: ${error.message || 'Caricamento fallito'}</td></tr>`;
+    renderTableError(document.getElementById('reviews-table-body'), `Errore: ${error.message || 'Caricamento fallito'}`);
   }
 }
 
@@ -63,7 +115,7 @@ function renderReviews(items) {
     const showDate = item.showStartAtUtc ? new Date(item.showStartAtUtc).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '-';
 
     return `
-      <tr class="hover:bg-brand-surface-container/50 cursor-pointer" onclick="openDetail(${item.reviewId})">
+      <tr class="hover:bg-brand-surface-container/50 cursor-pointer" data-review-row-id="${escapeHtml(item.reviewId)}">
         <td class="px-3 py-2 text-sm">
           <div class="font-medium">${escapeHtml(item.filmTitolo || '-')}</div>
           <div class="text-xs text-brand-on-surface-variant">${escapeHtml(item.cinemaNome || '-')} &middot; ${showDate}</div>
@@ -90,7 +142,7 @@ function renderReviews(items) {
           <span class="px-2 py-0.5 rounded-full text-xs font-semibold ${statusBadge.bg} ${statusBadge.text}">${statusBadge.label}</span>
         </td>
         <td class="px-3 py-2 text-sm">
-          <button onclick="event.stopPropagation();openDetail(${item.reviewId})" class="text-brand-gold hover:text-brand-gold-dark"><i class="fa-solid fa-eye"></i></button>
+          <button type="button" data-review-action="detail" data-review-id="${escapeHtml(item.reviewId)}" class="text-brand-gold hover:text-brand-gold-dark"><i class="fa-solid fa-eye"></i></button>
         </td>
       </tr>`;
   }).join('');
@@ -102,11 +154,11 @@ function renderPagination() {
   el.innerHTML = `
     <span class="text-brand-on-surface-variant">${totalCount} casi</span>
     <div class="flex gap-2">
-      <button onclick="loadReviews(1)" ${currentPage <= 1 ? 'disabled' : ''} class="px-2 py-1 border rounded text-sm disabled:opacity-30">Prima</button>
-      <button onclick="loadReviews(${currentPage - 1})" ${currentPage <= 1 ? 'disabled' : ''} class="px-2 py-1 border rounded text-sm disabled:opacity-30">Prec</button>
+      <button type="button" data-review-page="1" ${currentPage <= 1 ? 'disabled' : ''} class="px-2 py-1 border rounded text-sm disabled:opacity-30">Prima</button>
+      <button type="button" data-review-page="${currentPage - 1}" ${currentPage <= 1 ? 'disabled' : ''} class="px-2 py-1 border rounded text-sm disabled:opacity-30">Prec</button>
       <span class="px-2 py-1 text-sm">${currentPage} / ${totalPages}</span>
-      <button onclick="loadReviews(${currentPage + 1})" ${currentPage >= totalPages ? 'disabled' : ''} class="px-2 py-1 border rounded text-sm disabled:opacity-30">Succ</button>
-      <button onclick="loadReviews(${totalPages})" ${currentPage >= totalPages ? 'disabled' : ''} class="px-2 py-1 border rounded text-sm disabled:opacity-30">Ultima</button>
+      <button type="button" data-review-page="${currentPage + 1}" ${currentPage >= totalPages ? 'disabled' : ''} class="px-2 py-1 border rounded text-sm disabled:opacity-30">Succ</button>
+      <button type="button" data-review-page="${totalPages}" ${currentPage >= totalPages ? 'disabled' : ''} class="px-2 py-1 border rounded text-sm disabled:opacity-30">Ultima</button>
     </div>`;
 }
 
@@ -136,7 +188,7 @@ async function openDetail(reviewId) {
   try {
     const reviews = await API.getManualReviews({ ...currentFilters, page: 1, pageSize: 1000 });
     const item = (reviews.items || []).find(r => r.reviewId === reviewId);
-    if (!item) { content.innerHTML = '<p class="text-red-600">Caso non trovato.</p>'; return; }
+    if (!item) { renderTextMessage(content, 'Caso non trovato.', 'text-red-600'); return; }
 
     const reasonBadge = REASON_BADGES[item.reasonCode] || { bg: 'bg-gray-100', text: 'text-gray-600', label: item.reasonCode };
     const statusBadge = STATUS_BADGES[item.status] || { bg: 'bg-gray-100', text: 'text-gray-600', label: item.status };
@@ -170,9 +222,9 @@ async function openDetail(reviewId) {
         <div class="border-t pt-3 space-y-3">
           <p class="text-sm font-semibold">Decisione operatore</p>
           <div class="flex gap-3">
-            <button onclick="resolveReview(${reviewId}, 'RefundFullSameMethod')" class="px-3 py-1.5 bg-green-600 text-white rounded text-sm hover:bg-green-700">Rimborsa</button>
-            <button onclick="resolveReview(${reviewId}, 'NoRefund')" class="px-3 py-1.5 bg-red-600 text-white rounded text-sm hover:bg-red-700">Non rimborsare</button>
-            <button onclick="resolveReview(${reviewId}, 'Defer')" class="px-3 py-1.5 bg-gray-400 text-white rounded text-sm hover:bg-gray-500">Rinvia</button>
+            <button type="button" data-review-decision="RefundFullSameMethod" data-review-id="${escapeHtml(reviewId)}" class="px-3 py-1.5 bg-green-600 text-white rounded text-sm hover:bg-green-700">Rimborsa</button>
+            <button type="button" data-review-decision="NoRefund" data-review-id="${escapeHtml(reviewId)}" class="px-3 py-1.5 bg-red-600 text-white rounded text-sm hover:bg-red-700">Non rimborsare</button>
+            <button type="button" data-review-decision="Defer" data-review-id="${escapeHtml(reviewId)}" class="px-3 py-1.5 bg-gray-400 text-white rounded text-sm hover:bg-gray-500">Rinvia</button>
           </div>
           <div><textarea id="review-notes" rows="2" class="w-full rounded border border-brand-outline-variant bg-brand-surface-container-low px-3 py-2 text-sm" placeholder="Motivazione operatore (obbligatoria per 'Non rimborsare')"></textarea></div>
           <label class="flex items-start gap-2 text-xs text-brand-on-surface-variant">
@@ -182,7 +234,7 @@ async function openDetail(reviewId) {
         </div>` : ''}
       </div>`;
   } catch (error) {
-    content.innerHTML = `<p class="text-red-600">Errore: ${error.message || 'Caricamento fallito'}</p>`;
+    renderTextMessage(content, `Errore: ${error.message || 'Caricamento fallito'}`, 'text-red-600');
   }
 }
 
@@ -216,7 +268,3 @@ function escapeHtml(text) {
   return String(text).replace(/&/g, '&amp;').replace(/'/g, '&#39;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-window.loadReviews = loadReviews;
-window.openDetail = openDetail;
-window.closeDetailModal = closeDetailModal;
-window.resolveReview = resolveReview;

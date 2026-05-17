@@ -65,8 +65,37 @@ function normalizeOperationalCinemas(data, capability) {
     .filter(c => c.id != null);
 }
 
+function setElementHandler(element, eventName, handler) {
+  if (!element) return;
+  const key = `__${eventName}Handler`;
+  if (element[key]) {
+    element.removeEventListener(eventName, element[key]);
+  }
+  element[key] = handler;
+  element.addEventListener(eventName, handler);
+}
+
+function clearElementHandler(element, eventName) {
+  if (!element) return;
+  const key = `__${eventName}Handler`;
+  if (element[key]) {
+    element.removeEventListener(eventName, element[key]);
+    element[key] = null;
+  }
+}
+
+function renderTextMessage(container, text, className) {
+  if (!container) return;
+  container.replaceChildren();
+  const element = document.createElement('p');
+  element.className = className;
+  element.textContent = text;
+  container.appendChild(element);
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
   currentRole = getCurrentRole();
+  setupStaticControls();
   await Promise.all([loadCinemas(), loadFilms()]);
   populateFilterCinemas();
   populateShowCinemaSelect();
@@ -76,6 +105,47 @@ document.addEventListener('DOMContentLoaded', async () => {
   setupCascadingCinema();
   await loadShows();
 });
+
+function setupStaticControls() {
+  document.getElementById('open-show-modal-btn')?.addEventListener('click', openShowModal);
+  document.getElementById('pagination-first')?.addEventListener('click', goToFirstPage);
+  document.getElementById('pagination-prev')?.addEventListener('click', goToPrevPage);
+  document.getElementById('pagination-next')?.addEventListener('click', goToNextPage);
+  document.getElementById('pagination-last')?.addEventListener('click', goToLastPage);
+  document.getElementById('close-show-modal-btn')?.addEventListener('click', closeShowModal);
+  document.getElementById('cancel-show-modal-btn')?.addEventListener('click', closeShowModal);
+  document.getElementById('cancel-delete-modal-btn')?.addEventListener('click', closeDeleteModal);
+  document.getElementById('cancel-cancel-modal-btn')?.addEventListener('click', closeCancelModal);
+  document.getElementById('cancellation-detail-backdrop')?.addEventListener('click', closeCancellationDetailModal);
+  document.getElementById('close-cancellation-detail-btn')?.addEventListener('click', closeCancellationDetailModal);
+  document.getElementById('cancel-cancellation-detail-btn')?.addEventListener('click', closeCancellationDetailModal);
+
+  const actions = document.getElementById('cancellation-detail-actions');
+  if (actions && actions.dataset.bound !== 'true') {
+    actions.addEventListener('click', (event) => {
+      const control = event.target.closest('[data-cancellation-action]');
+      if (!control || !actions.contains(control)) return;
+
+      const action = control.getAttribute('data-cancellation-action');
+      if (action === 'close') {
+        closeCancellationDetailModal();
+        return;
+      }
+
+      runCancellationAction(action);
+    });
+
+    actions.dataset.bound = 'true';
+  }
+}
+
+function closeShowModal() {
+  document.getElementById('show-modal')?.classList.add('hidden');
+}
+
+function closeDeleteModal() {
+  document.getElementById('delete-modal')?.classList.add('hidden');
+}
 
 async function loadCinemas() {
   try {
@@ -329,12 +399,14 @@ function renderShows(shows) {
         ].filter(Boolean).map(escapeHtml).join(' · ')}</div>`
       : '';
     const canCancel = !isCancelled && (currentRole === 'admin' || currentRole === 'poweruser');
-    const titleEscaped = escapeAttr(filmTitle);
+    const safeShowId = escapeHtml(show.id);
+    const safeCancellationId = escapeHtml(cancellationId);
+    const safeFilmTitle = escapeHtml(filmTitle);
     const cancelBtn = canCancel
-      ? `<button onclick="cancelShow(${show.id}, '${titleEscaped}')" class="text-orange-600 hover:text-orange-900 mr-3" title="Annulla show"><i class="fa-solid fa-ban"></i></button>`
+      ? `<button type="button" data-show-action="cancel" data-show-id="${safeShowId}" data-show-title="${safeFilmTitle}" class="text-orange-600 hover:text-orange-900 mr-3" title="Annulla show"><i class="fa-solid fa-ban"></i></button>`
       : '';
     const cancellationDetailBtn = isCancelled && cancellationId > 0
-      ? `<button onclick="openCancellationDetail(${cancellationId})" class="text-blue-600 hover:text-blue-900 mr-3" title="Dettaglio annullamento e retry"><i class="fa-solid fa-clipboard-list"></i></button>`
+      ? `<button type="button" data-show-action="detail" data-cancellation-id="${safeCancellationId}" class="text-blue-600 hover:text-blue-900 mr-3" title="Dettaglio annullamento e retry"><i class="fa-solid fa-clipboard-list"></i></button>`
       : '';
     const manualReviewBtn = isCancelled && cancellationId > 0 && manualReviewCount > 0
       ? `<a href="${getRefundReviewPath(cancellationId)}" class="text-purple-600 hover:text-purple-900 mr-3" title="Apri revisioni manuali"><i class="fa-solid fa-rotate-left"></i></a>`
@@ -342,7 +414,7 @@ function renderShows(shows) {
     const deleteDisabled = isCancelled;
     const deleteBtn = deleteDisabled
       ? `<button class="text-gray-400 cursor-not-allowed mr-3" title="Show annullato, usa Annulla"><i class="fa-solid fa-trash"></i></button>`
-      : `<button onclick="deleteShow(${show.id}, '${titleEscaped}')" class="text-red-600 hover:text-red-900 mr-3" title="Elimina show"><i class="fa-solid fa-trash"></i></button>`;
+      : `<button type="button" data-show-action="delete" data-show-id="${safeShowId}" data-show-title="${safeFilmTitle}" class="text-red-600 hover:text-red-900 mr-3" title="Elimina show"><i class="fa-solid fa-trash"></i></button>`;
 
     return `
       <tr class="row-hover ${isCancelled ? 'opacity-60' : ''}">
@@ -354,7 +426,7 @@ function renderShows(shows) {
         <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${startDate} ${startTime}</td>
         <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${prezzo}</td>
         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-          <button onclick="editShow(${show.id})" class="text-brand-gold hover:text-brand-gold-dark mr-3" title="Modifica show">
+          <button type="button" data-show-action="edit" data-show-id="${safeShowId}" class="text-brand-gold hover:text-brand-gold-dark mr-3" title="Modifica show">
             <i class="fa-solid fa-pencil"></i>
           </button>
           ${cancelBtn}
@@ -365,6 +437,41 @@ function renderShows(shows) {
       </tr>
     `;
   }).join('');
+
+  if (tableBody.dataset.bound !== 'true') {
+    tableBody.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-show-action]');
+      if (!button || !tableBody.contains(button)) return;
+
+      const action = button.getAttribute('data-show-action');
+      if (action === 'detail') {
+        const cancellationId = Number(button.getAttribute('data-cancellation-id'));
+        if (Number.isFinite(cancellationId)) {
+          openCancellationDetail(cancellationId);
+        }
+        return;
+      }
+
+      const showId = Number(button.getAttribute('data-show-id'));
+      if (!Number.isFinite(showId)) return;
+
+      if (action === 'edit') {
+        editShow(showId);
+        return;
+      }
+
+      if (action === 'cancel') {
+        cancelShow(showId, button.getAttribute('data-show-title') || '');
+        return;
+      }
+
+      if (action === 'delete') {
+        deleteShow(showId, button.getAttribute('data-show-title') || '');
+      }
+    });
+
+    tableBody.dataset.bound = 'true';
+  }
 }
 
 function escapeHtml(text) {
@@ -526,7 +633,7 @@ function setupShowForm() {
 async function deleteShow(id, title) {
   document.getElementById('delete-message').textContent = `Sei sicuro di voler eliminare lo show "${title}"?`;
   document.getElementById('delete-modal').classList.remove('hidden');
-  document.getElementById('confirm-delete-btn').onclick = async () => {
+  setElementHandler(document.getElementById('confirm-delete-btn'), 'click', async () => {
     try {
       await API.deleteShow(id);
       showToast('Show eliminato con successo');
@@ -536,7 +643,7 @@ async function deleteShow(id, title) {
       handleApiError(error);
       closeDeleteModal();
     }
-  };
+  });
 }
 
 let cancelShowId = null;
@@ -550,7 +657,7 @@ function resetCancelModal() {
   if (confirmBtn) {
     confirmBtn.disabled = false;
     confirmBtn.textContent = 'Conferma Annullamento';
-    confirmBtn.onclick = null;
+    clearElementHandler(confirmBtn, 'click');
   }
   if (previewBtn) previewBtn.classList.remove('hidden');
   if (confirmPaid) confirmPaid.checked = false;
@@ -613,7 +720,11 @@ async function cancelShow(id, title) {
     const preview = await API.getCancellationPreview(id);
     renderCancellationPreview(preview);
   } catch (error) {
-    document.getElementById('cancel-preview').innerHTML = `<p class="text-red-600">Errore: ${escapeHtml(error.message || 'Impossibile caricare l\'anteprima.')}</p>`;
+    renderTextMessage(
+      document.getElementById('cancel-preview'),
+      `Errore: ${error.message || 'Impossibile caricare l\'anteprima.'}`,
+      'text-red-600'
+    );
   }
 }
 
@@ -664,10 +775,11 @@ function renderCancellationPreview(preview) {
   setCancelValidationMessage('');
   const reasonInput = document.getElementById('cancel-reason');
   const confirmPaidInput = document.getElementById('cancel-confirm-paid');
-  if (reasonInput) reasonInput.oninput = () => setCancelValidationMessage('');
-  if (confirmPaidInput) confirmPaidInput.onchange = () => setCancelValidationMessage('');
+  const confirmButton = document.getElementById('cancel-confirm-btn');
+  if (reasonInput) setElementHandler(reasonInput, 'input', () => setCancelValidationMessage(''));
+  if (confirmPaidInput) setElementHandler(confirmPaidInput, 'change', () => setCancelValidationMessage(''));
 
-  document.getElementById('cancel-confirm-btn').onclick = async () => {
+  setElementHandler(confirmButton, 'click', async () => {
     if (mustUseManualReview) {
       const message = 'Questo show richiede revisione manuale: non è possibile usare il flusso automatico.';
       setCancelValidationMessage(message, 'warning');
@@ -728,10 +840,10 @@ function renderCancellationPreview(preview) {
       const message = error.message || 'Errore durante l\'annullamento';
       setCancelValidationMessage(message, 'danger');
       showToast(message, 'danger');
-      document.getElementById('cancel-confirm-btn').disabled = false;
-      document.getElementById('cancel-confirm-btn').textContent = 'Conferma Annullamento';
+      confirmButton.disabled = false;
+      confirmButton.textContent = 'Conferma Annullamento';
     }
-  };
+  });
 }
 
 function closeCancelModal() {
@@ -749,13 +861,13 @@ async function openCancellationDetail(cancellationId) {
 
   modal.classList.remove('hidden');
   content.innerHTML = '<p class="text-brand-on-surface-variant">Caricamento dettaglio annullamento...</p>';
-  actions.innerHTML = '<button type="button" class="btn-outline-brand px-4 py-2 rounded-lg text-sm font-medium" onclick="closeCancellationDetailModal()">Chiudi</button>';
+  actions.innerHTML = '<button type="button" data-cancellation-action="close" class="btn-outline-brand px-4 py-2 rounded-lg text-sm font-medium">Chiudi</button>';
 
   try {
     const detail = await API.getCancellation(cancellationId);
     renderCancellationDetail(detail);
   } catch (error) {
-    content.innerHTML = `<p class="text-red-600">Errore: ${escapeHtml(error.message || 'Caricamento fallito')}</p>`;
+    renderTextMessage(content, `Errore: ${error.message || 'Caricamento fallito'}`, 'text-red-600');
   }
 }
 
@@ -822,20 +934,20 @@ function renderCancellationDetail(detail) {
     </div>`;
 
   const actionButtons = [
-    '<button type="button" class="btn-outline-brand px-4 py-2 rounded-lg text-sm font-medium" onclick="closeCancellationDetailModal()">Chiudi</button>'
+    '<button type="button" data-cancellation-action="close" class="btn-outline-brand px-4 py-2 rounded-lg text-sm font-medium">Chiudi</button>'
   ];
 
   if (manualReviewCount > 0) {
     actionButtons.unshift(`<a href="${getRefundReviewPath(detail.id)}" class="px-4 py-2 rounded-lg text-sm font-medium bg-purple-600 text-white hover:bg-purple-700">Apri revisioni manuali</a>`);
   }
   if (pendingRefunds > 0) {
-    actionButtons.unshift('<button type="button" class="px-4 py-2 rounded-lg text-sm font-medium bg-green-600 text-white hover:bg-green-700" onclick="runCancellationAction(\'process\')">Processa pending</button>');
+    actionButtons.unshift('<button type="button" data-cancellation-action="process" class="px-4 py-2 rounded-lg text-sm font-medium bg-green-600 text-white hover:bg-green-700">Processa pending</button>');
   }
   if (failedRefunds > 0) {
-    actionButtons.unshift('<button type="button" class="px-4 py-2 rounded-lg text-sm font-medium bg-red-600 text-white hover:bg-red-700" onclick="runCancellationAction(\'refunds\')">Retry refund</button>');
+    actionButtons.unshift('<button type="button" data-cancellation-action="refunds" class="px-4 py-2 rounded-lg text-sm font-medium bg-red-600 text-white hover:bg-red-700">Retry refund</button>');
   }
   if (failedEmails > 0) {
-    actionButtons.unshift('<button type="button" class="px-4 py-2 rounded-lg text-sm font-medium bg-orange-600 text-white hover:bg-orange-700" onclick="runCancellationAction(\'emails\')">Retry email</button>');
+    actionButtons.unshift('<button type="button" data-cancellation-action="emails" class="px-4 py-2 rounded-lg text-sm font-medium bg-orange-600 text-white hover:bg-orange-700">Retry email</button>');
   }
 
   actions.innerHTML = actionButtons.join('');

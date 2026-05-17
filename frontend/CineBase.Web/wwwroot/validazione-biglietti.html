@@ -44,11 +44,11 @@
         </div>
         <div class="flex items-center gap-2 bg-brand-surface-container rounded-xl p-2">
           <span class="text-xs text-brand-on-surface-variant font-medium mr-1">Modalità:</span>
-          <button id="btn-mode-normal" onclick="setValidationMode('normal')"
+          <button id="btn-mode-normal" type="button"
             class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors btn-gold">
             <i class="fa-solid fa-hand-pointer mr-1"></i>Normale
           </button>
-          <button id="btn-mode-auto" onclick="setValidationMode('auto')"
+          <button id="btn-mode-auto" type="button"
             class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors btn-outline-brand">
             <i class="fa-solid fa-bolt mr-1"></i>Auto Click
           </button>
@@ -70,14 +70,14 @@
           <div class="relative">
             <input id="ticket-code-input" type="text" placeholder="Inserisci codice biglietto o scansiona QR/barcode"
               class="ghost-input w-full px-4 py-3 text-lg" title="Codice biglietto" autofocus>
-            <button id="btn-scan-toggle" onclick="toggleScanner()"
+            <button id="btn-scan-toggle" type="button"
               class="absolute right-2 top-1/2 -translate-y-1/2 p-2 text-brand-on-surface-variant hover:text-brand-gold transition-colors"
               title="Scansiona QR/Barcode" aria-label="Avvia scansione">
               <i class="fa-solid fa-qrcode text-xl"></i>
             </button>
           </div>
         </div>
-        <button id="btn-lookup" onclick="lookupTicket()" class="btn-gold px-6 py-3 rounded-lg text-sm font-medium">
+        <button id="btn-lookup" type="button" class="btn-gold px-6 py-3 rounded-lg text-sm font-medium">
           <i class="fa-solid fa-search mr-2"></i>Verifica
         </button>
       </div>
@@ -94,7 +94,7 @@
           <video id="scanner-video" class="w-full max-h-72 object-cover" autoplay playsinline></video>
           <div class="p-3 flex justify-between items-center bg-brand-surface-container-low">
             <span class="text-sm text-brand-on-surface-variant">Inquadra il QR code o barcode del biglietto</span>
-            <button onclick="stopScanner()" class="btn-outline-brand px-3 py-1 text-sm rounded-lg">
+            <button id="btn-stop-scanner" type="button" class="btn-outline-brand px-3 py-1 text-sm rounded-lg">
               <i class="fa-solid fa-stop mr-1"></i>Ferma
             </button>
           </div>

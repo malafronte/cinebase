@@ -9,6 +9,23 @@ let validationMode = 'normal'; // 'normal' | 'auto'
 let autoValidatePending = false;
 let currentRole = '';
 
+function escapeHtml(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function setButtonIconText(button, iconClass, text) {
+  if (!button) return;
+  button.replaceChildren();
+  const icon = document.createElement('i');
+  icon.className = iconClass;
+  button.append(icon, document.createTextNode(text));
+}
+
 function normalizeCollection(data) {
   if (Array.isArray(data)) return data;
   if (Array.isArray(data?.$values)) return data.$values;
@@ -45,10 +62,26 @@ document.addEventListener('DOMContentLoaded', async () => {
   loadValidationMode();
   await loadCinemas();
   populateCinemaSelect();
+  setupStaticActions();
   setupInputListeners();
   updateModeUI();
   checkQueryCode();
 });
+
+function setupStaticActions() {
+  document.getElementById('btn-mode-normal')?.addEventListener('click', () => setValidationMode('normal'));
+  document.getElementById('btn-mode-auto')?.addEventListener('click', () => setValidationMode('auto'));
+  document.getElementById('btn-scan-toggle')?.addEventListener('click', () => toggleScanner());
+  document.getElementById('btn-lookup')?.addEventListener('click', () => lookupTicket());
+  document.getElementById('btn-stop-scanner')?.addEventListener('click', () => stopScanner());
+  document.getElementById('lookup-actions')?.addEventListener('click', (event) => {
+    const action = event.target.closest('[data-ticket-action]');
+    if (!action) return;
+    if (action.getAttribute('data-ticket-action') === 'validate') {
+      validateTicket();
+    }
+  });
+}
 
 function loadValidationMode() {
   try {
@@ -96,10 +129,10 @@ function updateModeUI() {
 
   if (lookupBtn) {
     if (validationMode === 'auto') {
-      lookupBtn.innerHTML = '<i class="fa-solid fa-bolt mr-2"></i>Valida';
+      setButtonIconText(lookupBtn, 'fa-solid fa-bolt mr-2', 'Valida');
       lookupBtn.classList.add('bg-brand-emerald');
     } else {
-      lookupBtn.innerHTML = '<i class="fa-solid fa-search mr-2"></i>Verifica';
+      setButtonIconText(lookupBtn, 'fa-solid fa-search mr-2', 'Verifica');
       lookupBtn.classList.remove('bg-brand-emerald');
     }
   }
@@ -138,7 +171,7 @@ function populateCinemaSelect() {
 
   select.disabled = false;
   select.innerHTML = '<option value="">Seleziona cinema operativo...</option>' +
-    allCinemas.map(c => `<option value="${c.id}">${c.nome} - ${c.citta}</option>`).join('');
+    allCinemas.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.nome)} - ${escapeHtml(c.citta)}</option>`).join('');
 
   const saved = localStorage.getItem('cb_validation_cinema');
   if (saved && allCinemas.some(c => String(c.id) === saved)) {
@@ -224,7 +257,7 @@ async function autoValidate() {
 
   if (btn) {
     btn.disabled = true;
-    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i>Validazione...';
+    setButtonIconText(btn, 'fa-solid fa-spinner fa-spin mr-2', 'Validazione...');
   }
   if (statusEl) statusEl.classList.remove('hidden');
   if (lookupResult) lookupResult.classList.add('hidden');
@@ -268,10 +301,10 @@ async function autoValidate() {
     autoValidatePending = false;
     if (btn) {
       if (validationMode === 'auto') {
-        btn.innerHTML = '<i class="fa-solid fa-bolt mr-2"></i>Valida';
+        setButtonIconText(btn, 'fa-solid fa-bolt mr-2', 'Valida');
         btn.classList.add('bg-brand-emerald');
       } else {
-        btn.innerHTML = '<i class="fa-solid fa-search mr-2"></i>Verifica';
+        setButtonIconText(btn, 'fa-solid fa-search mr-2', 'Verifica');
       }
       btn.disabled = false;
     }
@@ -316,7 +349,7 @@ async function lookupTicket() {
     if (lookupDetail) {
       lookupDetail.innerHTML = `<div class="p-4 bg-brand-error-container rounded-xl">
         <p class="text-sm font-medium text-brand-error"><i class="fa-solid fa-circle-exclamation mr-2"></i>Biglietto non trovato o non valido</p>
-        <p class="text-xs text-brand-on-surface-variant mt-1">${error.message || 'Codice non riconosciuto'}</p>
+        <p class="text-xs text-brand-on-surface-variant mt-1">${escapeHtml(error.message || 'Codice non riconosciuto')}</p>
       </div>`;
     }
     if (lookupActions) lookupActions.innerHTML = '';
@@ -335,23 +368,23 @@ function renderLookupDetail(ticket) {
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
       <div class="p-3 bg-brand-surface-container rounded-xl">
         <p class="text-xs text-brand-on-surface-variant">Film</p>
-        <p class="text-sm font-semibold text-brand-on-surface">${ticket.filmTitolo || '-'}</p>
+        <p class="text-sm font-semibold text-brand-on-surface">${escapeHtml(ticket.filmTitolo || '-')}</p>
       </div>
       <div class="p-3 bg-brand-surface-container rounded-xl">
         <p class="text-xs text-brand-on-surface-variant">Cinema</p>
-        <p class="text-sm font-semibold text-brand-on-surface">${ticket.cinemaNome || '-'} - ${ticket.cinemaCitta || ''}</p>
+        <p class="text-sm font-semibold text-brand-on-surface">${escapeHtml(ticket.cinemaNome || '-')} - ${escapeHtml(ticket.cinemaCitta || '')}</p>
       </div>
       <div class="p-3 bg-brand-surface-container rounded-xl">
         <p class="text-xs text-brand-on-surface-variant">Data/Ora</p>
-        <p class="text-sm font-semibold text-brand-on-surface">${startDate}</p>
+        <p class="text-sm font-semibold text-brand-on-surface">${escapeHtml(startDate)}</p>
       </div>
       <div class="p-3 bg-brand-surface-container rounded-xl">
         <p class="text-xs text-brand-on-surface-variant">Posto</p>
-        <p class="text-sm font-semibold text-brand-on-surface">${ticket.salaNome || 'Sala'} - ${ticket.settore || ''} Fila ${ticket.fila} Posto ${ticket.numero}</p>
+        <p class="text-sm font-semibold text-brand-on-surface">${escapeHtml(ticket.salaNome || 'Sala')} - ${escapeHtml(ticket.settore || '')} Fila ${escapeHtml(ticket.fila)} Posto ${escapeHtml(ticket.numero)}</p>
       </div>
       <div class="p-3 bg-brand-surface-container rounded-xl">
         <p class="text-xs text-brand-on-surface-variant">Codice Biglietto</p>
-        <p class="text-sm font-mono font-semibold text-brand-on-surface">${ticket.codiceBiglietto || '-'}</p>
+        <p class="text-sm font-mono font-semibold text-brand-on-surface">${escapeHtml(ticket.codiceBiglietto || '-')}</p>
       </div>
       <div class="p-3 bg-brand-surface-container rounded-xl">
         <p class="text-xs text-brand-on-surface-variant">Stato</p>
@@ -372,7 +405,7 @@ function renderLookupDetail(ticket) {
     `;
   } else {
     lookupActions.innerHTML = `
-      <button onclick="validateTicket()" class="btn-gold px-6 py-3 rounded-lg text-sm font-medium w-full sm:w-auto" id="btn-validate">
+      <button type="button" data-ticket-action="validate" class="btn-gold px-6 py-3 rounded-lg text-sm font-medium w-full sm:w-auto" id="btn-validate">
         <i class="fa-solid fa-check mr-2"></i>Valida Biglietto
       </button>
       <p class="text-xs text-brand-on-surface-variant self-end">Assicurati che il cinema operativo sia corretto</p>
@@ -391,7 +424,7 @@ async function validateTicket() {
   const btn = document.getElementById('btn-validate');
   if (btn) {
     btn.disabled = true;
-    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i>Validazione...';
+    setButtonIconText(btn, 'fa-solid fa-spinner fa-spin mr-2', 'Validazione...');
   }
 
   try {
@@ -419,7 +452,7 @@ async function validateTicket() {
     handleApiError(error);
     if (btn) {
       btn.disabled = false;
-      btn.innerHTML = '<i class="fa-solid fa-check mr-2"></i>Valida Biglietto';
+      setButtonIconText(btn, 'fa-solid fa-check mr-2', 'Valida Biglietto');
     }
   }
 }
@@ -432,13 +465,13 @@ function renderValidationSuccess(result, ticket) {
         <i class="fa-solid fa-circle-check text-2xl"></i>
         <div>
           <p class="text-lg font-bold">Biglietto Validato</p>
-          <p class="text-sm opacity-90">${result.message || 'Validazione completata con successo'}</p>
+          <p class="text-sm opacity-90">${escapeHtml(result.message || 'Validazione completata con successo')}</p>
         </div>
       </div>
       <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-sm opacity-90">
-        <div><span class="text-xs opacity-70">Film</span><p class="font-medium">${ticket?.filmTitolo || '-'}</p></div>
-        <div><span class="text-xs opacity-70">Posto</span><p class="font-medium">F${ticket?.fila || '-'} P${ticket?.numero || '-'}</p></div>
-        <div><span class="text-xs opacity-70">Data/Ora</span><p class="font-medium">${startDate}</p></div>
+        <div><span class="text-xs opacity-70">Film</span><p class="font-medium">${escapeHtml(ticket?.filmTitolo || '-')}</p></div>
+        <div><span class="text-xs opacity-70">Posto</span><p class="font-medium">F${escapeHtml(ticket?.fila || '-')} P${escapeHtml(ticket?.numero || '-')}</p></div>
+        <div><span class="text-xs opacity-70">Data/Ora</span><p class="font-medium">${escapeHtml(startDate)}</p></div>
       </div>
     </div>
   `;
@@ -451,7 +484,7 @@ function renderValidationError(result) {
         <i class="fa-solid fa-circle-xmark text-2xl"></i>
         <div>
           <p class="text-lg font-bold">Validazione Fallita</p>
-          <p class="text-sm opacity-90">${result.message || 'Impossibile validare il biglietto'}</p>
+          <p class="text-sm opacity-90">${escapeHtml(result.message || 'Impossibile validare il biglietto')}</p>
         </div>
       </div>
     </div>
@@ -465,7 +498,7 @@ function renderExceptionError(error) {
         <i class="fa-solid fa-circle-xmark text-2xl"></i>
         <div>
           <p class="text-lg font-bold">Validazione Fallita</p>
-          <p class="text-sm opacity-90">${error.message || 'Impossibile validare il biglietto'}</p>
+          <p class="text-sm opacity-90">${escapeHtml(error.message || 'Impossibile validare il biglietto')}</p>
         </div>
       </div>
     </div>
@@ -499,11 +532,11 @@ function renderRecentValidations() {
       <div class="flex items-center gap-3">
         <i class="fa-solid ${v.success ? 'fa-circle-check text-brand-emerald' : 'fa-circle-xmark text-brand-error'}"></i>
         <div>
-          <p class="text-sm font-medium text-brand-on-surface">${v.film}</p>
-          <p class="text-xs text-brand-on-surface-variant">${v.posto} — ${v.codice}</p>
+          <p class="text-sm font-medium text-brand-on-surface">${escapeHtml(v.film)}</p>
+          <p class="text-xs text-brand-on-surface-variant">${escapeHtml(v.posto)} — ${escapeHtml(v.codice)}</p>
         </div>
       </div>
-      <span class="text-xs text-brand-on-surface-variant">${v.time}</span>
+      <span class="text-xs text-brand-on-surface-variant">${escapeHtml(v.time)}</span>
     </div>
   `).join('');
 }
@@ -532,7 +565,12 @@ async function startScanner() {
         video.srcObject = scannerStream;
         container.classList.remove('hidden');
         scannerActive = true;
-        if (toggleBtn) toggleBtn.innerHTML = '<i class="fa-solid fa-stop text-brand-error text-xl"></i>';
+        if (toggleBtn) {
+          toggleBtn.replaceChildren();
+          const icon = document.createElement('i');
+          icon.className = 'fa-solid fa-stop text-brand-error text-xl';
+          toggleBtn.appendChild(icon);
+        }
 
         const detector = new BarcodeDetector({ formats });
         startBarcodeDetection(video, detector);
@@ -582,5 +620,10 @@ function stopScanner() {
   const container = document.getElementById('scanner-container');
   const toggleBtn = document.getElementById('btn-scan-toggle');
   if (container) container.classList.add('hidden');
-  if (toggleBtn) toggleBtn.innerHTML = '<i class="fa-solid fa-qrcode text-xl"></i>';
+  if (toggleBtn) {
+    toggleBtn.replaceChildren();
+    const icon = document.createElement('i');
+    icon.className = 'fa-solid fa-qrcode text-xl';
+    toggleBtn.appendChild(icon);
+  }
 }

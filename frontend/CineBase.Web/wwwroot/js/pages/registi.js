@@ -95,28 +95,54 @@ function renderRegisti(registi) {
 
   tableBody.innerHTML = registi.map(regista => {
     const filmCount = filmCountByRegista[String(regista.id)] || 0;
+    const safeId = escapeHtml(regista.id);
+    const safeNome = escapeHtml(regista.nome);
+    const safeCognome = escapeHtml(regista.cognome);
+    const safeNazionalita = escapeHtml(regista.nazionalita || '-');
+    const safeFullName = escapeHtml(`${regista.nome} ${regista.cognome}`);
     return `
       <tr class="row-hover">
-        <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${regista.id}</td>
-        <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface">${regista.nome}</td>
-        <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface">${regista.cognome}</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${safeId}</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface">${safeNome}</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface">${safeCognome}</td>
         <td class="px-6 py-4 whitespace-nowrap">
           <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium chip-active">
-            ${regista.nazionalita || '-'}
+            ${safeNazionalita}
           </span>
         </td>
-        <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${filmCount}</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${escapeHtml(filmCount)}</td>
         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-          <button onclick="editRegista(${regista.id})" class="text-brand-gold hover:text-brand-gold-dark mr-3">
+          <button type="button" data-regista-action="edit" data-regista-id="${safeId}" class="text-brand-gold hover:text-brand-gold-dark mr-3">
             <i class="fa-solid fa-pencil"></i>
           </button>
-          <button onclick="deleteRegista(${regista.id}, '${escapeHtml(`${regista.nome} ${regista.cognome}`)}')" class="text-red-600 hover:text-red-900">
+          <button type="button" data-regista-action="delete" data-regista-id="${safeId}" data-regista-name="${safeFullName}" class="text-red-600 hover:text-red-900">
             <i class="fa-solid fa-trash"></i>
           </button>
         </td>
       </tr>
     `;
   }).join('');
+
+  if (tableBody.dataset.bound !== 'true') {
+    tableBody.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-regista-action]');
+      if (!button || !tableBody.contains(button)) return;
+
+      const id = Number(button.getAttribute('data-regista-id'));
+      if (!Number.isFinite(id)) return;
+
+      if (button.getAttribute('data-regista-action') === 'edit') {
+        editRegista(id);
+        return;
+      }
+
+      if (button.getAttribute('data-regista-action') === 'delete') {
+        deleteRegista(id, button.getAttribute('data-regista-name') || '');
+      }
+    });
+
+    tableBody.dataset.bound = 'true';
+  }
 }
 
 function updateStats(totalCount, visibleItems) {

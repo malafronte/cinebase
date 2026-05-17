@@ -102,11 +102,22 @@
 
     var toast = document.createElement('div');
     toast.className = bgColor + ' text-white px-4 py-3 rounded-xl shadow-lg mb-2 flex items-center gap-3 text-sm';
-    toast.innerHTML = '<i class="fa-solid ' + icon + '"></i><span>' + message + '</span>';
+    var iconElement = document.createElement('i');
+    iconElement.className = 'fa-solid ' + icon;
+
+    var textElement = document.createElement('span');
+    textElement.textContent = String(message == null ? '' : message);
+
+    toast.appendChild(iconElement);
+    toast.appendChild(textElement);
     container.appendChild(toast);
     setTimeout(function () {
       toast.remove();
     }, 4000);
+  }
+
+  function toDataFlag(value) {
+    return value ? '1' : '0';
   }
 
   function renderTable(users) {
@@ -123,6 +134,12 @@
       var u = users[i];
       var isMe = (STATE.currentUserId != null && u.id === STATE.currentUserId);
       var isAnonymized = !!u.anonymizedAtUtc;
+      var safeId = escapeHtml(u.id);
+      var safeEmail = escapeHtml(u.email || '-');
+      var safeFullName = escapeHtml(((u.nome || '-') + ' ' + (u.cognome || '-')).trim());
+      var safeRole = escapeHtml(u.ruolo || '');
+      var safeRoleLabel = escapeHtml(roleLabel(u.ruolo));
+      var safeDate = escapeHtml(formatDate(u.dataRegistrazione));
 
       var statoBadge = '';
       if (isAnonymized) {
@@ -139,36 +156,93 @@
         : '<span class="px-1.5 py-0.5 rounded text-xs bg-brand-gold-dark/10 text-brand-gold-dark" title="Solo social login"><i class="fa-solid fa-globe"></i></span>';
 
       rows += '<tr class="row-hover' + (isAnonymized ? ' opacity-60' : '') + '">';
-      rows += '<td class="px-4 py-3 text-sm text-brand-on-surface-variant">' + u.id + '</td>';
-      rows += '<td class="px-4 py-3 text-sm font-medium text-brand-on-surface">' + u.email + disabledBadge + '</td>';
-      rows += '<td class="px-4 py-3 text-sm text-brand-on-surface">' + (u.nome || '-') + ' ' + (u.cognome || '-') + '</td>';
-      rows += '<td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full text-xs font-medium ' + roleBadgeClass(u.ruolo) + '">' + roleLabel(u.ruolo) + '</span></td>';
+      rows += '<td class="px-4 py-3 text-sm text-brand-on-surface-variant">' + safeId + '</td>';
+      rows += '<td class="px-4 py-3 text-sm font-medium text-brand-on-surface">' + safeEmail + disabledBadge + '</td>';
+      rows += '<td class="px-4 py-3 text-sm text-brand-on-surface">' + safeFullName + '</td>';
+      rows += '<td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full text-xs font-medium ' + roleBadgeClass(u.ruolo) + '">' + safeRoleLabel + '</span></td>';
       rows += '<td class="px-4 py-3">' + providerBadge(u.externalProviders) + '</td>';
       rows += '<td class="px-4 py-3 text-center">' + pwBadge + '</td>';
       rows += '<td class="px-4 py-3">' + statoBadge + '</td>';
-      rows += '<td class="px-4 py-3 text-xs text-brand-on-surface-variant">' + formatDate(u.dataRegistrazione) + '</td>';
+      rows += '<td class="px-4 py-3 text-xs text-brand-on-surface-variant">' + safeDate + '</td>';
       rows += '<td class="px-4 py-3"><div class="flex items-center gap-1">';
-      rows += '<button onclick="CineBaseUtenti.cambiaRuolo(' + u.id + ',\'' + u.ruolo + '\',\'' + (u.email || '') + '\',' + u.localCredentialsEnabled + ',' + u.isDisabled + ')" class="p-1.5 text-brand-on-surface-variant hover:text-brand-gold rounded-lg" title="Cambia ruolo" aria-label="Cambia ruolo"><i class="fa-solid fa-user-gear"></i></button>';
-      rows += '<button onclick="CineBaseUtenti.apriSecurity(' + u.id + ')" class="p-1.5 text-brand-on-surface-variant hover:text-brand-cyan rounded-lg" title="Dettaglio sicurezza" aria-label="Dettaglio sicurezza"><i class="fa-solid fa-shield-halved"></i></button>';
+      rows += '<button type="button" data-user-action="change-role" data-user-id="' + safeId + '" data-current-role="' + safeRole + '" data-email="' + safeEmail + '" data-has-local-pw="' + toDataFlag(u.localCredentialsEnabled) + '" data-is-disabled="' + toDataFlag(u.isDisabled) + '" class="p-1.5 text-brand-on-surface-variant hover:text-brand-gold rounded-lg" title="Cambia ruolo" aria-label="Cambia ruolo"><i class="fa-solid fa-user-gear"></i></button>';
+      rows += '<button type="button" data-user-action="security" data-user-id="' + safeId + '" class="p-1.5 text-brand-on-surface-variant hover:text-brand-cyan rounded-lg" title="Dettaglio sicurezza" aria-label="Dettaglio sicurezza"><i class="fa-solid fa-shield-halved"></i></button>';
       if (u.ruolo === 'CinemaStaff') {
-        rows += '<button onclick="CineBaseUtenti.apriAssegnazioni(' + u.id + ')" class="p-1.5 text-brand-on-surface-variant hover:text-purple-600 rounded-lg" title="Gestisci assegnazioni cinema" aria-label="Gestisci assegnazioni cinema"><i class="fa-solid fa-building-circle-check"></i></button>';
+        rows += '<button type="button" data-user-action="assignments" data-user-id="' + safeId + '" class="p-1.5 text-brand-on-surface-variant hover:text-purple-600 rounded-lg" title="Gestisci assegnazioni cinema" aria-label="Gestisci assegnazioni cinema"><i class="fa-solid fa-building-circle-check"></i></button>';
       }
       if (!u.localCredentialsEnabled && !isAnonymized) {
-        rows += '<button onclick="CineBaseUtenti.inviaSetupPassword(' + u.id + ')" class="p-1.5 text-brand-on-surface-variant hover:text-brand-gold-dark rounded-lg" title="Invia link setup password" aria-label="Invia link setup password"><i class="fa-solid fa-paper-plane"></i></button>';
+        rows += '<button type="button" data-user-action="send-password-setup" data-user-id="' + safeId + '" class="p-1.5 text-brand-on-surface-variant hover:text-brand-gold-dark rounded-lg" title="Invia link setup password" aria-label="Invia link setup password"><i class="fa-solid fa-paper-plane"></i></button>';
       } else if (!isAnonymized) {
         rows += '<span class="p-1.5 text-brand-on-surface-variant/30" title="Ha già password locale"><i class="fa-solid fa-paper-plane"></i></span>';
       }
       if (!isAnonymized) {
-        rows += '<button onclick="CineBaseUtenti.esportaDati(' + u.id + ')" class="p-1.5 text-brand-on-surface-variant hover:text-brand-cyan rounded-lg" title="Esporta dati" aria-label="Esporta dati"><i class="fa-solid fa-download"></i></button>';
-        rows += '<button onclick="CineBaseUtenti.toggleDisabilita(' + u.id + ',' + u.isDisabled + ')" class="p-1.5 text-brand-on-surface-variant hover:text-brand-gold-dark rounded-lg" title="' + (u.isDisabled ? 'Riabilita' : 'Disabilita') + '" aria-label="' + (u.isDisabled ? 'Riabilita' : 'Disabilita') + '"><i class="fa-solid ' + (u.isDisabled ? 'fa-check-circle' : 'fa-ban') + '"></i></button>';
+        rows += '<button type="button" data-user-action="export-data" data-user-id="' + safeId + '" class="p-1.5 text-brand-on-surface-variant hover:text-brand-cyan rounded-lg" title="Esporta dati" aria-label="Esporta dati"><i class="fa-solid fa-download"></i></button>';
+        rows += '<button type="button" data-user-action="toggle-disabled" data-user-id="' + safeId + '" data-is-disabled="' + toDataFlag(u.isDisabled) + '" class="p-1.5 text-brand-on-surface-variant hover:text-brand-gold-dark rounded-lg" title="' + (u.isDisabled ? 'Riabilita' : 'Disabilita') + '" aria-label="' + (u.isDisabled ? 'Riabilita' : 'Disabilita') + '"><i class="fa-solid ' + (u.isDisabled ? 'fa-check-circle' : 'fa-ban') + '"></i></button>';
         var deleteDisabled = (u.ruolo === 'Admin' && isMe) ? ' opacity-40 cursor-not-allowed pointer-events-none' : '';
+        var deleteDisabledAttr = (u.ruolo === 'Admin' && isMe) ? ' disabled' : '';
         var deleteTitle = (u.ruolo === 'Admin' && isMe) ? 'Non puoi cancellare il tuo account' : 'Cancella utente';
-        rows += '<button onclick="CineBaseUtenti.cancellaUtente(' + u.id + ',\'' + (u.email || '') + '\',\'' + u.ruolo + '\')" class="p-1.5 text-brand-on-surface-variant hover:text-brand-error rounded-lg' + deleteDisabled + '" title="' + deleteTitle + '" aria-label="' + deleteTitle + '"><i class="fa-solid fa-trash-can"></i></button>';
+        rows += '<button type="button" data-user-action="delete-user" data-user-id="' + safeId + '" data-email="' + safeEmail + '" data-role="' + safeRole + '" class="p-1.5 text-brand-on-surface-variant hover:text-brand-error rounded-lg' + deleteDisabled + '" title="' + deleteTitle + '" aria-label="' + deleteTitle + '"' + deleteDisabledAttr + '><i class="fa-solid fa-trash-can"></i></button>';
       }
       rows += '</div></td>';
       rows += '</tr>';
     }
     tbody.innerHTML = rows;
+    bindTableActions(tbody);
+  }
+
+  function bindTableActions(tbody) {
+    if (tbody.dataset.actionsBound === 'true') return;
+
+    tbody.addEventListener('click', function (event) {
+      var button = event.target.closest('[data-user-action]');
+      if (!button || !tbody.contains(button) || button.disabled) return;
+
+      var action = button.getAttribute('data-user-action');
+      var userId = parseInt(button.getAttribute('data-user-id'), 10);
+      if (!userId) return;
+
+      if (action === 'change-role') {
+        openRoleModal(
+          userId,
+          button.getAttribute('data-current-role') || '',
+          button.getAttribute('data-email') || '',
+          button.getAttribute('data-has-local-pw') === '1',
+          button.getAttribute('data-is-disabled') === '1'
+        );
+        return;
+      }
+
+      if (action === 'security') {
+        apriSecurity(userId);
+        return;
+      }
+
+      if (action === 'assignments') {
+        apriAssegnazioni(userId);
+        return;
+      }
+
+      if (action === 'send-password-setup') {
+        inviaSetupPassword(userId);
+        return;
+      }
+
+      if (action === 'export-data') {
+        esportaDati(userId);
+        return;
+      }
+
+      if (action === 'toggle-disabled') {
+        toggleDisabilita(userId, button.getAttribute('data-is-disabled') === '1');
+        return;
+      }
+
+      if (action === 'delete-user') {
+        cancellaUtente(userId, button.getAttribute('data-email') || '', button.getAttribute('data-role') || '');
+      }
+    });
+
+    tbody.dataset.actionsBound = 'true';
   }
 
   function renderPagination() {
@@ -183,8 +257,8 @@
       : 'Nessun utente';
 
     var html = '';
-    html += '<button onclick="CineBaseUtenti.goToPage(1)" ' + (STATE.page <= 1 ? 'disabled' : '') + ' class="btn-page px-3 py-1 rounded-lg text-sm" title="Prima pagina" aria-label="Prima pagina"><i class="fa-solid fa-angles-left"></i></button>';
-    html += '<button onclick="CineBaseUtenti.goToPage(' + (STATE.page - 1) + ')" ' + (STATE.page <= 1 ? 'disabled' : '') + ' class="btn-page px-3 py-1 rounded-lg text-sm" title="Pagina precedente" aria-label="Pagina precedente"><i class="fa-solid fa-chevron-left"></i></button>';
+    html += '<button type="button" data-page="1" ' + (STATE.page <= 1 ? 'disabled' : '') + ' class="btn-page px-3 py-1 rounded-lg text-sm" title="Prima pagina" aria-label="Prima pagina"><i class="fa-solid fa-angles-left"></i></button>';
+    html += '<button type="button" data-page="' + (STATE.page - 1) + '" ' + (STATE.page <= 1 ? 'disabled' : '') + ' class="btn-page px-3 py-1 rounded-lg text-sm" title="Pagina precedente" aria-label="Pagina precedente"><i class="fa-solid fa-chevron-left"></i></button>';
 
     var maxVisible = 5;
     var half = Math.floor(maxVisible / 2);
@@ -196,12 +270,26 @@
 
     for (var p = startPage; p <= endPage; p++) {
       var activeClass = p === STATE.page ? ' bg-brand-gold text-white' : '';
-      html += '<button onclick="CineBaseUtenti.goToPage(' + p + ')" class="btn-page px-3 py-1 rounded-lg text-sm' + activeClass + '">' + p + '</button>';
+      html += '<button type="button" data-page="' + p + '" class="btn-page px-3 py-1 rounded-lg text-sm' + activeClass + '">' + p + '</button>';
     }
 
-    html += '<button onclick="CineBaseUtenti.goToPage(' + (STATE.page + 1) + ')" ' + (STATE.page >= STATE.totalPages ? 'disabled' : '') + ' class="btn-page px-3 py-1 rounded-lg text-sm" title="Pagina successiva" aria-label="Pagina successiva"><i class="fa-solid fa-chevron-right"></i></button>';
-    html += '<button onclick="CineBaseUtenti.goToPage(' + STATE.totalPages + ')" ' + (STATE.page >= STATE.totalPages ? 'disabled' : '') + ' class="btn-page px-3 py-1 rounded-lg text-sm" title="Ultima pagina" aria-label="Ultima pagina"><i class="fa-solid fa-angles-right"></i></button>';
+    html += '<button type="button" data-page="' + (STATE.page + 1) + '" ' + (STATE.page >= STATE.totalPages ? 'disabled' : '') + ' class="btn-page px-3 py-1 rounded-lg text-sm" title="Pagina successiva" aria-label="Pagina successiva"><i class="fa-solid fa-chevron-right"></i></button>';
+    html += '<button type="button" data-page="' + STATE.totalPages + '" ' + (STATE.page >= STATE.totalPages ? 'disabled' : '') + ' class="btn-page px-3 py-1 rounded-lg text-sm" title="Ultima pagina" aria-label="Ultima pagina"><i class="fa-solid fa-angles-right"></i></button>';
     controls.innerHTML = html;
+    bindPaginationControls(controls);
+  }
+
+  function bindPaginationControls(controls) {
+    if (controls.dataset.bound === 'true') return;
+
+    controls.addEventListener('click', function (event) {
+      var button = event.target.closest('[data-page]');
+      if (!button || !controls.contains(button) || button.disabled) return;
+
+      goToPage(parseInt(button.getAttribute('data-page'), 10));
+    });
+
+    controls.dataset.bound = 'true';
   }
 
   async function loadUsers() {
@@ -592,7 +680,7 @@
 
   function openRoleModal(userId, currentRole, email, hasLocalPw, isDisabled) {
     var info = document.getElementById('ruolo-info');
-    info.innerHTML = '<strong>' + email + '</strong> &mdash; Ruolo attuale: <span class="px-2 py-0.5 rounded-full text-xs font-medium ' + roleBadgeClass(currentRole) + '">' + roleLabel(currentRole) + '</span>';
+    info.innerHTML = '<strong>' + escapeHtml(email || '-') + '</strong> &mdash; Ruolo attuale: <span class="px-2 py-0.5 rounded-full text-xs font-medium ' + roleBadgeClass(currentRole) + '">' + escapeHtml(roleLabel(currentRole)) + '</span>';
 
     var select = document.getElementById('ruolo-nuovo');
     populateRoleChangeSelect(hasLocalPw, isDisabled);
@@ -689,24 +777,24 @@
         for (var i = 0; i < data.externalLogins.length; i++) {
           var l = data.externalLogins[i];
           providerLogins += '<div class="flex items-center justify-between py-1.5 px-2 bg-brand-surface rounded-lg">';
-          providerLogins += '<span class="font-medium">' + (l.provider || '') + '</span>';
-          providerLogins += '<span class="text-xs text-brand-on-surface-variant">Collegato: ' + formatDateTime(l.linkedAtUtc) + '</span>';
+          providerLogins += '<span class="font-medium">' + escapeHtml(l.provider || '') + '</span>';
+          providerLogins += '<span class="text-xs text-brand-on-surface-variant">Collegato: ' + escapeHtml(formatDateTime(l.linkedAtUtc)) + '</span>';
           providerLogins += '</div>';
         }
       }
 
       content.innerHTML =
         '<div class="grid grid-cols-2 gap-2">' +
-        '<div><span class="text-brand-on-surface-variant">Email</span><p class="font-medium">' + (data.email || '-') + '</p></div>' +
-        '<div><span class="text-brand-on-surface-variant">Ruolo</span><p><span class="px-2 py-0.5 rounded-full text-xs font-medium ' + roleBadgeClass(data.ruolo) + '">' + roleLabel(data.ruolo) + '</span></p></div>' +
+        '<div><span class="text-brand-on-surface-variant">Email</span><p class="font-medium">' + escapeHtml(data.email || '-') + '</p></div>' +
+        '<div><span class="text-brand-on-surface-variant">Ruolo</span><p><span class="px-2 py-0.5 rounded-full text-xs font-medium ' + roleBadgeClass(data.ruolo) + '">' + escapeHtml(roleLabel(data.ruolo)) + '</span></p></div>' +
         '<div><span class="text-brand-on-surface-variant">Credenziali locali</span><p class="font-medium">' + (data.localCredentialsEnabled ? '<span class="text-brand-emerald"><i class="fa-solid fa-check mr-1"></i>Attive</span>' : '<span class="text-brand-gold-dark"><i class="fa-solid fa-globe mr-1"></i>Solo social</span>') + '</p></div>' +
         '<div><span class="text-brand-on-surface-variant">Stato</span><p class="font-medium">' + (data.isDisabled ? '<span class="text-brand-error">Disabilitato</span>' : '<span class="text-brand-emerald">Attivo</span>') + '</p></div>' +
-        '<div><span class="text-brand-on-surface-variant">Auth Version</span><p class="font-medium">v' + (data.authVersion || 0) + '</p></div>' +
+        '<div><span class="text-brand-on-surface-variant">Auth Version</span><p class="font-medium">v' + escapeHtml(data.authVersion || 0) + '</p></div>' +
         '<div><span class="text-brand-on-surface-variant">Deve cambiare PW</span><p class="font-medium">' + (data.mustChangePassword ? '<span class="text-brand-gold-dark">Sì</span>' : 'No') + '</p></div>' +
-        '<div><span class="text-brand-on-surface-variant">Ultimo cambio PW</span><p class="font-medium">' + formatDateTime(data.passwordChangedAtUtc) + '</p></div>' +
-        '<div><span class="text-brand-on-surface-variant">Ultimo login</span><p class="font-medium">' + formatDateTime(data.lastLoginAtUtc) + '</p></div>' +
-        '<div><span class="text-brand-on-surface-variant">Ultimo provider</span><p class="font-medium">' + (data.lastLoginProvider || '-') + '</p></div>' +
-        '<div><span class="text-brand-on-surface-variant">Registrato il</span><p class="font-medium">' + formatDateTime(data.dataRegistrazione) + '</p></div>' +
+        '<div><span class="text-brand-on-surface-variant">Ultimo cambio PW</span><p class="font-medium">' + escapeHtml(formatDateTime(data.passwordChangedAtUtc)) + '</p></div>' +
+        '<div><span class="text-brand-on-surface-variant">Ultimo login</span><p class="font-medium">' + escapeHtml(formatDateTime(data.lastLoginAtUtc)) + '</p></div>' +
+        '<div><span class="text-brand-on-surface-variant">Ultimo provider</span><p class="font-medium">' + escapeHtml(data.lastLoginProvider || '-') + '</p></div>' +
+        '<div><span class="text-brand-on-surface-variant">Registrato il</span><p class="font-medium">' + escapeHtml(formatDateTime(data.dataRegistrazione)) + '</p></div>' +
         '</div>' +
         '<div class="mt-3"><span class="text-brand-on-surface-variant text-xs">Provider esterni collegati</span>' +
         (providerLogins || '<p class="text-xs text-brand-on-surface-variant">Nessuno</p>') +
@@ -811,6 +899,22 @@
 
     var inviteStaffAssignments = document.getElementById('invito-staff-assignments');
     if (inviteStaffAssignments) inviteStaffAssignments.addEventListener('change', syncInviteCapabilitiesFromDom);
+
+    var assegnazioniBody = document.getElementById('assegnazioni-body');
+    if (assegnazioniBody && assegnazioniBody.dataset.bound !== 'true') {
+      assegnazioniBody.addEventListener('change', function (e) {
+        var checkbox = e.target.closest('[data-assignment-toggle]');
+        if (!checkbox) return;
+
+        var cinemaId = checkbox.getAttribute('data-assignment-toggle');
+        var row = assegnazioniBody.querySelector('[data-assignment-row="' + cinemaId + '"]');
+        if (row) {
+          row.classList.toggle('hidden', !checkbox.checked);
+        }
+      });
+
+      assegnazioniBody.dataset.bound = 'true';
+    }
 
     var btnChiudiRuolo = document.getElementById('btn-chiudi-ruolo');
     var btnAnnullaRuolo = document.getElementById('btn-annulla-ruolo');
@@ -926,7 +1030,7 @@
         + '<div class="bg-brand-error-container/20 border border-brand-error/20 rounded-lg p-3 mb-3">'
           + '<p class="text-xs"><strong class="text-brand-error">Attenzione:</strong> stai per anonimizzare tutti i dati personali di questo utente.</p>'
           + '<p class="text-xs mt-1">Ordini e biglietti saranno conservati in forma anonima. Operazione irreversibile.</p>'
-          + '<p class="text-xs mt-1"><strong>Email:</strong> ' + email + ' | <strong>Ruolo:</strong> ' + roleLabel(ruolo) + '</p>'
+          + '<p class="text-xs mt-1"><strong>Email:</strong> ' + escapeHtml(email || '-') + ' | <strong>Ruolo:</strong> ' + escapeHtml(roleLabel(ruolo)) + '</p>'
         + '</div>'
         + '<p class="text-xs">Scrivi <strong>CANCELLA</strong> per confermare:</p>'
         + '<input type="text" id="delete-confirm-input" class="ghost-input w-full px-3 py-2 text-sm rounded-lg mt-2" placeholder="CANCELLA" autocomplete="off">'
@@ -991,13 +1095,13 @@
       cinemas.forEach(function (cinema) {
         var assign = existingMap[cinema.id];
         var isActive = assign ? assign.isActive : false;
-        var label = (cinema.citta || '') + ' - ' + (cinema.nome || '');
+        var label = escapeHtml((cinema.citta || '') + ' - ' + (cinema.nome || ''));
         html += '<div class="border border-brand-outline-variant/20 rounded-lg p-3">';
         html += '<div class="flex items-center justify-between mb-2">';
         html += '<span class="text-sm font-medium text-brand-on-surface">' + label + '</span>';
-        html += '<label class="flex items-center gap-1 text-xs"><input type="checkbox" class="assignment-check" data-cinema-id="' + cinema.id + '" ' + (isActive ? ' checked' : '') + ' onchange="document.querySelector(\'.assignment-row-' + cinema.id + '\').classList.toggle(\'hidden\', !this.checked)"> Attiva</label>';
+        html += '<label class="flex items-center gap-1 text-xs"><input type="checkbox" class="assignment-check" data-cinema-id="' + cinema.id + '" data-assignment-toggle="' + cinema.id + '" ' + (isActive ? ' checked' : '') + '> Attiva</label>';
         html += '</div>';
-        html += '<div class="assignment-row-' + cinema.id + (isActive ? '' : ' hidden') + '">';
+        html += '<div class="assignment-row-' + cinema.id + (isActive ? '' : ' hidden') + '" data-assignment-row="' + cinema.id + '">';
         html += '<div class="flex flex-wrap gap-2">';
         html += '<label class="text-xs flex items-center gap-1"><input type="checkbox" class="assignment-cap-' + cinema.id + '" data-cap="validatetickets" ' + (assign && assign.canValidateTickets ? ' checked' : '') + '> Valida</label>';
         html += '<label class="text-xs flex items-center gap-1"><input type="checkbox" class="assignment-cap-' + cinema.id + '" data-cap="topupcredit" ' + (assign && assign.canTopUpCredit ? ' checked' : '') + '> Ricarica</label>';
@@ -1012,7 +1116,8 @@
       html += '</div>';
       container.innerHTML = html;
     } catch (err) {
-      container.innerHTML = '<p class="text-sm text-brand-error text-center py-4">Errore nel caricamento: ' + (err.message || '') + '</p>';
+      container.textContent = `Errore nel caricamento: ${err.message || ''}`;
+      container.className = 'text-sm text-brand-error text-center py-4';
     }
   }
 

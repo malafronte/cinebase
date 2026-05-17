@@ -37,24 +37,46 @@ function renderCategorie(categorie) {
 
   tableBody.innerHTML = categorie.map(categoria => `
     <tr class="row-hover">
-      <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${categoria.id}</td>
-      <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-brand-on-surface">${categoria.nome}</td>
+      <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${escapeHtml(categoria.id)}</td>
+      <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-brand-on-surface">${escapeHtml(categoria.nome)}</td>
       <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-        <button onclick="editCategoria(${categoria.id}, '${escapeHtml(categoria.nome)}')" class="text-brand-gold hover:text-brand-gold-dark mr-3">
+        <button type="button" data-categoria-action="edit" data-categoria-id="${escapeHtml(categoria.id)}" data-categoria-name="${escapeHtml(categoria.nome)}" class="text-brand-gold hover:text-brand-gold-dark mr-3">
           <i class="fa-solid fa-pencil"></i>
         </button>
-        <button onclick="deleteCategoria(${categoria.id}, '${escapeHtml(categoria.nome)}')" class="text-red-600 hover:text-red-900">
+        <button type="button" data-categoria-action="delete" data-categoria-id="${escapeHtml(categoria.id)}" data-categoria-name="${escapeHtml(categoria.nome)}" class="text-red-600 hover:text-red-900">
           <i class="fa-solid fa-trash"></i>
         </button>
       </td>
     </tr>
   `).join('');
+
+  if (tableBody.dataset.bound !== 'true') {
+    tableBody.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-categoria-action]');
+      if (!button || !tableBody.contains(button)) return;
+
+      const id = Number(button.getAttribute('data-categoria-id'));
+      const nome = button.getAttribute('data-categoria-name') || '';
+      if (!Number.isFinite(id)) return;
+
+      if (button.getAttribute('data-categoria-action') === 'edit') {
+        editCategoria(id, nome);
+        return;
+      }
+
+      if (button.getAttribute('data-categoria-action') === 'delete') {
+        deleteCategoria(id, nome);
+      }
+    });
+
+    tableBody.dataset.bound = 'true';
+  }
 }
 
 function escapeHtml(text) {
   const div = document.createElement('div');
   div.textContent = text;
-  return div.innerHTML.replace(/'/g, "\\'").replace(/"/g, '\\"');
+  return div.innerHTML;
 }
 
 function setupFormSubmit() {

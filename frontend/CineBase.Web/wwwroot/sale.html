@@ -42,7 +42,7 @@
             <option value="">Seleziona un cinema...</option>
           </select>
         </div>
-        <button id="btn-add-sala" disabled onclick="openCreateSalaModal()"
+        <button id="btn-add-sala" type="button" disabled
           class="btn-gold text-white px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed">
           <i class="fa-solid fa-plus mr-2"></i>Aggiungi Sala
         </button>
@@ -84,7 +84,7 @@
         <div class="relative transform overflow-hidden rounded-xl bg-brand-surface-container-lowest text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg">
           <div class="bg-brand-surface-container-lowest px-6 pt-6 pb-4">
             <h3 class="text-lg font-bold text-brand-on-surface" id="modal-title">Aggiungi Sala</h3>
-            <button type="button" class="absolute top-4 right-4 text-brand-on-surface-variant hover:text-brand-on-surface" onclick="closeSalaModal()" title="Chiudi" aria-label="Chiudi modal">
+            <button id="close-sala-modal-btn" type="button" class="absolute top-4 right-4 text-brand-on-surface-variant hover:text-brand-on-surface" title="Chiudi" aria-label="Chiudi modal">
               <i class="fa-solid fa-xmark text-xl"></i>
             </button>
           </div>
@@ -119,7 +119,7 @@
             </form>
           </div>
           <div class="bg-brand-surface-container-low px-6 py-4 flex justify-end gap-3">
-            <button type="button" class="btn-outline-brand px-4 py-2 rounded-lg text-sm font-medium" onclick="closeSalaModal()">Annulla</button>
+            <button id="cancel-sala-modal-btn" type="button" class="btn-outline-brand px-4 py-2 rounded-lg text-sm font-medium">Annulla</button>
             <button type="submit" form="sala-form" class="btn-gold">Salva</button>
           </div>
         </div>
@@ -135,7 +135,7 @@
         <div class="relative transform overflow-hidden rounded-xl bg-brand-surface-container-lowest text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-4xl">
           <div class="bg-brand-surface-container-lowest px-6 pt-6 pb-4 flex justify-between items-center">
             <h3 class="text-lg font-bold text-brand-on-surface" id="seat-editor-title">Editor Piantina</h3>
-            <button type="button" class="text-brand-on-surface-variant hover:text-brand-on-surface" onclick="closeSeatEditor()" title="Chiudi" aria-label="Chiudi modal">
+            <button id="close-seat-editor-btn" type="button" class="text-brand-on-surface-variant hover:text-brand-on-surface" title="Chiudi" aria-label="Chiudi modal">
               <i class="fa-solid fa-xmark text-xl"></i>
             </button>
           </div>
@@ -156,10 +156,10 @@
                 <input id="seat-cols" type="number" value="10" min="1" max="50" class="ghost-input w-20 px-3 py-1.5 text-sm" title="Posti per fila">
               </div>
               <div class="flex items-end gap-2">
-                <button onclick="generateSeatGrid()" class="btn-gold px-3 py-1.5 text-sm rounded-lg">
+                <button id="generate-seat-grid-btn" type="button" class="btn-gold px-3 py-1.5 text-sm rounded-lg">
                   <i class="fa-solid fa-rotate mr-1"></i>Genera
                 </button>
-                <button onclick="clearSeatGrid()" class="btn-outline-brand px-3 py-1.5 text-sm rounded-lg">
+                <button id="clear-seat-grid-btn" type="button" class="btn-outline-brand px-3 py-1.5 text-sm rounded-lg">
                   <i class="fa-solid fa-trash mr-1"></i>Svuota
                 </button>
               </div>
@@ -171,18 +171,18 @@
             <div class="flex justify-between items-center">
               <span class="text-sm text-brand-on-surface-variant" id="seat-count-label"></span>
               <div class="flex gap-2">
-                <button onclick="toggleWheelchairSeat()" class="btn-outline-brand px-3 py-1.5 text-sm rounded-lg" title="Attiva/Disattiva posto disabile">
+                <button id="toggle-wheelchair-seat-btn" type="button" class="btn-outline-brand px-3 py-1.5 text-sm rounded-lg" title="Attiva/Disattiva posto disabile">
                   <i class="fa-solid fa-wheelchair mr-1"></i>Posto disabile
                 </button>
-                <button onclick="toggleSeatActive()" class="btn-outline-brand px-3 py-1.5 text-sm rounded-lg" title="Attiva/Disattiva posto">
+                <button id="toggle-seat-active-btn" type="button" class="btn-outline-brand px-3 py-1.5 text-sm rounded-lg" title="Attiva/Disattiva posto">
                   <i class="fa-solid fa-toggle-on mr-1"></i>Attiva/Disattiva
                 </button>
               </div>
             </div>
           </div>
           <div class="bg-brand-surface-container-low px-6 py-4 flex justify-end gap-3">
-            <button type="button" class="btn-outline-brand px-4 py-2 rounded-lg text-sm font-medium" onclick="closeSeatEditor()">Annulla</button>
-            <button type="button" onclick="saveSeatLayout()" class="btn-gold">
+            <button id="cancel-seat-editor-btn" type="button" class="btn-outline-brand px-4 py-2 rounded-lg text-sm font-medium">Annulla</button>
+            <button id="save-seat-layout-btn" type="button" class="btn-gold">
               <i class="fa-solid fa-save mr-2"></i>Salva Piantina
             </button>
           </div>
@@ -209,7 +209,7 @@
             </div>
           </div>
           <div class="bg-brand-surface-container-low px-6 py-4 flex justify-end gap-3">
-            <button type="button" class="btn-outline-brand px-4 py-2 rounded-lg text-sm font-medium" onclick="closeDeleteModal()">Annulla</button>
+            <button id="cancel-delete-modal-btn" type="button" class="btn-outline-brand px-4 py-2 rounded-lg text-sm font-medium">Annulla</button>
             <button type="button" class="px-4 py-2 bg-red-600 text-white rounded-lg text-sm font-medium hover:bg-red-700" id="confirm-delete-btn">Elimina</button>
           </div>
         </div>
@@ -225,11 +225,6 @@
   <script src="/js/form-handlers.js"></script>
   <script src="/js/navbar.js"></script>
   <script src="/js/pages/sale.js"></script>
-  <script>
-    function closeSalaModal() { document.getElementById('sala-modal').classList.add('hidden'); }
-    function closeSeatEditor() { document.getElementById('seat-editor-modal').classList.add('hidden'); }
-    function closeDeleteModal() { document.getElementById('delete-modal').classList.add('hidden'); }
-  </script>
 </body>
 
 </html>

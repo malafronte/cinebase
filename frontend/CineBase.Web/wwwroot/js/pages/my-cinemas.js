@@ -29,6 +29,15 @@ function localDateKey(date) {
   return `${y}-${m}-${d}`;
 }
 
+function escapeHtml(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 // State
 let cinemaId = null;
 let allCinemas = [];
@@ -40,6 +49,8 @@ let preferredCinemaId = null;
 document.addEventListener('DOMContentLoaded', async () => {
   const routeParams = window.Routes?.getParams?.(window.location.pathname)?.params || {};
   cinemaId = routeParams.id;
+
+  setupStaticActions();
 
   if (cinemaId) {
     await loadCinemaDetail();
@@ -94,24 +105,28 @@ function renderCinemaList() {
   grid.innerHTML = allCinemas.map(cinema => {
     const isPreferred = Number(cinema.id) === Number(preferredCinemaId);
     const tipologie = (cinema.tipologieSalePresenti || []).map(t =>
-      `<span class="inline-block bg-brand-surface-container text-brand-on-surface text-xs px-2 py-0.5 rounded-full">${formatTipoSalaLabel(t)}</span>`
+      `<span class="inline-block bg-brand-surface-container text-brand-on-surface text-xs px-2 py-0.5 rounded-full">${escapeHtml(formatTipoSalaLabel(t))}</span>`
     ).join('');
 
     const distance = cinema.distanzaKm != null ? `${cinema.distanzaKm.toFixed(1)} km` : '';
+    const safeCinemaId = escapeHtml(cinema.id);
+    const safeCinemaName = escapeHtml(cinema.nome || 'Cinema');
+    const safeLocation = escapeHtml(`${cinema.citta || ''}${cinema.indirizzo ? ` - ${cinema.indirizzo}` : ''}`);
+    const safeDistance = escapeHtml(distance);
     const preferredAction = isPreferred
       ? `<span class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-500"><i class="fa-solid fa-star text-[10px]"></i>Preferito</span>`
-      : `<button type="button" onclick="event.stopPropagation(); setPreferredCinema(${cinema.id})" class="btn-gold-sm text-xs"><i class="fa-solid fa-star mr-1"></i>Imposta preferito</button>`;
+      : `<button type="button" data-set-preferred-cinema="${safeCinemaId}" class="btn-gold-sm text-xs"><i class="fa-solid fa-star mr-1"></i>Imposta preferito</button>`;
 
     return `
-      <div class="card-elevated p-5 card-hover cursor-pointer group flex flex-col" onclick='goToCinemaDetail(${cinema.id}, ${JSON.stringify(cinema.nome || '')})'>
+      <div class="card-elevated p-5 card-hover cursor-pointer group flex flex-col" data-open-cinema-detail="${safeCinemaId}" data-cinema-name="${safeCinemaName}">
         <div class="flex items-start gap-3 mb-3">
           <i class="fa-solid fa-film text-brand-gold text-xl mt-1"></i>
           <div class="flex-1 min-w-0">
-            <h3 class="font-semibold text-lg text-brand-on-surface group-hover:text-brand-gold transition-colors truncate">${cinema.nome}</h3>
+            <h3 class="font-semibold text-lg text-brand-on-surface group-hover:text-brand-gold transition-colors truncate">${safeCinemaName}</h3>
             <p class="text-sm text-brand-on-surface-variant">
-              <i class="fa-solid fa-location-dot mr-1"></i>${cinema.citta}${cinema.indirizzo ? ` - ${cinema.indirizzo}` : ''}
+              <i class="fa-solid fa-location-dot mr-1"></i>${safeLocation}
             </p>
-            ${distance ? `<p class="text-xs text-brand-on-surface-variant mt-1"><i class="fa-solid fa-location-crosshairs mr-1"></i>${distance}</p>` : ''}
+            ${distance ? `<p class="text-xs text-brand-on-surface-variant mt-1"><i class="fa-solid fa-location-crosshairs mr-1"></i>${safeDistance}</p>` : ''}
           </div>
         </div>
         ${tipologie ? `<div class="flex flex-wrap gap-1 mt-3 pt-3 border-t border-brand-outline-variant/20">${tipologie}</div>` : ''}
@@ -121,10 +136,47 @@ function renderCinemaList() {
       </div>
     `;
   }).join('');
+
+  if (grid.dataset.bound !== 'true') {
+    grid.addEventListener('click', (event) => {
+      const preferredButton = event.target.closest('[data-set-preferred-cinema]');
+      if (preferredButton && grid.contains(preferredButton)) {
+        event.stopPropagation();
+        const cinemaId = Number(preferredButton.getAttribute('data-set-preferred-cinema'));
+        if (Number.isFinite(cinemaId)) {
+          setPreferredCinema(cinemaId);
+        }
+        return;
+      }
+
+      const card = event.target.closest('[data-open-cinema-detail]');
+      if (!card || !grid.contains(card)) return;
+
+      const cinemaId = Number(card.getAttribute('data-open-cinema-detail'));
+      const cinemaName = card.getAttribute('data-cinema-name') || '';
+      if (Number.isFinite(cinemaId)) {
+        goToCinemaDetail(cinemaId, cinemaName);
+      }
+    });
+
+    grid.dataset.bound = 'true';
+  }
 }
 
 function goToCinemaList() {
   window.location.href = window.Routes?.getPath?.(window.Routes.NAMES.CINEMA_LIST) || '/cinema';
+}
+
+function setupStaticActions() {
+  const backButton = document.getElementById('back-button');
+  backButton?.addEventListener('click', () => {
+    window.history.back();
+  });
+
+  const cinemaListButton = document.getElementById('back-to-cinema-list');
+  cinemaListButton?.addEventListener('click', () => {
+    goToCinemaList();
+  });
 }
 
 function goToCinemaDetail(id, cinemaName) {
@@ -309,14 +361,24 @@ function updatePreferredCinemaButton(id) {
   if (!btn) return;
 
   const isPreferred = Number(id) === Number(preferredCinemaId);
-  btn.disabled = isPreferred;
-  btn.className = isPreferred
+  const nextClassName = isPreferred
     ? 'inline-flex items-center justify-center gap-1 rounded-full bg-emerald-500/15 px-4 py-2 text-sm font-semibold text-emerald-500 cursor-default'
     : 'btn-gold-sm text-sm';
-  btn.innerHTML = isPreferred
+  const nextHtml = isPreferred
     ? '<i class="fa-solid fa-star mr-1"></i>Cinema preferito'
     : '<i class="fa-solid fa-star mr-1"></i>Imposta preferito';
-  btn.onclick = isPreferred ? null : () => setPreferredCinema(id);
+
+  const refreshedButton = btn.cloneNode(false);
+  refreshedButton.id = btn.id;
+  refreshedButton.type = 'button';
+  refreshedButton.disabled = isPreferred;
+  refreshedButton.className = nextClassName;
+  refreshedButton.innerHTML = nextHtml;
+  if (!isPreferred) {
+    refreshedButton.addEventListener('click', () => setPreferredCinema(id));
+  }
+
+  btn.replaceWith(refreshedButton);
 }
 
 async function setPreferredCinema(id) {

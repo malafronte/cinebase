@@ -14,6 +14,39 @@ let keepAliveInterval = null;
 let pollInterval = null;
 let zoomIndex = DEFAULT_ZOOM_INDEX;
 
+function escapeHtml(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function setElementIconText(elementId, iconClass, text) {
+  const element = document.getElementById(elementId);
+  if (!element) return;
+  element.replaceChildren();
+  const icon = document.createElement('i');
+  icon.className = `${iconClass} mr-1`;
+  element.append(icon, document.createTextNode(String(text ?? '')));
+}
+
+function setButtonIconText(button, iconClass, text) {
+  if (!button) return;
+  button.replaceChildren();
+  const icon = document.createElement('i');
+  icon.className = iconClass;
+  button.append(icon, document.createTextNode(text));
+}
+
+function setupStaticActions() {
+  const backButton = document.getElementById('back-button');
+  backButton?.addEventListener('click', () => {
+    window.history.back();
+  });
+}
+
 function buildCanonicalApiUrl(path) {
   if (!path) return path;
   if (window.CineBaseRuntime?.buildApiUrl) {
@@ -52,6 +85,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   await loadSeatMap();
+  setupStaticActions();
   setupActions();
   setupZoomControls();
 });
@@ -76,13 +110,13 @@ async function loadSeatMap() {
 
 function renderShowInfo() {
   document.getElementById('show-film-title').textContent = seatMap.filmTitolo;
-  document.getElementById('show-cinema').innerHTML = `<i class="fa-solid fa-location-dot mr-1"></i>${seatMap.cinemaNome}`;
-  document.getElementById('show-sala').innerHTML = `<i class="fa-solid fa-door-open mr-1"></i>${seatMap.salaNome}`;
+  setElementIconText('show-cinema', 'fa-solid fa-location-dot', seatMap.cinemaNome);
+  setElementIconText('show-sala', 'fa-solid fa-door-open', seatMap.salaNome);
 
   const startDate = new Date(seatMap.startAtUtc);
   const options = { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' };
   const dateStr = startDate.toLocaleDateString('it-IT', options);
-  document.getElementById('show-datetime').innerHTML = `<i class="fa-regular fa-calendar mr-1"></i>${dateStr}`;
+  setElementIconText('show-datetime', 'fa-regular fa-calendar', dateStr);
 
   const priceBase = seatMap.prezzoBase || 0;
   const supplement = seatMap.supplementoSala || 0;
@@ -481,11 +515,11 @@ function updateSummary() {
     list.innerHTML = selected.map(s =>
       `<div class="flex items-center justify-between py-1.5 px-2 rounded-lg bg-brand-surface-container text-sm">
         <span class="text-brand-on-surface">
-          <span class="text-brand-on-surface-variant text-xs">${s.settore}</span>
-          Fila ${s.fila}, Posto ${s.numero}
+          <span class="text-brand-on-surface-variant text-xs">${escapeHtml(s.settore)}</span>
+          Fila ${escapeHtml(s.fila)}, Posto ${escapeHtml(s.numero)}
           ${s.isWheelchair ? ' <i class="fa-solid fa-wheelchair text-xs text-brand-on-surface-variant"></i>' : ''}
         </span>
-        <span class="text-brand-gold font-semibold">${formatCurrency(unitPrice)}</span>
+        <span class="text-brand-gold font-semibold">${escapeHtml(formatCurrency(unitPrice))}</span>
       </div>`
     ).join('');
     btnContinue.disabled = false;
@@ -599,7 +633,7 @@ function setupActions() {
     }
 
     btnContinue.disabled = true;
-    btnContinue.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i>Creazione ordine...';
+    setButtonIconText(btnContinue, 'fa-solid fa-spinner fa-spin mr-2', 'Creazione ordine...');
 
     try {
       const idempotencyKey = `order-${holdToken}-${Date.now()}`;
@@ -613,7 +647,7 @@ function setupActions() {
     } catch (error) {
       handleApiError(error);
       btnContinue.disabled = false;
-      btnContinue.innerHTML = '<i class="fa-solid fa-credit-card mr-2"></i>Continua al pagamento';
+      setButtonIconText(btnContinue, 'fa-solid fa-credit-card mr-2', 'Continua al pagamento');
     }
   });
 

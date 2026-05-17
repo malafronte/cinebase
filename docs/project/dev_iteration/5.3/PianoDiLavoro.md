@@ -23,8 +23,8 @@ Portare CineBase da uno stato "funzionante ma poco hardenizzato" a uno stato in 
 
 | Fase | Stato | Note |
 | --- | --- | --- |
-| FASE 0 - Chiusura requisiti e threat model 5.3 | **Proposta** | Confermare domini, topologie da coprire e criteri di accettazione security |
-| FASE 1 - Riduzione superficie XSS e rimozione pattern DOM pericolosi | **Proposta** | Priorità massima: sink pubblici/auth-adjacent e toast globali |
+| FASE 0 - Chiusura requisiti e threat model 5.3 | **Completata** | Deliverable: `docs/project/dev_iteration/5.3/FASE0_ChiusuraRequisitiEThreatModel.md`; produzione fissata su `direct-backend` same-site, preview auth-sensitive su `edge-rewrite`, `SameSite=Strict` approvato come target default |
+| FASE 1 - Riduzione superficie XSS e rimozione pattern DOM pericolosi | **Completata** | Deliverable: `docs/project/dev_iteration/5.3/FASE1_RiduzioneSuperficieXssERimozionePatternDomPericolosi.md`; chiusi sink critici, render errore HTML e handler inline dei flussi principali; smoke automatico hosted `30/30 PASS` |
 | FASE 2 - Security headers, CSP e dipendenze terze | **Proposta** | Header su ASP.NET host e generator edge; rimozione blocker CSP |
 | FASE 3 - Hardening backend auth, segreti, log e token storage | **Proposta** | Fail-fast su segreti, log safe, refresh token hash, logout e clock skew |
 | FASE 4 - Migrazione auth a memoria + cookie HttpOnly | **Proposta** | Adattamento mirato di `auth.js`, `api.js`, `route-guard.js`, CORS e auth endpoints |
@@ -51,6 +51,13 @@ Fissare i vincoli operativi prima di toccare il codice, così da evitare un hard
 - esiste una decisione documentata su `direct-backend` produzione e `edge-rewrite` preview auth-sensitive;
 - è chiaro se `SameSite=Strict` è compatibile con la topologia target;
 - la 5.3 ha un perimetro chiuso e non ambiguo.
+
+## Esito
+
+- Deliverable della fase: `docs/project/dev_iteration/5.3/FASE0_ChiusuraRequisitiEThreatModel.md`
+- Produzione confermata su `direct-backend` con frontend e backend same-site in HTTPS.
+- Preview auth-sensitive confermati su `edge-rewrite`, senza aprire topologie cross-site più deboli solo per comodità di test.
+- `SameSite=Strict` approvato come target default del refresh cookie; HTTPS locale richiesto per chiudere le fasi cookie-based.
 
 ---
 
@@ -79,6 +86,15 @@ Chiudere i sink XSS più pericolosi prima di discutere se `localStorage` o `Http
 - i sink più critici del documento di audit non usano più `innerHTML` con dati backend grezzi;
 - i messaggi errore non sono più iniettati come HTML;
 - le superfici pubbliche e account non richiedono più handler inline per i flussi principali.
+
+## Esito
+
+- Deliverable della fase: `docs/project/dev_iteration/5.3/FASE1_RiduzioneSuperficieXssERimozionePatternDomPericolosi.md`
+- `template-loader.js` non consente più dipendenze da script inline o attributi `on*` nei componenti caricati dinamicamente.
+- I sink critici delle superfici pubbliche, account e admin sono stati riallineati a DOM API, `textContent`, escaping centralizzato o binding espliciti.
+- I messaggi errore critici passano ora da rendering DOM-safe, inclusi gli ultimi residui chiusi in `shows.js` e `refund-review.js`.
+- Verifiche di chiusura: grep strutturali puliti su handler inline, `insertAdjacentHTML(...)` e `innerHTML` con `error.message`; `node --check` verde sui file JS ritoccati in chiusura; `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~FrontendHostedSmokeTests" --verbosity minimal`: **30/30 PASS, 0 FAIL, 0 SKIP**.
+- Smoke browser manuali/E2E completi non ancora eseguiti in questa fase: restano follow-up utile ma non criterio bloccante della FASE 1.
 
 ---
 
@@ -216,6 +232,7 @@ Al termine della 5.3 il progetto dovrebbe avere:
 
 ## Riferimenti
 
+- `docs/project/dev_iteration/5.3/FASE0_ChiusuraRequisitiEThreatModel.md`
 - `docs/project/dev_iteration/5.3/AuditSicurezzaAutenticazioneEHardening.md`
 - `docs/project/dev_iteration/5.3/TutorialHardeningAutenticazioneApiFirst.md`
 - `docs/tutorials/TUTORIAL_AUTENTICAZIONE_WEB.md`

@@ -17,7 +17,7 @@
       <a href="/programmazione" class="btn-outline-brand text-sm tracking-widest">
         Programmazione
       </a>
-      <button onclick="CineBaseTheme.toggle()" class="theme-toggle-btn" title="Cambia tema">
+      <button type="button" data-theme-toggle="true" class="theme-toggle-btn" title="Cambia tema">
         <i class="fa-solid fa-moon theme-toggle-icon-moon text-lg"></i>
         <i class="fa-solid fa-sun theme-toggle-icon-sun text-lg" style="display:none"></i>
       </button>
@@ -104,7 +104,7 @@
       </div>
 
       <div class="border-t border-brand-outline-variant/20 pt-3">
-        <button onclick="CineBaseTheme.toggle()" class="w-full flex items-center gap-3 py-2 text-brand-on-surface hover:text-brand-gold transition-colors" title="Cambia tema">
+        <button type="button" data-theme-toggle="true" class="w-full flex items-center gap-3 py-2 text-brand-on-surface hover:text-brand-gold transition-colors" title="Cambia tema">
           <i class="fa-solid fa-moon theme-toggle-icon-moon text-lg"></i>
           <i class="fa-solid fa-sun theme-toggle-icon-sun text-lg" style="display:none"></i>
           <span>Cambia tema</span>
@@ -113,170 +113,3 @@
     </div>
   </div>
 </nav>
-
-<script>
-(function() {
-  const loginBtn = document.getElementById('login-btn');
-  const registerBtn = document.getElementById('register-btn');
-  const userDropdown = document.getElementById('user-dropdown');
-  const userName = document.getElementById('user-name');
-  const userRoleBadge = document.getElementById('user-role-badge');
-  const userMenuToggle = document.getElementById('user-menu-toggle');
-  const userMenu = document.getElementById('user-menu');
-  const logoutBtn = document.getElementById('logout-btn');
-  const mobileAuthLinks = document.getElementById('mobile-auth-links');
-  const mobileUserMenu = document.getElementById('mobile-user-menu');
-  const mobileUserName = document.getElementById('mobile-user-name');
-  const mobileUserRoleBadge = document.getElementById('mobile-user-role-badge');
-  const mobileLogoutBtn = document.getElementById('mobile-logout-btn');
-
-  function normalizeRole(role) {
-    if (role == null) return '';
-    const value = String(role).trim().toLowerCase();
-    if (value === '2' || value === 'admin') return 'admin';
-    if (value === '1' || value === 'poweruser') return 'poweruser';
-    if (value === '3' || value === 'cinemastaff') return 'cinemastaff';
-    if (value === '0' || value === 'user') return 'user';
-    return value;
-  }
-
-  function renderBadge(element, role) {
-    if (!element) return;
-    element.classList.add('hidden');
-    element.textContent = '';
-    element.className = 'hidden text-xs px-1.5 py-0.5 rounded-full font-semibold';
-    if (role === 'admin') {
-      element.textContent = 'Admin';
-      element.classList.add('text-white', 'bg-red-600');
-    } else if (role === 'poweruser') {
-      element.textContent = 'Power';
-      element.classList.add('text-yellow-900', 'bg-yellow-400', 'dark:text-yellow-100', 'dark:bg-yellow-700');
-    } else if (role === 'cinemastaff') {
-      element.textContent = 'Staff';
-      element.classList.add('text-emerald-900', 'bg-emerald-300', 'dark:text-emerald-100', 'dark:bg-emerald-700');
-    } else {
-      return;
-    }
-    element.classList.remove('hidden');
-  }
-
-  function updateAuthUI() {
-    if (typeof Auth === 'undefined' || !Auth) {
-      document.querySelectorAll('.admin-only').forEach(el => el.classList.add('hidden'));
-      return;
-    }
-
-    const isLoggedIn = Auth.isLoggedIn();
-    const role = normalizeRole(isLoggedIn ? (Auth.getUserRole() ?? null) : null);
-    const isBackofficeUser = role === 'admin' || role === 'poweruser' || role === 'cinemastaff';
-
-    if (isLoggedIn && Auth.getUser()) {
-      const user = Auth.getUser();
-      if (loginBtn) loginBtn.classList.add('hidden');
-      if (registerBtn) registerBtn.classList.add('hidden');
-      if (userDropdown) {
-        userDropdown.classList.remove('hidden');
-        userName.textContent = user.nome || user.email || 'Utente';
-        renderBadge(userRoleBadge, role);
-      }
-      if (mobileAuthLinks) mobileAuthLinks.classList.add('hidden');
-      if (mobileUserMenu) {
-        mobileUserMenu.classList.remove('hidden');
-        mobileUserName.textContent = user.nome || user.email || 'Utente';
-        renderBadge(mobileUserRoleBadge, role);
-      }
-    } else {
-      if (loginBtn) loginBtn.classList.remove('hidden');
-      if (registerBtn) registerBtn.classList.remove('hidden');
-      if (userDropdown) userDropdown.classList.add('hidden');
-      if (mobileAuthLinks) mobileAuthLinks.classList.remove('hidden');
-      if (mobileUserMenu) mobileUserMenu.classList.add('hidden');
-    }
-
-    document.querySelectorAll('.admin-only').forEach(el => {
-      if (isBackofficeUser) {
-        el.classList.remove('hidden');
-      } else {
-        el.classList.add('hidden');
-      }
-    });
-  }
-
-  function toggleUserMenu() {
-    if (userMenu) userMenu.classList.toggle('hidden');
-  }
-
-  function handleLogout() {
-    const homePath = window.Routes?.getPath?.(window.Routes.NAMES.HOME) || '/';
-    Auth?.logout().then(() => {
-      window.location.href = homePath;
-    }).catch(() => {
-      window.location.href = homePath;
-    });
-  }
-
-  if (userMenuToggle) {
-    userMenuToggle.addEventListener('click', toggleUserMenu);
-  }
-
-  if (logoutBtn) {
-    logoutBtn.addEventListener('click', handleLogout);
-  }
-
-  if (mobileLogoutBtn) {
-    mobileLogoutBtn.addEventListener('click', handleLogout);
-  }
-
-  document.addEventListener('click', (e) => {
-    if (userMenuToggle && userMenu && !userMenuToggle.contains(e.target) && !userMenu.contains(e.target)) {
-      userMenu.classList.add('hidden');
-    }
-  });
-
-  window.updateAuthUI = updateAuthUI;
-
-  function updateCinemaDisplay(cinemaName) {
-    const desktopDisplay = document.getElementById('navbar-cinema-display');
-    const desktopName = document.getElementById('navbar-selected-cinema');
-    const mobileDisplay = document.getElementById('mobile-navbar-cinema-display');
-    const mobileName = document.getElementById('mobile-navbar-selected-cinema');
-
-    if (cinemaName) {
-      if (desktopDisplay) desktopDisplay.classList.remove('hidden');
-      if (desktopDisplay) desktopDisplay.classList.add('flex');
-      if (desktopName) desktopName.textContent = cinemaName;
-      if (mobileDisplay) mobileDisplay.classList.remove('hidden');
-      if (mobileDisplay) mobileDisplay.classList.add('flex');
-      if (mobileName) mobileName.textContent = cinemaName;
-    } else {
-      if (desktopDisplay) {
-        desktopDisplay.classList.add('hidden');
-        desktopDisplay.classList.remove('flex');
-      }
-      if (mobileDisplay) {
-        mobileDisplay.classList.add('hidden');
-        mobileDisplay.classList.remove('flex');
-      }
-    }
-  }
-
-  window.updateNavbarCinema = updateCinemaDisplay;
-
-  if (typeof window.initializeNavbar === 'function') {
-    const originalInitialize = window.initializeNavbar;
-    window.initializeNavbar = function() {
-      originalInitialize();
-      updateAuthUI();
-    };
-  } else {
-    window.initializeNavbar = updateAuthUI;
-  }
-
-  updateAuthUI();
-
-  document.addEventListener('components:loaded', updateAuthUI);
-  document.addEventListener('cinema:changed', (e) => {
-    updateCinemaDisplay(e.detail?.cinemaName || null);
-  });
-})();
-</script>

@@ -12,9 +12,35 @@ function normalizeCollection(data) {
 document.addEventListener('DOMContentLoaded', async () => {
   await loadCinemas();
   populateCinemaSelect();
+  setupSearchControls();
   setupRicaricaForm();
   await loadRicaricheHistory();
 });
+
+function setupSearchControls() {
+  document.getElementById('btn-search-user')?.addEventListener('click', () => {
+    searchUser();
+  });
+
+  document.getElementById('user-search-input')?.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    searchUser();
+  });
+
+  document.getElementById('search-results')?.addEventListener('click', (event) => {
+    const card = event.target.closest('[data-select-user-id]');
+    if (!card) return;
+
+    const id = Number(card.getAttribute('data-select-user-id'));
+    const email = card.getAttribute('data-select-user-email') || '';
+    const name = card.getAttribute('data-select-user-name') || '';
+    const saldo = Number(card.getAttribute('data-select-user-saldo') || 0);
+    if (!Number.isFinite(id)) return;
+
+    selectUser(id, email, name, saldo);
+  });
+}
 
 async function loadCinemas() {
   try { allCinemas = normalizeCollection(await API.getCinemas()); } catch (e) { console.error('Error loading cinemas:', e); }
@@ -49,14 +75,17 @@ async function searchUser() {
     resultsArea.classList.remove('hidden');
     results.innerHTML = users.map(u => `
       <div class="card-elevated p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 cursor-pointer hover:ring-2 hover:ring-brand-gold/30 transition-all"
-        onclick="selectUser(${u.id}, '${escapeHtml(u.email)}', '${escapeHtml(u.nome || '')} ${escapeHtml(u.cognome || '')}', ${(u.creditoResiduo || 0).toFixed(2)})">
+        data-select-user-id="${escapeHtml(u.id)}"
+        data-select-user-email="${escapeHtml(u.email)}"
+        data-select-user-name="${escapeHtml(`${u.nome || ''} ${u.cognome || ''}`.trim())}"
+        data-select-user-saldo="${escapeHtml((u.creditoResiduo || 0).toFixed(2))}">
         <div>
-          <p class="text-sm font-medium text-brand-on-surface">${u.nome || ''} ${u.cognome || ''}</p>
-          <p class="text-xs text-brand-on-surface-variant">${u.email}</p>
+          <p class="text-sm font-medium text-brand-on-surface">${escapeHtml(`${u.nome || ''} ${u.cognome || ''}`.trim())}</p>
+          <p class="text-xs text-brand-on-surface-variant">${escapeHtml(u.email)}</p>
         </div>
         <div class="text-right">
           <p class="text-xs text-brand-on-surface-variant">Saldo attuale</p>
-          <p class="text-lg font-bold text-brand-gold">&euro;${(u.creditoResiduo || 0).toFixed(2)}</p>
+          <p class="text-lg font-bold text-brand-gold">&euro;${escapeHtml((u.creditoResiduo || 0).toFixed(2))}</p>
         </div>
       </div>
     `).join('');

@@ -102,6 +102,46 @@ function getDirectorName(film) {
   return nestedName || "Regista sconosciuto";
 }
 
+function escapeHtml(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function sanitizeUrl(url, fallback) {
+  try {
+    const parsed = new URL(url, window.location.origin);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.toString();
+    }
+  } catch {
+    // Ignore malformed URLs and keep fallback.
+  }
+
+  return fallback;
+}
+
+function bindFeaturedCardEvents(container) {
+  container.querySelectorAll('[data-featured-index]').forEach((card) => {
+    const activateCard = () => {
+      const index = Number(card.getAttribute('data-featured-index'));
+      if (Number.isInteger(index)) {
+        window.setActiveFeatured(index);
+      }
+    };
+
+    card.addEventListener('click', activateCard);
+    card.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      activateCard();
+    });
+  });
+}
+
 function initFeaturedFilms(entries) {
   featuredEntries = entries;
   if (!featuredEntries.length) {
@@ -157,6 +197,8 @@ function updateFeaturedDisplay(activeIndex) {
       }).join("")}
     </div>
   `;
+
+  bindFeaturedCardEvents(featuredGrid);
 }
 
 function renderHeroCard(film, score) {
@@ -164,20 +206,25 @@ function renderHeroCard(film, score) {
   const subBadge = score > 0 ? `${score} spettacoli` : "";
   const programmazionePath = window.Routes?.getPath?.(window.Routes.NAMES.PROGRAMMAZIONE) || "/programmazione";
   const categorie = film.categorie || [];
+  const safeProgrammazionePath = escapeHtml(programmazionePath);
+  const safeTitle = escapeHtml(film?.titolo || 'Film');
+  const safeDirector = escapeHtml(getDirectorName(film));
+  const safeImageUrl = escapeHtml(sanitizeUrl(getCoverImage(film.copertinaPath), '/assets/images/defaults/cover-default.jpg'));
+  const safeDuration = Number.isFinite(Number(film?.durata)) ? `${Number(film.durata)} min` : '';
   const badgeHtml = categorie.length
-    ? categorie.map(c => `<span class="bg-brand-surface/80 backdrop-blur-sm text-brand-on-surface text-xs px-2 py-0.5 rounded">${c.nome}</span>`).join('')
-    : `<span class="bg-brand-gold text-xs font-bold px-2 py-1 rounded">${film.genere || "Film"}</span>`;
+    ? categorie.map(c => `<span class="bg-brand-surface/80 backdrop-blur-sm text-brand-on-surface text-xs px-2 py-0.5 rounded">${escapeHtml(c.nome || '')}</span>`).join('')
+    : `<span class="bg-brand-gold text-xs font-bold px-2 py-1 rounded">${escapeHtml(film.genere || "Film")}</span>`;
   
   const isLoggedIn = typeof Auth !== 'undefined' && Auth?.isLoggedIn?.() || false;
   const cta = isLoggedIn
-    ? `<a href="${programmazionePath}" class="btn-gold shadow-lg transform transition-transform hover:scale-105">Vai alla Programmazione</a>`
-    : `<a href="${programmazionePath}" class="btn-outline-brand-light transform transition-transform hover:scale-105 backdrop-blur-sm">Scopri Orari</a>`;
+    ? `<a href="${safeProgrammazionePath}" class="btn-gold shadow-lg transform transition-transform hover:scale-105">Vai alla Programmazione</a>`
+    : `<a href="${safeProgrammazionePath}" class="btn-outline-brand-light transform transition-transform hover:scale-105 backdrop-blur-sm">Scopri Orari</a>`;
 
   return `
     <div class="card-elevated overflow-hidden group transition-all lg:col-span-2 relative w-full max-w-full h-[118vw] min-h-[420px] max-h-[780px] lg:h-[930px] lg:max-h-none rounded-xl animate-fade-in">
       <div class="absolute inset-0 bg-slate-950">
-        <img src="${getCoverImage(film.copertinaPath)}"
-             alt="${film.titolo}"
+        <img src="${safeImageUrl}"
+             alt="${safeTitle}"
               class="w-full h-full object-contain sm:object-cover object-top group-hover:scale-105 transition-transform duration-700 ease-out opacity-90">
         <!-- Gradiente scuro sul fondo per leggibilita migliorata anche col tema chiaro -->
         <div class="absolute inset-0 bg-gradient-to-t from-gray-950 via-gray-950/30 to-transparent lg:via-transparent lg:bg-gradient-to-r lg:from-gray-950 lg:to-transparent opacity-50"></div>
@@ -193,10 +240,10 @@ function renderHeroCard(film, score) {
         <div class="flex flex-wrap gap-2 mb-3">
           ${badgeHtml}
         </div>
-        <h3 class="text-white font-bold text-3xl lg:text-5xl mb-3 drop-shadow-xl leading-tight line-clamp-2">${film.titolo}</h3>
+        <h3 class="text-white font-bold text-3xl lg:text-5xl mb-3 drop-shadow-xl leading-tight line-clamp-2">${safeTitle}</h3>
         <p class="text-gray-100 text-xl mb-6 flex items-center gap-4 font-medium drop-shadow-lg">
-          <span><i class="fa-solid fa-video mr-2 text-brand-gold"></i>${getDirectorName(film)}</span>
-          ${film.durata ? `<span><i class="fa-regular fa-clock mr-1"></i>${film.durata} min</span>` : ""}
+          <span><i class="fa-solid fa-video mr-2 text-brand-gold"></i>${safeDirector}</span>
+          ${safeDuration ? `<span><i class="fa-regular fa-clock mr-1"></i>${safeDuration}</span>` : ""}
         </p>
         <div class="flex">
           ${cta}
@@ -208,12 +255,15 @@ function renderHeroCard(film, score) {
 
 function renderCompactCard(film, score, originalIndex) {
   const badge = score > 0 ? "In Programmazione" : "Novità";
+  const safeTitle = escapeHtml(film?.titolo || 'Film');
+  const safeDirector = escapeHtml(getDirectorName(film));
+  const safeImageUrl = escapeHtml(sanitizeUrl(getCoverImage(film.copertinaPath), '/assets/images/defaults/cover-default.jpg'));
   
   return `
-    <div class="card-elevated flex overflow-hidden group transition-all hover:ring-2 hover:ring-brand-gold/70 cursor-pointer animate-fade-in bg-brand-surface h-[180px] sm:h-[198px] lg:h-[213px]" onclick="setActiveFeatured(${originalIndex})">
+    <div class="card-elevated flex overflow-hidden group transition-all hover:ring-2 hover:ring-brand-gold/70 cursor-pointer animate-fade-in bg-brand-surface h-[180px] sm:h-[198px] lg:h-[213px]" data-featured-index="${originalIndex}" role="button" tabindex="0">
       <div class="w-[28%] lg:w-[32%] bg-slate-800 relative overflow-hidden flex-shrink-0">
-        <img src="${getCoverImage(film.copertinaPath)}"
-             alt="${film.titolo}"
+        <img src="${safeImageUrl}"
+             alt="${safeTitle}"
              class="w-full h-full object-cover object-center group-hover:scale-110 transition-transform duration-500">
       </div>
       <div class="p-3 lg:p-4 flex flex-col justify-center flex-1 overflow-hidden lg:justify-between">
@@ -221,8 +271,8 @@ function renderCompactCard(film, score, originalIndex) {
           <span class="text-[10px] lg:text-[11px] uppercase tracking-wider text-brand-gold font-bold truncate pr-1">${badge}</span>
           ${score > 0 ? `<span class="text-[10px] lg:text-[11px] text-brand-on-surface-variant font-medium flex-shrink-0"><i class="fa-solid fa-calendar-day mr-1"></i>${score}</span>` : ""}
         </div>
-        <h3 class="text-brand-on-surface font-bold text-sm sm:text-base lg:text-[1.1rem] mb-1 line-clamp-2 group-hover:text-brand-gold transition-colors leading-tight">${film.titolo}</h3>
-        <p class="text-brand-on-surface-variant text-xs lg:text-[13px] font-medium truncate mt-auto"><i class="fa-solid fa-video text-[10px] mr-1 opacity-70"></i> ${getDirectorName(film)}</p>
+        <h3 class="text-brand-on-surface font-bold text-sm sm:text-base lg:text-[1.1rem] mb-1 line-clamp-2 group-hover:text-brand-gold transition-colors leading-tight">${safeTitle}</h3>
+        <p class="text-brand-on-surface-variant text-xs lg:text-[13px] font-medium truncate mt-auto"><i class="fa-solid fa-video text-[10px] mr-1 opacity-70"></i> ${safeDirector}</p>
       </div>
     </div>
   `;

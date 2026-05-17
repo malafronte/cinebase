@@ -78,16 +78,27 @@ function showToast(message, type = 'success') {
   };
   
   const toastId = 'toast-' + Date.now();
-  const toastHtml = `
-    <div id="${toastId}" class="${colors[type]} text-white px-6 py-3 rounded-lg shadow-lg flex items-center gap-3 animate-fade-in">
-      <span>${message}</span>
-      <button onclick="this.parentElement.remove()" class="hover:bg-white/20 rounded p-1">
-        <i class="fa-solid fa-xmark"></i>
-      </button>
-    </div>
-  `;
-  
-  toastContainer.insertAdjacentHTML('beforeend', toastHtml);
+  const toast = document.createElement('div');
+  toast.id = toastId;
+  toast.className = `${colors[type] || colors.success} text-white px-6 py-3 rounded-lg shadow-lg flex items-center gap-3 animate-fade-in`;
+
+  const text = document.createElement('span');
+  text.textContent = String(message ?? '');
+
+  const closeButton = document.createElement('button');
+  closeButton.type = 'button';
+  closeButton.className = 'hover:bg-white/20 rounded p-1';
+  closeButton.setAttribute('aria-label', 'Chiudi notifica');
+  closeButton.addEventListener('click', () => {
+    toast.remove();
+  });
+
+  const closeIcon = document.createElement('i');
+  closeIcon.className = 'fa-solid fa-xmark';
+  closeButton.appendChild(closeIcon);
+
+  toast.append(text, closeButton);
+  toastContainer.appendChild(toast);
   
   // Auto-remove after 3 seconds
   setTimeout(() => {

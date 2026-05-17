@@ -128,6 +128,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   selectedCinemaId = cinemaParam ? parseInt(cinemaParam, 10) : await CinemaManager.syncCinemaPreferito();
 
+  setupStaticActions();
   setupCinemaModal();
 
   const geoRestorePromise = restoreUserLocationFromPreference();
@@ -232,7 +233,7 @@ function renderFilm() {
   if (categories) {
     const cats = filmData.categorie || [];
     categories.innerHTML = cats.map(c =>
-      `<span class="inline-block bg-brand-surface-container text-brand-on-surface text-xs px-2 py-0.5 rounded-full">${c.nome}</span>`
+      `<span class="inline-block bg-brand-surface-container text-brand-on-surface text-xs px-2 py-0.5 rounded-full">${escapeHtml(c.nome)}</span>`
     ).join('');
   }
 
@@ -269,12 +270,12 @@ function renderFilm() {
   // Go to shows button
   const goToShowsBtn = document.getElementById('go-to-shows-btn');
   if (goToShowsBtn) {
-    goToShowsBtn.onclick = () => {
+    setElementHandler(goToShowsBtn, 'click', () => {
       const showsSection = document.getElementById('shows-section');
       if (showsSection) {
         showsSection.scrollIntoView({ behavior: 'smooth' });
       }
-    };
+    });
   }
 
   // Cinema info
@@ -308,11 +309,13 @@ function renderTrailer() {
   }
 
   trailerSection.classList.remove('hidden');
-  trailerButton.innerHTML = trailerEmbedUrl
-    ? '<i class="fa-solid fa-play mr-1"></i>Guarda trailer'
-    : '<i class="fa-solid fa-arrow-up-right-from-square mr-1"></i>Apri trailer';
+  setButtonIconText(
+    trailerButton,
+    trailerEmbedUrl ? 'fa-solid fa-play mr-1' : 'fa-solid fa-arrow-up-right-from-square mr-1',
+    trailerEmbedUrl ? 'Guarda trailer' : 'Apri trailer'
+  );
 
-  trailerButton.onclick = () => {
+  setElementHandler(trailerButton, 'click', () => {
     if (!trailerSourceUrl) return;
 
     if (!trailerEmbedUrl) {
@@ -324,13 +327,38 @@ function renderTrailer() {
     trailerFrame.classList.remove('hidden');
     trailerPlayer.classList.remove('hidden');
     trailerPlayer.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
+  });
 
-  trailerClose.onclick = () => {
+  setElementHandler(trailerClose, 'click', () => {
     trailerFrame.removeAttribute('src');
     trailerFrame.classList.add('hidden');
     trailerPlayer.classList.add('hidden');
-  };
+  });
+}
+
+function setButtonIconText(button, iconClass, text) {
+  if (!button) return;
+  button.replaceChildren();
+  const icon = document.createElement('i');
+  icon.className = iconClass;
+  button.append(icon, document.createTextNode(text));
+}
+
+function setElementHandler(element, eventName, handler) {
+  if (!element) return;
+  const key = `__${eventName}Handler`;
+  if (element[key]) {
+    element.removeEventListener(eventName, element[key]);
+  }
+  element[key] = handler;
+  element.addEventListener(eventName, handler);
+}
+
+function setupStaticActions() {
+  const backButton = document.getElementById('back-button');
+  backButton?.addEventListener('click', () => {
+    window.history.back();
+  });
 }
 
 function updateFilmSeo() {
@@ -782,6 +810,15 @@ async function requestUserLocationInBackground() {
   showLocationButton();
 }
 
+function escapeHtml(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function renderCinemaList(search = '') {
   const list = document.getElementById('cinema-list');
   if (!list) return;
@@ -811,11 +848,15 @@ function renderCinemaList(search = '') {
     const isSelected = Number(cinema.id) === Number(selectedCinemaId);
     const distance = cinema.distanzaKm != null ? `${cinema.distanzaKm.toFixed(1)} km` : '';
     const tipologie = (cinema.tipologieSalePresenti || []).slice(0, 4).map(t =>
-      `<span class="inline-block bg-brand-surface-container text-brand-on-surface text-xs px-2 py-0.5 rounded-full">${formatTipoSalaLabel(t)}</span>`
+      `<span class="inline-block bg-brand-surface-container text-brand-on-surface text-xs px-2 py-0.5 rounded-full">${escapeHtml(formatTipoSalaLabel(t))}</span>`
     ).join('');
+    const safeCinemaId = escapeHtml(cinema.id);
+    const safeCinemaName = escapeHtml(cinema.nome || 'Cinema');
+    const safeLocation = escapeHtml(`${cinema.citta || ''}${cinema.indirizzo ? ` - ${cinema.indirizzo}` : ''}`);
+    const safeDistance = escapeHtml(distance);
 
     return `
-      <button onclick="selectCinema(${cinema.id})"
+      <button type="button" data-select-cinema="${safeCinemaId}"
         class="w-full text-left p-4 rounded-xl border transition-colors ${isSelected
           ? 'border-brand-gold bg-brand-surface-container-high'
           : 'border-brand-outline-variant/20 hover:border-brand-gold/50 hover:bg-brand-surface-container-low'
@@ -823,17 +864,31 @@ function renderCinemaList(search = '') {
         <div class="flex items-start justify-between gap-3">
           <div class="flex-1 min-w-0">
             <div class="flex items-center gap-2 mb-1">
-              <h3 class="font-semibold text-brand-on-surface truncate">${cinema.nome}</h3>
+              <h3 class="font-semibold text-brand-on-surface truncate">${safeCinemaName}</h3>
               ${isSelected ? '<i class="fa-solid fa-circle-check text-brand-gold"></i>' : ''}
             </div>
-            <p class="text-sm text-brand-on-surface-variant">${cinema.citta}${cinema.indirizzo ? ` - ${cinema.indirizzo}` : ''}</p>
-            ${distance ? `<p class="text-xs text-brand-on-surface-variant mt-1"><i class="fa-solid fa-location-dot mr-1"></i>${distance}</p>` : ''}
+            <p class="text-sm text-brand-on-surface-variant">${safeLocation}</p>
+            ${distance ? `<p class="text-xs text-brand-on-surface-variant mt-1"><i class="fa-solid fa-location-dot mr-1"></i>${safeDistance}</p>` : ''}
             ${tipologie ? `<div class="flex flex-wrap gap-1 mt-2">${tipologie}</div>` : ''}
           </div>
         </div>
       </button>
     `;
   }).join('');
+
+  if (list.dataset.bound !== 'true') {
+    list.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-select-cinema]');
+      if (!button || !list.contains(button)) return;
+
+      const cinemaId = Number(button.getAttribute('data-select-cinema'));
+      if (Number.isFinite(cinemaId)) {
+        selectCinema(cinemaId);
+      }
+    });
+
+    list.dataset.bound = 'true';
+  }
 }
 
 function selectCinema(cinemaId) {

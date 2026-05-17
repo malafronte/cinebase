@@ -35,7 +35,7 @@
         <p class="text-sm text-brand-on-surface-variant mt-1">Gestisci le sale cinematografiche</p>
       </div>
       <div class="mt-4 md:mt-0">
-        <button onclick="openModal('cinema-modal', 'Aggiungi Cinema')"
+        <button id="open-cinema-modal-btn" type="button"
           class="btn-gold text-white px-4 py-2 rounded-lg text-sm font-medium">
           <i class="fa-solid fa-plus mr-2"></i>Aggiungi Cinema
         </button>
@@ -92,23 +92,23 @@
         class="px-6 py-4 border-t border-brand-outline-variant/10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <p id="pagination-info" class="text-sm text-brand-on-surface-variant">Caricamento...</p>
         <div class="flex items-center gap-2">
-          <button id="pagination-first" onclick="goToFirstPage()" type="button" title="Prima pagina"
+          <button id="pagination-first" type="button" title="Prima pagina"
             aria-label="Vai alla prima pagina"
             class="px-3 py-1.5 border border-brand-outline-variant rounded-lg text-sm text-brand-on-surface btn-page disabled:opacity-50 disabled:cursor-not-allowed">
             <i class="fa-solid fa-angles-left"></i>
           </button>
-          <button id="pagination-prev" onclick="goToPrevPage()" type="button" title="Pagina precedente"
+          <button id="pagination-prev" type="button" title="Pagina precedente"
             aria-label="Vai alla pagina precedente"
             class="px-3 py-1.5 border border-brand-outline-variant rounded-lg text-sm text-brand-on-surface btn-page disabled:opacity-50 disabled:cursor-not-allowed">
             <i class="fa-solid fa-chevron-left"></i>
           </button>
           <span id="page-indicator" class="text-sm text-brand-on-surface px-2">Pagina 1 di 1</span>
-          <button id="pagination-next" onclick="goToNextPage()" type="button" title="Pagina successiva"
+          <button id="pagination-next" type="button" title="Pagina successiva"
             aria-label="Vai alla pagina successiva"
             class="px-3 py-1.5 border border-brand-outline-variant rounded-lg text-sm text-brand-on-surface btn-page disabled:opacity-50 disabled:cursor-not-allowed">
             <i class="fa-solid fa-chevron-right"></i>
           </button>
-          <button id="pagination-last" onclick="goToLastPage()" type="button" title="Ultima pagina"
+          <button id="pagination-last" type="button" title="Ultima pagina"
             aria-label="Vai all'ultima pagina"
             class="px-3 py-1.5 border border-brand-outline-variant rounded-lg text-sm text-brand-on-surface btn-page disabled:opacity-50 disabled:cursor-not-allowed">
             <i class="fa-solid fa-angles-right"></i>
@@ -131,9 +131,9 @@
           class="relative transform overflow-hidden rounded-xl bg-brand-surface-container-lowest text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg">
           <div class="bg-brand-surface-container-lowest px-6 pt-6 pb-4">
             <h3 class="text-lg font-bold text-brand-on-surface" id="modal-title">Aggiungi Cinema</h3>
-            <button type="button"
+            <button id="close-cinema-modal-btn" type="button"
               class="absolute top-4 right-4 text-brand-on-surface-variant hover:text-brand-on-surface"
-              onclick="closeModal('cinema-modal')" title="Chiudi" aria-label="Chiudi modal">
+              title="Chiudi" aria-label="Chiudi modal">
               <i class="fa-solid fa-xmark text-xl"></i>
             </button>
           </div>
@@ -159,8 +159,7 @@
             </form>
           </div>
           <div class="bg-brand-surface-container-low px-6 py-4 flex justify-end gap-3">
-            <button type="button" class="btn-outline-brand px-4 py-2 rounded-lg text-sm font-medium"
-              onclick="closeModal('cinema-modal')">Annulla</button>
+            <button id="cancel-cinema-modal-btn" type="button" class="btn-outline-brand px-4 py-2 rounded-lg text-sm font-medium">Annulla</button>
             <button type="submit" form="cinema-form" class="btn-gold">Salva</button>
           </div>
         </div>
@@ -189,8 +188,7 @@
             </div>
           </div>
           <div class="bg-brand-surface-container-low px-6 py-4 flex justify-end gap-3">
-            <button type="button" class="btn-outline-brand px-4 py-2 rounded-lg text-sm font-medium"
-              onclick="closeDeleteModal()">Annulla</button>
+            <button id="cancel-delete-modal-btn" type="button" class="btn-outline-brand px-4 py-2 rounded-lg text-sm font-medium">Annulla</button>
             <button type="button"
               class="px-4 py-2 bg-red-600 text-white rounded-lg text-sm font-medium hover:bg-red-700"
               id="confirm-delete-btn">Elimina</button>
@@ -222,6 +220,15 @@
       document.getElementById('confirm-delete-btn').onclick = () => { callback(); closeDeleteModal(); };
     }
     function closeDeleteModal() { document.getElementById('delete-modal').classList.add('hidden'); }
+
+    document.getElementById('open-cinema-modal-btn')?.addEventListener('click', () => openModal('cinema-modal', 'Aggiungi Cinema'));
+    document.getElementById('pagination-first')?.addEventListener('click', () => goToFirstPage());
+    document.getElementById('pagination-prev')?.addEventListener('click', () => goToPrevPage());
+    document.getElementById('pagination-next')?.addEventListener('click', () => goToNextPage());
+    document.getElementById('pagination-last')?.addEventListener('click', () => goToLastPage());
+    document.getElementById('close-cinema-modal-btn')?.addEventListener('click', () => closeModal('cinema-modal'));
+    document.getElementById('cancel-cinema-modal-btn')?.addEventListener('click', () => closeModal('cinema-modal'));
+    document.getElementById('cancel-delete-modal-btn')?.addEventListener('click', () => closeDeleteModal());
   </script>
 </body>
 

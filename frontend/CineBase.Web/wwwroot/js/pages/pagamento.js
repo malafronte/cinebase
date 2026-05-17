@@ -3,6 +3,31 @@ let ordine = null;
 let creditoData = null;
 let frontendConfig = null;
 
+function escapeHtml(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function setButtonContent(button, iconClass, text, textElementId = null) {
+  if (!button) return;
+  button.replaceChildren();
+  const icon = document.createElement('i');
+  icon.className = iconClass;
+  button.appendChild(icon);
+  if (textElementId) {
+    const span = document.createElement('span');
+    span.id = textElementId;
+    span.textContent = text;
+    button.appendChild(span);
+    return;
+  }
+  button.appendChild(document.createTextNode(text));
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
   if (!Auth?.isLoggedIn?.()) {
     const redirectUrl = window.location.pathname + window.location.search;
@@ -78,27 +103,27 @@ function renderOrderSummary() {
   container.innerHTML = `
     <div class="flex justify-between text-sm">
       <span class="text-brand-on-surface-variant">Film</span>
-      <span class="font-medium text-brand-on-surface">${ordine.filmTitolo}</span>
+      <span class="font-medium text-brand-on-surface">${escapeHtml(ordine.filmTitolo)}</span>
     </div>
     <div class="flex justify-between text-sm">
       <span class="text-brand-on-surface-variant">Cinema</span>
-      <span class="font-medium text-brand-on-surface">${ordine.cinemaNome}</span>
+      <span class="font-medium text-brand-on-surface">${escapeHtml(ordine.cinemaNome)}</span>
     </div>
     <div class="flex justify-between text-sm">
       <span class="text-brand-on-surface-variant">Sala</span>
-      <span class="font-medium text-brand-on-surface">${ordine.salaNome}</span>
+      <span class="font-medium text-brand-on-surface">${escapeHtml(ordine.salaNome)}</span>
     </div>
     <div class="flex justify-between text-sm">
       <span class="text-brand-on-surface-variant">Data e ora</span>
-      <span class="font-medium text-brand-on-surface">${dateStr}</span>
+      <span class="font-medium text-brand-on-surface">${escapeHtml(dateStr)}</span>
     </div>
     <div class="flex justify-between text-sm">
       <span class="text-brand-on-surface-variant">Numero biglietti</span>
-      <span class="font-medium text-brand-on-surface">${ordine.numeroBiglietti}</span>
+      <span class="font-medium text-brand-on-surface">${escapeHtml(ordine.numeroBiglietti)}</span>
     </div>
     <div class="flex justify-between text-sm">
       <span class="text-brand-on-surface-variant">Codice ordine</span>
-      <span class="font-mono text-brand-on-surface">${ordine.codiceOrdine}</span>
+      <span class="font-mono text-brand-on-surface">${escapeHtml(ordine.codiceOrdine)}</span>
     </div>
   `;
 
@@ -223,7 +248,7 @@ function setupActions() {
 
   btnCancel.addEventListener('click', async () => {
     btnCancel.disabled = true;
-    btnCancel.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i>Annullamento...';
+    setButtonContent(btnCancel, 'fa-solid fa-spinner fa-spin mr-2', 'Annullamento...');
 
     try {
       await API.cancelOrdine(orderId);
@@ -231,7 +256,7 @@ function setupActions() {
     } catch (error) {
       handleApiError(error);
       btnCancel.disabled = false;
-      btnCancel.innerHTML = '<i class="fa-solid fa-arrow-left mr-2"></i>Annulla e torna ai posti';
+      setButtonContent(btnCancel, 'fa-solid fa-arrow-left mr-2', 'Annulla e torna ai posti');
     }
   });
 }
@@ -239,7 +264,7 @@ function setupActions() {
 async function handlePayment() {
   const btnPay = document.getElementById('btn-pay');
   btnPay.disabled = true;
-  btnPay.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i>Elaborazione pagamento...';
+  setButtonContent(btnPay, 'fa-solid fa-spinner fa-spin mr-2', 'Elaborazione pagamento...');
 
   try {
     const method = document.querySelector('input[name="payment-method"]:checked')?.value || 'carta';
@@ -282,7 +307,7 @@ async function handlePayment() {
 
       showToast('Errore nella creazione della sessione Stripe Checkout', 'danger');
       btnPay.disabled = false;
-      btnPay.innerHTML = '<i class="fa-solid fa-lock mr-2"></i><span id="pay-button-text">Riprova pagamento</span>';
+      setButtonContent(btnPay, 'fa-solid fa-lock mr-2', 'Riprova pagamento', 'pay-button-text');
       return;
     }
 
@@ -296,12 +321,12 @@ async function handlePayment() {
     } else {
       showToast('Errore nella creazione della sessione di pagamento', 'danger');
       btnPay.disabled = false;
-      btnPay.innerHTML = '<i class="fa-solid fa-lock mr-2"></i><span id="pay-button-text">Riprova pagamento</span>';
+      setButtonContent(btnPay, 'fa-solid fa-lock mr-2', 'Riprova pagamento', 'pay-button-text');
     }
   } catch (error) {
     handleApiError(error);
     btnPay.disabled = false;
-    btnPay.innerHTML = '<i class="fa-solid fa-lock mr-2"></i><span id="pay-button-text">Riprova pagamento</span>';
+    setButtonContent(btnPay, 'fa-solid fa-lock mr-2', 'Riprova pagamento', 'pay-button-text');
     updatePayButtonText();
   }
 }
