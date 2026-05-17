@@ -337,9 +337,10 @@ function updateFilmSeo() {
   if (!window.SEO || !filmData) return;
 
   const resolvedFilmId = filmData.id || filmId;
-  const canonicalPath = /^\/film\/[^/]+$/.test(window.location.pathname || '')
-    ? window.location.pathname
-    : (window.Routes?.getPath?.(window.Routes.NAMES.FILM_DETAIL, { id: resolvedFilmId }) || `/film/${encodeURIComponent(resolvedFilmId)}`);
+  const canonicalPath = window.Routes?.getPath?.(window.Routes.NAMES.FILM_DETAIL, {
+    id: resolvedFilmId,
+    title: filmData.titolo
+  }) || `/film/${encodeURIComponent(resolvedFilmId)}`;
   const categoryLabel = (filmData.categorie || []).map(c => c.nome).filter(Boolean).slice(0, 3).join(', ');
   const directorLabel = [filmData.registaNome, filmData.registaCognome].filter(Boolean).join(' ').trim();
   const summaryParts = [];
@@ -377,7 +378,7 @@ function buildFilmStructuredData(canonicalPath, description) {
     '@type': 'Movie',
     name: filmData.titolo,
     description,
-    url: new URL(canonicalPath, window.location.origin).toString(),
+    url: window.SEO?.toAbsoluteUrl?.(canonicalPath) || new URL(canonicalPath, window.location.origin).toString(),
     image: getCoverImage(filmData.copertinaPath),
     duration: filmData.durata ? `PT${filmData.durata}M` : undefined,
     datePublished: filmData.dataRilascio || undefined,

@@ -103,7 +103,7 @@ function renderCinemaList() {
       : `<button type="button" onclick="event.stopPropagation(); setPreferredCinema(${cinema.id})" class="btn-gold-sm text-xs"><i class="fa-solid fa-star mr-1"></i>Imposta preferito</button>`;
 
     return `
-      <div class="card-elevated p-5 card-hover cursor-pointer group flex flex-col" onclick="goToCinemaDetail(${cinema.id})">
+      <div class="card-elevated p-5 card-hover cursor-pointer group flex flex-col" onclick='goToCinemaDetail(${cinema.id}, ${JSON.stringify(cinema.nome || '')})'>
         <div class="flex items-start gap-3 mb-3">
           <i class="fa-solid fa-film text-brand-gold text-xl mt-1"></i>
           <div class="flex-1 min-w-0">
@@ -127,8 +127,9 @@ function goToCinemaList() {
   window.location.href = window.Routes?.getPath?.(window.Routes.NAMES.CINEMA_LIST) || '/cinema';
 }
 
-function goToCinemaDetail(id) {
-  window.location.href = window.Routes?.getPath?.(window.Routes.NAMES.CINEMA_DETAIL, { id }) || `/cinema/${encodeURIComponent(id)}`;
+function goToCinemaDetail(id, cinemaName) {
+  const resolvedCinemaName = cinemaName || allCinemas.find(c => Number(c.id) === Number(id))?.nome || '';
+  window.location.href = window.Routes?.getPath?.(window.Routes.NAMES.CINEMA_DETAIL, { id, name: resolvedCinemaName }) || `/cinema/${encodeURIComponent(id)}`;
 }
 
 // Cinema Detail View
@@ -195,9 +196,10 @@ function renderCinemaDetail() {
 function updateCinemaSeo(cinema) {
   if (!window.SEO || !cinema) return;
 
-  const canonicalPath = /^\/cinema\/[^/]+$/.test(window.location.pathname || '')
-    ? window.location.pathname
-    : (window.Routes?.getPath?.(window.Routes.NAMES.CINEMA_DETAIL, { id: cinema.id }) || `/cinema/${encodeURIComponent(cinema.id)}`);
+  const canonicalPath = window.Routes?.getPath?.(window.Routes.NAMES.CINEMA_DETAIL, {
+    id: cinema.id,
+    name: cinema.nome
+  }) || `/cinema/${encodeURIComponent(cinema.id)}`;
   const detailParts = [cinema.citta, cinema.indirizzo].filter(Boolean);
   let description = `Consulta programmazione, sale e servizi del cinema ${cinema.nome} su CineBase.`;
 
@@ -229,8 +231,10 @@ function updateCinemaListStructuredData() {
       '@type': 'ListItem',
       position: index + 1,
       name: cinema.nome,
-      url: new URL(
-        window.Routes?.getPath?.(window.Routes.NAMES.CINEMA_DETAIL, { id: cinema.id }) || `/cinema/${encodeURIComponent(cinema.id)}`,
+      url: window.SEO?.toAbsoluteUrl?.(
+        window.Routes?.getPath?.(window.Routes.NAMES.CINEMA_DETAIL, { id: cinema.id, name: cinema.nome }) || `/cinema/${encodeURIComponent(cinema.id)}`
+      ) || new URL(
+        window.Routes?.getPath?.(window.Routes.NAMES.CINEMA_DETAIL, { id: cinema.id, name: cinema.nome }) || `/cinema/${encodeURIComponent(cinema.id)}`,
         window.location.origin
       ).toString()
     }));
@@ -241,7 +245,7 @@ function updateCinemaListStructuredData() {
       '@type': 'CollectionPage',
       name: 'Cinema CineBase | Sale, servizi e programmazione',
       description: 'Esplora i cinema della rete CineBase, confronta città, servizi e accesso alla programmazione aggiornata.',
-      url: new URL('/cinema', window.location.origin).toString(),
+      url: window.SEO?.toAbsoluteUrl?.('/cinema') || new URL('/cinema', window.location.origin).toString(),
       mainEntity: items.length ? {
         '@type': 'ItemList',
         itemListElement: items
@@ -256,7 +260,7 @@ function buildCinemaStructuredData(cinema, canonicalPath, description) {
     '@type': 'MovieTheater',
     name: cinema.nome,
     description,
-    url: new URL(canonicalPath, window.location.origin).toString(),
+    url: window.SEO?.toAbsoluteUrl?.(canonicalPath) || new URL(canonicalPath, window.location.origin).toString(),
     address: {
       '@type': 'PostalAddress',
       streetAddress: cinema.indirizzo || undefined,

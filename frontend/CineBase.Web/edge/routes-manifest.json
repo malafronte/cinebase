@@ -1,6 +1,6 @@
 {
-  "version": 2,
-  "routingMode": "canonical-pages-with-direct-backend-default-and-optional-edge-rewrite",
+  "version": 3,
+  "routingMode": "canonical-pages-with-direct-backend-default-optional-edge-rewrite-and-build-time-prerender",
   "generatorScript": "prepare-edge-deploy.mjs",
   "runtimeConfig": {
     "file": "/js/runtime-config.js",
@@ -58,6 +58,20 @@
         "runtimeConfigSource": "generated js/runtime-config.js"
       }
     ],
+    "prerenderOutputDirectory": "/_prerender/",
+    "seoArtifacts": {
+      "production": [
+        "robots.txt",
+        "sitemap.xml"
+      ],
+      "preview": [
+        "robots.txt"
+      ],
+      "detailPrerender": [
+        "/film/{idSlug}",
+        "/cinema/{idSlug}"
+      ]
+    },
     "previewPolicy": {
       "defaultIndexing": "noindex",
       "robotsTxt": "User-agent: *\nDisallow: /\n",
@@ -94,14 +108,14 @@
       "canonicalPath": "/film",
       "targetFile": "scheda-film.html",
       "indexable": false,
-      "mode": "client-driven-fallback"
+      "mode": "fallback-template-noindex"
     },
     {
       "name": "FILM_DETAIL",
-      "canonicalPath": "/film/:idSlug",
+      "canonicalPath": "/film/:id-:slug",
       "targetFile": "scheda-film.html",
       "indexable": true,
-      "mode": "static-template-awaiting-prerender"
+      "mode": "prerender-build-time"
     },
     {
       "name": "CINEMA_LIST",
@@ -112,10 +126,10 @@
     },
     {
       "name": "CINEMA_DETAIL",
-      "canonicalPath": "/cinema/:idSlug",
+      "canonicalPath": "/cinema/:id-:slug",
       "targetFile": "my-cinemas.html",
       "indexable": true,
-      "mode": "static-template-awaiting-prerender"
+      "mode": "prerender-build-time"
     },
     {
       "name": "PRIVACY",

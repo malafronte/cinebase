@@ -2,6 +2,29 @@
 
 ## 2026-05-17
 
+### Iterazione 5.2 - FASE 8 completata: SEO/static parity senza dipendenze hosted-only
+
+#### Added - Deliverable operativo e smoke end-to-end
+- `docs/project/dev_iteration/5.2/FASE8_SeoStaticParitySenzaHostedOnly.md`: nuovo documento di dettaglio della FASE 8 con strategia implementata, artefatti prodotti e verifiche usate per chiudere la fase.
+- `tests/backend/Integration/FrontendHostedSmokeTests.cs`: nuovo smoke end-to-end che avvia un backend mockato, esegue `prepare-edge-deploy.mjs` in produzione e preview e verifica `robots.txt`, `sitemap.xml`, rewrite prerender, canonical assolute e `noindex` preview.
+
+#### Changed - Generator edge, canonical runtime e note deploy
+- `frontend/CineBase.Web/edge/prepare-edge-deploy.mjs`: ora richiede `--frontend-origin`, genera `robots.txt` e `sitemap.xml` di produzione, prerenderizza `/film/{idSlug}` e `/cinema/{idSlug}` in `/_prerender/`, scrive rewrite specifiche verso i file generati e forza `noindex` anche negli HTML preview.
+- `frontend/CineBase.Web/wwwroot/js/seo.js`: usa `meta name="x-cinebase-site-origin"` per canonical/URL assolute e rispetta `meta name="x-cinebase-force-robots"`, evitando drift SEO post-idratazione in produzione e preview.
+- `frontend/CineBase.Web/wwwroot/js/routes.js`: aggiunto `Routes.toSlug(...)` per allineare routing runtime e prerender build-time.
+- `frontend/CineBase.Web/wwwroot/js/pages/programmazione.js`, `scheda-film.js` e `my-cinemas.js`: i link, le canonical e il JSON-LD dei detail usano ora URL slugged coerenti con `/film/{id}-{slug}` e `/cinema/{id}-{slug}`.
+- `frontend/CineBase.Web/edge/routes-manifest.json` e `frontend/CineBase.Web/edge/README.md`: documentano `/_prerender/`, gli artefatti SEO di produzione e il completamento reale della FASE 8.
+- `docs/project/dev_iteration/5.2/PianoDiLavoro.md`, `docs/project/dev_iteration/5.2/README_AGENT_5.2.md` e `docs/project/status.md`: aggiornati con il completamento della FASE 8 e il nuovo deliverable operativo.
+
+#### Verified
+- `node --check frontend/CineBase.Web/edge/prepare-edge-deploy.mjs`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/routes.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/seo.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/programmazione.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/scheda-film.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/my-cinemas.js`: **OK**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **444/444 PASS**.
+
 ### Iterazione 5.2 - FASE 7 completata: recipe deploy reali per Vercel/Cloudflare
 
 #### Added - Deliverable operativo e generator deploy

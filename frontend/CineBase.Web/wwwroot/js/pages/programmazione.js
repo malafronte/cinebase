@@ -478,7 +478,7 @@ function renderFilmCard(film) {
   }
 
   return `
-    <div class="card-elevated overflow-hidden card-hover cursor-pointer group h-full" onclick="goToSchedaFilm(${film.id})">
+    <div class="card-elevated overflow-hidden card-hover cursor-pointer group h-full" onclick='goToSchedaFilm(${film.id}, ${JSON.stringify(film.titolo || '')})'>
       <div class="aspect-[2/3] bg-slate-700 relative overflow-hidden">
         <img src="${getCoverImage(film.copertinaPath)}"
               alt="${film.titolo}"
@@ -574,8 +574,8 @@ async function handleCarouselInfiniteLoad() {
   }
 }
 
-function goToSchedaFilm(filmId) {
-  const filmPath = window.Routes?.getPath?.(window.Routes.NAMES.FILM_DETAIL, { id: filmId }) || `/film/${encodeURIComponent(filmId)}`;
+function goToSchedaFilm(filmId, filmTitle) {
+  const filmPath = window.Routes?.getPath?.(window.Routes.NAMES.FILM_DETAIL, { id: filmId, title: filmTitle }) || `/film/${encodeURIComponent(filmId)}`;
   const url = window.Routes?.appendQuery?.(filmPath, { cinema: selectedCinemaId }) || `${filmPath}${selectedCinemaId ? `?cinema=${encodeURIComponent(selectedCinemaId)}` : ''}`;
   window.location.href = url;
 }

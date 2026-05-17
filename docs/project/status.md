@@ -21,6 +21,7 @@ Data aggiornamento: 2026-05-17
 - Allineamenti applicativi e seed post-FASE 6 in `docs/project/dev_iteration/5.2/FASE6_1_AllineamentiApplicativiESeed.md`
 - Deploy recipe Vercel/Cloudflare FASE 7 in `docs/project/dev_iteration/5.2/FASE7_DeployRecipeVercelCloudflare.md`
 - Guida operativa deploy Vercel/Cloudflare in `docs/project/dev_iteration/5.2/GuidaOperativaDeployVercelCloudflare.md`
+- SEO/static parity FASE 8 in `docs/project/dev_iteration/5.2/FASE8_SeoStaticParitySenzaHostedOnly.md`
 - Strategia SEO edge-compatible dettagliata in `docs/project/dev_iteration/5.2/StrategiaPrerenderBuildTime.md` e `docs/project/dev_iteration/5.2/PreviewNoIndex.md`
 - Tutorial di confronto architetturale: `docs/tutorials/TUTORIAL_CONFRONTO_ARCHITETTURA_CINEBASE_API_FIRST_VS_SPA_REACT.md`
 - Direzione fissata: target API-first, rimozione completa del compat layer legacy, frontend static-first, backend canonical-only e strategia SEO edge-compatible con `robots.txt`/`sitemap.xml` generati in pipeline, prerender build-time per i detail pubblici e preview deploy `noindex`
@@ -39,6 +40,32 @@ Data aggiornamento: 2026-05-17
 | FASE 6 - Contratto runtime corretto per `/api` e `/media` | **Completata** | 2026-05-16 | `FASE6_RuntimeConfigApiFirst.md`; `runtime-config.js` ora default `direct-backend`; `api.js`/`auth.js`/`acquista.js` senza fallback impliciti same-origin; artefatti edge allineati a `edge-rewrite` esplicito; **442/442 PASS** |
 | FASE 6.1 - Allineamenti applicativi e dati seed post-FASE 6 | **Completata** | 2026-05-17 | `FASE6_1_AllineamentiApplicativiESeed.md`; trailer TMDB in `scheda-film`, semantica `In uscita` senza show, hardening cambio cinema, seeder esteso a 28 giorni e palinsesto rigenerato; **443/443 PASS** |
 | FASE 7 - Deploy recipe Vercel/Cloudflare come opzione reale | **Completata** | 2026-05-17 | `FASE7_DeployRecipeVercelCloudflare.md`; generator deploy static-first per Vercel/Cloudflare, `runtime-config.js` riscritto per topologia, esempi committed `direct-backend`, preview `noindex` tecnico e smoke compatibili con output isolati; **443/443 PASS** |
+| FASE 8 - SEO/static parity senza dipendenze hosted-only | **Completata** | 2026-05-17 | `FASE8_SeoStaticParitySenzaHostedOnly.md`; `robots.txt` e `sitemap.xml` build-time, prerender detail pubblici in `/_prerender/`, canonical assolute stabili anche dopo l'idratazione e smoke end-to-end del generator; **444/444 PASS** |
+
+## Completato in sessione 2026-05-17 (FASE 8 - SEO/static parity senza hosted-only)
+
+### SEO/static build-time
+- `frontend/CineBase.Web/edge/prepare-edge-deploy.mjs`: ora richiede `--frontend-origin`, genera `robots.txt` e `sitemap.xml` in produzione, prerenderizza `/film/{idSlug}` e `/cinema/{idSlug}` in `/_prerender/` e aggiunge rewrite dedicate verso i file HTML build-time generati.
+- `frontend/CineBase.Web/edge/routes-manifest.json` e `edge/README.md`: documentano `/_prerender/`, gli artefatti SEO di produzione, il nuovo parametro `--frontend-origin` e il fatto che la FASE 8 è stata chiusa.
+
+### Runtime canonico post-idratazione
+- `frontend/CineBase.Web/wwwroot/js/seo.js`: legge l'origine canonica da `meta name="x-cinebase-site-origin"` e, in preview, rispetta `meta name="x-cinebase-force-robots"`, così canonical e robots non tornano sull'host corrente del browser dopo `SEO.applyCurrentPage()`.
+- `frontend/CineBase.Web/wwwroot/js/routes.js`: aggiunto `Routes.toSlug(...)` per produrre slug coerenti con i detail prerenderizzati.
+- `frontend/CineBase.Web/wwwroot/js/pages/programmazione.js`, `scheda-film.js`, `my-cinemas.js`: i link, le canonical e il JSON-LD dei detail usano ora `/film/{id}-{slug}` e `/cinema/{id}-{slug}` invece dei path solo numerici.
+
+### Test e documentazione riallineati
+- `tests/backend/Integration/FrontendHostedSmokeTests.cs`: nuovo smoke end-to-end con backend mockato per eseguire davvero il generator in produzione e preview e verificare `robots.txt`, `sitemap.xml`, rewrite prerender, canonical assolute e preview `noindex`.
+- `docs/project/dev_iteration/5.2/FASE8_SeoStaticParitySenzaHostedOnly.md`: nuovo deliverable operativo della fase con scopo, dettagli implementativi e verifiche.
+- `docs/project/dev_iteration/5.2/PianoDiLavoro.md`, `README_AGENT_5.2.md` e `docs/project/changelog.md`: riallineati al completamento della FASE 8.
+
+**Verifiche**:
+- `node --check frontend/CineBase.Web/edge/prepare-edge-deploy.mjs`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/routes.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/seo.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/programmazione.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/scheda-film.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/my-cinemas.js`: **OK**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **444/444 PASS, 0 FAIL, 0 SKIP**.
 
 ## Completato in sessione 2026-05-17 (FASE 7 - Deploy recipe Vercel/Cloudflare)
 

@@ -72,6 +72,17 @@ var Routes = (function () {
     return key;
   }
 
+  function toSlug(value) {
+    var normalized = String(value || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+
+    return normalized || 'dettaglio';
+  }
+
   function resolveDynamicName(pathname) {
     if (/^\/film\/[^/]+$/.test(pathname)) return N.FILM_DETAIL;
     if (/^\/cinema\/[^/]+$/.test(pathname)) return N.CINEMA_DETAIL;
@@ -182,12 +193,22 @@ var Routes = (function () {
   }
 
   function applyParams(path, params) {
-    if (!params) return path;
-    for (var key in params) {
-      if (params.hasOwnProperty(key)) {
-        path = path.replace(':' + key, encodeURIComponent(params[key]));
+    var resolvedParams = params ? Object.assign({}, params) : {};
+
+    if (path.indexOf(':slug') !== -1 && !resolvedParams.slug) {
+      var slugSource = resolvedParams.title || resolvedParams.name || resolvedParams.nome || resolvedParams.titolo;
+      var derivedSlug = toSlug(slugSource);
+      if (derivedSlug) {
+        resolvedParams.slug = derivedSlug;
       }
     }
+
+    for (var key in resolvedParams) {
+      if (resolvedParams.hasOwnProperty(key)) {
+        path = path.replace(':' + key, encodeURIComponent(resolvedParams[key]));
+      }
+    }
+
     path = path.replace(/-:slug\b/g, '');
     return path;
   }
@@ -215,7 +236,8 @@ var Routes = (function () {
     getPath: getPath,
     getCanonical: getCanonical,
     appendQuery: appendQuery,
-    isValidInternalPath: isValidInternalPath
+    isValidInternalPath: isValidInternalPath,
+    toSlug: toSlug
   };
 })();
 

@@ -50,7 +50,7 @@ Il punto è un altro:
 | FASE 6 - Contratto runtime corretto per `/api` e `/media` | **Completata** | `runtime-config.js` ora default `direct-backend`; `/api` e `/media` relativi solo con `deploymentMode = 'edge-rewrite'` |
 | FASE 6.1 - Allineamenti applicativi e dati seed post-FASE 6 | **Completata** | Delta emersi fuori scope FASE 6 documentati in `FASE6_1_AllineamentiApplicativiESeed.md`: trailer TMDB in scheda film, semantica `In uscita` senza show, hardening `scheda-film.js`, seeder esteso a 28 giorni e rigenerazione palinsesto |
 | FASE 7 - Deploy recipe Vercel/Cloudflare come opzione | **Completata** | Recipe ripetibili per produzione `direct-backend` e preview `edge-rewrite`, con preview `noindex` tecnico e smoke test compatibili con run isolati; **443/443 PASS** |
-| FASE 8 - SEO/static parity senza dipendenze hosted-only | **Pianificata** | Uscire dalla dipendenza da `robots/sitemap` generati solo dal host ASP.NET Core |
+| FASE 8 - SEO/static parity senza dipendenze hosted-only | **Completata** | `robots.txt` e `sitemap.xml` build-time, prerender reale di `/film/{idSlug}` e `/cinema/{idSlug}`, preview `noindex` coerente anche dopo l'idratazione; **444/444 PASS** |
 | FASE 9 - Test automatici e smoke multi-topologia | **Pianificata** | Verifiche su backend canonico, frontend static-first, CORS e deploy edge |
 | FASE 10 - Documentazione finale e consuntivo 5.2 | **Pianificata** | Chiusura iterazione e formalizzazione del nuovo target architetturale |
 
@@ -151,6 +151,7 @@ Riferimento operativo di dettaglio:
 - `docs/project/dev_iteration/5.2/FASE6_1_AllineamentiApplicativiESeed.md`
 - `docs/project/dev_iteration/5.2/FASE7_DeployRecipeVercelCloudflare.md`
 - `docs/project/dev_iteration/5.2/GuidaOperativaDeployVercelCloudflare.md`
+- `docs/project/dev_iteration/5.2/FASE8_SeoStaticParitySenzaHostedOnly.md`
 - `docs/project/dev_iteration/5.2/PreviewNoIndex.md`
 - [Tutorial confronto architetturale CineBase 5.1 vs 5.2 API-first vs SPA React](../../../tutorials/TUTORIAL_CONFRONTO_ARCHITETTURA_CINEBASE_API_FIRST_VS_SPA_REACT.md)
 
@@ -659,6 +660,15 @@ Verifiche:
 - i preview environment non sono indicizzabili;
 - il deploy edge/static ha una storia SEO coerente.
 
+Esito implementazione (2026-05-17):
+
+- `frontend/CineBase.Web/edge/prepare-edge-deploy.mjs` ora richiede anche `--frontend-origin`, genera `robots.txt` e `sitemap.xml` di produzione, prerenderizza `/film/{idSlug}` e `/cinema/{idSlug}` dentro `/_prerender/` e aggiunge rewrite dedicate verso i file build-time generati;
+- `frontend/CineBase.Web/wwwroot/js/seo.js` legge una origine canonica build-time da `meta name="x-cinebase-site-origin"` e, in preview, rispetta `meta name="x-cinebase-force-robots"`, evitando che il runtime reintroduca canonical o robots incoerenti dopo l'idratazione;
+- `frontend/CineBase.Web/wwwroot/js/routes.js`, `pages/programmazione.js`, `pages/scheda-film.js` e `pages/my-cinemas.js` generano ora URL detail slugged coerenti con il prerender build-time e con le canonical finali `/film/{id}-{slug}` e `/cinema/{id}-{slug}`;
+- `frontend/CineBase.Web/edge/routes-manifest.json` e `edge/README.md` documentano ora `/_prerender/`, gli artefatti SEO di produzione e il fatto che la FASE 8 non è più un follow-up aperto ma una capacità reale della recipe edge;
+- `tests/backend/Integration/FrontendHostedSmokeTests.cs` include uno smoke end-to-end che mocka gli endpoint backend canonici usati in build, esegue il generator in produzione e preview e verifica `robots.txt`, `sitemap.xml`, rewrite prerender, canonical assolute e preview `noindex`;
+- verifiche verdi con `node --check` sui file JS/script modificati e `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal` con suite completa a **444/444 PASS**; dettaglio operativo registrato in `docs/project/dev_iteration/5.2/FASE8_SeoStaticParitySenzaHostedOnly.md`.
+
 ## FASE 9 - Test automatici e smoke multi-topologia
 
 Obiettivo:
@@ -779,6 +789,7 @@ La raccomandazione è:
 - `docs/project/dev_iteration/5.2/FASE6_1_AllineamentiApplicativiESeed.md`
 - `docs/project/dev_iteration/5.2/FASE7_DeployRecipeVercelCloudflare.md`
 - `docs/project/dev_iteration/5.2/GuidaOperativaDeployVercelCloudflare.md`
+- `docs/project/dev_iteration/5.2/FASE8_SeoStaticParitySenzaHostedOnly.md`
 - `docs/project/dev_iteration/5.2/StrategiaPrerenderBuildTime.md`
 - `docs/project/dev_iteration/5.2/README_AGENT_5.2.md`
 - `docs/project/dev_iteration/5.2/PreviewNoIndex.md`

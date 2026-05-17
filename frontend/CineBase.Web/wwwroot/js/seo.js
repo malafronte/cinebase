@@ -226,10 +226,35 @@ var SEO = (function () {
     }
   }
 
+  function getHeadMetaContent(name) {
+    return document.head.querySelector('meta[name="' + name + '"]')?.getAttribute('content') || '';
+  }
+
+  function getConfiguredSiteOrigin() {
+    var rawOrigin = getHeadMetaContent('x-cinebase-site-origin');
+    if (!rawOrigin && window.CineBaseRuntime?.getSiteOrigin) {
+      rawOrigin = window.CineBaseRuntime.getSiteOrigin();
+    }
+
+    if (rawOrigin) {
+      try {
+        return new URL(rawOrigin).origin;
+      } catch (error) {
+        return rawOrigin;
+      }
+    }
+
+    return window.location.origin;
+  }
+
+  function getForcedRobotsDirective() {
+    return normalizeText(getHeadMetaContent('x-cinebase-force-robots'));
+  }
+
   function toAbsoluteUrl(path) {
     if (!path) return '';
     try {
-      return new URL(path, window.location.origin).toString();
+      return new URL(path, getConfiguredSiteOrigin()).toString();
     } catch (error) {
       return path;
     }
@@ -310,7 +335,8 @@ var SEO = (function () {
 
     var title = normalizeText(meta.title) || SITE_NAME;
     var description = normalizeText(meta.description) || DEFAULT_DESCRIPTION;
-    var robots = normalizeText(meta.robots) || 'index,follow';
+    var forcedRobots = getForcedRobotsDirective();
+    var robots = forcedRobots || normalizeText(meta.robots) || 'index,follow';
     var canonicalUrl = toAbsoluteUrl(meta.canonicalPath || window.location.pathname || '/');
     var ogType = meta.ogType || 'website';
 
@@ -382,7 +408,9 @@ var SEO = (function () {
     applyCurrentPage: applyCurrentPage,
     update: update,
     setNoindex: setNoindex,
-    updateStructuredData: applyStructuredData
+    updateStructuredData: applyStructuredData,
+    toAbsoluteUrl: toAbsoluteUrl,
+    getConfiguredSiteOrigin: getConfiguredSiteOrigin
   };
 })();
 
