@@ -333,6 +333,107 @@ public class FrontendHostedSmokeTests : IClassFixture<FrontendWebApplicationFact
         Assert.Contains("Categorie attive", html);
     }
 
+    [Fact]
+    public async Task FE13_PrepareEdgeDeploy_CoversRemainingProviderTopologyMatrix()
+    {
+        await using var mockApi = await EdgeSeoMockApi.StartAsync();
+        var tempDirectory = Directory.CreateTempSubdirectory("cinebase-edge-matrix-");
+
+        try
+        {
+            var cloudflareProductionOutput = Path.Combine(tempDirectory.FullName, "cloudflare-production");
+            await RunNodeProcessAsync(
+                _repoRoot,
+                Path.Combine(_repoRoot, "frontend", "CineBase.Web", "edge", "prepare-edge-deploy.mjs"),
+                "--provider", "cloudflare",
+                "--topology", "direct-backend",
+                "--environment", "production",
+                "--backend-origin", mockApi.BaseUrl,
+                "--frontend-origin", "https://www.cinebase.example",
+                "--output-dir", cloudflareProductionOutput);
+
+            var cloudflareRuntimeConfig = await File.ReadAllTextAsync(Path.Combine(cloudflareProductionOutput, "js", "runtime-config.js"));
+            var cloudflareRedirects = await File.ReadAllTextAsync(Path.Combine(cloudflareProductionOutput, "_redirects"));
+            var cloudflareHeaders = NormalizeLineEndings(await File.ReadAllTextAsync(Path.Combine(cloudflareProductionOutput, "_headers")));
+            var cloudflareHeaderLines = cloudflareHeaders.Split('\n', StringSplitOptions.None);
+
+            Assert.Contains($"apiBaseUrl: '{mockApi.BaseUrl}/api'", cloudflareRuntimeConfig);
+            Assert.Contains($"mediaBaseUrl: '{mockApi.BaseUrl}/media'", cloudflareRuntimeConfig);
+            Assert.Contains("deploymentMode: 'direct-backend'", cloudflareRuntimeConfig);
+            Assert.DoesNotContain(mockApi.BaseUrl, cloudflareRedirects);
+            Assert.DoesNotContain("/api/*", cloudflareRedirects);
+            Assert.DoesNotContain("/media/*", cloudflareRedirects);
+            Assert.Contains("/film/42-blade-runner /_prerender/film/42-blade-runner.html 200", cloudflareRedirects);
+            Assert.Contains("/_prerender/*\n  X-Robots-Tag: noindex, nofollow", cloudflareHeaders);
+            Assert.DoesNotContain("/*", cloudflareHeaderLines);
+
+            var vercelPreviewOutput = Path.Combine(tempDirectory.FullName, "vercel-preview");
+            await RunNodeProcessAsync(
+                _repoRoot,
+                Path.Combine(_repoRoot, "frontend", "CineBase.Web", "edge", "prepare-edge-deploy.mjs"),
+                "--provider", "vercel",
+                "--topology", "edge-rewrite",
+                "--environment", "preview",
+                "--backend-origin", mockApi.BaseUrl,
+                "--frontend-origin", "https://www.cinebase.example",
+                "--output-dir", vercelPreviewOutput);
+
+            var vercelRuntimeConfig = await File.ReadAllTextAsync(Path.Combine(vercelPreviewOutput, "js", "runtime-config.js"));
+            var vercelPreviewRobots = await File.ReadAllTextAsync(Path.Combine(vercelPreviewOutput, "robots.txt"));
+            var vercelJson = await File.ReadAllTextAsync(Path.Combine(vercelPreviewOutput, "vercel.json"));
+            var vercelRewrites = GetVercelRewriteMap(vercelJson);
+            var vercelHeaders = GetVercelHeadersBySource(vercelJson);
+
+            Assert.Contains("apiBaseUrl: '/api'", vercelRuntimeConfig);
+            Assert.Contains("mediaBaseUrl: '/media'", vercelRuntimeConfig);
+            Assert.Contains("deploymentMode: 'edge-rewrite'", vercelRuntimeConfig);
+            Assert.Equal("User-agent: *\nDisallow: /\n", NormalizeLineEndings(vercelPreviewRobots));
+            Assert.False(File.Exists(Path.Combine(vercelPreviewOutput, "sitemap.xml")));
+            Assert.Equal($"{mockApi.BaseUrl}/api/:path*", vercelRewrites["/api/:path*"]);
+            Assert.Equal($"{mockApi.BaseUrl}/media/:path*", vercelRewrites["/media/:path*"]);
+            Assert.Equal("/_prerender/film/42-blade-runner.html", vercelRewrites["/film/42-blade-runner"]);
+            Assert.Equal("noindex, nofollow", vercelHeaders["/(.*)"]["X-Robots-Tag"]);
+        }
+        finally
+        {
+            tempDirectory.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task FE14_SourceGuards_BlockLegacyProxyAndRootAliasRegression()
+    {
+        var frontendProgram = await File.ReadAllTextAsync(Path.Combine(_repoRoot, "frontend", "CineBase.Web", "Program.cs"));
+        var backendProgram = await File.ReadAllTextAsync(Path.Combine(_repoRoot, "backend", "FilmAPI", "Program.cs"));
+        var runtimeConfig = await File.ReadAllTextAsync(Path.Combine(_repoRoot, "frontend", "CineBase.Web", "wwwroot", "js", "runtime-config.js"));
+        var routes = await File.ReadAllTextAsync(Path.Combine(_repoRoot, "frontend", "CineBase.Web", "wwwroot", "js", "routes.js"));
+
+        Assert.DoesNotContain("BackendBaseUrl", frontendProgram);
+        Assert.DoesNotContain("/api/{**path}", frontendProgram);
+        Assert.DoesNotContain("/media/{**path}", frontendProgram);
+        Assert.DoesNotContain("robots.txt", frontendProgram);
+        Assert.DoesNotContain("sitemap.xml", frontendProgram);
+
+        Assert.Contains("var api = app.MapGroup(\"/api\")", backendProgram);
+        Assert.DoesNotContain("app.MapRegistiEndpoints();", backendProgram);
+        Assert.DoesNotContain("app.MapFilmsEndpoints();", backendProgram);
+        Assert.DoesNotContain("app.MapCinemasEndpoints();", backendProgram);
+        Assert.DoesNotContain("app.MapMediaEndpoints();", backendProgram);
+        Assert.DoesNotContain("app.MapCategorieEndpoints();", backendProgram);
+        Assert.DoesNotContain("app.MapAuthEndpoints();", backendProgram);
+        Assert.DoesNotContain("app.MapProfiloEndpoints();", backendProgram);
+        Assert.DoesNotContain("app.MapProgrammazioneEndpoints();", backendProgram);
+        Assert.DoesNotContain("app.MapShowsEndpoints();", backendProgram);
+        Assert.DoesNotContain("app.MapGet(\"/config/frontend\"", backendProgram);
+        Assert.Contains("app.MapExternalAuthCallbackEndpoints();", backendProgram);
+        Assert.Contains("app.MapPagamentoEndpoints();", backendProgram);
+
+        Assert.DoesNotContain("same-origin-proxy", runtimeConfig);
+        Assert.DoesNotContain("LEGACY_TO_NAME", routes);
+        Assert.DoesNotContain("NAME_TO_LEGACY", routes);
+        Assert.DoesNotContain("toCanonicalUrl", routes);
+    }
+
     private static async Task RunNodeProcessAsync(string workingDirectory, string scriptPath, params string[] arguments)
     {
         using var process = new Process();
@@ -367,6 +468,30 @@ public class FrontendHostedSmokeTests : IClassFixture<FrontendWebApplicationFact
     private static string NormalizeLineEndings(string value)
     {
         return value.Replace("\r\n", "\n");
+    }
+
+    private static Dictionary<string, string> GetVercelRewriteMap(string vercelJson)
+    {
+        using var document = JsonDocument.Parse(vercelJson);
+        return document.RootElement.GetProperty("rewrites")
+            .EnumerateArray()
+            .ToDictionary(
+                rewrite => rewrite.GetProperty("source").GetString() ?? string.Empty,
+                rewrite => rewrite.GetProperty("destination").GetString() ?? string.Empty);
+    }
+
+    private static Dictionary<string, Dictionary<string, string>> GetVercelHeadersBySource(string vercelJson)
+    {
+        using var document = JsonDocument.Parse(vercelJson);
+        return document.RootElement.GetProperty("headers")
+            .EnumerateArray()
+            .ToDictionary(
+                header => header.GetProperty("source").GetString() ?? string.Empty,
+                header => header.GetProperty("headers")
+                    .EnumerateArray()
+                    .ToDictionary(
+                        entry => entry.GetProperty("key").GetString() ?? string.Empty,
+                        entry => entry.GetProperty("value").GetString() ?? string.Empty));
     }
 }
 

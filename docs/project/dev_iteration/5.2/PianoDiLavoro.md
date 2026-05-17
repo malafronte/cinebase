@@ -52,7 +52,7 @@ Il punto è un altro:
 | FASE 7 - Deploy recipe Vercel/Cloudflare come opzione | **Completata** | Recipe ripetibili per produzione `direct-backend` e preview `edge-rewrite`, con preview `noindex` tecnico e smoke test compatibili con run isolati; **443/443 PASS** |
 | FASE 8 - SEO/static parity senza dipendenze hosted-only | **Completata** | `robots.txt` e `sitemap.xml` build-time, prerender reale di `/film/{idSlug}` e `/cinema/{idSlug}`, preview `noindex` coerente anche dopo l'idratazione; **444/444 PASS** |
 | FASE 8.1 - Fix backoffice catalogo film e KPI reali | **Completata** | `/admin/films` ripulita dal bottone `Export` inattivo, card summary riallineate a metriche reali del catalogo e smoke FE12 dedicato; **445/445 PASS** |
-| FASE 9 - Test automatici e smoke multi-topologia | **Pianificata** | Verifiche su backend canonico, frontend static-first, CORS e deploy edge |
+| FASE 9 - Test automatici e smoke multi-topologia | **Completata** | Copertura automatica riallineata a backend `/api`, CORS, generator multi-provider/multi-topologia e guardrail strutturali contro proxy legacy e alias root; **447/447 PASS** |
 | FASE 10 - Documentazione finale e consuntivo 5.2 | **Pianificata** | Chiusura iterazione e formalizzazione del nuovo target architetturale |
 
 ---
@@ -153,6 +153,7 @@ Riferimento operativo di dettaglio:
 - `docs/project/dev_iteration/5.2/FASE7_DeployRecipeVercelCloudflare.md`
 - `docs/project/dev_iteration/5.2/GuidaOperativaDeployVercelCloudflare.md`
 - `docs/project/dev_iteration/5.2/FASE8_SeoStaticParitySenzaHostedOnly.md`
+- `docs/project/dev_iteration/5.2/FASE9_TestAutomaticiESmokeMultiTopologia.md`
 - `docs/project/dev_iteration/5.2/PreviewNoIndex.md`
 - [Tutorial confronto architetturale CineBase 5.1 vs 5.2 API-first vs SPA React](../../../tutorials/TUTORIAL_CONFRONTO_ARCHITETTURA_CINEBASE_API_FIRST_VS_SPA_REACT.md)
 
@@ -717,6 +718,14 @@ Verifiche minime attese:
 - smoke diretti browser/API verdi;
 - no riferimenti runtime ai vecchi alias root o alle vecchie route `.html`.
 
+Esito implementazione (2026-05-17):
+
+- `tests/backend/Integration/FrontendHostedSmokeTests.cs` esteso con `FE13_PrepareEdgeDeploy_CoversRemainingProviderTopologyMatrix`, che completa la copertura automatica di Cloudflare production `direct-backend` e Vercel preview `edge-rewrite` verificando `runtime-config.js`, rewrite provider-specifiche, prerender route e policy preview `noindex`;
+- nello stesso file aggiunto `FE14_SourceGuards_BlockLegacyProxyAndRootAliasRegression`, che automatizza i grep strutturali contro il ritorno del proxy frontend `/api` e `/media`, dei vecchi endpoint hosted-only (`robots.txt`, `sitemap.xml`) e degli alias root backend fuori dal gruppo canonico `/api`;
+- la FASE 9 viene chiusa componendo la copertura esistente di `ApiCanonicalNamespaceIntegrationTests`, `CorsConfigurationIntegrationTests` e `FrontendHostedSmokeTests` invece di introdurre nuove superfici runtime di prodotto;
+- verifiche verdi con `dotnet build backend/FilmAPI/FilmAPI.csproj`, `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`, `dotnet build tests/backend/FilmAPI.Tests.csproj`, `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~ApiCanonicalNamespaceIntegrationTests|FullyQualifiedName~CorsConfigurationIntegrationTests|FullyQualifiedName~FrontendHostedSmokeTests" --verbosity minimal` (**43/43 PASS**) e suite completa `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal` a **447/447 PASS**;
+- dettaglio operativo registrato in `docs/project/dev_iteration/5.2/FASE9_TestAutomaticiESmokeMultiTopologia.md`.
+
 ## FASE 10 - Documentazione finale e consuntivo 5.2
 
 Obiettivo:
@@ -817,6 +826,7 @@ La raccomandazione è:
 - `docs/project/dev_iteration/5.2/FASE7_DeployRecipeVercelCloudflare.md`
 - `docs/project/dev_iteration/5.2/GuidaOperativaDeployVercelCloudflare.md`
 - `docs/project/dev_iteration/5.2/FASE8_SeoStaticParitySenzaHostedOnly.md`
+- `docs/project/dev_iteration/5.2/FASE9_TestAutomaticiESmokeMultiTopologia.md`
 - `docs/project/dev_iteration/5.2/StrategiaPrerenderBuildTime.md`
 - `docs/project/dev_iteration/5.2/README_AGENT_5.2.md`
 - `docs/project/dev_iteration/5.2/PreviewNoIndex.md`

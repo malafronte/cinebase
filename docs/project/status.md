@@ -22,6 +22,7 @@ Data aggiornamento: 2026-05-17
 - Deploy recipe Vercel/Cloudflare FASE 7 in `docs/project/dev_iteration/5.2/FASE7_DeployRecipeVercelCloudflare.md`
 - Guida operativa deploy Vercel/Cloudflare in `docs/project/dev_iteration/5.2/GuidaOperativaDeployVercelCloudflare.md`
 - SEO/static parity FASE 8 in `docs/project/dev_iteration/5.2/FASE8_SeoStaticParitySenzaHostedOnly.md`
+- Test automatici e smoke multi-topologia FASE 9 in `docs/project/dev_iteration/5.2/FASE9_TestAutomaticiESmokeMultiTopologia.md`
 - Strategia SEO edge-compatible dettagliata in `docs/project/dev_iteration/5.2/StrategiaPrerenderBuildTime.md` e `docs/project/dev_iteration/5.2/PreviewNoIndex.md`
 - Tutorial di confronto architetturale: `docs/tutorials/TUTORIAL_CONFRONTO_ARCHITETTURA_CINEBASE_API_FIRST_VS_SPA_REACT.md`
 - Direzione fissata: target API-first, rimozione completa del compat layer legacy, frontend static-first, backend canonical-only e strategia SEO edge-compatible con `robots.txt`/`sitemap.xml` generati in pipeline, prerender build-time per i detail pubblici e preview deploy `noindex`
@@ -42,6 +43,24 @@ Data aggiornamento: 2026-05-17
 | FASE 7 - Deploy recipe Vercel/Cloudflare come opzione reale | **Completata** | 2026-05-17 | `FASE7_DeployRecipeVercelCloudflare.md`; generator deploy static-first per Vercel/Cloudflare, `runtime-config.js` riscritto per topologia, esempi committed `direct-backend`, preview `noindex` tecnico e smoke compatibili con output isolati; **443/443 PASS** |
 | FASE 8 - SEO/static parity senza dipendenze hosted-only | **Completata** | 2026-05-17 | `FASE8_SeoStaticParitySenzaHostedOnly.md`; `robots.txt` e `sitemap.xml` build-time, prerender detail pubblici in `/_prerender/`, canonical assolute stabili anche dopo l'idratazione e smoke end-to-end del generator; **444/444 PASS** |
 | FASE 8.1 - Fix backoffice catalogo film e KPI reali | **Completata** | 2026-05-17 | `/admin/films` senza bottone `Export` inattivo, KPI summary riallineati a metriche reali del catalogo e smoke FE12 dedicato sulla shell admin; **445/445 PASS** |
+| FASE 9 - Test automatici e smoke multi-topologia | **Completata** | 2026-05-17 | `FASE9_TestAutomaticiESmokeMultiTopologia.md`; completata la matrice automatica Cloudflare/Vercel e `direct-backend`/`edge-rewrite`, con guardrail strutturali contro proxy legacy frontend e alias root backend; **447/447 PASS** |
+
+## Completato in sessione 2026-05-17 (FASE 9 - Test automatici e smoke multi-topologia)
+
+### Smoke multi-topologia e guardrail
+- `tests/backend/Integration/FrontendHostedSmokeTests.cs`: aggiunto `FE13_PrepareEdgeDeploy_CoversRemainingProviderTopologyMatrix` per coprire anche Cloudflare production `direct-backend` e Vercel preview `edge-rewrite`, verificando `runtime-config.js`, rewrite provider-specifiche, prerender route e preview `noindex`.
+- `tests/backend/Integration/FrontendHostedSmokeTests.cs`: aggiunto `FE14_SourceGuards_BlockLegacyProxyAndRootAliasRegression` per bloccare il ritorno di proxy `/api` e `/media` nel frontend hosted, endpoint hosted-only rimossi e alias root backend fuori da `/api`.
+
+### Documentazione riallineata
+- `docs/project/dev_iteration/5.2/FASE9_TestAutomaticiESmokeMultiTopologia.md`: nuovo deliverable operativo della FASE 9.
+- `docs/project/dev_iteration/5.2/PianoDiLavoro.md`, `README_AGENT_5.2.md` e `docs/project/changelog.md`: marcata completata la FASE 9 e aggiornati i riferimenti autorevoli della 5.2.
+
+**Verifiche**:
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK**.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK**.
+- `dotnet build tests/backend/FilmAPI.Tests.csproj`: **OK**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~ApiCanonicalNamespaceIntegrationTests|FullyQualifiedName~CorsConfigurationIntegrationTests|FullyQualifiedName~FrontendHostedSmokeTests" --verbosity minimal`: **43/43 PASS, 0 FAIL, 0 SKIP**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **447/447 PASS, 0 FAIL, 0 SKIP**.
 
 ## Completato in sessione 2026-05-17 (FASE 8.1 - Fix backoffice catalogo film)
 

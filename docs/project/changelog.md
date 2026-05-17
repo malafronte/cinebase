@@ -2,6 +2,22 @@
 
 ## 2026-05-17
 
+### Iterazione 5.2 - FASE 9 completata: smoke multi-topologia e guardrail architetturali
+
+#### Added - Copertura automatica finale di iterazione
+- `docs/project/dev_iteration/5.2/FASE9_TestAutomaticiESmokeMultiTopologia.md`: nuovo documento di dettaglio della FASE 9 con scopo, guardrail introdotti e verifiche usate per chiudere la fase.
+- `tests/backend/Integration/FrontendHostedSmokeTests.cs`: aggiunti `FE13_PrepareEdgeDeploy_CoversRemainingProviderTopologyMatrix` e `FE14_SourceGuards_BlockLegacyProxyAndRootAliasRegression` per completare la matrice Vercel/Cloudflare + `direct-backend`/`edge-rewrite` e automatizzare i grep strutturali su proxy legacy e alias root.
+
+#### Changed - Piano e briefing 5.2 riallineati
+- `docs/project/dev_iteration/5.2/PianoDiLavoro.md`, `docs/project/dev_iteration/5.2/README_AGENT_5.2.md` e `docs/project/status.md`: marcata completata la `FASE 9`, aggiunto il nuovo deliverable operativo e aggiornato il conteggio finale della suite a `447/447 PASS`.
+
+#### Verified
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK**.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK**.
+- `dotnet build tests/backend/FilmAPI.Tests.csproj`: **OK**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~ApiCanonicalNamespaceIntegrationTests|FullyQualifiedName~CorsConfigurationIntegrationTests|FullyQualifiedName~FrontendHostedSmokeTests" --verbosity minimal`: **43/43 PASS**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **447/447 PASS**.
+
 ### Iterazione 5.2 - FASE 8.1 completata: fix backoffice catalogo film prima della FASE 9
 
 #### Changed - Workspace admin film e KPI coerenti
