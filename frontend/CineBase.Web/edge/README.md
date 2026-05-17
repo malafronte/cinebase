@@ -1,86 +1,122 @@
 # Edge Deploy Notes
 
-Questa cartella contiene gli artefatti minimi per servire la stessa build frontend anche fuori da ASP.NET Core.
+Questa cartella contiene la recipe reale della FASE 7 per portare il frontend static-first su Vercel o Cloudflare Pages senza dipendere dal proxy applicativo di `frontend/CineBase.Web/Program.cs`.
 
-In 5.2 il frontend hosted ASP.NET Core non è più la front door applicativa del sistema: è solo un host minimale per sviluppo locale e smoke test.
+Per la guida operativa passo passo lato provider vedere anche `docs/project/dev_iteration/5.2/GuidaOperativaDeployVercelCloudflare.md`.
+
+In 5.2 il frontend hosted ASP.NET Core resta solo un host minimale per sviluppo locale e smoke test.
 
 ## File inclusi
 
-- `_redirects`: template rewrite/redirect stile Cloudflare Pages o Netlify.
-- `vercel.json`: template rewrites/redirects per Vercel.
-- `routes-manifest.json`: manifest descrittivo delle route canoniche, delle rewrites edge opzionali e dei follow-up ancora aperti su runtime/SEO.
+- `_redirects`: esempio committed Cloudflare Pages per produzione `direct-backend`.
+- `_headers`: esempio committed Cloudflare Pages per cache prudente di `js/runtime-config.js`.
+- `vercel.json`: esempio committed Vercel per produzione `direct-backend`.
+- `routes-manifest.json`: manifest descrittivo di route canoniche, topologie supportate, policy preview e artefatti generabili.
+- `prepare-edge-deploy.mjs`: script che copia `wwwroot`, rigenera `js/runtime-config.js` per la topologia scelta e scrive gli artefatti provider-specifici.
 
-## Flusso consigliato
+## Modello canonico
 
-1. Pubblicare il contenuto di `frontend/CineBase.Web/wwwroot` come root statica del sito.
-2. Copiare uno tra `_redirects` o `vercel.json` nella root del deploy edge, in base alla piattaforma.
-3. Sostituire `https://backend.example.com` con l'origine reale del backend in entrambe le regole `/api/*` e `/media/*`.
-4. Sul backend impostare `FRONTEND_PUBLIC_BASE_URL` al dominio pubblico del frontend.
-5. Se il browser chiama direttamente il backend, impostare `CORS_ALLOWED_ORIGINS` con le origini frontend reali consentite.
-6. In preview edge same-origin con rewrite `/api` e `/media`, il backend può non dover conoscere l'origine preview nel CORS.
+La topologia canonica di prodotto resta:
 
-## Runtime config
+- frontend static-first su origine propria;
+- browser -> backend diretto;
+- `deploymentMode = 'direct-backend'`;
+- backend configurato con `FRONTEND_PUBLIC_BASE_URL` e `CORS_ALLOWED_ORIGINS` coerenti.
 
-Il frontend carica `js/runtime-config.js` su tutte le pagine.
+Gli artefatti committed `_redirects`, `_headers` e `vercel.json` rappresentano proprio questo caso: produzione `direct-backend`, senza rewrite `/api` o `/media` sul provider edge.
 
-Dopo la FASE 6 il file condiviso `wwwroot/js/runtime-config.js` parte con default locali API-first:
+## Topologia opzionale
 
-- `apiBaseUrl = 'http://localhost:5000/api'`
-- `mediaBaseUrl = 'http://localhost:5000/media'`
-- `deploymentMode = 'direct-backend'`
+La topologia opzionale resta:
 
-Questo rende il browser -> backend diretto il comportamento normale già in sviluppo, senza proxy locale.
+- preview o casi infrastrutturali specifici con rewrite same-origin `/api` e `/media`;
+- `deploymentMode = 'edge-rewrite'`;
+- browser che parla con l'edge, non direttamente con il backend;
+- preview `noindex` di default.
 
-Per la topologia opzionale edge same-origin, `/api` e `/media` non sono più impliciti nel runtime condiviso: vanno dichiarati come override di topologia.
+Questa topologia non è il modello canonico del prodotto: viene generata on demand dallo script.
 
-Esempio preview/edge rewrite:
+## Cosa genera lo script
 
-```html
-<script>
-  window.CineBaseRuntimeConfig = {
-    apiBaseUrl: '/api',
-    mediaBaseUrl: '/media',
-    deploymentMode: 'edge-rewrite'
-  };
-</script>
-<script src="/js/runtime-config.js"></script>
+`prepare-edge-deploy.mjs` produce una cartella di deploy pulita partendo da `frontend/CineBase.Web/wwwroot`.
+
+Lo script:
+
+1. copia tutti gli asset statici del frontend;
+2. riscrive `js/runtime-config.js` con `apiBaseUrl`, `mediaBaseUrl` e `deploymentMode` coerenti con la topologia richiesta;
+3. genera `vercel.json` oppure `_redirects` + `_headers`;
+4. in preview genera anche `robots.txt` con `Disallow: /` e header `X-Robots-Tag: noindex, nofollow`.
+
+Il parametro `--backend-origin` deve indicare l'origine backend senza suffix `/api` o `/media`, ad esempio `https://api.cinebase.example`.
+
+## Esempi d'uso
+
+Produzione Vercel `direct-backend`:
+
+```powershell
+node "frontend/CineBase.Web/edge/prepare-edge-deploy.mjs" --provider vercel --topology direct-backend --environment production --backend-origin https://api.cinebase.example --output-dir "C:\Users\genna\AppData\Local\Temp\opencode\cinebase-vercel-prod"
 ```
 
-Esempio produzione static-first + backend diretto:
+Preview Vercel `edge-rewrite`:
 
-```html
-<script>
-  window.CineBaseRuntimeConfig = {
-    apiBaseUrl: 'https://backend.example.com/api',
-    mediaBaseUrl: 'https://backend.example.com/media',
-    deploymentMode: 'direct-backend'
-  };
-</script>
-<script src="/js/runtime-config.js"></script>
+```powershell
+node "frontend/CineBase.Web/edge/prepare-edge-deploy.mjs" --provider vercel --topology edge-rewrite --environment preview --backend-origin https://api-preview.cinebase.example --output-dir "C:\Users\genna\AppData\Local\Temp\opencode\cinebase-vercel-preview"
 ```
+
+Produzione Cloudflare Pages `direct-backend`:
+
+```powershell
+node "frontend/CineBase.Web/edge/prepare-edge-deploy.mjs" --provider cloudflare --topology direct-backend --environment production --backend-origin https://api.cinebase.example --output-dir "C:\Users\genna\AppData\Local\Temp\opencode\cinebase-cloudflare-prod"
+```
+
+Preview Cloudflare Pages `edge-rewrite`:
+
+```powershell
+node "frontend/CineBase.Web/edge/prepare-edge-deploy.mjs" --provider cloudflare --topology edge-rewrite --environment preview --backend-origin https://api-preview.cinebase.example --output-dir "C:\Users\genna\AppData\Local\Temp\opencode\cinebase-cloudflare-preview"
+```
+
+## Runtime vs infrastruttura edge
+
+Separazione da preservare:
+
+- `js/runtime-config.js` appartiene al runtime frontend. Decide `apiBaseUrl`, `mediaBaseUrl` e `deploymentMode` e va generato per ogni deploy reale.
+- `_redirects`, `_headers` e `vercel.json` appartengono all'infrastruttura edge. Servono per route statiche, eventuali rewrites same-origin e policy preview `noindex`.
+- La topologia edge non deve reintrodurre assunzioni nel codice applicativo: il browser vede sempre il contratto esplicito prodotto da `runtime-config.js`.
+
+In pratica, la FASE 7 evita di modificare ogni HTML pagina per pagina: il deploy agisce sul file runtime condiviso e sui config provider-specifici.
+
+## Preview noindex
+
+La regola tecnica della FASE 7 è:
+
+- ogni preview genera `robots.txt` con:
+
+```txt
+User-agent: *
+Disallow: /
+```
+
+- ogni preview aggiunge `X-Robots-Tag: noindex, nofollow` via `vercel.json` o `_headers`;
+- i preview restano ambienti di verifica funzionale, non fonti canoniche SEO.
+
+Questo chiude la parte preview della strategia SEO senza reintrodurre dipendenze dal host ASP.NET Core.
 
 ## Ruolo del frontend hosted locale
 
-- il frontend hosted ASP.NET Core è ora solo un host minimale per sviluppo e smoke test;
+- il frontend hosted ASP.NET Core è solo un host minimale per sviluppo e smoke test;
 - non espone più proxy `/api/*` e `/media/*`;
 - non genera più `robots.txt` o `sitemap.xml` a runtime;
 - non fa più enrichment SEO request-time per `/film/{idSlug}` e `/cinema/{idSlug}`.
 
-## Caching minimo consigliato
+## Limiti ancora aperti
 
-- HTML e `js/runtime-config.js`: `max-age=0, must-revalidate`.
-- Asset statici non versionati: cache prudente, non `immutable`, finché i nomi file non diventano hashati.
-- `/api/*` e `/media/*`: lasciare la strategia di cache all'origine backend o al proxy dedicato.
-
-## Limitazioni note in questa fase
-
-- le recipe edge saranno riallineate in modo completo nella FASE 7; questa cartella resta una base opzionale, non la descrizione finale della topologia canonica 5.2;
-- `robots.txt`, `sitemap.xml` e il prerender detail devono arrivare da artefatti statici/build-time della FASE 8, non dal host .NET;
-- finché FASE 7 e FASE 8 non sono chiuse, questi template non garantiscono ancora parità completa con il target API-first + SEO edge-compatible.
+- `robots.txt` e `sitemap.xml` di produzione restano una responsabilità della FASE 8;
+- il prerender build-time dei detail pubblici resta una responsabilità della FASE 8;
+- gli artefatti committed in questa cartella sono esempi di produzione `direct-backend`: le varianti preview e `edge-rewrite` vanno generate dallo script.
 
 ## Stato rispetto alle fasi 5.2
 
 - FASE 4: completata sul host ASP.NET Core, ora minimale.
 - FASE 6: completata sul runtime condiviso, che usa `direct-backend` come semantica primaria e `edge-rewrite` solo come override esplicito.
-- FASE 7: riallineerà `_redirects`, `vercel.json` e il manifest edge alla topologia canonica con rewrite opzionale.
-- FASE 8: introdurrà `robots.txt`, `sitemap.xml` e prerender build-time come artefatti statici reali.
+- FASE 7: completata con recipe deploy ripetibili per Vercel/Cloudflare, runtime-config generato per topologia e preview `noindex` tecnico.
+- FASE 8: introdurrà `robots.txt`, `sitemap.xml` e prerender build-time come artefatti statici reali di produzione.

@@ -155,14 +155,6 @@
   ],
   "rewrites": [
     {
-      "source": "/api/:path*",
-      "destination": "https://backend.example.com/api/:path*"
-    },
-    {
-      "source": "/media/:path*",
-      "destination": "https://backend.example.com/media/:path*"
-    },
-    {
       "source": "/",
       "destination": "/index.html"
     },

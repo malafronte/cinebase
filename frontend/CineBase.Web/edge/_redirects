@@ -1,7 +1,5 @@
-# Replace backend.example.com with the real backend origin before deploy.
-
-/api/* https://backend.example.com/api/:splat 200
-/media/* https://backend.example.com/media/:splat 200
+# Generated example: Cloudflare Pages production direct-backend.
+# Use prepare-edge-deploy.mjs for preview noindex or edge-rewrite variants.
 
 /index.html / 301
 /programmazione.html /programmazione 301
@@ -32,8 +30,7 @@
 /utenti.html /admin/utenti 301
 /refund-review.html /admin/rimborsi/revisioni 301
 
-# Legacy query-based detail URLs are no longer supported by the hosted frontend in 5.2.
-# These templates only preserve canonical path rewrites while FASE 7 completes the edge cleanup.
+# Browser calls the backend directly in the canonical production topology.
 
 / /index.html 200
 /programmazione /programmazione.html 200

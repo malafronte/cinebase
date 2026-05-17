@@ -49,7 +49,7 @@ Il punto è un altro:
 | FASE 5 - CORS first-class e separazione configurazione frontend/backend | **Completata** | `FRONTEND_PUBLIC_BASE_URL` e `CORS_ALLOWED_ORIGINS` separati; test CORS/preflight verdi |
 | FASE 6 - Contratto runtime corretto per `/api` e `/media` | **Completata** | `runtime-config.js` ora default `direct-backend`; `/api` e `/media` relativi solo con `deploymentMode = 'edge-rewrite'` |
 | FASE 6.1 - Allineamenti applicativi e dati seed post-FASE 6 | **Completata** | Delta emersi fuori scope FASE 6 documentati in `FASE6_1_AllineamentiApplicativiESeed.md`: trailer TMDB in scheda film, semantica `In uscita` senza show, hardening `scheda-film.js`, seeder esteso a 28 giorni e rigenerazione palinsesto |
-| FASE 7 - Deploy recipe Vercel/Cloudflare come opzione | **Pianificata** | Modalità canonica direct-to-backend + modalità opzionale edge rewrite |
+| FASE 7 - Deploy recipe Vercel/Cloudflare come opzione | **Completata** | Recipe ripetibili per produzione `direct-backend` e preview `edge-rewrite`, con preview `noindex` tecnico e smoke test compatibili con run isolati; **443/443 PASS** |
 | FASE 8 - SEO/static parity senza dipendenze hosted-only | **Pianificata** | Uscire dalla dipendenza da `robots/sitemap` generati solo dal host ASP.NET Core |
 | FASE 9 - Test automatici e smoke multi-topologia | **Pianificata** | Verifiche su backend canonico, frontend static-first, CORS e deploy edge |
 | FASE 10 - Documentazione finale e consuntivo 5.2 | **Pianificata** | Chiusura iterazione e formalizzazione del nuovo target architetturale |
@@ -148,6 +148,9 @@ Riferimento operativo di dettaglio:
 - `docs/project/dev_iteration/5.2/FASE3_FrontendCanonicalOnly.md`
 - `docs/project/dev_iteration/5.2/FASE4_HostMinimaleFrontendHosted.md`
 - `docs/project/dev_iteration/5.2/StrategiaPrerenderBuildTime.md`
+- `docs/project/dev_iteration/5.2/FASE6_1_AllineamentiApplicativiESeed.md`
+- `docs/project/dev_iteration/5.2/FASE7_DeployRecipeVercelCloudflare.md`
+- `docs/project/dev_iteration/5.2/GuidaOperativaDeployVercelCloudflare.md`
 - `docs/project/dev_iteration/5.2/PreviewNoIndex.md`
 - [Tutorial confronto architetturale CineBase 5.1 vs 5.2 API-first vs SPA React](../../../tutorials/TUTORIAL_CONFRONTO_ARCHITETTURA_CINEBASE_API_FIRST_VS_SPA_REACT.md)
 
@@ -624,6 +627,17 @@ Verifiche:
 - deploy recipe ripetibili;
 - nessuna dipendenza dal proxy ASP.NET Core per il funzionamento base.
 
+Esito implementazione (2026-05-17):
+
+- introdotto `frontend/CineBase.Web/edge/prepare-edge-deploy.mjs` per generare cartelle di deploy Vercel/Cloudflare a partire da `wwwroot`, riscrivendo `js/runtime-config.js` per `direct-backend` o `edge-rewrite` senza edit manuali sulle singole pagine HTML;
+- aggiunto `frontend/CineBase.Web/edge/_headers` e riallineati `edge/_redirects` e `edge/vercel.json` agli esempi committed di produzione `direct-backend`, senza rewrite `/api` e `/media` come default implicito;
+- esteso `frontend/CineBase.Web/edge/routes-manifest.json` con metadata su generator, esempi committed, topologie supportate e policy preview `noindex`;
+- `frontend/CineBase.Web/edge/README.md` ora distingue in modo esplicito runtime frontend, configurazione edge, produzione canonica `direct-backend` e preview opzionale `edge-rewrite`;
+- aggiunta `docs/project/dev_iteration/5.2/GuidaOperativaDeployVercelCloudflare.md` con runbook passo passo per Vercel, Cloudflare Pages e checklist finale di verifica post-deploy;
+- `tests/backend/Integration/FrontendHostedSmokeTests.cs` ora risolve il repo root anche con output isolati tramite `CINEBASE_REPO_ROOT`, così gli smoke edge/frontend restano eseguibili senza dipendere dai bin lockati del workspace;
+- preview deploy `noindex` applicato tecnicamente via `robots.txt` bloccante e `X-Robots-Tag: noindex, nofollow` generati dalla recipe preview, senza dipendere dal host ASP.NET Core;
+- verifiche verdi con `node --check frontend/CineBase.Web/edge/prepare-edge-deploy.mjs`, generazione recipe Vercel/Cloudflare in modalità production/preview e `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal --artifacts-path <temp> -p:UseAppHost=false` eseguito con `CINEBASE_REPO_ROOT` impostata al workspace; dettaglio operativo registrato in `docs/project/dev_iteration/5.2/FASE7_DeployRecipeVercelCloudflare.md`.
+
 ## FASE 8 - SEO/static parity senza dipendenze hosted-only
 
 Obiettivo:
@@ -762,6 +776,9 @@ La raccomandazione è:
 - `docs/project/dev_iteration/5.2/FASE4_HostMinimaleFrontendHosted.md`
 - `docs/project/dev_iteration/5.2/FASE5_CorsFirstClassESeparazioneConfig.md`
 - `docs/project/dev_iteration/5.2/FASE6_RuntimeConfigApiFirst.md`
+- `docs/project/dev_iteration/5.2/FASE6_1_AllineamentiApplicativiESeed.md`
+- `docs/project/dev_iteration/5.2/FASE7_DeployRecipeVercelCloudflare.md`
+- `docs/project/dev_iteration/5.2/GuidaOperativaDeployVercelCloudflare.md`
 - `docs/project/dev_iteration/5.2/StrategiaPrerenderBuildTime.md`
 - `docs/project/dev_iteration/5.2/README_AGENT_5.2.md`
 - `docs/project/dev_iteration/5.2/PreviewNoIndex.md`

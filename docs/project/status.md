@@ -19,6 +19,8 @@ Data aggiornamento: 2026-05-17
 - CORS first-class FASE 5 in `docs/project/dev_iteration/5.2/FASE5_CorsFirstClassESeparazioneConfig.md`
 - Contratto runtime API-first FASE 6 in `docs/project/dev_iteration/5.2/FASE6_RuntimeConfigApiFirst.md`
 - Allineamenti applicativi e seed post-FASE 6 in `docs/project/dev_iteration/5.2/FASE6_1_AllineamentiApplicativiESeed.md`
+- Deploy recipe Vercel/Cloudflare FASE 7 in `docs/project/dev_iteration/5.2/FASE7_DeployRecipeVercelCloudflare.md`
+- Guida operativa deploy Vercel/Cloudflare in `docs/project/dev_iteration/5.2/GuidaOperativaDeployVercelCloudflare.md`
 - Strategia SEO edge-compatible dettagliata in `docs/project/dev_iteration/5.2/StrategiaPrerenderBuildTime.md` e `docs/project/dev_iteration/5.2/PreviewNoIndex.md`
 - Tutorial di confronto architetturale: `docs/tutorials/TUTORIAL_CONFRONTO_ARCHITETTURA_CINEBASE_API_FIRST_VS_SPA_REACT.md`
 - Direzione fissata: target API-first, rimozione completa del compat layer legacy, frontend static-first, backend canonical-only e strategia SEO edge-compatible con `robots.txt`/`sitemap.xml` generati in pipeline, prerender build-time per i detail pubblici e preview deploy `noindex`
@@ -36,6 +38,29 @@ Data aggiornamento: 2026-05-17
 | FASE 5 - CORS first-class e separazione configurazione frontend/backend | **Completata** | 2026-05-16 | `FASE5_CorsFirstClassESeparazioneConfig.md`; introdotti `FRONTEND_PUBLIC_BASE_URL` e `CORS_ALLOWED_ORIGINS`; helper condiviso backend; test su origini allowed/disallowed e preflight; **442/442 PASS** |
 | FASE 6 - Contratto runtime corretto per `/api` e `/media` | **Completata** | 2026-05-16 | `FASE6_RuntimeConfigApiFirst.md`; `runtime-config.js` ora default `direct-backend`; `api.js`/`auth.js`/`acquista.js` senza fallback impliciti same-origin; artefatti edge allineati a `edge-rewrite` esplicito; **442/442 PASS** |
 | FASE 6.1 - Allineamenti applicativi e dati seed post-FASE 6 | **Completata** | 2026-05-17 | `FASE6_1_AllineamentiApplicativiESeed.md`; trailer TMDB in `scheda-film`, semantica `In uscita` senza show, hardening cambio cinema, seeder esteso a 28 giorni e palinsesto rigenerato; **443/443 PASS** |
+| FASE 7 - Deploy recipe Vercel/Cloudflare come opzione reale | **Completata** | 2026-05-17 | `FASE7_DeployRecipeVercelCloudflare.md`; generator deploy static-first per Vercel/Cloudflare, `runtime-config.js` riscritto per topologia, esempi committed `direct-backend`, preview `noindex` tecnico e smoke compatibili con output isolati; **443/443 PASS** |
+
+## Completato in sessione 2026-05-17 (FASE 7 - Deploy recipe Vercel/Cloudflare)
+
+### Edge/static deploy
+- `frontend/CineBase.Web/edge/prepare-edge-deploy.mjs`: nuovo generator che copia `wwwroot`, rigenera `js/runtime-config.js` per `direct-backend` o `edge-rewrite`, genera `vercel.json` oppure `_redirects` + `_headers` e, in preview, emette `robots.txt` bloccante.
+- `frontend/CineBase.Web/edge/_redirects`, `_headers` e `vercel.json`: ora rappresentano gli esempi committed di produzione `direct-backend`, senza rewrite `/api` e `/media` implicite come default di prodotto.
+- `frontend/CineBase.Web/edge/routes-manifest.json` e `edge/README.md`: distinguono esempi committed, generator, topologie supportate, policy preview `noindex` e separazione tra runtime frontend e infrastruttura edge.
+- `tests/backend/Integration/FrontendHostedSmokeTests.cs`: repo-root resolution irrigidita con supporto a `CINEBASE_REPO_ROOT`, così la suite resta eseguibile anche con `--artifacts-path` e bin del workspace lockati.
+
+### Documentazione riallineata
+- `docs/project/dev_iteration/5.2/FASE7_DeployRecipeVercelCloudflare.md`: nuovo deliverable operativo della fase con scopo, modifiche, topologie coperte, verifiche e limiti residui rimasti alla FASE 8.
+- `docs/project/dev_iteration/5.2/GuidaOperativaDeployVercelCloudflare.md`: runbook passo passo per setup provider-side su Vercel e Cloudflare Pages, con build command, variabili ambiente e checklist finale di verifica.
+- `docs/project/dev_iteration/5.2/PianoDiLavoro.md` e `docs/project/dev_iteration/5.2/README_AGENT_5.2.md`: FASE 7 marcata completata e inserita nel set di documenti autorevoli della 5.2.
+- `docs/project/changelog.md`: nuova voce 2026-05-17 per la chiusura della FASE 7.
+
+**Verifiche**:
+- `node --check frontend/CineBase.Web/edge/prepare-edge-deploy.mjs`: **OK**.
+- `node frontend/CineBase.Web/edge/prepare-edge-deploy.mjs --provider vercel --topology direct-backend --environment production --backend-origin https://api.cinebase.example --output-dir <temp>`: **OK**.
+- `node frontend/CineBase.Web/edge/prepare-edge-deploy.mjs --provider vercel --topology edge-rewrite --environment preview --backend-origin https://api-preview.cinebase.example --output-dir <temp>`: **OK**.
+- `node frontend/CineBase.Web/edge/prepare-edge-deploy.mjs --provider cloudflare --topology direct-backend --environment production --backend-origin https://api.cinebase.example --output-dir <temp>`: **OK**.
+- `node frontend/CineBase.Web/edge/prepare-edge-deploy.mjs --provider cloudflare --topology edge-rewrite --environment preview --backend-origin https://api-preview.cinebase.example --output-dir <temp>`: **OK**.
+- `$env:CINEBASE_REPO_ROOT = <workspace>; dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal --artifacts-path <temp> -p:UseAppHost=false`: **443/443 PASS, 0 FAIL, 0 SKIP**.
 
 ## Completato in sessione 2026-05-17 (Trailer TMDB, scheda film e seeder palinsesto 28 giorni)
 

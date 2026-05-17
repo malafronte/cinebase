@@ -2,6 +2,28 @@
 
 ## 2026-05-17
 
+### Iterazione 5.2 - FASE 7 completata: recipe deploy reali per Vercel/Cloudflare
+
+#### Added - Deliverable operativo e generator deploy
+- `docs/project/dev_iteration/5.2/FASE7_DeployRecipeVercelCloudflare.md`: nuovo documento di dettaglio della FASE 7 con scopo, topologie supportate, preview `noindex` e verifiche usate per chiudere la fase.
+- `frontend/CineBase.Web/edge/prepare-edge-deploy.mjs`: generator che copia `wwwroot`, riscrive `js/runtime-config.js` per la topologia scelta e produce gli artefatti Vercel/Cloudflare realmente deployabili.
+- `frontend/CineBase.Web/edge/_headers`: esempio committed Cloudflare Pages per cache prudente di `js/runtime-config.js`.
+
+#### Changed - Artefatti edge, stato e documentazione
+- `frontend/CineBase.Web/edge/_redirects` e `frontend/CineBase.Web/edge/vercel.json`: riallineati agli esempi committed di produzione `direct-backend`, senza rewrite `/api` e `/media` come default implicito.
+- `frontend/CineBase.Web/edge/routes-manifest.json` e `frontend/CineBase.Web/edge/README.md`: estesi per distinguere esempi committed, generator, topologie `direct-backend`/`edge-rewrite`, preview `noindex` tecnico e separazione tra runtime frontend e infrastruttura edge.
+- `tests/backend/Integration/FrontendHostedSmokeTests.cs`: smoke edge/docs estesi per verificare la presenza del generator, l'assenza di rewrite `/api` e `/media` negli esempi committed `direct-backend` e la policy preview `noindex` nel materiale edge; il resolver del repo root supporta ora `CINEBASE_REPO_ROOT`, rendendo valida anche l'esecuzione con `--artifacts-path`.
+- `docs/project/dev_iteration/5.2/GuidaOperativaDeployVercelCloudflare.md`: aggiunto runbook passo passo per Vercel e Cloudflare Pages con build command, environment variables e checklist finale di verifica.
+- `docs/project/dev_iteration/5.2/PianoDiLavoro.md`, `docs/project/dev_iteration/5.2/README_AGENT_5.2.md` e `docs/project/status.md`: aggiornati con il completamento della FASE 7 e il nuovo runbook operativo.
+
+#### Verified
+- `node --check frontend/CineBase.Web/edge/prepare-edge-deploy.mjs`: **OK**.
+- `node frontend/CineBase.Web/edge/prepare-edge-deploy.mjs --provider vercel --topology direct-backend --environment production --backend-origin https://api.cinebase.example --output-dir <temp>`: **OK**.
+- `node frontend/CineBase.Web/edge/prepare-edge-deploy.mjs --provider vercel --topology edge-rewrite --environment preview --backend-origin https://api-preview.cinebase.example --output-dir <temp>`: **OK**.
+- `node frontend/CineBase.Web/edge/prepare-edge-deploy.mjs --provider cloudflare --topology direct-backend --environment production --backend-origin https://api.cinebase.example --output-dir <temp>`: **OK**.
+- `node frontend/CineBase.Web/edge/prepare-edge-deploy.mjs --provider cloudflare --topology edge-rewrite --environment preview --backend-origin https://api-preview.cinebase.example --output-dir <temp>`: **OK**.
+- `$env:CINEBASE_REPO_ROOT = <workspace>; dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal --artifacts-path <temp> -p:UseAppHost=false`: **443/443 PASS**.
+
 ### Scheda film trailer TMDB e seeder palinsesto esteso
 
 #### Added
