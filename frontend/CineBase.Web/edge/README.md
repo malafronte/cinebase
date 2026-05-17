@@ -23,9 +23,30 @@ In 5.2 il frontend hosted ASP.NET Core non è più la front door applicativa del
 
 Il frontend carica `js/runtime-config.js` su tutte le pagine.
 
-In questa fase i template edge mantengono ancora i default `apiBaseUrl = '/api'` e `mediaBaseUrl = '/media'` per la modalità opzionale `edge-rewrite`, ma il modello canonico 5.2 resta direct-to-backend con URL backend esplicite.
+Dopo la FASE 6 il file condiviso `wwwroot/js/runtime-config.js` parte con default locali API-first:
 
-Per simulare la topologia API-first canonica si può sovrascrivere prima del load:
+- `apiBaseUrl = 'http://localhost:5000/api'`
+- `mediaBaseUrl = 'http://localhost:5000/media'`
+- `deploymentMode = 'direct-backend'`
+
+Questo rende il browser -> backend diretto il comportamento normale già in sviluppo, senza proxy locale.
+
+Per la topologia opzionale edge same-origin, `/api` e `/media` non sono più impliciti nel runtime condiviso: vanno dichiarati come override di topologia.
+
+Esempio preview/edge rewrite:
+
+```html
+<script>
+  window.CineBaseRuntimeConfig = {
+    apiBaseUrl: '/api',
+    mediaBaseUrl: '/media',
+    deploymentMode: 'edge-rewrite'
+  };
+</script>
+<script src="/js/runtime-config.js"></script>
+```
+
+Esempio produzione static-first + backend diretto:
 
 ```html
 <script>
@@ -60,6 +81,6 @@ Per simulare la topologia API-first canonica si può sovrascrivere prima del loa
 ## Stato rispetto alle fasi 5.2
 
 - FASE 4: completata sul host ASP.NET Core, ora minimale.
-- FASE 6: riallineerà il contratto runtime verso `direct-backend` come semantica primaria.
+- FASE 6: completata sul runtime condiviso, che usa `direct-backend` come semantica primaria e `edge-rewrite` solo come override esplicito.
 - FASE 7: riallineerà `_redirects`, `vercel.json` e il manifest edge alla topologia canonica con rewrite opzionale.
 - FASE 8: introdurrà `robots.txt`, `sitemap.xml` e prerender build-time come artefatti statici reali.

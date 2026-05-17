@@ -47,7 +47,8 @@ Il punto è un altro:
 | FASE 3 - Frontend canonical-only e rimozione compat layer | **Completata** | Rimossi mapping `.html`, redirect legacy e parsing query storici; host frontend allineato a `404` sulle vecchie page route; dettaglio in `FASE3_FrontendCanonicalOnly.md` |
 | FASE 4 - Refactor e alleggerimento di `frontend/CineBase.Web/Program.cs` | **Completata** | `Program.cs` ridotto a host minimale canonico; rimossi proxy, `robots/sitemap` hosted e SEO request-time; dettaglio in `FASE4_HostMinimaleFrontendHosted.md` |
 | FASE 5 - CORS first-class e separazione configurazione frontend/backend | **Completata** | `FRONTEND_PUBLIC_BASE_URL` e `CORS_ALLOWED_ORIGINS` separati; test CORS/preflight verdi |
-| FASE 6 - Contratto runtime corretto per `/api` e `/media` | **Pianificata** | Default API-first con base URL assolute o esplicitamente configurate |
+| FASE 6 - Contratto runtime corretto per `/api` e `/media` | **Completata** | `runtime-config.js` ora default `direct-backend`; `/api` e `/media` relativi solo con `deploymentMode = 'edge-rewrite'` |
+| FASE 6.1 - Allineamenti applicativi e dati seed post-FASE 6 | **Completata** | Delta emersi fuori scope FASE 6 documentati in `FASE6_1_AllineamentiApplicativiESeed.md`: trailer TMDB in scheda film, semantica `In uscita` senza show, hardening `scheda-film.js`, seeder esteso a 28 giorni e rigenerazione palinsesto |
 | FASE 7 - Deploy recipe Vercel/Cloudflare come opzione | **Pianificata** | Modalità canonica direct-to-backend + modalità opzionale edge rewrite |
 | FASE 8 - SEO/static parity senza dipendenze hosted-only | **Pianificata** | Uscire dalla dipendenza da `robots/sitemap` generati solo dal host ASP.NET Core |
 | FASE 9 - Test automatici e smoke multi-topologia | **Pianificata** | Verifiche su backend canonico, frontend static-first, CORS e deploy edge |
@@ -578,6 +579,31 @@ Verifiche:
 - il frontend funziona in direct-to-backend senza proxy locale;
 - nessun punto del codice richiede più `/api` same-origin come assunzione nascosta.
 
+Esito implementazione (2026-05-16):
+
+- `frontend/CineBase.Web/wwwroot/js/runtime-config.js` ora usa come default condiviso `apiBaseUrl = 'http://localhost:5000/api'`, `mediaBaseUrl = 'http://localhost:5000/media'` e `deploymentMode = 'direct-backend'`; i fallback relativi `/api` e `/media` vengono riattivati solo quando la topologia è dichiarata come `edge-rewrite`;
+- `frontend/CineBase.Web/wwwroot/js/api.js`, `auth.js` e `pages/acquista.js` non hanno più fallback impliciti same-origin su `/api`; tutte le URL backend passano dal contratto runtime condiviso;
+- `frontend/CineBase.Web/edge/README.md` e `edge/routes-manifest.json` distinguono ora il default condiviso direct-to-backend dall'override esplicito `edge-rewrite` usato dalle recipe same-origin opzionali;
+- `tests/backend/Integration/FrontendHostedSmokeTests.cs` verifica il nuovo contratto runtime e l'assenza del vecchio `same-origin-proxy` negli artefatti frontend/edge;
+- verifiche verdi con `node --check frontend/CineBase.Web/wwwroot/js/runtime-config.js`, `node --check frontend/CineBase.Web/wwwroot/js/api.js`, `node --check frontend/CineBase.Web/wwwroot/js/auth.js`, `node --check frontend/CineBase.Web/wwwroot/js/pages/acquista.js`, `dotnet build frontend/CineBase.Web/CineBase.Web.csproj` e `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal` (**442/442 PASS**); dettaglio operativo registrato in `docs/project/dev_iteration/5.2/FASE6_RuntimeConfigApiFirst.md`.
+
+## FASE 6.1 - Allineamenti applicativi e dati seed post-FASE 6
+
+Obiettivo:
+
+- documentare le variazioni emerse in questa sessione dopo la chiusura della FASE 6, non previste nel suo perimetro originario ma necessarie per mantenere coerenza tra runtime API-first, frontend pubblico e dati seedati.
+
+Dettaglio operativo:
+
+- `docs/project/dev_iteration/5.2/FASE6_1_AllineamentiApplicativiESeed.md`
+
+Attività:
+
+- riallineare `ProgrammazioneService` e `FilmSchedaDTO` per esporre `FilmatoPath` e formalizzare `In uscita` come film in arrivo senza show schedulati;
+- estendere `scheda-film.html` e `scheda-film.js` con trailer click-to-load, fallback provider esterni e hardening del cambio cinema;
+- estendere il seeder TMDB per importare trailer, generare 28 giorni di palinsesto e riservare una quota deterministica di film `in uscita` senza show;
+- aggiornare la documentazione operativa e le note del seeder per chiarire quando usare `--reset-shows --force`.
+
 ## FASE 7 - Deploy recipe Vercel/Cloudflare come opzione reale
 
 Obiettivo:
@@ -734,6 +760,8 @@ La raccomandazione è:
 - `docs/project/dev_iteration/5.2/FASE2_BackendCanonicalOnly.md`
 - `docs/project/dev_iteration/5.2/FASE3_FrontendCanonicalOnly.md`
 - `docs/project/dev_iteration/5.2/FASE4_HostMinimaleFrontendHosted.md`
+- `docs/project/dev_iteration/5.2/FASE5_CorsFirstClassESeparazioneConfig.md`
+- `docs/project/dev_iteration/5.2/FASE6_RuntimeConfigApiFirst.md`
 - `docs/project/dev_iteration/5.2/StrategiaPrerenderBuildTime.md`
 - `docs/project/dev_iteration/5.2/README_AGENT_5.2.md`
 - `docs/project/dev_iteration/5.2/PreviewNoIndex.md`

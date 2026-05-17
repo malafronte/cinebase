@@ -106,6 +106,14 @@
               <p class="text-brand-on-surface text-sm leading-relaxed line-clamp-4"></p>
             </div>
 
+            <!-- Trailer -->
+            <div id="film-trailer" class="hidden mt-5">
+              <p class="text-sm text-brand-on-surface-variant mb-2">Trailer</p>
+              <button id="film-trailer-button" type="button" class="btn-outline-brand">
+                <i class="fa-solid fa-play mr-1"></i>Guarda trailer
+              </button>
+            </div>
+
             <!-- CTA -->
             <button id="go-to-shows-btn" class="btn-gold mt-4">
               <i class="fa-solid fa-ticket mr-1"></i>Vai agli show
@@ -121,6 +129,30 @@
           <p class="text-xs text-brand-on-surface-variant uppercase tracking-wider">Cinema selezionato</p>
           <p id="cinema-name" class="font-semibold text-brand-on-surface"></p>
           <p id="cinema-detail" class="text-sm text-brand-on-surface-variant"></p>
+        </div>
+      </div>
+
+      <div id="film-trailer-player" class="hidden card-elevated p-4 mb-6">
+        <div class="flex items-start justify-between gap-4 mb-3">
+          <div>
+            <h2 class="text-lg font-bold text-brand-on-surface">
+              <i class="fa-solid fa-circle-play text-brand-gold mr-2"></i>Trailer ufficiale
+            </h2>
+            <p class="text-sm text-brand-on-surface-variant">Il video viene caricato solo quando lo apri.</p>
+          </div>
+          <button id="film-trailer-close" type="button" class="text-brand-on-surface-variant hover:text-brand-on-surface transition-colors p-2" aria-label="Chiudi trailer">
+            <i class="fa-solid fa-xmark text-lg"></i>
+          </button>
+        </div>
+        <div class="relative aspect-[16/9] w-full overflow-hidden rounded-xl bg-brand-surface-container-low border border-brand-outline-variant/20">
+          <iframe
+            id="film-trailer-iframe"
+            class="hidden h-full w-full"
+            title="Trailer film"
+            loading="lazy"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            allowfullscreen>
+          </iframe>
         </div>
       </div>
 

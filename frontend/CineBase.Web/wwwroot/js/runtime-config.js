@@ -1,12 +1,14 @@
 window.CineBaseRuntimeConfig = window.CineBaseRuntimeConfig || {
-  apiBaseUrl: '/api',
-  mediaBaseUrl: '/media',
-  deploymentMode: 'same-origin-proxy'
+  apiBaseUrl: 'http://localhost:5000/api',
+  mediaBaseUrl: 'http://localhost:5000/media',
+  deploymentMode: 'direct-backend'
 };
 
 (function (window) {
   'use strict';
 
+  var DEFAULT_DIRECT_API_BASE_URL = 'http://localhost:5000/api';
+  var DEFAULT_DIRECT_MEDIA_BASE_URL = 'http://localhost:5000/media';
   var raw = window.CineBaseRuntimeConfig || {};
 
   function hasText(value) {
@@ -15,6 +17,23 @@ window.CineBaseRuntimeConfig = window.CineBaseRuntimeConfig || {
 
   function isAbsoluteUrl(value) {
     return /^https?:\/\//i.test(value);
+  }
+
+  function isRelativeBaseUrl(value) {
+    return hasText(value) && !isAbsoluteUrl(value);
+  }
+
+  function normalizeDeploymentMode(value) {
+    var normalized = hasText(value) ? value.trim() : 'direct-backend';
+    return normalized === 'edge-rewrite' ? 'edge-rewrite' : 'direct-backend';
+  }
+
+  function getDefaultApiBaseUrl(deploymentMode) {
+    return deploymentMode === 'edge-rewrite' ? '/api' : DEFAULT_DIRECT_API_BASE_URL;
+  }
+
+  function getDefaultMediaBaseUrl(deploymentMode) {
+    return deploymentMode === 'edge-rewrite' ? '/media' : DEFAULT_DIRECT_MEDIA_BASE_URL;
   }
 
   function normalizeBaseUrl(value, fallback) {
@@ -80,10 +99,22 @@ window.CineBaseRuntimeConfig = window.CineBaseRuntimeConfig || {
     return normalizedPath;
   }
 
+  var deploymentMode = normalizeDeploymentMode(raw.deploymentMode);
+  var apiBaseUrl = normalizeBaseUrl(raw.apiBaseUrl, getDefaultApiBaseUrl(deploymentMode));
+  var mediaBaseUrl = normalizeBaseUrl(raw.mediaBaseUrl, getDefaultMediaBaseUrl(deploymentMode));
+
+  if (
+    deploymentMode !== 'edge-rewrite'
+    && (isRelativeBaseUrl(apiBaseUrl) || isRelativeBaseUrl(mediaBaseUrl))
+    && window.console?.warn
+  ) {
+    window.console.warn('[CineBaseRuntime] deploymentMode "direct-backend" richiede apiBaseUrl e mediaBaseUrl assolute. Usa "edge-rewrite" solo per topologie same-origin dichiarate.');
+  }
+
   var runtime = {
-    apiBaseUrl: normalizeBaseUrl(raw.apiBaseUrl, '/api'),
-    mediaBaseUrl: normalizeBaseUrl(raw.mediaBaseUrl, '/media'),
-    deploymentMode: hasText(raw.deploymentMode) ? raw.deploymentMode.trim() : 'same-origin-proxy',
+    apiBaseUrl: apiBaseUrl,
+    mediaBaseUrl: mediaBaseUrl,
+    deploymentMode: deploymentMode,
 
     getApiBaseUrl: function () {
       return this.apiBaseUrl;

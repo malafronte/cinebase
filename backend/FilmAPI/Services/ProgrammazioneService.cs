@@ -53,9 +53,8 @@ public class ProgrammazioneService : IProgrammazioneService
             .Select(g => new { FilmId = g.Key, Count = g.Count() })
             .ToDictionaryAsync(g => g.FilmId, g => g.Count);
 
-        var endOfTodayUtc = nowUtc.Date.AddDays(1);
-        var hasShowTodayByFilm = await _context.Shows
-            .Where(s => s.State != ShowState.Cancelled && filmIds.Contains(s.FilmId) && s.StartAtUtc >= nowUtc.Date && s.StartAtUtc < endOfTodayUtc)
+        var hasAnyShowByFilm = await _context.Shows
+            .Where(s => s.State != ShowState.Cancelled && filmIds.Contains(s.FilmId))
             .Select(s => s.FilmId)
             .Distinct()
             .ToDictionaryAsync(fid => fid, _ => true);
@@ -84,13 +83,12 @@ public class ProgrammazioneService : IProgrammazioneService
         {
             var showCount = showCountsByFilm.GetValueOrDefault(film.Id, 0);
             var isInEvidenza = showCount > 0;
-            var hasShowToday = hasShowTodayByFilm.GetValueOrDefault(film.Id, false);
+            var hasAnyShow = hasAnyShowByFilm.GetValueOrDefault(film.Id, false);
             var availableInSelectedCinema = cinemaId.HasValue && disponibileNelCinemaByFilm.GetValueOrDefault(film.Id, false);
             var isInUscita = film.DataRilascio.HasValue
                 && film.DataRilascio.Value >= today
                 && film.DataRilascio.Value <= todayPlus14
-                && !hasShowToday
-                && !availableInSelectedCinema;
+                && !hasAnyShow;
 
             bool includeInTab = tab switch
             {
@@ -229,6 +227,7 @@ public class ProgrammazioneService : IProgrammazioneService
             Id = film.Id,
             Titolo = film.Titolo,
             CopertinaPath = film.CopertinaPath ?? _defaultCoverPath,
+            FilmatoPath = film.FilmatoPath,
             Durata = film.Durata,
             DataProduzione = film.DataProduzione,
             DataRilascio = film.DataRilascio,

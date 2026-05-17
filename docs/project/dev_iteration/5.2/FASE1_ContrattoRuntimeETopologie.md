@@ -58,7 +58,7 @@ Conseguenza:
 
 - `apiBaseUrl` e `mediaBaseUrl` sono parte del contratto pubblico del frontend e non devono più dipendere da assunzioni implicite di same-origin.
 - `deploymentMode` è descrittivo e non deve essere usato per reintrodurre fallback nascosti o autodetection fragile dell'ambiente.
-- `deploymentMode = 'same-origin-proxy'` non fa più parte del contratto semantico target della 5.2, anche se il codice attuale lo mantiene ancora temporaneamente fino alla FASE 6.
+- `deploymentMode = 'same-origin-proxy'` non fa più parte del contratto runtime attuale; il riallineamento è stato chiuso nella FASE 6.
 - Il fatto che una topologia usi path relativi non la rende automaticamente canonica: i path relativi sono ammessi solo quando esiste una rewrite edge dichiarata e documentata.
 
 ## 3.3 Esempio di forma target

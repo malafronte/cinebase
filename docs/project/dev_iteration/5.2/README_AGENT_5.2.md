@@ -12,8 +12,10 @@ Briefing rapido da far leggere a un agent prima di iniziare qualunque attività 
 6. `docs/project/dev_iteration/5.2/FASE3_FrontendCanonicalOnly.md`
 7. `docs/project/dev_iteration/5.2/FASE4_HostMinimaleFrontendHosted.md`
 8. `docs/project/dev_iteration/5.2/FASE5_CorsFirstClassESeparazioneConfig.md`
-9. `docs/project/dev_iteration/5.2/StrategiaPrerenderBuildTime.md`
-10. `docs/project/dev_iteration/5.2/PreviewNoIndex.md`
+9. `docs/project/dev_iteration/5.2/FASE6_RuntimeConfigApiFirst.md`
+10. `docs/project/dev_iteration/5.2/FASE6_1_AllineamentiApplicativiESeed.md`
+11. `docs/project/dev_iteration/5.2/StrategiaPrerenderBuildTime.md`
+12. `docs/project/dev_iteration/5.2/PreviewNoIndex.md`
 
 ## Direzione vincolante della 5.2
 
@@ -67,6 +69,8 @@ Prima di iniziare leggi questi documenti e usali come fonte autorevole:
 - docs/project/dev_iteration/5.2/FASE3_FrontendCanonicalOnly.md
 - docs/project/dev_iteration/5.2/FASE4_HostMinimaleFrontendHosted.md
 - docs/project/dev_iteration/5.2/FASE5_CorsFirstClassESeparazioneConfig.md
+- docs/project/dev_iteration/5.2/FASE6_RuntimeConfigApiFirst.md
+- docs/project/dev_iteration/5.2/FASE6_1_AllineamentiApplicativiESeed.md
 - docs/project/dev_iteration/5.2/StrategiaPrerenderBuildTime.md
 - docs/project/dev_iteration/5.2/PreviewNoIndex.md
 

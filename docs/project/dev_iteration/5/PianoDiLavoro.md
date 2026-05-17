@@ -2940,7 +2940,7 @@ Le pagine `programmazione.html`, `scheda-film.html` e `my-cinemas.html` oggi ten
    - `Stripe` al momento del pagamento;
    - `Google`/`Microsoft` al momento del social login;
    - geolocalizzazione solo dopo click utente.
-8. Se in futuro saranno introdotti trailer embedded o altri media terzi, usare approccio click-to-load e non auto-embed all'apertura pagina.
+8. Per trailer embedded o altri media terzi, usare approccio click-to-load e non auto-embed all'apertura pagina.
 
 **Release gate**:
 

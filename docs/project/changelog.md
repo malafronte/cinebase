@@ -1,6 +1,49 @@
 # Changelog Progetto
 
+## 2026-05-17
+
+### Scheda film trailer TMDB e seeder palinsesto esteso
+
+#### Added
+- `frontend/CineBase.Web/wwwroot/scheda-film.html`: sezione trailer con player lazy-loaded e chiusura esplicita del video.
+- `tests/backend/Integration/ProgrammazioneIntegrationTests.cs`: verifiche aggiuntive su `FilmSchedaDTO.FilmatoPath` e sulla semantica aggiornata della tab `In uscita` quando un film ha già show futuri.
+
+#### Changed
+- `backend/FilmAPI/DTO/ProgrammazioneDTO.cs` e `backend/FilmAPI/Services/ProgrammazioneService.cs`: `FilmSchedaDTO` espone ora `FilmatoPath`; `In uscita` identifica film con `DataRilascio` entro 14 giorni e senza alcuno show schedulato.
+- `frontend/CineBase.Web/wwwroot/js/pages/scheda-film.js`: rendering trailer click-to-load per YouTube/Vimeo, fallback ad apertura esterna per altri provider validi, hardening del cambio cinema per evitare doppio reload e risposte stale.
+- `backend/scripts/FilmApiSeeder/TmdbClient.cs` e `backend/scripts/FilmApiSeeder/Program.cs`: recupero trailer TMDB (`videos`), salvataggio URL trailer esterno, estensione del seed show a 28 giorni e introduzione di una quota deterministica di film `in uscita` senza show.
+- `backend/scripts/FilmApiSeeder/README.md`, `docs/project/dev_iteration/4/PianoDiLavoro.md`, `docs/project/dev_iteration/5/PianoDiLavoro.md`, `docs/project/dev_iteration/5.2/PianoDiLavoro.md`, `docs/project/dev_iteration/5.2/README_AGENT_5.2.md` e `docs/tutorials/TUTORIAL_INDEX_PROGRAMMAZIONE_FRONTEND_CINEBASE.md`: documentazione riallineata alla nuova semantica `In uscita`, al trailer embed click-to-load, al palinsesto seedato su 4 settimane e alla nuova `FASE 6.1`.
+
+#### Docs
+- `docs/project/dev_iteration/5.2/FASE6_1_AllineamentiApplicativiESeed.md`: nuovo documento di dettaglio per la `FASE 6.1`, introdotto per registrare le variazioni applicative e seed emerse dopo la chiusura della `FASE 6` originaria.
+
+#### Verified
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/scheda-film.js`: **OK**.
+- `dotnet build backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj`: **OK**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **443/443 PASS**.
+
 ## 2026-05-16
+
+### Iterazione 5.2 - FASE 6 completata: runtime frontend allineato al modello API-first
+
+#### Added - Deliverable operativo della fase
+- `docs/project/dev_iteration/5.2/FASE6_RuntimeConfigApiFirst.md`: documenta il riallineamento di `runtime-config.js`, la rimozione dei fallback same-origin impliciti e la distinzione esplicita tra `direct-backend` ed `edge-rewrite`.
+
+#### Changed - Runtime frontend, artefatti edge e smoke test
+- `frontend/CineBase.Web/wwwroot/js/runtime-config.js`: il default condiviso usa ora `apiBaseUrl = 'http://localhost:5000/api'`, `mediaBaseUrl = 'http://localhost:5000/media'` e `deploymentMode = 'direct-backend'`; i fallback relativi `/api` e `/media` restano solo per `edge-rewrite` esplicito.
+- `frontend/CineBase.Web/wwwroot/js/api.js`, `frontend/CineBase.Web/wwwroot/js/auth.js` e `frontend/CineBase.Web/wwwroot/js/pages/acquista.js`: rimossi i fallback impliciti a `'/api'`; le URL backend arrivano solo dal contratto runtime condiviso.
+- `frontend/CineBase.Web/edge/README.md` e `frontend/CineBase.Web/edge/routes-manifest.json`: chiarita la differenza tra il default shared `direct-backend` e l'override opzionale `edge-rewrite` per topologie same-origin.
+- `tests/backend/Integration/FrontendHostedSmokeTests.cs`: gli smoke verificano ora il nuovo default runtime e l'assenza del vecchio `same-origin-proxy` negli artefatti frontend/edge.
+- `docs/project/dev_iteration/5.2/PianoDiLavoro.md`, `docs/project/dev_iteration/5.2/README_AGENT_5.2.md`, `docs/project/dev_iteration/5.2/DecisioneArchitetturale.md`, `docs/project/dev_iteration/5.2/FASE1_ContrattoRuntimeETopologie.md` e `docs/project/status.md`: aggiornati con il completamento della FASE 6.
+
+#### Verified
+- `node --check frontend/CineBase.Web/wwwroot/js/runtime-config.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/api.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/auth.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/acquista.js`: **OK**.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~FrontendHostedSmokeTests" --verbosity minimal`: **OK**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **442/442 PASS**.
 
 ### Iterazione 5.2 - FASE 5 completata: CORS first-class e contratto backend separato
 

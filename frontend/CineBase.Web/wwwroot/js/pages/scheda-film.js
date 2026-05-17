@@ -94,6 +94,12 @@ function localDateKey(date) {
   return `${y}-${m}-${d}`;
 }
 
+function cinemaIdsEqual(a, b) {
+  if (a == null && b == null) return true;
+  if (a == null || b == null) return false;
+  return Number(a) === Number(b);
+}
+
 // State
 let filmId = null;
 let selectedCinemaId = null;
@@ -104,6 +110,9 @@ let dateRail = null;
 let showCalendar = [];
 let cinemasLoaded = false;
 let modalSearchTerm = '';
+let trailerEmbedUrl = null;
+let trailerSourceUrl = null;
+let loadFilmRequestId = 0;
 
 document.addEventListener('DOMContentLoaded', async () => {
   const params = new URLSearchParams(window.location.search);
@@ -148,10 +157,17 @@ async function loadCinemas() {
 }
 
 async function loadFilm() {
+  const requestId = ++loadFilmRequestId;
   showLoading();
 
   try {
-    filmData = await API.getFilmScheda(filmId, selectedCinemaId);
+    const payload = await API.getFilmScheda(filmId, selectedCinemaId);
+
+    if (requestId !== loadFilmRequestId) {
+      return;
+    }
+
+    filmData = payload;
 
     if (!filmData) {
       showError('Film non trovato');
@@ -162,6 +178,10 @@ async function loadFilm() {
     setupDateRail();
     renderShows();
   } catch (error) {
+    if (requestId !== loadFilmRequestId) {
+      return;
+    }
+
     console.error('Errore caricamento film:', error);
     showError(error.message || 'Errore nel caricamento della scheda film');
   }
@@ -244,15 +264,17 @@ function renderFilm() {
     if (p) p.textContent = filmData.descrizioneLunga;
   }
 
+  renderTrailer();
+
   // Go to shows button
   const goToShowsBtn = document.getElementById('go-to-shows-btn');
   if (goToShowsBtn) {
-    goToShowsBtn.addEventListener('click', () => {
+    goToShowsBtn.onclick = () => {
       const showsSection = document.getElementById('shows-section');
       if (showsSection) {
         showsSection.scrollIntoView({ behavior: 'smooth' });
       }
-    });
+    };
   }
 
   // Cinema info
@@ -260,6 +282,55 @@ function renderFilm() {
 
   // Store show calendar
   showCalendar = filmData.showCalendar || [];
+}
+
+function renderTrailer() {
+  const trailerSection = document.getElementById('film-trailer');
+  const trailerButton = document.getElementById('film-trailer-button');
+  const trailerPlayer = document.getElementById('film-trailer-player');
+  const trailerFrame = document.getElementById('film-trailer-iframe');
+  const trailerClose = document.getElementById('film-trailer-close');
+
+  trailerSourceUrl = typeof filmData?.filmatoPath === 'string' ? filmData.filmatoPath.trim() : null;
+  trailerEmbedUrl = getTrailerEmbedUrl(trailerSourceUrl);
+
+  if (!trailerPlayer || !trailerFrame || !trailerSection || !trailerButton || !trailerClose) {
+    return;
+  }
+
+  trailerPlayer.classList.add('hidden');
+  trailerFrame.classList.add('hidden');
+  trailerFrame.removeAttribute('src');
+
+  if (!trailerSourceUrl) {
+    trailerSection.classList.add('hidden');
+    return;
+  }
+
+  trailerSection.classList.remove('hidden');
+  trailerButton.innerHTML = trailerEmbedUrl
+    ? '<i class="fa-solid fa-play mr-1"></i>Guarda trailer'
+    : '<i class="fa-solid fa-arrow-up-right-from-square mr-1"></i>Apri trailer';
+
+  trailerButton.onclick = () => {
+    if (!trailerSourceUrl) return;
+
+    if (!trailerEmbedUrl) {
+      window.open(trailerSourceUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
+
+    trailerFrame.src = trailerEmbedUrl;
+    trailerFrame.classList.remove('hidden');
+    trailerPlayer.classList.remove('hidden');
+    trailerPlayer.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  trailerClose.onclick = () => {
+    trailerFrame.removeAttribute('src');
+    trailerFrame.classList.add('hidden');
+    trailerPlayer.classList.add('hidden');
+  };
 }
 
 function updateFilmSeo() {
@@ -322,6 +393,46 @@ function truncateSeoText(text, maxLength) {
   const normalized = String(text || '').replace(/\s+/g, ' ').trim();
   if (normalized.length <= maxLength) return normalized;
   return normalized.slice(0, maxLength - 1).trimEnd() + '…';
+}
+
+function getTrailerEmbedUrl(url) {
+  if (!url) return null;
+
+  try {
+    const parsed = new URL(url);
+    const host = parsed.hostname.toLowerCase();
+
+    if (host === 'youtu.be') {
+      const videoId = parsed.pathname.replace(/^\//, '').trim();
+      return videoId ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}?rel=0` : null;
+    }
+
+    if (host === 'youtube.com' || host === 'www.youtube.com' || host === 'm.youtube.com') {
+      const watchId = parsed.searchParams.get('v');
+      if (watchId) {
+        return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(watchId)}?rel=0`;
+      }
+
+      const shortsMatch = parsed.pathname.match(/^\/shorts\/([^/?#]+)/i);
+      if (shortsMatch?.[1]) {
+        return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(shortsMatch[1])}?rel=0`;
+      }
+
+      const embedMatch = parsed.pathname.match(/^\/embed\/([^/?#]+)/i);
+      if (embedMatch?.[1]) {
+        return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(embedMatch[1])}?rel=0`;
+      }
+    }
+
+    if (host === 'vimeo.com' || host === 'www.vimeo.com') {
+      const videoId = parsed.pathname.replace(/^\//, '').trim();
+      return videoId ? `https://player.vimeo.com/video/${encodeURIComponent(videoId)}` : null;
+    }
+  } catch {
+    return null;
+  }
+
+  return null;
 }
 
 function renderCinemaInfo() {
@@ -562,7 +673,12 @@ function setupCinemaModal() {
   });
 
   window.addEventListener('cinema:changed', (e) => {
-    selectedCinemaId = e.detail?.cinemaId ?? selectedCinemaId;
+    const nextCinemaId = e.detail?.cinemaId ?? null;
+    if (cinemaIdsEqual(nextCinemaId, selectedCinemaId)) {
+      return;
+    }
+
+    selectedCinemaId = nextCinemaId;
     renderCinemaInfo();
     loadFilm();
   });
@@ -720,17 +836,20 @@ function renderCinemaList(search = '') {
 }
 
 function selectCinema(cinemaId) {
-  CinemaManager.setCinema(cinemaId);
-  selectedCinemaId = cinemaId;
-
   const modal = document.getElementById('cinema-modal');
   if (modal) {
     modal.classList.add('hidden');
     document.body.style.overflow = '';
   }
 
+  if (cinemaIdsEqual(cinemaId, selectedCinemaId)) {
+    return;
+  }
+
+  selectedCinemaId = cinemaId;
   renderCinemaInfo();
   loadFilm();
+  CinemaManager.setCinema(cinemaId);
 }
 
 // Utilities

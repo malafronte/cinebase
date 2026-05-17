@@ -1,12 +1,18 @@
-// Configurazione runtime: stessa build servibile hosted o dietro proxy edge.
-const API_BASE_URL = window.CineBaseRuntime?.getApiBaseUrl?.() || '/api';
+// Contratto runtime API-first: backend diretto di default, edge rewrite solo se esplicitata.
+const API_BASE_URL = window.CineBaseRuntime?.getApiBaseUrl?.() || window.CineBaseRuntimeConfig?.apiBaseUrl || '';
 
 function buildApiRequestUrl(endpoint) {
   if (window.CineBaseRuntime?.buildApiUrl) {
     return window.CineBaseRuntime.buildApiUrl(endpoint);
   }
 
-  return `${API_BASE_URL}${endpoint}`;
+  const normalizedBaseUrl = typeof API_BASE_URL === 'string' ? API_BASE_URL.trim().replace(/\/$/, '') : '';
+  if (normalizedBaseUrl) {
+    const normalizedEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+    return `${normalizedBaseUrl}${normalizedEndpoint}`;
+  }
+
+  throw new Error('CineBaseRuntimeConfig.apiBaseUrl non disponibile');
 }
 
 let isRefreshing = false;
@@ -126,10 +132,13 @@ async function apiFetch(endpoint, options = {}) {
     throw { status: 403, message: 'Non autorizzato ad accedere a questa pagina' };
   }
 
+  const hasFormDataBody = typeof FormData !== 'undefined' && options.body instanceof FormData;
   const defaultOptions = {
-    headers: {
-      'Content-Type': 'application/json'
-    }
+    headers: hasFormDataBody
+      ? {}
+      : {
+          'Content-Type': 'application/json'
+        }
   };
 
   const auth = getAuthSafe();
@@ -146,6 +155,11 @@ async function apiFetch(endpoint, options = {}) {
       ...(options.headers || {})
     }
   };
+
+  if (hasFormDataBody) {
+    delete requestOptions.headers['Content-Type'];
+    delete requestOptions.headers['content-type'];
+  }
 
   let response;
 
@@ -304,25 +318,14 @@ const API = {
   }),
 deleteFilm: (id) => apiFetch(`/films/${id}`, { method: 'DELETE' }),
 
-    uploadCover: async (file) => {
-        const formData = new FormData();
-        formData.append('file', file);
-        
-        const response = await fetch(buildApiRequestUrl('/media/covers'), {
-            method: 'POST',
-            body: formData
-        });
-
-        if (!response.ok) {
-            const errorText = await response.text().catch(() => '');
-            throw {
-                status: response.status,
-                message: errorText || 'Errore durante upload copertina'
-            };
-        }
-
-        return response.json();
-    },
+  uploadCover: async (file) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return apiFetch('/media/covers', {
+      method: 'POST',
+      body: formData
+    });
+  },
 
     // Cinema
   getCinemas: (params = {}) => {

@@ -56,7 +56,7 @@ internal sealed class TmdbClient
     public async Task<TmdbMovieDetails?> GetMovieDetailsAsync(int movieId, CancellationToken cancellationToken)
     {
         var details = await _httpClient.GetFromJsonAsync<TmdbMovieDetails>(
-            $"movie/{movieId}?language=it-IT&append_to_response=credits",
+            $"movie/{movieId}?language=it-IT&append_to_response=credits,videos",
             cancellationToken);
 
         if (details is null)
@@ -65,6 +65,7 @@ internal sealed class TmdbClient
         }
 
         details.PosterFullUrl = await BuildPosterUrlAsync(details.PosterPath, details.BackdropPath, cancellationToken);
+        details.TrailerUrl = BuildTrailerUrl(details.Videos?.Results);
         return details;
     }
 
@@ -128,6 +129,44 @@ internal sealed class TmdbClient
         }
 
         return score;
+    }
+
+    private static string? BuildTrailerUrl(IEnumerable<TmdbVideo>? videos)
+    {
+        if (videos is null)
+        {
+            return null;
+        }
+
+        var preferredVideo = videos
+            .Where(v => string.Equals(v.Site, "YouTube", StringComparison.OrdinalIgnoreCase)
+                && string.Equals(v.Type, "Trailer", StringComparison.OrdinalIgnoreCase)
+                && !string.IsNullOrWhiteSpace(v.Key))
+            .OrderBy(v => GetLanguageRank(v.Iso6391))
+            .ThenByDescending(v => v.Official)
+            .ThenByDescending(v => v.PublishedAt)
+            .FirstOrDefault()
+            ?? videos
+                .Where(v => string.Equals(v.Site, "YouTube", StringComparison.OrdinalIgnoreCase)
+                    && !string.IsNullOrWhiteSpace(v.Key))
+                .OrderBy(v => GetLanguageRank(v.Iso6391))
+                .ThenByDescending(v => v.Official)
+                .ThenByDescending(v => v.PublishedAt)
+                .FirstOrDefault();
+
+        return preferredVideo is null
+            ? null
+            : $"https://www.youtube.com/watch?v={Uri.EscapeDataString(preferredVideo.Key)}";
+    }
+
+    private static int GetLanguageRank(string? languageCode)
+    {
+        return (languageCode ?? string.Empty).ToLowerInvariant() switch
+        {
+            "it" => 0,
+            "en" => 1,
+            _ => 2
+        };
     }
 
     private async Task<string?> BuildPosterUrlAsync(string? posterPath, string? backdropPath, CancellationToken cancellationToken)
@@ -247,11 +286,44 @@ internal sealed class TmdbMovieDetails
     [JsonPropertyName("credits")]
     public TmdbCredits? Credits { get; set; }
 
+    [JsonPropertyName("videos")]
+    public TmdbVideos? Videos { get; set; }
+
     [JsonIgnore]
     public string? PosterFullUrl { get; set; }
 
     [JsonIgnore]
+    public string? TrailerUrl { get; set; }
+
+    [JsonIgnore]
     public DateOnly? ReleaseDate => DateOnly.TryParse(ReleaseDateRaw, out var date) ? date : null;
+}
+
+internal sealed class TmdbVideos
+{
+    [JsonPropertyName("results")]
+    public List<TmdbVideo> Results { get; set; } = [];
+}
+
+internal sealed class TmdbVideo
+{
+    [JsonPropertyName("key")]
+    public string Key { get; set; } = string.Empty;
+
+    [JsonPropertyName("site")]
+    public string Site { get; set; } = string.Empty;
+
+    [JsonPropertyName("type")]
+    public string Type { get; set; } = string.Empty;
+
+    [JsonPropertyName("official")]
+    public bool Official { get; set; }
+
+    [JsonPropertyName("iso_639_1")]
+    public string? Iso6391 { get; set; }
+
+    [JsonPropertyName("published_at")]
+    public DateTimeOffset? PublishedAt { get; set; }
 }
 
 internal sealed class TmdbGenre

@@ -1,6 +1,6 @@
 # Stato Progetto
 
-Data aggiornamento: 2026-05-16
+Data aggiornamento: 2026-05-17
 
 ## Branch di lavoro
 - `dev_iteration_5` (iterazione 5 - autenticazione e identità)
@@ -17,6 +17,8 @@ Data aggiornamento: 2026-05-16
 - Frontend canonical-only FASE 3 in `docs/project/dev_iteration/5.2/FASE3_FrontendCanonicalOnly.md`
 - Frontend hosted minimale FASE 4 in `docs/project/dev_iteration/5.2/FASE4_HostMinimaleFrontendHosted.md`
 - CORS first-class FASE 5 in `docs/project/dev_iteration/5.2/FASE5_CorsFirstClassESeparazioneConfig.md`
+- Contratto runtime API-first FASE 6 in `docs/project/dev_iteration/5.2/FASE6_RuntimeConfigApiFirst.md`
+- Allineamenti applicativi e seed post-FASE 6 in `docs/project/dev_iteration/5.2/FASE6_1_AllineamentiApplicativiESeed.md`
 - Strategia SEO edge-compatible dettagliata in `docs/project/dev_iteration/5.2/StrategiaPrerenderBuildTime.md` e `docs/project/dev_iteration/5.2/PreviewNoIndex.md`
 - Tutorial di confronto architetturale: `docs/tutorials/TUTORIAL_CONFRONTO_ARCHITETTURA_CINEBASE_API_FIRST_VS_SPA_REACT.md`
 - Direzione fissata: target API-first, rimozione completa del compat layer legacy, frontend static-first, backend canonical-only e strategia SEO edge-compatible con `robots.txt`/`sitemap.xml` generati in pipeline, prerender build-time per i detail pubblici e preview deploy `noindex`
@@ -32,6 +34,50 @@ Data aggiornamento: 2026-05-16
 | FASE 3 - Frontend canonical-only e rimozione compat layer | **Completata** | 2026-05-16 | `FASE3_FrontendCanonicalOnly.md`; rimossi mapping `.html` e query fallback legacy da `routes.js` e page script; il frontend hosted non redirige più le page route legacy e i path dinamici incompleti; **438/438 PASS** |
 | FASE 4 - Refactor e alleggerimento di `frontend/CineBase.Web/Program.cs` | **Completata** | 2026-05-16 | `FASE4_HostMinimaleFrontendHosted.md`; host frontend ridotto a serving statico canonico; rimossi proxy `/api` e `/media`, `robots.txt`, `sitemap.xml`, header SEO runtime e detail server-assisted; **437/437 PASS** |
 | FASE 5 - CORS first-class e separazione configurazione frontend/backend | **Completata** | 2026-05-16 | `FASE5_CorsFirstClassESeparazioneConfig.md`; introdotti `FRONTEND_PUBLIC_BASE_URL` e `CORS_ALLOWED_ORIGINS`; helper condiviso backend; test su origini allowed/disallowed e preflight; **442/442 PASS** |
+| FASE 6 - Contratto runtime corretto per `/api` e `/media` | **Completata** | 2026-05-16 | `FASE6_RuntimeConfigApiFirst.md`; `runtime-config.js` ora default `direct-backend`; `api.js`/`auth.js`/`acquista.js` senza fallback impliciti same-origin; artefatti edge allineati a `edge-rewrite` esplicito; **442/442 PASS** |
+| FASE 6.1 - Allineamenti applicativi e dati seed post-FASE 6 | **Completata** | 2026-05-17 | `FASE6_1_AllineamentiApplicativiESeed.md`; trailer TMDB in `scheda-film`, semantica `In uscita` senza show, hardening cambio cinema, seeder esteso a 28 giorni e palinsesto rigenerato; **443/443 PASS** |
+
+## Completato in sessione 2026-05-17 (Trailer TMDB, scheda film e seeder palinsesto 28 giorni)
+
+### Backend e frontend
+- `backend/FilmAPI/DTO/ProgrammazioneDTO.cs` e `backend/FilmAPI/Services/ProgrammazioneService.cs`: `FilmSchedaDTO` include ora `FilmatoPath`; `In uscita` significa film con `DataRilascio` entro 14 giorni e senza show schedulati nella rete.
+- `frontend/CineBase.Web/wwwroot/scheda-film.html` e `frontend/CineBase.Web/wwwroot/js/pages/scheda-film.js`: trailer click-to-load in scheda film, embed lazy per YouTube/Vimeo, fallback ad apertura esterna per altri provider validi, cambio cinema senza doppio reload e protezione da risposte stale.
+
+### Seeder e seed data
+- `backend/scripts/FilmApiSeeder/TmdbClient.cs`: recupero `videos` da TMDB e selezione del trailer preferito con priorità a YouTube, trailer ufficiale e lingua `it`/`en`.
+- `backend/scripts/FilmApiSeeder/Program.cs`: seed programmazione esteso da 7 a 28 giorni; quota dedicata di film `in uscita` senza show; i film `coming soon` vengono scelti in modo compatibile con eventuali show/ticketing già presenti.
+- `backend/scripts/FilmApiSeeder/README.md`: documentato quando usare seed standard e quando preferire `--reset-shows --force` per rigenerare un palinsesto pulito.
+
+### Documentazione riallineata
+- `docs/project/dev_iteration/5.2/PianoDiLavoro.md`: introdotta `FASE 6.1` come coda esplicita post-FASE 6 con riferimento al documento dedicato.
+- `docs/project/dev_iteration/5.2/FASE6_1_AllineamentiApplicativiESeed.md`: nuovo deliverable operativo della `FASE 6.1` con scopo, modifiche, verifiche e riferimenti del delta emerso in questa sessione.
+- `docs/project/dev_iteration/5.2/README_AGENT_5.2.md`: elenco documenti e prompt di avvio agent aggiornati per includere la nuova `FASE 6.1`.
+- `docs/project/dev_iteration/4/PianoDiLavoro.md`: semantica `In uscita` aggiornata a "film in arrivo senza show schedulati".
+- `docs/project/dev_iteration/5/PianoDiLavoro.md`: il requisito privacy/consenso sui trailer embedded è ora formulato come regola attiva, non più come ipotesi futura.
+- `docs/tutorials/TUTORIAL_INDEX_PROGRAMMAZIONE_FRONTEND_CINEBASE.md`: indicatore `In uscita` riallineato alla presenza di data rilascio e assenza di show pianificati.
+
+**Verifiche**:
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/scheda-film.js`: **OK**.
+- `dotnet build backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj`: **OK**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **443/443 PASS, 0 FAIL, 0 SKIP**.
+
+### Riepilogo FASE 6 - Contratto runtime API-first
+
+Data: 2026-05-16
+
+- `frontend/CineBase.Web/wwwroot/js/runtime-config.js`: il default condiviso usa ora `http://localhost:5000/api`, `http://localhost:5000/media` e `deploymentMode = 'direct-backend'`; la modalità `/api` e `/media` relative resta disponibile solo come `edge-rewrite` esplicito.
+- `frontend/CineBase.Web/wwwroot/js/api.js`, `auth.js` e `pages/acquista.js`: rimossi i fallback impliciti a `'/api'`; tutte le URL backend passano dal contratto runtime condiviso.
+- `frontend/CineBase.Web/edge/README.md` e `edge/routes-manifest.json`: separati il default shared `direct-backend` e l'override opzionale `edge-rewrite` per le recipe same-origin.
+- `tests/backend/Integration/FrontendHostedSmokeTests.cs`: aggiornati gli smoke per verificare il nuovo default runtime e l'assenza di `same-origin-proxy` negli artefatti frontend/edge.
+
+**Verifiche**:
+- `node --check frontend/CineBase.Web/wwwroot/js/runtime-config.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/api.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/auth.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/acquista.js`: **OK**.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~FrontendHostedSmokeTests" --verbosity minimal`: **OK**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **442/442 PASS, 0 FAIL, 0 SKIP**.
 
 ### Riepilogo FASE 5 - CORS first-class e configurazione separata
 

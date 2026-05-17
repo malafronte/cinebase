@@ -20,7 +20,15 @@ function buildCanonicalApiUrl(path) {
     return window.CineBaseRuntime.buildApiUrl(path);
   }
 
-  return path;
+  const apiBaseUrl = typeof window.CineBaseRuntimeConfig?.apiBaseUrl === 'string'
+    ? window.CineBaseRuntimeConfig.apiBaseUrl.trim().replace(/\/$/, '')
+    : '';
+  if (apiBaseUrl) {
+    const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+    return `${apiBaseUrl}${normalizedPath}`;
+  }
+
+  throw new Error('CineBaseRuntimeConfig.apiBaseUrl non disponibile');
 }
 
 document.addEventListener('DOMContentLoaded', async () => {

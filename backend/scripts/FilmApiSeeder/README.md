@@ -13,10 +13,12 @@ In particolare il seeder:
 - aggiorna o crea registi reali associati ai film
 - assegna categorie coerenti ai film in base ai genre TMDB
 - valorizza le copertine film con URL reali TMDB
+- valorizza i trailer film con URL esterni TMDB quando disponibili
 - crea 20 cinema distribuiti sul territorio italiano
 - crea sale multi-tipologia (`2D`, `3D`, `XL`, `ISENSE`)
 - genera piantine posti persistite in `SalaPosti`, con coordinate, settori e posti wheelchair
-- genera show realistici nei giorni successivi alla data di esecuzione
+- genera show realistici sulle prossime 4 settimane
+- riserva una quota di film come `in uscita`, con data rilascio futura e senza show associati
 
 Il progetto riusa i model e `FilmDbContext` di `FilmAPI`, quindi scrive dati coerenti con lo schema reale dell'applicazione e con gli endpoint usati dal frontend.
 
@@ -26,7 +28,7 @@ Usa `FilmApiSeeder` quando vuoi:
 
 - inizializzare un database locale vuoto o quasi vuoto
 - rigenerare la programmazione show partendo dai film gia presenti
-- avere dati realistici per provare `programmazione.html`, catalogo film, cinema, sale e seat map
+- avere dati realistici per provare catalogo film, scheda film, programmazione, cinema, sale e seat map
 - fare demo interne o verifiche manuali dei flussi di ticketing
 
 Non e pensato come seed di produzione e non sostituisce una pipeline editoriale reale.
@@ -65,11 +67,15 @@ Seed standard senza reset:
 dotnet run --project backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj
 ```
 
+Questo aggiorna metadati film, trailer TMDB, film `in uscita` e aggiunge o riallinea gli show sulle prossime 4 settimane senza svuotare la programmazione esistente.
+
 Reset della sola programmazione e rigenerazione show:
 
 ```bash
 dotnet run --project backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj -- --reset-shows --force
 ```
+
+Questa e la modalita consigliata quando vuoi un palinsesto pulito e interamente rigenerato con le regole correnti del seeder. E particolarmente utile dopo cambi di logica scheduler, numero giorni seedati o criteri `in uscita`.
 
 Reset completo del seed e rigenerazione totale:
 
@@ -100,7 +106,9 @@ Output tipico di una run completa:
 - 20 cinema italiani
 - decine di sale distribuite tra le tipologie supportate
 - migliaia di posti in `SalaPosti`
-- programmazione show sui prossimi 7 giorni
+- trailer esterni per una parte del catalogo
+- programmazione show sui prossimi 28 giorni
+- un sottoinsieme di film `in uscita` senza show, visibile nel tab dedicato
 
 Il numero esatto di film e show puo variare in base ai dati restituiti da TMDB e allo stato iniziale del database.
 
@@ -115,4 +123,5 @@ Il numero esatto di film e show puo variare in base ai dati restituiti da TMDB e
 - Il seeder legge `backend/.env` come sorgente condivisa con `FilmAPI`.
 - `--reset-shows` e `--reset-all` sono mutuamente esclusivi.
 - Senza `TMDB_BEARER_TOKEN` il seed non parte.
+- La run standard non elimina show esistenti gia protetti da ticketing o ordini; se ti serve riallineare completamente il palinsesto locale alla nuova logica, preferisci `--reset-shows --force`.
 - Il progetto e presente anche nella solution `claude-code-test.sln`, quindi puo essere eseguito direttamente da Visual Studio.

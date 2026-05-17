@@ -200,8 +200,8 @@ Regole vincolanti:
 
 - `apiBaseUrl` e `mediaBaseUrl` devono poter puntare in modo esplicito all'origine backend canonica, senza assumere il same-origin come semantica implicita di prodotto;
 - `deploymentMode` deve distinguere almeno tra `direct-backend` ed `edge-rewrite`;
-- `same-origin-proxy` non è più il nome del comportamento canonico della 5.2, anche se potrà restare temporaneamente nel codice fino al riallineamento della FASE 6;
-- i path relativi `/api` e `/media` restano ammessi solo quando esiste una rewrite edge dichiarata e documentata.
+- `same-origin-proxy` non fa più parte del contratto runtime attuale; il runtime condiviso usa `direct-backend` come semantica primaria;
+- i path relativi `/api` e `/media` restano ammessi solo quando esiste una rewrite edge dichiarata e documentata tramite `deploymentMode = 'edge-rewrite'`.
 
 Sul backend la configurazione target deve essere separata in modo esplicito:
 

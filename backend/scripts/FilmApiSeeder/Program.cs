@@ -8,7 +8,8 @@ namespace FilmApiSeeder;
 internal static class Program
 {
     private const int MinimumMovies = 50;
-    private const int SeedDays = 7;
+    private const int SeedDays = 28;
+    private const int ComingSoonMovies = 8;
     private static readonly TimeZoneInfo RomeTimeZone = ResolveRomeTimeZone();
 
     public static async Task<int> Main(string[] args)
@@ -70,6 +71,8 @@ internal static class Program
 
             Console.WriteLine("Aggiornamento film e registi...");
             var seededFilms = await UpsertFilmsAsync(dbContext, tmdb, movieDetails, categorieByName, cancellationToken);
+            seededFilms = await PrepareComingSoonFilmsAsync(dbContext, seededFilms, cancellationToken);
+            await dbContext.SaveChangesAsync(cancellationToken);
 
             Console.WriteLine("Aggiornamento cinema e sale...");
             var saleByCinemaCode = await UpsertCinemasAndSaleAsync(dbContext, cancellationToken);
@@ -241,7 +244,7 @@ internal static class Program
             film.DescrizioneLunga = Truncate(details.Overview, 2000);
             film.CastText = BuildCastText(details.Credits.Cast);
             film.CopertinaPath = details.PosterFullUrl;
-            film.FilmatoPath = null;
+            film.FilmatoPath = details.TrailerUrl;
 
             await dbContext.SaveChangesAsync(cancellationToken);
 
@@ -275,6 +278,69 @@ internal static class Program
 
         await dbContext.SaveChangesAsync(cancellationToken);
         return seededFilms;
+    }
+
+    private static async Task<List<SeededFilm>> PrepareComingSoonFilmsAsync(
+        FilmDbContext dbContext,
+        List<SeededFilm> seededFilms,
+        CancellationToken cancellationToken)
+    {
+        if (seededFilms.Count == 0)
+        {
+            return seededFilms;
+        }
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var filmIds = seededFilms.Select(f => f.Film.Id).ToList();
+        var protectedFilmIds = await dbContext.Shows
+            .Where(s => filmIds.Contains(s.FilmId) && s.State != ShowState.Cancelled)
+            .Where(s => dbContext.Biglietti.Any(b => b.ShowId == s.Id)
+                || dbContext.Ordini.Any(o => o.ShowId == s.Id)
+                || dbContext.ShowPostiStato.Any(sp => sp.ShowId == s.Id)
+                || dbContext.ShowCancellations.Any(sc => sc.ShowId == s.Id))
+            .Select(s => s.FilmId)
+            .Distinct()
+            .ToHashSetAsync(cancellationToken);
+
+        var eligibleComingSoonFilms = seededFilms
+            .Where(f => !protectedFilmIds.Contains(f.Film.Id))
+            .OrderByDescending(f => f.Film.DataRilascio ?? DateOnly.MinValue)
+            .ThenBy(f => f.Film.Titolo)
+            .ToList();
+
+        var comingSoonIds = eligibleComingSoonFilms
+            .Take(Math.Min(ComingSoonMovies, eligibleComingSoonFilms.Count))
+            .Select(f => f.Film.Id)
+            .ToHashSet();
+
+        if (comingSoonIds.Count > 0)
+        {
+            var activeShowsToRemove = await dbContext.Shows
+                .Where(s => comingSoonIds.Contains(s.FilmId) && s.State != ShowState.Cancelled)
+                .ToListAsync(cancellationToken);
+
+            if (activeShowsToRemove.Count > 0)
+            {
+                dbContext.Shows.RemoveRange(activeShowsToRemove);
+            }
+        }
+
+        var releaseOffset = 2;
+        var preparedFilms = new List<SeededFilm>(seededFilms.Count);
+
+        foreach (var seededFilm in seededFilms)
+        {
+            var isComingSoonOnly = comingSoonIds.Contains(seededFilm.Film.Id);
+            if (isComingSoonOnly)
+            {
+                seededFilm.Film.DataRilascio = today.AddDays(releaseOffset);
+                releaseOffset = Math.Min(releaseOffset + 1, 14);
+            }
+
+            preparedFilms.Add(seededFilm with { IsComingSoonOnly = isComingSoonOnly });
+        }
+
+        return preparedFilms;
     }
 
     private static async Task<Regista> GetOrCreateDirectorAsync(
@@ -419,6 +485,12 @@ internal static class Program
         IReadOnlyDictionary<string, List<Sala>> saleByCinemaCode,
         CancellationToken cancellationToken)
     {
+        var scheduledFilms = seededFilms.Where(f => !f.IsComingSoonOnly).ToList();
+        if (scheduledFilms.Count == 0)
+        {
+            throw new InvalidOperationException("Impossibile generare la programmazione: nessun film disponibile per gli show.");
+        }
+
         var cinemas = await dbContext.Cinemas.AsNoTracking().ToListAsync(cancellationToken);
         var existingShows = await dbContext.Shows.ToListAsync(cancellationToken);
         var rawDefaultTicketPrice = Environment.GetEnvironmentVariable("DEFAULT_TICKET_PRICE");
@@ -443,7 +515,7 @@ internal static class Program
                     var slots = GetDailySlots(date, sala.TipoSala);
                     for (var slotIndex = 0; slotIndex < slots.Count; slotIndex++)
                     {
-                        var film = PickFilm(seededFilms, sala.TipoSala, cinemaIndex, dayOffset, slotIndex);
+                        var film = PickFilm(scheduledFilms, sala.TipoSala, cinemaIndex, dayOffset, slotIndex, date);
                         var startAtUtc = ConvertRomeLocalToUtc(date, slots[slotIndex]);
 
                         var existing = existingShows.FirstOrDefault(s =>
@@ -607,7 +679,7 @@ internal static class Program
         };
     }
 
-    private static SeededFilm PickFilm(IReadOnlyList<SeededFilm> seededFilms, TipoSala tipoSala, int cinemaIndex, int dayOffset, int slotIndex)
+    private static SeededFilm PickFilm(IReadOnlyList<SeededFilm> seededFilms, TipoSala tipoSala, int cinemaIndex, int dayOffset, int slotIndex, DateOnly scheduleDate)
     {
         var preferredCategories = tipoSala switch
         {
@@ -617,10 +689,20 @@ internal static class Program
         };
 
         var pool = seededFilms
+            .Where(f => !f.Film.DataRilascio.HasValue || f.Film.DataRilascio.Value <= scheduleDate)
             .Where(f => f.Categorie.Any(c => preferredCategories.Contains(c, StringComparer.OrdinalIgnoreCase)))
             .OrderByDescending(f => f.Film.DataRilascio)
             .ThenBy(f => f.Film.Titolo)
             .ToList();
+
+        if (pool.Count == 0)
+        {
+            pool = seededFilms
+                .Where(f => !f.Film.DataRilascio.HasValue || f.Film.DataRilascio.Value <= scheduleDate)
+                .OrderByDescending(f => f.Film.DataRilascio)
+                .ThenBy(f => f.Film.Titolo)
+                .ToList();
+        }
 
         if (pool.Count == 0)
         {
@@ -892,7 +974,7 @@ internal static class Program
         Console.WriteLine("  --help         Mostra questo help.");
     }
 
-    private sealed record SeededFilm(Film Film, IReadOnlyList<string> Categorie);
+    private sealed record SeededFilm(Film Film, IReadOnlyList<string> Categorie, bool IsComingSoonOnly = false);
     private sealed record SalaSeed(int NumeroProgressivo, TipoSala TipoSala, string Nome, decimal Supplemento);
     private sealed record SeatSeed(string Settore, int Fila, int Numero, int PosX, int PosY, bool IsWheelchair);
     private sealed record LayoutProfile(int TotalRows, int SideSeats, int CenterSeats, int SideRearSeats, int VipSeats);

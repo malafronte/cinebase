@@ -31,6 +31,7 @@ public class FilmSchedaDTO
     public int Id { get; set; }
     public string Titolo { get; set; } = string.Empty;
     public string? CopertinaPath { get; set; }
+    public string? FilmatoPath { get; set; }
     public int Durata { get; set; }
     public DateTime DataProduzione { get; set; }
     public DateOnly? DataRilascio { get; set; }

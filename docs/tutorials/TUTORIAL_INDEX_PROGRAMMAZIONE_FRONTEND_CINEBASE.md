@@ -606,7 +606,7 @@ Ogni card mostra:
 L’indicatore finale cambia in base al caso:
 
 - **Disponibile** nel cinema selezionato, con eventuale prossimo show;
-- **In uscita**, con data di rilascio;
+- **In uscita**, con data di rilascio e senza show pianificati;
 - **Non disponibile in questo cinema**.
 
 Questo è un buon esempio di rendering condizionale che usa lo stesso template visivo ma modifica il contenuto semantico in base ai dati ricevuti.

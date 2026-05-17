@@ -397,8 +397,8 @@ Strategia raccomandata:
 ### `In uscita`
 
 - film con `DataRilascio` compresa tra oggi e oggi + 14 giorni
-- non devono essere già in programmazione immediata nel cinema selezionato o, in assenza di cinema selezionato, non devono avere show attivi nel giorno corrente
-- se un film ha già show oggi, non deve stare in `In uscita`
+- non devono avere show schedulati nella rete cinema
+- se un film ha già uno show futuro associato, non deve stare in `In uscita`
 
 ### `Tutti i film`
 

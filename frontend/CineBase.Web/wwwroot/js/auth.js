@@ -1,11 +1,17 @@
-const AUTH_API_BASE_URL = window.CineBaseRuntime?.getApiBaseUrl?.() || '/api';
+const AUTH_API_BASE_URL = window.CineBaseRuntime?.getApiBaseUrl?.() || window.CineBaseRuntimeConfig?.apiBaseUrl || '';
 
 function buildAuthApiUrl(endpoint) {
   if (window.CineBaseRuntime?.buildApiUrl) {
     return window.CineBaseRuntime.buildApiUrl(endpoint);
   }
 
-  return `${AUTH_API_BASE_URL}${endpoint}`;
+  const normalizedBaseUrl = typeof AUTH_API_BASE_URL === 'string' ? AUTH_API_BASE_URL.trim().replace(/\/$/, '') : '';
+  if (normalizedBaseUrl) {
+    const normalizedEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+    return `${normalizedBaseUrl}${normalizedEndpoint}`;
+  }
+
+  throw new Error('CineBaseRuntimeConfig.apiBaseUrl non disponibile');
 }
 
 const Auth = {

@@ -174,6 +174,7 @@ public class ProgrammazioneIntegrationTests : IClassFixture<CustomWebApplication
         Assert.NotNull(payload);
         Assert.Equal(1, payload.Id);
         Assert.Equal("Film Uno", payload.Titolo);
+        Assert.Equal("https://www.youtube.com/watch?v=trailer-film-uno", payload.FilmatoPath);
         Assert.NotEmpty(payload.ShowCalendar);
     }
 
@@ -190,6 +191,20 @@ public class ProgrammazioneIntegrationTests : IClassFixture<CustomWebApplication
         Assert.NotNull(payload);
         Assert.NotNull(payload.CinemaSelezionato);
         Assert.Equal(1, payload.CinemaSelezionato.Id);
+    }
+
+    [Fact]
+    public async Task PG10B_GetProgrammazioneFilms_TabUscita_ExcludesFilmsWithFutureShowsInAnyCinema()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedUpcomingFilmsWithFutureShowAsync(db));
+
+        var client = _factory.CreateAnonymousClient();
+        var response = await client.GetAsync("/programmazione/films?tab=uscita");
+
+        response.EnsureSuccessStatusCode();
+        var payload = await response.Content.ReadFromJsonAsync<ProgrammazioneFilmPagedResultDTO>();
+        Assert.NotNull(payload);
+        Assert.Empty(payload.Items);
     }
 
     [Fact]
@@ -377,7 +392,8 @@ public class ProgrammazioneIntegrationTests : IClassFixture<CustomWebApplication
             Durata = 120,
             DescrizioneLunga = "Descrizione lunga del film uno",
             CastText = "Attore Uno, Attore Due, Attore Tre",
-            DataRilascio = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-5))
+            DataRilascio = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-5)),
+            FilmatoPath = "https://www.youtube.com/watch?v=trailer-film-uno"
         };
         var film2 = new Film
         {
@@ -387,7 +403,8 @@ public class ProgrammazioneIntegrationTests : IClassFixture<CustomWebApplication
             Durata = 90,
             DescrizioneLunga = "Descrizione del film due",
             CastText = "Attore Quattro",
-            DataRilascio = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-10))
+            DataRilascio = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-10)),
+            FilmatoPath = "https://www.youtube.com/watch?v=trailer-film-due"
         };
         db.Films.AddRange(film1, film2);
         await db.SaveChangesAsync();
@@ -499,6 +516,44 @@ public class ProgrammazioneIntegrationTests : IClassFixture<CustomWebApplication
             SalaId = sala.Id,
             FilmId = upcomingFilm.Id,
             StartAtUtc = DateTime.UtcNow.AddDays(2),
+            DurataMinutiSnapshot = 120,
+            PrezzoBase = 10,
+            SupplementoSala = 0
+        });
+        await db.SaveChangesAsync();
+    }
+
+    private async Task SeedUpcomingFilmsWithFutureShowAsync(FilmAPI.Data.FilmDbContext db)
+    {
+        var regista = new Regista { Nome = "Regista", Cognome = "Test", Nazionalita = "IT" };
+        db.Registi.Add(regista);
+        await db.SaveChangesAsync();
+
+        var cinema = new Cinema { Nome = "Cinema Futuro", Indirizzo = "Via Test 9", Citta = "Roma" };
+        db.Cinemas.Add(cinema);
+        await db.SaveChangesAsync();
+
+        var sala = new Sala { CinemaId = cinema.Id, NumeroProgressivo = 1, TipoSala = TipoSala.DueD, Nome = "Sala 1", Supplemento = 0, IsAttiva = true };
+        db.Sale.Add(sala);
+        await db.SaveChangesAsync();
+
+        var upcomingFilm = new Film
+        {
+            Titolo = "Film Futuro Con Show Domani",
+            DataProduzione = new DateTime(2025, 1, 1),
+            RegistaId = regista.Id,
+            Durata = 120,
+            DataRilascio = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(7))
+        };
+        db.Films.Add(upcomingFilm);
+        await db.SaveChangesAsync();
+
+        db.Shows.Add(new Show
+        {
+            CinemaId = cinema.Id,
+            SalaId = sala.Id,
+            FilmId = upcomingFilm.Id,
+            StartAtUtc = DateTime.UtcNow.AddDays(1),
             DurataMinutiSnapshot = 120,
             PrezzoBase = 10,
             SupplementoSala = 0
