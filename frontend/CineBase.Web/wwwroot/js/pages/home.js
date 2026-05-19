@@ -46,8 +46,7 @@ async function loadFeaturedFilms() {
     initFeaturedFilms(featured);
   } catch (error) {
     handleApiError(error);
-    featuredGrid.innerHTML =
-      '<p class="text-brand-on-surface col-span-full text-center">Errore nel caricamento dei film in evidenza</p>';
+    featuredGrid.replaceChildren(createFeaturedMessage('Errore nel caricamento dei film in evidenza'));
   }
 }
 
@@ -102,15 +101,6 @@ function getDirectorName(film) {
   return nestedName || "Regista sconosciuto";
 }
 
-function escapeHtml(value) {
-  return String(value == null ? '' : value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
 function sanitizeUrl(url, fallback) {
   try {
     const parsed = new URL(url, window.location.origin);
@@ -122,6 +112,46 @@ function sanitizeUrl(url, fallback) {
   }
 
   return fallback;
+}
+
+function createIcon(className) {
+  const icon = document.createElement('i');
+  icon.className = className;
+  return icon;
+}
+
+function createFeaturedMessage(text) {
+  const message = document.createElement('p');
+  message.className = 'text-brand-on-surface col-span-full text-center';
+  message.textContent = text;
+  return message;
+}
+
+function createMetaItem(iconClass, text) {
+  const item = document.createElement('span');
+  item.append(createIcon(iconClass), document.createTextNode(text));
+  return item;
+}
+
+function createCategoryBadges(categories, fallbackText) {
+  const fragment = document.createDocumentFragment();
+
+  if (categories.length) {
+    categories.forEach((category) => {
+      const badge = document.createElement('span');
+      badge.className = 'bg-brand-surface/80 backdrop-blur-sm text-brand-on-surface text-xs px-2 py-0.5 rounded';
+      badge.textContent = category?.nome || '';
+      fragment.appendChild(badge);
+    });
+
+    return fragment;
+  }
+
+  const fallbackBadge = document.createElement('span');
+  fallbackBadge.className = 'bg-brand-gold text-xs font-bold px-2 py-1 rounded';
+  fallbackBadge.textContent = fallbackText;
+  fragment.appendChild(fallbackBadge);
+  return fragment;
 }
 
 function bindFeaturedCardEvents(container) {
@@ -146,8 +176,7 @@ function initFeaturedFilms(entries) {
   featuredEntries = entries;
   if (!featuredEntries.length) {
     const featuredGrid = document.getElementById("featured-grid");
-    featuredGrid.innerHTML =
-      '<p class="text-brand-on-surface col-span-full text-center">Nessun film disponibile</p>';
+    featuredGrid.replaceChildren(createFeaturedMessage('Nessun film disponibile'));
     return;
   }
 
@@ -187,16 +216,16 @@ function updateFeaturedDisplay(activeIndex) {
 
   const heroEntry = featuredEntries[activeIndex];
   const sideEntries = featuredEntries.filter((_, idx) => idx !== activeIndex);
-  featuredGrid.innerHTML = `
-    ${renderHeroCard(heroEntry.film, heroEntry.score)}
-    <div class="lg:col-span-1 flex flex-col gap-4 lg:gap-[18px] h-full">
-      ${sideEntries.map((entry, idx) => {
-        // Re-calcoliamo l'indice originale per il click handler
-        const originalIndex = featuredEntries.indexOf(entry);
-        return renderCompactCard(entry.film, entry.score, originalIndex);
-      }).join("")}
-    </div>
-  `;
+
+  const sideContainer = document.createElement('div');
+  sideContainer.className = 'lg:col-span-1 flex flex-col gap-4 lg:gap-[18px] h-full';
+
+  sideEntries.forEach((entry) => {
+    const originalIndex = featuredEntries.indexOf(entry);
+    sideContainer.appendChild(renderCompactCard(entry.film, entry.score, originalIndex));
+  });
+
+  featuredGrid.replaceChildren(renderHeroCard(heroEntry.film, heroEntry.score), sideContainer);
 
   bindFeaturedCardEvents(featuredGrid);
 }
@@ -206,76 +235,128 @@ function renderHeroCard(film, score) {
   const subBadge = score > 0 ? `${score} spettacoli` : "";
   const programmazionePath = window.Routes?.getPath?.(window.Routes.NAMES.PROGRAMMAZIONE) || "/programmazione";
   const categorie = film.categorie || [];
-  const safeProgrammazionePath = escapeHtml(programmazionePath);
-  const safeTitle = escapeHtml(film?.titolo || 'Film');
-  const safeDirector = escapeHtml(getDirectorName(film));
-  const safeImageUrl = escapeHtml(sanitizeUrl(getCoverImage(film.copertinaPath), '/assets/images/defaults/cover-default.jpg'));
-  const safeDuration = Number.isFinite(Number(film?.durata)) ? `${Number(film.durata)} min` : '';
-  const badgeHtml = categorie.length
-    ? categorie.map(c => `<span class="bg-brand-surface/80 backdrop-blur-sm text-brand-on-surface text-xs px-2 py-0.5 rounded">${escapeHtml(c.nome || '')}</span>`).join('')
-    : `<span class="bg-brand-gold text-xs font-bold px-2 py-1 rounded">${escapeHtml(film.genere || "Film")}</span>`;
+  const title = film?.titolo || 'Film';
+  const director = getDirectorName(film);
+  const imageUrl = sanitizeUrl(getCoverImage(film.copertinaPath), '/assets/images/defaults/cover-default.jpg');
+  const duration = Number.isFinite(Number(film?.durata)) ? `${Number(film.durata)} min` : '';
   
   const isLoggedIn = typeof Auth !== 'undefined' && Auth?.isLoggedIn?.() || false;
-  const cta = isLoggedIn
-    ? `<a href="${safeProgrammazionePath}" class="btn-gold shadow-lg transform transition-transform hover:scale-105">Vai alla Programmazione</a>`
-    : `<a href="${safeProgrammazionePath}" class="btn-outline-brand-light transform transition-transform hover:scale-105 backdrop-blur-sm">Scopri Orari</a>`;
 
-  return `
-    <div class="card-elevated overflow-hidden group transition-all lg:col-span-2 relative w-full max-w-full h-[118vw] min-h-[420px] max-h-[780px] lg:h-[930px] lg:max-h-none rounded-xl animate-fade-in">
-      <div class="absolute inset-0 bg-slate-950">
-        <img src="${safeImageUrl}"
-             alt="${safeTitle}"
-              class="w-full h-full object-contain sm:object-cover object-top group-hover:scale-105 transition-transform duration-700 ease-out opacity-90">
-        <!-- Gradiente scuro sul fondo per leggibilita migliorata anche col tema chiaro -->
-        <div class="absolute inset-0 bg-gradient-to-t from-gray-950 via-gray-950/30 to-transparent lg:via-transparent lg:bg-gradient-to-r lg:from-gray-950 lg:to-transparent opacity-50"></div>
-        <div class="absolute inset-0 bg-gradient-to-t from-gray-950/50 via-gray-950/20 to-transparent opacity-40"></div>
-      </div>
-      
-      <div class="absolute top-4 left-4 right-4 flex items-center justify-between z-10">
-        <span class="bg-brand-gold text-sm font-bold px-3 py-1 rounded shadow-md text-brand-dark">${badge}</span>
-        ${subBadge ? `<span class="bg-black/60 backdrop-blur-md text-white text-xs px-2 py-1 rounded border border-white/10">${subBadge}</span>` : ""}
-      </div>
+  const card = document.createElement('div');
+  card.className = 'card-elevated overflow-hidden group transition-all lg:col-span-2 relative w-full max-w-full h-[118vw] min-h-[420px] max-h-[780px] lg:h-[930px] lg:max-h-none rounded-xl animate-fade-in';
 
-      <div class="absolute bottom-0 left-0 right-0 p-6 lg:p-10 z-10 flex flex-col justify-end h-full">
-        <div class="flex flex-wrap gap-2 mb-3">
-          ${badgeHtml}
-        </div>
-        <h3 class="text-white font-bold text-3xl lg:text-5xl mb-3 drop-shadow-xl leading-tight line-clamp-2">${safeTitle}</h3>
-        <p class="text-gray-100 text-xl mb-6 flex items-center gap-4 font-medium drop-shadow-lg">
-          <span><i class="fa-solid fa-video mr-2 text-brand-gold"></i>${safeDirector}</span>
-          ${safeDuration ? `<span><i class="fa-regular fa-clock mr-1"></i>${safeDuration}</span>` : ""}
-        </p>
-        <div class="flex">
-          ${cta}
-        </div>
-      </div>
-    </div>
-  `;
+  const background = document.createElement('div');
+  background.className = 'absolute inset-0 bg-slate-950';
+
+  const image = document.createElement('img');
+  image.src = imageUrl;
+  image.alt = title;
+  image.className = 'w-full h-full object-contain sm:object-cover object-top group-hover:scale-105 transition-transform duration-700 ease-out opacity-90';
+
+  const topGradient = document.createElement('div');
+  topGradient.className = 'absolute inset-0 bg-gradient-to-t from-gray-950 via-gray-950/30 to-transparent lg:via-transparent lg:bg-gradient-to-r lg:from-gray-950 lg:to-transparent opacity-50';
+  const bottomGradient = document.createElement('div');
+  bottomGradient.className = 'absolute inset-0 bg-gradient-to-t from-gray-950/50 via-gray-950/20 to-transparent opacity-40';
+  background.append(image, topGradient, bottomGradient);
+
+  const badgesRow = document.createElement('div');
+  badgesRow.className = 'absolute top-4 left-4 right-4 flex items-center justify-between z-10';
+
+  const badgeElement = document.createElement('span');
+  badgeElement.className = 'bg-brand-gold text-sm font-bold px-3 py-1 rounded shadow-md text-brand-dark';
+  badgeElement.textContent = badge;
+  badgesRow.appendChild(badgeElement);
+
+  if (subBadge) {
+    const subBadgeElement = document.createElement('span');
+    subBadgeElement.className = 'bg-black/60 backdrop-blur-md text-white text-xs px-2 py-1 rounded border border-white/10';
+    subBadgeElement.textContent = subBadge;
+    badgesRow.appendChild(subBadgeElement);
+  }
+
+  const content = document.createElement('div');
+  content.className = 'absolute bottom-0 left-0 right-0 p-6 lg:p-10 z-10 flex flex-col justify-end h-full';
+
+  const categoryContainer = document.createElement('div');
+  categoryContainer.className = 'flex flex-wrap gap-2 mb-3';
+  categoryContainer.appendChild(createCategoryBadges(categorie, film.genere || 'Film'));
+
+  const titleElement = document.createElement('h3');
+  titleElement.className = 'text-white font-bold text-3xl lg:text-5xl mb-3 drop-shadow-xl leading-tight line-clamp-2';
+  titleElement.textContent = title;
+
+  const meta = document.createElement('p');
+  meta.className = 'text-gray-100 text-xl mb-6 flex items-center gap-4 font-medium drop-shadow-lg';
+  meta.appendChild(createMetaItem('fa-solid fa-video mr-2 text-brand-gold', director));
+  if (duration) {
+    meta.appendChild(createMetaItem('fa-regular fa-clock mr-1', duration));
+  }
+
+  const ctaContainer = document.createElement('div');
+  ctaContainer.className = 'flex';
+  const ctaLink = document.createElement('a');
+  ctaLink.href = programmazionePath;
+  ctaLink.className = isLoggedIn
+    ? 'btn-gold shadow-lg transform transition-transform hover:scale-105'
+    : 'btn-outline-brand-light transform transition-transform hover:scale-105 backdrop-blur-sm';
+  ctaLink.textContent = isLoggedIn ? 'Vai alla Programmazione' : 'Scopri Orari';
+  ctaContainer.appendChild(ctaLink);
+
+  content.append(categoryContainer, titleElement, meta, ctaContainer);
+  card.append(background, badgesRow, content);
+  return card;
 }
 
 function renderCompactCard(film, score, originalIndex) {
   const badge = score > 0 ? "In Programmazione" : "Novità";
-  const safeTitle = escapeHtml(film?.titolo || 'Film');
-  const safeDirector = escapeHtml(getDirectorName(film));
-  const safeImageUrl = escapeHtml(sanitizeUrl(getCoverImage(film.copertinaPath), '/assets/images/defaults/cover-default.jpg'));
-  
-  return `
-    <div class="card-elevated flex overflow-hidden group transition-all hover:ring-2 hover:ring-brand-gold/70 cursor-pointer animate-fade-in bg-brand-surface h-[180px] sm:h-[198px] lg:h-[213px]" data-featured-index="${originalIndex}" role="button" tabindex="0">
-      <div class="w-[28%] lg:w-[32%] bg-slate-800 relative overflow-hidden flex-shrink-0">
-        <img src="${safeImageUrl}"
-             alt="${safeTitle}"
-             class="w-full h-full object-cover object-center group-hover:scale-110 transition-transform duration-500">
-      </div>
-      <div class="p-3 lg:p-4 flex flex-col justify-center flex-1 overflow-hidden lg:justify-between">
-        <div class="flex justify-between items-start mb-1 lg:mb-2">
-          <span class="text-[10px] lg:text-[11px] uppercase tracking-wider text-brand-gold font-bold truncate pr-1">${badge}</span>
-          ${score > 0 ? `<span class="text-[10px] lg:text-[11px] text-brand-on-surface-variant font-medium flex-shrink-0"><i class="fa-solid fa-calendar-day mr-1"></i>${score}</span>` : ""}
-        </div>
-        <h3 class="text-brand-on-surface font-bold text-sm sm:text-base lg:text-[1.1rem] mb-1 line-clamp-2 group-hover:text-brand-gold transition-colors leading-tight">${safeTitle}</h3>
-        <p class="text-brand-on-surface-variant text-xs lg:text-[13px] font-medium truncate mt-auto"><i class="fa-solid fa-video text-[10px] mr-1 opacity-70"></i> ${safeDirector}</p>
-      </div>
-    </div>
-  `;
+  const title = film?.titolo || 'Film';
+  const director = getDirectorName(film);
+  const imageUrl = sanitizeUrl(getCoverImage(film.copertinaPath), '/assets/images/defaults/cover-default.jpg');
+
+  const card = document.createElement('div');
+  card.className = 'card-elevated flex overflow-hidden group transition-all hover:ring-2 hover:ring-brand-gold/70 cursor-pointer animate-fade-in bg-brand-surface h-[180px] sm:h-[198px] lg:h-[213px]';
+  card.dataset.featuredIndex = String(originalIndex);
+  card.setAttribute('role', 'button');
+  card.setAttribute('tabindex', '0');
+
+  const imageWrapper = document.createElement('div');
+  imageWrapper.className = 'w-[28%] lg:w-[32%] bg-slate-800 relative overflow-hidden flex-shrink-0';
+
+  const image = document.createElement('img');
+  image.src = imageUrl;
+  image.alt = title;
+  image.className = 'w-full h-full object-cover object-center group-hover:scale-110 transition-transform duration-500';
+  imageWrapper.appendChild(image);
+
+  const content = document.createElement('div');
+  content.className = 'p-3 lg:p-4 flex flex-col justify-center flex-1 overflow-hidden lg:justify-between';
+
+  const topRow = document.createElement('div');
+  topRow.className = 'flex justify-between items-start mb-1 lg:mb-2';
+
+  const badgeElement = document.createElement('span');
+  badgeElement.className = 'text-[10px] lg:text-[11px] uppercase tracking-wider text-brand-gold font-bold truncate pr-1';
+  badgeElement.textContent = badge;
+  topRow.appendChild(badgeElement);
+
+  if (score > 0) {
+    const scoreElement = document.createElement('span');
+    scoreElement.className = 'text-[10px] lg:text-[11px] text-brand-on-surface-variant font-medium flex-shrink-0';
+    scoreElement.append(createIcon('fa-solid fa-calendar-day mr-1'), document.createTextNode(String(score)));
+    topRow.appendChild(scoreElement);
+  }
+
+  const titleElement = document.createElement('h3');
+  titleElement.className = 'text-brand-on-surface font-bold text-sm sm:text-base lg:text-[1.1rem] mb-1 line-clamp-2 group-hover:text-brand-gold transition-colors leading-tight';
+  titleElement.textContent = title;
+
+  const directorElement = document.createElement('p');
+  directorElement.className = 'text-brand-on-surface-variant text-xs lg:text-[13px] font-medium truncate mt-auto';
+  directorElement.append(createIcon('fa-solid fa-video text-[10px] mr-1 opacity-70'), document.createTextNode(` ${director}`));
+
+  content.append(topRow, titleElement, directorElement);
+  card.append(imageWrapper, content);
+  return card;
 }
 
 window.handlePrenotaFilm = function(filmId) {

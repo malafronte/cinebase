@@ -77,3 +77,135 @@ window.CineBaseLegal = {
     { name: 'Geolocalizzazione', when: 'Dopo click esplicito "Usa la mia posizione"; riattivazione entro 7 giorni solo se il permesso browser è già concesso' }
   ]
 };
+
+function setLegalText(id, value) {
+  const element = document.getElementById(id);
+  if (element && value != null) {
+    element.textContent = value;
+  }
+}
+
+function appendLegalCell(row, text, className) {
+  const cell = document.createElement('td');
+  cell.className = className;
+  cell.textContent = text;
+  row.appendChild(cell);
+  return cell;
+}
+
+function initPrivacyLegalPage(legal) {
+  if (!document.getElementById('legal-privacy-version')) {
+    return;
+  }
+
+  setLegalText('legal-privacy-version', legal.documents?.privacyPolicy?.version);
+  setLegalText('legal-effective-date', legal.effectiveDate);
+  setLegalText('legal-ragione-sociale', legal.titolare?.ragioneSociale);
+  setLegalText('legal-sede', legal.titolare?.sede);
+  setLegalText('legal-piva', legal.titolare?.piva);
+  setLegalText('legal-email', legal.titolare?.email);
+  setLegalText('legal-pec', legal.titolare?.pec);
+  setLegalText('legal-referente', legal.privacyOffice?.referente);
+  setLegalText('legal-diritti-email', legal.privacyOffice?.email);
+  setLegalText('legal-telefono', legal.privacyOffice?.telefono);
+
+  const dpoSection = document.getElementById('dpo-section');
+  if (!legal.dpo?.enabled) {
+    dpoSection?.classList.add('hidden');
+  } else {
+    setLegalText('legal-dpo-nome', legal.dpo?.referente);
+    setLegalText('legal-dpo-email', legal.dpo?.email);
+  }
+
+  const responsabiliList = document.getElementById('legal-responsabili-list');
+  if (responsabiliList && Array.isArray(legal.responsabiliEsterni) && responsabiliList.children.length === 0) {
+    legal.responsabiliEsterni.forEach((responsabile) => {
+      const item = document.createElement('li');
+      item.textContent = `${responsabile.nome} — ${responsabile.ruolo}`;
+      responsabiliList.appendChild(item);
+    });
+  }
+
+  const integrationsList = document.getElementById('legal-integrations-list');
+  if (integrationsList && Array.isArray(legal.userTriggeredIntegrations) && integrationsList.children.length === 0) {
+    legal.userTriggeredIntegrations.forEach((integration) => {
+      const item = document.createElement('li');
+      item.textContent = `${integration.name} (${integration.when})`;
+      integrationsList.appendChild(item);
+    });
+  }
+}
+
+function initCookieLegalPage(legal) {
+  if (!document.getElementById('legal-cookie-version')) {
+    return;
+  }
+
+  setLegalText('legal-cookie-version', legal.documents?.cookiePolicy?.version || '');
+  setLegalText('legal-effective-date', legal.effectiveDate || '');
+
+  const localStorageTable = document.getElementById('ls-keys-table');
+  if (localStorageTable && Array.isArray(legal.localStorageKeys) && localStorageTable.children.length === 0) {
+    legal.localStorageKeys.forEach((entry) => {
+      const row = document.createElement('tr');
+      row.className = 'border-b border-brand-outline-variant/10';
+      appendLegalCell(row, entry.key, 'py-2 px-3 font-mono text-xs');
+      appendLegalCell(row, entry.purpose, 'py-2 px-3');
+
+      const categoryCell = document.createElement('td');
+      categoryCell.className = 'py-2 px-3';
+      const badge = document.createElement('span');
+      badge.className = 'badge-brand px-2 py-0.5 rounded-full text-xs';
+      badge.textContent = entry.category;
+      categoryCell.appendChild(badge);
+      row.appendChild(categoryCell);
+
+      appendLegalCell(row, entry.retention, 'py-2 px-3');
+      localStorageTable.appendChild(row);
+    });
+  }
+
+  const thirdPartyTable = document.getElementById('third-party-table');
+  if (thirdPartyTable && Array.isArray(legal.thirdPartyResources) && thirdPartyTable.children.length === 0) {
+    legal.thirdPartyResources.forEach((resource) => {
+      const row = document.createElement('tr');
+      row.className = 'border-b border-brand-outline-variant/10';
+      appendLegalCell(row, resource.url, 'py-2 px-3 font-mono text-xs');
+      appendLegalCell(row, resource.type, 'py-2 px-3');
+      appendLegalCell(row, resource.scope, 'py-2 px-3');
+      thirdPartyTable.appendChild(row);
+    });
+  }
+
+  const integrationsList = document.getElementById('integrations-list');
+  if (integrationsList && Array.isArray(legal.userTriggeredIntegrations) && integrationsList.children.length === 0) {
+    legal.userTriggeredIntegrations.forEach((integration) => {
+      const item = document.createElement('li');
+      const name = document.createElement('strong');
+      name.textContent = integration.name;
+      item.appendChild(name);
+      item.appendChild(document.createTextNode(`: ${integration.when}`));
+      integrationsList.appendChild(item);
+    });
+  }
+}
+
+function initTermsLegalPage(legal) {
+  if (!document.getElementById('legal-terms-version')) {
+    return;
+  }
+
+  setLegalText('legal-terms-version', legal.documents?.termsConditions?.version || '');
+  setLegalText('legal-effective-date', legal.effectiveDate || '');
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const legal = window.CineBaseLegal;
+  if (!legal) {
+    return;
+  }
+
+  initPrivacyLegalPage(legal);
+  initCookieLegalPage(legal);
+  initTermsLegalPage(legal);
+});

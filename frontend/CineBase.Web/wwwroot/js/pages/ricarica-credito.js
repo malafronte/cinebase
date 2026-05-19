@@ -9,6 +9,21 @@ function normalizeCollection(data) {
   return [];
 }
 
+function createTextCell(className, text) {
+  const cell = document.createElement('td');
+  cell.className = className;
+  cell.textContent = String(text ?? '');
+  return cell;
+}
+
+function createMessageRow(colSpan, message, textClass) {
+  const row = document.createElement('tr');
+  const cell = createTextCell(`px-6 py-4 text-center ${textClass}`, message);
+  cell.colSpan = colSpan;
+  row.appendChild(cell);
+  return row;
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
   await loadCinemas();
   populateCinemaSelect();
@@ -49,8 +64,21 @@ async function loadCinemas() {
 function populateCinemaSelect() {
   const select = document.getElementById('ricarica-cinema');
   if (!select) return;
-  select.innerHTML = '<option value="">Nessuno</option>' +
-    allCinemas.map(c => `<option value="${c.id}">${c.nome} - ${c.citta}</option>`).join('');
+
+  const options = document.createDocumentFragment();
+  const emptyOption = document.createElement('option');
+  emptyOption.value = '';
+  emptyOption.textContent = 'Nessuno';
+  options.appendChild(emptyOption);
+
+  allCinemas.forEach((cinema) => {
+    const option = document.createElement('option');
+    option.value = String(cinema.id ?? '');
+    option.textContent = `${cinema.nome || ''} - ${cinema.citta || ''}`;
+    options.appendChild(option);
+  });
+
+  select.replaceChildren(options);
 }
 
 async function searchUser() {
@@ -73,30 +101,46 @@ async function searchUser() {
     }
 
     resultsArea.classList.remove('hidden');
-    results.innerHTML = users.map(u => `
-      <div class="card-elevated p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 cursor-pointer hover:ring-2 hover:ring-brand-gold/30 transition-all"
-        data-select-user-id="${escapeHtml(u.id)}"
-        data-select-user-email="${escapeHtml(u.email)}"
-        data-select-user-name="${escapeHtml(`${u.nome || ''} ${u.cognome || ''}`.trim())}"
-        data-select-user-saldo="${escapeHtml((u.creditoResiduo || 0).toFixed(2))}">
-        <div>
-          <p class="text-sm font-medium text-brand-on-surface">${escapeHtml(`${u.nome || ''} ${u.cognome || ''}`.trim())}</p>
-          <p class="text-xs text-brand-on-surface-variant">${escapeHtml(u.email)}</p>
-        </div>
-        <div class="text-right">
-          <p class="text-xs text-brand-on-surface-variant">Saldo attuale</p>
-          <p class="text-lg font-bold text-brand-gold">&euro;${escapeHtml((u.creditoResiduo || 0).toFixed(2))}</p>
-        </div>
-      </div>
-    `).join('');
+    const fragment = document.createDocumentFragment();
+
+    users.forEach((user) => {
+      const fullName = `${user.nome || ''} ${user.cognome || ''}`.trim();
+      const saldo = Number(user.creditoResiduo || 0).toFixed(2);
+
+      const card = document.createElement('div');
+      card.className = 'card-elevated p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 cursor-pointer hover:ring-2 hover:ring-brand-gold/30 transition-all';
+      card.dataset.selectUserId = String(user.id ?? '');
+      card.dataset.selectUserEmail = user.email || '';
+      card.dataset.selectUserName = fullName;
+      card.dataset.selectUserSaldo = saldo;
+
+      const info = document.createElement('div');
+      const name = document.createElement('p');
+      name.className = 'text-sm font-medium text-brand-on-surface';
+      name.textContent = fullName;
+      const emailElement = document.createElement('p');
+      emailElement.className = 'text-xs text-brand-on-surface-variant';
+      emailElement.textContent = user.email || '';
+      info.append(name, emailElement);
+
+      const balance = document.createElement('div');
+      balance.className = 'text-right';
+      const balanceLabel = document.createElement('p');
+      balanceLabel.className = 'text-xs text-brand-on-surface-variant';
+      balanceLabel.textContent = 'Saldo attuale';
+      const balanceValue = document.createElement('p');
+      balanceValue.className = 'text-lg font-bold text-brand-gold';
+      balanceValue.textContent = `\u20AC${saldo}`;
+      balance.append(balanceLabel, balanceValue);
+
+      card.append(info, balance);
+      fragment.appendChild(card);
+    });
+
+    results.replaceChildren(fragment);
   } catch (error) {
     handleApiError(error);
   }
-}
-
-function escapeHtml(text) {
-  if (!text) return '';
-  return String(text).replace(/&/g, '&amp;').replace(/'/g, '&#39;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 function selectUser(id, email, name, saldo) {
@@ -160,29 +204,31 @@ async function loadRicaricheHistory(email) {
 
   try {
     const movimenti = normalizeCollection(await API.getRicariche(email || undefined));
-    if (!movimenti.length) {
-      tableBody.innerHTML = '<tr><td colspan="5" class="px-6 py-4 text-center text-brand-on-surface-variant">Nessuna ricarica trovata</td></tr>';
+    const ricariche = movimenti.filter(m => m.tipo === 'Ricarica' || m.tipo === 'TopUp' || m.importo > 0);
+
+    if (!ricariche.length) {
+      tableBody.replaceChildren(createMessageRow(5, 'Nessuna ricarica trovata', 'text-brand-on-surface-variant'));
       return;
     }
 
-    const ricariche = movimenti.filter(m => m.tipo === 'Ricarica' || m.tipo === 'TopUp' || m.importo > 0);
+    const fragment = document.createDocumentFragment();
 
-    tableBody.innerHTML = ricariche.slice(0, 20).map(m => {
-      const date = m.createdAtUtc ? formatDate(m.createdAtUtc) : '-';
-      const operatorName = m.operatoreEmail || '-';
-      const note = m.note || '-';
-      return `
-        <tr class="row-hover">
-          <td class="px-6 py-3 whitespace-nowrap text-sm text-brand-on-surface-variant">${date}</td>
-          <td class="px-6 py-3 whitespace-nowrap text-sm text-brand-on-surface">${m.userEmail || '-'}</td>
-          <td class="px-6 py-3 whitespace-nowrap text-sm font-medium text-brand-emerald">&euro;${(m.importo || 0).toFixed(2)}</td>
-          <td class="px-6 py-3 whitespace-nowrap text-sm text-brand-on-surface-variant">${operatorName}</td>
-          <td class="px-6 py-3 text-sm text-brand-on-surface-variant max-w-xs truncate">${note}</td>
-        </tr>
-      `;
-    }).join('');
+    ricariche.slice(0, 20).forEach((movimento) => {
+      const row = document.createElement('tr');
+      row.className = 'row-hover';
+      row.append(
+        createTextCell('px-6 py-3 whitespace-nowrap text-sm text-brand-on-surface-variant', movimento.createdAtUtc ? formatDate(movimento.createdAtUtc) : '-'),
+        createTextCell('px-6 py-3 whitespace-nowrap text-sm text-brand-on-surface', movimento.userEmail || '-'),
+        createTextCell('px-6 py-3 whitespace-nowrap text-sm font-medium text-brand-emerald', `\u20AC${(movimento.importo || 0).toFixed(2)}`),
+        createTextCell('px-6 py-3 whitespace-nowrap text-sm text-brand-on-surface-variant', movimento.operatoreEmail || '-'),
+        createTextCell('px-6 py-3 text-sm text-brand-on-surface-variant max-w-xs truncate', movimento.note || '-')
+      );
+      fragment.appendChild(row);
+    });
+
+    tableBody.replaceChildren(fragment);
   } catch (error) {
     handleApiError(error);
-    tableBody.innerHTML = '<tr><td colspan="5" class="px-6 py-4 text-center text-brand-error">Errore nel caricamento storico</td></tr>';
+    tableBody.replaceChildren(createMessageRow(5, 'Errore nel caricamento storico', 'text-brand-error'));
   }
 }

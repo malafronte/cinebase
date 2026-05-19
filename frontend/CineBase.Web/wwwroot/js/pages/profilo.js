@@ -30,6 +30,225 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
+function createElement(tagName, className, textContent) {
+  const element = document.createElement(tagName);
+  if (className) element.className = className;
+  if (textContent != null) element.textContent = String(textContent);
+  return element;
+}
+
+function createIcon(className) {
+  return createElement('i', className);
+}
+
+function replaceElementChildren(element, ...children) {
+  if (!element) return;
+  element.replaceChildren(...children.filter(Boolean));
+}
+
+function createTextMessage(className, text, iconClassName) {
+  const message = createElement('p', className);
+  if (iconClassName) message.append(createIcon(iconClassName), document.createTextNode(text));
+  else message.textContent = text;
+  return message;
+}
+
+function createEmptyState(iconClassName, title, message) {
+  const wrapper = createElement('div', 'text-center py-8 text-brand-on-surface-variant');
+  const icon = createIcon(iconClassName);
+  icon.classList.add('text-4xl', 'mb-3', 'opacity-40');
+  wrapper.append(
+    icon,
+    createElement('p', 'font-medium', title),
+    createElement('p', 'text-sm mt-1', message)
+  );
+  return wrapper;
+}
+
+function createActionLink(href, className, iconClassName, text, title) {
+  const link = createElement('a', className);
+  link.href = href;
+  if (title) {
+    link.title = title;
+    link.setAttribute('aria-label', title);
+  }
+  if (iconClassName) link.appendChild(createIcon(iconClassName));
+  if (text) link.appendChild(document.createTextNode(text));
+  return link;
+}
+
+function setButtonIconText(button, iconClassName, text) {
+  if (!button) return;
+  button.replaceChildren();
+  button.append(createIcon(iconClassName), document.createTextNode(text));
+}
+
+function setButtonLabelWithChevron(button, iconClassName, text) {
+  if (!button) return;
+  const label = createElement('span');
+  label.append(createIcon(iconClassName), document.createTextNode(text));
+  button.replaceChildren(label, createIcon('fa-solid fa-chevron-right text-brand-on-surface-variant text-xs'));
+}
+
+function createStatusBadge(className, iconClassName, text) {
+  const badge = createElement('span', className);
+  if (iconClassName) badge.append(createIcon(iconClassName), document.createTextNode(text));
+  else badge.textContent = text;
+  return badge;
+}
+
+function createSecurityAlert(id, className, iconClassName, text, messageSpanId) {
+  const alert = createElement('div', className);
+  alert.id = id;
+  const icon = createIcon(iconClassName);
+  alert.appendChild(icon);
+  if (messageSpanId) {
+    const span = createElement('span', null, text);
+    span.id = messageSpanId;
+    alert.appendChild(span);
+  } else {
+    alert.appendChild(createElement('span', null, text));
+  }
+  return alert;
+}
+
+function createSummaryLine(iconClassName, text, className) {
+  const line = createElement('p', className || 'text-sm text-brand-on-surface-variant');
+  if (iconClassName) line.append(createIcon(iconClassName), document.createTextNode(text));
+  else line.textContent = text;
+  return line;
+}
+
+function createSecurityProviderRow(provider) {
+  const isGoogle = provider.provider === 'Google' || provider.provider === 'google';
+  const iconClassName = isGoogle ? 'fa-brands fa-google text-blue-500' : 'fa-brands fa-microsoft text-blue-600';
+  const bgClassName = isGoogle ? 'bg-blue-500/15' : 'bg-blue-600/15';
+  const row = createElement('div', 'flex items-center justify-between py-3 border-b border-brand-outline-variant/20');
+  const left = createElement('div', 'flex items-center gap-3');
+  const iconWrapper = createElement('div', `w-10 h-10 rounded-lg ${bgClassName} flex items-center justify-center`);
+  iconWrapper.appendChild(createIcon(iconClassName));
+  const details = createElement('div');
+  details.append(
+    createElement('p', 'font-medium text-brand-on-surface text-sm', isGoogle ? 'Google' : 'Microsoft'),
+    createElement('p', 'text-xs text-brand-on-surface-variant', `Collegato il ${new Date(provider.linkedAtUtc).toLocaleDateString('it-IT')}${provider.lastLoginAtUtc ? ' · Ultimo accesso: ' + new Date(provider.lastLoginAtUtc).toLocaleDateString('it-IT') : ''}`)
+  );
+  left.append(iconWrapper, details);
+  row.appendChild(left);
+  return row;
+}
+
+function createSecurityCard(isLocalEnabled, lastChangedText) {
+  const card = createElement('div', 'flex items-center justify-between py-3 border-b border-brand-outline-variant/20');
+  const left = createElement('div', 'flex items-center gap-3');
+  const iconWrapper = createElement('div', `w-10 h-10 rounded-lg ${isLocalEnabled ? 'bg-emerald-500/15' : 'bg-amber-500/15'} flex items-center justify-center`);
+  iconWrapper.appendChild(createIcon(isLocalEnabled ? 'fa-solid fa-lock text-emerald-500' : 'fa-solid fa-key text-amber-500'));
+  const details = createElement('div');
+  details.append(
+    createElement('p', 'font-medium text-brand-on-surface text-sm', isLocalEnabled ? 'Password locale' : 'Nessuna password locale'),
+    createElement('p', 'text-xs text-brand-on-surface-variant', isLocalEnabled ? `Ultimo cambio: ${lastChangedText}` : 'Accedi solo con provider esterni')
+  );
+  left.append(iconWrapper, details);
+
+  const badge = createStatusBadge(
+    `inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-semibold ${isLocalEnabled ? 'bg-emerald-500/15 text-emerald-500' : 'bg-amber-500/15 text-amber-500'}`,
+    isLocalEnabled ? 'fa-solid fa-check text-[10px]' : 'fa-solid fa-exclamation text-[10px]',
+    isLocalEnabled ? 'Attiva' : 'Non impostata'
+  );
+  card.append(left, badge);
+  return card;
+}
+
+function createChangePasswordSection() {
+  const outer = createElement('div', 'mt-4');
+  const section = createElement('div', 'border border-brand-outline-variant/20 rounded-xl p-4');
+  section.id = 'change-password-section';
+  section.appendChild(createElement('h3', 'font-semibold text-brand-on-surface mb-3', 'Cambia Password'));
+  section.append(
+    createSecurityAlert('cp-error', 'hidden bg-brand-error-container border border-brand-error/30 text-brand-error px-3 py-2 rounded-lg mb-3 text-xs', 'fa-solid fa-circle-exclamation mr-1', '', 'cp-error-msg'),
+    createSecurityAlert('cp-success', 'hidden bg-emerald-500/15 border border-emerald-500/30 text-emerald-500 px-3 py-2 rounded-lg mb-3 text-xs', 'fa-solid fa-check-circle mr-1', 'Password modificata. Effettua di nuovo il login.')
+  );
+
+  const fields = createElement('div', 'space-y-3');
+  [
+    ['cp-current', 'Password attuale', 'Password attuale', 'current-password', null],
+    ['cp-new', 'Nuova password', 'Minimo 8 caratteri', 'new-password', '8'],
+    ['cp-confirm', 'Conferma nuova password', 'Ripeti la password', 'new-password', null]
+  ].forEach(([id, labelText, placeholder, autocomplete, minLength]) => {
+    const field = createElement('div');
+    const label = createElement('label', 'block text-xs font-medium text-brand-on-surface-variant mb-1', labelText);
+    label.htmlFor = id;
+    const input = createElement('input', 'ghost-input w-full px-3 py-2 text-sm rounded-lg');
+    input.type = 'password';
+    input.id = id;
+    input.placeholder = placeholder;
+    input.autocomplete = autocomplete;
+    if (minLength) input.minLength = Number(minLength);
+    field.append(label, input);
+    fields.appendChild(field);
+  });
+  const button = createElement('button', 'btn-gold w-full py-2 text-sm font-semibold rounded-lg');
+  button.type = 'button';
+  button.id = 'cp-btn';
+  button.append(
+    createElement('span', null, 'Cambia Password'),
+    (() => {
+      const loader = createElement('span', 'hidden');
+      loader.id = 'cp-btn-loader';
+      loader.append(createIcon('fa-solid fa-spinner fa-spin mr-2'), document.createTextNode('Cambio in corso...'));
+      return loader;
+    })()
+  );
+  button.firstChild.id = 'cp-btn-text';
+  fields.appendChild(button);
+  section.appendChild(fields);
+  outer.appendChild(section);
+  return outer;
+}
+
+function createSetPasswordSection() {
+  const outer = createElement('div', 'mt-4');
+  const button = createElement('button', 'btn-gold w-full py-2 text-sm font-semibold rounded-lg');
+  button.type = 'button';
+  button.id = 'btn-set-password';
+  button.append(createIcon('fa-solid fa-key mr-2'), document.createTextNode('Imposta una password'));
+  outer.append(
+    button,
+    createElement('p', 'text-xs text-brand-on-surface-variant text-center mt-2', 'Riceverai un link via email per impostare una password locale'),
+    createSecurityAlert('sp-success', 'hidden bg-emerald-500/15 border border-emerald-500/30 text-emerald-500 px-3 py-2 rounded-lg mt-3 text-xs', 'fa-solid fa-check-circle mr-1', 'Link per impostare la password inviato via email.')
+  );
+  return outer;
+}
+
+function createPrivacySection() {
+  const section = createElement('div', 'mt-6 pt-4 border-t border-brand-outline-variant/20');
+  const title = createElement('h3', 'font-semibold text-brand-on-surface mb-3');
+  title.append(createIcon('fa-solid fa-shield-halved mr-2'), document.createTextNode('Privacy e dati'));
+  section.appendChild(title);
+
+  const actions = createElement('div', 'space-y-2');
+  const exportButton = createElement('button', 'ghost-input w-full text-left px-3 py-2 text-sm rounded-lg flex items-center justify-between hover:bg-brand-surface-container');
+  exportButton.type = 'button';
+  exportButton.id = 'btn-export-data';
+  const exportLabel = createElement('span');
+  exportLabel.append(createIcon('fa-solid fa-download mr-2'), document.createTextNode('Esporta i miei dati'));
+  exportButton.append(exportLabel, createIcon('fa-solid fa-chevron-right text-brand-on-surface-variant text-xs'));
+
+  const deleteButton = createElement('button', 'ghost-input w-full text-left px-3 py-2 text-sm rounded-lg flex items-center justify-between hover:bg-brand-error-container/50 text-red-600 dark:text-red-400');
+  deleteButton.type = 'button';
+  deleteButton.id = 'btn-delete-account';
+  const deleteLabel = createElement('span');
+  deleteLabel.append(createIcon('fa-solid fa-trash-can mr-2'), document.createTextNode('Cancella il mio account'));
+  deleteButton.append(deleteLabel, createIcon('fa-solid fa-chevron-right text-xs'));
+  actions.append(exportButton, deleteButton);
+  section.appendChild(actions);
+  section.append(
+    createSecurityAlert('export-success', 'hidden bg-emerald-500/15 border border-emerald-500/30 text-emerald-500 px-3 py-2 rounded-lg mt-3 text-xs', 'fa-solid fa-check-circle mr-1', 'Dati esportati con successo.'),
+    createSecurityAlert('deletion-success', 'hidden bg-emerald-500/15 border border-emerald-500/30 text-emerald-500 px-3 py-2 rounded-lg mt-3 text-xs', 'fa-solid fa-check-circle mr-1', 'Ti abbiamo inviato un\'email di conferma. Clicca il link per completare la cancellazione.'),
+    createSecurityAlert('gdpr-error', 'hidden bg-brand-error-container border border-brand-error/30 text-brand-error px-3 py-2 rounded-lg mt-3 text-xs', 'fa-solid fa-circle-exclamation mr-1', '', 'gdpr-error-msg')
+  );
+  return section;
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
   if (!Auth?.isLoggedIn?.()) {
     const redirectUrl = window.location.pathname + window.location.search;
@@ -224,43 +443,43 @@ async function loadCinemaPreferito() {
     const result = await API.getCinemaPreferito();
     cinemaPreferito = result;
     const cinemaPath = routePath(window.Routes?.NAMES.CINEMA_LIST, null, '/cinema');
-    const safeCinemaPath = escapeHtml(cinemaPath);
 
     if (result?.cinemaId) {
       localStorage.setItem(SELECTED_CINEMA_STORAGE_KEY, String(result.cinemaId));
     }
 
     if (!result || !result.cinemaId) {
-      container.innerHTML = `
-        <div class="text-center py-4">
-          <p class="text-sm text-brand-on-surface-variant mb-3">Nessun cinema preferito impostato</p>
-          <a href="${safeCinemaPath}" class="btn-gold-sm">
-            <i class="fa-solid fa-location-dot mr-1"></i>Scegli cinema
-          </a>
-        </div>`;
+      const wrapper = createElement('div', 'text-center py-4');
+      wrapper.append(
+        createElement('p', 'text-sm text-brand-on-surface-variant mb-3', 'Nessun cinema preferito impostato'),
+        createActionLink(cinemaPath, 'btn-gold-sm', 'fa-solid fa-location-dot mr-1', 'Scegli cinema')
+      );
+      replaceElementChildren(container, wrapper);
       return;
     }
 
     const cinema = result.cinema || {};
-    const safeCinemaName = escapeHtml(cinema.nome || 'Cinema');
-    const safeLocation = escapeHtml([cinema.citta, cinema.indirizzo].filter(Boolean).join(' - '));
-    const safePhone = escapeHtml(cinema.telefono || '');
-    container.innerHTML = `
-      <div class="flex items-start gap-4">
-        <div class="flex-shrink-0 w-12 h-12 rounded-xl bg-brand-gold/15 flex items-center justify-center">
-          <i class="fa-solid fa-location-dot text-brand-gold text-xl"></i>
-        </div>
-        <div class="flex-1 min-w-0">
-          <h3 class="font-semibold text-brand-on-surface truncate">${safeCinemaName}</h3>
-          <p class="text-sm text-brand-on-surface-variant">${safeLocation}</p>
-          ${safePhone ? `<p class="text-xs text-brand-on-surface-variant mt-1"><i class="fa-solid fa-phone mr-1"></i>${safePhone}</p>` : ''}
-        </div>
-        <a href="${safeCinemaPath}" class="btn-ghost text-xs" title="Cambia cinema preferito">
-          <i class="fa-solid fa-pen"></i>
-        </a>
-      </div>`;
+    const wrapper = createElement('div', 'flex items-start gap-4');
+    const iconWrapper = createElement('div', 'flex-shrink-0 w-12 h-12 rounded-xl bg-brand-gold/15 flex items-center justify-center');
+    iconWrapper.appendChild(createIcon('fa-solid fa-location-dot text-brand-gold text-xl'));
+
+    const details = createElement('div', 'flex-1 min-w-0');
+    details.append(
+      createElement('h3', 'font-semibold text-brand-on-surface truncate', cinema.nome || 'Cinema'),
+      createElement('p', 'text-sm text-brand-on-surface-variant', [cinema.citta, cinema.indirizzo].filter(Boolean).join(' - '))
+    );
+    if (cinema.telefono) {
+      details.appendChild(createSummaryLine('fa-solid fa-phone mr-1', cinema.telefono, 'text-xs text-brand-on-surface-variant mt-1'));
+    }
+
+    wrapper.append(
+      iconWrapper,
+      details,
+      createActionLink(cinemaPath, 'btn-ghost text-xs', 'fa-solid fa-pen', null, 'Cambia cinema preferito')
+    );
+    replaceElementChildren(container, wrapper);
   } catch {
-    container.innerHTML = `<p class="text-sm text-brand-on-surface-variant">Errore caricamento cinema preferito</p>`;
+    replaceElementChildren(container, createElement('p', 'text-sm text-brand-on-surface-variant', 'Errore caricamento cinema preferito'));
   }
 }
 
@@ -272,22 +491,23 @@ async function loadCredito() {
     const saldo = creditoData.saldoAttuale || 0;
     const movimenti = creditoData.movimenti || [];
 
-    let html = `
-      <div class="flex items-center justify-between mb-4">
-        <div>
-          <p class="text-sm text-brand-on-surface-variant">Saldo disponibile</p>
-          <p class="text-2xl font-bold text-brand-gold">${escapeHtml(formatCurrency(saldo))}</p>
-        </div>
-        <div class="w-12 h-12 rounded-xl bg-brand-gold/15 flex items-center justify-center">
-          <i class="fa-solid fa-wallet text-brand-gold text-xl"></i>
-        </div>
-      </div>`;
+    const fragment = document.createDocumentFragment();
+    const header = createElement('div', 'flex items-center justify-between mb-4');
+    const textBlock = createElement('div');
+    textBlock.append(
+      createElement('p', 'text-sm text-brand-on-surface-variant', 'Saldo disponibile'),
+      createElement('p', 'text-2xl font-bold text-brand-gold', formatCurrency(saldo))
+    );
+    const iconWrapper = createElement('div', 'w-12 h-12 rounded-xl bg-brand-gold/15 flex items-center justify-center');
+    iconWrapper.appendChild(createIcon('fa-solid fa-wallet text-brand-gold text-xl'));
+    header.append(textBlock, iconWrapper);
+    fragment.appendChild(header);
 
     if (movimenti.length > 0) {
       const recentMov = movimenti.slice(0, 5);
-      html += `<div class="border-t border-brand-outline-variant/20 pt-3 mt-3">
-        <p class="text-xs font-semibold text-brand-on-surface-variant uppercase tracking-wider mb-2">Ultimi movimenti</p>
-        <div class="space-y-2">`;
+      const movementsWrapper = createElement('div', 'border-t border-brand-outline-variant/20 pt-3 mt-3');
+      movementsWrapper.appendChild(createElement('p', 'text-xs font-semibold text-brand-on-surface-variant uppercase tracking-wider mb-2', 'Ultimi movimenti'));
+      const list = createElement('div', 'space-y-2');
 
       recentMov.forEach(m => {
         const isPositive = m.tipo === 'TopUp' || m.tipo === 'Refund';
@@ -295,29 +515,28 @@ async function loadCredito() {
         const color = isPositive ? 'text-emerald-500' : 'text-red-400';
         const sign = isPositive ? '+' : '';
         const date = new Date(m.createdAtUtc);
-        const safeLabel = escapeHtml(getMovimentoLabel(m.tipo));
-        const safeAmount = escapeHtml(`${sign}${formatCurrency(m.importo)}`);
-        const safeDate = escapeHtml(date.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }));
-
-        html += `
-          <div class="flex items-center justify-between text-sm">
-            <div class="flex items-center gap-2">
-              <i class="fa-solid ${icon} ${color} text-xs"></i>
-              <span class="text-brand-on-surface">${safeLabel}</span>
-            </div>
-            <div class="text-right">
-              <span class="${color} font-semibold">${safeAmount}</span>
-              <p class="text-xs text-brand-on-surface-variant">${safeDate}</p>
-            </div>
-          </div>`;
+        const row = createElement('div', 'flex items-center justify-between text-sm');
+        const left = createElement('div', 'flex items-center gap-2');
+        left.append(
+          createIcon(`fa-solid ${icon} ${color} text-xs`),
+          createElement('span', 'text-brand-on-surface', getMovimentoLabel(m.tipo))
+        );
+        const right = createElement('div', 'text-right');
+        right.append(
+          createElement('span', `${color} font-semibold`, `${sign}${formatCurrency(m.importo)}`),
+          createElement('p', 'text-xs text-brand-on-surface-variant', date.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }))
+        );
+        row.append(left, right);
+        list.appendChild(row);
       });
 
-      html += `</div></div>`;
+      movementsWrapper.appendChild(list);
+      fragment.appendChild(movementsWrapper);
     }
 
-    container.innerHTML = html;
+    replaceElementChildren(container, fragment);
   } catch {
-    container.innerHTML = `<p class="text-sm text-brand-on-surface-variant">Errore caricamento credito</p>`;
+    replaceElementChildren(container, createElement('p', 'text-sm text-brand-on-surface-variant', 'Errore caricamento credito'));
   }
 }
 
@@ -332,7 +551,7 @@ async function loadOrdini() {
     hidePagination('ordini');
     updateResultCount('ordini-count', 0, 'ordine', 'ordini');
     const container = document.getElementById('ordini-list');
-    container.innerHTML = `<p class="text-sm text-brand-error text-center py-4">Errore caricamento ordini</p>`;
+    replaceElementChildren(container, createElement('p', 'text-sm text-brand-error text-center py-4', 'Errore caricamento ordini'));
   }
 }
 
@@ -347,7 +566,7 @@ async function loadBiglietti() {
     hidePagination('biglietti');
     updateResultCount('biglietti-count', 0, 'biglietto', 'biglietti');
     const container = document.getElementById('biglietti-list');
-    container.innerHTML = `<p class="text-sm text-brand-error text-center py-4">Errore caricamento biglietti</p>`;
+    replaceElementChildren(container, createElement('p', 'text-sm text-brand-error text-center py-4', 'Errore caricamento biglietti'));
   }
 }
 
@@ -359,12 +578,7 @@ function renderOrdini() {
 
   if (!ordiniData.length) {
     hidePagination('ordini');
-    container.innerHTML = `
-      <div class="text-center py-8 text-brand-on-surface-variant">
-        <i class="fa-solid fa-receipt text-4xl mb-3 opacity-40"></i>
-        <p class="font-medium">Nessun ordine</p>
-        <p class="text-sm mt-1">I tuoi ordini appariranno qui</p>
-      </div>`;
+    replaceElementChildren(container, createEmptyState('fa-solid fa-receipt', 'Nessun ordine', 'I tuoi ordini appariranno qui'));
     return;
   }
 
@@ -373,7 +587,7 @@ function renderOrdini() {
   const startIndex = (ordiniCurrentPage - 1) * PROFILE_PAGE_SIZE;
   const pageItems = ordiniData.slice(startIndex, startIndex + PROFILE_PAGE_SIZE);
 
-  container.innerHTML = pageItems.map(renderOrdineCard).join('');
+  replaceElementChildren(container, ...pageItems.map(renderOrdineCard));
   bindOrdiniActions(container);
   updatePagination('ordini', ordiniCurrentPage, totalPages, ordiniData.length, startIndex + 1, startIndex + pageItems.length, 'ordini');
 }
@@ -397,44 +611,39 @@ function renderOrdineCard(o) {
   const startDate = new Date(o.startAtUtc);
   const dateStr = startDate.toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   const statoBadge = getStatoBadge(o.stato);
-  const safeFilmTitle = escapeHtml(o.filmTitolo || 'Film');
-  const safeCinemaName = escapeHtml(o.cinemaNome || 'Cinema');
-  const safeSalaName = escapeHtml(o.salaNome || 'Sala');
-  const safeDate = escapeHtml(dateStr);
   const ticketCount = Number.isFinite(Number(o.numeroBiglietti)) ? Number(o.numeroBiglietti) : 0;
-  const safeTotal = escapeHtml(formatCurrency(o.totaleLordo || 0));
-  const safeOrderCode = escapeHtml(o.codiceOrdine || '');
-  const safeOrderId = escapeHtml(String(o.id ?? ''));
-  const detailsHref = escapeHtml(routePath(window.Routes?.NAMES.PRENOTAZIONE_ESITO, { orderId: o.id }, `/prenotazione/esito/${encodeURIComponent(o.id)}`));
+  const card = createElement('div', 'border border-brand-outline-variant/20 rounded-xl p-4 mb-3 hover:bg-brand-surface-container-high/50 transition-colors');
+  const layout = createElement('div', 'flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-start');
+  const details = createElement('div', 'flex-1 min-w-0');
+  const titleRow = createElement('div', 'flex items-center gap-2 mb-1');
+  titleRow.append(createElement('h3', 'font-semibold text-brand-on-surface truncate', o.filmTitolo || 'Film'), statoBadge);
+  details.append(
+    titleRow,
+    createSummaryLine('fa-solid fa-location-dot mr-1', `${o.cinemaNome || 'Cinema'} - ${o.salaNome || 'Sala'}`),
+    createSummaryLine('fa-regular fa-calendar mr-1', dateStr)
+  );
 
-  return `
-    <div class="border border-brand-outline-variant/20 rounded-xl p-4 mb-3 hover:bg-brand-surface-container-high/50 transition-colors">
-      <div class="flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-start">
-        <div class="flex-1 min-w-0">
-          <div class="flex items-center gap-2 mb-1">
-            <h3 class="font-semibold text-brand-on-surface truncate">${safeFilmTitle}</h3>
-            ${statoBadge}
-          </div>
-          <p class="text-sm text-brand-on-surface-variant">
-            <i class="fa-solid fa-location-dot mr-1"></i>${safeCinemaName} - ${safeSalaName}
-          </p>
-          <p class="text-sm text-brand-on-surface-variant">
-            <i class="fa-regular fa-calendar mr-1"></i>${safeDate}
-          </p>
-          <div class="flex flex-wrap gap-3 mt-2 text-sm">
-            <span class="text-brand-on-surface-variant">
-              <i class="fa-solid fa-ticket mr-1"></i>${ticketCount} bigliett${ticketCount === 1 ? 'o' : 'i'}
-            </span>
-            <span class="text-brand-gold font-semibold">${safeTotal}</span>
-          </div>
-          <p class="text-xs text-brand-on-surface-variant mt-1 font-mono">${safeOrderCode}</p>
-        </div>
-        <div class="flex gap-1 sm:flex-col sm:ml-2 sm:flex-shrink-0">
-          ${o.stato === 'Paid' && safeOrderId ? `<button type="button" data-download-pdf="${safeOrderId}" class="btn-ghost text-xs" title="Scarica PDF"><i class="fa-solid fa-file-pdf mr-1"></i>PDF</button>` : ''}
-          <a href="${detailsHref}" class="btn-ghost text-xs" title="Dettagli"><i class="fa-solid fa-eye mr-1"></i>Dettagli</a>
-        </div>
-      </div>
-    </div>`;
+  const meta = createElement('div', 'flex flex-wrap gap-3 mt-2 text-sm');
+  meta.append(
+    createSummaryLine('fa-solid fa-ticket mr-1', `${ticketCount} bigliett${ticketCount === 1 ? 'o' : 'i'}`, 'text-brand-on-surface-variant'),
+    createElement('span', 'text-brand-gold font-semibold', formatCurrency(o.totaleLordo || 0))
+  );
+  details.append(meta, createElement('p', 'text-xs text-brand-on-surface-variant mt-1 font-mono', o.codiceOrdine || ''));
+
+  const actions = createElement('div', 'flex gap-1 sm:flex-col sm:ml-2 sm:flex-shrink-0');
+  if (o.stato === 'Paid' && o.id != null) {
+    const pdfButton = createElement('button', 'btn-ghost text-xs');
+    pdfButton.type = 'button';
+    pdfButton.setAttribute('data-download-pdf', String(o.id));
+    pdfButton.title = 'Scarica PDF';
+    pdfButton.append(createIcon('fa-solid fa-file-pdf mr-1'), document.createTextNode('PDF'));
+    actions.appendChild(pdfButton);
+  }
+  actions.appendChild(createActionLink(routePath(window.Routes?.NAMES.PRENOTAZIONE_ESITO, { orderId: o.id }, `/prenotazione/esito/${encodeURIComponent(o.id)}`), 'btn-ghost text-xs', 'fa-solid fa-eye mr-1', 'Dettagli', 'Dettagli'));
+
+  layout.append(details, actions);
+  card.appendChild(layout);
+  return card;
 }
 
 function renderBiglietti() {
@@ -445,12 +654,7 @@ function renderBiglietti() {
 
   if (!bigliettiData.length) {
     hidePagination('biglietti');
-    container.innerHTML = `
-      <div class="text-center py-8 text-brand-on-surface-variant">
-        <i class="fa-solid fa-ticket text-4xl mb-3 opacity-40"></i>
-        <p class="font-medium">Nessun biglietto</p>
-        <p class="text-sm mt-1">I tuoi biglietti appariranno qui dopo l'acquisto</p>
-      </div>`;
+    replaceElementChildren(container, createEmptyState('fa-solid fa-ticket', 'Nessun biglietto', 'I tuoi biglietti appariranno qui dopo l\'acquisto'));
     return;
   }
 
@@ -459,7 +663,7 @@ function renderBiglietti() {
   const startIndex = (bigliettiCurrentPage - 1) * PROFILE_PAGE_SIZE;
   const pageItems = bigliettiData.slice(startIndex, startIndex + PROFILE_PAGE_SIZE);
 
-  container.innerHTML = pageItems.map(renderBigliettoCard).join('');
+  replaceElementChildren(container, ...pageItems.map(renderBigliettoCard));
   updatePagination('biglietti', bigliettiCurrentPage, totalPages, bigliettiData.length, startIndex + 1, startIndex + pageItems.length, 'biglietti');
 }
 
@@ -468,42 +672,31 @@ function renderBigliettoCard(b) {
   const dateStr = startDate.toLocaleDateString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const statoClass = b.stato === 'Issued' ? 'text-emerald-500' : b.stato === 'Validated' ? 'text-blue-500' : 'text-brand-on-surface-variant';
   const statoLabel = b.stato === 'Issued' ? 'Emesso' : b.stato === 'Validated' ? 'Validato' : b.stato === 'Cancelled' ? 'Annullato' : b.stato;
-  const safeFilmTitle = escapeHtml(b.filmTitolo || 'Film');
-  const safeCinemaName = escapeHtml(b.cinemaNome || 'Cinema');
-  const safeSalaName = escapeHtml(b.salaNome || 'Sala');
-  const safeDate = escapeHtml(dateStr);
-  const safeSeatLabel = escapeHtml(`${b.settore || 'Settore'} - Fila ${b.fila ?? '-'}, Posto ${b.numero ?? '-'}`);
-  const safePrice = escapeHtml(formatCurrency(b.prezzoTotale || 0));
-  const safeCode = escapeHtml(b.codiceBiglietto || '');
-  const validatedAt = b.validatoAtUtc
-    ? escapeHtml(new Date(b.validatoAtUtc).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }))
-    : '';
-
-  return `
-    <div class="border border-brand-outline-variant/20 rounded-xl p-4 mb-3 hover:bg-brand-surface-container-high/50 transition-colors">
-      <div class="flex justify-between items-start">
-        <div class="flex-1 min-w-0">
-          <div class="flex items-center gap-2 mb-1">
-            <h3 class="font-semibold text-brand-on-surface truncate">${safeFilmTitle}</h3>
-            <span class="${statoClass} text-xs font-semibold">${escapeHtml(statoLabel)}</span>
-          </div>
-          <p class="text-sm text-brand-on-surface-variant">
-            <i class="fa-solid fa-location-dot mr-1"></i>${safeCinemaName} - ${safeSalaName}
-          </p>
-          <p class="text-sm text-brand-on-surface-variant">
-            <i class="fa-regular fa-calendar mr-1"></i>${safeDate}
-          </p>
-          <div class="flex flex-wrap gap-3 mt-2 text-sm">
-            <span class="text-brand-on-surface-variant">
-              <i class="fa-solid fa-chair mr-1"></i>${safeSeatLabel}
-            </span>
-            <span class="text-brand-gold font-semibold">${safePrice}</span>
-          </div>
-          <p class="text-xs text-brand-on-surface-variant mt-1 font-mono">${safeCode}</p>
-          ${validatedAt ? `<p class="text-xs text-blue-500 mt-1"><i class="fa-solid fa-check mr-1"></i>Validato il ${validatedAt}</p>` : ''}
-        </div>
-      </div>
-    </div>`;
+  const card = createElement('div', 'border border-brand-outline-variant/20 rounded-xl p-4 mb-3 hover:bg-brand-surface-container-high/50 transition-colors');
+  const layout = createElement('div', 'flex justify-between items-start');
+  const details = createElement('div', 'flex-1 min-w-0');
+  const titleRow = createElement('div', 'flex items-center gap-2 mb-1');
+  titleRow.append(
+    createElement('h3', 'font-semibold text-brand-on-surface truncate', b.filmTitolo || 'Film'),
+    createElement('span', `${statoClass} text-xs font-semibold`, statoLabel)
+  );
+  details.append(
+    titleRow,
+    createSummaryLine('fa-solid fa-location-dot mr-1', `${b.cinemaNome || 'Cinema'} - ${b.salaNome || 'Sala'}`),
+    createSummaryLine('fa-regular fa-calendar mr-1', dateStr)
+  );
+  const meta = createElement('div', 'flex flex-wrap gap-3 mt-2 text-sm');
+  meta.append(
+    createSummaryLine('fa-solid fa-chair mr-1', `${b.settore || 'Settore'} - Fila ${b.fila ?? '-'}, Posto ${b.numero ?? '-'}`, 'text-brand-on-surface-variant'),
+    createElement('span', 'text-brand-gold font-semibold', formatCurrency(b.prezzoTotale || 0))
+  );
+  details.append(meta, createElement('p', 'text-xs text-brand-on-surface-variant mt-1 font-mono', b.codiceBiglietto || ''));
+  if (b.validatoAtUtc) {
+    details.appendChild(createSummaryLine('fa-solid fa-check mr-1', `Validato il ${new Date(b.validatoAtUtc).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}`, 'text-xs text-blue-500 mt-1'));
+  }
+  layout.appendChild(details);
+  card.appendChild(layout);
+  return card;
 }
 
 function updateResultCount(elementId, count, singularLabel, pluralLabel) {
@@ -586,157 +779,30 @@ async function loadSecurity() {
     securityData = await Auth.getAccountSecurity();
 
     if (!securityData) {
-      container.innerHTML = '<p class="text-sm text-brand-on-surface-variant">Errore caricamento informazioni di sicurezza</p>';
+      replaceElementChildren(container, createElement('p', 'text-sm text-brand-on-surface-variant', 'Errore caricamento informazioni di sicurezza'));
       return;
     }
 
     const providers = securityData.externalLogins || [];
     const hasLocal = securityData.localCredentialsEnabled;
     const hasSocial = providers.length > 0;
-
-    let html = '';
-
-    if (hasLocal) {
-      html += `
-        <div class="flex items-center justify-between py-3 border-b border-brand-outline-variant/20">
-          <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-lg bg-emerald-500/15 flex items-center justify-center">
-              <i class="fa-solid fa-lock text-emerald-500"></i>
-            </div>
-            <div>
-              <p class="font-medium text-brand-on-surface text-sm">Password locale</p>
-              <p class="text-xs text-brand-on-surface-variant">Ultimo cambio: ${securityData.passwordChangedAtUtc ? new Date(securityData.passwordChangedAtUtc).toLocaleDateString('it-IT') : 'Mai'}</p>
-            </div>
-          </div>
-          <span class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-500">
-            <i class="fa-solid fa-check text-[10px]"></i>Attiva
-          </span>
-        </div>`;
-    } else {
-      html += `
-        <div class="flex items-center justify-between py-3 border-b border-brand-outline-variant/20">
-          <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-lg bg-amber-500/15 flex items-center justify-center">
-              <i class="fa-solid fa-key text-amber-500"></i>
-            </div>
-            <div>
-              <p class="font-medium text-brand-on-surface text-sm">Nessuna password locale</p>
-              <p class="text-xs text-brand-on-surface-variant">Accedi solo con provider esterni</p>
-            </div>
-          </div>
-          <span class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-500">
-            <i class="fa-solid fa-exclamation text-[10px]"></i>Non impostata
-          </span>
-        </div>`;
-    }
-
-    providers.forEach(p => {
-      const isGoogle = p.provider === 'Google' || p.provider === 'google';
-      const isMicrosoft = p.provider === 'Microsoft' || p.provider === 'microsoft';
-      const icon = isGoogle ? 'fa-brands fa-google' : 'fa-brands fa-microsoft';
-      const color = isGoogle ? 'text-blue-500' : 'text-blue-600';
-      const bgColor = isGoogle ? 'bg-blue-500/15' : 'bg-blue-600/15';
-
-      html += `
-        <div class="flex items-center justify-between py-3 border-b border-brand-outline-variant/20">
-          <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-lg ${bgColor} flex items-center justify-center">
-              <i class="${icon} ${color}"></i>
-            </div>
-            <div>
-              <p class="font-medium text-brand-on-surface text-sm">${isGoogle ? 'Google' : 'Microsoft'}</p>
-              <p class="text-xs text-brand-on-surface-variant">Collegato il ${new Date(p.linkedAtUtc).toLocaleDateString('it-IT')}${p.lastLoginAtUtc ? ' · Ultimo accesso: ' + new Date(p.lastLoginAtUtc).toLocaleDateString('it-IT') : ''}</p>
-            </div>
-          </div>
-        </div>`;
-    });
-
+    const fragment = document.createDocumentFragment();
+    fragment.appendChild(createSecurityCard(hasLocal, securityData.passwordChangedAtUtc ? new Date(securityData.passwordChangedAtUtc).toLocaleDateString('it-IT') : 'Mai'));
+    providers.forEach((provider) => fragment.appendChild(createSecurityProviderRow(provider)));
     if (!hasLocal && !hasSocial) {
-      html += '<p class="text-sm text-brand-on-surface-variant py-2">Nessun provider configurato</p>';
+      fragment.appendChild(createElement('p', 'text-sm text-brand-on-surface-variant py-2', 'Nessun provider configurato'));
     }
+    fragment.appendChild(hasLocal ? createChangePasswordSection() : createSetPasswordSection());
+    fragment.appendChild(createPrivacySection());
 
-    if (hasLocal) {
-      html += `
-        <div class="mt-4">
-          <div id="change-password-section" class="border border-brand-outline-variant/20 rounded-xl p-4">
-            <h3 class="font-semibold text-brand-on-surface mb-3">Cambia Password</h3>
-            <div id="cp-error" class="hidden bg-brand-error-container border border-brand-error/30 text-brand-error px-3 py-2 rounded-lg mb-3 text-xs">
-              <i class="fa-solid fa-circle-exclamation mr-1"></i>
-              <span id="cp-error-msg"></span>
-            </div>
-            <div id="cp-success" class="hidden bg-emerald-500/15 border border-emerald-500/30 text-emerald-500 px-3 py-2 rounded-lg mb-3 text-xs">
-              <i class="fa-solid fa-check-circle mr-1"></i>
-              <span>Password modificata. Effettua di nuovo il login.</span>
-            </div>
-            <div class="space-y-3">
-              <div>
-                <label for="cp-current" class="block text-xs font-medium text-brand-on-surface-variant mb-1">Password attuale</label>
-                <input type="password" id="cp-current" class="ghost-input w-full px-3 py-2 text-sm rounded-lg" placeholder="Password attuale" autocomplete="current-password">
-              </div>
-              <div>
-                <label for="cp-new" class="block text-xs font-medium text-brand-on-surface-variant mb-1">Nuova password</label>
-                <input type="password" id="cp-new" class="ghost-input w-full px-3 py-2 text-sm rounded-lg" placeholder="Minimo 8 caratteri" autocomplete="new-password" minlength="8">
-              </div>
-              <div>
-                <label for="cp-confirm" class="block text-xs font-medium text-brand-on-surface-variant mb-1">Conferma nuova password</label>
-                <input type="password" id="cp-confirm" class="ghost-input w-full px-3 py-2 text-sm rounded-lg" placeholder="Ripeti la password" autocomplete="new-password">
-              </div>
-              <button type="button" id="cp-btn" class="btn-gold w-full py-2 text-sm font-semibold rounded-lg">
-                <span id="cp-btn-text">Cambia Password</span>
-                <span id="cp-btn-loader" class="hidden"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Cambio in corso...</span>
-              </button>
-            </div>
-          </div>
-        </div>`;
-    } else {
-      html += `
-        <div class="mt-4">
-          <button type="button" id="btn-set-password" class="btn-gold w-full py-2 text-sm font-semibold rounded-lg">
-            <i class="fa-solid fa-key mr-2"></i>Imposta una password
-          </button>
-          <p class="text-xs text-brand-on-surface-variant text-center mt-2">Riceverai un link via email per impostare una password locale</p>
-          <div id="sp-success" class="hidden bg-emerald-500/15 border border-emerald-500/30 text-emerald-500 px-3 py-2 rounded-lg mt-3 text-xs">
-            <i class="fa-solid fa-check-circle mr-1"></i>
-            <span>Link per impostare la password inviato via email.</span>
-          </div>
-        </div>`;
-    }
-
-    html += `
-        <div class="mt-6 pt-4 border-t border-brand-outline-variant/20">
-          <h3 class="font-semibold text-brand-on-surface mb-3"><i class="fa-solid fa-shield-halved mr-2"></i>Privacy e dati</h3>
-          <div class="space-y-2">
-            <button type="button" id="btn-export-data" class="ghost-input w-full text-left px-3 py-2 text-sm rounded-lg flex items-center justify-between hover:bg-brand-surface-container">
-              <span><i class="fa-solid fa-download mr-2"></i>Esporta i miei dati</span>
-              <i class="fa-solid fa-chevron-right text-brand-on-surface-variant text-xs"></i>
-            </button>
-            <button type="button" id="btn-delete-account" class="ghost-input w-full text-left px-3 py-2 text-sm rounded-lg flex items-center justify-between hover:bg-brand-error-container/50 text-red-600 dark:text-red-400">
-              <span><i class="fa-solid fa-trash-can mr-2"></i>Cancella il mio account</span>
-              <i class="fa-solid fa-chevron-right text-xs"></i>
-            </button>
-          </div>
-          <div id="export-success" class="hidden bg-emerald-500/15 border border-emerald-500/30 text-emerald-500 px-3 py-2 rounded-lg mt-3 text-xs">
-            <i class="fa-solid fa-check-circle mr-1"></i>
-            <span>Dati esportati con successo.</span>
-          </div>
-          <div id="deletion-success" class="hidden bg-emerald-500/15 border border-emerald-500/30 text-emerald-500 px-3 py-2 rounded-lg mt-3 text-xs">
-            <i class="fa-solid fa-check-circle mr-1"></i>
-            <span>Ti abbiamo inviato un'email di conferma. Clicca il link per completare la cancellazione.</span>
-          </div>
-          <div id="gdpr-error" class="hidden bg-brand-error-container border border-brand-error/30 text-brand-error px-3 py-2 rounded-lg mt-3 text-xs">
-            <i class="fa-solid fa-circle-exclamation mr-1"></i>
-            <span id="gdpr-error-msg"></span>
-          </div>
-        </div>`;
-
-    container.innerHTML = html;
+    replaceElementChildren(container, fragment);
 
     setupChangePasswordForm();
     setupSetPasswordButton();
     setupExportDataButton();
     setupDeleteAccountButton();
   } catch {
-    container.innerHTML = '<p class="text-sm text-brand-on-surface-variant">Errore caricamento informazioni di sicurezza</p>';
+    replaceElementChildren(container, createElement('p', 'text-sm text-brand-on-surface-variant', 'Errore caricamento informazioni di sicurezza'));
   }
 }
 
@@ -819,7 +885,7 @@ function setupSetPasswordButton() {
 
   btn.addEventListener('click', async () => {
     btn.disabled = true;
-    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i>Invio in corso...';
+    setButtonIconText(btn, 'fa-solid fa-spinner fa-spin mr-2', 'Invio in corso...');
 
     try {
       await Auth.requestSetPassword();
@@ -831,7 +897,7 @@ function setupSetPasswordButton() {
       btn.classList.add('hidden');
     } catch (err) {
       btn.disabled = false;
-      btn.innerHTML = '<i class="fa-solid fa-key mr-2"></i>Imposta una password';
+      setButtonIconText(btn, 'fa-solid fa-key mr-2', 'Imposta una password');
       showToast(err.message || 'Errore nella richiesta', 'danger');
     }
   });
@@ -867,17 +933,17 @@ function formatCurrency(amount) {
 function getStatoBadge(stato) {
   switch (stato) {
     case 'Paid':
-      return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-500"><i class="fa-solid fa-check text-[10px]"></i>Pagato</span>';
+      return createStatusBadge('inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-500', 'fa-solid fa-check text-[10px]', 'Pagato');
     case 'Pending':
-      return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-500"><i class="fa-solid fa-clock text-[10px]"></i>In attesa</span>';
+      return createStatusBadge('inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-500', 'fa-solid fa-clock text-[10px]', 'In attesa');
     case 'Failed':
-      return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-red-500/15 text-red-500"><i class="fa-solid fa-xmark text-[10px]"></i>Fallito</span>';
+      return createStatusBadge('inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-red-500/15 text-red-500', 'fa-solid fa-xmark text-[10px]', 'Fallito');
     case 'Cancelled':
-      return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-brand-on-surface-variant/15 text-brand-on-surface-variant"><i class="fa-solid fa-ban text-[10px]"></i>Annullato</span>';
+      return createStatusBadge('inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-brand-on-surface-variant/15 text-brand-on-surface-variant', 'fa-solid fa-ban text-[10px]', 'Annullato');
     case 'Expired':
-      return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-brand-on-surface-variant/15 text-brand-on-surface-variant"><i class="fa-solid fa-hourglass-end text-[10px]"></i>Scaduto</span>';
+      return createStatusBadge('inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-brand-on-surface-variant/15 text-brand-on-surface-variant', 'fa-solid fa-hourglass-end text-[10px]', 'Scaduto');
     default:
-      return `<span class="text-xs">${escapeHtml(stato)}</span>`;
+      return createElement('span', 'text-xs', stato);
   }
 }
 
@@ -902,7 +968,7 @@ function setupExportDataButton() {
   btn.dataset.bound = 'true';
 
   btn.addEventListener('click', async () => {
-    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i>Esportazione in corso...';
+    setButtonLabelWithChevron(btn, 'fa-solid fa-spinner fa-spin mr-2', 'Esportazione in corso...');
     btn.disabled = true;
     if (exportSuccess) exportSuccess.classList.add('hidden');
     if (gdprError) gdprError.classList.add('hidden');
@@ -925,7 +991,7 @@ function setupExportDataButton() {
         gdprError.classList.remove('hidden');
       }
     } finally {
-      btn.innerHTML = '<i class="fa-solid fa-download mr-2"></i>Esporta i miei dati';
+      setButtonLabelWithChevron(btn, 'fa-solid fa-download mr-2', 'Esporta i miei dati');
       btn.disabled = false;
     }
   });
@@ -950,45 +1016,61 @@ function setupDeleteAccountButton() {
 }
 
 function showDeletionConfirmModal() {
-  const overlay = document.createElement('div');
-  overlay.className = 'fixed inset-0 bg-black/50 flex items-center justify-center z-50';
+  const overlay = createElement('div', 'fixed inset-0 bg-black/50 flex items-center justify-center z-50');
   overlay.id = 'deletion-modal-overlay';
 
-  overlay.innerHTML = `
-    <div class="bg-brand-surface rounded-2xl border border-brand-outline-variant/20 p-6 mx-4 max-w-md w-full shadow-2xl">
-      <div class="text-center mb-4">
-        <div class="w-12 h-12 rounded-full bg-brand-error-container/50 flex items-center justify-center mx-auto mb-3">
-          <i class="fa-solid fa-triangle-exclamation text-brand-error text-xl"></i>
-        </div>
-        <h3 class="text-lg font-semibold text-brand-on-surface">Cancella il mio account</h3>
-      </div>
-      <div class="bg-brand-error-container/20 border border-brand-error/20 rounded-xl p-3 mb-4">
-        <p class="text-xs text-brand-on-surface-variant leading-relaxed">
-          <strong class="text-brand-error">Attenzione:</strong> la cancellazione è irreversibile.
-          I tuoi dati personali saranno anonimizzati. I dati delle transazioni
-          (ordini, biglietti, credito) saranno conservati in forma anonima per
-          obblighi fiscali (10 anni).
-        </p>
-      </div>
-      <p class="text-sm text-brand-on-surface-variant mb-3">Scrivi <strong>CANCELLA</strong> per confermare:</p>
-      <input type="text" id="deletion-confirm-input" class="ghost-input w-full px-3 py-2 text-sm rounded-lg mb-4" placeholder="CANCELLA" autocomplete="off">
-      <div class="flex gap-3">
-        <button type="button" id="deletion-cancel-btn" class="ghost-input flex-1 py-2 text-sm font-semibold rounded-lg">Annulla</button>
-        <button type="button" id="deletion-confirm-btn" class="btn-gold flex-1 py-2 text-sm font-semibold rounded-lg opacity-50 cursor-not-allowed" disabled>
-          <span id="deletion-btn-text">Richiedi cancellazione</span>
-          <span id="deletion-btn-loader" class="hidden"><i class="fa-solid fa-spinner fa-spin mr-1"></i>Invio...</span>
-        </button>
-      </div>
-    </div>
-  `;
+  const dialog = createElement('div', 'bg-brand-surface rounded-2xl border border-brand-outline-variant/20 p-6 mx-4 max-w-md w-full shadow-2xl');
+  const header = createElement('div', 'text-center mb-4');
+  const headerIconWrapper = createElement('div', 'w-12 h-12 rounded-full bg-brand-error-container/50 flex items-center justify-center mx-auto mb-3');
+  headerIconWrapper.appendChild(createIcon('fa-solid fa-triangle-exclamation text-brand-error text-xl'));
+  header.append(
+    headerIconWrapper,
+    createElement('h3', 'text-lg font-semibold text-brand-on-surface', 'Cancella il mio account')
+  );
+
+  const warningBox = createElement('div', 'bg-brand-error-container/20 border border-brand-error/20 rounded-xl p-3 mb-4');
+  const warningText = createElement('p', 'text-xs text-brand-on-surface-variant leading-relaxed');
+  warningText.append(
+    createElement('strong', 'text-brand-error', 'Attenzione:'),
+    document.createTextNode(' la cancellazione è irreversibile. I tuoi dati personali saranno anonimizzati. I dati delle transazioni (ordini, biglietti, credito) saranno conservati in forma anonima per obblighi fiscali (10 anni).')
+  );
+  warningBox.appendChild(warningText);
+
+  const prompt = createElement('p', 'text-sm text-brand-on-surface-variant mb-3');
+  prompt.append(
+    document.createTextNode('Scrivi '),
+    createElement('strong', null, 'CANCELLA'),
+    document.createTextNode(' per confermare:')
+  );
+
+  const input = createElement('input', 'ghost-input w-full px-3 py-2 text-sm rounded-lg mb-4');
+  input.type = 'text';
+  input.id = 'deletion-confirm-input';
+  input.placeholder = 'CANCELLA';
+  input.autocomplete = 'off';
+
+  const actions = createElement('div', 'flex gap-3');
+  const cancelBtn = createElement('button', 'ghost-input flex-1 py-2 text-sm font-semibold rounded-lg', 'Annulla');
+  cancelBtn.type = 'button';
+  cancelBtn.id = 'deletion-cancel-btn';
+
+  const confirmBtn = createElement('button', 'btn-gold flex-1 py-2 text-sm font-semibold rounded-lg opacity-50 cursor-not-allowed');
+  confirmBtn.type = 'button';
+  confirmBtn.id = 'deletion-confirm-btn';
+  confirmBtn.disabled = true;
+  const btnText = createElement('span', null, 'Richiedi cancellazione');
+  btnText.id = 'deletion-btn-text';
+  const btnLoader = createElement('span', 'hidden');
+  btnLoader.id = 'deletion-btn-loader';
+  btnLoader.append(createIcon('fa-solid fa-spinner fa-spin mr-1'), document.createTextNode('Invio...'));
+  confirmBtn.append(btnText, btnLoader);
+  actions.append(cancelBtn, confirmBtn);
+
+  dialog.append(header, warningBox, prompt, input, actions);
+  overlay.appendChild(dialog);
 
   document.body.appendChild(overlay);
 
-  const input = document.getElementById('deletion-confirm-input');
-  const confirmBtn = document.getElementById('deletion-confirm-btn');
-  const cancelBtn = document.getElementById('deletion-cancel-btn');
-  const btnText = document.getElementById('deletion-btn-text');
-  const btnLoader = document.getElementById('deletion-btn-loader');
   const deletionSuccess = document.getElementById('deletion-success');
   const gdprError = document.getElementById('gdpr-error');
   const gdprErrorMsg = document.getElementById('gdpr-error-msg');

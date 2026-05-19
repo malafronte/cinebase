@@ -2,6 +2,14 @@
 
 Autore: OpenCode con GPT-5.3-Codex fondendo i piani di lavoro fatti con Opus 4.6 e MiMo V2 Pro High
 
+## Nota di continuità documentale
+
+Questo piano dell'iterazione 3 resta storico e chiuso, ma viene aggiornato con un riferimento esplicito al lavoro frontend molto successivo che, rispetto alla commit precedente, ha introdotto l'hardening e la verifica finale della FASE 2 nell'iterazione 5.3.
+
+- Il tracciamento dettagliato delle modifiche frontend/security/browser audit vive ora in `docs/project/dev_iteration/5.3/PianoDiLavoro.md`, `docs/project/status.md` e `docs/project/changelog.md`.
+- La verifica finale ha coperto tutto il perimetro frontend modificato rispetto a `HEAD` con una matrice misurabile `pagina -> stati -> test` sotto `tests/frontend/browser-audit.matrix.cjs`.
+- Stato finale del controllo: `48/48` file pagina modificati rappresentati in matrice, `33/33 PASS` per la suite Playwright browser-based, `33/33 PASS` per `FrontendHostedSmokeTests`, nessuna regressione strutturale residua su inline script/style/CDN remoti nelle shell HTML del frontend.
+
 ## Stato Avanzamento Fasi
 
 | Fase | Stato | Data | Note |

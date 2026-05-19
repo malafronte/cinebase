@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http;
 using System.Net.Sockets;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -10,6 +11,14 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Hosting;
 
 namespace FilmAPI.Tests.Integration;
+
+file static class FrontendSecurityHeaders
+{
+    public const string EnforcedContentSecurityPolicy = "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'none'; font-src 'self' data:; img-src 'self' data: blob: http: https:; connect-src 'self' http: https:; frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com; media-src 'self' http: https:; manifest-src 'self'; script-src-attr 'none'";
+    public const string ReportOnlyContentSecurityPolicy = EnforcedContentSecurityPolicy;
+    public const string PermissionsPolicy = "geolocation=(self), camera=(self), microphone=(), payment=()";
+    public const string ReferrerPolicy = "strict-origin-when-cross-origin";
+}
 
 public class FrontendHostedSmokeTests : IClassFixture<FrontendWebApplicationFactory>
 {
@@ -163,10 +172,60 @@ public class FrontendHostedSmokeTests : IClassFixture<FrontendWebApplicationFact
         partialResponse.EnsureSuccessStatusCode();
         var partialHtml = await partialResponse.Content.ReadAsStringAsync();
         Assert.Contains("Programmazione", partialHtml);
+
+        var tailwindResponse = await client.GetAsync("/css/tailwind.css");
+        tailwindResponse.EnsureSuccessStatusCode();
+        var tailwindCss = await tailwindResponse.Content.ReadAsStringAsync();
+        Assert.Contains(".bg-brand-surface", tailwindCss);
+
+        var interResponse = await client.GetAsync("/vendor/inter/inter.css");
+        interResponse.EnsureSuccessStatusCode();
+        var interCss = await interResponse.Content.ReadAsStringAsync();
+        Assert.Contains("@font-face", interCss);
+        Assert.DoesNotContain("https://fonts.googleapis.com", interCss);
+        Assert.DoesNotContain("https://fonts.gstatic.com", interCss);
+
+        var fontAwesomeResponse = await client.GetAsync("/vendor/fontawesome/css/all.min.css");
+        fontAwesomeResponse.EnsureSuccessStatusCode();
+        var fontAwesomeCss = await fontAwesomeResponse.Content.ReadAsStringAsync();
+        Assert.Contains("../webfonts/", fontAwesomeCss);
+        Assert.DoesNotContain("https://cdnjs.cloudflare.com", fontAwesomeCss);
     }
 
     [Fact]
-    public async Task FE10_EdgeRecipes_Document_DirectBackend_And_PreviewNoIndex()
+    public async Task FE10_HostedFrontend_EmitsExpectedSecurityHeaders()
+    {
+        var client = _factory.CreateClient();
+
+        var htmlResponse = await client.GetAsync("/");
+        htmlResponse.EnsureSuccessStatusCode();
+        var html = await htmlResponse.Content.ReadAsStringAsync();
+
+        Assert.Contains("/css/tailwind.css", html);
+        Assert.Contains("/vendor/inter/inter.css", html);
+        Assert.Contains("/vendor/fontawesome/css/all.min.css", html);
+        Assert.DoesNotContain("https://cdn.tailwindcss.com", html);
+        Assert.DoesNotContain("https://fonts.googleapis.com", html);
+        Assert.DoesNotContain("https://cdnjs.cloudflare.com/ajax/libs/font-awesome", html);
+
+        Assert.Equal(FrontendSecurityHeaders.EnforcedContentSecurityPolicy, GetRequiredHeaderValue(htmlResponse, "Content-Security-Policy"));
+        Assert.Equal(FrontendSecurityHeaders.ReportOnlyContentSecurityPolicy, GetRequiredHeaderValue(htmlResponse, "Content-Security-Policy-Report-Only"));
+        Assert.Equal("DENY", GetRequiredHeaderValue(htmlResponse, "X-Frame-Options"));
+        Assert.Equal("nosniff", GetRequiredHeaderValue(htmlResponse, "X-Content-Type-Options"));
+        Assert.Equal(FrontendSecurityHeaders.ReferrerPolicy, GetRequiredHeaderValue(htmlResponse, "Referrer-Policy"));
+        Assert.Equal(FrontendSecurityHeaders.PermissionsPolicy, GetRequiredHeaderValue(htmlResponse, "Permissions-Policy"));
+
+        var runtimeResponse = await client.GetAsync("/js/runtime-config.js");
+        runtimeResponse.EnsureSuccessStatusCode();
+        var cacheControl = GetRequiredHeaderValue(runtimeResponse, "Cache-Control");
+        Assert.Contains("public", cacheControl);
+        Assert.Contains("max-age=0", cacheControl);
+        Assert.Contains("must-revalidate", cacheControl);
+        Assert.Equal(FrontendSecurityHeaders.EnforcedContentSecurityPolicy, GetRequiredHeaderValue(runtimeResponse, "Content-Security-Policy"));
+    }
+
+    [Fact]
+    public async Task FE11_EdgeRecipes_Document_DirectBackend_And_PreviewNoIndex()
     {
         var readme = await File.ReadAllTextAsync(Path.Combine(_repoRoot, "frontend", "CineBase.Web", "edge", "README.md"));
         var manifest = await File.ReadAllTextAsync(Path.Combine(_repoRoot, "frontend", "CineBase.Web", "edge", "routes-manifest.json"));
@@ -198,12 +257,22 @@ public class FrontendHostedSmokeTests : IClassFixture<FrontendWebApplicationFact
 
         Assert.DoesNotContain("backend.example.com", redirects);
         Assert.Contains("/film/* /scheda-film.html 200", redirects);
+        Assert.Contains("/*", headers);
+        Assert.Contains($"Content-Security-Policy: {FrontendSecurityHeaders.EnforcedContentSecurityPolicy}", headers);
+        Assert.Contains($"Content-Security-Policy-Report-Only: {FrontendSecurityHeaders.ReportOnlyContentSecurityPolicy}", headers);
+        Assert.Contains("X-Frame-Options: DENY", headers);
+        Assert.Contains("X-Content-Type-Options: nosniff", headers);
+        Assert.Contains($"Referrer-Policy: {FrontendSecurityHeaders.ReferrerPolicy}", headers);
+        Assert.Contains($"Permissions-Policy: {FrontendSecurityHeaders.PermissionsPolicy}", headers);
         Assert.Contains("/js/runtime-config.js", headers);
         Assert.Contains("Cache-Control: public, max-age=0, must-revalidate", headers);
-        Assert.DoesNotContain("X-Robots-Tag", headers);
+        Assert.Contains("/_prerender/*", headers);
+        Assert.Contains("X-Robots-Tag: noindex, nofollow", headers);
 
         Assert.Contains("Disallow: /", generator);
         Assert.Contains("X-Robots-Tag", generator);
+        Assert.Contains("Content-Security-Policy", generator);
+        Assert.Contains("Permissions-Policy", generator);
         Assert.Contains("edge-rewrite", generator);
         Assert.Contains("direct-backend", generator);
         Assert.Contains("frontend-origin", generator);
@@ -211,6 +280,7 @@ public class FrontendHostedSmokeTests : IClassFixture<FrontendWebApplicationFact
         Assert.Contains("_prerender", generator);
 
         using var vercelDocument = JsonDocument.Parse(vercelJson);
+        var vercelHeaders = GetVercelHeadersBySource(vercelJson);
         var rewriteSources = new List<string?>();
         foreach (var rewrite in vercelDocument.RootElement.GetProperty("rewrites").EnumerateArray())
         {
@@ -219,10 +289,16 @@ public class FrontendHostedSmokeTests : IClassFixture<FrontendWebApplicationFact
 
         Assert.DoesNotContain("/api/:path*", rewriteSources);
         Assert.DoesNotContain("/media/:path*", rewriteSources);
+        Assert.Equal(FrontendSecurityHeaders.EnforcedContentSecurityPolicy, vercelHeaders["/(.*)"]["Content-Security-Policy"]);
+        Assert.Equal(FrontendSecurityHeaders.ReportOnlyContentSecurityPolicy, vercelHeaders["/(.*)"]["Content-Security-Policy-Report-Only"]);
+        Assert.Equal("DENY", vercelHeaders["/(.*)"]["X-Frame-Options"]);
+        Assert.Equal("nosniff", vercelHeaders["/(.*)"]["X-Content-Type-Options"]);
+        Assert.Equal(FrontendSecurityHeaders.ReferrerPolicy, vercelHeaders["/(.*)"]["Referrer-Policy"]);
+        Assert.Equal(FrontendSecurityHeaders.PermissionsPolicy, vercelHeaders["/(.*)"]["Permissions-Policy"]);
     }
 
     [Fact]
-    public async Task FE11_PrepareEdgeDeploy_GeneratesSeoArtifacts_And_PreregeneratedDetails()
+    public async Task FE12_PrepareEdgeDeploy_GeneratesSeoArtifacts_And_PreregeneratedDetails()
     {
         await using var mockApi = await EdgeSeoMockApi.StartAsync();
         var tempDirectory = Directory.CreateTempSubdirectory("cinebase-edge-seo-");
@@ -248,6 +324,7 @@ public class FrontendHostedSmokeTests : IClassFixture<FrontendWebApplicationFact
             var prerenderManifest = await File.ReadAllTextAsync(Path.Combine(productionOutput, "_prerender-manifest.json"));
             var runtimeConfig = await File.ReadAllTextAsync(Path.Combine(productionOutput, "js", "runtime-config.js"));
             var vercelJson = await File.ReadAllTextAsync(Path.Combine(productionOutput, "vercel.json"));
+            var productionHeaders = GetVercelHeadersBySource(vercelJson);
 
             Assert.Contains("Allow: /", NormalizeLineEndings(robots));
             Assert.Contains("Disallow: /api/", NormalizeLineEndings(robots));
@@ -288,6 +365,10 @@ public class FrontendHostedSmokeTests : IClassFixture<FrontendWebApplicationFact
                 Assert.Equal("/_prerender/cinema/7-cinebase-milano-centro.html", rewriteMap["/cinema/7-cinebase-milano-centro"]);
             }
 
+            Assert.Equal(FrontendSecurityHeaders.EnforcedContentSecurityPolicy, productionHeaders["/(.*)"]["Content-Security-Policy"]);
+            Assert.Equal(FrontendSecurityHeaders.ReportOnlyContentSecurityPolicy, productionHeaders["/(.*)"]["Content-Security-Policy-Report-Only"]);
+            Assert.Equal("noindex, nofollow", productionHeaders["/_prerender/(.*)"]["X-Robots-Tag"]);
+
             var previewOutput = Path.Combine(tempDirectory.FullName, "cloudflare-preview");
             await RunNodeProcessAsync(
                 _repoRoot,
@@ -305,6 +386,8 @@ public class FrontendHostedSmokeTests : IClassFixture<FrontendWebApplicationFact
 
             Assert.Equal("User-agent: *\nDisallow: /\n", NormalizeLineEndings(previewRobots));
             Assert.False(File.Exists(Path.Combine(previewOutput, "sitemap.xml")));
+            Assert.Contains($"Content-Security-Policy: {FrontendSecurityHeaders.EnforcedContentSecurityPolicy}", previewHeaders);
+            Assert.Contains($"Content-Security-Policy-Report-Only: {FrontendSecurityHeaders.ReportOnlyContentSecurityPolicy}", previewHeaders);
             Assert.Contains("X-Robots-Tag: noindex, nofollow", previewHeaders);
             Assert.Contains("<meta name=\"x-cinebase-force-robots\" content=\"noindex, nofollow\">", previewFilmHtml);
             Assert.Contains("<meta name=\"robots\" content=\"noindex, nofollow\">", previewFilmHtml);
@@ -317,7 +400,7 @@ public class FrontendHostedSmokeTests : IClassFixture<FrontendWebApplicationFact
     }
 
     [Fact]
-    public async Task FE12_AdminFilmsShell_RemovesDeadExport_And_UsesRealStatLabels()
+    public async Task FE13_AdminFilmsShell_RemovesDeadExport_And_UsesRealStatLabels()
     {
         var client = _factory.CreateClient();
 
@@ -334,7 +417,7 @@ public class FrontendHostedSmokeTests : IClassFixture<FrontendWebApplicationFact
     }
 
     [Fact]
-    public async Task FE13_PrepareEdgeDeploy_CoversRemainingProviderTopologyMatrix()
+    public async Task FE14_PrepareEdgeDeploy_CoversRemainingProviderTopologyMatrix()
     {
         await using var mockApi = await EdgeSeoMockApi.StartAsync();
         var tempDirectory = Directory.CreateTempSubdirectory("cinebase-edge-matrix-");
@@ -364,8 +447,10 @@ public class FrontendHostedSmokeTests : IClassFixture<FrontendWebApplicationFact
             Assert.DoesNotContain("/api/*", cloudflareRedirects);
             Assert.DoesNotContain("/media/*", cloudflareRedirects);
             Assert.Contains("/film/42-blade-runner /_prerender/film/42-blade-runner.html 200", cloudflareRedirects);
+            Assert.Contains($"Content-Security-Policy: {FrontendSecurityHeaders.EnforcedContentSecurityPolicy}", cloudflareHeaders);
+            Assert.Contains($"Permissions-Policy: {FrontendSecurityHeaders.PermissionsPolicy}", cloudflareHeaders);
             Assert.Contains("/_prerender/*\n  X-Robots-Tag: noindex, nofollow", cloudflareHeaders);
-            Assert.DoesNotContain("/*", cloudflareHeaderLines);
+            Assert.Contains("/*", cloudflareHeaderLines);
 
             var vercelPreviewOutput = Path.Combine(tempDirectory.FullName, "vercel-preview");
             await RunNodeProcessAsync(
@@ -392,6 +477,8 @@ public class FrontendHostedSmokeTests : IClassFixture<FrontendWebApplicationFact
             Assert.Equal($"{mockApi.BaseUrl}/api/:path*", vercelRewrites["/api/:path*"]);
             Assert.Equal($"{mockApi.BaseUrl}/media/:path*", vercelRewrites["/media/:path*"]);
             Assert.Equal("/_prerender/film/42-blade-runner.html", vercelRewrites["/film/42-blade-runner"]);
+            Assert.Equal(FrontendSecurityHeaders.EnforcedContentSecurityPolicy, vercelHeaders["/(.*)"]["Content-Security-Policy"]);
+            Assert.Equal(FrontendSecurityHeaders.ReportOnlyContentSecurityPolicy, vercelHeaders["/(.*)"]["Content-Security-Policy-Report-Only"]);
             Assert.Equal("noindex, nofollow", vercelHeaders["/(.*)"]["X-Robots-Tag"]);
         }
         finally
@@ -401,7 +488,7 @@ public class FrontendHostedSmokeTests : IClassFixture<FrontendWebApplicationFact
     }
 
     [Fact]
-    public async Task FE14_SourceGuards_BlockLegacyProxyAndRootAliasRegression()
+    public async Task FE15_SourceGuards_BlockLegacyProxyAndRootAliasRegression()
     {
         var frontendProgram = await File.ReadAllTextAsync(Path.Combine(_repoRoot, "frontend", "CineBase.Web", "Program.cs"));
         var backendProgram = await File.ReadAllTextAsync(Path.Combine(_repoRoot, "backend", "FilmAPI", "Program.cs"));
@@ -432,6 +519,64 @@ public class FrontendHostedSmokeTests : IClassFixture<FrontendWebApplicationFact
         Assert.DoesNotContain("LEGACY_TO_NAME", routes);
         Assert.DoesNotContain("NAME_TO_LEGACY", routes);
         Assert.DoesNotContain("toCanonicalUrl", routes);
+    }
+
+    [Fact]
+    public async Task FE16_SourceGuards_BlockInlineStyleAndUnsafeInlineRegression()
+    {
+        var frontendRoot = Path.Combine(_repoRoot, "frontend", "CineBase.Web");
+        var webRoot = Path.Combine(frontendRoot, "wwwroot");
+        var htmlFiles = Directory.EnumerateFiles(webRoot, "*.html", SearchOption.AllDirectories);
+        var jsFiles = Directory.EnumerateFiles(Path.Combine(webRoot, "js"), "*.js", SearchOption.AllDirectories);
+        var cspSourceFiles = new[]
+        {
+            Path.Combine(frontendRoot, "Program.cs"),
+            Path.Combine(frontendRoot, "edge", "prepare-edge-deploy.mjs"),
+            Path.Combine(frontendRoot, "edge", "_headers"),
+            Path.Combine(frontendRoot, "edge", "vercel.json")
+        };
+
+        foreach (var htmlFile in htmlFiles)
+        {
+            var content = await File.ReadAllTextAsync(htmlFile);
+            AssertFileDoesNotContain(htmlFile, content, "style=\"", StringComparison.OrdinalIgnoreCase);
+            AssertFileDoesNotContain(htmlFile, content, "style='", StringComparison.OrdinalIgnoreCase);
+            AssertFileDoesNotContain(htmlFile, content, "<style", StringComparison.OrdinalIgnoreCase);
+        }
+
+        foreach (var jsFile in jsFiles)
+        {
+            var content = await File.ReadAllTextAsync(jsFile);
+            AssertFileDoesNotContain(jsFile, content, ".style");
+            AssertFileDoesNotContain(jsFile, content, "createElement('style')");
+            AssertFileDoesNotContain(jsFile, content, "createElement(\"style\")");
+            AssertFileDoesNotContain(jsFile, content, "setAttribute('style'");
+            AssertFileDoesNotContain(jsFile, content, "setAttribute(\"style\"");
+        }
+
+        foreach (var cspSourceFile in cspSourceFiles)
+        {
+            var content = await File.ReadAllTextAsync(cspSourceFile);
+            AssertFileDoesNotContain(cspSourceFile, content, "unsafe-inline", StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    [Fact]
+    public async Task FE17_SourceGuards_BlockHtmlStringSinkRegression()
+    {
+        var jsRoot = Path.Combine(_repoRoot, "frontend", "CineBase.Web", "wwwroot", "js");
+        var jsFiles = Directory.EnumerateFiles(jsRoot, "*.js", SearchOption.AllDirectories);
+
+        foreach (var jsFile in jsFiles)
+        {
+            var content = await File.ReadAllTextAsync(jsFile);
+            AssertFileDoesNotMatch(jsFile, content, @"\binnerHTML\s*=");
+            AssertFileDoesNotMatch(jsFile, content, @"\binsertAdjacentHTML\s*\(");
+            AssertFileDoesNotMatch(jsFile, content, @"\bouterHTML\s*=");
+            AssertFileDoesNotMatch(jsFile, content, @"\bcreateContextualFragment\s*\(");
+            AssertFileDoesNotMatch(jsFile, content, @"\bdocument\.write\s*\(");
+            AssertFileDoesNotMatch(jsFile, content, @"\breturn\s+div\.innerHTML\s*;");
+        }
     }
 
     private static async Task RunNodeProcessAsync(string workingDirectory, string scriptPath, params string[] arguments)
@@ -470,6 +615,20 @@ public class FrontendHostedSmokeTests : IClassFixture<FrontendWebApplicationFact
         return value.Replace("\r\n", "\n");
     }
 
+    private static void AssertFileDoesNotContain(string filePath, string content, string disallowed, StringComparison comparison = StringComparison.Ordinal)
+    {
+        Assert.True(
+            content.IndexOf(disallowed, comparison) < 0,
+            $"File '{filePath}' unexpectedly contains '{disallowed}'.");
+    }
+
+    private static void AssertFileDoesNotMatch(string filePath, string content, string pattern)
+    {
+        Assert.False(
+            Regex.IsMatch(content, pattern, RegexOptions.CultureInvariant),
+            $"File '{filePath}' unexpectedly matches regex '{pattern}'.");
+    }
+
     private static Dictionary<string, string> GetVercelRewriteMap(string vercelJson)
     {
         using var document = JsonDocument.Parse(vercelJson);
@@ -492,6 +651,21 @@ public class FrontendHostedSmokeTests : IClassFixture<FrontendWebApplicationFact
                     .ToDictionary(
                         entry => entry.GetProperty("key").GetString() ?? string.Empty,
                         entry => entry.GetProperty("value").GetString() ?? string.Empty));
+    }
+
+    private static string GetRequiredHeaderValue(HttpResponseMessage response, string headerName)
+    {
+        if (response.Headers.TryGetValues(headerName, out var responseValues))
+        {
+            return Assert.Single(responseValues);
+        }
+
+        if (response.Content.Headers.TryGetValues(headerName, out var contentValues))
+        {
+            return Assert.Single(contentValues);
+        }
+
+        throw new Xunit.Sdk.XunitException($"Missing expected header '{headerName}'.");
     }
 }
 

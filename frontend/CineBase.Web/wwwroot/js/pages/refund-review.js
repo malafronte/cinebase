@@ -27,11 +27,54 @@ function renderTextMessage(container, text, className) {
   container.appendChild(element);
 }
 
+function createTextCell(className, text) {
+  const cell = document.createElement('td');
+  cell.className = className;
+  cell.textContent = String(text ?? '');
+  return cell;
+}
+
+function createRowMessage(colSpan, text, className) {
+  const row = document.createElement('tr');
+  const cell = createTextCell(className, text);
+  cell.colSpan = colSpan;
+  row.appendChild(cell);
+  return row;
+}
+
+function createIcon(className) {
+  const icon = document.createElement('i');
+  icon.className = className;
+  return icon;
+}
+
+function createBadge(config, fallbackClassName) {
+  const badge = document.createElement('span');
+  const className = fallbackClassName || 'px-2 py-0.5 rounded-full text-xs font-semibold';
+  badge.className = `${className} ${config.bg} ${config.text}`.trim();
+  badge.textContent = config.label;
+  return badge;
+}
+
+function createDetailField(label, value, valueNode) {
+  const wrapper = document.createElement('div');
+  const labelElement = document.createElement('span');
+  labelElement.className = 'font-semibold';
+  labelElement.textContent = `${label}: `;
+  wrapper.appendChild(labelElement);
+
+  if (valueNode) {
+    wrapper.appendChild(valueNode);
+  } else {
+    wrapper.appendChild(document.createTextNode(String(value ?? '')));
+  }
+
+  return wrapper;
+}
+
 function renderTableError(tbody, text) {
   if (!tbody) return;
-  tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-4 text-center text-red-600"></td></tr>';
-  const cell = tbody.querySelector('td');
-  if (cell) cell.textContent = text;
+  tbody.replaceChildren(createRowMessage(8, text, 'px-4 py-4 text-center text-red-600'));
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -104,62 +147,129 @@ async function loadReviews(page) {
 
 function renderReviews(items) {
   const tbody = document.getElementById('reviews-table-body');
+  if (!tbody) return;
+
   if (!items.length) {
-    tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-4 text-center text-brand-on-surface-variant">Nessun caso trovato</td></tr>';
+    tbody.replaceChildren(createRowMessage(8, 'Nessun caso trovato', 'px-4 py-4 text-center text-brand-on-surface-variant'));
     return;
   }
 
-  tbody.innerHTML = items.map(item => {
+  const fragment = document.createDocumentFragment();
+
+  items.forEach((item) => {
     const reasonBadge = REASON_BADGES[item.reasonCode] || { bg: 'bg-gray-100', text: 'text-gray-600', label: item.reasonCode };
     const statusBadge = STATUS_BADGES[item.status] || { bg: 'bg-gray-100', text: 'text-gray-600', label: item.status };
     const showDate = item.showStartAtUtc ? new Date(item.showStartAtUtc).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '-';
 
-    return `
-      <tr class="hover:bg-brand-surface-container/50 cursor-pointer" data-review-row-id="${escapeHtml(item.reviewId)}">
-        <td class="px-3 py-2 text-sm">
-          <div class="font-medium">${escapeHtml(item.filmTitolo || '-')}</div>
-          <div class="text-xs text-brand-on-surface-variant">${escapeHtml(item.cinemaNome || '-')} &middot; ${showDate}</div>
-        </td>
-        <td class="px-3 py-2 text-sm">
-          <div>${escapeHtml(item.userNome || '-')}</div>
-          <div class="text-xs text-brand-on-surface-variant">${escapeHtml(item.userEmail || '-')}</div>
-        </td>
-        <td class="px-3 py-2 text-sm">
-          <div>${escapeHtml(item.codiceOrdine || '-')}</div>
-          <div class="text-xs text-brand-on-surface-variant">${item.ticketsIssuedCount} emessi / ${item.ticketsValidatedCount} validati</div>
-        </td>
-        <td class="px-3 py-2 text-xs text-center">
-          <span class="text-green-600">${item.ticketsIssuedCount}</span> / <span class="text-orange-600">${item.ticketsValidatedCount}</span> / <span class="text-red-600">${item.ticketsCancelledCount}</span>
-        </td>
-        <td class="px-3 py-2 text-sm text-right">
-          <div class="font-medium">&euro;${Number(item.totalAmount).toFixed(2)}</div>
-          <div class="text-xs text-brand-on-surface-variant">Carta &euro;${Number(item.cardAmount).toFixed(2)} | Credito &euro;${Number(item.creditAmount).toFixed(2)}</div>
-        </td>
-        <td class="px-3 py-2 text-center">
-          <span class="px-2 py-0.5 rounded-full text-xs font-semibold ${reasonBadge.bg} ${reasonBadge.text}">${reasonBadge.label}</span>
-        </td>
-        <td class="px-3 py-2 text-center">
-          <span class="px-2 py-0.5 rounded-full text-xs font-semibold ${statusBadge.bg} ${statusBadge.text}">${statusBadge.label}</span>
-        </td>
-        <td class="px-3 py-2 text-sm">
-          <button type="button" data-review-action="detail" data-review-id="${escapeHtml(item.reviewId)}" class="text-brand-gold hover:text-brand-gold-dark"><i class="fa-solid fa-eye"></i></button>
-        </td>
-      </tr>`;
-  }).join('');
+    const row = document.createElement('tr');
+    row.className = 'hover:bg-brand-surface-container/50 cursor-pointer';
+    row.dataset.reviewRowId = String(item.reviewId ?? '');
+
+    const showCell = createTextCell('px-3 py-2 text-sm', '');
+    const title = document.createElement('div');
+    title.className = 'font-medium';
+    title.textContent = item.filmTitolo || '-';
+    const showMeta = document.createElement('div');
+    showMeta.className = 'text-xs text-brand-on-surface-variant';
+    showMeta.textContent = `${item.cinemaNome || '-'} · ${showDate}`;
+    showCell.append(title, showMeta);
+
+    const userCell = createTextCell('px-3 py-2 text-sm', '');
+    const userName = document.createElement('div');
+    userName.textContent = item.userNome || '-';
+    const userEmail = document.createElement('div');
+    userEmail.className = 'text-xs text-brand-on-surface-variant';
+    userEmail.textContent = item.userEmail || '-';
+    userCell.append(userName, userEmail);
+
+    const orderCell = createTextCell('px-3 py-2 text-sm', '');
+    const orderCode = document.createElement('div');
+    orderCode.textContent = item.codiceOrdine || '-';
+    const orderMeta = document.createElement('div');
+    orderMeta.className = 'text-xs text-brand-on-surface-variant';
+    orderMeta.textContent = `${item.ticketsIssuedCount} emessi / ${item.ticketsValidatedCount} validati`;
+    orderCell.append(orderCode, orderMeta);
+
+    const countsCell = createTextCell('px-3 py-2 text-xs text-center', '');
+    countsCell.append(
+      Object.assign(document.createElement('span'), { className: 'text-green-600', textContent: String(item.ticketsIssuedCount) }),
+      document.createTextNode(' / '),
+      Object.assign(document.createElement('span'), { className: 'text-orange-600', textContent: String(item.ticketsValidatedCount) }),
+      document.createTextNode(' / '),
+      Object.assign(document.createElement('span'), { className: 'text-red-600', textContent: String(item.ticketsCancelledCount) })
+    );
+
+    const amountCell = createTextCell('px-3 py-2 text-sm text-right', '');
+    const totalAmount = document.createElement('div');
+    totalAmount.className = 'font-medium';
+    totalAmount.textContent = `€${Number(item.totalAmount).toFixed(2)}`;
+    const amountSplit = document.createElement('div');
+    amountSplit.className = 'text-xs text-brand-on-surface-variant';
+    amountSplit.textContent = `Carta €${Number(item.cardAmount).toFixed(2)} | Credito €${Number(item.creditAmount).toFixed(2)}`;
+    amountCell.append(totalAmount, amountSplit);
+
+    const reasonCell = createTextCell('px-3 py-2 text-center', '');
+    reasonCell.appendChild(createBadge(reasonBadge));
+
+    const statusCell = createTextCell('px-3 py-2 text-center', '');
+    statusCell.appendChild(createBadge(statusBadge));
+
+    const actionCell = createTextCell('px-3 py-2 text-sm', '');
+    const actionButton = document.createElement('button');
+    actionButton.type = 'button';
+    actionButton.dataset.reviewAction = 'detail';
+    actionButton.dataset.reviewId = String(item.reviewId ?? '');
+    actionButton.className = 'text-brand-gold hover:text-brand-gold-dark';
+    actionButton.appendChild(createIcon('fa-solid fa-eye'));
+    actionCell.appendChild(actionButton);
+
+    row.append(showCell, userCell, orderCell, countsCell, amountCell, reasonCell, statusCell, actionCell);
+    fragment.appendChild(row);
+  });
+
+  tbody.replaceChildren(fragment);
 }
 
 function renderPagination() {
   const el = document.getElementById('reviews-pagination');
-  if (!totalCount) { el.innerHTML = ''; return; }
-  el.innerHTML = `
-    <span class="text-brand-on-surface-variant">${totalCount} casi</span>
-    <div class="flex gap-2">
-      <button type="button" data-review-page="1" ${currentPage <= 1 ? 'disabled' : ''} class="px-2 py-1 border rounded text-sm disabled:opacity-30">Prima</button>
-      <button type="button" data-review-page="${currentPage - 1}" ${currentPage <= 1 ? 'disabled' : ''} class="px-2 py-1 border rounded text-sm disabled:opacity-30">Prec</button>
-      <span class="px-2 py-1 text-sm">${currentPage} / ${totalPages}</span>
-      <button type="button" data-review-page="${currentPage + 1}" ${currentPage >= totalPages ? 'disabled' : ''} class="px-2 py-1 border rounded text-sm disabled:opacity-30">Succ</button>
-      <button type="button" data-review-page="${totalPages}" ${currentPage >= totalPages ? 'disabled' : ''} class="px-2 py-1 border rounded text-sm disabled:opacity-30">Ultima</button>
-    </div>`;
+  if (!el) return;
+  if (!totalCount) {
+    el.replaceChildren();
+    return;
+  }
+
+  const countLabel = document.createElement('span');
+  countLabel.className = 'text-brand-on-surface-variant';
+  countLabel.textContent = `${totalCount} casi`;
+
+  const controls = document.createElement('div');
+  controls.className = 'flex gap-2';
+
+  [
+    { page: 1, label: 'Prima', disabled: currentPage <= 1 },
+    { page: currentPage - 1, label: 'Prec', disabled: currentPage <= 1 },
+    { page: null, label: `${currentPage} / ${totalPages}`, disabled: true, isLabel: true },
+    { page: currentPage + 1, label: 'Succ', disabled: currentPage >= totalPages },
+    { page: totalPages, label: 'Ultima', disabled: currentPage >= totalPages }
+  ].forEach((item) => {
+    if (item.isLabel) {
+      const label = document.createElement('span');
+      label.className = 'px-2 py-1 text-sm';
+      label.textContent = item.label;
+      controls.appendChild(label);
+      return;
+    }
+
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.reviewPage = String(item.page);
+    button.disabled = item.disabled;
+    button.className = 'px-2 py-1 border rounded text-sm disabled:opacity-30';
+    button.textContent = item.label;
+    controls.appendChild(button);
+  });
+
+  el.replaceChildren(countLabel, controls);
 }
 
 function updateKPIs(items) {
@@ -183,7 +293,7 @@ async function openDetail(reviewId) {
   const content = document.getElementById('review-detail-content');
 
   modal.classList.remove('hidden');
-  content.innerHTML = '<p class="text-brand-on-surface-variant">Caricamento...</p>';
+  renderTextMessage(content, 'Caricamento...', 'text-brand-on-surface-variant');
 
   try {
     const reviews = await API.getManualReviews({ ...currentFilters, page: 1, pageSize: 1000 });
@@ -194,45 +304,110 @@ async function openDetail(reviewId) {
     const statusBadge = STATUS_BADGES[item.status] || { bg: 'bg-gray-100', text: 'text-gray-600', label: item.status };
     const resolutionLabel = getResolutionLabel(item.resolution);
 
-    content.innerHTML = `
-      <div class="space-y-4">
-        <div>
-          <h3 class="text-lg font-bold">${escapeHtml(item.filmTitolo || 'Show')}</h3>
-          <p class="text-sm text-brand-on-surface-variant">${escapeHtml(item.cinemaNome || '')} &middot; ${new Date(item.showStartAtUtc).toLocaleString('it-IT')}</p>
-        </div>
-        <div class="grid grid-cols-2 gap-3 text-sm">
-          <div><span class="font-semibold">Ordine:</span> ${escapeHtml(item.codiceOrdine)}</div>
-          <div><span class="font-semibold">Utente:</span> ${escapeHtml(item.userNome || '')} (${escapeHtml(item.userEmail || '')})</div>
-          <div><span class="font-semibold">Ticket emessi:</span> ${item.ticketsIssuedCount}</div>
-          <div><span class="font-semibold">Ticket validati:</span> ${item.ticketsValidatedCount}</div>
-          <div><span class="font-semibold">Rimborso carta:</span> &euro;${Number(item.cardAmount).toFixed(2)}</div>
-          <div><span class="font-semibold">Rimborso credito:</span> &euro;${Number(item.creditAmount).toFixed(2)}</div>
-          <div><span class="font-semibold">Totale:</span> &euro;${Number(item.totalAmount).toFixed(2)}</div>
-          <div><span class="font-semibold">Stripe PI:</span> <code class="text-xs">${escapeHtml(item.stripePaymentIntentId || '-')}</code></div>
-        </div>
-        <div class="flex gap-2">
-          <span class="px-2 py-0.5 rounded-full text-xs font-semibold ${reasonBadge.bg} ${reasonBadge.text}">${reasonBadge.label}</span>
-          <span class="px-2 py-0.5 rounded-full text-xs font-semibold ${statusBadge.bg} ${statusBadge.text}">${statusBadge.label}</span>
-          ${item.resolution ? `<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-600">${resolutionLabel}</span>` : ''}
-        </div>
-        ${item.resolutionNotes ? `<div class="p-2 bg-brand-surface-container rounded text-sm">Note: ${escapeHtml(item.resolutionNotes)}</div>` : ''}
-        ${item.failureMessage ? `<div class="p-2 bg-red-50 dark:bg-red-900/30 rounded text-sm text-red-700 dark:text-red-300">Errore: ${escapeHtml(item.failureMessage)}</div>` : ''}
+    const root = document.createElement('div');
+    root.className = 'space-y-4';
 
-        ${item.status !== 'Resolved' ? `
-        <div class="border-t pt-3 space-y-3">
-          <p class="text-sm font-semibold">Decisione operatore</p>
-          <div class="flex gap-3">
-            <button type="button" data-review-decision="RefundFullSameMethod" data-review-id="${escapeHtml(reviewId)}" class="px-3 py-1.5 bg-green-600 text-white rounded text-sm hover:bg-green-700">Rimborsa</button>
-            <button type="button" data-review-decision="NoRefund" data-review-id="${escapeHtml(reviewId)}" class="px-3 py-1.5 bg-red-600 text-white rounded text-sm hover:bg-red-700">Non rimborsare</button>
-            <button type="button" data-review-decision="Defer" data-review-id="${escapeHtml(reviewId)}" class="px-3 py-1.5 bg-gray-400 text-white rounded text-sm hover:bg-gray-500">Rinvia</button>
-          </div>
-          <div><textarea id="review-notes" rows="2" class="w-full rounded border border-brand-outline-variant bg-brand-surface-container-low px-3 py-2 text-sm" placeholder="Motivazione operatore (obbligatoria per 'Non rimborsare')"></textarea></div>
-          <label class="flex items-start gap-2 text-xs text-brand-on-surface-variant">
-            <input id="review-send-email" type="checkbox" class="rounded border-brand-outline-variant text-brand-gold focus:ring-brand-gold mt-0.5">
-            <span>Invia email transazionale all'utente dopo questa decisione. Il messaggio userà lo stesso stato rimborso mostrato qui.</span>
-          </label>
-        </div>` : ''}
-      </div>`;
+    const header = document.createElement('div');
+    const title = document.createElement('h3');
+    title.className = 'text-lg font-bold';
+    title.textContent = item.filmTitolo || 'Show';
+    const subtitle = document.createElement('p');
+    subtitle.className = 'text-sm text-brand-on-surface-variant';
+    subtitle.textContent = `${item.cinemaNome || ''} · ${new Date(item.showStartAtUtc).toLocaleString('it-IT')}`;
+    header.append(title, subtitle);
+
+    const detailsGrid = document.createElement('div');
+    detailsGrid.className = 'grid grid-cols-2 gap-3 text-sm';
+
+    const stripeCode = document.createElement('code');
+    stripeCode.className = 'text-xs';
+    stripeCode.textContent = item.stripePaymentIntentId || '-';
+
+    detailsGrid.append(
+      createDetailField('Ordine', item.codiceOrdine || ''),
+      createDetailField('Utente', `${item.userNome || ''} (${item.userEmail || ''})`),
+      createDetailField('Ticket emessi', item.ticketsIssuedCount),
+      createDetailField('Ticket validati', item.ticketsValidatedCount),
+      createDetailField('Rimborso carta', `€${Number(item.cardAmount).toFixed(2)}`),
+      createDetailField('Rimborso credito', `€${Number(item.creditAmount).toFixed(2)}`),
+      createDetailField('Totale', `€${Number(item.totalAmount).toFixed(2)}`),
+      createDetailField('Stripe PI', null, stripeCode)
+    );
+
+    const badgeRow = document.createElement('div');
+    badgeRow.className = 'flex gap-2';
+    badgeRow.append(
+      createBadge(reasonBadge),
+      createBadge(statusBadge)
+    );
+    if (item.resolution) {
+      badgeRow.appendChild(createBadge({ bg: 'bg-gray-100', text: 'text-gray-600', label: resolutionLabel }));
+    }
+
+    root.append(header, detailsGrid, badgeRow);
+
+    if (item.resolutionNotes) {
+      const notes = document.createElement('div');
+      notes.className = 'p-2 bg-brand-surface-container rounded text-sm';
+      notes.textContent = `Note: ${item.resolutionNotes}`;
+      root.appendChild(notes);
+    }
+
+    if (item.failureMessage) {
+      const failure = document.createElement('div');
+      failure.className = 'p-2 bg-red-50 dark:bg-red-900/30 rounded text-sm text-red-700 dark:text-red-300';
+      failure.textContent = `Errore: ${item.failureMessage}`;
+      root.appendChild(failure);
+    }
+
+    if (item.status !== 'Resolved') {
+      const decisionSection = document.createElement('div');
+      decisionSection.className = 'border-t pt-3 space-y-3';
+
+      const decisionTitle = document.createElement('p');
+      decisionTitle.className = 'text-sm font-semibold';
+      decisionTitle.textContent = 'Decisione operatore';
+
+      const buttonRow = document.createElement('div');
+      buttonRow.className = 'flex gap-3';
+
+      [
+        { decision: 'RefundFullSameMethod', label: 'Rimborsa', className: 'px-3 py-1.5 bg-green-600 text-white rounded text-sm hover:bg-green-700' },
+        { decision: 'NoRefund', label: 'Non rimborsare', className: 'px-3 py-1.5 bg-red-600 text-white rounded text-sm hover:bg-red-700' },
+        { decision: 'Defer', label: 'Rinvia', className: 'px-3 py-1.5 bg-gray-400 text-white rounded text-sm hover:bg-gray-500' }
+      ].forEach((decisionConfig) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.reviewDecision = decisionConfig.decision;
+        button.dataset.reviewId = String(reviewId);
+        button.className = decisionConfig.className;
+        button.textContent = decisionConfig.label;
+        buttonRow.appendChild(button);
+      });
+
+      const textAreaWrapper = document.createElement('div');
+      const textArea = document.createElement('textarea');
+      textArea.id = 'review-notes';
+      textArea.rows = 2;
+      textArea.className = 'w-full rounded border border-brand-outline-variant bg-brand-surface-container-low px-3 py-2 text-sm';
+      textArea.placeholder = "Motivazione operatore (obbligatoria per 'Non rimborsare')";
+      textAreaWrapper.appendChild(textArea);
+
+      const emailLabel = document.createElement('label');
+      emailLabel.className = 'flex items-start gap-2 text-xs text-brand-on-surface-variant';
+      const checkbox = document.createElement('input');
+      checkbox.id = 'review-send-email';
+      checkbox.type = 'checkbox';
+      checkbox.className = 'rounded border-brand-outline-variant text-brand-gold focus:ring-brand-gold mt-0.5';
+      const labelText = document.createElement('span');
+      labelText.textContent = "Invia email transazionale all'utente dopo questa decisione. Il messaggio userà lo stesso stato rimborso mostrato qui.";
+      emailLabel.append(checkbox, labelText);
+
+      decisionSection.append(decisionTitle, buttonRow, textAreaWrapper, emailLabel);
+      root.appendChild(decisionSection);
+    }
+
+    content.replaceChildren(root);
   } catch (error) {
     renderTextMessage(content, `Errore: ${error.message || 'Caricamento fallito'}`, 'text-red-600');
   }
@@ -261,10 +436,5 @@ async function resolveReview(reviewId, decision) {
 
 function closeDetailModal() {
   document.getElementById('review-detail-modal').classList.add('hidden');
-}
-
-function escapeHtml(text) {
-  if (!text) return '';
-  return String(text).replace(/&/g, '&amp;').replace(/'/g, '&#39;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 

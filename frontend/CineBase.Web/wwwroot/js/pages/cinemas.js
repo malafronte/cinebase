@@ -39,7 +39,29 @@ function normalizePaged(data) {
   };
 }
 
+function createTextCell(className, text) {
+  const cell = document.createElement('td');
+  cell.className = className;
+  cell.textContent = String(text ?? '');
+  return cell;
+}
+
+function createMessageRow(colSpan, message, textClass) {
+  const row = document.createElement('tr');
+  const cell = createTextCell(`px-6 py-4 text-center ${textClass}`, message);
+  cell.colSpan = colSpan;
+  row.appendChild(cell);
+  return row;
+}
+
+function createIcon(className) {
+  const icon = document.createElement('i');
+  icon.className = className;
+  return icon;
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
+  bindStaticActions();
   bindSearch();
   setupFormSubmit();
   await loadCinemas();
@@ -66,7 +88,7 @@ async function loadCinemas() {
     renderPagination(paged.items.length);
   } catch (error) {
     handleApiError(error);
-    tableBody.innerHTML = '<tr><td colspan="5" class="px-6 py-4 text-center text-brand-error">Errore nel caricamento dei cinema</td></tr>';
+    tableBody.replaceChildren(createMessageRow(5, 'Errore nel caricamento dei cinema', 'text-brand-error'));
     renderPagination(0);
   }
 }
@@ -76,26 +98,48 @@ function renderCinemas(cinemas) {
   if (!tableBody) return;
 
   if (!cinemas.length) {
-    tableBody.innerHTML = '<tr><td colspan="5" class="px-6 py-4 text-center text-brand-on-surface-variant">Nessun cinema trovato</td></tr>';
+    tableBody.replaceChildren(createMessageRow(5, 'Nessun cinema trovato', 'text-brand-on-surface-variant'));
     return;
   }
 
-  tableBody.innerHTML = cinemas.map(cinema => `
-    <tr class="row-hover">
-      <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${escapeHtml(cinema.id)}</td>
-      <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-brand-on-surface">${escapeHtml(cinema.nome)}</td>
-      <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${escapeHtml(cinema.indirizzo || '-')}</td>
-      <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${escapeHtml(cinema.citta || '-')}</td>
-      <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-        <button type="button" data-cinema-action="edit" data-cinema-id="${escapeHtml(cinema.id)}" class="text-brand-gold hover:text-brand-gold-dark mr-3">
-          <i class="fa-solid fa-pencil"></i>
-        </button>
-        <button type="button" data-cinema-action="delete" data-cinema-id="${escapeHtml(cinema.id)}" data-cinema-name="${escapeHtml(cinema.nome || '')}" class="text-red-600 hover:text-red-900">
-          <i class="fa-solid fa-trash"></i>
-        </button>
-      </td>
-    </tr>
-  `).join('');
+  const fragment = document.createDocumentFragment();
+
+  cinemas.forEach(cinema => {
+    const row = document.createElement('tr');
+    row.className = 'row-hover';
+
+    const actionsCell = document.createElement('td');
+    actionsCell.className = 'px-6 py-4 whitespace-nowrap text-sm font-medium';
+
+    const editButton = document.createElement('button');
+    editButton.type = 'button';
+    editButton.dataset.cinemaAction = 'edit';
+    editButton.dataset.cinemaId = String(cinema.id ?? '');
+    editButton.className = 'text-brand-gold hover:text-brand-gold-dark mr-3';
+    editButton.appendChild(createIcon('fa-solid fa-pencil'));
+
+    const deleteButton = document.createElement('button');
+    deleteButton.type = 'button';
+    deleteButton.dataset.cinemaAction = 'delete';
+    deleteButton.dataset.cinemaId = String(cinema.id ?? '');
+    deleteButton.dataset.cinemaName = cinema.nome || '';
+    deleteButton.className = 'text-red-600 hover:text-red-900';
+    deleteButton.appendChild(createIcon('fa-solid fa-trash'));
+
+    actionsCell.append(editButton, deleteButton);
+
+    row.append(
+      createTextCell('px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant', cinema.id),
+      createTextCell('px-6 py-4 whitespace-nowrap text-sm font-medium text-brand-on-surface', cinema.nome),
+      createTextCell('px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant', cinema.indirizzo || '-'),
+      createTextCell('px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant', cinema.citta || '-'),
+      actionsCell
+    );
+
+    fragment.appendChild(row);
+  });
+
+  tableBody.replaceChildren(fragment);
 
   if (tableBody.dataset.bound !== 'true') {
     tableBody.addEventListener('click', (event) => {
@@ -189,10 +233,45 @@ function goToLastPage() {
   return goToPage(totalPages);
 }
 
-function escapeHtml(text) {
-  const div = document.createElement('div');
-  div.textContent = text;
-  return div.innerHTML;
+function bindStaticActions() {
+  document.getElementById('open-cinema-modal-btn')?.addEventListener('click', () => openModal('cinema-modal', 'Aggiungi Cinema'));
+  document.getElementById('pagination-first')?.addEventListener('click', goToFirstPage);
+  document.getElementById('pagination-prev')?.addEventListener('click', goToPrevPage);
+  document.getElementById('pagination-next')?.addEventListener('click', goToNextPage);
+  document.getElementById('pagination-last')?.addEventListener('click', goToLastPage);
+  document.getElementById('close-cinema-modal-btn')?.addEventListener('click', () => closeModal('cinema-modal'));
+  document.getElementById('cancel-cinema-modal-btn')?.addEventListener('click', () => closeModal('cinema-modal'));
+  document.getElementById('cancel-delete-modal-btn')?.addEventListener('click', closeDeleteModal);
+}
+
+function openModal(modalId, title = 'Aggiungi') {
+  document.getElementById('modal-title').textContent = title;
+  document.getElementById(modalId)?.classList.remove('hidden');
+  const form = document.getElementById('cinema-form');
+  form?.reset();
+  if (form) {
+    form.dataset.editId = '';
+  }
+}
+
+function closeModal(modalId) {
+  document.getElementById(modalId)?.classList.add('hidden');
+}
+
+function openDeleteModal(itemName, callback) {
+  document.getElementById('delete-message').textContent = `Sei sicuro di voler eliminare "${itemName}"?`;
+  document.getElementById('delete-modal')?.classList.remove('hidden');
+  const confirmButton = document.getElementById('confirm-delete-btn');
+  if (!confirmButton) return;
+
+  confirmButton.onclick = async () => {
+    await callback();
+    closeDeleteModal();
+  };
+}
+
+function closeDeleteModal() {
+  document.getElementById('delete-modal')?.classList.add('hidden');
 }
 
 function setupFormSubmit() {

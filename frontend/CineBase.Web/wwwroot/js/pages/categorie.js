@@ -2,6 +2,7 @@
 let allCategorie = [];
 
 document.addEventListener('DOMContentLoaded', async () => {
+  bindStaticActions();
   setupFormSubmit();
   await loadCategorie();
 });
@@ -13,6 +14,27 @@ function normalizeCollection(data) {
   return [];
 }
 
+function createTextCell(className, text) {
+  const cell = document.createElement('td');
+  cell.className = className;
+  cell.textContent = String(text ?? '');
+  return cell;
+}
+
+function createMessageRow(colSpan, message, textClass) {
+  const row = document.createElement('tr');
+  const cell = createTextCell(`px-6 py-4 text-center ${textClass}`, message);
+  cell.colSpan = colSpan;
+  row.appendChild(cell);
+  return row;
+}
+
+function createIcon(className) {
+  const icon = document.createElement('i');
+  icon.className = className;
+  return icon;
+}
+
 async function loadCategorie() {
   const tableBody = document.getElementById('categorie-table-body');
   if (!tableBody) return;
@@ -22,7 +44,7 @@ async function loadCategorie() {
     renderCategorie(allCategorie);
   } catch (error) {
     handleApiError(error);
-    tableBody.innerHTML = '<tr><td colspan="3" class="px-6 py-4 text-center text-brand-error">Errore nel caricamento delle categorie</td></tr>';
+    tableBody.replaceChildren(createMessageRow(3, 'Errore nel caricamento delle categorie', 'text-brand-error'));
   }
 }
 
@@ -31,24 +53,47 @@ function renderCategorie(categorie) {
   if (!tableBody) return;
 
   if (!categorie.length) {
-    tableBody.innerHTML = '<tr><td colspan="3" class="px-6 py-4 text-center text-brand-on-surface-variant">Nessuna categoria trovata</td></tr>';
+    tableBody.replaceChildren(createMessageRow(3, 'Nessuna categoria trovata', 'text-brand-on-surface-variant'));
     return;
   }
 
-  tableBody.innerHTML = categorie.map(categoria => `
-    <tr class="row-hover">
-      <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${escapeHtml(categoria.id)}</td>
-      <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-brand-on-surface">${escapeHtml(categoria.nome)}</td>
-      <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-        <button type="button" data-categoria-action="edit" data-categoria-id="${escapeHtml(categoria.id)}" data-categoria-name="${escapeHtml(categoria.nome)}" class="text-brand-gold hover:text-brand-gold-dark mr-3">
-          <i class="fa-solid fa-pencil"></i>
-        </button>
-        <button type="button" data-categoria-action="delete" data-categoria-id="${escapeHtml(categoria.id)}" data-categoria-name="${escapeHtml(categoria.nome)}" class="text-red-600 hover:text-red-900">
-          <i class="fa-solid fa-trash"></i>
-        </button>
-      </td>
-    </tr>
-  `).join('');
+  const fragment = document.createDocumentFragment();
+
+  categorie.forEach(categoria => {
+    const row = document.createElement('tr');
+    row.className = 'row-hover';
+
+    const actionsCell = document.createElement('td');
+    actionsCell.className = 'px-6 py-4 whitespace-nowrap text-sm font-medium';
+
+    const editButton = document.createElement('button');
+    editButton.type = 'button';
+    editButton.dataset.categoriaAction = 'edit';
+    editButton.dataset.categoriaId = String(categoria.id ?? '');
+    editButton.dataset.categoriaName = categoria.nome || '';
+    editButton.className = 'text-brand-gold hover:text-brand-gold-dark mr-3';
+    editButton.appendChild(createIcon('fa-solid fa-pencil'));
+
+    const deleteButton = document.createElement('button');
+    deleteButton.type = 'button';
+    deleteButton.dataset.categoriaAction = 'delete';
+    deleteButton.dataset.categoriaId = String(categoria.id ?? '');
+    deleteButton.dataset.categoriaName = categoria.nome || '';
+    deleteButton.className = 'text-red-600 hover:text-red-900';
+    deleteButton.appendChild(createIcon('fa-solid fa-trash'));
+
+    actionsCell.append(editButton, deleteButton);
+
+    row.append(
+      createTextCell('px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant', categoria.id),
+      createTextCell('px-6 py-4 whitespace-nowrap text-sm font-medium text-brand-on-surface', categoria.nome),
+      actionsCell
+    );
+
+    fragment.appendChild(row);
+  });
+
+  tableBody.replaceChildren(fragment);
 
   if (tableBody.dataset.bound !== 'true') {
     tableBody.addEventListener('click', (event) => {
@@ -73,10 +118,41 @@ function renderCategorie(categorie) {
   }
 }
 
-function escapeHtml(text) {
-  const div = document.createElement('div');
-  div.textContent = text;
-  return div.innerHTML;
+function bindStaticActions() {
+  document.getElementById('open-categoria-modal-btn')?.addEventListener('click', () => openModal('categoria-modal', 'Aggiungi Categoria'));
+  document.getElementById('close-categoria-modal-btn')?.addEventListener('click', () => closeModal('categoria-modal'));
+  document.getElementById('cancel-categoria-modal-btn')?.addEventListener('click', () => closeModal('categoria-modal'));
+  document.getElementById('cancel-delete-modal-btn')?.addEventListener('click', closeDeleteModal);
+}
+
+function openModal(modalId, title = 'Aggiungi') {
+  document.getElementById('modal-title').textContent = title;
+  document.getElementById(modalId)?.classList.remove('hidden');
+  const form = document.getElementById('categoria-form');
+  form?.reset();
+  if (form) {
+    form.dataset.editId = '';
+  }
+}
+
+function closeModal(modalId) {
+  document.getElementById(modalId)?.classList.add('hidden');
+}
+
+function openDeleteModal(itemName, callback) {
+  document.getElementById('delete-message').textContent = `Sei sicuro di voler eliminare la categoria "${itemName}"?`;
+  document.getElementById('delete-modal')?.classList.remove('hidden');
+  const confirmButton = document.getElementById('confirm-delete-btn');
+  if (!confirmButton) return;
+
+  confirmButton.onclick = async () => {
+    await callback();
+    closeDeleteModal();
+  };
+}
+
+function closeDeleteModal() {
+  document.getElementById('delete-modal')?.classList.add('hidden');
 }
 
 function setupFormSubmit() {

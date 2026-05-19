@@ -87,6 +87,49 @@ function formatTipoSalaLabel(tipoSala) {
   return tipoSala || '';
 }
 
+function createIcon(className) {
+  const icon = document.createElement('i');
+  icon.className = className;
+  return icon;
+}
+
+function setButtonContent(button, iconClass, text) {
+  if (!button) return;
+  button.replaceChildren(createIcon(iconClass), document.createTextNode(text));
+}
+
+function createTextMessageBlock(iconClass, text, containerClass = 'text-center py-8 text-brand-on-surface-variant') {
+  const wrapper = document.createElement('div');
+  wrapper.className = containerClass;
+
+  const icon = createIcon(iconClass);
+  icon.classList.add('mb-2');
+
+  const paragraph = document.createElement('p');
+  paragraph.textContent = text;
+
+  wrapper.append(icon, paragraph);
+  return wrapper;
+}
+
+function createTipoSalaBadge(tipoSala) {
+  const badge = document.createElement('span');
+  badge.className = `tipo-sala-badge ${getTipoSalaClass(tipoSala)}`;
+  badge.textContent = formatTipoSalaLabel(tipoSala);
+  return badge;
+}
+
+function createCinemaTypeBadges(tipologie) {
+  const fragment = document.createDocumentFragment();
+  tipologie.forEach((tipologia) => {
+    const badge = document.createElement('span');
+    badge.className = 'inline-block bg-brand-surface-container text-brand-on-surface text-xs px-2 py-0.5 rounded-full';
+    badge.textContent = formatTipoSalaLabel(tipologia);
+    fragment.appendChild(badge);
+  });
+  return fragment;
+}
+
 function localDateKey(date) {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, '0');
@@ -232,9 +275,14 @@ function renderFilm() {
   const categories = document.getElementById('film-categories');
   if (categories) {
     const cats = filmData.categorie || [];
-    categories.innerHTML = cats.map(c =>
-      `<span class="inline-block bg-brand-surface-container text-brand-on-surface text-xs px-2 py-0.5 rounded-full">${escapeHtml(c.nome)}</span>`
-    ).join('');
+    const fragment = document.createDocumentFragment();
+    cats.forEach((category) => {
+      const badge = document.createElement('span');
+      badge.className = 'inline-block bg-brand-surface-container text-brand-on-surface text-xs px-2 py-0.5 rounded-full';
+      badge.textContent = category.nome || '';
+      fragment.appendChild(badge);
+    });
+    categories.replaceChildren(fragment);
   }
 
   // Director
@@ -549,7 +597,7 @@ function renderShows() {
     return (idxA === -1 ? 999 : idxA) - (idxB === -1 ? 999 : idxB);
   });
 
-  let html = '';
+  const fragment = document.createDocumentFragment();
 
   gruppiOrdinati.forEach(gruppo => {
     const tipoSala = gruppo.tipoSala;
@@ -567,34 +615,34 @@ function renderShows() {
       timeGroups[time].push(show);
     });
 
-    html += `
-      <div class="mb-6">
-        <div class="tipo-sala-header">
-          <span class="tipo-sala-badge ${getTipoSalaClass(tipoSala)}">${formatTipoSalaLabel(tipoSala)}</span>
-        </div>
-        <div class="flex flex-wrap gap-2">
-    `;
+    const block = document.createElement('div');
+    block.className = 'mb-6';
+
+    const header = document.createElement('div');
+    header.className = 'tipo-sala-header';
+    header.appendChild(createTipoSalaBadge(tipoSala));
+
+    const buttonContainer = document.createElement('div');
+    buttonContainer.className = 'flex flex-wrap gap-2';
 
     Object.keys(timeGroups).sort().forEach(time => {
       const showsAtTime = timeGroups[time];
 
       if (showsAtTime.length === 1) {
         const show = showsAtTime[0];
-        html += renderTimeButton(time, show);
+        buttonContainer.appendChild(renderTimeButton(time, show));
       } else {
         showsAtTime.forEach(show => {
-          html += renderTimeButton(time, show, true);
+          buttonContainer.appendChild(renderTimeButton(time, show, true));
         });
       }
     });
 
-    html += `
-        </div>
-      </div>
-    `;
+    block.append(header, buttonContainer);
+    fragment.appendChild(block);
   });
 
-  container.innerHTML = html;
+  container.replaceChildren(fragment);
 
   container.querySelectorAll('.show-time-btn').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -605,19 +653,20 @@ function renderShows() {
 }
 
 function renderTimeButton(time, show, showSalaBadge = false) {
-  const showId = show.showId;
-  const salaNumero = show.salaNumeroProgressivo;
+  const button = document.createElement('button');
+  button.className = 'show-time-btn';
+  button.dataset.showId = String(show.showId);
+  button.type = 'button';
+  button.appendChild(document.createTextNode(time));
 
-  let badgeHtml = '';
   if (showSalaBadge) {
-    badgeHtml = `<span class="sala-badge">Sala ${salaNumero}</span>`;
+    const badge = document.createElement('span');
+    badge.className = 'sala-badge';
+    badge.textContent = `Sala ${show.salaNumeroProgressivo}`;
+    button.appendChild(badge);
   }
 
-  return `
-    <button class="show-time-btn" data-show-id="${showId}" type="button">
-      ${time}${badgeHtml}
-    </button>
-  `;
+  return button;
 }
 
 function handleShowClick(showId) {
@@ -653,16 +702,11 @@ function setupCinemaModal() {
   const openModal = () => {
     if (modal) {
       modal.classList.remove('hidden');
-      document.body.style.overflow = 'hidden';
+      document.body.classList.add('body-scroll-locked');
       if (!cinemasLoaded) {
         const list = document.getElementById('cinema-list');
         if (list) {
-          list.innerHTML = `
-            <div class="text-center py-8 text-brand-on-surface-variant">
-              <i class="fa-solid fa-spinner fa-spin text-2xl mb-2"></i>
-              <p>Caricamento cinema...</p>
-            </div>
-          `;
+          list.replaceChildren(createTextMessageBlock('fa-solid fa-spinner fa-spin text-2xl', 'Caricamento cinema...'));
         }
       } else {
         renderCinemaList(modalSearchTerm);
@@ -673,7 +717,7 @@ function setupCinemaModal() {
   const closeModal = () => {
     if (modal) {
       modal.classList.add('hidden');
-      document.body.style.overflow = '';
+      document.body.classList.remove('body-scroll-locked');
     }
   };
 
@@ -725,13 +769,23 @@ function showLocationButton() {
   btnContainer.className = 'mt-2 text-sm';
 
   if (userLocation) {
-    btnContainer.innerHTML = '<span class="text-brand-on-surface-variant inline-flex items-center gap-1">' +
-      '<i class="fa-solid fa-location-crosshairs text-xs text-brand-gold"></i> Ordinamento per distanza attivo' +
-      '</span> &middot; <button id="btn-disable-location" type="button" class="text-brand-on-surface-variant hover:underline text-xs">Disattiva</button>';
+    const status = document.createElement('span');
+    status.className = 'text-brand-on-surface-variant inline-flex items-center gap-1';
+    status.append(createIcon('fa-solid fa-location-crosshairs text-xs text-brand-gold'), document.createTextNode(' Ordinamento per distanza attivo'));
+
+    const separator = document.createTextNode(' · ');
+
+    const disableButton = document.createElement('button');
+    disableButton.id = 'btn-disable-location';
+    disableButton.type = 'button';
+    disableButton.className = 'text-brand-on-surface-variant hover:underline text-xs';
+    disableButton.textContent = 'Disattiva';
+
+    btnContainer.append(status, separator, disableButton);
 
     cinemaInfo.appendChild(btnContainer);
 
-    document.getElementById('btn-disable-location').addEventListener('click', async function () {
+    disableButton.addEventListener('click', async function () {
       this.disabled = true;
       this.textContent = 'Disattivazione...';
       window.CineBaseGeoPreference?.disable();
@@ -749,15 +803,29 @@ function showLocationButton() {
     return;
   }
 
-  btnContainer.innerHTML = '<button id="btn-use-location" class="text-brand-gold hover:text-brand-gold-light underline cursor-pointer inline-flex items-center gap-1">' +
-    '<i class="fa-solid fa-location-crosshairs text-xs"></i> Usa la mia posizione per ordinare i cinema per distanza' +
-    '</button> &middot; <a href="/privacy#geolocalizzazione" class="text-brand-on-surface-variant hover:underline text-xs">Info</a>';
+  const useLocationButton = document.createElement('button');
+  useLocationButton.id = 'btn-use-location';
+  useLocationButton.className = 'text-brand-gold hover:text-brand-gold-light underline cursor-pointer inline-flex items-center gap-1';
+  useLocationButton.type = 'button';
+  useLocationButton.append(
+    createIcon('fa-solid fa-location-crosshairs text-xs'),
+    document.createTextNode(' Usa la mia posizione per ordinare i cinema per distanza')
+  );
+
+  const separator = document.createTextNode(' · ');
+
+  const infoLink = document.createElement('a');
+  infoLink.href = '/privacy#geolocalizzazione';
+  infoLink.className = 'text-brand-on-surface-variant hover:underline text-xs';
+  infoLink.textContent = 'Info';
+
+  btnContainer.append(useLocationButton, separator, infoLink);
 
   cinemaInfo.appendChild(btnContainer);
 
-  document.getElementById('btn-use-location').addEventListener('click', async function () {
+  useLocationButton.addEventListener('click', async function () {
     this.disabled = true;
-    this.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-xs"></i> Rilevamento in corso...';
+    setButtonContent(this, 'fa-solid fa-spinner fa-spin text-xs', ' Rilevamento in corso...');
 
     try {
       userLocation = await getUserLocation();
@@ -774,7 +842,7 @@ function showLocationButton() {
       }
     } catch {
       this.disabled = false;
-      this.innerHTML = '<i class="fa-solid fa-triangle-exclamation text-xs"></i> Posizione non disponibile. I cinema sono ordinati per nome.';
+      setButtonContent(this, 'fa-solid fa-triangle-exclamation text-xs', ' Posizione non disponibile. I cinema sono ordinati per nome.');
     }
   });
 }
@@ -810,15 +878,6 @@ async function requestUserLocationInBackground() {
   showLocationButton();
 }
 
-function escapeHtml(value) {
-  return String(value == null ? '' : value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
 function renderCinemaList(search = '') {
   const list = document.getElementById('cinema-list');
   if (!list) return;
@@ -835,46 +894,67 @@ function renderCinemaList(search = '') {
   }
 
   if (!cinemas.length) {
-    list.innerHTML = `
-      <div class="text-center py-8 text-brand-on-surface-variant">
-        <i class="fa-solid fa-film text-3xl mb-2"></i>
-        <p>Nessun cinema trovato</p>
-      </div>
-    `;
+    list.replaceChildren(createTextMessageBlock('fa-solid fa-film text-3xl', 'Nessun cinema trovato'));
     return;
   }
 
-  list.innerHTML = cinemas.map(cinema => {
+  const fragment = document.createDocumentFragment();
+
+  cinemas.forEach((cinema) => {
     const isSelected = Number(cinema.id) === Number(selectedCinemaId);
     const distance = cinema.distanzaKm != null ? `${cinema.distanzaKm.toFixed(1)} km` : '';
-    const tipologie = (cinema.tipologieSalePresenti || []).slice(0, 4).map(t =>
-      `<span class="inline-block bg-brand-surface-container text-brand-on-surface text-xs px-2 py-0.5 rounded-full">${escapeHtml(formatTipoSalaLabel(t))}</span>`
-    ).join('');
-    const safeCinemaId = escapeHtml(cinema.id);
-    const safeCinemaName = escapeHtml(cinema.nome || 'Cinema');
-    const safeLocation = escapeHtml(`${cinema.citta || ''}${cinema.indirizzo ? ` - ${cinema.indirizzo}` : ''}`);
-    const safeDistance = escapeHtml(distance);
+    const tipologie = (cinema.tipologieSalePresenti || []).slice(0, 4);
 
-    return `
-      <button type="button" data-select-cinema="${safeCinemaId}"
-        class="w-full text-left p-4 rounded-xl border transition-colors ${isSelected
-          ? 'border-brand-gold bg-brand-surface-container-high'
-          : 'border-brand-outline-variant/20 hover:border-brand-gold/50 hover:bg-brand-surface-container-low'
-        }">
-        <div class="flex items-start justify-between gap-3">
-          <div class="flex-1 min-w-0">
-            <div class="flex items-center gap-2 mb-1">
-              <h3 class="font-semibold text-brand-on-surface truncate">${safeCinemaName}</h3>
-              ${isSelected ? '<i class="fa-solid fa-circle-check text-brand-gold"></i>' : ''}
-            </div>
-            <p class="text-sm text-brand-on-surface-variant">${safeLocation}</p>
-            ${distance ? `<p class="text-xs text-brand-on-surface-variant mt-1"><i class="fa-solid fa-location-dot mr-1"></i>${safeDistance}</p>` : ''}
-            ${tipologie ? `<div class="flex flex-wrap gap-1 mt-2">${tipologie}</div>` : ''}
-          </div>
-        </div>
-      </button>
-    `;
-  }).join('');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.selectCinema = String(cinema.id ?? '');
+    button.className = `w-full text-left p-4 rounded-xl border transition-colors ${isSelected
+      ? 'border-brand-gold bg-brand-surface-container-high'
+      : 'border-brand-outline-variant/20 hover:border-brand-gold/50 hover:bg-brand-surface-container-low'
+    }`;
+
+    const content = document.createElement('div');
+    content.className = 'flex items-start justify-between gap-3';
+
+    const info = document.createElement('div');
+    info.className = 'flex-1 min-w-0';
+
+    const titleRow = document.createElement('div');
+    titleRow.className = 'flex items-center gap-2 mb-1';
+    const title = document.createElement('h3');
+    title.className = 'font-semibold text-brand-on-surface truncate';
+    title.textContent = cinema.nome || 'Cinema';
+    titleRow.appendChild(title);
+    if (isSelected) {
+      titleRow.appendChild(createIcon('fa-solid fa-circle-check text-brand-gold'));
+    }
+
+    const location = document.createElement('p');
+    location.className = 'text-sm text-brand-on-surface-variant';
+    location.textContent = `${cinema.citta || ''}${cinema.indirizzo ? ` - ${cinema.indirizzo}` : ''}`;
+
+    info.append(titleRow, location);
+
+    if (distance) {
+      const distanceElement = document.createElement('p');
+      distanceElement.className = 'text-xs text-brand-on-surface-variant mt-1';
+      distanceElement.append(createIcon('fa-solid fa-location-dot mr-1'), document.createTextNode(distance));
+      info.appendChild(distanceElement);
+    }
+
+    if (tipologie.length) {
+      const badgeContainer = document.createElement('div');
+      badgeContainer.className = 'flex flex-wrap gap-1 mt-2';
+      badgeContainer.appendChild(createCinemaTypeBadges(tipologie));
+      info.appendChild(badgeContainer);
+    }
+
+    content.appendChild(info);
+    button.appendChild(content);
+    fragment.appendChild(button);
+  });
+
+  list.replaceChildren(fragment);
 
   if (list.dataset.bound !== 'true') {
     list.addEventListener('click', (event) => {
@@ -895,7 +975,7 @@ function selectCinema(cinemaId) {
   const modal = document.getElementById('cinema-modal');
   if (modal) {
     modal.classList.add('hidden');
-    document.body.style.overflow = '';
+    document.body.classList.remove('body-scroll-locked');
   }
 
   if (cinemaIdsEqual(cinemaId, selectedCinemaId)) {

@@ -29,64 +29,81 @@ const DateRail = {
       return `${y}-${m}-${d}`;
     }
 
+    function createIcon(className) {
+      const icon = document.createElement('i');
+      icon.className = className;
+      return icon;
+    }
+
+    function createArrowButton(direction, ariaLabel, iconClass) {
+      const button = document.createElement('button');
+      button.className = `date-rail-arrow date-rail-arrow-${direction}`;
+      button.type = 'button';
+      button.setAttribute('aria-label', ariaLabel);
+      button.appendChild(createIcon(iconClass));
+      return button;
+    }
+
+    function createDateButton(date, index, dayNames, monthNames) {
+      const dateKey = localDateKey(date);
+      const isSelected = selectedDate && localDateKey(selectedDate) === dateKey;
+      const isToday = index === 0;
+
+      const button = document.createElement('button');
+      button.className = `date-rail-btn${isSelected ? ' date-rail-btn-active' : ''}`;
+      button.dataset.date = dateKey;
+      button.type = 'button';
+
+      const dayName = document.createElement('span');
+      dayName.className = 'date-rail-day-name';
+      dayName.textContent = isToday ? 'Oggi' : dayNames[date.getDay()];
+
+      const dayNum = document.createElement('span');
+      dayNum.className = 'date-rail-day-num';
+      dayNum.textContent = String(date.getDate());
+
+      const monthName = document.createElement('span');
+      monthName.className = 'date-rail-month';
+      monthName.textContent = monthNames[date.getMonth()];
+
+      button.append(dayName, dayNum, monthName);
+      button.addEventListener('click', () => {
+        const parts = dateKey.split('-');
+        selectedDate = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+        selectedDate.setHours(0, 0, 0, 0);
+        render();
+        if (onDateSelected) onDateSelected(selectedDate);
+      });
+
+      return button;
+    }
+
     function render() {
       const dayNames = ['Dom', 'Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab'];
       const monthNames = ['Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic'];
 
-      let html = '<div class="relative">';
-      html += '<button id="date-rail-prev" class="date-rail-arrow date-rail-arrow-left" type="button" aria-label="Date precedenti">';
-      html += '<i class="fa-solid fa-chevron-left"></i></button>';
+      const wrapper = document.createElement('div');
+      wrapper.className = 'relative';
 
-      html += '<div class="date-rail-scroll" id="date-rail-scroll">';
+      const prevBtn = createArrowButton('left', 'Date precedenti', 'fa-solid fa-chevron-left');
+      const nextBtn = createArrowButton('right', 'Date successive', 'fa-solid fa-chevron-right');
+      const scrollEl = document.createElement('div');
+      scrollEl.className = 'date-rail-scroll';
 
-      dates.forEach((d, idx) => {
-        const dateKey = localDateKey(d);
-        const isSelected = selectedDate && localDateKey(selectedDate) === dateKey;
-        const isToday = idx === 0;
-        const dayName = isToday ? 'Oggi' : dayNames[d.getDay()];
-        const dayNum = d.getDate();
-        const monthName = monthNames[d.getMonth()];
-
-        html += `<button class="date-rail-btn ${isSelected ? 'date-rail-btn-active' : ''}" data-date="${dateKey}" type="button">`;
-        html += `<span class="date-rail-day-name">${dayName}</span>`;
-        html += `<span class="date-rail-day-num">${dayNum}</span>`;
-        html += `<span class="date-rail-month">${monthName}</span>`;
-        html += '</button>';
+      dates.forEach((date, index) => {
+        scrollEl.appendChild(createDateButton(date, index, dayNames, monthNames));
       });
 
-      html += '</div>';
-
-      html += '<button id="date-rail-next" class="date-rail-arrow date-rail-arrow-right" type="button" aria-label="Date successive">';
-      html += '<i class="fa-solid fa-chevron-right"></i></button>';
-      html += '</div>';
-
-      container.innerHTML = html;
-
-      container.querySelectorAll('.date-rail-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const dateStr = btn.dataset.date;
-          const parts = dateStr.split('-');
-          selectedDate = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
-          selectedDate.setHours(0, 0, 0, 0);
-          render();
-          if (onDateSelected) onDateSelected(selectedDate);
-        });
+      prevBtn.addEventListener('click', () => {
+        scrollEl.scrollBy({ left: -200, behavior: 'smooth' });
       });
 
-      const prevBtn = document.getElementById('date-rail-prev');
-      const nextBtn = document.getElementById('date-rail-next');
-      const scrollEl = document.getElementById('date-rail-scroll');
+      nextBtn.addEventListener('click', () => {
+        scrollEl.scrollBy({ left: 200, behavior: 'smooth' });
+      });
 
-      if (prevBtn && scrollEl) {
-        prevBtn.addEventListener('click', () => {
-          scrollEl.scrollBy({ left: -200, behavior: 'smooth' });
-        });
-      }
-      if (nextBtn && scrollEl) {
-        nextBtn.addEventListener('click', () => {
-          scrollEl.scrollBy({ left: 200, behavior: 'smooth' });
-        });
-      }
+      wrapper.append(prevBtn, scrollEl, nextBtn);
+      container.replaceChildren(wrapper);
     }
 
     function setSelectedDate(date) {

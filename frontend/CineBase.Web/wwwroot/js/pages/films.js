@@ -11,6 +11,7 @@ let currentGenre = 'all';
 let upcomingFilmsCount = 0;
 
 document.addEventListener('DOMContentLoaded', async () => {
+  bindStaticActions();
   await Promise.all([
     loadRegistiList(),
     loadCategorieList()
@@ -27,6 +28,27 @@ function normalizeCollection(data) {
   if (Array.isArray(data?.$values)) return data.$values;
   if (Array.isArray(data?.items)) return data.items;
   return [];
+}
+
+function createTextCell(className, text) {
+  const cell = document.createElement('td');
+  cell.className = className;
+  cell.textContent = String(text ?? '');
+  return cell;
+}
+
+function createMessageRow(colSpan, message, textClass) {
+  const row = document.createElement('tr');
+  const cell = createTextCell(`px-6 py-4 text-center ${textClass}`, message);
+  cell.colSpan = colSpan;
+  row.appendChild(cell);
+  return row;
+}
+
+function createIcon(className) {
+  const icon = document.createElement('i');
+  icon.className = className;
+  return icon;
 }
 
 function getFilmCoverImage(copertinaPath) {
@@ -54,7 +76,7 @@ async function loadFilms() {
   } catch (error) {
     handleApiError(error);
     upcomingFilmsCount = 0;
-    tableBody.innerHTML = '<tr><td colspan="8" class="px-6 py-4 text-center text-brand-error">Errore nel caricamento dei film</td></tr>';
+    tableBody.replaceChildren(createMessageRow(8, 'Errore nel caricamento dei film', 'text-brand-error'));
     updateStats([]);
     renderPagination(0);
   }
@@ -140,71 +162,128 @@ function populateRegistiSelect() {
   const select = document.getElementById('regista-select');
   if (!select) return;
 
-  select.innerHTML = '<option value="">Seleziona regista</option>';
+  const options = document.createDocumentFragment();
+  const placeholderOption = document.createElement('option');
+  placeholderOption.value = '';
+  placeholderOption.textContent = 'Seleziona regista';
+  options.appendChild(placeholderOption);
+
   allRegisti.forEach(regista => {
     const option = document.createElement('option');
     option.value = String(regista.id);
     option.textContent = `${regista.nome} ${regista.cognome}`;
-    select.appendChild(option);
+    options.appendChild(option);
   });
+
+  select.replaceChildren(options);
 }
 
 function populateCategorieCheckboxes() {
   const container = document.getElementById('categorie-checkboxes');
   if (!container) return;
 
-  container.innerHTML = allCategorie.map(cat => `
-    <label class="inline-flex items-center gap-1 cursor-pointer">
-      <input type="checkbox" name="categoria" value="${escapeHtml(cat.id)}" class="w-4 h-4 rounded border-brand-outline text-brand-gold focus:ring-brand-gold">
-      <span class="text-sm text-brand-on-surface">${escapeHtml(cat.nome)}</span>
-    </label>
-  `).join('');
+  const fragment = document.createDocumentFragment();
+
+  allCategorie.forEach(cat => {
+    const label = document.createElement('label');
+    label.className = 'inline-flex items-center gap-1 cursor-pointer';
+
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.name = 'categoria';
+    input.value = String(cat.id ?? '');
+    input.className = 'w-4 h-4 rounded border-brand-outline text-brand-gold focus:ring-brand-gold';
+
+    const text = document.createElement('span');
+    text.className = 'text-sm text-brand-on-surface';
+    text.textContent = cat.nome || '';
+
+    label.append(input, text);
+    fragment.appendChild(label);
+  });
+
+  container.replaceChildren(fragment);
 }
 
 function renderFilms(films) {
   const tableBody = document.getElementById('films-table-body');
   if (!tableBody) return;
   if (!films.length) {
-    tableBody.innerHTML = '<tr><td colspan="8" class="px-6 py-4 text-center text-brand-on-surface-variant">Nessun film trovato</td></tr>';
+    tableBody.replaceChildren(createMessageRow(8, 'Nessun film trovato', 'text-brand-on-surface-variant'));
     return;
   }
 
-  tableBody.innerHTML = films.map(film => {
-    const categorie = film.categorie || [];
-    const categorieBadges = categorie.length
-      ? categorie.map(c => `<span class="inline-block bg-brand-surface-container text-brand-on-surface text-xs px-1.5 py-0.5 rounded mr-1">${escapeHtml(c.nome)}</span>`).join('')
-      : '<span class="text-brand-on-surface-variant text-xs">-</span>';
-    const safeId = escapeHtml(film.id);
-    const safeTitle = escapeHtml(film.titolo);
-    const safeCover = escapeHtml(getFilmCoverImage(film.copertinaPath));
-    const safeDate = escapeHtml(formatDate(film.dataProduzione));
-    const safeDirector = escapeHtml(getRegistaName(film));
-    const safeDuration = escapeHtml(film.durata || '-');
+  const fragment = document.createDocumentFragment();
 
-    return `
-      <tr class="row-hover">
-        <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${safeId}</td>
-        <td class="px-6 py-4 whitespace-nowrap">
-          <div class="h-10 w-8 flex-shrink-0 bg-brand-surface-container rounded overflow-hidden">
-            <img class="h-full w-full object-cover" src="${safeCover}" alt="${safeTitle}">
-          </div>
-        </td>
-        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-brand-on-surface">${safeTitle}</td>
-        <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${safeDate}</td>
-        <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${safeDirector}</td>
-        <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${safeDuration} min</td>
-        <td class="px-6 py-4 whitespace-nowrap">${categorieBadges}</td>
-        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-          <button type="button" data-film-action="edit" data-film-id="${safeId}" class="text-brand-gold hover:text-brand-gold-dark mr-3">
-            <i class="fa-solid fa-pencil"></i>
-          </button>
-          <button type="button" data-film-action="delete" data-film-id="${safeId}" data-film-title="${safeTitle}" class="text-red-600 hover:text-red-900">
-            <i class="fa-solid fa-trash"></i>
-          </button>
-        </td>
-      </tr>
-    `;
-  }).join('');
+  films.forEach(film => {
+    const row = document.createElement('tr');
+    row.className = 'row-hover';
+
+    const coverCell = document.createElement('td');
+    coverCell.className = 'px-6 py-4 whitespace-nowrap';
+    const coverWrapper = document.createElement('div');
+    coverWrapper.className = 'h-10 w-8 flex-shrink-0 bg-brand-surface-container rounded overflow-hidden';
+    const coverImage = document.createElement('img');
+    coverImage.className = 'h-full w-full object-cover';
+    coverImage.src = getFilmCoverImage(film.copertinaPath);
+    coverImage.alt = film.titolo || '';
+    coverWrapper.appendChild(coverImage);
+    coverCell.appendChild(coverWrapper);
+
+    const durationValue = film.durata != null && film.durata !== '' ? `${film.durata} min` : '- min';
+
+    const categoriesCell = document.createElement('td');
+    categoriesCell.className = 'px-6 py-4 whitespace-nowrap';
+    const categories = Array.isArray(film.categorie) ? film.categorie : [];
+    if (categories.length) {
+      categories.forEach(categoria => {
+        const badge = document.createElement('span');
+        badge.className = 'inline-block bg-brand-surface-container text-brand-on-surface text-xs px-1.5 py-0.5 rounded mr-1';
+        badge.textContent = categoria?.nome || '';
+        categoriesCell.appendChild(badge);
+      });
+    } else {
+      const emptyValue = document.createElement('span');
+      emptyValue.className = 'text-brand-on-surface-variant text-xs';
+      emptyValue.textContent = '-';
+      categoriesCell.appendChild(emptyValue);
+    }
+
+    const actionsCell = document.createElement('td');
+    actionsCell.className = 'px-6 py-4 whitespace-nowrap text-sm font-medium';
+
+    const editButton = document.createElement('button');
+    editButton.type = 'button';
+    editButton.dataset.filmAction = 'edit';
+    editButton.dataset.filmId = String(film.id ?? '');
+    editButton.className = 'text-brand-gold hover:text-brand-gold-dark mr-3';
+    editButton.appendChild(createIcon('fa-solid fa-pencil'));
+
+    const deleteButton = document.createElement('button');
+    deleteButton.type = 'button';
+    deleteButton.dataset.filmAction = 'delete';
+    deleteButton.dataset.filmId = String(film.id ?? '');
+    deleteButton.dataset.filmTitle = film.titolo || '';
+    deleteButton.className = 'text-red-600 hover:text-red-900';
+    deleteButton.appendChild(createIcon('fa-solid fa-trash'));
+
+    actionsCell.append(editButton, deleteButton);
+
+    row.append(
+      createTextCell('px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant', film.id),
+      coverCell,
+      createTextCell('px-6 py-4 whitespace-nowrap text-sm font-medium text-brand-on-surface', film.titolo),
+      createTextCell('px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant', formatDate(film.dataProduzione)),
+      createTextCell('px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant', getRegistaName(film)),
+      createTextCell('px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant', durationValue),
+      categoriesCell,
+      actionsCell
+    );
+
+    fragment.appendChild(row);
+  });
+
+  tableBody.replaceChildren(fragment);
 
   if (tableBody.dataset.bound !== 'true') {
     tableBody.addEventListener('click', (event) => {
@@ -226,12 +305,6 @@ function renderFilms(films) {
 
     tableBody.dataset.bound = 'true';
   }
-}
-
-function escapeHtml(text) {
-  const div = document.createElement('div');
-  div.textContent = text;
-  return div.innerHTML;
 }
 
 function getRegistaName(film) {
@@ -291,13 +364,21 @@ function populateCategoriaFilter() {
   const select = document.getElementById('categoria-filter');
   if (!select || !allCategorie.length) return;
 
-  select.innerHTML = '<option value="all">Tutte le Categorie</option>';
+  const options = document.createDocumentFragment();
+  const defaultOption = document.createElement('option');
+  defaultOption.value = 'all';
+  defaultOption.textContent = 'Tutte le Categorie';
+  options.appendChild(defaultOption);
+
   allCategorie.forEach(cat => {
     const option = document.createElement('option');
     option.value = String(cat.id);
     option.textContent = cat.nome;
-    select.appendChild(option);
+    options.appendChild(option);
   });
+
+  select.replaceChildren(options);
+  select.value = currentGenre;
 }
 
 function renderPagination(totalFilmsCount) {
@@ -354,6 +435,47 @@ function goToLastPage() {
   return goToPage(totalPages);
 }
 
+function bindStaticActions() {
+  document.getElementById('open-film-modal-btn')?.addEventListener('click', () => openModal('film-modal', 'Aggiungi Film'));
+  document.getElementById('pagination-first')?.addEventListener('click', goToFirstPage);
+  document.getElementById('pagination-prev')?.addEventListener('click', goToPrevPage);
+  document.getElementById('pagination-next')?.addEventListener('click', goToNextPage);
+  document.getElementById('pagination-last')?.addEventListener('click', goToLastPage);
+  document.getElementById('close-film-modal-btn')?.addEventListener('click', () => closeModal('film-modal'));
+  document.getElementById('cancel-film-modal-btn')?.addEventListener('click', () => closeModal('film-modal'));
+  document.getElementById('cancel-delete-modal-btn')?.addEventListener('click', closeDeleteModal);
+}
+
+function openModal(modalId, title = 'Aggiungi') {
+  document.getElementById('modal-title').textContent = title;
+  document.getElementById(modalId)?.classList.remove('hidden');
+  const form = document.getElementById('film-form');
+  form?.reset();
+  if (form) {
+    form.dataset.editId = '';
+  }
+}
+
+function closeModal(modalId) {
+  document.getElementById(modalId)?.classList.add('hidden');
+}
+
+function openDeleteModal(itemName, callback) {
+  document.getElementById('delete-message').textContent = `Sei sicuro di voler eliminare "${itemName}"?`;
+  document.getElementById('delete-modal')?.classList.remove('hidden');
+  const confirmButton = document.getElementById('confirm-delete-btn');
+  if (!confirmButton) return;
+
+  confirmButton.onclick = async () => {
+    await callback();
+    closeDeleteModal();
+  };
+}
+
+function closeDeleteModal() {
+  document.getElementById('delete-modal')?.classList.add('hidden');
+}
+
 function setupFormSubmit() {
     const form = document.getElementById('film-form');
     if (!form) return;
@@ -364,7 +486,7 @@ function setupFormSubmit() {
         if (isUploading) return;
 
         const submitBtn = document.querySelector('#film-modal button[form="film-form"]');
-        const originalBtnText = submitBtn?.innerHTML;
+        const originalBtnText = submitBtn?.textContent?.trim() || 'Salva';
         const copertinaFile = document.getElementById('copertina-file')?.files[0];
         const copertinaPathInput = document.getElementById('copertina-path');
 
@@ -375,7 +497,10 @@ function setupFormSubmit() {
                 isUploading = true;
                 if (submitBtn) {
                     submitBtn.disabled = true;
-                    submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i>Caricamento...';
+                    submitBtn.replaceChildren(
+                      createIcon('fa-solid fa-spinner fa-spin mr-2'),
+                      document.createTextNode('Caricamento...')
+                    );
                 }
 
                 try {
@@ -423,7 +548,7 @@ function setupFormSubmit() {
             isUploading = false;
             if (submitBtn) {
                 submitBtn.disabled = false;
-                submitBtn.innerHTML = originalBtnText || 'Salva';
+                submitBtn.textContent = originalBtnText;
             }
         }
     });

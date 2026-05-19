@@ -1,5 +1,92 @@
 # Changelog Progetto
 
+## 2026-05-19
+
+### Iterazione 5.3 - Verifica finale FASE 2 frontend e copertura browser formalizzata
+
+#### Added - Matrice misurabile pagina/stati/test
+- `tests/frontend/browser-audit.matrix.cjs`: nuova matrice strutturata `pagina -> stati -> test`, con target espliciti per importanza (`critical=90%`, `high=80%`, `standard=70%`).
+- `tests/frontend/validate-browser-audit-matrix.cjs`: nuovo validatore automatico della matrice, che controlla soglie minime, riferimenti a test Playwright realmente esistenti e copertura del perimetro frontend modificato rispetto a `HEAD`.
+- `tests/frontend/README.md`: aggiunte regole di manutenzione e policy operativa per mantenere allineati matrice e suite browser.
+
+#### Changed - Comandi e reporting frontend
+- `frontend/CineBase.Web/package.json`: aggiunti gli script `test:browser:matrix` e `test:browser:full` per validare la matrice e poi eseguire la suite Playwright completa nello stesso flusso.
+
+#### Changed - Bug prodotto emersi dal final sweep browser
+- `frontend/CineBase.Web/wwwroot/js/pages/my-cinemas.js`: chiusi due bug runtime reali emersi con l’audit esteso; ripristinati gli helper DOM mancanti e corretto il render del dettaglio cinema che usava una stringa al posto di un contenitore DOM per i gruppi show.
+
+#### Verified
+- `npm run build:assets` in `frontend/CineBase.Web`: **OK**.
+- grep `<script(?![^>]*src=)` su `frontend/CineBase.Web/wwwroot/*.html`: nessun match.
+- grep `style="` su `frontend/CineBase.Web/wwwroot/*.html`: nessun match.
+- grep `cdn.tailwindcss.com|fonts.googleapis.com|fonts.gstatic.com|fontawesome.com|use.fontawesome` su `frontend/CineBase.Web/wwwroot/*.html`: nessun match.
+- grep `.style.|createElement('style')|setAttribute('style')|unsafe-inline` su `frontend/CineBase.Web`: nessun match applicativo residuo.
+- `npm run test:browser:matrix` in `frontend/CineBase.Web`: **OK** (`48/48` file pagina modificati rispetto a `HEAD` rappresentati in matrice).
+- `npx playwright test -c ../../tests/frontend/playwright.config.cjs` in `frontend/CineBase.Web`: **33/33 PASS**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~FrontendHostedSmokeTests" --verbosity minimal`: **33/33 PASS**.
+
+## 2026-05-18
+
+### Iterazione 5.3 - Validazione browser-based dell'hardening frontend completata
+
+#### Added - Browser audit reale in repo
+- `frontend/CineBase.Web/package.json`, `frontend/CineBase.Web/package-lock.json`, `tests/frontend/playwright.config.cjs` e `tests/frontend/browser-audit.spec.cjs`: introdotta e poi estesa una suite Playwright in repo per audit browser-based reale delle superfici ad alto rischio e delle pagine modificate rispetto a `HEAD`, coprendo ora anche `home`, `programmazione`, `scheda-film`, `my-cinemas`, `acquista`, `pagamento`, `dashboard`, `films`, `cinemas`, `categorie`, `registi`, `sale`, `refund-review`, `ricarica-credito`, login/registrazione/reset/forgot/social callback, pagine legali e conferma cancellazione account.
+- `.gitignore`: aggiunte le esclusioni per gli artefatti Playwright (`playwright-report/`, `blob-report/`) insieme agli output runtime già ignorati.
+
+#### Changed - Fix prodotto emerso dal browser audit
+- `frontend/CineBase.Web/wwwroot/css/styles.css`: aggiunti override mirati per `.btn-gold.hidden`, `.btn-gold-lg.hidden`, `.btn-gold-sm.hidden`, `.btn-outline-brand.hidden`, `.btn-outline-brand-light.hidden`, `.btn-ghost.hidden` e `.theme-toggle-btn.hidden`, così che `hidden` torni a vincere anche sulle classi custom con `display:inline-flex|flex`.
+- `frontend/CineBase.Web/wwwroot/js/pages/my-cinemas.js`: ripristinati gli helper DOM mancanti (`createIcon`, `setButtonContent`, badge cinema/tipo sala) e corretto il render del dettaglio cinema che usava impropriamente una stringa come contenitore per i blocchi show.
+
+#### Added - Guardrail sorgente contro regressioni sink HTML-string
+- `tests/backend/Integration/FrontendHostedSmokeTests.cs`: aggiunto `FE17_SourceGuards_BlockHtmlStringSinkRegression`, che blocca la ricomparsa di `innerHTML`, `insertAdjacentHTML`, `outerHTML`, `createContextualFragment`, `document.write` e `return div.innerHTML` nelle sorgenti frontend.
+
+#### Changed - Harness Playwright riallineato al comportamento reale dell'app
+- `tests/frontend/browser-audit.spec.cjs`: ripulite le assunzioni non affidabili su `<option>` non visibili, navbar desktop in viewport mobile e rumore diagnostico da richieste negative/DELETE intercettate, lasciando come failure significativi solo i bug realmente riproducibili nel browser.
+
+#### Verified
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/my-cinemas.js`: **OK**.
+- `node --check tests/frontend/browser-audit.spec.cjs`: **OK**.
+- `npx playwright test -c ../../tests/frontend/playwright.config.cjs` in `frontend/CineBase.Web`: **33/33 PASS**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~FrontendHostedSmokeTests" --verbosity minimal`: **33/33 PASS**.
+
+### Iterazione 5.3 - FASE 2 completata: security headers, CSP e localizzazione asset UI
+
+#### Changed - Hosted/edge security headers e CSP
+- `frontend/CineBase.Web/Program.cs`: CSP enforced/report-only riallineate alla policy self-hosted reale del frontend, ora anche senza `unsafe-inline` lato `style-src`, mantenendo `Cache-Control` prudente su `/js/runtime-config.js`.
+- `frontend/CineBase.Web/edge/prepare-edge-deploy.mjs`, `frontend/CineBase.Web/edge/_headers` e `frontend/CineBase.Web/edge/vercel.json`: stessa policy emessa anche sugli output Vercel/Cloudflare, con rimozione delle allowlist CDN UI e tightening `style-src 'self'; style-src-attr 'none'`.
+
+#### Added - Toolchain locale asset UI
+- `frontend/CineBase.Web/package.json`, `frontend/CineBase.Web/tailwind.config.cjs`, `frontend/CineBase.Web/tailwind.input.css` e `frontend/CineBase.Web/copy-static-assets.mjs`: introdotta una pipeline minima per compilare Tailwind 3 in `wwwroot/css/tailwind.css` e copiare asset self-hosted di Inter e Font Awesome sotto `wwwroot/vendor/`.
+
+#### Changed - Riduzione ulteriori blocker CSP nel frontend
+- `frontend/CineBase.Web/wwwroot/dashboard.html`, `films.html`, `cinemas.html`, `categorie.html`, `registi.html`, `privacy.html`, `cookie.html`, `termini-condizioni.html`: rimossi gli script inline residui e spostata la logica in JS esterno sotto `wwwroot/js/`.
+- `frontend/CineBase.Web/wwwroot/index.html`, `programmazione.html`, `my-cinemas.html`, `scheda-film.html` e `wwwroot/js/seo.js`: rimossi i blocchi JSON-LD inline dalle shell statiche, con structured data iniziale ora generata dal runtime SEO.
+- `frontend/CineBase.Web/wwwroot/components/navbar-landing.html`, `wwwroot/js/theme.js`, `sale.html`, `shows.html`, `ricarica-credito.html`: eliminati i residui `style=` nelle shell HTML per ridurre il rumore verso una CSP più forte.
+- `frontend/CineBase.Web/wwwroot/*.html`: sostituiti i riferimenti a `cdn.tailwindcss.com`, Google Fonts e Font Awesome CDN con asset locali sotto `wwwroot/css` e `wwwroot/vendor/`; rimosso anche il riferimento rotto a `/css/theme-colors.css` da `conferma-cancellazione.html`.
+- `frontend/CineBase.Web/wwwroot/js/route-guard.js`, `js/pages/programmazione.js`, `js/pages/scheda-film.js`, `js/pages/acquista.js`, `js/pages/registrazione.js`, `js/pages/reimposta-password.js`, `js/pages/shows.js`, `js/utils.js` e `wwwroot/css/styles.css`: rimossi gli ultimi stili runtime inline (`<style>` dinamico, `element.style.*`, toggle `display`) sostituiti con CSS/classi statiche e attributi dati.
+
+#### Added - Copertura smoke su header e policy edge
+- `tests/backend/Integration/FrontendHostedSmokeTests.cs`: aggiunto controllo esplicito dei security headers sull'host ASP.NET, rafforzate le verifiche sugli artefatti Vercel/Cloudflare generati/committed e introdotto il guardrail `FE16_SourceGuards_BlockInlineStyleAndUnsafeInlineRegression` contro reintroduzioni di `style=`, `<style>`, `.style` e `unsafe-inline`, portando la suite dedicata a **32/32 PASS**.
+
+#### Notes - Residui espliciti
+- I CDN UI non sono più dipendenze runtime dell'applicazione frontend.
+- Il residuo principale della fase non è più tecnico ma di mantenimento: il guardrail automatico su stili inline e `unsafe-inline` è stato aggiunto alla suite hosted, quindi il follow-up futuro è soprattutto mantenerlo verde durante i cambi successivi.
+
+#### Verified
+- grep `<script(?![^>]*src=)` su `frontend/CineBase.Web/wwwroot`: nessun match.
+- grep `style="` su `frontend/CineBase.Web/wwwroot`: nessun match.
+- grep `.style.|createElement('style')|setAttribute('style')|unsafe-inline` su `frontend/CineBase.Web`: nessun match applicativo residuo.
+- `node --check frontend/CineBase.Web/wwwroot/js/seo.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/legal-config.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/dashboard.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/films.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/cinemas.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/categorie.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/registi.js`: **OK**.
+- `node --check frontend/CineBase.Web/edge/prepare-edge-deploy.mjs`: **OK**.
+- `npm run build:assets` in `frontend/CineBase.Web`: **OK**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~FrontendHostedSmokeTests" --verbosity minimal`: **32/32 PASS**.
+
 ## 2026-05-17
 
 ### Iterazione 5.3 - FASE 1 completata: riduzione superficie XSS e rimozione pattern DOM pericolosi

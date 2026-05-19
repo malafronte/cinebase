@@ -24,11 +24,11 @@ Portare CineBase da uno stato "funzionante ma poco hardenizzato" a uno stato in 
 | Fase | Stato | Note |
 | --- | --- | --- |
 | FASE 0 - Chiusura requisiti e threat model 5.3 | **Completata** | Deliverable: `docs/project/dev_iteration/5.3/FASE0_ChiusuraRequisitiEThreatModel.md`; produzione fissata su `direct-backend` same-site, preview auth-sensitive su `edge-rewrite`, `SameSite=Strict` approvato come target default |
-| FASE 1 - Riduzione superficie XSS e rimozione pattern DOM pericolosi | **Completata** | Deliverable: `docs/project/dev_iteration/5.3/FASE1_RiduzioneSuperficieXssERimozionePatternDomPericolosi.md`; chiusi sink critici, render errore HTML e handler inline dei flussi principali; smoke automatico hosted `30/30 PASS` |
-| FASE 2 - Security headers, CSP e dipendenze terze | **Proposta** | Header su ASP.NET host e generator edge; rimozione blocker CSP |
+| FASE 1 - Riduzione superficie XSS e rimozione pattern DOM pericolosi | **Completata** | Deliverable: `docs/project/dev_iteration/5.3/FASE1_RiduzioneSuperficieXssERimozionePatternDomPericolosi.md`; chiusi sink critici, render errore HTML e handler inline dei flussi principali; validazione successiva completata con guardrail FE17, smoke hosted `33/33 PASS` e audit Playwright/Edge `33/33 PASS` |
+| FASE 2 - Security headers, CSP e dipendenze terze | **Completata** | Header verificabili su ASP.NET host e generator edge; asset UI self-hosted/build-time (`tailwind.css`, Inter, Font Awesome), CSP enforced/report-only riallineate senza CDN remoti né `unsafe-inline` lato `style-src`, con `style-src-attr 'none'` esplicito e guardrail automatico contro regressioni inline-style |
 | FASE 3 - Hardening backend auth, segreti, log e token storage | **Proposta** | Fail-fast su segreti, log safe, refresh token hash, logout e clock skew |
 | FASE 4 - Migrazione auth a memoria + cookie HttpOnly | **Proposta** | Adattamento mirato di `auth.js`, `api.js`, `route-guard.js`, CORS e auth endpoints |
-| FASE 5 - Test automatici, smoke multi-topologia e checklist finale | **Proposta** | Regressione su XSS/base rendering, cookie/CORS, preview/prod |
+| FASE 5 - Test automatici, smoke multi-topologia e checklist finale | **Proposta** | Regressione su XSS/base rendering, cookie/CORS, preview/prod; prime verifiche browser-based reali già introdotte in repo, ma la chiusura completa della fase resta ancora aperta |
 
 ---
 
@@ -93,8 +93,10 @@ Chiudere i sink XSS più pericolosi prima di discutere se `localStorage` o `Http
 - `template-loader.js` non consente più dipendenze da script inline o attributi `on*` nei componenti caricati dinamicamente.
 - I sink critici delle superfici pubbliche, account e admin sono stati riallineati a DOM API, `textContent`, escaping centralizzato o binding espliciti.
 - I messaggi errore critici passano ora da rendering DOM-safe, inclusi gli ultimi residui chiusi in `shows.js` e `refund-review.js`.
-- Verifiche di chiusura: grep strutturali puliti su handler inline, `insertAdjacentHTML(...)` e `innerHTML` con `error.message`; `node --check` verde sui file JS ritoccati in chiusura; `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~FrontendHostedSmokeTests" --verbosity minimal`: **30/30 PASS, 0 FAIL, 0 SKIP**.
-- Smoke browser manuali/E2E completi non ancora eseguiti in questa fase: restano follow-up utile ma non criterio bloccante della FASE 1.
+- La validazione browser-based successiva ha chiuso anche gli ultimi residui della famiglia target in `frontend/CineBase.Web/wwwroot/js/pages/profilo.js` e `frontend/CineBase.Web/wwwroot/js/template-loader.js`, aggiungendo inoltre il guardrail `FE17_SourceGuards_BlockHtmlStringSinkRegression` nella suite hosted.
+- Il browser audit ha evidenziato bug prodotto reali in `frontend/CineBase.Web/wwwroot/css/styles.css` e `frontend/CineBase.Web/wwwroot/js/pages/my-cinemas.js`: il primo faceva battere le classi custom `display:*` contro `hidden`, il secondo aveva helper DOM mancanti e un render del dettaglio cinema che trattava una stringa come `DocumentFragment`.
+- Verifiche di chiusura aggiornate: grep strutturali puliti su handler inline, `insertAdjacentHTML(...)` e sink HTML-string della famiglia target; `node --check` verde sui file JS ritoccati in chiusura e sulla suite `tests/frontend/browser-audit.spec.cjs`; `npx playwright test -c ../../tests/frontend/playwright.config.cjs`: **33/33 PASS**; `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~FrontendHostedSmokeTests" --verbosity minimal`: **33/33 PASS, 0 FAIL, 0 SKIP**.
+- Gli smoke browser completi sulle pagine ad alto rischio ora esistono nel repo sotto `tests/frontend/`, usando Playwright con Edge di sistema e `webServer` gestito dalla config; la chiusura completa della FASE 5 resta comunque separata, perché i temi auth/cookie/CORS multi-topologia non sono ancora stati esauriti.
 
 ---
 
@@ -123,6 +125,16 @@ Introdurre difese browser reali e rendere possibile una CSP seria sia su ASP.NET
 - produzione e preview hanno header di sicurezza verificabili;
 - esiste almeno una CSP `Report-Only` riproducibile nelle topologie supportate;
 - gli asset/script più critici non impediscono più un'evoluzione verso CSP forte.
+
+## Esito
+
+- Header browser reali aggiunti su `frontend/CineBase.Web/Program.cs` e sugli output edge/static generati da `frontend/CineBase.Web/edge/prepare-edge-deploy.mjs`, con artefatti committed riallineati in `edge/_headers` e `edge/vercel.json`.
+- Localizzati gli asset UI principali con una toolchain npm minima sotto `frontend/CineBase.Web`: Tailwind 3 build-time su `wwwroot/css/tailwind.css`, Inter self-hosted sotto `wwwroot/vendor/inter/` e Font Awesome self-hosted sotto `wwwroot/vendor/fontawesome/`.
+- La CSP enforced e la `Content-Security-Policy-Report-Only` sono ora allineate a soli asset self-hosted per script/font/CSS, senza allowlist verso `cdn.tailwindcss.com`, Google Fonts o Font Awesome CDN, e con `style-src 'self'` + `style-src-attr 'none'` al posto di `unsafe-inline`.
+- Aggiunti anche `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` e `Permissions-Policy` coerente con le capability reali (`geolocation`, `camera`).
+- Rimossi ulteriori blocker interni alla CSP forte: estratti gli ultimi script inline da `dashboard.html`, `films.html`, `cinemas.html`, `categorie.html`, `registi.html`, `privacy.html`, `cookie.html`, `termini-condizioni.html`; eliminati anche i residui `style="display:none"` nelle shell HTML e spostati i JSON-LD statici dalla shell HTML alla generazione runtime via `seo.js`.
+- Verifiche di chiusura: grep strutturali puliti su script inline, `style="`, `.style.` e `unsafe-inline`; `node --check` verde sui file JS toccati; `npm run build:assets` verde sulla toolchain locale; `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~FrontendHostedSmokeTests" --verbosity minimal`: **32/32 PASS, 0 FAIL, 0 SKIP**.
+- Guardrail operativo aggiunto in chiusura: `FE16_SourceGuards_BlockInlineStyleAndUnsafeInlineRegression` nella suite `FrontendHostedSmokeTests`, per bloccare regressioni su `style=`, `<style>`, `element.style.*`, `createElement('style')`, `setAttribute('style', ...)` e `unsafe-inline` nelle sorgenti frontend/CSP.
 
 ---
 

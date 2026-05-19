@@ -14,15 +14,6 @@ let keepAliveInterval = null;
 let pollInterval = null;
 let zoomIndex = DEFAULT_ZOOM_INDEX;
 
-function escapeHtml(value) {
-  return String(value == null ? '' : value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
 function setElementIconText(elementId, iconClass, text) {
   const element = document.getElementById(elementId);
   if (!element) return;
@@ -38,6 +29,103 @@ function setButtonIconText(button, iconClass, text) {
   const icon = document.createElement('i');
   icon.className = iconClass;
   button.append(icon, document.createTextNode(text));
+}
+
+function createSeatButtonClass(seat) {
+  const statusClass = getSeatStatusClass(seat.stato, seat.isWheelchair);
+  return selectedSeatIds.has(seat.salaPostoId) ? 'seat-btn seat-selected' : `seat-btn ${statusClass}`;
+}
+
+function createSectorBlock(name, rows, compact) {
+  const maxSeatNumber = Math.max(...rows.map((row) => Math.max(...row.seats.map((seat) => seat.numero))));
+
+  const sectorCard = document.createElement('div');
+  sectorCard.className = `seat-sector-card ${compact ? 'seat-sector-card-compact' : ''}`.trim();
+
+  const sectorName = document.createElement('div');
+  sectorName.className = 'seat-sector-name';
+  sectorName.textContent = name;
+
+  const sectorGrid = document.createElement('div');
+  sectorGrid.className = 'seat-sector-grid';
+
+  const headerRow = document.createElement('div');
+  headerRow.className = 'seat-row seat-row-numbers';
+  headerRow.appendChild(Object.assign(document.createElement('span'), { className: 'fila-label fila-label-header' }));
+
+  for (let n = 1; n <= maxSeatNumber; n++) {
+    const numberLabel = document.createElement('span');
+    numberLabel.className = 'seat-num-label';
+    numberLabel.textContent = String(n);
+    headerRow.appendChild(numberLabel);
+  }
+
+  sectorGrid.appendChild(headerRow);
+
+  rows.forEach((row) => {
+    const seatMapByNumber = {};
+    row.seats.forEach((seat) => { seatMapByNumber[seat.numero] = seat; });
+
+    const rowElement = document.createElement('div');
+    rowElement.className = 'seat-row';
+
+    const rowLabel = document.createElement('span');
+    rowLabel.className = 'fila-label';
+    rowLabel.textContent = `F${row.fila}`;
+    rowElement.appendChild(rowLabel);
+
+    for (let n = 1; n <= maxSeatNumber; n++) {
+      const seat = seatMapByNumber[n];
+      if (!seat) {
+        rowElement.appendChild(Object.assign(document.createElement('span'), { className: 'seat-placeholder' }));
+        continue;
+      }
+
+      const seatButton = document.createElement('button');
+      seatButton.type = 'button';
+      seatButton.className = createSeatButtonClass(seat);
+      seatButton.dataset.seatId = String(seat.salaPostoId);
+      seatButton.dataset.fila = String(seat.fila);
+      seatButton.dataset.numero = String(seat.numero);
+      seatButton.dataset.settore = seat.settore || '';
+      seatButton.dataset.wheelchair = String(Boolean(seat.isWheelchair));
+      seatButton.disabled = seat.stato === 2 || seat.stato === 3;
+      seatButton.title = `${name} - Fila ${seat.fila}, Posto ${seat.numero}${seat.isWheelchair ? ' (disabile)' : ''}`;
+      rowElement.appendChild(seatButton);
+    }
+
+    sectorGrid.appendChild(rowElement);
+  });
+
+  sectorCard.append(sectorName, sectorGrid);
+  return sectorCard;
+}
+
+function createSelectedSeatItem(seat, unitPrice) {
+  const wrapper = document.createElement('div');
+  wrapper.className = 'flex items-center justify-between py-1.5 px-2 rounded-lg bg-brand-surface-container text-sm';
+
+  const label = document.createElement('span');
+  label.className = 'text-brand-on-surface';
+
+  const sector = document.createElement('span');
+  sector.className = 'text-brand-on-surface-variant text-xs';
+  sector.textContent = seat.settore || '';
+  label.appendChild(sector);
+  label.appendChild(document.createTextNode(` Fila ${seat.fila}, Posto ${seat.numero}`));
+
+  if (seat.isWheelchair) {
+    const wheelchairIcon = document.createElement('i');
+    wheelchairIcon.className = 'fa-solid fa-wheelchair text-xs text-brand-on-surface-variant';
+    label.append(document.createTextNode(' '), wheelchairIcon);
+  }
+
+  const price = document.createElement('span');
+  price.className = 'text-brand-gold font-semibold';
+  price.textContent = formatCurrency(unitPrice);
+
+  wrapper.append(label, price);
+  return wrapper;
 }
 
 function setupStaticActions() {
@@ -134,30 +222,31 @@ function renderSeatMap() {
   const grouped = buildSectorGroups(posti);
   const levelGroups = buildVisualLevels(grouped);
 
-  let html = '<div class="seat-map-layout">';
+  const layout = document.createElement('div');
+  layout.className = 'seat-map-layout';
 
-  levelGroups.forEach(level => {
-    html += `
-      <section class="seat-level-block">
-        <div class="seat-level-header">
-          <span class="seat-level-title">${level.label}</span>
-        </div>
-        <div class="seat-level-sectors ${level.columnsClass}">
-    `;
+  levelGroups.forEach((level) => {
+    const section = document.createElement('section');
+    section.className = 'seat-level-block';
 
-    level.sectors.forEach(sector => {
-      html += renderSectorBlock(sector.name, sector.rows, sector.compact);
+    const header = document.createElement('div');
+    header.className = 'seat-level-header';
+    const title = document.createElement('span');
+    title.className = 'seat-level-title';
+    title.textContent = level.label;
+    header.appendChild(title);
+
+    const sectors = document.createElement('div');
+    sectors.className = `seat-level-sectors ${level.columnsClass}`;
+    level.sectors.forEach((sector) => {
+      sectors.appendChild(createSectorBlock(sector.name, sector.rows, sector.compact));
     });
 
-    html += `
-        </div>
-      </section>
-    `;
+    section.append(header, sectors);
+    layout.appendChild(section);
   });
 
-  html += '</div>';
-
-  container.innerHTML = html;
+  container.replaceChildren(layout);
   applySeatMapZoom();
 
   container.querySelectorAll('.seat-btn:not([disabled])').forEach(btn => {
@@ -209,12 +298,9 @@ function handleSeatMapWheelZoom(event) {
 
 function applySeatMapZoom() {
   const wrapper = document.getElementById('seat-map-container');
-  const layout = document.querySelector('#seat-map .seat-map-layout');
-  if (!wrapper || !layout) return;
+  if (!wrapper) return;
 
-  const zoom = ZOOM_LEVELS[zoomIndex];
-  wrapper.style.setProperty('--seat-map-zoom', String(zoom));
-  layout.style.transform = `scale(${zoom})`;
+  wrapper.dataset.zoomIndex = String(zoomIndex);
 }
 
 function updateZoomUi() {
@@ -330,47 +416,6 @@ function prettifySettoreName(name) {
     .replace(/\bCENTRO\b/g, 'Centro')
     .replace(/\bVIP\b/g, 'Vip')
     .replace(/\bACCESS\b/g, 'Access');
-}
-
-function renderSectorBlock(name, rows, compact) {
-  const maxSeatNumber = Math.max(...rows.map((row) => Math.max(...row.seats.map((seat) => seat.numero))));
-  let html = `
-    <div class="seat-sector-card ${compact ? 'seat-sector-card-compact' : ''}">
-      <div class="seat-sector-name">${name}</div>
-      <div class="seat-sector-grid">
-        <div class="seat-row seat-row-numbers">
-          <span class="fila-label fila-label-header"></span>
-  `;
-
-  for (let n = 1; n <= maxSeatNumber; n++) {
-    html += `<span class="seat-num-label">${n}</span>`;
-  }
-
-  html += '</div>';
-
-  rows.forEach((row) => {
-    const seatMapByNumber = {};
-    row.seats.forEach((seat) => { seatMapByNumber[seat.numero] = seat; });
-
-    html += `<div class="seat-row"><span class="fila-label">F${row.fila}</span>`;
-    for (let n = 1; n <= maxSeatNumber; n++) {
-      const p = seatMapByNumber[n];
-      if (!p) {
-        html += '<span class="seat-placeholder"></span>';
-        continue;
-      }
-
-      const statusClass = getSeatStatusClass(p.stato, p.isWheelchair);
-      const isSelected = selectedSeatIds.has(p.salaPostoId);
-      const finalClass = isSelected ? 'seat-btn seat-selected' : `seat-btn ${statusClass}`;
-      const disabled = p.stato === 2 || p.stato === 3;
-      html += `<button class="${finalClass}" data-seat-id="${p.salaPostoId}" data-fila="${p.fila}" data-numero="${p.numero}" data-settore="${p.settore}" data-wheelchair="${p.isWheelchair}" ${disabled ? 'disabled' : ''} type="button" title="${name} - Fila ${p.fila}, Posto ${p.numero}${p.isWheelchair ? ' (disabile)' : ''}"></button>`;
-    }
-    html += '</div>';
-  });
-
-  html += '</div></div>';
-  return html;
 }
 
 function getSeatStatusClass(stato, isWheelchair) {
@@ -512,21 +557,19 @@ function updateSummary() {
   totalEl.textContent = formatCurrency(total);
 
   if (selected.length > 0) {
-    list.innerHTML = selected.map(s =>
-      `<div class="flex items-center justify-between py-1.5 px-2 rounded-lg bg-brand-surface-container text-sm">
-        <span class="text-brand-on-surface">
-          <span class="text-brand-on-surface-variant text-xs">${escapeHtml(s.settore)}</span>
-          Fila ${escapeHtml(s.fila)}, Posto ${escapeHtml(s.numero)}
-          ${s.isWheelchair ? ' <i class="fa-solid fa-wheelchair text-xs text-brand-on-surface-variant"></i>' : ''}
-        </span>
-        <span class="text-brand-gold font-semibold">${escapeHtml(formatCurrency(unitPrice))}</span>
-      </div>`
-    ).join('');
+    const fragment = document.createDocumentFragment();
+    selected.forEach((seat) => {
+      fragment.appendChild(createSelectedSeatItem(seat, unitPrice));
+    });
+    list.replaceChildren(fragment);
     btnContinue.disabled = false;
     btnContinue.classList.remove('opacity-50', 'cursor-not-allowed');
     countdownCard.classList.remove('hidden');
   } else {
-    list.innerHTML = `<p class="text-sm text-brand-on-surface-variant text-center py-4">Seleziona almeno un posto dalla piantina</p>`;
+    const emptyMessage = document.createElement('p');
+    emptyMessage.className = 'text-sm text-brand-on-surface-variant text-center py-4';
+    emptyMessage.textContent = 'Seleziona almeno un posto dalla piantina';
+    list.replaceChildren(emptyMessage);
     btnContinue.disabled = true;
     btnContinue.classList.add('opacity-50', 'cursor-not-allowed');
     countdownCard.classList.add('hidden');

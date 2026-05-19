@@ -183,6 +183,60 @@
     if (logoutBtn) logoutBtn.addEventListener('click', handleLogout);
   }
 
+  function createIcon(className) {
+    var icon = document.createElement('i');
+    icon.className = className;
+    return icon;
+  }
+
+  function appendChildren(parent, children) {
+    children.forEach(function (child) {
+      if (child == null) return;
+      parent.appendChild(typeof child === 'string' ? document.createTextNode(child) : child);
+    });
+    return parent;
+  }
+
+  function createElement(tagName, options) {
+    var element = document.createElement(tagName);
+    var config = options || {};
+
+    if (config.id) element.id = config.id;
+    if (config.className) element.className = config.className;
+    if (config.text != null) element.textContent = config.text;
+
+    if (config.attrs) {
+      Object.keys(config.attrs).forEach(function (name) {
+        var value = config.attrs[name];
+        if (value != null) {
+          element.setAttribute(name, value);
+        }
+      });
+    }
+
+    if (config.children) {
+      appendChildren(element, config.children);
+    }
+
+    return element;
+  }
+
+  function createSidebarLink(href, iconClass, label, roles) {
+    var attrs = { href: href, 'data-admin-link': '' };
+    var className = 'flex items-center gap-3 px-4 py-3 rounded-xl';
+
+    if (roles) {
+      attrs['data-admin-roles'] = roles;
+      className += ' hidden';
+    }
+
+    return createElement('a', {
+      className: className,
+      attrs: attrs,
+      children: [createIcon(iconClass), label]
+    });
+  }
+
   function renderShell(main) {
     var currentPath = window.location.pathname.toLowerCase();
     var pageTitle = PAGE_TITLES[currentPath] || 'Area Admin';
@@ -201,79 +255,188 @@
     var rimborsiP = R ? R.getPath(R.NAMES.ADMIN_RIMBORSI) : '/admin/rimborsi/revisioni';
     var accountP = R ? R.getPath(R.NAMES.ACCOUNT) : '/account';
 
-    var shell = document.createElement('div');
-    shell.innerHTML = '<div id="admin-shell-root">' +
-      '<div id="admin-sidebar-backdrop" class="fixed inset-0 bg-black/50 z-40 hidden md:hidden"></div>' +
-      '<div class="flex w-full min-h-screen">' +
-        '<aside id="admin-sidebar" class="w-64 sidebar-glass flex-shrink-0 flex flex-col fixed md:relative inset-y-0 left-0 z-50 -translate-x-full md:translate-x-0 transition-transform duration-300">' +
-          '<div class="p-6">' +
-            '<a href="' + homeP + '" class="flex items-center gap-3">' +
-              '<div class="w-10 h-10 bg-brand-gold rounded-lg flex items-center justify-center text-white"><i class="fa-solid fa-film"></i></div>' +
-              '<span class="text-xl font-bold text-brand-sidebar-text">CineBase</span>' +
-            '</a>' +
-          '</div>' +
-          '<nav class="flex-1 px-4 space-y-1">' +
-            '<a data-admin-link href="' + dashboardP + '" class="flex items-center gap-3 px-4 py-3 rounded-xl"><i class="fa-solid fa-gauge-high"></i>Dashboard</a>' +
-            '<a data-admin-link href="' + filmsP + '" data-admin-roles="poweruser,admin" class="flex items-center gap-3 px-4 py-3 rounded-xl hidden"><i class="fa-solid fa-film"></i>Film</a>' +
-            '<a data-admin-link href="' + registiP + '" data-admin-roles="poweruser,admin" class="flex items-center gap-3 px-4 py-3 rounded-xl hidden"><i class="fa-solid fa-user"></i>Registi</a>' +
-            '<a data-admin-link href="' + cinemasP + '" data-admin-roles="admin" class="flex items-center gap-3 px-4 py-3 rounded-xl hidden"><i class="fa-solid fa-building"></i>Cinema</a>' +
-            '<a data-admin-link href="' + showsP + '" class="flex items-center gap-3 px-4 py-3 rounded-xl"><i class="fa-solid fa-clock"></i>Show</a>' +
-            '<a data-admin-link href="' + categorieP + '" data-admin-roles="poweruser,admin" class="flex items-center gap-3 px-4 py-3 rounded-xl hidden"><i class="fa-solid fa-tags"></i>Categorie</a>' +
-            '<div class="my-2 border-t border-slate-800/50"></div>' +
-            '<a data-admin-link href="' + saleP + '" data-admin-roles="poweruser,admin" class="flex items-center gap-3 px-4 py-3 rounded-xl hidden"><i class="fa-solid fa-chair"></i>Sale</a>' +
-            '<a data-admin-link href="' + creditoP + '" class="flex items-center gap-3 px-4 py-3 rounded-xl"><i class="fa-solid fa-coins"></i>Ricarica Credito</a>' +
-            '<a data-admin-link href="' + bigliettiP + '" class="flex items-center gap-3 px-4 py-3 rounded-xl"><i class="fa-solid fa-qrcode"></i>Validazione</a>' +
-            '<a data-admin-link href="' + utentiP + '" data-admin-roles="admin" class="flex items-center gap-3 px-4 py-3 rounded-xl hidden"><i class="fa-solid fa-users-gear"></i>Utenti</a>' +
-            '<a data-admin-link href="' + rimborsiP + '" data-admin-roles="poweruser,admin" class="flex items-center gap-3 px-4 py-3 rounded-xl hidden"><i class="fa-solid fa-rotate-left"></i>Rimborsi</a>' +
-          '</nav>' +
-          '<div class="p-4 border-t border-slate-800 space-y-1">' +
-            '<button id="admin-theme-toggle" type="button" class="sidebar-theme-toggle w-full px-4 py-3 rounded-xl text-left">' +
-              '<i class="fa-solid fa-moon theme-toggle-icon-moon"></i>' +
-              '<i class="fa-solid fa-sun theme-toggle-icon-sun hidden"></i>' +
-              '<span class="theme-toggle-label">Cambia tema</span>' +
-            '</button>' +
-            '<a href="#" class="flex items-center gap-3 px-4 py-3 rounded-xl text-brand-sidebar-text hover:text-brand-gold transition-colors">' +
-              '<i class="fa-solid fa-gear"></i>Settings' +
-            '</a>' +
-          '</div>' +
-        '</aside>' +
-        '<div class="flex-1 min-h-screen overflow-x-auto">' +
-          '<header class="bg-brand-surface-container-lowest ambient-shadow-sm border-b border-brand-outline-variant/10 sticky top-0 z-30">' +
-            '<div class="px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between gap-4">' +
-              '<div class="flex items-center gap-4">' +
-                '<button id="admin-sidebar-toggle" class="md:hidden p-2 text-brand-on-surface hover:text-brand-gold" title="Apri menu" aria-label="Apri menu laterale"><i class="fa-solid fa-bars text-xl"></i></button>' +
-                '<h1 class="text-xl sm:text-2xl font-bold text-brand-on-surface">' + pageTitle + '</h1>' +
-              '</div>' +
-              '<div class="flex items-center gap-3">' +
-                '<div class="relative">' +
-                  '<button id="admin-user-toggle" class="flex items-center gap-2 text-sm font-medium text-brand-on-surface">' +
-                    '<div id="admin-user-avatar" class="w-8 h-8 bg-brand-surface-container-highest rounded-full flex items-center justify-center text-brand-on-surface font-semibold">UN</div>' +
-                    '<span id="admin-user-name" class="hidden sm:inline">Utente</span>' +
-                    '<span id="admin-user-role-badge" class="hidden text-xs px-1.5 py-0.5 rounded-full font-semibold"></span>' +
-                  '</button>' +
-                  '<div id="admin-user-menu" class="hidden absolute right-0 mt-2 w-56 bg-brand-surface-container rounded-xl shadow-lg border border-brand-outline-variant/10 py-2">' +
-                    '<p id="admin-user-menu-name" class="px-4 py-2 text-xs text-brand-on-surface-variant"></p>' +
-                    '<a href="' + accountP + '" class="block px-4 py-2 text-sm text-brand-on-surface hover:text-brand-gold hover:bg-brand-surface-container-high"><i class="fa-solid fa-user mr-2"></i>Profilo</a>' +
-                    '<a href="' + accountP + '#tickets-section" class="block px-4 py-2 text-sm text-brand-on-surface hover:text-brand-gold hover:bg-brand-surface-container-high"><i class="fa-solid fa-ticket mr-2"></i>Biglietti</a>' +
-                    '<hr class="my-1 border-brand-outline-variant/20">' +
-                    '<button id="admin-logout-btn" class="w-full text-left px-4 py-2 text-sm text-red-500 hover:bg-brand-surface-container-high"><i class="fa-solid fa-sign-out-alt mr-2"></i>Logout</button>' +
-                  '</div>' +
-                '</div>' +
-              '</div>' +
-            '</div>' +
-          '</header>' +
-          '<div id="admin-shell-content" class="px-4 sm:px-6 lg:px-8 py-8"></div>' +
-        '</div>' +
-      '</div>' +
-      '</div>';
+    var navItems = [
+      { href: dashboardP, icon: 'fa-solid fa-gauge-high', label: 'Dashboard' },
+      { href: filmsP, icon: 'fa-solid fa-film', label: 'Film', roles: 'poweruser,admin' },
+      { href: registiP, icon: 'fa-solid fa-user', label: 'Registi', roles: 'poweruser,admin' },
+      { href: cinemasP, icon: 'fa-solid fa-building', label: 'Cinema', roles: 'admin' },
+      { href: showsP, icon: 'fa-solid fa-clock', label: 'Show' },
+      { href: categorieP, icon: 'fa-solid fa-tags', label: 'Categorie', roles: 'poweruser,admin' },
+      { divider: true },
+      { href: saleP, icon: 'fa-solid fa-chair', label: 'Sale', roles: 'poweruser,admin' },
+      { href: creditoP, icon: 'fa-solid fa-coins', label: 'Ricarica Credito' },
+      { href: bigliettiP, icon: 'fa-solid fa-qrcode', label: 'Validazione' },
+      { href: utentiP, icon: 'fa-solid fa-users-gear', label: 'Utenti', roles: 'admin' },
+      { href: rimborsiP, icon: 'fa-solid fa-rotate-left', label: 'Rimborsi', roles: 'poweruser,admin' }
+    ];
 
-    document.body.prepend(shell.firstElementChild);
-    var target = document.getElementById('admin-shell-content');
-    if (!target) return;
+    var root = createElement('div', { id: 'admin-shell-root' });
+    var backdrop = createElement('div', {
+      id: 'admin-sidebar-backdrop',
+      className: 'fixed inset-0 bg-black/50 z-40 hidden md:hidden'
+    });
+    var layout = createElement('div', { className: 'flex w-full min-h-screen' });
+
+    var sidebar = createElement('aside', {
+      id: 'admin-sidebar',
+      className: 'w-64 sidebar-glass flex-shrink-0 flex flex-col fixed md:relative inset-y-0 left-0 z-50 -translate-x-full md:translate-x-0 transition-transform duration-300'
+    });
+
+    var brandLink = createElement('a', {
+      className: 'flex items-center gap-3',
+      attrs: { href: homeP },
+      children: [
+        createElement('div', {
+          className: 'w-10 h-10 bg-brand-gold rounded-lg flex items-center justify-center text-white',
+          children: [createIcon('fa-solid fa-film')]
+        }),
+        createElement('span', {
+          className: 'text-xl font-bold text-brand-sidebar-text',
+          text: 'CineBase'
+        })
+      ]
+    });
+
+    var nav = createElement('nav', { className: 'flex-1 px-4 space-y-1' });
+    navItems.forEach(function (item) {
+      if (item.divider) {
+        nav.appendChild(createElement('div', { className: 'my-2 border-t border-slate-800/50' }));
+        return;
+      }
+
+      nav.appendChild(createSidebarLink(item.href, item.icon, item.label, item.roles));
+    });
+
+    var themeToggle = createElement('button', {
+      id: 'admin-theme-toggle',
+      className: 'sidebar-theme-toggle w-full px-4 py-3 rounded-xl text-left',
+      attrs: { type: 'button' },
+      children: [
+        createIcon('fa-solid fa-moon theme-toggle-icon-moon'),
+        createIcon('fa-solid fa-sun theme-toggle-icon-sun hidden'),
+        createElement('span', { className: 'theme-toggle-label', text: 'Cambia tema' })
+      ]
+    });
+
+    var sidebarFooter = createElement('div', {
+      className: 'p-4 border-t border-slate-800 space-y-1',
+      children: [
+        themeToggle,
+        createElement('a', {
+          className: 'flex items-center gap-3 px-4 py-3 rounded-xl text-brand-sidebar-text hover:text-brand-gold transition-colors',
+          attrs: { href: '#' },
+          children: [createIcon('fa-solid fa-gear'), 'Settings']
+        })
+      ]
+    });
+
+    sidebar.append(
+      createElement('div', { className: 'p-6', children: [brandLink] }),
+      nav,
+      sidebarFooter
+    );
+
+    var sidebarToggle = createElement('button', {
+      id: 'admin-sidebar-toggle',
+      className: 'md:hidden p-2 text-brand-on-surface hover:text-brand-gold',
+      attrs: {
+        type: 'button',
+        title: 'Apri menu',
+        'aria-label': 'Apri menu laterale'
+      },
+      children: [createIcon('fa-solid fa-bars text-xl')]
+    });
+
+    var userToggle = createElement('button', {
+      id: 'admin-user-toggle',
+      className: 'flex items-center gap-2 text-sm font-medium text-brand-on-surface',
+      attrs: { type: 'button' },
+      children: [
+        createElement('div', {
+          id: 'admin-user-avatar',
+          className: 'w-8 h-8 bg-brand-surface-container-highest rounded-full flex items-center justify-center text-brand-on-surface font-semibold',
+          text: 'UN'
+        }),
+        createElement('span', { id: 'admin-user-name', className: 'hidden sm:inline', text: 'Utente' }),
+        createElement('span', { id: 'admin-user-role-badge', className: 'hidden text-xs px-1.5 py-0.5 rounded-full font-semibold' })
+      ]
+    });
+
+    var userMenu = createElement('div', {
+      id: 'admin-user-menu',
+      className: 'hidden absolute right-0 mt-2 w-56 bg-brand-surface-container rounded-xl shadow-lg border border-brand-outline-variant/10 py-2',
+      children: [
+        createElement('p', {
+          id: 'admin-user-menu-name',
+          className: 'px-4 py-2 text-xs text-brand-on-surface-variant'
+        }),
+        createElement('a', {
+          className: 'block px-4 py-2 text-sm text-brand-on-surface hover:text-brand-gold hover:bg-brand-surface-container-high',
+          attrs: { href: accountP },
+          children: [createIcon('fa-solid fa-user mr-2'), 'Profilo']
+        }),
+        createElement('a', {
+          className: 'block px-4 py-2 text-sm text-brand-on-surface hover:text-brand-gold hover:bg-brand-surface-container-high',
+          attrs: { href: accountP + '#tickets-section' },
+          children: [createIcon('fa-solid fa-ticket mr-2'), 'Biglietti']
+        }),
+        createElement('hr', { className: 'my-1 border-brand-outline-variant/20' }),
+        createElement('button', {
+          id: 'admin-logout-btn',
+          className: 'w-full text-left px-4 py-2 text-sm text-red-500 hover:bg-brand-surface-container-high',
+          attrs: { type: 'button' },
+          children: [createIcon('fa-solid fa-sign-out-alt mr-2'), 'Logout']
+        })
+      ]
+    });
+
+    var header = createElement('header', {
+      className: 'bg-brand-surface-container-lowest ambient-shadow-sm border-b border-brand-outline-variant/10 sticky top-0 z-30',
+      children: [
+        createElement('div', {
+          className: 'px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between gap-4',
+          children: [
+            createElement('div', {
+              className: 'flex items-center gap-4',
+              children: [
+                sidebarToggle,
+                createElement('h1', {
+                  className: 'text-xl sm:text-2xl font-bold text-brand-on-surface',
+                  text: pageTitle
+                })
+              ]
+            }),
+            createElement('div', {
+              className: 'flex items-center gap-3',
+              children: [
+                createElement('div', {
+                  className: 'relative',
+                  children: [userToggle, userMenu]
+                })
+              ]
+            })
+          ]
+        })
+      ]
+    });
+
+    var target = createElement('div', {
+      id: 'admin-shell-content',
+      className: 'px-4 sm:px-6 lg:px-8 py-8'
+    });
+
+    var content = createElement('div', {
+      className: 'flex-1 min-h-screen overflow-x-auto',
+      children: [header, target]
+    });
+
+    layout.append(sidebar, content);
+    root.append(backdrop, layout);
+
+    document.body.prepend(root);
     main.className = '';
     target.appendChild(main);
 
-    var themeToggle = document.getElementById('admin-theme-toggle');
     if (themeToggle) {
       themeToggle.addEventListener('click', function () {
         CineBaseTheme.toggle();

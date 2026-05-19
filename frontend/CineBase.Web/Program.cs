@@ -2,6 +2,28 @@ var builder = WebApplication.CreateBuilder(args);
 
 var app = builder.Build();
 var webRootPath = app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot");
+var runtimeConfigPath = "/js/runtime-config.js";
+var runtimeConfigCacheControl = "public, max-age=0, must-revalidate";
+var enforcedContentSecurityPolicy = string.Join("; ", new[]
+{
+    "default-src 'self'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+    "object-src 'none'",
+    "script-src 'self'",
+    "style-src 'self'",
+    "style-src-attr 'none'",
+    "font-src 'self' data:",
+    "img-src 'self' data: blob: http: https:",
+    "connect-src 'self' http: https:",
+    "frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com",
+    "media-src 'self' http: https:",
+    "manifest-src 'self'",
+    "script-src-attr 'none'"
+});
+var reportOnlyContentSecurityPolicy = enforcedContentSecurityPolicy;
+var permissionsPolicy = "geolocation=(self), camera=(self), microphone=(), payment=()";
 var removedLegacyPagePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
 {
     "/index.html",
@@ -36,6 +58,8 @@ var removedLegacyPagePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCas
 
 app.Use(async (context, next) =>
 {
+    ApplySecurityHeaders(context);
+
     if (removedLegacyPagePaths.Contains(context.Request.Path.Value ?? string.Empty))
     {
         context.Response.StatusCode = StatusCodes.Status404NotFound;
@@ -94,6 +118,22 @@ void MapPages(params PageRoute[] pages)
         }
 
         app.MapMethods(page.Route, ["GET", "HEAD"], () => Results.File(filePath, "text/html; charset=utf-8"));
+    }
+}
+
+void ApplySecurityHeaders(HttpContext context)
+{
+    var headers = context.Response.Headers;
+    headers["Content-Security-Policy"] = enforcedContentSecurityPolicy;
+    headers["Content-Security-Policy-Report-Only"] = reportOnlyContentSecurityPolicy;
+    headers["X-Frame-Options"] = "DENY";
+    headers["X-Content-Type-Options"] = "nosniff";
+    headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+    headers["Permissions-Policy"] = permissionsPolicy;
+
+    if (string.Equals(context.Request.Path.Value, runtimeConfigPath, StringComparison.OrdinalIgnoreCase))
+    {
+        headers["Cache-Control"] = runtimeConfigCacheControl;
     }
 }
 

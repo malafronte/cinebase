@@ -43,6 +43,63 @@
       .replace(/'/g, '&#39;');
   }
 
+  function createElement(tagName, className, textContent) {
+    var element = document.createElement(tagName);
+    if (className) element.className = className;
+    if (textContent != null) element.textContent = String(textContent);
+    return element;
+  }
+
+  function createIcon(className) {
+    return createElement('i', className);
+  }
+
+  function createOption(value, label) {
+    var option = document.createElement('option');
+    option.value = value == null ? '' : String(value);
+    option.textContent = label;
+    return option;
+  }
+
+  function replaceElementChildren(element) {
+    if (!element) return;
+    element.replaceChildren.apply(element, Array.prototype.slice.call(arguments, 1).filter(Boolean));
+  }
+
+  function setSelectOptions(select, options) {
+    if (!select) return;
+    var children = Array.isArray(options) ? options : [options];
+    replaceElementChildren.apply(null, [select].concat(children));
+  }
+
+  function createTableMessageRow(colSpan, message, textClassName, iconClassName) {
+    var row = createElement('tr');
+    var cell = createElement('td', 'px-4 py-12 text-center ' + textClassName);
+    cell.colSpan = colSpan;
+    if (iconClassName) {
+      var icon = createIcon(iconClassName);
+      icon.classList.add('text-2xl', 'mb-2', 'block');
+      cell.appendChild(icon);
+    }
+    cell.appendChild(document.createTextNode(message));
+    row.appendChild(cell);
+    return row;
+  }
+
+  function createProviderBadge(provider, className, title, iconClassName) {
+    var badge = createElement('span', className);
+    badge.title = title;
+    badge.appendChild(createIcon(iconClassName));
+    return badge;
+  }
+
+  function createConfirmMessageContent(content) {
+    if (content == null) return [];
+    if (Array.isArray(content)) return content.filter(Boolean);
+    if (content instanceof Node) return [content];
+    return [createElement('p', 'text-sm', content)];
+  }
+
   function cinemaLabel(cinema) {
     var parts = [];
     if (cinema && cinema.citta) parts.push(cinema.citta);
@@ -77,16 +134,18 @@
 
   function providerBadge(providers) {
     var p = providers || [];
-    if (p.length === 0) return '<span class="text-xs text-brand-on-surface-variant">-</span>';
-    var html = '';
+    var fragment = document.createDocumentFragment();
+    var hasProvider = false;
     if (p.indexOf('Google') !== -1) {
-      html += '<span class="inline-block mr-1 px-1.5 py-0.5 rounded text-xs bg-brand-error/10 text-brand-error" title="Google"><i class="fa-brands fa-google"></i></span>';
+      fragment.appendChild(createProviderBadge('Google', 'inline-block mr-1 px-1.5 py-0.5 rounded text-xs bg-brand-error/10 text-brand-error', 'Google', 'fa-brands fa-google'));
+      hasProvider = true;
     }
     if (p.indexOf('Microsoft') !== -1) {
-      html += '<span class="inline-block mr-1 px-1.5 py-0.5 rounded text-xs bg-blue-600/10 text-blue-600" title="Microsoft"><i class="fa-brands fa-microsoft"></i></span>';
+      fragment.appendChild(createProviderBadge('Microsoft', 'inline-block mr-1 px-1.5 py-0.5 rounded text-xs bg-blue-600/10 text-blue-600', 'Microsoft', 'fa-brands fa-microsoft'));
+      hasProvider = true;
     }
-    if (html === '') html = '<span class="text-xs text-brand-on-surface-variant">-</span>';
-    return html;
+    if (!hasProvider) fragment.appendChild(createElement('span', 'text-xs text-brand-on-surface-variant', '-'));
+    return fragment;
   }
 
   function showToast(message, type) {
@@ -120,73 +179,288 @@
     return value ? '1' : '0';
   }
 
+  function createUserRoleBadge(ruolo) {
+    return createElement('span', 'px-2 py-0.5 rounded-full text-xs font-medium ' + roleBadgeClass(ruolo), roleLabel(ruolo));
+  }
+
+  function createUserStatusBadge(user, isAnonymized) {
+    if (isAnonymized) return createElement('span', 'px-2 py-0.5 rounded-full text-xs bg-brand-error/15 text-brand-error font-medium', 'Anonimizzato');
+    if (user.isDisabled) return createElement('span', 'px-2 py-0.5 rounded-full text-xs bg-brand-outline/15 text-brand-outline font-medium', 'Disabilitato');
+    return createElement('span', 'px-2 py-0.5 rounded-full text-xs bg-brand-emerald/15 text-brand-emerald font-medium', 'Attivo');
+  }
+
+  function createPasswordBadge(localCredentialsEnabled) {
+    var badge = createElement(
+      'span',
+      localCredentialsEnabled
+        ? 'px-1.5 py-0.5 rounded text-xs bg-brand-emerald/10 text-brand-emerald'
+        : 'px-1.5 py-0.5 rounded text-xs bg-brand-gold-dark/10 text-brand-gold-dark'
+    );
+    badge.title = localCredentialsEnabled ? 'Credenziali locali attive' : 'Solo social login';
+    badge.appendChild(createIcon(localCredentialsEnabled ? 'fa-solid fa-key' : 'fa-solid fa-globe'));
+    return badge;
+  }
+
+  function createUserActionButton(action, userId, className, title, iconClassName, datasets, disabled) {
+    var button = createElement('button', className);
+    button.type = 'button';
+    button.title = title;
+    button.setAttribute('aria-label', title);
+    if (action) button.setAttribute('data-user-action', action);
+    if (userId != null) button.setAttribute('data-user-id', String(userId));
+    if (datasets) {
+      Object.keys(datasets).forEach(function (key) {
+        if (datasets[key] != null) button.setAttribute(key, String(datasets[key]));
+      });
+    }
+    if (disabled) button.disabled = true;
+    button.appendChild(createIcon(iconClassName));
+    return button;
+  }
+
+  function createMutedActionIcon(title, iconClassName) {
+    var span = createElement('span', 'p-1.5 text-brand-on-surface-variant/30');
+    span.title = title;
+    span.appendChild(createIcon(iconClassName));
+    return span;
+  }
+
+  function createTextMessage(className, text, iconClassName) {
+    var wrapper = createElement('p', className);
+    if (iconClassName) wrapper.appendChild(createIcon(iconClassName));
+    wrapper.appendChild(document.createTextNode(text));
+    return wrapper;
+  }
+
+  function createSecurityField(label, value, valueNode) {
+    var wrapper = createElement('div');
+    wrapper.appendChild(createElement('span', 'text-brand-on-surface-variant', label));
+    var paragraph = createElement('p', 'font-medium');
+    if (valueNode) paragraph.appendChild(valueNode);
+    else paragraph.textContent = value;
+    wrapper.appendChild(paragraph);
+    return wrapper;
+  }
+
+  function createStatusTextNode(className, iconClassName, text) {
+    var span = createElement('span', className);
+    span.appendChild(createIcon(iconClassName));
+    span.appendChild(document.createTextNode(text));
+    return span;
+  }
+
+  function createProviderLoginRow(login) {
+    var row = createElement('div', 'flex items-center justify-between py-1.5 px-2 bg-brand-surface rounded-lg');
+    row.append(
+      createElement('span', 'font-medium', login.provider || ''),
+      createElement('span', 'text-xs text-brand-on-surface-variant', 'Collegato: ' + formatDateTime(login.linkedAtUtc))
+    );
+    return row;
+  }
+
+  function createDeleteUserConfirmContent(email, ruolo) {
+    var wrapper = createElement('div', 'text-left');
+    var alertBox = createElement('div', 'bg-brand-error-container/20 border border-brand-error/20 rounded-lg p-3 mb-3');
+
+    var warning = createElement('p', 'text-xs');
+    warning.append(
+      createElement('strong', 'text-brand-error', 'Attenzione:'),
+      document.createTextNode(' stai per anonimizzare tutti i dati personali di questo utente.')
+    );
+
+    var retention = createElement('p', 'text-xs mt-1', 'Ordini e biglietti saranno conservati in forma anonima. Operazione irreversibile.');
+    var details = createElement('p', 'text-xs mt-1');
+    details.append(
+      createElement('strong', null, 'Email:'),
+      document.createTextNode(' ' + (email || '-') + ' | '),
+      createElement('strong', null, 'Ruolo:'),
+      document.createTextNode(' ' + roleLabel(ruolo))
+    );
+
+    alertBox.append(warning, retention, details);
+
+    var prompt = createElement('p', 'text-xs');
+    prompt.append(document.createTextNode('Scrivi '), createElement('strong', null, 'CANCELLA'), document.createTextNode(' per confermare:'));
+
+    var input = createElement('input', 'ghost-input w-full px-3 py-2 text-sm rounded-lg mt-2');
+    input.type = 'text';
+    input.id = 'delete-confirm-input';
+    input.placeholder = 'CANCELLA';
+    input.autocomplete = 'off';
+
+    wrapper.append(alertBox, prompt, input);
+    return wrapper;
+  }
+
+  function createAssignmentCapabilityLabel(cinemaId, capability, checked, text) {
+    var label = createElement('label', 'text-xs flex items-center gap-1');
+    var input = document.createElement('input');
+    input.type = 'checkbox';
+    input.className = 'assignment-cap-' + cinemaId;
+    input.setAttribute('data-cap', capability);
+    input.checked = !!checked;
+    label.append(input, document.createTextNode(' ' + text));
+    return label;
+  }
+
+  function createPageButton(page, disabled, title, iconClassName) {
+    var button = createElement('button', 'btn-page px-3 py-1 rounded-lg text-sm');
+    button.type = 'button';
+    button.setAttribute('data-page', String(page));
+    button.title = title;
+    button.setAttribute('aria-label', title);
+    button.disabled = !!disabled;
+    button.appendChild(createIcon(iconClassName));
+    return button;
+  }
+
+  function createPageNumberButton(page, isActive) {
+    var button = createElement('button', 'btn-page px-3 py-1 rounded-lg text-sm' + (isActive ? ' bg-brand-gold text-white' : ''), page);
+    button.type = 'button';
+    button.setAttribute('data-page', String(page));
+    return button;
+  }
+
+  function createTableLoadingRow() {
+    var row = createElement('tr');
+    var cell = createElement('td', 'px-4 py-12 text-center text-brand-on-surface-variant');
+    cell.colSpan = 9;
+    var icon = createIcon('fa-solid fa-spinner fa-spin');
+    icon.classList.add('text-2xl', 'mb-2');
+    cell.append(icon, createElement('p', null, 'Caricamento utenti...'));
+    row.appendChild(cell);
+    return row;
+  }
+
+  function createInviteCapabilityRow(cinema, caps) {
+    var wrapper = createElement('div', 'border border-brand-outline-variant/20 rounded-lg p-3');
+    wrapper.appendChild(createElement('div', 'text-sm font-medium text-brand-on-surface mb-2', cinemaLabel(cinema)));
+
+    var grid = createElement('div', 'grid grid-cols-1 sm:grid-cols-3 gap-2');
+    [
+      ['validatetickets', caps.canValidateTickets, 'Valida biglietti'],
+      ['topupcredit', caps.canTopUpCredit, 'Ricarica credito'],
+      ['manageshows', caps.canManageShows, 'Gestisce show']
+    ].forEach(function (entry) {
+      var label = createElement('label', 'text-xs flex items-center gap-2 rounded-lg bg-brand-surface px-3 py-2');
+      var input = document.createElement('input');
+      input.type = 'checkbox';
+      input.className = 'invite-capability-check';
+      input.setAttribute('data-cinema-id', String(cinema.id));
+      input.setAttribute('data-cap', entry[0]);
+      input.checked = !!entry[1];
+      label.append(input, document.createTextNode(' ' + entry[2]));
+      grid.appendChild(label);
+    });
+    wrapper.appendChild(grid);
+    return wrapper;
+  }
+
+  function createAssignmentRow(cinema, assignment) {
+    var isActive = assignment ? assignment.isActive : false;
+    var wrapper = createElement('div', 'border border-brand-outline-variant/20 rounded-lg p-3');
+
+    var header = createElement('div', 'flex items-center justify-between mb-2');
+    header.appendChild(createElement('span', 'text-sm font-medium text-brand-on-surface', (cinema.citta || '') + ' - ' + (cinema.nome || '')));
+    var toggleLabel = createElement('label', 'flex items-center gap-1 text-xs');
+    var toggle = document.createElement('input');
+    toggle.type = 'checkbox';
+    toggle.className = 'assignment-check';
+    toggle.setAttribute('data-cinema-id', String(cinema.id));
+    toggle.setAttribute('data-assignment-toggle', String(cinema.id));
+    toggle.checked = !!isActive;
+    toggleLabel.append(toggle, document.createTextNode(' Attiva'));
+    header.appendChild(toggleLabel);
+    wrapper.appendChild(header);
+
+    var row = createElement('div', 'assignment-row-' + cinema.id + (isActive ? '' : ' hidden'));
+    row.setAttribute('data-assignment-row', String(cinema.id));
+    var capabilities = createElement('div', 'flex flex-wrap gap-2');
+    capabilities.append(
+      createAssignmentCapabilityLabel(cinema.id, 'validatetickets', assignment && assignment.canValidateTickets, 'Valida'),
+      createAssignmentCapabilityLabel(cinema.id, 'topupcredit', assignment && assignment.canTopUpCredit, 'Ricarica'),
+      createAssignmentCapabilityLabel(cinema.id, 'manageshows', assignment && assignment.canManageShows, 'Show')
+    );
+    row.appendChild(capabilities);
+    wrapper.appendChild(row);
+    return wrapper;
+  }
+
   function renderTable(users) {
     var tbody = document.getElementById('utenti-table-body');
     if (!tbody) return;
 
     if (!users || users.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="9" class="px-4 py-12 text-center text-brand-on-surface-variant"><i class="fa-solid fa-users-slash text-2xl mb-2 block"></i>Nessun utente trovato</td></tr>';
+      replaceElementChildren(tbody, createTableMessageRow(9, 'Nessun utente trovato', 'text-brand-on-surface-variant', 'fa-solid fa-users-slash'));
       return;
     }
 
-    var rows = '';
+    var fragment = document.createDocumentFragment();
     for (var i = 0; i < users.length; i++) {
       var u = users[i];
       var isMe = (STATE.currentUserId != null && u.id === STATE.currentUserId);
       var isAnonymized = !!u.anonymizedAtUtc;
-      var safeId = escapeHtml(u.id);
-      var safeEmail = escapeHtml(u.email || '-');
-      var safeFullName = escapeHtml(((u.nome || '-') + ' ' + (u.cognome || '-')).trim());
-      var safeRole = escapeHtml(u.ruolo || '');
-      var safeRoleLabel = escapeHtml(roleLabel(u.ruolo));
-      var safeDate = escapeHtml(formatDate(u.dataRegistrazione));
+      var row = createElement('tr', 'row-hover' + (isAnonymized ? ' opacity-60' : ''));
+      row.appendChild(createElement('td', 'px-4 py-3 text-sm text-brand-on-surface-variant', u.id));
 
-      var statoBadge = '';
-      if (isAnonymized) {
-        statoBadge = '<span class="px-2 py-0.5 rounded-full text-xs bg-brand-error/15 text-brand-error font-medium">Anonimizzato</span>';
-      } else if (u.isDisabled) {
-        statoBadge = '<span class="px-2 py-0.5 rounded-full text-xs bg-brand-outline/15 text-brand-outline font-medium">Disabilitato</span>';
-      } else {
-        statoBadge = '<span class="px-2 py-0.5 rounded-full text-xs bg-brand-emerald/15 text-brand-emerald font-medium">Attivo</span>';
-      }
+      var emailCell = createElement('td', 'px-4 py-3 text-sm font-medium text-brand-on-surface');
+      emailCell.appendChild(document.createTextNode(u.email || '-'));
+      if (u.isDisabled) emailCell.appendChild(createElement('span', 'ml-1 px-1.5 py-0.5 rounded text-xs bg-brand-outline/15 text-brand-outline', 'Disabilitato'));
+      row.appendChild(emailCell);
 
-      var disabledBadge = u.isDisabled ? '<span class="ml-1 px-1.5 py-0.5 rounded text-xs bg-brand-outline/15 text-brand-outline">Disabilitato</span>' : '';
-      var pwBadge = u.localCredentialsEnabled
-        ? '<span class="px-1.5 py-0.5 rounded text-xs bg-brand-emerald/10 text-brand-emerald" title="Credenziali locali attive"><i class="fa-solid fa-key"></i></span>'
-        : '<span class="px-1.5 py-0.5 rounded text-xs bg-brand-gold-dark/10 text-brand-gold-dark" title="Solo social login"><i class="fa-solid fa-globe"></i></span>';
+      row.appendChild(createElement('td', 'px-4 py-3 text-sm text-brand-on-surface', ((u.nome || '-') + ' ' + (u.cognome || '-')).trim()));
 
-      rows += '<tr class="row-hover' + (isAnonymized ? ' opacity-60' : '') + '">';
-      rows += '<td class="px-4 py-3 text-sm text-brand-on-surface-variant">' + safeId + '</td>';
-      rows += '<td class="px-4 py-3 text-sm font-medium text-brand-on-surface">' + safeEmail + disabledBadge + '</td>';
-      rows += '<td class="px-4 py-3 text-sm text-brand-on-surface">' + safeFullName + '</td>';
-      rows += '<td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full text-xs font-medium ' + roleBadgeClass(u.ruolo) + '">' + safeRoleLabel + '</span></td>';
-      rows += '<td class="px-4 py-3">' + providerBadge(u.externalProviders) + '</td>';
-      rows += '<td class="px-4 py-3 text-center">' + pwBadge + '</td>';
-      rows += '<td class="px-4 py-3">' + statoBadge + '</td>';
-      rows += '<td class="px-4 py-3 text-xs text-brand-on-surface-variant">' + safeDate + '</td>';
-      rows += '<td class="px-4 py-3"><div class="flex items-center gap-1">';
-      rows += '<button type="button" data-user-action="change-role" data-user-id="' + safeId + '" data-current-role="' + safeRole + '" data-email="' + safeEmail + '" data-has-local-pw="' + toDataFlag(u.localCredentialsEnabled) + '" data-is-disabled="' + toDataFlag(u.isDisabled) + '" class="p-1.5 text-brand-on-surface-variant hover:text-brand-gold rounded-lg" title="Cambia ruolo" aria-label="Cambia ruolo"><i class="fa-solid fa-user-gear"></i></button>';
-      rows += '<button type="button" data-user-action="security" data-user-id="' + safeId + '" class="p-1.5 text-brand-on-surface-variant hover:text-brand-cyan rounded-lg" title="Dettaglio sicurezza" aria-label="Dettaglio sicurezza"><i class="fa-solid fa-shield-halved"></i></button>';
+      var roleCell = createElement('td', 'px-4 py-3');
+      roleCell.appendChild(createUserRoleBadge(u.ruolo));
+      row.appendChild(roleCell);
+
+      var providerCell = createElement('td', 'px-4 py-3');
+      providerCell.appendChild(providerBadge(u.externalProviders));
+      row.appendChild(providerCell);
+
+      var pwCell = createElement('td', 'px-4 py-3 text-center');
+      pwCell.appendChild(createPasswordBadge(u.localCredentialsEnabled));
+      row.appendChild(pwCell);
+
+      var statusCell = createElement('td', 'px-4 py-3');
+      statusCell.appendChild(createUserStatusBadge(u, isAnonymized));
+      row.appendChild(statusCell);
+
+      row.appendChild(createElement('td', 'px-4 py-3 text-xs text-brand-on-surface-variant', formatDate(u.dataRegistrazione)));
+
+      var actionsCell = createElement('td', 'px-4 py-3');
+      var actions = createElement('div', 'flex items-center gap-1');
+      actions.appendChild(createUserActionButton('change-role', u.id, 'p-1.5 text-brand-on-surface-variant hover:text-brand-gold rounded-lg', 'Cambia ruolo', 'fa-solid fa-user-gear', {
+        'data-current-role': u.ruolo || '',
+        'data-email': u.email || '',
+        'data-has-local-pw': toDataFlag(u.localCredentialsEnabled),
+        'data-is-disabled': toDataFlag(u.isDisabled)
+      }));
+      actions.appendChild(createUserActionButton('security', u.id, 'p-1.5 text-brand-on-surface-variant hover:text-brand-cyan rounded-lg', 'Dettaglio sicurezza', 'fa-solid fa-shield-halved'));
       if (u.ruolo === 'CinemaStaff') {
-        rows += '<button type="button" data-user-action="assignments" data-user-id="' + safeId + '" class="p-1.5 text-brand-on-surface-variant hover:text-purple-600 rounded-lg" title="Gestisci assegnazioni cinema" aria-label="Gestisci assegnazioni cinema"><i class="fa-solid fa-building-circle-check"></i></button>';
+        actions.appendChild(createUserActionButton('assignments', u.id, 'p-1.5 text-brand-on-surface-variant hover:text-purple-600 rounded-lg', 'Gestisci assegnazioni cinema', 'fa-solid fa-building-circle-check'));
       }
       if (!u.localCredentialsEnabled && !isAnonymized) {
-        rows += '<button type="button" data-user-action="send-password-setup" data-user-id="' + safeId + '" class="p-1.5 text-brand-on-surface-variant hover:text-brand-gold-dark rounded-lg" title="Invia link setup password" aria-label="Invia link setup password"><i class="fa-solid fa-paper-plane"></i></button>';
+        actions.appendChild(createUserActionButton('send-password-setup', u.id, 'p-1.5 text-brand-on-surface-variant hover:text-brand-gold-dark rounded-lg', 'Invia link setup password', 'fa-solid fa-paper-plane'));
       } else if (!isAnonymized) {
-        rows += '<span class="p-1.5 text-brand-on-surface-variant/30" title="Ha già password locale"><i class="fa-solid fa-paper-plane"></i></span>';
+        actions.appendChild(createMutedActionIcon('Ha già password locale', 'fa-solid fa-paper-plane'));
       }
       if (!isAnonymized) {
-        rows += '<button type="button" data-user-action="export-data" data-user-id="' + safeId + '" class="p-1.5 text-brand-on-surface-variant hover:text-brand-cyan rounded-lg" title="Esporta dati" aria-label="Esporta dati"><i class="fa-solid fa-download"></i></button>';
-        rows += '<button type="button" data-user-action="toggle-disabled" data-user-id="' + safeId + '" data-is-disabled="' + toDataFlag(u.isDisabled) + '" class="p-1.5 text-brand-on-surface-variant hover:text-brand-gold-dark rounded-lg" title="' + (u.isDisabled ? 'Riabilita' : 'Disabilita') + '" aria-label="' + (u.isDisabled ? 'Riabilita' : 'Disabilita') + '"><i class="fa-solid ' + (u.isDisabled ? 'fa-check-circle' : 'fa-ban') + '"></i></button>';
-        var deleteDisabled = (u.ruolo === 'Admin' && isMe) ? ' opacity-40 cursor-not-allowed pointer-events-none' : '';
-        var deleteDisabledAttr = (u.ruolo === 'Admin' && isMe) ? ' disabled' : '';
+        actions.appendChild(createUserActionButton('export-data', u.id, 'p-1.5 text-brand-on-surface-variant hover:text-brand-cyan rounded-lg', 'Esporta dati', 'fa-solid fa-download'));
+        actions.appendChild(createUserActionButton('toggle-disabled', u.id, 'p-1.5 text-brand-on-surface-variant hover:text-brand-gold-dark rounded-lg', u.isDisabled ? 'Riabilita' : 'Disabilita', u.isDisabled ? 'fa-solid fa-check-circle' : 'fa-solid fa-ban', {
+          'data-is-disabled': toDataFlag(u.isDisabled)
+        }));
         var deleteTitle = (u.ruolo === 'Admin' && isMe) ? 'Non puoi cancellare il tuo account' : 'Cancella utente';
-        rows += '<button type="button" data-user-action="delete-user" data-user-id="' + safeId + '" data-email="' + safeEmail + '" data-role="' + safeRole + '" class="p-1.5 text-brand-on-surface-variant hover:text-brand-error rounded-lg' + deleteDisabled + '" title="' + deleteTitle + '" aria-label="' + deleteTitle + '"' + deleteDisabledAttr + '><i class="fa-solid fa-trash-can"></i></button>';
+        actions.appendChild(createUserActionButton('delete-user', u.id, 'p-1.5 text-brand-on-surface-variant hover:text-brand-error rounded-lg' + ((u.ruolo === 'Admin' && isMe) ? ' opacity-40 cursor-not-allowed pointer-events-none' : ''), deleteTitle, 'fa-solid fa-trash-can', {
+          'data-email': u.email || '',
+          'data-role': u.ruolo || ''
+        }, u.ruolo === 'Admin' && isMe));
       }
-      rows += '</div></td>';
-      rows += '</tr>';
+      actionsCell.appendChild(actions);
+      row.appendChild(actionsCell);
+      fragment.appendChild(row);
     }
-    tbody.innerHTML = rows;
+    replaceElementChildren(tbody, fragment);
     bindTableActions(tbody);
   }
 
@@ -256,9 +530,9 @@
       ? 'Mostra ' + start + '-' + end + ' di ' + STATE.totalItems + ' utenti'
       : 'Nessun utente';
 
-    var html = '';
-    html += '<button type="button" data-page="1" ' + (STATE.page <= 1 ? 'disabled' : '') + ' class="btn-page px-3 py-1 rounded-lg text-sm" title="Prima pagina" aria-label="Prima pagina"><i class="fa-solid fa-angles-left"></i></button>';
-    html += '<button type="button" data-page="' + (STATE.page - 1) + '" ' + (STATE.page <= 1 ? 'disabled' : '') + ' class="btn-page px-3 py-1 rounded-lg text-sm" title="Pagina precedente" aria-label="Pagina precedente"><i class="fa-solid fa-chevron-left"></i></button>';
+    var fragment = document.createDocumentFragment();
+    fragment.appendChild(createPageButton(1, STATE.page <= 1, 'Prima pagina', 'fa-solid fa-angles-left'));
+    fragment.appendChild(createPageButton(STATE.page - 1, STATE.page <= 1, 'Pagina precedente', 'fa-solid fa-chevron-left'));
 
     var maxVisible = 5;
     var half = Math.floor(maxVisible / 2);
@@ -269,13 +543,12 @@
     }
 
     for (var p = startPage; p <= endPage; p++) {
-      var activeClass = p === STATE.page ? ' bg-brand-gold text-white' : '';
-      html += '<button type="button" data-page="' + p + '" class="btn-page px-3 py-1 rounded-lg text-sm' + activeClass + '">' + p + '</button>';
+      fragment.appendChild(createPageNumberButton(p, p === STATE.page));
     }
 
-    html += '<button type="button" data-page="' + (STATE.page + 1) + '" ' + (STATE.page >= STATE.totalPages ? 'disabled' : '') + ' class="btn-page px-3 py-1 rounded-lg text-sm" title="Pagina successiva" aria-label="Pagina successiva"><i class="fa-solid fa-chevron-right"></i></button>';
-    html += '<button type="button" data-page="' + STATE.totalPages + '" ' + (STATE.page >= STATE.totalPages ? 'disabled' : '') + ' class="btn-page px-3 py-1 rounded-lg text-sm" title="Ultima pagina" aria-label="Ultima pagina"><i class="fa-solid fa-angles-right"></i></button>';
-    controls.innerHTML = html;
+    fragment.appendChild(createPageButton(STATE.page + 1, STATE.page >= STATE.totalPages, 'Pagina successiva', 'fa-solid fa-chevron-right'));
+    fragment.appendChild(createPageButton(STATE.totalPages, STATE.page >= STATE.totalPages, 'Ultima pagina', 'fa-solid fa-angles-right'));
+    replaceElementChildren(controls, fragment);
     bindPaginationControls(controls);
   }
 
@@ -295,7 +568,7 @@
   async function loadUsers() {
     var tbody = document.getElementById('utenti-table-body');
     if (tbody) {
-      tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-12 text-center text-brand-on-surface-variant"><i class="fa-solid fa-spinner fa-spin text-2xl mb-2"></i><p>Caricamento utenti...</p></td></tr>';
+      replaceElementChildren(tbody, createTableLoadingRow());
     }
     try {
       var data = await API.getUtenti({
@@ -310,7 +583,7 @@
       renderPagination();
     } catch (err) {
       if (tbody) {
-        tbody.innerHTML = '<tr><td colspan="9" class="px-4 py-12 text-center text-brand-error"><i class="fa-solid fa-triangle-exclamation text-2xl mb-2 block"></i>Errore nel caricamento degli utenti</td></tr>';
+        replaceElementChildren(tbody, createTableMessageRow(9, 'Errore nel caricamento degli utenti', 'text-brand-error', 'fa-solid fa-triangle-exclamation'));
       }
       showToast('Errore nel caricamento utenti', 'error');
     }
@@ -399,16 +672,16 @@
 
     var currentValue = select.value;
     if (!INVITE_STATE.rolesLoaded) {
-      select.innerHTML = '<option value="">Caricamento ruoli...</option>';
+      setSelectOptions(select, [createOption('', 'Caricamento ruoli...')]);
       return;
     }
 
     var roles = INVITE_STATE.roles.filter(function (role) { return role.canInvite !== false; });
-    var html = '<option value="">Seleziona ruolo</option>';
+    var options = [createOption('', 'Seleziona ruolo')];
     roles.forEach(function (role) {
-      html += '<option value="' + escapeHtml(role.value) + '">' + escapeHtml(role.label || role.value) + '</option>';
+      options.push(createOption(role.value, role.label || role.value));
     });
-    select.innerHTML = html;
+    setSelectOptions(select, options);
 
     if (roles.some(function (role) { return role.value === currentValue; })) {
       select.value = currentValue;
@@ -421,17 +694,17 @@
 
     var currentValue = select.value;
     if (!INVITE_STATE.rolesLoaded) {
-      select.innerHTML = '<option value="">Caricamento ruoli...</option>';
+      setSelectOptions(select, [createOption('', 'Caricamento ruoli...')]);
       return;
     }
 
     var roles = INVITE_STATE.roles.filter(function (role) { return role.canAssignExisting !== false; });
-    var html = '<option value="">Seleziona ruolo</option>';
+    var options = [createOption('', 'Seleziona ruolo')];
     roles.forEach(function (role) {
       if (role.value !== 'User' && (!hasLocalPw || isDisabled)) return;
-      html += '<option value="' + escapeHtml(role.value) + '">' + escapeHtml(role.label || role.value) + '</option>';
+      options.push(createOption(role.value, role.label || role.value));
     });
-    select.innerHTML = html;
+    setSelectOptions(select, options);
 
     if (roles.some(function (role) { return role.value === currentValue; })) {
       select.value = currentValue;
@@ -462,29 +735,29 @@
     if (!picker) return;
 
     if (!INVITE_STATE.cinemasLoaded) {
-      picker.innerHTML = '<option value="">Caricamento cinema...</option>';
+      setSelectOptions(picker, [createOption('', 'Caricamento cinema...')]);
       if (addButton) addButton.disabled = true;
       return;
     }
 
     if (INVITE_STATE.cinemas.length === 0) {
-      picker.innerHTML = '<option value="">Nessun cinema disponibile</option>';
+      setSelectOptions(picker, [createOption('', 'Nessun cinema disponibile')]);
       if (addButton) addButton.disabled = true;
       return;
     }
 
     var cinemas = getAvailableInviteCinemas();
     if (cinemas.length === 0) {
-      picker.innerHTML = '<option value="">Nessun cinema da aggiungere</option>';
+      setSelectOptions(picker, [createOption('', 'Nessun cinema da aggiungere')]);
       if (addButton) addButton.disabled = true;
       return;
     }
 
-    var html = '<option value="">Seleziona cinema</option>';
+    var options = [createOption('', 'Seleziona cinema')];
     cinemas.forEach(function (cinema) {
-      html += '<option value="' + cinema.id + '">' + escapeHtml(cinemaLabel(cinema)) + '</option>';
+      options.push(createOption(cinema.id, cinemaLabel(cinema)));
     });
-    picker.innerHTML = html;
+    setSelectOptions(picker, options);
     if (addButton) addButton.disabled = false;
   }
 
@@ -525,18 +798,24 @@
     }
 
     if (selected.length === 0) {
-      container.innerHTML = '<p class="text-xs text-brand-on-surface-variant">Nessun cinema selezionato.</p>';
+      replaceElementChildren(container, createElement('p', 'text-xs text-brand-on-surface-variant', 'Nessun cinema selezionato.'));
       return;
     }
 
-    var html = '';
+    var fragment = document.createDocumentFragment();
     selected.forEach(function (cinema) {
-      html += '<span class="inline-flex items-center gap-2 rounded-full border border-brand-outline-variant/20 bg-brand-surface px-3 py-1 text-xs text-brand-on-surface">';
-      html += escapeHtml(cinemaLabel(cinema));
-      html += '<button type="button" class="text-brand-on-surface-variant hover:text-brand-error" data-remove-invite-cinema="' + cinema.id + '" title="Rimuovi cinema" aria-label="Rimuovi cinema"><i class="fa-solid fa-xmark"></i></button>';
-      html += '</span>';
+      var chip = createElement('span', 'inline-flex items-center gap-2 rounded-full border border-brand-outline-variant/20 bg-brand-surface px-3 py-1 text-xs text-brand-on-surface');
+      chip.appendChild(document.createTextNode(cinemaLabel(cinema)));
+      var button = createElement('button', 'text-brand-on-surface-variant hover:text-brand-error');
+      button.type = 'button';
+      button.setAttribute('data-remove-invite-cinema', String(cinema.id));
+      button.title = 'Rimuovi cinema';
+      button.setAttribute('aria-label', 'Rimuovi cinema');
+      button.appendChild(createIcon('fa-solid fa-xmark'));
+      chip.appendChild(button);
+      fragment.appendChild(chip);
     });
-    container.innerHTML = html;
+    replaceElementChildren(container, fragment);
   }
 
   function syncInviteCapabilitiesFromDom() {
@@ -568,7 +847,7 @@
 
     if (!roleRequiresCinemaAssignments(ruolo)) {
       section.classList.add('hidden');
-      body.innerHTML = '<p class="text-sm text-brand-on-surface-variant text-center py-4">Seleziona i cinema e poi il ruolo CinemaStaff.</p>';
+      replaceElementChildren(body, createElement('p', 'text-sm text-brand-on-surface-variant text-center py-4', 'Seleziona i cinema e poi il ruolo CinemaStaff.'));
       return;
     }
 
@@ -576,22 +855,16 @@
 
     var selected = getSelectedInviteCinemas();
     if (selected.length === 0) {
-      body.innerHTML = '<p class="text-sm text-brand-error text-center py-4">Seleziona prima almeno un cinema operativo.</p>';
+      replaceElementChildren(body, createElement('p', 'text-sm text-brand-error text-center py-4', 'Seleziona prima almeno un cinema operativo.'));
       return;
     }
 
-    var html = '';
+    var fragment = document.createDocumentFragment();
     selected.forEach(function (cinema) {
       var caps = INVITE_STATE.capabilitiesByCinemaId[cinema.id] || {};
-      html += '<div class="border border-brand-outline-variant/20 rounded-lg p-3">';
-      html += '<div class="text-sm font-medium text-brand-on-surface mb-2">' + escapeHtml(cinemaLabel(cinema)) + '</div>';
-      html += '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2">';
-      html += '<label class="text-xs flex items-center gap-2 rounded-lg bg-brand-surface px-3 py-2"><input type="checkbox" class="invite-capability-check" data-cinema-id="' + cinema.id + '" data-cap="validatetickets" ' + (caps.canValidateTickets ? ' checked' : '') + '> Valida biglietti</label>';
-      html += '<label class="text-xs flex items-center gap-2 rounded-lg bg-brand-surface px-3 py-2"><input type="checkbox" class="invite-capability-check" data-cinema-id="' + cinema.id + '" data-cap="topupcredit" ' + (caps.canTopUpCredit ? ' checked' : '') + '> Ricarica credito</label>';
-      html += '<label class="text-xs flex items-center gap-2 rounded-lg bg-brand-surface px-3 py-2"><input type="checkbox" class="invite-capability-check" data-cinema-id="' + cinema.id + '" data-cap="manageshows" ' + (caps.canManageShows ? ' checked' : '') + '> Gestisce show</label>';
-      html += '</div></div>';
+      fragment.appendChild(createInviteCapabilityRow(cinema, caps));
     });
-    body.innerHTML = html;
+    replaceElementChildren(body, fragment);
   }
 
   function collectInviteStaffAssignments() {
@@ -680,7 +953,12 @@
 
   function openRoleModal(userId, currentRole, email, hasLocalPw, isDisabled) {
     var info = document.getElementById('ruolo-info');
-    info.innerHTML = '<strong>' + escapeHtml(email || '-') + '</strong> &mdash; Ruolo attuale: <span class="px-2 py-0.5 rounded-full text-xs font-medium ' + roleBadgeClass(currentRole) + '">' + escapeHtml(roleLabel(currentRole)) + '</span>';
+    replaceElementChildren(info);
+    info.append(
+      createElement('strong', null, email || '-'),
+      document.createTextNode(' - Ruolo attuale: '),
+      createUserRoleBadge(currentRole)
+    );
 
     var select = document.getElementById('ruolo-nuovo');
     populateRoleChangeSelect(hasLocalPw, isDisabled);
@@ -766,41 +1044,40 @@
 
   async function apriSecurity(userId) {
     var content = document.getElementById('security-content');
-    content.innerHTML = '<p class="text-brand-on-surface-variant"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Caricamento...</p>';
+    replaceElementChildren(content, createTextMessage('text-brand-on-surface-variant', 'Caricamento...', 'fa-solid fa-spinner fa-spin mr-2'));
     document.getElementById('modal-security').classList.remove('hidden');
 
     try {
       var data = await API.getUserSecurity(userId);
+      var detailsGrid = createElement('div', 'grid grid-cols-2 gap-2');
+      detailsGrid.append(
+        createSecurityField('Email', data.email || '-'),
+        createSecurityField('Ruolo', null, createUserRoleBadge(data.ruolo)),
+        createSecurityField('Credenziali locali', null, data.localCredentialsEnabled
+          ? createStatusTextNode('text-brand-emerald', 'fa-solid fa-check mr-1', 'Attive')
+          : createStatusTextNode('text-brand-gold-dark', 'fa-solid fa-globe mr-1', 'Solo social')),
+        createSecurityField('Stato', null, createElement('span', data.isDisabled ? 'text-brand-error' : 'text-brand-emerald', data.isDisabled ? 'Disabilitato' : 'Attivo')),
+        createSecurityField('Auth Version', 'v' + (data.authVersion || 0)),
+        createSecurityField('Deve cambiare PW', null, createElement('span', data.mustChangePassword ? 'text-brand-gold-dark' : null, data.mustChangePassword ? 'Sì' : 'No')),
+        createSecurityField('Ultimo cambio PW', formatDateTime(data.passwordChangedAtUtc)),
+        createSecurityField('Ultimo login', formatDateTime(data.lastLoginAtUtc)),
+        createSecurityField('Ultimo provider', data.lastLoginProvider || '-'),
+        createSecurityField('Registrato il', formatDateTime(data.dataRegistrazione))
+      );
 
-      var providerLogins = '';
+      var providerSection = createElement('div', 'mt-3');
+      providerSection.appendChild(createElement('span', 'text-brand-on-surface-variant text-xs', 'Provider esterni collegati'));
       if (data.externalLogins && data.externalLogins.length > 0) {
-        for (var i = 0; i < data.externalLogins.length; i++) {
-          var l = data.externalLogins[i];
-          providerLogins += '<div class="flex items-center justify-between py-1.5 px-2 bg-brand-surface rounded-lg">';
-          providerLogins += '<span class="font-medium">' + escapeHtml(l.provider || '') + '</span>';
-          providerLogins += '<span class="text-xs text-brand-on-surface-variant">Collegato: ' + escapeHtml(formatDateTime(l.linkedAtUtc)) + '</span>';
-          providerLogins += '</div>';
-        }
+        data.externalLogins.forEach(function (login) {
+          providerSection.appendChild(createProviderLoginRow(login));
+        });
+      } else {
+        providerSection.appendChild(createElement('p', 'text-xs text-brand-on-surface-variant', 'Nessuno'));
       }
 
-      content.innerHTML =
-        '<div class="grid grid-cols-2 gap-2">' +
-        '<div><span class="text-brand-on-surface-variant">Email</span><p class="font-medium">' + escapeHtml(data.email || '-') + '</p></div>' +
-        '<div><span class="text-brand-on-surface-variant">Ruolo</span><p><span class="px-2 py-0.5 rounded-full text-xs font-medium ' + roleBadgeClass(data.ruolo) + '">' + escapeHtml(roleLabel(data.ruolo)) + '</span></p></div>' +
-        '<div><span class="text-brand-on-surface-variant">Credenziali locali</span><p class="font-medium">' + (data.localCredentialsEnabled ? '<span class="text-brand-emerald"><i class="fa-solid fa-check mr-1"></i>Attive</span>' : '<span class="text-brand-gold-dark"><i class="fa-solid fa-globe mr-1"></i>Solo social</span>') + '</p></div>' +
-        '<div><span class="text-brand-on-surface-variant">Stato</span><p class="font-medium">' + (data.isDisabled ? '<span class="text-brand-error">Disabilitato</span>' : '<span class="text-brand-emerald">Attivo</span>') + '</p></div>' +
-        '<div><span class="text-brand-on-surface-variant">Auth Version</span><p class="font-medium">v' + escapeHtml(data.authVersion || 0) + '</p></div>' +
-        '<div><span class="text-brand-on-surface-variant">Deve cambiare PW</span><p class="font-medium">' + (data.mustChangePassword ? '<span class="text-brand-gold-dark">Sì</span>' : 'No') + '</p></div>' +
-        '<div><span class="text-brand-on-surface-variant">Ultimo cambio PW</span><p class="font-medium">' + escapeHtml(formatDateTime(data.passwordChangedAtUtc)) + '</p></div>' +
-        '<div><span class="text-brand-on-surface-variant">Ultimo login</span><p class="font-medium">' + escapeHtml(formatDateTime(data.lastLoginAtUtc)) + '</p></div>' +
-        '<div><span class="text-brand-on-surface-variant">Ultimo provider</span><p class="font-medium">' + escapeHtml(data.lastLoginProvider || '-') + '</p></div>' +
-        '<div><span class="text-brand-on-surface-variant">Registrato il</span><p class="font-medium">' + escapeHtml(formatDateTime(data.dataRegistrazione)) + '</p></div>' +
-        '</div>' +
-        '<div class="mt-3"><span class="text-brand-on-surface-variant text-xs">Provider esterni collegati</span>' +
-        (providerLogins || '<p class="text-xs text-brand-on-surface-variant">Nessuno</p>') +
-        '</div>';
+      replaceElementChildren(content, detailsGrid, providerSection);
     } catch (err) {
-      content.innerHTML = '<p class="text-brand-error">Errore nel caricamento dei dati di sicurezza.</p>';
+      replaceElementChildren(content, createElement('p', 'text-brand-error', 'Errore nel caricamento dei dati di sicurezza.'));
     }
   }
 
@@ -815,7 +1092,7 @@
       confirmResolve = resolve;
       document.getElementById('modal-confirm-title').textContent = title || 'Conferma Azione';
       var msgEl = document.getElementById('modal-confirm-message');
-      msgEl.innerHTML = messageOrHtml || '';
+      replaceElementChildren.apply(null, [msgEl].concat(createConfirmMessageContent(messageOrHtml)));
       var okBtn = document.getElementById('btn-confirm-ok');
       if (okBtn) okBtn.textContent = confirmLabel || 'Conferma';
       document.getElementById('modal-confirm').classList.remove('hidden');
@@ -975,7 +1252,7 @@
   function esportaDati(userId) {
     showConfirm(
       'Esporta dati utente',
-      '<p class="text-sm">Scaricherai un file JSON con tutti i dati personali.</p>',
+      createElement('p', 'text-sm', 'Scaricherai un file JSON con tutti i dati personali.'),
       'Esporta'
     ).then(async function (ok) {
       if (!ok) return;
@@ -1000,8 +1277,8 @@
   function toggleDisabilita(userId, isDisabled) {
     var action = isDisabled ? 'Riabilita' : 'Disabilita';
     var msg = isDisabled
-      ? '<p class="text-sm">Stai per riabilitare questo account. L\'utente potrà nuovamente accedere a CineBase.</p>'
-      : '<p class="text-sm">Stai per disabilitare questo account. L\'utente non potrà accedere fino a quando l\'account non verrà riabilitato.</p>';
+      ? createElement('p', 'text-sm', 'Stai per riabilitare questo account. L\'utente potrà nuovamente accedere a CineBase.')
+      : createElement('p', 'text-sm', 'Stai per disabilitare questo account. L\'utente non potrà accedere fino a quando l\'account non verrà riabilitato.');
 
     showConfirm(action + ' account', msg, action).then(async function (ok) {
       if (!ok) return;
@@ -1026,18 +1303,8 @@
   }
 
   function cancellaUtente(userId, email, ruolo) {
-    var msg = '<div class="text-left">'
-        + '<div class="bg-brand-error-container/20 border border-brand-error/20 rounded-lg p-3 mb-3">'
-          + '<p class="text-xs"><strong class="text-brand-error">Attenzione:</strong> stai per anonimizzare tutti i dati personali di questo utente.</p>'
-          + '<p class="text-xs mt-1">Ordini e biglietti saranno conservati in forma anonima. Operazione irreversibile.</p>'
-          + '<p class="text-xs mt-1"><strong>Email:</strong> ' + escapeHtml(email || '-') + ' | <strong>Ruolo:</strong> ' + escapeHtml(roleLabel(ruolo)) + '</p>'
-        + '</div>'
-        + '<p class="text-xs">Scrivi <strong>CANCELLA</strong> per confermare:</p>'
-        + '<input type="text" id="delete-confirm-input" class="ghost-input w-full px-3 py-2 text-sm rounded-lg mt-2" placeholder="CANCELLA" autocomplete="off">'
-      + '</div>';
-
     (function confirmLoop() {
-      showConfirm('Cancella utente', msg, 'Cancella utente').then(async function (ok) {
+      showConfirm('Cancella utente', createDeleteUserConfirmContent(email, ruolo), 'Cancella utente').then(async function (ok) {
         if (!ok) return;
 
         var input = document.getElementById('delete-confirm-input');
@@ -1077,7 +1344,7 @@
     var container = document.getElementById('assegnazioni-body');
     if (!container) return;
 
-    container.innerHTML = '<div class="text-center py-8"><i class="fa-solid fa-spinner fa-spin text-2xl mb-2"></i><p class="text-sm">Caricamento assegnazioni...</p></div>';
+    replaceElementChildren(container, createTableMessageRow(1, 'Caricamento assegnazioni...', 'text-brand-on-surface-variant', 'fa-solid fa-spinner fa-spin'));
 
     try {
       var [assignments, cinemasResult] = await Promise.all([
@@ -1091,30 +1358,16 @@
         existingMap[a.cinemaId] = a;
       });
 
-      var html = '<div class="space-y-3">';
+      var fragment = document.createDocumentFragment();
       cinemas.forEach(function (cinema) {
-        var assign = existingMap[cinema.id];
-        var isActive = assign ? assign.isActive : false;
-        var label = escapeHtml((cinema.citta || '') + ' - ' + (cinema.nome || ''));
-        html += '<div class="border border-brand-outline-variant/20 rounded-lg p-3">';
-        html += '<div class="flex items-center justify-between mb-2">';
-        html += '<span class="text-sm font-medium text-brand-on-surface">' + label + '</span>';
-        html += '<label class="flex items-center gap-1 text-xs"><input type="checkbox" class="assignment-check" data-cinema-id="' + cinema.id + '" data-assignment-toggle="' + cinema.id + '" ' + (isActive ? ' checked' : '') + '> Attiva</label>';
-        html += '</div>';
-        html += '<div class="assignment-row-' + cinema.id + (isActive ? '' : ' hidden') + '" data-assignment-row="' + cinema.id + '">';
-        html += '<div class="flex flex-wrap gap-2">';
-        html += '<label class="text-xs flex items-center gap-1"><input type="checkbox" class="assignment-cap-' + cinema.id + '" data-cap="validatetickets" ' + (assign && assign.canValidateTickets ? ' checked' : '') + '> Valida</label>';
-        html += '<label class="text-xs flex items-center gap-1"><input type="checkbox" class="assignment-cap-' + cinema.id + '" data-cap="topupcredit" ' + (assign && assign.canTopUpCredit ? ' checked' : '') + '> Ricarica</label>';
-        html += '<label class="text-xs flex items-center gap-1"><input type="checkbox" class="assignment-cap-' + cinema.id + '" data-cap="manageshows" ' + (assign && assign.canManageShows ? ' checked' : '') + '> Show</label>';
-        html += '</div></div></div>';
+        fragment.appendChild(createAssignmentRow(cinema, existingMap[cinema.id]));
       });
 
       if (cinemas.length === 0) {
-        html += '<p class="text-sm text-brand-on-surface-variant text-center py-4">Nessun cinema disponibile</p>';
+        fragment.appendChild(createElement('p', 'text-sm text-brand-on-surface-variant text-center py-4', 'Nessun cinema disponibile'));
       }
 
-      html += '</div>';
-      container.innerHTML = html;
+      replaceElementChildren(container, fragment);
     } catch (err) {
       container.textContent = `Errore nel caricamento: ${err.message || ''}`;
       container.className = 'text-sm text-brand-error text-center py-4';

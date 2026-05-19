@@ -9,13 +9,9 @@
   <meta name="robots" content="noindex,nofollow">
   <link rel="canonical" href="/admin/cinema">
 
-  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-
-  <script src="/js/tailwind-config.js"></script>
-
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
-    rel="stylesheet">
-  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <link href="/vendor/inter/inter.css" rel="stylesheet">
+  <link href="/vendor/fontawesome/css/all.min.css" rel="stylesheet">
+  <link href="/css/tailwind.css" rel="stylesheet">
   <link href="/css/styles.css" rel="stylesheet">
   <script src="/js/theme.js"></script>
   <script src="/js/routes.js"></script>
@@ -206,30 +202,6 @@
   <script src="/js/form-handlers.js"></script>
   <script src="/js/navbar.js"></script>
   <script src="/js/pages/cinemas.js"></script>
-  <script>
-    function openModal(modalId, title = 'Aggiungi') {
-      document.getElementById('modal-title').textContent = title;
-      document.getElementById(modalId).classList.remove('hidden');
-      document.getElementById('cinema-form').reset();
-      document.getElementById('cinema-form').dataset.editId = '';
-    }
-    function closeModal(modalId) { document.getElementById(modalId).classList.add('hidden'); }
-    function openDeleteModal(itemName, callback) {
-      document.getElementById('delete-message').textContent = `Sei sicuro di voler eliminare "${itemName}"?`;
-      document.getElementById('delete-modal').classList.remove('hidden');
-      document.getElementById('confirm-delete-btn').onclick = () => { callback(); closeDeleteModal(); };
-    }
-    function closeDeleteModal() { document.getElementById('delete-modal').classList.add('hidden'); }
-
-    document.getElementById('open-cinema-modal-btn')?.addEventListener('click', () => openModal('cinema-modal', 'Aggiungi Cinema'));
-    document.getElementById('pagination-first')?.addEventListener('click', () => goToFirstPage());
-    document.getElementById('pagination-prev')?.addEventListener('click', () => goToPrevPage());
-    document.getElementById('pagination-next')?.addEventListener('click', () => goToNextPage());
-    document.getElementById('pagination-last')?.addEventListener('click', () => goToLastPage());
-    document.getElementById('close-cinema-modal-btn')?.addEventListener('click', () => closeModal('cinema-modal'));
-    document.getElementById('cancel-cinema-modal-btn')?.addEventListener('click', () => closeModal('cinema-modal'));
-    document.getElementById('cancel-delete-modal-btn')?.addEventListener('click', () => closeDeleteModal());
-  </script>
 </body>
 
 </html>

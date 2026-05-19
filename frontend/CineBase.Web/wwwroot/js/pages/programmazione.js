@@ -88,6 +88,146 @@ function formatTipoSalaLabel(tipoSala) {
   return tipoSala || '';
 }
 
+function createIcon(className) {
+  const icon = document.createElement('i');
+  icon.className = className;
+  return icon;
+}
+
+function setButtonContent(button, iconClass, text) {
+  if (!button) return;
+  button.replaceChildren(createIcon(iconClass), document.createTextNode(text));
+}
+
+function createTextMessageBlock(iconClass, text, containerClass) {
+  const wrapper = document.createElement('div');
+  wrapper.className = containerClass;
+
+  const icon = createIcon(iconClass);
+  const paragraph = document.createElement('p');
+  paragraph.textContent = text;
+
+  wrapper.append(icon, paragraph);
+  return wrapper;
+}
+
+function createTipoSalaBadge(tipoSala) {
+  const badge = document.createElement('span');
+  badge.className = `tipo-sala-badge ${getTipoSalaClass(tipoSala)}`;
+  badge.textContent = formatTipoSalaLabel(tipoSala);
+  return badge;
+}
+
+function createCinemaTypeBadges(tipologie) {
+  const fragment = document.createDocumentFragment();
+  tipologie.forEach((tipologia) => {
+    const badge = document.createElement('span');
+    badge.className = 'inline-block bg-brand-surface-container text-brand-on-surface text-xs px-2 py-0.5 rounded-full';
+    badge.textContent = formatTipoSalaLabel(tipologia);
+    fragment.appendChild(badge);
+  });
+  return fragment;
+}
+
+function createAvailabilityBadge(film) {
+  const wrapper = document.createElement('div');
+
+  if (film.disponibileNelCinemaSelezionato) {
+    const prossimoShow = film.prossimoShowNelCinemaSelezionato;
+    const nextShowLabel = prossimoShow ? ` - Prossimo: ${formatDateTimeLocal(prossimoShow)}` : '';
+    wrapper.className = 'flex items-center gap-1 text-emerald-600 dark:text-emerald-400 text-xs font-medium';
+    wrapper.append(createIcon('fa-solid fa-circle-check'), document.createTextNode(`Disponibile${nextShowLabel}`));
+    return wrapper;
+  }
+
+  if (film.inUscita) {
+    const releaseLabel = film.dataRilascio ? ` - ${formatDateOnly(film.dataRilascio)}` : '';
+    wrapper.className = 'flex items-center gap-1 text-amber-600 dark:text-amber-400 text-xs font-medium';
+    wrapper.append(createIcon('fa-solid fa-clock'), document.createTextNode(`In uscita${releaseLabel}`));
+    return wrapper;
+  }
+
+  wrapper.className = 'flex items-center gap-1 text-brand-on-surface-variant text-xs';
+  wrapper.append(createIcon('fa-solid fa-circle-xmark'), document.createTextNode('Non disponibile in questo cinema'));
+  return wrapper;
+}
+
+function createFilmCardElement(film, wrapForCarousel = false) {
+  const categorie = film.categorie || [];
+  const card = document.createElement('div');
+  card.className = 'card-elevated overflow-hidden card-hover cursor-pointer group h-full';
+  card.dataset.filmCardId = String(film.id ?? '');
+  card.dataset.filmCardTitle = film.titolo || 'Film';
+  card.setAttribute('role', 'button');
+  card.setAttribute('tabindex', '0');
+
+  const imageWrapper = document.createElement('div');
+  imageWrapper.className = 'aspect-[2/3] bg-slate-700 relative overflow-hidden';
+
+  const image = document.createElement('img');
+  image.src = getCoverImage(film.copertinaPath);
+  image.alt = film.titolo || 'Film';
+  image.className = 'w-full h-full object-cover group-hover:scale-105 transition-transform duration-300';
+  image.loading = 'lazy';
+  image.decoding = 'async';
+  image.fetchPriority = 'low';
+  image.referrerPolicy = 'no-referrer';
+
+  const gradient = document.createElement('div');
+  gradient.className = 'absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent';
+
+  const badges = document.createElement('div');
+  badges.className = 'absolute top-3 left-3 right-3 flex flex-wrap gap-1';
+  categorie.slice(0, 3).forEach((categoria) => {
+    const badge = document.createElement('span');
+    badge.className = 'inline-block bg-brand-surface-container text-brand-on-surface text-xs px-2 py-0.5 rounded-full';
+    badge.textContent = categoria.nome || '';
+    badges.appendChild(badge);
+  });
+
+  const durationWrapper = document.createElement('div');
+  durationWrapper.className = 'absolute bottom-3 left-3 right-3';
+  const durationBadge = document.createElement('span');
+  durationBadge.className = 'bg-brand-gold text-black text-xs font-bold px-2 py-1 rounded-full';
+  durationBadge.textContent = `${film.durata || '-'} min`;
+  durationWrapper.appendChild(durationBadge);
+
+  imageWrapper.append(image, gradient, badges, durationWrapper);
+
+  const content = document.createElement('div');
+  content.className = 'p-4';
+  const title = document.createElement('h3');
+  title.className = 'text-brand-on-surface font-semibold text-lg mb-2 line-clamp-2';
+  title.textContent = film.titolo || 'Film';
+  content.append(title, createAvailabilityBadge(film));
+
+  card.append(imageWrapper, content);
+
+  if (!wrapForCarousel) return card;
+
+  const wrapper = document.createElement('div');
+  wrapper.className = 'programmazione-carousel-card';
+  wrapper.appendChild(card);
+  return wrapper;
+}
+
+function createShowTimeButton(time, show, showSalaBadge = false) {
+  const button = document.createElement('button');
+  button.className = 'show-time-btn';
+  button.dataset.showId = String(show.showId);
+  button.type = 'button';
+  button.appendChild(document.createTextNode(time));
+
+  if (showSalaBadge) {
+    const badge = document.createElement('span');
+    badge.className = 'sala-badge';
+    badge.textContent = `Sala ${show.salaNumeroProgressivo}`;
+    button.appendChild(badge);
+  }
+
+  return button;
+}
+
 // State
 let currentTab = 'evidenza';
 let currentSearch = '';
@@ -316,12 +456,11 @@ async function loadFilms(options = {}) {
   if (filmsHeader) filmsHeader.classList.remove('hidden');
 
   if (grid && !append) {
-    grid.innerHTML = `
-      <div class="col-span-full text-center py-16 text-brand-on-surface-variant">
-        <i class="fa-solid fa-spinner fa-spin text-4xl mb-4"></i>
-        <p>Caricamento film...</p>
-      </div>
-    `;
+    grid.replaceChildren(createTextMessageBlock(
+      'fa-solid fa-spinner fa-spin text-4xl mb-4',
+      'Caricamento film...',
+      'col-span-full text-center py-16 text-brand-on-surface-variant'
+    ));
   }
 
   try {
@@ -348,12 +487,11 @@ async function loadFilms(options = {}) {
   } catch (error) {
     handleApiError(error);
     if (grid) {
-      grid.innerHTML = `
-        <div class="col-span-full text-center py-16 text-brand-error">
-          <i class="fa-solid fa-circle-exclamation text-4xl mb-4"></i>
-          <p>Errore nel caricamento dei film</p>
-        </div>
-      `;
+      grid.replaceChildren(createTextMessageBlock(
+        'fa-solid fa-circle-exclamation text-4xl mb-4',
+        'Errore nel caricamento dei film',
+        'col-span-full text-center py-16 text-brand-error'
+      ));
     }
   }
 }
@@ -377,7 +515,7 @@ function renderFilms(films) {
   }
 
   if (!films.length) {
-    grid.innerHTML = '';
+    grid.replaceChildren();
     if (emptyState) emptyState.classList.remove('hidden');
     if (carouselControls) carouselControls.classList.add('hidden');
     if (loadMore) loadMore.classList.add('hidden');
@@ -412,7 +550,11 @@ function renderFilmsGridWithLoadMore(films, pagedResult) {
   const loadMore = document.getElementById('films-load-more');
 
   grid.className = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6';
-  grid.innerHTML = films.map(renderFilmCard).join('');
+  const fragment = document.createDocumentFragment();
+  films.forEach((film) => {
+    fragment.appendChild(createFilmCardElement(film));
+  });
+  grid.replaceChildren(fragment);
   bindFilmCardNavigation(grid);
 
   if (loadMore) {
@@ -428,87 +570,21 @@ function renderFilmsCarousel(films) {
   const grid = document.getElementById('films-grid');
 
   grid.className = 'programmazione-carousel-shell';
-  grid.innerHTML = `
-    <div id="films-carousel-track" class="programmazione-carousel-track">
-      ${films.map(film => `
-        <div class="programmazione-carousel-card">
-          ${renderFilmCard(film)}
-        </div>
-      `).join('')}
-    </div>
-  `;
+
+  const track = document.createElement('div');
+  track.id = 'films-carousel-track';
+  track.className = 'programmazione-carousel-track';
+  films.forEach((film) => {
+    track.appendChild(createFilmCardElement(film, true));
+  });
+
+  grid.replaceChildren(track);
   bindFilmCardNavigation(grid);
 
-  const track = document.getElementById('films-carousel-track');
-  if (track) {
-    const sync = () => updateCarouselUI(track, films.length);
-    track.addEventListener('scroll', sync, { passive: true });
-    track.addEventListener('scroll', handleCarouselInfiniteLoad, { passive: true });
-    requestAnimationFrame(sync);
-  }
-}
-
-function renderFilmCard(film) {
-  const categorie = film.categorie || [];
-  const categorieBadges = categorie.slice(0, 3).map(c =>
-    `<span class="inline-block bg-brand-surface-container text-brand-on-surface text-xs px-2 py-0.5 rounded-full">${escapeHtml(c.nome)}</span>`
-  ).join('');
-  const safeFilmId = escapeHtml(film.id);
-  const safeFilmTitle = escapeHtml(film.titolo || 'Film');
-  const safeCoverImage = escapeHtml(getCoverImage(film.copertinaPath));
-  const safeDuration = escapeHtml(film.durata || '-');
-
-  let availabilityBadge;
-  if (film.disponibileNelCinemaSelezionato) {
-    const prossimoShow = film.prossimoShowNelCinemaSelezionato;
-    const nextShowLabel = prossimoShow ? ` - Prossimo: ${escapeHtml(formatDateTimeLocal(prossimoShow))}` : '';
-    availabilityBadge = `
-      <div class="flex items-center gap-1 text-emerald-600 dark:text-emerald-400 text-xs font-medium">
-        <i class="fa-solid fa-circle-check"></i>
-        <span>Disponibile${nextShowLabel}</span>
-      </div>
-    `;
-  } else if (film.inUscita) {
-    const releaseLabel = film.dataRilascio ? ` - ${escapeHtml(formatDateOnly(film.dataRilascio))}` : '';
-    availabilityBadge = `
-      <div class="flex items-center gap-1 text-amber-600 dark:text-amber-400 text-xs font-medium">
-        <i class="fa-solid fa-clock"></i>
-        <span>In uscita${releaseLabel}</span>
-      </div>
-    `;
-  } else {
-    availabilityBadge = `
-      <div class="flex items-center gap-1 text-brand-on-surface-variant text-xs">
-        <i class="fa-solid fa-circle-xmark"></i>
-        <span>Non disponibile in questo cinema</span>
-      </div>
-    `;
-  }
-
-  return `
-    <div class="card-elevated overflow-hidden card-hover cursor-pointer group h-full" data-film-card-id="${safeFilmId}" data-film-card-title="${safeFilmTitle}" role="button" tabindex="0">
-      <div class="aspect-[2/3] bg-slate-700 relative overflow-hidden">
-        <img src="${safeCoverImage}"
-              alt="${safeFilmTitle}"
-              class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-              loading="lazy"
-              decoding="async"
-              fetchpriority="low"
-              referrerpolicy="no-referrer">
-        <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent"></div>
-        <div class="absolute top-3 left-3 right-3 flex flex-wrap gap-1">
-          ${categorieBadges}
-        </div>
-        <div class="absolute bottom-3 left-3 right-3">
-          <span class="bg-brand-gold text-black text-xs font-bold px-2 py-1 rounded-full">${safeDuration} min</span>
-        </div>
-      </div>
-      <div class="p-4">
-        <h3 class="text-brand-on-surface font-semibold text-lg mb-2 line-clamp-2">${safeFilmTitle}</h3>
-        ${availabilityBadge}
-      </div>
-    </div>
-  `;
+  const sync = () => updateCarouselUI(track, films.length);
+  track.addEventListener('scroll', sync, { passive: true });
+  track.addEventListener('scroll', handleCarouselInfiniteLoad, { passive: true });
+  requestAnimationFrame(sync);
 }
 
 function bindFilmCardNavigation(container) {
@@ -632,16 +708,15 @@ function setupCinemaModal() {
   const openModal = () => {
     if (modal) {
       modal.classList.remove('hidden');
-      document.body.style.overflow = 'hidden';
+      document.body.classList.add('body-scroll-locked');
       if (!cinemasLoaded) {
         const list = document.getElementById('cinema-list');
         if (list) {
-          list.innerHTML = `
-            <div class="text-center py-8 text-brand-on-surface-variant">
-              <i class="fa-solid fa-spinner fa-spin text-2xl mb-2"></i>
-              <p>Caricamento cinema...</p>
-            </div>
-          `;
+          list.replaceChildren(createTextMessageBlock(
+            'fa-solid fa-spinner fa-spin text-2xl mb-2',
+            'Caricamento cinema...',
+            'text-center py-8 text-brand-on-surface-variant'
+          ));
         }
       } else {
         renderCinemaList(modalSearchTerm);
@@ -652,7 +727,7 @@ function setupCinemaModal() {
   const closeModal = () => {
     if (modal) {
       modal.classList.add('hidden');
-      document.body.style.overflow = '';
+      document.body.classList.remove('body-scroll-locked');
     }
   };
 
@@ -694,13 +769,23 @@ function showLocationButton() {
   btnContainer.className = 'mt-2 text-sm';
 
   if (userLocation) {
-    btnContainer.innerHTML = '<span class="text-brand-on-surface-variant inline-flex items-center gap-1">' +
-      '<i class="fa-solid fa-location-crosshairs text-xs text-brand-gold"></i> Ordinamento per distanza attivo' +
-      '</span> &middot; <button id="btn-disable-location" type="button" class="text-brand-on-surface-variant hover:underline text-xs">Disattiva</button>';
+    const status = document.createElement('span');
+    status.className = 'text-brand-on-surface-variant inline-flex items-center gap-1';
+    status.append(createIcon('fa-solid fa-location-crosshairs text-xs text-brand-gold'), document.createTextNode(' Ordinamento per distanza attivo'));
+
+    const separator = document.createTextNode(' · ');
+
+    const disableButton = document.createElement('button');
+    disableButton.id = 'btn-disable-location';
+    disableButton.type = 'button';
+    disableButton.className = 'text-brand-on-surface-variant hover:underline text-xs';
+    disableButton.textContent = 'Disattiva';
+
+    btnContainer.append(status, separator, disableButton);
 
     header.appendChild(btnContainer);
 
-    document.getElementById('btn-disable-location').addEventListener('click', async function () {
+    disableButton.addEventListener('click', async function () {
       this.disabled = true;
       this.textContent = 'Disattivazione...';
       window.CineBaseGeoPreference?.disable();
@@ -718,15 +803,29 @@ function showLocationButton() {
     return;
   }
 
-  btnContainer.innerHTML = '<button id="btn-use-location" class="text-brand-gold hover:text-brand-gold-light underline cursor-pointer inline-flex items-center gap-1">' +
-    '<i class="fa-solid fa-location-crosshairs text-xs"></i> Usa la mia posizione per ordinare i cinema per distanza' +
-    '</button> &middot; <a href="/privacy#geolocalizzazione" class="text-brand-on-surface-variant hover:underline text-xs">Info</a>';
+  const useLocationButton = document.createElement('button');
+  useLocationButton.id = 'btn-use-location';
+  useLocationButton.className = 'text-brand-gold hover:text-brand-gold-light underline cursor-pointer inline-flex items-center gap-1';
+  useLocationButton.type = 'button';
+  useLocationButton.append(
+    createIcon('fa-solid fa-location-crosshairs text-xs'),
+    document.createTextNode(' Usa la mia posizione per ordinare i cinema per distanza')
+  );
+
+  const separator = document.createTextNode(' · ');
+
+  const infoLink = document.createElement('a');
+  infoLink.href = '/privacy#geolocalizzazione';
+  infoLink.className = 'text-brand-on-surface-variant hover:underline text-xs';
+  infoLink.textContent = 'Info';
+
+  btnContainer.append(useLocationButton, separator, infoLink);
 
   header.appendChild(btnContainer);
 
-  document.getElementById('btn-use-location').addEventListener('click', async function () {
+  useLocationButton.addEventListener('click', async function () {
     this.disabled = true;
-    this.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-xs"></i> Rilevamento in corso...';
+    setButtonContent(this, 'fa-solid fa-spinner fa-spin text-xs', ' Rilevamento in corso...');
 
     try {
       userLocation = await getUserLocation();
@@ -743,7 +842,7 @@ function showLocationButton() {
       }
     } catch {
       this.disabled = false;
-      this.innerHTML = '<i class="fa-solid fa-triangle-exclamation text-xs"></i> Posizione non disponibile. I cinema sono ordinati per nome.';
+      setButtonContent(this, 'fa-solid fa-triangle-exclamation text-xs', ' Posizione non disponibile. I cinema sono ordinati per nome.');
     }
   });
 }
@@ -779,15 +878,6 @@ async function requestUserLocationInBackground() {
   showLocationButton();
 }
 
-function escapeHtml(value) {
-  return String(value == null ? '' : value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
 function renderCinemaList(search = '') {
   const list = document.getElementById('cinema-list');
   if (!list) return;
@@ -804,46 +894,71 @@ function renderCinemaList(search = '') {
   }
 
   if (!cinemas.length) {
-    list.innerHTML = `
-      <div class="text-center py-8 text-brand-on-surface-variant">
-        <i class="fa-solid fa-film text-3xl mb-2"></i>
-        <p>Nessun cinema trovato</p>
-      </div>
-    `;
+    list.replaceChildren(createTextMessageBlock(
+      'fa-solid fa-film text-3xl mb-2',
+      'Nessun cinema trovato',
+      'text-center py-8 text-brand-on-surface-variant'
+    ));
     return;
   }
 
-  list.innerHTML = cinemas.map(cinema => {
+  const fragment = document.createDocumentFragment();
+
+  cinemas.forEach((cinema) => {
     const isSelected = Number(cinema.id) === Number(selectedCinemaId);
     const distance = cinema.distanzaKm != null ? `${cinema.distanzaKm.toFixed(1)} km` : '';
-    const tipologie = (cinema.tipologieSalePresenti || []).slice(0, 4).map(t =>
-      `<span class="inline-block bg-brand-surface-container text-brand-on-surface text-xs px-2 py-0.5 rounded-full">${escapeHtml(formatTipoSalaLabel(t))}</span>`
-    ).join('');
-    const safeCinemaId = escapeHtml(cinema.id);
-    const safeCinemaName = escapeHtml(cinema.nome || 'Cinema');
-    const safeLocation = escapeHtml(`${cinema.citta || ''}${cinema.indirizzo ? ` - ${cinema.indirizzo}` : ''}`);
-    const safeDistance = escapeHtml(distance);
+    const tipologie = (cinema.tipologieSalePresenti || []).slice(0, 4);
 
-    return `
-    <button type="button" data-select-cinema="${safeCinemaId}"
-      class="w-full text-left p-4 rounded-xl border transition-colors ${isSelected
-        ? 'border-brand-gold bg-brand-surface-container-high'
-        : 'border-brand-outline-variant/20 hover:border-brand-gold/50 hover:bg-brand-surface-container-low'
-      }">
-      <div class="flex items-start justify-between gap-3">
-        <div class="flex-1 min-w-0">
-          <div class="flex items-center gap-2 mb-1">
-            <h3 class="font-semibold text-brand-on-surface truncate">${safeCinemaName}</h3>
-            ${isSelected ? '<i class="fa-solid fa-circle-check text-brand-gold"></i>' : ''}
-          </div>
-          <p class="text-sm text-brand-on-surface-variant">${safeLocation}</p>
-          ${distance ? `<p class="text-xs text-brand-on-surface-variant mt-1"><i class="fa-solid fa-location-dot mr-1"></i>${safeDistance}</p>` : ''}
-          ${tipologie ? `<div class="flex flex-wrap gap-1 mt-2">${tipologie}</div>` : ''}
-        </div>
-      </div>
-    </button>
-  `;
-  }).join('');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.selectCinema = String(cinema.id ?? '');
+    button.className = `w-full text-left p-4 rounded-xl border transition-colors ${isSelected
+      ? 'border-brand-gold bg-brand-surface-container-high'
+      : 'border-brand-outline-variant/20 hover:border-brand-gold/50 hover:bg-brand-surface-container-low'
+    }`;
+
+    const content = document.createElement('div');
+    content.className = 'flex items-start justify-between gap-3';
+
+    const info = document.createElement('div');
+    info.className = 'flex-1 min-w-0';
+
+    const titleRow = document.createElement('div');
+    titleRow.className = 'flex items-center gap-2 mb-1';
+    const title = document.createElement('h3');
+    title.className = 'font-semibold text-brand-on-surface truncate';
+    title.textContent = cinema.nome || 'Cinema';
+    titleRow.appendChild(title);
+    if (isSelected) {
+      titleRow.appendChild(createIcon('fa-solid fa-circle-check text-brand-gold'));
+    }
+
+    const location = document.createElement('p');
+    location.className = 'text-sm text-brand-on-surface-variant';
+    location.textContent = `${cinema.citta || ''}${cinema.indirizzo ? ` - ${cinema.indirizzo}` : ''}`;
+
+    info.append(titleRow, location);
+
+    if (distance) {
+      const distanceElement = document.createElement('p');
+      distanceElement.className = 'text-xs text-brand-on-surface-variant mt-1';
+      distanceElement.append(createIcon('fa-solid fa-location-dot mr-1'), document.createTextNode(distance));
+      info.appendChild(distanceElement);
+    }
+
+    if (tipologie.length) {
+      const badgeContainer = document.createElement('div');
+      badgeContainer.className = 'flex flex-wrap gap-1 mt-2';
+      badgeContainer.appendChild(createCinemaTypeBadges(tipologie));
+      info.appendChild(badgeContainer);
+    }
+
+    content.appendChild(info);
+    button.appendChild(content);
+    fragment.appendChild(button);
+  });
+
+  list.replaceChildren(fragment);
 
   if (list.dataset.bound !== 'true') {
     list.addEventListener('click', (event) => {
@@ -867,7 +982,7 @@ function selectCinema(cinemaId) {
   const modal = document.getElementById('cinema-modal');
   if (modal) {
     modal.classList.add('hidden');
-    document.body.style.overflow = '';
+    document.body.classList.remove('body-scroll-locked');
   }
 
   renderCinemaHeader();

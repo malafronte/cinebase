@@ -18,13 +18,9 @@
   <meta name="twitter:title" content="Informativa privacy | CineBase">
   <meta name="twitter:description" content="Leggi l'informativa privacy di CineBase su account, acquisti, geolocalizzazione e diritti degli interessati.">
 
-  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-
-  <script src="/js/tailwind-config.js"></script>
-
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
-    rel="stylesheet">
-  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <link href="/vendor/inter/inter.css" rel="stylesheet">
+  <link href="/vendor/fontawesome/css/all.min.css" rel="stylesheet">
+  <link href="/css/tailwind.css" rel="stylesheet">
   <link href="/css/styles.css" rel="stylesheet">
   <script src="/js/theme.js"></script>
   <script src="/js/routes.js"></script>
@@ -222,54 +218,6 @@
 
   <div id="footer-container"></div>
 
-  <script>
-    (function () {
-      const legal = window.CineBaseLegal;
-      if (!legal) return;
-
-      function set(id, value) {
-        const el = document.getElementById(id);
-        if (el && value != null) el.textContent = value;
-      }
-
-      set('legal-privacy-version', legal.documents?.privacyPolicy?.version);
-      set('legal-effective-date', legal.effectiveDate);
-      set('legal-ragione-sociale', legal.titolare?.ragioneSociale);
-      set('legal-sede', legal.titolare?.sede);
-      set('legal-piva', legal.titolare?.piva);
-      set('legal-email', legal.titolare?.email);
-      set('legal-pec', legal.titolare?.pec);
-      set('legal-referente', legal.privacyOffice?.referente);
-      set('legal-diritti-email', legal.privacyOffice?.email);
-      set('legal-telefono', legal.privacyOffice?.telefono);
-
-      if (!legal.dpo?.enabled) {
-        const dpoSection = document.getElementById('dpo-section');
-        if (dpoSection) dpoSection.style.display = 'none';
-      } else {
-        set('legal-dpo-nome', legal.dpo?.referente);
-        set('legal-dpo-email', legal.dpo?.email);
-      }
-
-      const respList = document.getElementById('legal-responsabili-list');
-      if (respList && legal.responsabiliEsterni) {
-        legal.responsabiliEsterni.forEach(r => {
-          const li = document.createElement('li');
-          li.textContent = r.nome + ' — ' + r.ruolo;
-          respList.appendChild(li);
-        });
-      }
-
-      const integList = document.getElementById('legal-integrations-list');
-      if (integList && legal.userTriggeredIntegrations) {
-        legal.userTriggeredIntegrations.forEach(i => {
-          const li = document.createElement('li');
-          li.textContent = i.name + ' (' + i.when + ')';
-          integList.appendChild(li);
-        });
-      }
-    })();
-  </script>
 </body>
 
 </html>

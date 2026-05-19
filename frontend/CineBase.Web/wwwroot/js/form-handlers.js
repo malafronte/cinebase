@@ -2,14 +2,24 @@
 function populateSelect(selectId, data, valueField = 'id', labelFields = ['nome'], placeholder = 'Seleziona...') {
   const select = document.getElementById(selectId);
   if (!select) return;
-  
-  // Mantieni opzione placeholder
-  select.innerHTML = `<option value="">${placeholder}</option>`;
-  
+
+  const options = document.createDocumentFragment();
+  const placeholderOption = document.createElement('option');
+  placeholderOption.value = '';
+  placeholderOption.textContent = placeholder;
+  options.appendChild(placeholderOption);
+
   data.forEach(item => {
-    const label = labelFields.map(field => item[field]).join(' ');
-    select.innerHTML += `<option value="${item[valueField]}">${label}</option>`;
+    const option = document.createElement('option');
+    option.value = String(item[valueField] ?? '');
+    option.textContent = labelFields
+      .map(field => item[field] ?? '')
+      .join(' ')
+      .trim();
+    options.appendChild(option);
   });
+
+  select.replaceChildren(options);
 }
 
 // Prepara form per creazione

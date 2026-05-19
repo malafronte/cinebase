@@ -9,31 +9,67 @@ var SEO = (function () {
       title: 'CineBase | Programmazione cinema, film in evidenza e rete sale',
       description: 'Scopri film in evidenza, programmazione aggiornata e cinema della rete CineBase: un hub unico per sale, spettacoli e acquisto biglietti.',
       canonicalPath: '/',
-      robots: 'index,follow'
+      robots: 'index,follow',
+      structuredData: {
+        '@context': 'https://schema.org',
+        '@type': 'WebSite',
+        name: 'CineBase',
+        url: '/',
+        inLanguage: 'it-IT',
+        description: 'Scopri film in evidenza, programmazione aggiornata e cinema della rete CineBase: un hub unico per sale, spettacoli e acquisto biglietti.'
+      }
     },
     PROGRAMMAZIONE: {
       title: 'Programmazione cinema | Film in sala e orari | CineBase',
       description: 'Consulta la programmazione CineBase con film in sala, titoli in uscita, filtri per categoria e accesso rapido agli spettacoli disponibili.',
       canonicalPath: '/programmazione',
-      robots: 'index,follow'
+      robots: 'index,follow',
+      structuredData: {
+        '@context': 'https://schema.org',
+        '@type': 'CollectionPage',
+        name: 'Programmazione cinema | Film in sala e orari | CineBase',
+        url: '/programmazione',
+        description: 'Consulta la programmazione CineBase con film in sala, titoli in uscita, filtri per categoria e accesso rapido agli spettacoli disponibili.'
+      }
     },
     FILM_DETAIL: {
       title: 'Scheda film | Trama, orari e spettacoli | CineBase',
       description: 'Consulta trama, cast e prossimi spettacoli del film selezionato nella rete cinema CineBase.',
       canonicalPath: '/film',
-      robots: 'index,follow'
+      robots: 'index,follow',
+      structuredData: {
+        '@context': 'https://schema.org',
+        '@type': 'WebPage',
+        name: 'Scheda film | CineBase',
+        url: '/film',
+        description: 'Consulta trama, cast e prossimi spettacoli del film selezionato nella rete cinema CineBase.'
+      }
     },
     CINEMA_LIST: {
       title: 'Cinema CineBase | Sale, servizi e programmazione',
       description: 'Esplora i cinema della rete CineBase, consulta città, sale disponibili e accedi alla programmazione del tuo cinema preferito.',
       canonicalPath: '/cinema',
-      robots: 'index,follow'
+      robots: 'index,follow',
+      structuredData: {
+        '@context': 'https://schema.org',
+        '@type': 'CollectionPage',
+        name: 'Cinema CineBase | Sale, servizi e programmazione',
+        url: '/cinema',
+        description: 'Esplora i cinema della rete CineBase, consulta città, sale disponibili e accedi alla programmazione del tuo cinema preferito.'
+      }
     },
     CINEMA_DETAIL: {
       title: 'Cinema CineBase | Programmazione, sale e servizi',
       description: 'Consulta dettagli, servizi e programmazione del cinema selezionato nella rete CineBase.',
       canonicalPath: '/cinema',
-      robots: 'index,follow'
+      robots: 'index,follow',
+      structuredData: {
+        '@context': 'https://schema.org',
+        '@type': 'WebPage',
+        name: 'Cinema CineBase | Programmazione, sale e servizi',
+        url: '/cinema',
+        description: 'Consulta dettagli, servizi e programmazione del cinema selezionato nella rete CineBase.'
+      }
     },
     PRIVACY: {
       title: 'Informativa privacy | CineBase',

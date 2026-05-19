@@ -18,13 +18,9 @@
   <meta name="twitter:title" content="Cookie policy | CineBase">
   <meta name="twitter:description" content="Consulta la cookie policy di CineBase con tecnologie utilizzate, preferenze locali e modalità di gestione dei dati nel browser.">
 
-  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-
-  <script src="/js/tailwind-config.js"></script>
-
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
-    rel="stylesheet">
-  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <link href="/vendor/inter/inter.css" rel="stylesheet">
+  <link href="/vendor/fontawesome/css/all.min.css" rel="stylesheet">
+  <link href="/css/tailwind.css" rel="stylesheet">
   <link href="/css/styles.css" rel="stylesheet">
   <script src="/js/theme.js"></script>
   <script src="/js/routes.js"></script>
@@ -199,49 +195,6 @@
 
   <div id="footer-container"></div>
 
-  <script>
-    (function () {
-      const legal = window.CineBaseLegal;
-      if (!legal) return;
-
-      document.getElementById('legal-cookie-version').textContent = legal.documents?.cookiePolicy?.version || '';
-      document.getElementById('legal-effective-date').textContent = legal.effectiveDate || '';
-
-      const lsTable = document.getElementById('ls-keys-table');
-      if (lsTable && legal.localStorageKeys) {
-        legal.localStorageKeys.forEach(k => {
-          const tr = document.createElement('tr');
-          tr.className = 'border-b border-brand-outline-variant/10';
-          tr.innerHTML = '<td class="py-2 px-3 font-mono text-xs">' + k.key + '</td>' +
-            '<td class="py-2 px-3">' + k.purpose + '</td>' +
-            '<td class="py-2 px-3"><span class="badge-brand px-2 py-0.5 rounded-full text-xs">' + k.category + '</span></td>' +
-            '<td class="py-2 px-3">' + k.retention + '</td>';
-          lsTable.appendChild(tr);
-        });
-      }
-
-      const tpTable = document.getElementById('third-party-table');
-      if (tpTable && legal.thirdPartyResources) {
-        legal.thirdPartyResources.forEach(r => {
-          const tr = document.createElement('tr');
-          tr.className = 'border-b border-brand-outline-variant/10';
-          tr.innerHTML = '<td class="py-2 px-3 font-mono text-xs">' + r.url + '</td>' +
-            '<td class="py-2 px-3">' + r.type + '</td>' +
-            '<td class="py-2 px-3">' + r.scope + '</td>';
-          tpTable.appendChild(tr);
-        });
-      }
-
-      const integList = document.getElementById('integrations-list');
-      if (integList && legal.userTriggeredIntegrations) {
-        legal.userTriggeredIntegrations.forEach(i => {
-          const li = document.createElement('li');
-          li.innerHTML = '<strong>' + i.name + '</strong>: ' + i.when;
-          integList.appendChild(li);
-        });
-      }
-    })();
-  </script>
 </body>
 
 </html>

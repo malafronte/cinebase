@@ -1,6 +1,6 @@
 # Stato Progetto
 
-Data aggiornamento: 2026-05-17
+Data aggiornamento: 2026-05-19
 
 ## Branch di lavoro
 - `dev_iteration_5` (iterazione 5 - autenticazione e identità)
@@ -51,13 +51,87 @@ Riferimenti architetturali 5.2 che restano autorevoli:
 | Fase | Stato | Data | Note |
 | --- | --- | --- | --- |
 | FASE 0 - Chiusura requisiti e threat model 5.3 | **Completata** | 2026-05-17 | `FASE0_ChiusuraRequisitiEThreatModel.md`; produzione fissata su `direct-backend` same-site, preview auth-sensitive su `edge-rewrite`, `SameSite=Strict` approvato come target default e HTTPS locale richiesto per la chiusura delle fasi cookie-based |
-| FASE 1 - Riduzione superficie XSS e rimozione pattern DOM pericolosi | **Completata** | 2026-05-17 | `FASE1_RiduzioneSuperficieXssERimozionePatternDomPericolosi.md`; chiusi sink critici, render errore HTML e handler inline dei flussi principali; `FrontendHostedSmokeTests` eseguiti con **30/30 PASS**, restano solo smoke browser manuali/E2E completi |
-| FASE 2 - Security headers, CSP e dipendenze terze | **Proposta** | 2026-05-17 | Header su ASP.NET host e generator edge; introduzione progressiva di CSP e riduzione delle dipendenze che la rendono troppo permissiva |
+| FASE 1 - Riduzione superficie XSS e rimozione pattern DOM pericolosi | **Completata** | 2026-05-17 | `FASE1_RiduzioneSuperficieXssERimozionePatternDomPericolosi.md`; chiusi sink critici, render errore HTML e handler inline dei flussi principali; validazione finale chiusa con guardrail FE17, matrice pagina/stati/test su **48/48** file pagina modificati, `FrontendHostedSmokeTests` a **33/33 PASS** e browser audit Playwright/Edge a **33/33 PASS** |
+| FASE 2 - Security headers, CSP e dipendenze terze | **Completata** | 2026-05-18 | Header verificabili su host ASP.NET ed edge/static, asset UI localizzati (`tailwind.css`, Inter, Font Awesome), CSP enforced/report-only riallineate senza CDN remoti e senza `unsafe-inline` lato `style-src`; verifica finale 2026-05-19: build asset OK, grep strutturali puliti, browser audit **33/33 PASS** e smoke hosted **33/33 PASS** |
 | FASE 3 - Hardening backend auth, segreti, log e token storage | **Proposta** | 2026-05-17 | Fail-fast su segreti, log safe fuori da `Development`, refresh token hashed e semantica logout/expiry coerente |
 | FASE 4 - Migrazione auth a memoria + cookie HttpOnly | **Proposta** | 2026-05-17 | Evoluzione del modello auth restando nel perimetro 5.2 `API-first` e `direct-backend` |
 | FASE 5 - Test automatici, smoke multi-topologia e checklist finale | **Proposta** | 2026-05-17 | Regressione su XSS/base rendering, header, cookie/CORS e topologie produzione/preview |
 
-## Completato in sessione 2026-05-17 (FASE 1 - Riduzione superficie XSS e rimozione pattern DOM pericolosi)
+## Completato in sessione 2026-05-19 (Verifica finale FASE 2 frontend e formalizzazione copertura browser)
+
+### Controllo finale sul perimetro frontend modificato rispetto a `HEAD`
+- `tests/frontend/browser-audit.matrix.cjs`: aggiunta una matrice strutturata `pagina -> stati -> test`, con target minimi espliciti per importanza (`critical=90%`, `high=80%`, `standard=70%`).
+- `tests/frontend/validate-browser-audit-matrix.cjs`: introdotto il validatore automatico che verifica tre condizioni: tutte le pagine frontend modificate rispetto a `HEAD` sono rappresentate in matrice, ogni stato coperto punta a un test Playwright realmente esistente e le soglie minime per pagina risultano rispettate.
+- `tests/frontend/README.md` e `frontend/CineBase.Web/package.json`: documentati e cablati i comandi `npm run test:browser:matrix` e `npm run test:browser:full` per rendere la copertura browser misurabile e mantenibile nei prossimi giri.
+- Perimetro finale rappresentato in matrice: **48/48 file pagina modificati rispetto a `HEAD`**, includendo superfici pubbliche/discovery (`index`, `programmazione`, `scheda-film`, `my-cinemas`), checkout/account (`acquista`, `pagamento`, `profilo`, `esito-acquisto`, login/registrazione/reset/forgot/social callback, conferma cancellazione), backoffice (`dashboard`, `films`, `cinemas`, `categorie`, `registi`, `sale`, `shows`, `utenti`, `validazione-biglietti`, `refund-review`, `ricarica-credito`) e pagine legali (`privacy`, `cookie`, `termini-condizioni`).
+
+### Bug prodotto reali emersi e chiusi nel final sweep
+- `frontend/CineBase.Web/wwwroot/css/styles.css`: confermato e chiuso il conflitto tra classi custom `display:inline-flex|flex` e utility `hidden`, che manteneva visibili bottoni/toggle nonostante `classList.add('hidden')`.
+- `frontend/CineBase.Web/wwwroot/js/pages/my-cinemas.js`: corretti due errori runtime reali emersi dal browser audit esteso; mancavano helper DOM condivisi (`createIcon`, `setButtonContent`, badge cinema/tipo sala) e il render del dettaglio cinema trattava una stringa come contenitore DOM per i blocchi show.
+
+### Verifica finale FASE 2 richiesta dal controllo conclusivo
+- `npm run build:assets` in `frontend/CineBase.Web`: **OK**.
+- grep `<script(?![^>]*src=)` su `frontend/CineBase.Web/wwwroot/*.html`: nessun match.
+- grep `style="` su `frontend/CineBase.Web/wwwroot/*.html`: nessun match.
+- grep `cdn.tailwindcss.com|fonts.googleapis.com|fonts.gstatic.com|fontawesome.com|use.fontawesome` su `frontend/CineBase.Web/wwwroot/*.html`: nessun match.
+- grep `.style.|createElement('style')|setAttribute('style')|unsafe-inline` su `frontend/CineBase.Web`: nessun match applicativo residuo.
+- `npm run test:browser:matrix` in `frontend/CineBase.Web`: **OK** (`48/48` file pagina modificati rappresentati, soglie rispettate).
+- `npx playwright test -c ../../tests/frontend/playwright.config.cjs` in `frontend/CineBase.Web`: **33/33 PASS, 0 FAIL, 0 SKIP**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~FrontendHostedSmokeTests" --verbosity minimal`: **33/33 PASS, 0 FAIL, 0 SKIP**.
+
+## Completato in sessione 2026-05-18 (Validazione browser-based hardening frontend 5.3)
+
+### Browser audit in repo e fix prodotto reale emerso dal browser
+- `frontend/CineBase.Web/package.json`, `frontend/CineBase.Web/package-lock.json`, `.gitignore`, `tests/frontend/playwright.config.cjs` e `tests/frontend/browser-audit.spec.cjs`: introdotta e poi estesa una suite browser-based in repo con Playwright, `webServer` su `http://localhost:5001` e Microsoft Edge di sistema come browser reale, ora allargata dalle superfici high-risk iniziali anche a home, programmazione, scheda film, cinema, acquisto, pagamento, dashboard, cataloghi admin, auth-adjacent e pagine legali modificate.
+- `frontend/CineBase.Web/wwwroot/js/pages/profilo.js` e `frontend/CineBase.Web/wwwroot/js/template-loader.js`: hardening DOM della famiglia target confermato anche da audit browser-based reale su profilo e shared components.
+- `frontend/CineBase.Web/wwwroot/css/styles.css` e `frontend/CineBase.Web/wwwroot/js/pages/my-cinemas.js`: corretti i bug prodotto emersi dal browser audit; le classi custom con `display: inline-flex|flex` non sovrascrivono più la semantica di `hidden` e il dettaglio cinema non va più in errore per helper DOM mancanti o per un render che usava una stringa al posto di un `DocumentFragment`.
+- `tests/backend/Integration/FrontendHostedSmokeTests.cs`: aggiunto `FE17_SourceGuards_BlockHtmlStringSinkRegression` per bloccare il ritorno di `innerHTML`, `insertAdjacentHTML`, `outerHTML`, `createContextualFragment`, `document.write` e `return div.innerHTML` nelle sorgenti frontend.
+- `tests/frontend/browser-audit.matrix.cjs`, `tests/frontend/validate-browser-audit-matrix.cjs`, `tests/frontend/README.md` e `frontend/CineBase.Web/package.json`: formalizzata una matrice misurabile `pagina -> stati -> test` e introdotti i comandi di validazione automatica della copertura browser.
+
+### Reclassificazione esplicita dei failure residui
+- I failure residui della prima run Playwright non erano tutti regressioni prodotto: alcuni erano mismatch della suite rispetto al comportamento atteso in mobile (`md:hidden` navbar desktop), ad attese su `<option>` non visibili di per sé, e al rumore di mock/intercettazione su richieste API negative o `204`/DELETE.
+- Dopo il cleanup dell'harness sono rimaste solo regressioni browser-reproduced concrete: il conflitto CSS tra classi custom `display:*` e utility `hidden` e due errori runtime in `my-cinemas.js`, tutti corretti nel final sweep.
+
+**Verifiche**:
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/my-cinemas.js`: **OK**.
+- `node --check tests/frontend/browser-audit.spec.cjs`: **OK**.
+- `npx playwright test -c ../../tests/frontend/playwright.config.cjs` in `frontend/CineBase.Web`: **33/33 PASS, 0 FAIL, 0 SKIP**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~FrontendHostedSmokeTests" --verbosity minimal`: **33/33 PASS, 0 FAIL, 0 SKIP**.
+
+## Completato in sessione 2026-05-18 (FASE 2 - Security headers, CSP e dipendenze terze)
+
+### Header browser reali, asset self-hosted e CSP riallineata
+- `frontend/CineBase.Web/Program.cs`: aggiunti `Content-Security-Policy`, `Content-Security-Policy-Report-Only`, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy` e `Permissions-Policy` su host ASP.NET di sviluppo/smoke, mantenendo `Cache-Control` esplicito su `/js/runtime-config.js`.
+- `frontend/CineBase.Web/edge/prepare-edge-deploy.mjs`, `edge/_headers` e `edge/vercel.json`: policy allineata anche agli output Vercel/Cloudflare e agli artefatti committed di esempio, inclusi header preview `noindex` per `/_prerender/*`.
+- `frontend/CineBase.Web/package.json`, `tailwind.config.cjs`, `tailwind.input.css` e `copy-static-assets.mjs`: introdotta una toolchain npm minima per compilare Tailwind in locale e copiare Inter/Font Awesome sotto `wwwroot/vendor/`.
+- Le shell HTML pubbliche, account e admin referenziano ora solo `/css/tailwind.css`, `/vendor/inter/inter.css` e `/vendor/fontawesome/css/all.min.css`; le allowlist CDN UI sono state rimosse anche dalla CSP.
+- La CSP enforced e la `Report-Only` ora coincidono sulla policy effettiva self-hosted e includono anche il tightening sugli stili: `style-src 'self'` e `style-src-attr 'none'`, dopo la rimozione degli ultimi `element.style.*` e del foglio `<style>` runtime del route guard.
+- `tests/backend/Integration/FrontendHostedSmokeTests.cs`: aggiunto anche `FE16_SourceGuards_BlockInlineStyleAndUnsafeInlineRegression`, che blocca reintroduzioni di `style=`, `<style>`, `.style`, `createElement('style')`, `setAttribute('style', ...)` e `unsafe-inline` nelle sorgenti frontend/CSP.
+
+### Riduzione blocker interni alla CSP
+- `frontend/CineBase.Web/wwwroot/dashboard.html`, `films.html`, `cinemas.html`, `categorie.html`, `registi.html`: rimossi gli ultimi script inline admin e spostati nei rispettivi file sotto `wwwroot/js/pages/`.
+- `frontend/CineBase.Web/wwwroot/privacy.html`, `cookie.html`, `termini-condizioni.html` e `wwwroot/js/legal-config.js`: rimossi gli script inline delle pagine legali con inizializzazione spostata in JS esterno.
+- `frontend/CineBase.Web/wwwroot/index.html`, `programmazione.html`, `my-cinemas.html`, `scheda-film.html` e `wwwroot/js/seo.js`: rimossi i blocchi JSON-LD inline dalle shell statiche e sostituiti con structured data generata via runtime SEO.
+- `frontend/CineBase.Web/wwwroot/components/navbar-landing.html`, `js/theme.js`, `sale.html`, `shows.html`, `ricarica-credito.html`: eliminati i residui `style="display:none"` nelle shell HTML, sostituiti con `class="hidden"` e toggle via classi.
+
+### Limiti residui espliciti
+- I CDN UI (`cdn.tailwindcss.com`, Google Fonts, Font Awesome CDN) non sono più dipendenze runtime del frontend applicativo.
+- Gli ultimi dependency runtime su stili inline sono stati rimossi e ora c'è anche un guardrail automatico dedicato; il follow-up utile resta mantenerlo allineato se cambieranno i percorsi/file coperti dalla suite.
+
+**Verifiche**:
+- grep `<script(?![^>]*src=)` su `frontend/CineBase.Web/wwwroot`: nessun match.
+- grep `style="` su `frontend/CineBase.Web/wwwroot`: nessun match.
+- grep `.style.|createElement('style')|setAttribute('style')|unsafe-inline` su `frontend/CineBase.Web`: nessun match applicativo residuo.
+- `node --check frontend/CineBase.Web/wwwroot/js/seo.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/legal-config.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/dashboard.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/films.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/cinemas.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/categorie.js`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/registi.js`: **OK**.
+- `node --check frontend/CineBase.Web/edge/prepare-edge-deploy.mjs`: **OK**.
+- `npm run build:assets` in `frontend/CineBase.Web`: **OK**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~FrontendHostedSmokeTests" --verbosity minimal`: **32/32 PASS, 0 FAIL, 0 SKIP**.
 
 ### Hardening frontend DOM/XSS
 - `docs/project/dev_iteration/5.3/FASE1_RiduzioneSuperficieXssERimozionePatternDomPericolosi.md`: nuovo deliverable di chiusura della fase con scopo, perimetro, verifiche e limiti residui esplicitati.

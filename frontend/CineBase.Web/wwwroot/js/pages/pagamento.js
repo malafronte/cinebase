@@ -3,15 +3,6 @@ let ordine = null;
 let creditoData = null;
 let frontendConfig = null;
 
-function escapeHtml(value) {
-  return String(value == null ? '' : value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
 function setButtonContent(button, iconClass, text, textElementId = null) {
   if (!button) return;
   button.replaceChildren();
@@ -26,6 +17,22 @@ function setButtonContent(button, iconClass, text, textElementId = null) {
     return;
   }
   button.appendChild(document.createTextNode(text));
+}
+
+function createSummaryRow(label, value, valueClassName = 'font-medium text-brand-on-surface') {
+  const row = document.createElement('div');
+  row.className = 'flex justify-between text-sm';
+
+  const labelElement = document.createElement('span');
+  labelElement.className = 'text-brand-on-surface-variant';
+  labelElement.textContent = label;
+
+  const valueElement = document.createElement('span');
+  valueElement.className = valueClassName;
+  valueElement.textContent = String(value ?? '');
+
+  row.append(labelElement, valueElement);
+  return row;
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -96,36 +103,20 @@ function renderOrderSummary() {
   document.getElementById('credit-balance').textContent = formatCurrency(creditoData?.saldoAttuale || 0);
 
   const container = document.getElementById('order-summary');
+  if (!container) return;
+
   const startDate = new Date(ordine.startAtUtc);
   const dateOptions = { weekday: 'short', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' };
   const dateStr = startDate.toLocaleDateString('it-IT', dateOptions);
 
-  container.innerHTML = `
-    <div class="flex justify-between text-sm">
-      <span class="text-brand-on-surface-variant">Film</span>
-      <span class="font-medium text-brand-on-surface">${escapeHtml(ordine.filmTitolo)}</span>
-    </div>
-    <div class="flex justify-between text-sm">
-      <span class="text-brand-on-surface-variant">Cinema</span>
-      <span class="font-medium text-brand-on-surface">${escapeHtml(ordine.cinemaNome)}</span>
-    </div>
-    <div class="flex justify-between text-sm">
-      <span class="text-brand-on-surface-variant">Sala</span>
-      <span class="font-medium text-brand-on-surface">${escapeHtml(ordine.salaNome)}</span>
-    </div>
-    <div class="flex justify-between text-sm">
-      <span class="text-brand-on-surface-variant">Data e ora</span>
-      <span class="font-medium text-brand-on-surface">${escapeHtml(dateStr)}</span>
-    </div>
-    <div class="flex justify-between text-sm">
-      <span class="text-brand-on-surface-variant">Numero biglietti</span>
-      <span class="font-medium text-brand-on-surface">${escapeHtml(ordine.numeroBiglietti)}</span>
-    </div>
-    <div class="flex justify-between text-sm">
-      <span class="text-brand-on-surface-variant">Codice ordine</span>
-      <span class="font-mono text-brand-on-surface">${escapeHtml(ordine.codiceOrdine)}</span>
-    </div>
-  `;
+  container.replaceChildren(
+    createSummaryRow('Film', ordine.filmTitolo),
+    createSummaryRow('Cinema', ordine.cinemaNome),
+    createSummaryRow('Sala', ordine.salaNome),
+    createSummaryRow('Data e ora', dateStr),
+    createSummaryRow('Numero biglietti', ordine.numeroBiglietti),
+    createSummaryRow('Codice ordine', ordine.codiceOrdine, 'font-mono text-brand-on-surface')
+  );
 
   document.getElementById('order-total').textContent = formatCurrency(ordine.totaleLordo);
   updatePayButtonText();

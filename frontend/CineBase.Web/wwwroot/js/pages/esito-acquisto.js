@@ -3,21 +3,84 @@ let ordine = null;
 let pollingInterval = null;
 let returnFlags = { success: false, cancelled: false };
 
-function escapeHtml(value) {
-  return String(value == null ? '' : value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
 function setButtonIconText(button, iconClass, text) {
   if (!button) return;
   button.replaceChildren();
   const icon = document.createElement('i');
   icon.className = iconClass;
   button.append(icon, document.createTextNode(text));
+}
+
+function createIcon(className) {
+  const icon = document.createElement('i');
+  icon.className = className;
+  return icon;
+}
+
+function createDetailRow(label, content, valueClassName = 'font-medium text-brand-on-surface') {
+  const row = document.createElement('div');
+  row.className = 'flex justify-between text-sm';
+
+  const labelElement = document.createElement('span');
+  labelElement.className = 'text-brand-on-surface-variant';
+  labelElement.textContent = label;
+
+  const valueElement = document.createElement('span');
+  valueElement.className = valueClassName;
+
+  if (content instanceof Node) {
+    valueElement.appendChild(content);
+  } else {
+    valueElement.textContent = String(content ?? '');
+  }
+
+  row.append(labelElement, valueElement);
+  return row;
+}
+
+function createStatoBadge(stato) {
+  const badgeMap = {
+    Paid: {
+      className: 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-500',
+      iconClass: 'fa-solid fa-check text-[10px]',
+      label: 'Pagato'
+    },
+    Pending: {
+      className: 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-500',
+      iconClass: 'fa-solid fa-clock text-[10px]',
+      label: 'In attesa'
+    },
+    CheckoutInProgress: {
+      className: 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-500/15 text-blue-500',
+      iconClass: 'fa-solid fa-spinner fa-spin text-[10px]',
+      label: 'Checkout in corso'
+    },
+    Failed: {
+      className: 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-red-500/15 text-red-500',
+      iconClass: 'fa-solid fa-xmark text-[10px]',
+      label: 'Fallito'
+    },
+    Cancelled: {
+      className: 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-brand-on-surface-variant/15 text-brand-on-surface-variant',
+      iconClass: 'fa-solid fa-ban text-[10px]',
+      label: 'Annullato'
+    },
+    Expired: {
+      className: 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-brand-on-surface-variant/15 text-brand-on-surface-variant',
+      iconClass: 'fa-solid fa-hourglass-end text-[10px]',
+      label: 'Scaduto'
+    }
+  };
+
+  const config = badgeMap[stato];
+  if (!config) {
+    return document.createTextNode(String(stato ?? ''));
+  }
+
+  const badge = document.createElement('span');
+  badge.className = config.className;
+  badge.append(createIcon(config.iconClass), document.createTextNode(config.label));
+  return badge;
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -162,32 +225,16 @@ function renderOrderDetails() {
   const dateStr = startDate.toLocaleDateString('it-IT', dateOptions);
 
   const container = document.getElementById('order-details');
-  container.innerHTML = `
-    <div class="flex justify-between text-sm">
-      <span class="text-brand-on-surface-variant">Film</span>
-      <span class="font-medium text-brand-on-surface">${escapeHtml(ordine.filmTitolo)}</span>
-    </div>
-    <div class="flex justify-between text-sm">
-      <span class="text-brand-on-surface-variant">Cinema</span>
-      <span class="font-medium text-brand-on-surface">${escapeHtml(ordine.cinemaNome)}</span>
-    </div>
-    <div class="flex justify-between text-sm">
-      <span class="text-brand-on-surface-variant">Sala</span>
-      <span class="font-medium text-brand-on-surface">${escapeHtml(ordine.salaNome)}</span>
-    </div>
-    <div class="flex justify-between text-sm">
-      <span class="text-brand-on-surface-variant">Data e ora</span>
-      <span class="font-medium text-brand-on-surface">${escapeHtml(dateStr)}</span>
-    </div>
-    <div class="flex justify-between text-sm">
-      <span class="text-brand-on-surface-variant">Numero biglietti</span>
-      <span class="font-medium text-brand-on-surface">${escapeHtml(ordine.numeroBiglietti)}</span>
-    </div>
-    <div class="flex justify-between text-sm">
-      <span class="text-brand-on-surface-variant">Stato</span>
-      <span class="font-medium">${getStatoBadge(ordine.stato)}</span>
-    </div>
-  `;
+  if (!container) return;
+
+  container.replaceChildren(
+    createDetailRow('Film', ordine.filmTitolo),
+    createDetailRow('Cinema', ordine.cinemaNome),
+    createDetailRow('Sala', ordine.salaNome),
+    createDetailRow('Data e ora', dateStr),
+    createDetailRow('Numero biglietti', ordine.numeroBiglietti),
+    createDetailRow('Stato', createStatoBadge(ordine.stato), 'font-medium')
+  );
 
   document.getElementById('detail-importo-carta').textContent = formatCurrency(ordine.importoCarta || 0);
   document.getElementById('detail-importo-credito').textContent = formatCurrency(ordine.importoCredito || 0);
@@ -201,29 +248,54 @@ function renderTickets() {
   document.getElementById('tickets-count').textContent = `${tickets.length} bigliett${tickets.length === 1 ? 'o' : 'i'}`;
 
   if (!tickets.length) {
-    container.innerHTML = `<p class="text-sm text-brand-on-surface-variant text-center py-4">Nessun biglietto emesso</p>`;
+    const emptyMessage = document.createElement('p');
+    emptyMessage.className = 'text-sm text-brand-on-surface-variant text-center py-4';
+    emptyMessage.textContent = 'Nessun biglietto emesso';
+    container.replaceChildren(emptyMessage);
     return;
   }
 
-  container.innerHTML = tickets.map(t => `
-    <div class="flex items-center justify-between p-3 rounded-xl border border-brand-outline-variant/20 bg-brand-surface-container-low">
-      <div class="flex items-center gap-3">
-        <div class="flex-shrink-0 w-10 h-10 rounded-lg bg-brand-gold/15 flex items-center justify-center">
-          <i class="fa-solid fa-ticket text-brand-gold"></i>
-        </div>
-        <div>
-          <p class="font-semibold text-brand-on-surface text-sm">
-            ${escapeHtml(t.settore)} - Fila ${escapeHtml(t.fila)}, Posto ${escapeHtml(t.numero)}
-          </p>
-          <p class="text-xs text-brand-on-surface-variant font-mono">${escapeHtml(t.codiceBiglietto)}</p>
-        </div>
-      </div>
-      <div class="text-right">
-        <p class="font-semibold text-brand-gold text-sm">${escapeHtml(formatCurrency(t.prezzoTotale))}</p>
-        <p class="text-xs ${t.stato === 'Issued' ? 'text-emerald-500' : t.stato === 'Validated' ? 'text-blue-500' : 'text-brand-on-surface-variant'}">${getStatoBiglietto(t.stato)}</p>
-      </div>
-    </div>
-  `).join('');
+  const fragment = document.createDocumentFragment();
+
+  tickets.forEach((ticket) => {
+    const card = document.createElement('div');
+    card.className = 'flex items-center justify-between p-3 rounded-xl border border-brand-outline-variant/20 bg-brand-surface-container-low';
+
+    const left = document.createElement('div');
+    left.className = 'flex items-center gap-3';
+
+    const iconWrapper = document.createElement('div');
+    iconWrapper.className = 'flex-shrink-0 w-10 h-10 rounded-lg bg-brand-gold/15 flex items-center justify-center';
+    iconWrapper.appendChild(createIcon('fa-solid fa-ticket text-brand-gold'));
+
+    const details = document.createElement('div');
+    const position = document.createElement('p');
+    position.className = 'font-semibold text-brand-on-surface text-sm';
+    position.textContent = `${ticket.settore || ''} - Fila ${ticket.fila ?? ''}, Posto ${ticket.numero ?? ''}`;
+    const code = document.createElement('p');
+    code.className = 'text-xs text-brand-on-surface-variant font-mono';
+    code.textContent = ticket.codiceBiglietto || '';
+    details.append(position, code);
+
+    left.append(iconWrapper, details);
+
+    const right = document.createElement('div');
+    right.className = 'text-right';
+
+    const price = document.createElement('p');
+    price.className = 'font-semibold text-brand-gold text-sm';
+    price.textContent = formatCurrency(ticket.prezzoTotale);
+
+    const status = document.createElement('p');
+    status.className = `text-xs ${ticket.stato === 'Issued' ? 'text-emerald-500' : ticket.stato === 'Validated' ? 'text-blue-500' : 'text-brand-on-surface-variant'}`;
+    status.textContent = getStatoBiglietto(ticket.stato);
+
+    right.append(price, status);
+    card.append(left, right);
+    fragment.appendChild(card);
+  });
+
+  container.replaceChildren(fragment);
 }
 
 function renderEmailStatus() {
@@ -278,25 +350,6 @@ function setupActions() {
       setButtonIconText(btnPdf, 'fa-solid fa-file-pdf mr-2', 'Scarica PDF');
     }
   });
-}
-
-function getStatoBadge(stato) {
-  switch (stato) {
-    case 'Paid':
-      return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-500"><i class="fa-solid fa-check text-[10px]"></i>Pagato</span>';
-    case 'Pending':
-      return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-500"><i class="fa-solid fa-clock text-[10px]"></i>In attesa</span>';
-    case 'CheckoutInProgress':
-      return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-500/15 text-blue-500"><i class="fa-solid fa-spinner fa-spin text-[10px]"></i>Checkout in corso</span>';
-    case 'Failed':
-      return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-red-500/15 text-red-500"><i class="fa-solid fa-xmark text-[10px]"></i>Fallito</span>';
-    case 'Cancelled':
-      return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-brand-on-surface-variant/15 text-brand-on-surface-variant"><i class="fa-solid fa-ban text-[10px]"></i>Annullato</span>';
-    case 'Expired':
-      return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-brand-on-surface-variant/15 text-brand-on-surface-variant"><i class="fa-solid fa-hourglass-end text-[10px]"></i>Scaduto</span>';
-    default:
-      return stato;
-  }
 }
 
 function getStatoBiglietto(stato) {

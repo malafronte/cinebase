@@ -12,25 +12,49 @@
     banner.setAttribute('role', 'dialog');
     banner.setAttribute('aria-label', 'Informativa su cookie e tecnologie');
 
-    banner.innerHTML = '<div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">' +
-      '<div class="flex-1 text-sm text-brand-on-surface-variant">' +
-        '<p>' +
-          'CineBase usa tecnologie tecniche/funzionali necessarie al funzionamento, ' +
-          'alcune preferenze browser e alcune risorse esterne di presentazione attualmente in uso. ' +
-          '<strong>Non utilizziamo cookie di profilazione, analytics o marketing.</strong> ' +
-          'Per maggiori dettagli, consulta la nostra ' +
-          '<a href="/cookie" class="text-brand-gold hover:underline font-medium">Cookie Policy</a> e ' +
-          'la <a href="/privacy" class="text-brand-gold hover:underline font-medium">Privacy Policy</a>.' +
-        '</p>' +
-      '</div>' +
-      '<button id="cookie-notice-dismiss" class="btn-gold px-5 py-2 rounded-xl text-sm font-semibold whitespace-nowrap">' +
-        'Ho capito' +
-      '</button>' +
-    '</div>';
+    var wrapper = document.createElement('div');
+    wrapper.className = 'max-w-7xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4';
+
+    var content = document.createElement('div');
+    content.className = 'flex-1 text-sm text-brand-on-surface-variant';
+
+    var paragraph = document.createElement('p');
+    paragraph.appendChild(document.createTextNode(
+      'CineBase usa tecnologie tecniche/funzionali necessarie al funzionamento, alcune preferenze browser e alcune risorse esterne di presentazione attualmente in uso. '
+    ));
+
+    var strong = document.createElement('strong');
+    strong.textContent = 'Non utilizziamo cookie di profilazione, analytics o marketing.';
+    paragraph.appendChild(strong);
+    paragraph.appendChild(document.createTextNode(' Per maggiori dettagli, consulta la nostra '));
+
+    var cookieLink = document.createElement('a');
+    cookieLink.href = '/cookie';
+    cookieLink.className = 'text-brand-gold hover:underline font-medium';
+    cookieLink.textContent = 'Cookie Policy';
+    paragraph.appendChild(cookieLink);
+    paragraph.appendChild(document.createTextNode(' e la '));
+
+    var privacyLink = document.createElement('a');
+    privacyLink.href = '/privacy';
+    privacyLink.className = 'text-brand-gold hover:underline font-medium';
+    privacyLink.textContent = 'Privacy Policy';
+    paragraph.appendChild(privacyLink);
+    paragraph.appendChild(document.createTextNode('.'));
+
+    content.appendChild(paragraph);
+
+    var dismissButton = document.createElement('button');
+    dismissButton.id = 'cookie-notice-dismiss';
+    dismissButton.className = 'btn-gold px-5 py-2 rounded-xl text-sm font-semibold whitespace-nowrap';
+    dismissButton.textContent = 'Ho capito';
+
+    wrapper.append(content, dismissButton);
+    banner.appendChild(wrapper);
 
     document.body.appendChild(banner);
 
-    document.getElementById('cookie-notice-dismiss').addEventListener('click', function () {
+    dismissButton.addEventListener('click', function () {
       localStorage.setItem(DISMISS_KEY, '1');
       banner.remove();
     });

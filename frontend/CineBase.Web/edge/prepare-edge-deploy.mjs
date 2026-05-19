@@ -10,6 +10,25 @@ const PRERENDER_DIRECTORY_NAME = '_prerender';
 const SITE_ORIGIN_META_NAME = 'x-cinebase-site-origin';
 const FORCE_ROBOTS_META_NAME = 'x-cinebase-force-robots';
 const DEFAULT_TIME_ZONE = 'Europe/Rome';
+const ENFORCED_CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+  "object-src 'none'",
+  "script-src 'self'",
+  "style-src 'self'",
+  "style-src-attr 'none'",
+  "font-src 'self' data:",
+  "img-src 'self' data: blob: http: https:",
+  "connect-src 'self' http: https:",
+  "frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com",
+  "media-src 'self' http: https:",
+  "manifest-src 'self'",
+  "script-src-attr 'none'"
+].join('; ');
+const REPORT_ONLY_CONTENT_SECURITY_POLICY = ENFORCED_CONTENT_SECURITY_POLICY;
+const PERMISSIONS_POLICY = 'geolocation=(self), camera=(self), microphone=(), payment=()';
 
 const __filename = fileURLToPath(import.meta.url);
 const edgeDirectory = path.dirname(__filename);
@@ -773,8 +792,57 @@ function toVercelSource(source) {
   return source.endsWith('/*') ? `${source.slice(0, -2)}/:path*` : source;
 }
 
+function buildSecurityHeaders(includePreviewRobots = false) {
+  const headers = [
+    {
+      key: 'Content-Security-Policy',
+      value: ENFORCED_CONTENT_SECURITY_POLICY
+    },
+    {
+      key: 'Content-Security-Policy-Report-Only',
+      value: REPORT_ONLY_CONTENT_SECURITY_POLICY
+    },
+    {
+      key: 'X-Frame-Options',
+      value: 'DENY'
+    },
+    {
+      key: 'X-Content-Type-Options',
+      value: 'nosniff'
+    },
+    {
+      key: 'Referrer-Policy',
+      value: 'strict-origin-when-cross-origin'
+    },
+    {
+      key: 'Permissions-Policy',
+      value: PERMISSIONS_POLICY
+    }
+  ];
+
+  if (includePreviewRobots) {
+    headers.push({
+      key: 'X-Robots-Tag',
+      value: PREVIEW_ROBOTS_TAG
+    });
+  }
+
+  return headers;
+}
+
+function appendCloudflareHeaderBlock(lines, source, headers) {
+  lines.push(source);
+  for (const header of headers) {
+    lines.push(`  ${header.key}: ${header.value}`);
+  }
+}
+
 function buildVercelConfig(manifest, topology, environment, backendOrigin, prerenderRoutes) {
   const headers = [
+    {
+      source: '/(.*)',
+      headers: buildSecurityHeaders(environment === 'preview')
+    },
     {
       source: '/js/runtime-config.js',
       headers: [
@@ -794,18 +862,6 @@ function buildVercelConfig(manifest, topology, environment, backendOrigin, prere
       ]
     }
   ];
-
-  if (environment === 'preview') {
-    headers.unshift({
-      source: '/(.*)',
-      headers: [
-        {
-          key: 'X-Robots-Tag',
-          value: PREVIEW_ROBOTS_TAG
-        }
-      ]
-    });
-  }
 
   const redirects = (manifest.legacyRedirects || []).map((entry) => ({
     source: entry.from,
@@ -883,19 +939,22 @@ function buildCloudflareRedirects(manifest, topology, environment, backendOrigin
 }
 
 function buildCloudflareHeaders(environment) {
-  const lines = [
-    '/js/runtime-config.js',
-    `  Cache-Control: ${RUNTIME_CACHE_CONTROL}`,
-    '',
-    `/${PRERENDER_DIRECTORY_NAME}/*`,
-    `  X-Robots-Tag: ${PREVIEW_ROBOTS_TAG}`
-  ];
-
-  if (environment === 'preview') {
-    lines.push('');
-    lines.push('/*');
-    lines.push(`  X-Robots-Tag: ${PREVIEW_ROBOTS_TAG}`);
-  }
+  const lines = [];
+  appendCloudflareHeaderBlock(lines, '/*', buildSecurityHeaders(environment === 'preview'));
+  lines.push('');
+  appendCloudflareHeaderBlock(lines, '/js/runtime-config.js', [
+    {
+      key: 'Cache-Control',
+      value: RUNTIME_CACHE_CONTROL
+    }
+  ]);
+  lines.push('');
+  appendCloudflareHeaderBlock(lines, `/${PRERENDER_DIRECTORY_NAME}/*`, [
+    {
+      key: 'X-Robots-Tag',
+      value: PREVIEW_ROBOTS_TAG
+    }
+  ]);
 
   return `${lines.join('\n')}\n`;
 }

@@ -18,13 +18,9 @@
   <meta name="twitter:title" content="Termini e condizioni | CineBase">
   <meta name="twitter:description" content="Consulta i termini e le condizioni di CineBase per utilizzo della piattaforma, acquisto biglietti e gestione del credito.">
 
-  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-
-  <script src="/js/tailwind-config.js"></script>
-
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
-    rel="stylesheet">
-  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <link href="/vendor/inter/inter.css" rel="stylesheet">
+  <link href="/vendor/fontawesome/css/all.min.css" rel="stylesheet">
+  <link href="/css/tailwind.css" rel="stylesheet">
   <link href="/css/styles.css" rel="stylesheet">
   <script src="/js/theme.js"></script>
   <script src="/js/routes.js"></script>
@@ -228,14 +224,6 @@
 
   <div id="footer-container"></div>
 
-  <script>
-    (function () {
-      const legal = window.CineBaseLegal;
-      if (!legal) return;
-      document.getElementById('legal-terms-version').textContent = legal.documents?.termsConditions?.version || '';
-      document.getElementById('legal-effective-date').textContent = legal.effectiveDate || '';
-    })();
-  </script>
 </body>
 
 </html>

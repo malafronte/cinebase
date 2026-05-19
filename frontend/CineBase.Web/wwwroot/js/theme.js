@@ -29,10 +29,10 @@
 
   function updateToggleIcons(theme) {
     document.querySelectorAll('.theme-toggle-icon-sun').forEach(el => {
-      el.style.display = theme === 'dark' ? 'inline' : 'none';
+      el.classList.toggle('hidden', theme !== 'dark');
     });
     document.querySelectorAll('.theme-toggle-icon-moon').forEach(el => {
-      el.style.display = theme === 'dark' ? 'none' : 'inline';
+      el.classList.toggle('hidden', theme === 'dark');
     });
   }
 

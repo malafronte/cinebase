@@ -101,23 +101,21 @@ document.addEventListener('DOMContentLoaded', () => {
   function updatePasswordStrength() {
     if (!strengthBar || !strengthText || !passwordInput) return;
     const { strength, feedback } = checkPasswordStrength(passwordInput.value);
-    
-    strengthBar.style.width = `${strength}%`;
-    
+
     if (strength === 0) {
-      strengthBar.className = 'h-full bg-brand-error transition-all';
+      strengthBar.className = 'h-full w-0 bg-brand-error transition-all';
       strengthText.textContent = '';
     } else if (strength === 25) {
-      strengthBar.className = 'h-full bg-brand-error transition-all';
+      strengthBar.className = 'h-full w-1/4 bg-brand-error transition-all';
       strengthText.textContent = `Password debole: ${feedback.join(', ')}`;
     } else if (strength === 50) {
-      strengthBar.className = 'h-full bg-brand-amber-500 transition-all';
+      strengthBar.className = 'h-full w-1/2 bg-brand-amber-500 transition-all';
       strengthText.textContent = 'Password discreta';
     } else if (strength === 75) {
-      strengthBar.className = 'h-full bg-brand-emerald-500 transition-all';
+      strengthBar.className = 'h-full w-3/4 bg-brand-emerald-500 transition-all';
       strengthText.textContent = 'Password buona';
     } else {
-      strengthBar.className = 'h-full bg-brand-emerald transition-all';
+      strengthBar.className = 'h-full w-full bg-brand-emerald transition-all';
       strengthText.textContent = 'Password ottima';
     }
   }

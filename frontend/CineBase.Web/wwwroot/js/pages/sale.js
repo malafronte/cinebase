@@ -28,6 +28,36 @@ function setElementHandler(element, eventName, handler) {
   element.addEventListener(eventName, handler);
 }
 
+function createTextCell(className, text) {
+  const cell = document.createElement('td');
+  cell.className = className;
+  cell.textContent = String(text ?? '');
+  return cell;
+}
+
+function createMessageRow(colSpan, message, textClass) {
+  const row = document.createElement('tr');
+  const cell = createTextCell(`px-6 py-4 text-center ${textClass}`, message);
+  cell.colSpan = colSpan;
+  row.appendChild(cell);
+  return row;
+}
+
+function createIcon(className) {
+  const icon = document.createElement('i');
+  icon.className = className;
+  return icon;
+}
+
+function createSalaStatusBadge(isActive) {
+  const badge = document.createElement('span');
+  badge.className = isActive
+    ? 'chip-active inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium'
+    : 'chip-past inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium';
+  badge.textContent = isActive ? 'Attiva' : 'Non attiva';
+  return badge;
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
   setupStaticControls();
   await loadCinemas();
@@ -73,8 +103,21 @@ async function loadCinemas() {
 function populateCinemaSelect() {
   const select = document.getElementById('cinema-filter-select');
   if (!select) return;
-  select.innerHTML = '<option value="">Seleziona un cinema...</option>' +
-    allCinemas.map(c => `<option value="${c.id}">${c.nome} - ${c.citta}</option>`).join('');
+
+  const options = document.createDocumentFragment();
+  const placeholderOption = document.createElement('option');
+  placeholderOption.value = '';
+  placeholderOption.textContent = 'Seleziona un cinema...';
+  options.appendChild(placeholderOption);
+
+  allCinemas.forEach((cinema) => {
+    const option = document.createElement('option');
+    option.value = String(cinema.id ?? '');
+    option.textContent = `${cinema.nome || ''} - ${cinema.citta || ''}`;
+    options.appendChild(option);
+  });
+
+  select.replaceChildren(options);
 }
 
 function setupCinemaFilter() {
@@ -89,7 +132,9 @@ function setupCinemaFilter() {
       await loadSale();
     } else {
       const tableBody = document.getElementById('sale-table-body');
-      if (tableBody) tableBody.innerHTML = '<tr><td colspan="7" class="px-6 py-4 text-center text-brand-on-surface-variant">Seleziona un cinema per visualizzare le sale</td></tr>';
+      if (tableBody) {
+        tableBody.replaceChildren(createMessageRow(7, 'Seleziona un cinema per visualizzare le sale', 'text-brand-on-surface-variant'));
+      }
     }
   });
 }
@@ -103,7 +148,9 @@ async function loadSale() {
     renderSale(allSale);
   } catch (error) {
     handleApiError(error);
-    if (tableBody) tableBody.innerHTML = '<tr><td colspan="7" class="px-6 py-4 text-center text-brand-error">Errore nel caricamento delle sale</td></tr>';
+    if (tableBody) {
+      tableBody.replaceChildren(createMessageRow(7, 'Errore nel caricamento delle sale', 'text-brand-error'));
+    }
   }
 }
 
@@ -112,41 +159,69 @@ function renderSale(sale) {
   if (!tableBody) return;
 
   if (!sale.length) {
-    tableBody.innerHTML = '<tr><td colspan="7" class="px-6 py-4 text-center text-brand-on-surface-variant">Nessuna sala configurata per questo cinema</td></tr>';
+    tableBody.replaceChildren(createMessageRow(7, 'Nessuna sala configurata per questo cinema', 'text-brand-on-surface-variant'));
     return;
   }
 
-  tableBody.innerHTML = sale.map(s => {
+  const fragment = document.createDocumentFragment();
+
+  sale.forEach((s) => {
     const tipoLabel = TIPO_SALA_LABELS[s.tipoSala] || s.tipoSala;
     const postoCount = s.posti ? s.posti.length : 0;
-    const safeSalaId = escapeHtml(s.id);
-    const safeSalaName = escapeHtml(s.nome || (`Sala ${s.numeroProgressivo}`));
-    const statusBadge = s.isAttiva
-      ? '<span class="chip-active inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium">Attiva</span>'
-      : '<span class="chip-past inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium">Non attiva</span>';
+    const salaName = s.nome || `Sala ${s.numeroProgressivo}`;
 
-    return `
-      <tr class="row-hover">
-        <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface font-medium">${s.numeroProgressivo}</td>
-        <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface">${s.nome || `Sala ${s.numeroProgressivo}`}</td>
-        <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface">${tipoLabel}</td>
-        <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface">&euro;${(s.supplemento || 0).toFixed(2)}</td>
-        <td class="px-6 py-4 whitespace-nowrap">${statusBadge}</td>
-        <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant">${postoCount}</td>
-        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-          <button type="button" data-sala-action="edit" data-sala-id="${safeSalaId}" class="text-brand-gold hover:text-brand-gold-dark mr-3" title="Modifica sala">
-            <i class="fa-solid fa-pencil"></i>
-          </button>
-          <button type="button" data-sala-action="editor" data-sala-id="${safeSalaId}" data-sala-name="${safeSalaName}" class="text-brand-cyan hover:text-brand-cyan-light mr-3" title="Editor piantina">
-            <i class="fa-solid fa-chair"></i>
-          </button>
-          <button type="button" data-sala-action="delete" data-sala-id="${safeSalaId}" data-sala-name="${safeSalaName}" class="text-red-600 hover:text-red-900" title="Elimina sala">
-            <i class="fa-solid fa-trash"></i>
-          </button>
-        </td>
-      </tr>
-    `;
-  }).join('');
+    const row = document.createElement('tr');
+    row.className = 'row-hover';
+
+    const statusCell = document.createElement('td');
+    statusCell.className = 'px-6 py-4 whitespace-nowrap';
+    statusCell.appendChild(createSalaStatusBadge(s.isAttiva));
+
+    const actionsCell = document.createElement('td');
+    actionsCell.className = 'px-6 py-4 whitespace-nowrap text-sm font-medium';
+
+    const editButton = document.createElement('button');
+    editButton.type = 'button';
+    editButton.dataset.salaAction = 'edit';
+    editButton.dataset.salaId = String(s.id ?? '');
+    editButton.className = 'text-brand-gold hover:text-brand-gold-dark mr-3';
+    editButton.title = 'Modifica sala';
+    editButton.appendChild(createIcon('fa-solid fa-pencil'));
+
+    const editorButton = document.createElement('button');
+    editorButton.type = 'button';
+    editorButton.dataset.salaAction = 'editor';
+    editorButton.dataset.salaId = String(s.id ?? '');
+    editorButton.dataset.salaName = salaName;
+    editorButton.className = 'text-brand-cyan hover:text-brand-cyan-light mr-3';
+    editorButton.title = 'Editor piantina';
+    editorButton.appendChild(createIcon('fa-solid fa-chair'));
+
+    const deleteButton = document.createElement('button');
+    deleteButton.type = 'button';
+    deleteButton.dataset.salaAction = 'delete';
+    deleteButton.dataset.salaId = String(s.id ?? '');
+    deleteButton.dataset.salaName = salaName;
+    deleteButton.className = 'text-red-600 hover:text-red-900';
+    deleteButton.title = 'Elimina sala';
+    deleteButton.appendChild(createIcon('fa-solid fa-trash'));
+
+    actionsCell.append(editButton, editorButton, deleteButton);
+
+    row.append(
+      createTextCell('px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface font-medium', s.numeroProgressivo),
+      createTextCell('px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface', salaName),
+      createTextCell('px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface', tipoLabel),
+      createTextCell('px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface', `€${(s.supplemento || 0).toFixed(2)}`),
+      statusCell,
+      createTextCell('px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant', postoCount),
+      actionsCell
+    );
+
+    fragment.appendChild(row);
+  });
+
+  tableBody.replaceChildren(fragment);
 
   if (tableBody.dataset.bound !== 'true') {
     tableBody.addEventListener('click', (event) => {
@@ -175,11 +250,6 @@ function renderSale(sale) {
 
     tableBody.dataset.bound = 'true';
   }
-}
-
-function escapeHtml(text) {
-  if (!text) return '';
-  return String(text).replace(/&/g, '&amp;').replace(/'/g, '&#39;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 function openCreateSalaModal() {
@@ -380,7 +450,10 @@ function renderSeatGrid() {
   if (!container) return;
 
   if (!seatLayoutSeats.length) {
-    container.innerHTML = '<p class="text-sm text-brand-on-surface-variant text-center">Usa "Genera" per creare la piantina</p>';
+    const emptyMessage = document.createElement('p');
+    emptyMessage.className = 'text-sm text-brand-on-surface-variant text-center';
+    emptyMessage.textContent = 'Usa "Genera" per creare la piantina';
+    container.replaceChildren(emptyMessage);
     if (countLabel) countLabel.textContent = '';
     return;
   }
@@ -394,17 +467,31 @@ function renderSeatGrid() {
 
   const activeCount = seatLayoutSeats.filter(s => s.isAttivo).length;
 
-  let html = '';
+  const fragment = document.createDocumentFragment();
+
   for (const [settore, seats] of Object.entries(groups)) {
     const maxFila = Math.max(...seats.map(s => s.fila));
     const maxNumero = Math.max(...seats.map(s => s.numero));
 
-    html += `<div class="mb-4"><p class="text-xs font-semibold text-brand-on-surface-variant mb-2 uppercase tracking-wider">${settore}</p>`;
-    html += '<div class="flex flex-col items-center gap-2">';
+    const settoreBlock = document.createElement('div');
+    settoreBlock.className = 'mb-4';
+
+    const settoreTitle = document.createElement('p');
+    settoreTitle.className = 'text-xs font-semibold text-brand-on-surface-variant mb-2 uppercase tracking-wider';
+    settoreTitle.textContent = settore;
+
+    const settoreGrid = document.createElement('div');
+    settoreGrid.className = 'flex flex-col items-center gap-2';
 
     for (let r = 1; r <= maxFila; r++) {
-      html += '<div class="flex items-center gap-2">';
-      html += `<span class="text-xs text-brand-on-surface-variant w-6 text-right">${String.fromCharCode(64 + r)}</span>`;
+      const row = document.createElement('div');
+      row.className = 'flex items-center gap-2';
+
+      const rowLabel = document.createElement('span');
+      rowLabel.className = 'text-xs text-brand-on-surface-variant w-6 text-right';
+      rowLabel.textContent = String.fromCharCode(64 + r);
+      row.appendChild(rowLabel);
+
       for (let c = 1; c <= maxNumero; c++) {
         const seat = seats.find(s => s.fila === r && s.numero === c);
         if (seat) {
@@ -412,19 +499,28 @@ function renderSeatGrid() {
           if (!seat.isAttivo) seatClass = 'seat-inactive';
           else if (seat.isWheelchair) seatClass = 'seat-wheelchair';
 
-          html += `<button type="button" data-seat-index="${seat._idx}" 
-            class="seat-btn ${seatClass} w-7 h-7 rounded text-[10px] font-medium transition-colors"
-            title="Fila ${seat.fila} Posto ${seat.numero}${seat.isWheelchair ? ' ♿' : ''}${!seat.isAttivo ? ' (disattivato)' : ''}">${seat.numero}</button>`;
+          const seatButton = document.createElement('button');
+          seatButton.type = 'button';
+          seatButton.dataset.seatIndex = String(seat._idx);
+          seatButton.className = `seat-btn ${seatClass} w-7 h-7 rounded text-[10px] font-medium transition-colors`;
+          seatButton.title = `Fila ${seat.fila} Posto ${seat.numero}${seat.isWheelchair ? ' ♿' : ''}${!seat.isAttivo ? ' (disattivato)' : ''}`;
+          seatButton.textContent = String(seat.numero);
+          row.appendChild(seatButton);
         } else {
-          html += '<span class="w-7 h-7"></span>';
+          const placeholder = document.createElement('span');
+          placeholder.className = 'w-7 h-7';
+          row.appendChild(placeholder);
         }
       }
-      html += '</div>';
+
+      settoreGrid.appendChild(row);
     }
-    html += '</div></div>';
+
+    settoreBlock.append(settoreTitle, settoreGrid);
+    fragment.appendChild(settoreBlock);
   }
 
-  container.innerHTML = html;
+  container.replaceChildren(fragment);
   if (countLabel) countLabel.textContent = `Totale posti: ${seatLayoutSeats.length} (attivi: ${activeCount})`;
 
   if (container.dataset.bound !== 'true') {

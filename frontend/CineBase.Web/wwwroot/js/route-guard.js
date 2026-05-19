@@ -108,31 +108,10 @@ var RouteGuard = (function () {
     return window.Auth || null;
   }
 
-  function ensurePendingStyle() {
-    if (typeof document === 'undefined') return;
-    if (document.getElementById('route-guard-pending-style')) return;
-
-    var style = document.createElement('style');
-    style.id = 'route-guard-pending-style';
-    style.textContent = '' +
-      '@keyframes routeGuardSpin{to{transform:rotate(360deg)}}' +
-      'html[data-route-guard-pending="true"]{background:var(--route-guard-surface,#0f172a)}' +
-      'html[data-route-guard-pending="true"] body{visibility:hidden}' +
-      'html[data-route-guard-pending="true"]::before{' +
-      'content:"";position:fixed;left:50%;top:50%;width:2.5rem;height:2.5rem;' +
-      'margin-left:-1.25rem;margin-top:-1.25rem;border-radius:9999px;' +
-      'border:3px solid rgba(148,163,184,.35);border-top-color:#d4af37;' +
-      'animation:routeGuardSpin .8s linear infinite;z-index:2147483647}' +
-      '@media (prefers-color-scheme: light){html[data-route-guard-pending="true"]{background:var(--route-guard-surface,#f8fafc)}}';
-
-    (document.head || document.documentElement).appendChild(style);
-  }
-
   function setPending(isPending) {
     if (typeof document === 'undefined' || !document.documentElement) return;
 
     if (isPending) {
-      ensurePendingStyle();
       document.documentElement.setAttribute('data-route-guard-pending', 'true');
       return;
     }

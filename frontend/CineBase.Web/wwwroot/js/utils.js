@@ -67,7 +67,6 @@ function handleApiError(error) {
 function showToast(message, type = 'success') {
   const toastContainer = document.getElementById('toast-container');
   if (!toastContainer) return;
-  toastContainer.style.zIndex = '9999';
   toastContainer.setAttribute('aria-live', 'polite');
   
   const colors = {
