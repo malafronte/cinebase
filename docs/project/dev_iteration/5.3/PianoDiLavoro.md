@@ -29,7 +29,7 @@ Portare CineBase da uno stato "funzionante ma poco hardenizzato" a uno stato in 
 | FASE 2.1 - Bugfix applicativi post-hardening frontend | **Completata** | Dashboard admin riallineata ai prossimi show con paginazione sintetica; rimossi placeholder vuoti; hardening dei binding click nelle CRUD admin (`cinema`, `categorie`, `registi`, `films`, `sale`, `shows`); checkout Stripe hosted non resta più indefinitamente in `CheckoutInProgress` dopo abbandono/scadenza |
 | FASE 2.2 - Fix UX auth post-verifica email | **Completata** | Contrasto e feedback delle notifiche auth riallineati su `/registrati` e `/accedi`; introdotta modale di conferma registrazione, stato di invio sul reinvio link e fix CSS perché `hidden` resti autorevole |
 | FASE 2.3.0 - Chiusura modello pricing per tipologia posto | **Completata** | Decisione documentale chiusa: categorie `Platea/Galleria/Vip/Access`, default `base/base/+20%/-20%`, mapping marker esistenti e separazione esplicita tra listino base e futuro layer sconti |
-| FASE 2.3.1 - Modello dati e migrazione listino show | **Proposta** | Introduce categoria posto esplicita e listino prezzi per show/categoria con default `Platea = Galleria`, `Vip = +20%` |
+| FASE 2.3.1 - Modello dati e migrazione listino show | **Completata** | `SeatCategory` enum, `ShowSeatPrice` entità, snapshot hold, migration schema + migration dati di backfill; `ShowService`, `SeatHoldService`, `CheckoutService`, `BigliettoService`, `PagamentoService` riallineati al nuovo pricing; DTO estesi; suite **456/456 PASS** |
 | FASE 2.3.2 - CRUD show admin e rigenerazione programmazione | **Proposta** | Backoffice `/shows` e `FilmApiSeeder` devono configurare/generare lo stesso listino per categoria posto |
 | FASE 2.3.3 - Checkout, ordini, ticket e frontend prenotazione | **Proposta** | Seat map e totale ordine passano da prezzo unico show-wide a prezzo reale per posto selezionato |
 | FASE 2.3.4 - Regression suite e documentazione pricing | **Proposta** | Test automatici e documentazione operativa consolidano il nuovo pricing base e preparano le future scontistiche |
@@ -281,6 +281,28 @@ Introdurre un modello persistente che supporti prezzi per tipologia posto senza 
 - `docs/project/dev_iteration/5.3/PropostaTecnicaPricingSeatCategoryEListinoShow.md`
 - `docs/project/dev_iteration/5.3/PropostaImplementationReadyPricingSeatCategoryEListinoShow.md`
 - `docs/project/dev_iteration/5.3/ReviewCriticaPropostaPricingSeatBased.md`
+
+## Esito
+
+- `backend/FilmAPI/Model/SeatCategory.cs`: nuovo enum con valori `Platea=0`, `Galleria=1`, `Vip=2`, `Access=3`.
+- `backend/FilmAPI/Model/ShowSeatPrice.cs`: nuova entità con `Id`, `ShowId`, `SeatCategory`, `PrezzoBase` e vincolo univoco `(ShowId, SeatCategory)`.
+- `backend/FilmAPI/Model/SalaPosto.cs`: aggiunto `SeatCategory` con default `Platea`, separato da `Settore` (layout) e `IsWheelchair` (accessibilità).
+- `backend/FilmAPI/Model/Show.cs`: aggiunta collection `SeatPrices`.
+- `backend/FilmAPI/Model/ShowPostoStato.cs`: aggiunti campi snapshot nullable `SeatCategorySnapshot`, `PrezzoBaseSnapshot`, `SupplementoSalaSnapshot`, `PrezzoTotaleSnapshot`.
+- `backend/FilmAPI/Model/Biglietto.cs`: aggiunto `SeatCategory`.
+- `backend/FilmAPI/Data/FilmDbContext.cs`: aggiunto `DbSet<ShowSeatPrice>`, configurazione EF con indice univoco e cascade delete.
+- `backend/FilmAPI/Services/ShowSeatPricingPolicy.cs`: policy centralizzata con `BuildDefaults(...)` (Platea=base, Galleria=base, Vip=+20%, Access=-20%) e `InferSeatCategoryFromSettoreAndWheelchair(...)` per backfill.
+- `backend/FilmAPI/Services/SalaService.cs`: lettura/scrittura `SeatCategory` su `SalaPostoDTO` con fallback automatico da `Settore`/`IsWheelchair`.
+- `backend/FilmAPI/Services/ShowService.cs`: creazione automatica `ShowSeatPrice` su `CreateAsync`/`UpdateAsync`; `MapToDTO` include `SeatPrices`, `PrezzoMinimo`, `PrezzoMassimo`.
+- `backend/FilmAPI/Services/SeatHoldService.cs`: `GetSeatMapAsync` legge pricing da `ShowSeatPrice` per categoria posto; `CreateHoldAsync` snapshotizza categoria e prezzi su `ShowPostoStato`.
+- `backend/FilmAPI/Services/CheckoutService.cs`: `CreateOrdineAsync` somma `PrezzoTotaleSnapshot` per totale ordine; mapping DTO include `SeatCategory`.
+- `backend/FilmAPI/Services/PagamentoService.cs`: `CalculateTotalFromHoldStates` usa prezzi snapshot; mapping checkout status include `SeatCategory`.
+- `backend/FilmAPI/Services/BigliettoService.cs`: `EmitTicketsForOrderAsync` usa prezzi snapshot e `SalaPosto.SeatCategory`; `MapToTicketPdfModel` e `MapToValidationLookup` includono `SeatCategory`.
+- `backend/FilmAPI/DTO/ShowDTO.cs`, `CheckoutDTO.cs`, `SalaDTO.cs`, `BigliettoDTO.cs`, `ProgrammazioneDTO.cs`: estesi con `SeatCategory`, `ShowSeatPriceDTO`, `SeatPrices`, `PrezzoMinimo`, `PrezzoMassimo`, prezzi per posto in `SeatInfoDTO`.
+- `backend/FilmAPI/Migrations/20260520174125_AddSeatCategoryAndShowSeatPrices.cs`: migration schema per colonne snapshot, `SeatCategory` e tabella `ShowSeatPrices`.
+- `backend/FilmAPI/Migrations/20260520175510_BackfillSeatCategoryAndShowSeatPrices.cs`: migration dati per backfill `SalaPosti.SeatCategory`, creazione listino `ShowSeatPrices` per show legacy e riallineamento `Biglietti.SeatCategory`.
+- `backend/FilmAPI/Data/DataSeeder.cs`: il seed dev continua a generare `ShowSeatPrice` per gli show creati in ambiente `Development`, ma il backfill dei dati legacy 2.3.1 non vive più nel seeder ed è ora completamente migration-driven.
+- Suite test completa: **456/456 PASS, 0 FAIL, 0 SKIP**.
 
 ---
 

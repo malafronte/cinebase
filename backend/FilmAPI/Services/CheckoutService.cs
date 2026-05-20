@@ -70,7 +70,8 @@ public class CheckoutService : ICheckoutService
         var prezzoPerPosto = TicketPriceNormalizer.NormalizeUnitPrice(show.PrezzoBase)
             + TicketPriceNormalizer.NormalizeUnitPrice(show.SupplementoSala);
         var numeroBiglietti = statiHold.Count;
-        var totaleLordo = prezzoPerPosto * numeroBiglietti;
+        var totaleLordo = statiHold.Sum(s =>
+            s.PrezzoTotaleSnapshot ?? prezzoPerPosto);
 
         var codiceOrdine = $"ORD-{DateTime.UtcNow:yyyyMMddHHmmss}-{Guid.NewGuid().ToString("N")[..8]}";
 
@@ -268,6 +269,7 @@ public class CheckoutService : ICheckoutService
                     Id = b.Id,
                     SalaPostoId = b.SalaPostoId,
                     CodiceBiglietto = b.CodiceBiglietto,
+                    SeatCategory = b.SeatCategory.ToString(),
                     Settore = b.SalaPosto?.Settore ?? string.Empty,
                     Fila = b.SalaPosto?.Fila ?? 0,
                     Numero = b.SalaPosto?.Numero ?? 0,
@@ -291,6 +293,7 @@ public class CheckoutService : ICheckoutService
             CinemaNome = ticket.Show?.Cinema?.Nome ?? string.Empty,
             SalaNome = ticket.Show?.Sala?.Nome ?? $"Sala {ticket.Show?.Sala?.NumeroProgressivo}",
             StartAtUtc = ticket.Show?.StartAtUtc ?? default,
+            SeatCategory = ticket.SeatCategory.ToString(),
             Settore = ticket.SalaPosto?.Settore ?? string.Empty,
             Fila = ticket.SalaPosto?.Fila ?? 0,
             Numero = ticket.SalaPosto?.Numero ?? 0,
@@ -313,6 +316,7 @@ public class CheckoutService : ICheckoutService
             CinemaNome = summary.CinemaNome,
             SalaNome = summary.SalaNome,
             StartAtUtc = summary.StartAtUtc,
+            SeatCategory = summary.SeatCategory,
             Settore = summary.Settore,
             Fila = summary.Fila,
             Numero = summary.Numero,

@@ -63,6 +63,8 @@ public class FilmSchedaShowItemDTO
     public DateTime StartAtUtc { get; set; }
     public decimal PrezzoBase { get; set; }
     public decimal SupplementoSala { get; set; }
+    public decimal PrezzoMinimo { get; set; }
+    public decimal PrezzoMassimo { get; set; }
     public int SalaId { get; set; }
     public string? SalaNome { get; set; }
     public int SalaNumeroProgressivo { get; set; }

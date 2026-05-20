@@ -49,6 +49,16 @@ public class BigliettoService : IBigliettoService
         foreach (var seatState in seatStates.Where(s => !existingSeatIdSet.Contains(s.SalaPostoId)))
         {
             var ticketCode = await GenerateUniqueTicketCodeAsync();
+            var prezzoBase = TicketPriceNormalizer.NormalizeUnitPrice(
+                seatState.PrezzoBaseSnapshot ?? ordine.Show?.PrezzoBase ?? 0m);
+            var supplemento = TicketPriceNormalizer.NormalizeUnitPrice(
+                seatState.SupplementoSalaSnapshot ?? ordine.Show?.SupplementoSala ?? 0m);
+            var prezzoTotale = TicketPriceNormalizer.NormalizeUnitPrice(
+                seatState.PrezzoTotaleSnapshot ?? (prezzoBase + supplemento));
+            var seatCategory = seatState.SeatCategorySnapshot
+                ?? seatState.SalaPosto?.SeatCategory
+                ?? SeatCategory.Platea;
+
             _db.Biglietti.Add(new Biglietto
             {
                 OrdineId = ordine.Id,
@@ -57,10 +67,10 @@ public class BigliettoService : IBigliettoService
                 UserId = ordine.UserId,
                 CodiceBiglietto = ticketCode,
                 BarcodeValue = ticketCode,
-                PrezzoBase = TicketPriceNormalizer.NormalizeUnitPrice(ordine.Show?.PrezzoBase ?? 0m),
-                Supplemento = TicketPriceNormalizer.NormalizeUnitPrice(ordine.Show?.SupplementoSala ?? 0m),
-                PrezzoTotale = TicketPriceNormalizer.NormalizeUnitPrice(ordine.Show?.PrezzoBase ?? 0m)
-                    + TicketPriceNormalizer.NormalizeUnitPrice(ordine.Show?.SupplementoSala ?? 0m),
+                SeatCategory = seatCategory,
+                PrezzoBase = prezzoBase,
+                Supplemento = supplemento,
+                PrezzoTotale = prezzoTotale,
                 Stato = BigliettoState.Issued
             });
         }
@@ -157,6 +167,7 @@ public class BigliettoService : IBigliettoService
             CodiceOrdine = ordine.CodiceOrdine,
             CodiceBiglietto = ticket.CodiceBiglietto,
             BarcodeValue = ticket.BarcodeValue,
+            SeatCategory = ticket.SeatCategory.ToString(),
             ValidationUrl = BuildValidationUrl(ticket.CodiceBiglietto),
             FilmTitolo = show?.Film?.Titolo ?? string.Empty,
             StartAtUtc = show?.StartAtUtc ?? default,
@@ -190,6 +201,7 @@ public class BigliettoService : IBigliettoService
             CinemaId = show?.CinemaId ?? ticket.ValidatoCinemaId ?? 0,
             CodiceBiglietto = ticket.CodiceBiglietto,
             BarcodeValue = ticket.BarcodeValue,
+            SeatCategory = ticket.SeatCategory.ToString(),
             FilmTitolo = show?.Film?.Titolo ?? string.Empty,
             CinemaNome = cinema?.Nome ?? string.Empty,
             CinemaCitta = cinema?.Citta ?? string.Empty,

@@ -119,6 +119,9 @@ namespace FilmAPI.Migrations
                     b.Property<int>("SalaPostoId")
                         .HasColumnType("int");
 
+                    b.Property<int>("SeatCategory")
+                        .HasColumnType("int");
+
                     b.Property<int>("ShowId")
                         .HasColumnType("int");
 
@@ -854,6 +857,9 @@ namespace FilmAPI.Migrations
                     b.Property<int>("SalaId")
                         .HasColumnType("int");
 
+                    b.Property<int>("SeatCategory")
+                        .HasColumnType("int");
+
                     b.Property<string>("Settore")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -1006,17 +1012,29 @@ namespace FilmAPI.Migrations
                     b.Property<int?>("OrdineId")
                         .HasColumnType("int");
 
+                    b.Property<decimal?>("PrezzoBaseSnapshot")
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<decimal?>("PrezzoTotaleSnapshot")
+                        .HasColumnType("decimal(10,2)");
+
                     b.Property<int>("SalaPostoId")
                         .HasColumnType("int");
 
                     b.Property<DateTime?>("ScadeAtUtc")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<int?>("SeatCategorySnapshot")
+                        .HasColumnType("int");
+
                     b.Property<int>("ShowId")
                         .HasColumnType("int");
 
                     b.Property<int>("Stato")
                         .HasColumnType("int");
+
+                    b.Property<decimal?>("SupplementoSalaSnapshot")
+                        .HasColumnType("decimal(10,2)");
 
                     b.Property<DateTime>("UpdatedAtUtc")
                         .HasColumnType("datetime(6)");
@@ -1040,6 +1058,31 @@ namespace FilmAPI.Migrations
                         .IsUnique();
 
                     b.ToTable("ShowPostiStato");
+                });
+
+            modelBuilder.Entity("FilmAPI.Model.ShowSeatPrice", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("PrezzoBase")
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<int>("SeatCategory")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ShowId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ShowId", "SeatCategory")
+                        .IsUnique();
+
+                    b.ToTable("ShowSeatPrices");
                 });
 
             modelBuilder.Entity("FilmAPI.Model.User", b =>
@@ -1713,6 +1756,17 @@ namespace FilmAPI.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("FilmAPI.Model.ShowSeatPrice", b =>
+                {
+                    b.HasOne("FilmAPI.Model.Show", "Show")
+                        .WithMany("SeatPrices")
+                        .HasForeignKey("ShowId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Show");
+                });
+
             modelBuilder.Entity("FilmAPI.Model.User", b =>
                 {
                     b.HasOne("FilmAPI.Model.Cinema", "CinemaPreferito")
@@ -1832,6 +1886,8 @@ namespace FilmAPI.Migrations
                     b.Navigation("Ordini");
 
                     b.Navigation("PostiStato");
+
+                    b.Navigation("SeatPrices");
                 });
 
             modelBuilder.Entity("FilmAPI.Model.ShowCancellation", b =>

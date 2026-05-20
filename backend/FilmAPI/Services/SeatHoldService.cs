@@ -30,6 +30,7 @@ public class SeatHoldService : ISeatHoldService
             .Include(s => s.Sala)
             .Include(s => s.Film)
             .Include(s => s.Cinema)
+            .Include(s => s.SeatPrices)
             .FirstOrDefaultAsync(s => s.Id == showId);
 
         if (show == null)
@@ -47,6 +48,13 @@ public class SeatHoldService : ISeatHoldService
             .ToListAsync();
 
         var statiDict = stati.ToDictionary(sps => sps.SalaPostoId);
+
+        var priceByCategory = BuildPriceByCategory(show);
+        var supplemento = TicketPriceNormalizer.NormalizeUnitPrice(show.SupplementoSala);
+
+        var allPrices = priceByCategory.Values.Select(v => v + supplemento).ToList();
+        var prezzoMinimo = allPrices.Count > 0 ? allPrices.Min() : 0m;
+        var prezzoMassimo = allPrices.Count > 0 ? allPrices.Max() : 0m;
 
         var seatInfos = new List<SeatInfoDTO>();
         DateTime? myScadeAtUtc = null;
@@ -82,14 +90,21 @@ public class SeatHoldService : ISeatHoldService
                 }
             }
 
+            var categoriaPrezzo = priceByCategory.GetValueOrDefault(posto.SeatCategory, 0m);
+            var prezzoTotalePosto = categoriaPrezzo + supplemento;
+
             seatInfos.Add(new SeatInfoDTO
             {
                 SalaPostoId = posto.Id,
                 Settore = posto.Settore,
+                SeatCategory = posto.SeatCategory.ToString(),
                 Fila = posto.Fila,
                 Numero = posto.Numero,
                 IsWheelchair = posto.IsWheelchair,
-                Stato = status
+                Stato = status,
+                PrezzoBase = categoriaPrezzo,
+                SupplementoSala = supplemento,
+                PrezzoTotale = prezzoTotalePosto
             });
         }
 
@@ -101,7 +116,9 @@ public class SeatHoldService : ISeatHoldService
             SalaNome = show.Sala!.Nome ?? $"Sala {show.Sala.NumeroProgressivo}",
             StartAtUtc = show.StartAtUtc,
             PrezzoBase = TicketPriceNormalizer.NormalizeUnitPrice(show.PrezzoBase),
-            SupplementoSala = TicketPriceNormalizer.NormalizeUnitPrice(show.SupplementoSala),
+            SupplementoSala = supplemento,
+            PrezzoMinimo = prezzoMinimo,
+            PrezzoMassimo = prezzoMassimo,
             ScadeAtUtc = myScadeAtUtc,
             Posti = seatInfos
         };
@@ -124,6 +141,7 @@ public class SeatHoldService : ISeatHoldService
 
         var show = await _db.Shows
             .Include(s => s.Sala)
+            .Include(s => s.SeatPrices)
             .FirstOrDefaultAsync(s => s.Id == showId);
 
         if (show == null)
@@ -193,9 +211,18 @@ public class SeatHoldService : ISeatHoldService
         }
 
         var holdToken = $"{userId}_{showId}_{Guid.NewGuid():N}";
+        var priceByCategory = BuildPriceByCategory(show);
+        var supplemento = TicketPriceNormalizer.NormalizeUnitPrice(show.SupplementoSala);
+        var postiById = postiValidi.ToDictionary(p => p.Id);
 
         foreach (var postoId in postiDaAcquisire)
         {
+            var posto = postiById.GetValueOrDefault(postoId);
+            var categoriaPrezzo = posto != null
+                ? priceByCategory.GetValueOrDefault(posto.SeatCategory, 0m)
+                : 0m;
+            var prezzoTotalePosto = categoriaPrezzo + supplemento;
+
             var stato = statiEsistenti.FirstOrDefault(sps => sps.SalaPostoId == postoId);
             if (stato == null)
             {
@@ -207,7 +234,11 @@ public class SeatHoldService : ISeatHoldService
                     Stato = ShowPostoState.Hold,
                     HoldToken = holdToken,
                     ScadeAtUtc = expiresAt,
-                    UpdatedAtUtc = now
+                    UpdatedAtUtc = now,
+                    SeatCategorySnapshot = posto?.SeatCategory,
+                    PrezzoBaseSnapshot = categoriaPrezzo,
+                    SupplementoSalaSnapshot = supplemento,
+                    PrezzoTotaleSnapshot = prezzoTotalePosto
                 };
                 _db.ShowPostiStato.Add(stato);
             }
@@ -218,6 +249,10 @@ public class SeatHoldService : ISeatHoldService
                 stato.HoldToken = holdToken;
                 stato.ScadeAtUtc = expiresAt;
                 stato.UpdatedAtUtc = now;
+                stato.SeatCategorySnapshot = posto?.SeatCategory;
+                stato.PrezzoBaseSnapshot = categoriaPrezzo;
+                stato.SupplementoSalaSnapshot = supplemento;
+                stato.PrezzoTotaleSnapshot = prezzoTotalePosto;
             }
         }
 
@@ -305,5 +340,11 @@ public class SeatHoldService : ISeatHoldService
             _db.ShowPostiStato.RemoveRange(expired);
             await _db.SaveChangesAsync();
         }
+    }
+
+    private static Dictionary<SeatCategory, decimal> BuildPriceByCategory(Show show)
+    {
+        return ShowSeatPricingPolicy.BuildResolvedPriceMap(show.SeatPrices, show.PrezzoBase)
+            .ToDictionary(pair => pair.Key, pair => pair.Value);
     }
 }

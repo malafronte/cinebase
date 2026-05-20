@@ -263,6 +263,7 @@ public class ProgrammazioneService : IProgrammazioneService
         var nowUtc = DateTime.UtcNow;
         var shows = await _context.Shows
             .Include(s => s.Sala)
+            .Include(s => s.SeatPrices)
             .Where(s => s.State != ShowState.Cancelled && s.FilmId == filmId && s.StartAtUtc >= nowUtc)
             .OrderBy(s => s.StartAtUtc)
             .ThenBy(s => s.Sala!.TipoSala)
@@ -292,23 +293,33 @@ public class ProgrammazioneService : IProgrammazioneService
 
             foreach (var tipoGroup in groupedByTipoSala)
             {
-                var tipoDto = new FilmSchedaTipoSalaGroupDTO
-                {
-                    TipoSala = tipoGroup.Key,
-                    Shows = tipoGroup
-                        .OrderBy(s => s.StartAtUtc)
-                        .ThenBy(s => s.Sala!.NumeroProgressivo)
-                        .Select(s => new FilmSchedaShowItemDTO
+                var showItems = tipoGroup
+                    .OrderBy(s => s.StartAtUtc)
+                    .ThenBy(s => s.Sala!.NumeroProgressivo)
+                    .Select(s =>
+                    {
+                        var resolvedPrices = ShowSeatPricingPolicy.BuildResolvedPriceMap(s.SeatPrices, s.PrezzoBase);
+                        var supplemento = TicketPriceNormalizer.NormalizeUnitPrice(s.SupplementoSala);
+
+                        return new FilmSchedaShowItemDTO
                         {
                             ShowId = s.Id,
                             StartAtUtc = s.StartAtUtc,
-                            PrezzoBase = s.PrezzoBase,
-                            SupplementoSala = s.SupplementoSala,
+                            PrezzoBase = TicketPriceNormalizer.NormalizeUnitPrice(s.PrezzoBase),
+                            SupplementoSala = supplemento,
+                            PrezzoMinimo = resolvedPrices.Min(pair => pair.Value) + supplemento,
+                            PrezzoMassimo = resolvedPrices.Max(pair => pair.Value) + supplemento,
                             SalaId = s.SalaId,
                             SalaNome = s.Sala!.Nome,
                             SalaNumeroProgressivo = s.Sala.NumeroProgressivo
-                        })
-                        .ToList()
+                        };
+                    })
+                    .ToList();
+
+                var tipoDto = new FilmSchedaTipoSalaGroupDTO
+                {
+                    TipoSala = tipoGroup.Key,
+                    Shows = showItems
                 };
 
                 dateDto.GruppiPerTipoSala.Add(tipoDto);

@@ -62,7 +62,7 @@ public class PagamentoService : IPagamentoService
         var holdStates = await LoadOrderHoldStatesAsync(ordine.Id);
         ValidateHoldStatesForPendingPayment(ordine, holdStates);
 
-        var total = CalculateTotal(ordine.Show!, holdStates.Count);
+        var total = CalculateTotalFromHoldStates(holdStates, ordine.Show);
         var split = ComputePaymentSplit(metodo, total, ordine.User!.CreditoResiduo, dto.ImportoCreditoRichiesto);
 
         if (!string.IsNullOrWhiteSpace(ordine.StripePaymentIntentId)
@@ -541,7 +541,7 @@ public class PagamentoService : IPagamentoService
         ValidateHoldStatesForFinalization(ordine, holdStates);
 
         var now = DateTime.UtcNow;
-        var total = CalculateTotal(ordine.Show!, holdStates.Count);
+        var total = CalculateTotalFromHoldStates(holdStates, ordine.Show);
         ordine.TotaleLordo = total;
         ordine.NumeroBiglietti = holdStates.Count;
         ordine.StripePaymentIntentId ??= paymentIntentId;
@@ -638,6 +638,7 @@ public class PagamentoService : IPagamentoService
     {
         return await _db.ShowPostiStato
             .Include(s => s.SalaPosto)
+            .Include(s => s.Show)
             .Where(s => s.OrdineId == orderId)
             .OrderBy(s => s.SalaPostoId)
             .ToListAsync();
@@ -718,6 +719,26 @@ public class PagamentoService : IPagamentoService
             + TicketPriceNormalizer.NormalizeUnitPrice(show.SupplementoSala)) * numberOfSeats;
     }
 
+    private static decimal CalculateTotalFromHoldStates(List<ShowPostoStato> holdStates, Show? fallbackShow = null)
+    {
+        if (holdStates.Count == 0)
+            return 0m;
+
+        var total = holdStates.Sum(s =>
+            s.PrezzoTotaleSnapshot ?? 0m);
+
+        if (total == 0m)
+        {
+            var show = fallbackShow ?? holdStates[0].Show;
+            if (show is null)
+                throw new InvalidOperationException("Impossibile determinare il totale ordine: show mancante per il fallback legacy del pricing.");
+
+            return CalculateTotal(show, holdStates.Count);
+        }
+
+        return total;
+    }
+
     private static bool IsSucceeded(string? status)
     {
         return string.Equals(status, "succeeded", StringComparison.OrdinalIgnoreCase);
@@ -773,7 +794,7 @@ public class PagamentoService : IPagamentoService
         var holdStates = await LoadOrderHoldStatesAsync(ordine.Id);
         ValidateHoldStatesForPendingPayment(ordine, holdStates);
 
-        var total = CalculateTotal(ordine.Show!, holdStates.Count);
+        var total = CalculateTotalFromHoldStates(holdStates, ordine.Show);
         ordine.TotaleLordo = total;
         ordine.NumeroBiglietti = holdStates.Count;
 
@@ -988,6 +1009,7 @@ public class PagamentoService : IPagamentoService
                         Id = b.Id,
                         SalaPostoId = b.SalaPostoId,
                         CodiceBiglietto = b.CodiceBiglietto,
+                        SeatCategory = b.SeatCategory.ToString(),
                         Settore = b.SalaPosto?.Settore ?? string.Empty,
                         Fila = b.SalaPosto?.Fila ?? 0,
                         Numero = b.SalaPosto?.Numero ?? 0,

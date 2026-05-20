@@ -17,6 +17,8 @@ public class SeatMapDTO
     public DateTime StartAtUtc { get; set; }
     public decimal PrezzoBase { get; set; }
     public decimal SupplementoSala { get; set; }
+    public decimal PrezzoMinimo { get; set; }
+    public decimal PrezzoMassimo { get; set; }
     public DateTime? ScadeAtUtc { get; set; }
     public List<SeatInfoDTO> Posti { get; set; } = new();
 }
@@ -25,10 +27,14 @@ public class SeatInfoDTO
 {
     public int SalaPostoId { get; set; }
     public string Settore { get; set; } = string.Empty;
+    public string SeatCategory { get; set; } = string.Empty;
     public int Fila { get; set; }
     public int Numero { get; set; }
     public bool IsWheelchair { get; set; }
     public SeatStatus Stato { get; set; }
+    public decimal PrezzoBase { get; set; }
+    public decimal SupplementoSala { get; set; }
+    public decimal PrezzoTotale { get; set; }
 }
 
 public class SeatHoldRequestDTO

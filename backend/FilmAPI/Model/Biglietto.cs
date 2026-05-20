@@ -41,6 +41,9 @@ public class Biglietto
     public string BarcodeValue { get; set; } = string.Empty;
 
     [Required]
+    public SeatCategory SeatCategory { get; set; }
+
+    [Required]
     [Column(TypeName = "decimal(10,2)")]
     public decimal PrezzoBase { get; set; }
 

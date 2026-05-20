@@ -5,6 +5,7 @@ public class OrdineTicketSummaryDTO
     public int Id { get; set; }
     public int SalaPostoId { get; set; }
     public string CodiceBiglietto { get; set; } = string.Empty;
+    public string SeatCategory { get; set; } = string.Empty;
     public string Settore { get; set; } = string.Empty;
     public int Fila { get; set; }
     public int Numero { get; set; }
@@ -23,6 +24,7 @@ public class BigliettoSummaryDTO
     public string CinemaNome { get; set; } = string.Empty;
     public string SalaNome { get; set; } = string.Empty;
     public DateTime StartAtUtc { get; set; }
+    public string SeatCategory { get; set; } = string.Empty;
     public string Settore { get; set; } = string.Empty;
     public int Fila { get; set; }
     public int Numero { get; set; }
@@ -54,6 +56,7 @@ public class TicketValidationLookupDTO
     public int CinemaId { get; set; }
     public string CodiceBiglietto { get; set; } = string.Empty;
     public string BarcodeValue { get; set; } = string.Empty;
+    public string SeatCategory { get; set; } = string.Empty;
     public string FilmTitolo { get; set; } = string.Empty;
     public string CinemaNome { get; set; } = string.Empty;
     public string CinemaCitta { get; set; } = string.Empty;
@@ -87,6 +90,7 @@ public class TicketPdfModel
     public string CodiceOrdine { get; set; } = string.Empty;
     public string CodiceBiglietto { get; set; } = string.Empty;
     public string BarcodeValue { get; set; } = string.Empty;
+    public string SeatCategory { get; set; } = string.Empty;
     public string ValidationUrl { get; set; } = string.Empty;
     public string FilmTitolo { get; set; } = string.Empty;
     public DateTime StartAtUtc { get; set; }

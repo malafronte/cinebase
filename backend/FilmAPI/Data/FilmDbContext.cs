@@ -19,6 +19,7 @@ public class FilmDbContext : DbContext
     public DbSet<Sala> Sale { get; set; }
     public DbSet<SalaPosto> SalaPosti { get; set; }
     public DbSet<Show> Shows { get; set; }
+    public DbSet<ShowSeatPrice> ShowSeatPrices { get; set; }
     public DbSet<ShowPostoStato> ShowPostiStato { get; set; }
     public DbSet<Ordine> Ordini { get; set; }
     public DbSet<Biglietto> Biglietti { get; set; }
@@ -124,6 +125,17 @@ public class FilmDbContext : DbContext
                   .WithMany(f => f.Shows)
                   .HasForeignKey(s => s.FilmId)
                   .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ShowSeatPrice>(entity =>
+        {
+            entity.HasIndex(e => new { e.ShowId, e.SeatCategory })
+                  .IsUnique();
+
+            entity.HasOne(sp => sp.Show)
+                  .WithMany(s => s.SeatPrices)
+                  .HasForeignKey(sp => sp.ShowId)
+                  .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<ShowPostoStato>(entity =>

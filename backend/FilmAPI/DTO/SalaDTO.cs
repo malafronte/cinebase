@@ -37,6 +37,7 @@ public class SalaPostoDTO
     public int Id { get; set; }
     public int SalaId { get; set; }
     public string Settore { get; set; } = "PLATEA";
+    public string SeatCategory { get; set; } = "Platea";
     public int Fila { get; set; }
     public int Numero { get; set; }
     public int? PosX { get; set; }

@@ -56,6 +56,7 @@ public class Show
     [MaxLength(1000)]
     public string? CancellationPublicMessage { get; set; }
 
+    public ICollection<ShowSeatPrice> SeatPrices { get; set; } = new List<ShowSeatPrice>();
     public ICollection<ShowPostoStato> PostiStato { get; set; } = new List<ShowPostoStato>();
     public ICollection<Biglietto> Biglietti { get; set; } = new List<Biglietto>();
     public ICollection<Ordine> Ordini { get; set; } = new List<Ordine>();

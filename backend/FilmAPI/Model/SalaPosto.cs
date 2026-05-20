@@ -29,6 +29,9 @@ public class SalaPosto
     public int? PosY { get; set; }
 
     [Required]
+    public SeatCategory SeatCategory { get; set; } = SeatCategory.Platea;
+
+    [Required]
     public bool IsWheelchair { get; set; }
 
     [Required]

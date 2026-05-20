@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using FilmAPI.Data;
 using FilmAPI.Model;
+using FilmAPI.Services;
 
 using System.Globalization;
 
@@ -390,5 +391,17 @@ public class DataSeeder
 
         _context.Shows.AddRange(shows);
         await _context.SaveChangesAsync();
+
+        foreach (var show in shows)
+        {
+            if (!_context.ShowSeatPrices.Any(sp => sp.ShowId == show.Id))
+            {
+                var defaults = ShowSeatPricingPolicy.BuildDefaults(show.Id, show.PrezzoBase);
+                _context.ShowSeatPrices.AddRange(defaults);
+            }
+        }
+
+        await _context.SaveChangesAsync();
     }
+
 }

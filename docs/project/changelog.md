@@ -2,6 +2,46 @@
 
 ## 2026-05-20
 
+### Iterazione 5.3 - FASE 2.3.1 completata: modello dati e migrazione listino show
+
+#### Added - Modello dati pricing seat-based
+- `backend/FilmAPI/Model/SeatCategory.cs`: nuovo enum `Platea=0`, `Galleria=1`, `Vip=2`, `Access=3`.
+- `backend/FilmAPI/Model/ShowSeatPrice.cs`: nuova entità listino per show/categoria con indice univoco `(ShowId, SeatCategory)` e cascade delete.
+- `backend/FilmAPI/Services/ShowSeatPricingPolicy.cs`: policy centralizzata per default (Platea=base, Galleria=base, Vip=+20%, Access=-20%) e inferenza categoria da `Settore`/`IsWheelchair`.
+
+#### Changed - Estensioni entità esistenti
+- `backend/FilmAPI/Model/SalaPosto.cs`: aggiunto `SeatCategory` con default `Platea`, separato da `Settore` (layout) e `IsWheelchair` (accessibilità).
+- `backend/FilmAPI/Model/Show.cs`: aggiunta collection `SeatPrices`.
+- `backend/FilmAPI/Model/ShowPostoStato.cs`: aggiunti campi snapshot nullable (`SeatCategorySnapshot`, `PrezzoBaseSnapshot`, `SupplementoSalaSnapshot`, `PrezzoTotaleSnapshot`) per congelare il prezzo durante il flusso di acquisto.
+- `backend/FilmAPI/Model/Biglietto.cs`: aggiunto `SeatCategory` come snapshot storico.
+- `backend/FilmAPI/Data/FilmDbContext.cs`: aggiunto `DbSet<ShowSeatPrice>` e configurazione EF.
+
+#### Changed - Servizi riallineati al nuovo pricing
+- `backend/FilmAPI/Services/SalaService.cs`: lettura/scrittura `SeatCategory` con fallback automatico da `Settore`/`IsWheelchair`.
+- `backend/FilmAPI/Services/ShowService.cs`: creazione automatica `ShowSeatPrice` su create/update; `MapToDTO` include `SeatPrices`, `PrezzoMinimo`, `PrezzoMassimo`.
+- `backend/FilmAPI/Services/SeatHoldService.cs`: `GetSeatMapAsync` legge pricing da `ShowSeatPrice`; `CreateHoldAsync` snapshotizza prezzi su hold.
+- `backend/FilmAPI/Services/CheckoutService.cs`: totale ordine da somma `PrezzoTotaleSnapshot`; DTO includono `SeatCategory`.
+- `backend/FilmAPI/Services/PagamentoService.cs`: `CalculateTotalFromHoldStates` usa prezzi snapshot; checkout status include `SeatCategory`.
+- `backend/FilmAPI/Services/BigliettoService.cs`: emissione ticket da prezzi snapshot e `SalaPosto.SeatCategory`; PDF e validation lookup includono `SeatCategory`.
+
+#### Changed - DTO estesi
+- `backend/FilmAPI/DTO/ShowDTO.cs`: aggiunti `ShowSeatPriceDTO`, `SeatPrices`, `PrezzoMinimo`, `PrezzoMassimo`.
+- `backend/FilmAPI/DTO/CheckoutDTO.cs`: `SeatInfoDTO` espone `SeatCategory`, `PrezzoBase`, `SupplementoSala`, `PrezzoTotale`; `SeatMapDTO` espone `PrezzoMinimo`, `PrezzoMassimo`.
+- `backend/FilmAPI/DTO/SalaDTO.cs`: `SalaPostoDTO` espone `SeatCategory`.
+- `backend/FilmAPI/DTO/BigliettoDTO.cs`: `OrdineTicketSummaryDTO`, `BigliettoSummaryDTO`, `BigliettoDetailDTO`, `TicketValidationLookupDTO`, `TicketPdfModel` espongono `SeatCategory`.
+- `backend/FilmAPI/DTO/ProgrammazioneDTO.cs`: `FilmSchedaShowItemDTO` espone `PrezzoMinimo`, `PrezzoMassimo`.
+
+#### Changed - Migration e seed
+- `backend/FilmAPI/Migrations/20260520174125_AddSeatCategoryAndShowSeatPrices.cs`: aggiunta migration schema per `SeatCategory`, `ShowSeatPrice` e snapshot hold.
+- `backend/FilmAPI/Migrations/20260520175510_BackfillSeatCategoryAndShowSeatPrices.cs`: aggiunta migration dati per backfill `SalaPosti.SeatCategory`, inizializzazione `ShowSeatPrices` legacy e riallineamento `Biglietti.SeatCategory`.
+- `backend/FilmAPI/Data/DataSeeder.cs`: rimosso il backfill pricing 2.3.1 dal seeder; il seed dev continua a generare `ShowSeatPrice` per gli show creati in ambiente `Development`.
+
+#### Verified
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK**.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK**.
+- `dotnet build backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj`: **OK**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **456/456 PASS, 0 FAIL, 0 SKIP**.
+
 ### Iterazione 5.3 - FASE 2.3.0 completata: chiusura modello pricing seat-based
 
 #### Added - Deliverable documentali della fase

@@ -3,6 +3,12 @@ using System.Text.Json.Serialization;
 
 namespace FilmAPI.DTO;
 
+public class ShowSeatPriceDTO
+{
+    public string SeatCategory { get; set; } = string.Empty;
+    public decimal PrezzoBase { get; set; }
+}
+
 public class ShowDTO
 {
     public int Id { get; set; }
@@ -13,6 +19,9 @@ public class ShowDTO
     public int DurataMinutiSnapshot { get; set; }
     public decimal PrezzoBase { get; set; }
     public decimal SupplementoSala { get; set; }
+    public decimal PrezzoMinimo { get; set; }
+    public decimal PrezzoMassimo { get; set; }
+    public List<ShowSeatPriceDTO> SeatPrices { get; set; } = new();
     public string? FilmTitolo { get; set; }
     public string? CinemaNome { get; set; }
     public string? SalaNome { get; set; }
@@ -50,6 +59,7 @@ public class ShowCreateDTO
     public DateTime StartAtUtc { get; set; }
     public int? DurataMinutiSnapshot { get; set; }
     public decimal? PrezzoBase { get; set; }
+    public List<ShowSeatPriceDTO>? SeatPrices { get; set; }
 }
 
 public class ShowUpdateDTO
@@ -60,4 +70,5 @@ public class ShowUpdateDTO
     public DateTime? StartAtUtc { get; set; }
     public int? DurataMinutiSnapshot { get; set; }
     public decimal? PrezzoBase { get; set; }
+    public List<ShowSeatPriceDTO>? SeatPrices { get; set; }
 }

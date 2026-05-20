@@ -39,6 +39,17 @@ public class ShowPostoStato
     [ForeignKey(nameof(OrdineId))]
     public Ordine? Ordine { get; set; }
 
+    public SeatCategory? SeatCategorySnapshot { get; set; }
+
+    [Column(TypeName = "decimal(10,2)")]
+    public decimal? PrezzoBaseSnapshot { get; set; }
+
+    [Column(TypeName = "decimal(10,2)")]
+    public decimal? SupplementoSalaSnapshot { get; set; }
+
+    [Column(TypeName = "decimal(10,2)")]
+    public decimal? PrezzoTotaleSnapshot { get; set; }
+
     [Required]
     public DateTime UpdatedAtUtc { get; set; }
 }

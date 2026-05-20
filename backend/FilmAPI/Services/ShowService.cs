@@ -20,6 +20,7 @@ public class ShowService : IShowService
             .Include(s => s.Film)
             .Include(s => s.Cinema)
             .Include(s => s.Sala)
+            .Include(s => s.SeatPrices)
             .OrderBy(s => s.StartAtUtc)
             .Select(s => MapToDTO(s))
             .ToListAsync();
@@ -38,6 +39,7 @@ public class ShowService : IShowService
             .Include(s => s.Film)
             .Include(s => s.Cinema)
             .Include(s => s.Sala)
+            .Include(s => s.SeatPrices)
             .AsNoTracking()
             .AsQueryable();
 
@@ -97,6 +99,7 @@ public class ShowService : IShowService
             .Include(s => s.Film)
             .Include(s => s.Cinema)
             .Include(s => s.Sala)
+            .Include(s => s.SeatPrices)
             .FirstOrDefaultAsync(s => s.Id == id);
 
         if (show is null) return null;
@@ -149,6 +152,9 @@ public class ShowService : IShowService
         _context.Shows.Add(show);
         await _context.SaveChangesAsync();
 
+        ApplySeatPrices(show.Id, dto.SeatPrices, prezzoBase);
+        await _context.SaveChangesAsync();
+
         return await GetByIdAsync(show.Id)
             ?? throw new InvalidOperationException("Errore imprevisto dopo la creazione dello show.");
     }
@@ -196,6 +202,11 @@ public class ShowService : IShowService
         show.PrezzoBase = newPrezzoBase;
         show.SupplementoSala = TicketPriceNormalizer.NormalizeUnitPrice(sala.Supplemento);
 
+        if (dto.SeatPrices != null)
+        {
+            UpdateSeatPrices(show.Id, dto.SeatPrices, newPrezzoBase);
+        }
+
         await _context.SaveChangesAsync();
 
         return await GetByIdAsync(show.Id);
@@ -228,6 +239,7 @@ public class ShowService : IShowService
             .Include(s => s.Film)
             .Include(s => s.Cinema)
             .Include(s => s.Sala)
+            .Include(s => s.SeatPrices)
             .Where(s => s.CinemaId == cinemaId)
             .OrderBy(s => s.StartAtUtc)
             .Select(s => MapToDTO(s))
@@ -244,6 +256,7 @@ public class ShowService : IShowService
             .Include(s => s.Film)
             .Include(s => s.Cinema)
             .Include(s => s.Sala)
+            .Include(s => s.SeatPrices)
             .Where(s => s.FilmId == filmId)
             .OrderBy(s => s.StartAtUtc)
             .Select(s => MapToDTO(s))
@@ -263,6 +276,7 @@ public class ShowService : IShowService
             .Include(s => s.Film)
             .Include(s => s.Cinema)
             .Include(s => s.Sala)
+            .Include(s => s.SeatPrices)
             .Where(s => s.StartAtUtc >= dayStart && s.StartAtUtc < dayEnd)
             .OrderBy(s => s.StartAtUtc)
             .Select(s => MapToDTO(s))
@@ -337,8 +351,23 @@ public class ShowService : IShowService
         }
     }
 
-    private static ShowDTO MapToDTO(Show show)
+    internal static ShowDTO MapToDTO(Show show)
     {
+        var resolvedSeatPrices = ShowSeatPricingPolicy.BuildResolvedPriceMap(show.SeatPrices, show.PrezzoBase);
+        var seatPrices = resolvedSeatPrices
+            .OrderBy(sp => (int)sp.Key)
+            .Select(sp => new ShowSeatPriceDTO
+            {
+                SeatCategory = sp.Key.ToString(),
+                PrezzoBase = TicketPriceNormalizer.NormalizeUnitPrice(sp.Value)
+            })
+            .ToList();
+
+        var supplemento = TicketPriceNormalizer.NormalizeUnitPrice(show.SupplementoSala);
+
+        var prezzoMinimo = seatPrices.Min(sp => sp.PrezzoBase) + supplemento;
+        var prezzoMassimo = seatPrices.Max(sp => sp.PrezzoBase) + supplemento;
+
         return new ShowDTO
         {
             Id = show.Id,
@@ -348,7 +377,10 @@ public class ShowService : IShowService
             StartAtUtc = show.StartAtUtc,
             DurataMinutiSnapshot = show.DurataMinutiSnapshot,
             PrezzoBase = TicketPriceNormalizer.NormalizeUnitPrice(show.PrezzoBase),
-            SupplementoSala = TicketPriceNormalizer.NormalizeUnitPrice(show.SupplementoSala),
+            SupplementoSala = supplemento,
+            PrezzoMinimo = prezzoMinimo,
+            PrezzoMassimo = prezzoMassimo,
+            SeatPrices = seatPrices,
             FilmTitolo = show.Film?.Titolo,
             CinemaNome = show.Cinema?.Nome,
             SalaNome = show.Sala?.Nome,
@@ -358,5 +390,64 @@ public class ShowService : IShowService
             CancellationReason = show.CancellationReason,
             CancellationPublicMessage = show.CancellationPublicMessage
         };
+    }
+
+    private void ApplySeatPrices(int showId, List<ShowSeatPriceDTO>? seatPrices, decimal fallbackBasePrice)
+    {
+        var pricesToPersist = BuildSeatPricesToPersist(showId, seatPrices, fallbackBasePrice);
+        foreach (var seatPrice in pricesToPersist)
+        {
+            _context.ShowSeatPrices.Add(seatPrice);
+        }
+    }
+
+    private void UpdateSeatPrices(int showId, List<ShowSeatPriceDTO>? seatPrices, decimal fallbackBasePrice)
+    {
+        var existing = _context.ShowSeatPrices.Where(sp => sp.ShowId == showId).ToList();
+        _context.ShowSeatPrices.RemoveRange(existing);
+        ApplySeatPrices(showId, seatPrices, fallbackBasePrice);
+    }
+
+    private static IReadOnlyList<ShowSeatPrice> BuildSeatPricesToPersist(int showId, List<ShowSeatPriceDTO>? seatPrices, decimal fallbackBasePrice)
+    {
+        if (seatPrices == null || seatPrices.Count == 0)
+            return ShowSeatPricingPolicy.BuildDefaults(showId, fallbackBasePrice);
+
+        var pricesByCategory = new Dictionary<SeatCategory, decimal>();
+
+        foreach (var seatPrice in seatPrices)
+        {
+            if (!Enum.TryParse<SeatCategory>(seatPrice.SeatCategory, ignoreCase: true, out var category))
+                throw new ArgumentException($"Categoria posto non supportata: {seatPrice.SeatCategory}.");
+
+            if (pricesByCategory.ContainsKey(category))
+                throw new ArgumentException($"La categoria posto {category} è presente più di una volta nel listino show.");
+
+            var normalizedPrice = TicketPriceNormalizer.NormalizeUnitPrice(seatPrice.PrezzoBase);
+            if (normalizedPrice < 0m)
+                throw new ArgumentException($"Il prezzo base per la categoria {category} non può essere negativo.");
+
+            pricesByCategory[category] = normalizedPrice;
+        }
+
+        var missingCategories = ShowSeatPricingPolicy.SupportedCategories
+            .Where(category => !pricesByCategory.ContainsKey(category))
+            .Select(category => category.ToString())
+            .ToList();
+
+        if (missingCategories.Count > 0)
+        {
+            throw new ArgumentException(
+                $"Il listino show deve includere tutte le categorie supportate ({string.Join(", ", ShowSeatPricingPolicy.SupportedCategories)}). Mancano: {string.Join(", ", missingCategories)}.");
+        }
+
+        return ShowSeatPricingPolicy.SupportedCategories
+            .Select(category => new ShowSeatPrice
+            {
+                ShowId = showId,
+                SeatCategory = category,
+                PrezzoBase = pricesByCategory[category]
+            })
+            .ToList();
     }
 }

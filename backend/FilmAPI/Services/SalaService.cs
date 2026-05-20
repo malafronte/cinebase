@@ -143,10 +143,13 @@ public class SalaService : ISalaService
 
         foreach (var postoDto in dto.Posti)
         {
+            var seatCategory = ResolveSeatCategory(postoDto.SeatCategory, postoDto.Settore, postoDto.IsWheelchair);
+
             var posto = new SalaPosto
             {
                 SalaId = salaId,
                 Settore = string.IsNullOrWhiteSpace(postoDto.Settore) ? "PLATEA" : postoDto.Settore.Trim(),
+                SeatCategory = seatCategory,
                 Fila = postoDto.Fila,
                 Numero = postoDto.Numero,
                 PosX = postoDto.PosX,
@@ -178,6 +181,17 @@ public class SalaService : ISalaService
         };
     }
 
+    internal static SeatCategory ResolveSeatCategory(string? seatCategoryStr, string? settore, bool isWheelchair)
+    {
+        if (!string.IsNullOrWhiteSpace(seatCategoryStr) &&
+            Enum.TryParse<SeatCategory>(seatCategoryStr.Trim(), ignoreCase: true, out var parsed))
+        {
+            return parsed;
+        }
+
+        return ShowSeatPricingPolicy.InferSeatCategoryFromSettoreAndWheelchair(settore ?? string.Empty, isWheelchair);
+    }
+
     private static SalaPostoDTO MapPostoToDTO(SalaPosto posto)
     {
         return new SalaPostoDTO
@@ -185,6 +199,7 @@ public class SalaService : ISalaService
             Id = posto.Id,
             SalaId = posto.SalaId,
             Settore = posto.Settore,
+            SeatCategory = posto.SeatCategory.ToString(),
             Fila = posto.Fila,
             Numero = posto.Numero,
             PosX = posto.PosX,
