@@ -269,22 +269,24 @@ function buildState(options = {}) {
       cinemaNome: 'CineBase Milano Centro',
       salaNome: 'Sala 1',
       startAtUtc: iso(0, 20, 30),
-      prezzoBase: 9.5,
-      supplementoSala: 1.5,
+      prezzoBase: 10,
+      supplementoSala: 0,
+      prezzoMinimo: 0,
+      prezzoMassimo: 12,
       scadeAtUtc: futureIso(10),
       posti: [
-        { salaPostoId: 1, settore: 'PLATEA', fila: 1, numero: 1, isWheelchair: false, stato: 0 },
-        { salaPostoId: 2, settore: 'PLATEA', fila: 1, numero: 2, isWheelchair: false, stato: 0 },
-        { salaPostoId: 3, settore: 'PLATEA', fila: 1, numero: 3, isWheelchair: false, stato: 2 },
-        { salaPostoId: 4, settore: 'PLATEA', fila: 1, numero: 4, isWheelchair: true, stato: 0 },
-        { salaPostoId: 5, settore: 'PLATEA', fila: 2, numero: 1, isWheelchair: false, stato: 0 },
-        { salaPostoId: 6, settore: 'PLATEA', fila: 2, numero: 2, isWheelchair: false, stato: 0 },
-        { salaPostoId: 7, settore: 'PLATEA', fila: 2, numero: 3, isWheelchair: false, stato: 0 },
-        { salaPostoId: 8, settore: 'PLATEA', fila: 2, numero: 4, isWheelchair: false, stato: 0 },
-        { salaPostoId: 9, settore: 'GALLERIA', fila: 1, numero: 1, isWheelchair: false, stato: 0 },
-        { salaPostoId: 10, settore: 'GALLERIA', fila: 1, numero: 2, isWheelchair: false, stato: 3 },
-        { salaPostoId: 11, settore: 'GALLERIA', fila: 1, numero: 3, isWheelchair: false, stato: 0 },
-        { salaPostoId: 12, settore: 'GALLERIA', fila: 1, numero: 4, isWheelchair: false, stato: 0 }
+        { salaPostoId: 1, settore: 'PLATEA', seatCategory: 'Platea', fila: 1, numero: 1, isWheelchair: false, stato: 0, prezzoBase: 10, supplementoSala: 0, prezzoTotale: 10 },
+        { salaPostoId: 2, settore: 'PLATEA', seatCategory: 'Platea', fila: 1, numero: 2, isWheelchair: false, stato: 0, prezzoBase: 10, supplementoSala: 0, prezzoTotale: 10 },
+        { salaPostoId: 3, settore: 'PLATEA', seatCategory: 'Platea', fila: 1, numero: 3, isWheelchair: false, stato: 2, prezzoBase: 10, supplementoSala: 0, prezzoTotale: 10 },
+        { salaPostoId: 4, settore: 'ACCESS', seatCategory: 'Access', fila: 1, numero: 4, isWheelchair: true, stato: 0, prezzoBase: 0, supplementoSala: 0, prezzoTotale: 0 },
+        { salaPostoId: 5, settore: 'PLATEA', seatCategory: 'Platea', fila: 2, numero: 1, isWheelchair: false, stato: 0, prezzoBase: 10, supplementoSala: 0, prezzoTotale: 10 },
+        { salaPostoId: 6, settore: 'PLATEA', seatCategory: 'Platea', fila: 2, numero: 2, isWheelchair: false, stato: 0, prezzoBase: 10, supplementoSala: 0, prezzoTotale: 10 },
+        { salaPostoId: 7, settore: 'PLATEA', seatCategory: 'Platea', fila: 2, numero: 3, isWheelchair: false, stato: 0, prezzoBase: 10, supplementoSala: 0, prezzoTotale: 10 },
+        { salaPostoId: 8, settore: 'PLATEA', seatCategory: 'Platea', fila: 2, numero: 4, isWheelchair: false, stato: 0, prezzoBase: 10, supplementoSala: 0, prezzoTotale: 10 },
+        { salaPostoId: 9, settore: 'VIP', seatCategory: 'Vip', fila: 1, numero: 1, isWheelchair: false, stato: 0, prezzoBase: 12, supplementoSala: 0, prezzoTotale: 12 },
+        { salaPostoId: 10, settore: 'VIP', seatCategory: 'Vip', fila: 1, numero: 2, isWheelchair: false, stato: 3, prezzoBase: 12, supplementoSala: 0, prezzoTotale: 12 },
+        { salaPostoId: 11, settore: 'GALLERIA', seatCategory: 'Galleria', fila: 1, numero: 3, isWheelchair: false, stato: 0, prezzoBase: 10, supplementoSala: 0, prezzoTotale: 10 },
+        { salaPostoId: 12, settore: 'GALLERIA', seatCategory: 'Galleria', fila: 1, numero: 4, isWheelchair: false, stato: 0, prezzoBase: 10, supplementoSala: 0, prezzoTotale: 10 }
       ]
     }
   };
@@ -511,6 +513,12 @@ function normalizePrice(value) {
   const number = Number(value);
   if (!Number.isFinite(number)) return null;
   return Math.round(number * 100) / 100;
+}
+
+function findSeatInShow(state, showId, seatId) {
+  const seatMap = state.seatMaps[showId];
+  if (!seatMap) return null;
+  return seatMap.posti.find((seat) => Number(seat.salaPostoId) === Number(seatId)) || null;
 }
 
 function buildDefaultSeatPrices(basePrice) {
@@ -1031,6 +1039,8 @@ async function setupApiRoutes(page, state) {
         return;
       }
       const show = state.shows.find((item) => Number(item.id) === Number(hold.showId));
+      const selectedSeats = hold.salaPostoIds.map((seatId) => findSeatInShow(state, hold.showId, seatId));
+      const total = selectedSeats.reduce((sum, seat) => sum + Number(seat?.prezzoTotale || 0), 0);
       const created = {
         id: 999,
         showId: hold.showId,
@@ -1040,21 +1050,24 @@ async function setupApiRoutes(page, state) {
         salaNome: show?.salaNome || 'Sala',
         startAtUtc: show?.startAtUtc || iso(0, 20, 30),
         numeroBiglietti: hold.salaPostoIds.length,
-        totaleLordo: hold.salaPostoIds.length * 11,
-        importoCarta: hold.salaPostoIds.length * 11,
+        totaleLordo: total,
+        importoCarta: total,
         importoCredito: 0,
         stato: 'Pending',
         ticketEmailSentAtUtc: null,
         ticketEmailLastError: null,
-        biglietti: hold.salaPostoIds.map((seatId, index) => ({
-          id: 9900 + index,
-          settore: 'Platea',
-          fila: 'A',
-          numero: index + 1,
-          codiceBiglietto: `NEW-${seatId}`,
-          prezzoTotale: 11,
-          stato: 'Issued'
-        }))
+        biglietti: hold.salaPostoIds.map((seatId, index) => {
+          const seat = selectedSeats[index];
+          return {
+            id: 9900 + index,
+            settore: seat?.settore || 'Platea',
+            fila: seat?.fila ? String(seat.fila) : 'A',
+            numero: seat?.numero || index + 1,
+            codiceBiglietto: `NEW-${seatId}`,
+            prezzoTotale: Number(seat?.prezzoTotale || 0),
+            stato: 'Issued'
+          };
+        })
       };
       state.orders.push(created);
       await fulfillJson(route, clone(created), 201);
@@ -2179,14 +2192,25 @@ test.describe('Frontend Browser Audit', () => {
 
     await page.goto('/prenotazione/posti/100', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#main-content')).toBeVisible();
+    await expect(page.locator('#show-prezzo')).toHaveText(/Prezzo: da 0,00\s€ a 12,00\s€\/posto/);
     await expect(page.locator('#summary-count')).toHaveText('0');
     await page.click('[data-seat-id="1"]');
     await expect(page.locator('#summary-count')).toHaveText('1');
+    await expect(page.locator('#selected-seats-list')).toContainText('Platea Fila 1, Posto 1');
+    await expect(page.locator('#summary-total')).toHaveText(/10,00\s€/);
     await expect(page.locator('#countdown-card')).toBeVisible();
     await page.click('[data-seat-id="4"]');
     await expect(page.locator('#summary-count')).toHaveText('2');
+    await expect(page.locator('#selected-seats-list')).toContainText('Access Fila 1, Posto 4');
+    await expect(page.locator('#selected-seats-list')).toContainText(/0,00\s€/);
+    await expect(page.locator('#summary-total')).toHaveText(/10,00\s€/);
     await page.click('[data-seat-id="1"]');
     await expect(page.locator('#summary-count')).toHaveText('1');
+    await expect(page.locator('#summary-total')).toHaveText(/0,00\s€/);
+    await page.click('[data-seat-id="9"]');
+    await expect(page.locator('#summary-count')).toHaveText('2');
+    await expect(page.locator('#selected-seats-list')).toContainText('Vip Fila 1, Posto 1');
+    await expect(page.locator('#summary-total')).toHaveText(/12,00\s€/);
 
     diagnostics();
 

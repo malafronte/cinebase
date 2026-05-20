@@ -202,6 +202,7 @@ const pageStateMatrix = [
     targetCoverage: 0.9,
     states: [
       { id: 'anonymous-redirect', description: 'redirect to login when unauthenticated', coveredBy: [auditTests.acquistaAnonymous] },
+      { id: 'public-price-range', description: 'public show price range reflects real seat prices including zero', coveredBy: [auditTests.acquistaAuthenticated] },
       { id: 'seatmap-render', description: 'seat map and summary render', coveredBy: [auditTests.acquistaAuthenticated] },
       { id: 'seat-selection-hold', description: 'seat selection creates hold and countdown', coveredBy: [auditTests.acquistaAuthenticated] },
       { id: 'multi-seat-summary', description: 'multiple seats update summary', coveredBy: [auditTests.acquistaAuthenticated] },

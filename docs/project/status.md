@@ -62,11 +62,42 @@ Riferimenti architetturali 5.2 che restano autorevoli:
 | FASE 2.3.0 - Chiusura modello pricing per tipologia posto | **Completata** | 2026-05-20 | Decisione documentale chiusa: categorie `Platea/Galleria/Vip/Access`, default `base/base/+20%/-20%`, mapping marker esistenti e separazione esplicita tra listino base e futuro layer sconti |
 | FASE 2.3.1 - Modello dati e migrazione listino show | **Completata** | 2026-05-20 | `SeatCategory` enum, `ShowSeatPrice` entità, snapshot hold, migration schema + migration dati di backfill; `ShowService`, `SeatHoldService`, `CheckoutService`, `BigliettoService`, `PagamentoService` riallineati; DTO estesi; suite **456/456 PASS** |
 | FASE 2.3.2 - CRUD show admin e rigenerazione programmazione | **Completata** | 2026-05-20 | Modale show admin con 4 input listino (Platea/Galleria/Vip/Access), tabella con range `da X a Y` e policy centralizzata condivisa con il seeder; follow-up review chiuso con fix su payload parziali/default, update di `Prezzo Base` che rigenera i prezzi default-derived senza perdere gli override custom e rerun seeder che riallinea sempre `ShowSeatPrice`; regressioni mirate backend **34/34 PASS** e browser **1/1 PASS** |
-| FASE 2.3.3 - Checkout, ordini, ticket e frontend prenotazione | **Proposta** | 2026-05-20 | Seat map e totale ordine passano da prezzo unico show-wide a prezzo reale per posto, con snapshot su hold per congelare il prezzo durante il flusso |
+| FASE 2.3.3 - Checkout, ordini, ticket e frontend prenotazione | **Completata** | 2026-05-20 | Seat map e totale ordine passano da prezzo unico show-wide a prezzo reale per posto, con snapshot su hold per congelare il prezzo durante il flusso; follow-up chiuso su range pubblico calcolato dai posti reali e sul caso `€0`; regressioni backend/browser aggiunte |
 | FASE 2.3.4 - Regression suite e documentazione pricing | **Proposta** | 2026-05-20 | Test e documentazione devono consolidare il nuovo listino base e lasciare esplicito il confine rispetto a future campagne sconto, coupon e loyalty |
 | FASE 3 - Hardening backend auth, segreti, log e token storage | **In corso** | 2026-05-20 | Flusso locale di attivazione account via verifica email completato con rollout legacy sicuro; follow-up UX pubblico chiuso in FASE 2.2; restano aperti fail-fast su segreti, log safe fuori da `Development`, refresh token hashed e semantica logout/expiry coerente |
 | FASE 4 - Migrazione auth a memoria + cookie HttpOnly | **Proposta** | 2026-05-17 | Evoluzione del modello auth restando nel perimetro 5.2 `API-first` e `direct-backend` |
 | FASE 5 - Test automatici, smoke multi-topologia e checklist finale | **Proposta** | 2026-05-17 | Regressione su XSS/base rendering, header, cookie/CORS e topologie produzione/preview |
+
+## Completato in sessione 2026-05-20 (FASE 2.3.3 - Checkout, ordini, ticket e frontend prenotazione)
+
+### Frontend prenotazione pubblica (`/prenotazione/posti/{showId}`)
+- `frontend/CineBase.Web/wwwroot/js/pages/acquista.js`:
+  - `renderShowInfo()`: non usa più `seatMap.prezzoBase + supplementoSala` come `unitPrice` globale. Mostra invece il range `Prezzo: da €min a €max/posto` usando `seatMap.prezzoMinimo` e `seatMap.prezzoMassimo`, con gestione corretta anche del caso `€0,00`. Se minimo e massimo coincidono, mostra un prezzo singolo.
+  - `createSelectedSeatItem(seat)`: non accetta più un parametro `unitPrice` esterno. Usa `seat.prezzoTotale` per il prezzo del singolo posto e include `seat.seatCategory` nell'etichetta.
+  - `updateSummary()`: il totale è calcolato come `reduce((sum, seat) => sum + seat.prezzoTotale, 0)` invece di `selected.length * unitPrice`.
+- `frontend/CineBase.Web/wwwroot/acquista.html`: rimossa la riga "Prezzo unitario" dal riepilogo, perché fuorviante con listino differenziato per categoria.
+
+### Backend pricing e follow-up review
+- `SeatHoldService.GetSeatMapAsync` ora restituisce `PrezzoMinimo` e `PrezzoMassimo` calcolati dai `posti` reali presenti nella sala, non dal listino completo dello show; `SeatInfoDTO` continua a esporre prezzi per singolo posto.
+- `SeatHoldService.CreateHoldAsync` già snapshotizzava `SeatCategory`, `PrezzoBase`, `SupplementoSala` e `PrezzoTotale` su `ShowPostoStato`.
+- `CheckoutService.CreateOrdineAsync` già sommava `PrezzoTotaleSnapshot` per il totale ordine.
+- `PagamentoService.CalculateTotalFromHoldStates` già usava i prezzi snapshot per il totale pagamento.
+- `BigliettoService.EmitTicketsForOrderAsync` già emetteva ticket con prezzi snapshot e `SeatCategory`.
+- Il follow-up review ha chiuso anche il bug UX sul range pubblico fuorviante quando in sala non esistono tutte le categorie del listino show e il caso con minimo `€0,00`.
+
+### Decisioni tecniche
+- La separazione tra backend (snapshot su hold, già fatti in 2.3.1) e frontend (visualizzazione per posto, fatta in 2.3.3) ha consentito un rollout pulito: il backend serviva già tutti i dati necessari al frontend per mostrare prezzi differenziati.
+- Il range `PrezzoMinimo/PrezzoMassimo` nello header show dà all'utente un'indicazione immediata della forbice di prezzo prima ancora di selezionare i posti.
+- La rimozione del "Prezzo unitario" dal riepilogo evita di comunicare un prezzo unico fuorviante quando i posti selezionati appartengono a categorie diverse.
+
+**Verifiche**:
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK**.
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/acquista.js`: **OK**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **460/460 PASS, 0 FAIL, 0 SKIP**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FrontendHostedSmokeTests"`: **33/33 PASS**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~CheckoutIntegrationTests.CH1_GetSeatMap_ReturnsSeatMapWithAvailableSeats|FullyQualifiedName~CheckoutIntegrationTests.CH21_GetSeatMap_PriceRange_UsesOnlySeatCategoriesPresentInSala|FullyQualifiedName~CheckoutIntegrationTests.CH22_GetSeatMap_PriceRange_IncludesZeroPricedSeatsPresentInSala" --verbosity minimal`: **3/3 PASS**.
+- `npx playwright test -c ../../tests/frontend/playwright.config.cjs --grep "acquista renders seat selection, hold lifecycle and order creation"` in `frontend/CineBase.Web`: **1/1 PASS**.
 
 ## Completato in sessione 2026-05-20 (FASE 2.3.2 - CRUD show admin e rigenerazione programmazione)
 

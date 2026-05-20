@@ -2,6 +2,33 @@
 
 ## 2026-05-20
 
+### Iterazione 5.3 - FASE 2.3.3 completata: checkout, ordini, ticket e frontend prenotazione
+
+#### Changed - Frontend acquista migrato al pricing seat-based per posto
+- `frontend/CineBase.Web/wwwroot/js/pages/acquista.js`:
+  - `renderShowInfo()`: sostituito il vecchio `Prezzo: €X/posto` unico con il range `Prezzo: da €min a €max/posto` usando `seatMap.prezzoMinimo` e `seatMap.prezzoMassimo` forniti dal backend. Il render ora gestisce correttamente anche il caso con minimo `€0,00`; quando minimo e massimo coincidono, mostra un prezzo singolo.
+  - `createSelectedSeatItem(seat)`: non accetta più un `unitPrice` esterno. Ogni posto nel riepilogo mostra il proprio `seat.prezzoTotale` reale e include `seat.seatCategory` nell'etichetta.
+  - `updateSummary()`: il totale ordine è ora calcolato come `reduce((sum, seat) => sum + seat.prezzoTotale, 0)` invece di `selected.length * unitPrice`.
+- `frontend/CineBase.Web/wwwroot/acquista.html`: rimossa la riga "Prezzo unitario" dal riepilogo, perché fuorviante in presenza di listino differenziato per categoria posto.
+
+#### Fixed - Follow-up review sul range pubblico prezzi
+- `backend/FilmAPI/Services/SeatHoldService.cs`: `GetSeatMapAsync` calcola ora `PrezzoMinimo` e `PrezzoMassimo` dai `posti` reali presenti nella sala (`SeatInfoDTO.PrezzoTotale`), non dal listino completo dello show. Questo evita range pubblici fuorvianti quando alcune categorie esistono nel listino ma non nella piantina dello show.
+- `tests/backend/Integration/CheckoutIntegrationTests.cs`: aggiunti test mirati sul `seat-map` per bloccare sia il caso “solo categorie presenti in sala” sia il caso con minimo `€0,00`.
+- `tests/frontend/browser-audit.spec.cjs` e `tests/frontend/browser-audit.matrix.cjs`: il caso `/prenotazione/posti/{showId}` verifica ora anche il range `show-prezzo`, i prezzi per posto nel riepilogo e il totale con selezione mista `Platea/Access/Vip`.
+
+#### Notes - Backend già allineato dalla FASE 2.3.1 per il pricing snapshot
+- `SeatHoldService.CreateHoldAsync` già valorizzava gli snapshot `SeatCategorySnapshot`, `PrezzoBaseSnapshot`, `SupplementoSalaSnapshot`, `PrezzoTotaleSnapshot`.
+- `CheckoutService`, `PagamentoService` e `BigliettoService` già usavano i prezzi snapshot per totali, pagamenti e ticket.
+
+#### Verified
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK**.
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/acquista.js`: **OK**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **460/460 PASS, 0 FAIL, 0 SKIP**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FrontendHostedSmokeTests"`: **33/33 PASS**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~CheckoutIntegrationTests.CH1_GetSeatMap_ReturnsSeatMapWithAvailableSeats|FullyQualifiedName~CheckoutIntegrationTests.CH21_GetSeatMap_PriceRange_UsesOnlySeatCategoriesPresentInSala|FullyQualifiedName~CheckoutIntegrationTests.CH22_GetSeatMap_PriceRange_IncludesZeroPricedSeatsPresentInSala" --verbosity minimal`: **3/3 PASS**.
+- `npx playwright test -c ../../tests/frontend/playwright.config.cjs --grep "acquista renders seat selection, hold lifecycle and order creation"` in `frontend/CineBase.Web`: **1/1 PASS**.
+
 ### Iterazione 5.3 - FASE 2.3.2 review follow-up: chiuse regressioni CRUD show e rerun seeder
 
 #### Fixed - Payload `SeatPrices` parziali e update `Prezzo Base`

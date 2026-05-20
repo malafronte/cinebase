@@ -30,8 +30,11 @@ public class CheckoutIntegrationTests : IClassFixture<CustomWebApplicationFactor
         Assert.Equal("Film Test", payload.FilmTitolo);
         Assert.Equal("Cinema Test", payload.CinemaNome);
         Assert.Equal("Sala 1", payload.SalaNome);
+        Assert.Equal(10m, payload.PrezzoMinimo);
+        Assert.Equal(10m, payload.PrezzoMassimo);
         Assert.Equal(5, payload.Posti.Count);
         Assert.All(payload.Posti, p => Assert.Equal(SeatStatus.Available, p.Stato));
+        Assert.All(payload.Posti, p => Assert.Equal(10m, p.PrezzoTotale));
     }
 
     [Fact]
@@ -548,6 +551,66 @@ public class CheckoutIntegrationTests : IClassFixture<CustomWebApplicationFactor
         var response = await client.PostAsJsonAsync("/checkout/orders", request);
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CH21_GetSeatMap_PriceRange_UsesOnlySeatCategoriesPresentInSala()
+    {
+        await _factory.ResetDatabaseAsync(async db =>
+        {
+            await SeedCinemaSalaFilmShowWithPostiAsync(db, seatCount: 2);
+            db.Set<ShowSeatPrice>().AddRange(
+                new ShowSeatPrice { ShowId = 1, SeatCategory = SeatCategory.Platea, PrezzoBase = 10m },
+                new ShowSeatPrice { ShowId = 1, SeatCategory = SeatCategory.Galleria, PrezzoBase = 10m },
+                new ShowSeatPrice { ShowId = 1, SeatCategory = SeatCategory.Vip, PrezzoBase = 12m },
+                new ShowSeatPrice { ShowId = 1, SeatCategory = SeatCategory.Access, PrezzoBase = 0m });
+            await db.SaveChangesAsync();
+        });
+
+        var client = _factory.CreateUserClient(1);
+
+        var response = await client.GetAsync("/checkout/shows/1/seat-map");
+
+        response.EnsureSuccessStatusCode();
+        var payload = await response.Content.ReadFromJsonAsync<SeatMapDTO>();
+        Assert.NotNull(payload);
+        Assert.Equal(10m, payload.PrezzoMinimo);
+        Assert.Equal(10m, payload.PrezzoMassimo);
+        Assert.All(payload.Posti, posto => Assert.Equal(SeatCategory.Platea.ToString(), posto.SeatCategory));
+    }
+
+    [Fact]
+    public async Task CH22_GetSeatMap_PriceRange_IncludesZeroPricedSeatsPresentInSala()
+    {
+        await _factory.ResetDatabaseAsync(async db =>
+        {
+            await SeedCinemaSalaFilmShowWithPostiAsync(db, seatCount: 2);
+
+            var seats = await db.SalaPosti.OrderBy(p => p.Id).ToListAsync();
+            seats[0].SeatCategory = SeatCategory.Access;
+            seats[0].Settore = "ACCESS";
+            seats[0].IsWheelchair = true;
+            seats[1].SeatCategory = SeatCategory.Vip;
+            seats[1].Settore = "VIP";
+
+            db.Set<ShowSeatPrice>().AddRange(
+                new ShowSeatPrice { ShowId = 1, SeatCategory = SeatCategory.Platea, PrezzoBase = 10m },
+                new ShowSeatPrice { ShowId = 1, SeatCategory = SeatCategory.Galleria, PrezzoBase = 10m },
+                new ShowSeatPrice { ShowId = 1, SeatCategory = SeatCategory.Vip, PrezzoBase = 12m },
+                new ShowSeatPrice { ShowId = 1, SeatCategory = SeatCategory.Access, PrezzoBase = 0m });
+            await db.SaveChangesAsync();
+        });
+
+        var client = _factory.CreateUserClient(1);
+
+        var response = await client.GetAsync("/checkout/shows/1/seat-map");
+
+        response.EnsureSuccessStatusCode();
+        var payload = await response.Content.ReadFromJsonAsync<SeatMapDTO>();
+        Assert.NotNull(payload);
+        Assert.Equal(0m, payload.PrezzoMinimo);
+        Assert.Equal(12m, payload.PrezzoMassimo);
+        Assert.Equal(new[] { 0m, 12m }, payload.Posti.Select(posto => posto.PrezzoTotale).OrderBy(prezzo => prezzo).ToArray());
     }
 
     private static async Task SeedCinemaSalaFilmShowWithPostiAsync(FilmAPI.Data.FilmDbContext db, int seatCount = 5)

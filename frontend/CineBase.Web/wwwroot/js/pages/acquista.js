@@ -101,7 +101,7 @@ function createSectorBlock(name, rows, compact) {
   return sectorCard;
 }
 
-function createSelectedSeatItem(seat, unitPrice) {
+function createSelectedSeatItem(seat) {
   const wrapper = document.createElement('div');
   wrapper.className = 'flex items-center justify-between py-1.5 px-2 rounded-lg bg-brand-surface-container text-sm';
 
@@ -112,6 +112,11 @@ function createSelectedSeatItem(seat, unitPrice) {
   sector.className = 'text-brand-on-surface-variant text-xs';
   sector.textContent = seat.settore || '';
   label.appendChild(sector);
+
+  const seatCategory = seat.seatCategory;
+  if (seatCategory) {
+    label.appendChild(document.createTextNode(` ${seatCategory}`));
+  }
   label.appendChild(document.createTextNode(` Fila ${seat.fila}, Posto ${seat.numero}`));
 
   if (seat.isWheelchair) {
@@ -122,7 +127,7 @@ function createSelectedSeatItem(seat, unitPrice) {
 
   const price = document.createElement('span');
   price.className = 'text-brand-gold font-semibold';
-  price.textContent = formatCurrency(unitPrice);
+  price.textContent = formatCurrency(seat.prezzoTotale || 0);
 
   wrapper.append(label, price);
   return wrapper;
@@ -206,11 +211,13 @@ function renderShowInfo() {
   const dateStr = startDate.toLocaleDateString('it-IT', options);
   setElementIconText('show-datetime', 'fa-regular fa-calendar', dateStr);
 
-  const priceBase = seatMap.prezzoBase || 0;
-  const supplement = seatMap.supplementoSala || 0;
-  const unitPrice = priceBase + supplement;
-  document.getElementById('show-prezzo').textContent = `Prezzo: ${formatCurrency(unitPrice)}/posto`;
-  document.getElementById('summary-unit-price').textContent = formatCurrency(unitPrice);
+  const prezzoMinimo = Number(seatMap.prezzoMinimo ?? 0);
+  const prezzoMassimo = Number(seatMap.prezzoMassimo ?? 0);
+  if (prezzoMinimo !== prezzoMassimo) {
+    document.getElementById('show-prezzo').textContent = `Prezzo: da ${formatCurrency(prezzoMinimo)} a ${formatCurrency(prezzoMassimo)}/posto`;
+  } else {
+    document.getElementById('show-prezzo').textContent = `Prezzo: ${formatCurrency(prezzoMinimo)}/posto`;
+  }
 }
 
 function renderSeatMap() {
@@ -550,16 +557,13 @@ function updateSummary() {
   const selected = getSelectedSeats();
   countEl.textContent = selected.length;
 
-  const priceBase = seatMap?.prezzoBase || 0;
-  const supplement = seatMap?.supplementoSala || 0;
-  const unitPrice = priceBase + supplement;
-  const total = selected.length * unitPrice;
+  const total = selected.reduce((sum, seat) => sum + (seat.prezzoTotale || 0), 0);
   totalEl.textContent = formatCurrency(total);
 
   if (selected.length > 0) {
     const fragment = document.createDocumentFragment();
     selected.forEach((seat) => {
-      fragment.appendChild(createSelectedSeatItem(seat, unitPrice));
+      fragment.appendChild(createSelectedSeatItem(seat));
     });
     list.replaceChildren(fragment);
     btnContinue.disabled = false;

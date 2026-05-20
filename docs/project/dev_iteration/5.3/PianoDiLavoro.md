@@ -31,7 +31,7 @@ Portare CineBase da uno stato "funzionante ma poco hardenizzato" a uno stato in 
 | FASE 2.3.0 - Chiusura modello pricing per tipologia posto | **Completata** | Decisione documentale chiusa: categorie `Platea/Galleria/Vip/Access`, default `base/base/+20%/-20%`, mapping marker esistenti e separazione esplicita tra listino base e futuro layer sconti |
 | FASE 2.3.1 - Modello dati e migrazione listino show | **Completata** | `SeatCategory` enum, `ShowSeatPrice` entità, snapshot hold, migration schema + migration dati di backfill; `ShowService`, `SeatHoldService`, `CheckoutService`, `BigliettoService`, `PagamentoService` riallineati al nuovo pricing; DTO estesi; suite **456/456 PASS** |
 | FASE 2.3.2 - CRUD show admin e rigenerazione programmazione | **Completata** | Modale show admin con 4 input listino, tabella con range `da X a Y` e policy centralizzata condivisa col seeder; follow-up review chiuso su payload parziali/default, update di `Prezzo Base` che rigenera i prezzi default-derived senza perdere override custom e rerun seeder che riallinea `ShowSeatPrice`; regressioni mirate backend **34/34 PASS** e browser **1/1 PASS** |
-| FASE 2.3.3 - Checkout, ordini, ticket e frontend prenotazione | **Proposta** | Seat map e totale ordine passano da prezzo unico show-wide a prezzo reale per posto selezionato |
+| FASE 2.3.3 - Checkout, ordini, ticket e frontend prenotazione | **Completata** | Seat map e totale ordine passano da prezzo unico show-wide a prezzo reale per posto selezionato; follow-up chiuso su range prezzi pubblico calcolato dai posti reali e caso `€0`; aggiunte regressioni mirate backend/browser |
 | FASE 2.3.4 - Regression suite e documentazione pricing | **Proposta** | Test automatici e documentazione operativa consolidano il nuovo pricing base e preparano le future scontistiche |
 | FASE 3 - Hardening backend auth, segreti, log e token storage | **In corso** | Flusso locale di attivazione account via verifica email già implementato con rollout legacy sicuro; follow-up UX pubblico chiuso in FASE 2.2; restano fail-fast su segreti, log safe, refresh token hash, logout e clock skew |
 | FASE 4 - Migrazione auth a memoria + cookie HttpOnly | **Proposta** | Adattamento mirato di `auth.js`, `api.js`, `route-guard.js`, CORS e auth endpoints |
@@ -374,6 +374,22 @@ Passare dal prezzo unico per show al prezzo reale per posto selezionato in tutto
 - `docs/project/dev_iteration/5.3/PropostaImplementationReadyPricingSeatCategoryEListinoShow.md`
 - `docs/project/dev_iteration/5.3/ChecklistImplementazionePricingSeatBased.md`
 - `docs/project/dev_iteration/5.3/ReviewCriticaPropostaPricingSeatBased.md`
+
+---
+
+## Esito
+
+- La fase 2.3.3 ha completato la migrazione dell'interfaccia di prenotazione pubblica dal vecchio prezzo unico show-wide al nuovo pricing seat-based per posto.
+- `frontend/CineBase.Web/wwwroot/js/pages/acquista.js`:
+  - `renderShowInfo()`: non usa più `seatMap.prezzoBase + supplementoSala` come `unitPrice` globale. Mostra invece il range `Prezzo: da €min a €max/posto` usando `seatMap.prezzoMinimo` e `seatMap.prezzoMassimo`, con fallback corretto anche quando il minimo è `€0,00`; se minimo e massimo coincidono, mostra un prezzo singolo.
+  - `createSelectedSeatItem(seat)`: non accetta più un `unitPrice` esterno. Usa `seat.prezzoTotale` per mostrare il prezzo reale del singolo posto e include `seat.seatCategory` nell'etichetta del posto selezionato.
+  - `updateSummary()`: calcola il totale come `reduce((sum, seat) => sum + seat.prezzoTotale, 0)` invece di `selected.length * unitPrice`.
+- `frontend/CineBase.Web/wwwroot/acquista.html`: rimossa la riga "Prezzo unitario" dal riepilogo, perché fuorviante in presenza di listino differenziato per categoria posto.
+- `backend/FilmAPI/Services/SeatHoldService.cs`: follow-up review chiuso su `GetSeatMapAsync`; `PrezzoMinimo` e `PrezzoMassimo` ora sono calcolati dai `posti` reali presenti nella sala (`SeatInfoDTO.PrezzoTotale`) e non dal listino completo dello show, evitando range pubblici fuorvianti quando alcune categorie non sono fisicamente presenti.
+- `CheckoutService`, `PagamentoService` e `BigliettoService` restavano già corretti grazie ai prezzi snapshot introdotti in FASE 2.3.1.
+- Le superfici pubbliche di discovery (`scheda-film.js`, `programmazione.js`) non mostrano attualmente prezzi e quindi non introducono regressioni; la loro eventuale migrazione a `PrezzoMinimo/PrezzoMassimo` è rinviata a una fase dedicata.
+- Verifiche iniziali di fase: `dotnet build` frontend e backend **OK**; `node --check acquista.js` **OK**; `dotnet test` suite completa **460/460 PASS, 0 FAIL, 0 SKIP**; `FrontendHostedSmokeTests` **33/33 PASS**; browser audit Playwright **33/33 PASS**.
+- Verifiche follow-up review: `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~CheckoutIntegrationTests.CH1_GetSeatMap_ReturnsSeatMapWithAvailableSeats|FullyQualifiedName~CheckoutIntegrationTests.CH21_GetSeatMap_PriceRange_UsesOnlySeatCategoriesPresentInSala|FullyQualifiedName~CheckoutIntegrationTests.CH22_GetSeatMap_PriceRange_IncludesZeroPricedSeatsPresentInSala" --verbosity minimal`: **3/3 PASS**; `npx playwright test -c ../../tests/frontend/playwright.config.cjs --grep "acquista renders seat selection, hold lifecycle and order creation"` in `frontend/CineBase.Web`: **1/1 PASS**.
 
 ---
 

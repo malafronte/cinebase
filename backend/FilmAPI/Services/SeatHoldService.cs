@@ -52,10 +52,6 @@ public class SeatHoldService : ISeatHoldService
         var priceByCategory = BuildPriceByCategory(show);
         var supplemento = TicketPriceNormalizer.NormalizeUnitPrice(show.SupplementoSala);
 
-        var allPrices = priceByCategory.Values.Select(v => v + supplemento).ToList();
-        var prezzoMinimo = allPrices.Count > 0 ? allPrices.Min() : 0m;
-        var prezzoMassimo = allPrices.Count > 0 ? allPrices.Max() : 0m;
-
         var seatInfos = new List<SeatInfoDTO>();
         DateTime? myScadeAtUtc = null;
 
@@ -107,6 +103,10 @@ public class SeatHoldService : ISeatHoldService
                 PrezzoTotale = prezzoTotalePosto
             });
         }
+
+        var seatPrices = seatInfos.Select(seat => seat.PrezzoTotale).ToList();
+        var prezzoMinimo = seatPrices.Count > 0 ? seatPrices.Min() : 0m;
+        var prezzoMassimo = seatPrices.Count > 0 ? seatPrices.Max() : 0m;
 
         return new SeatMapDTO
         {
