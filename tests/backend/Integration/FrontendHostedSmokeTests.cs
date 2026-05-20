@@ -579,6 +579,26 @@ public class FrontendHostedSmokeTests : IClassFixture<FrontendWebApplicationFact
         }
     }
 
+    [Fact]
+    public async Task FE18_SourceGuards_BlockPricingRegressionToSingleUnitPrice()
+    {
+        var acquistaJs = await File.ReadAllTextAsync(Path.Combine(_repoRoot, "frontend", "CineBase.Web", "wwwroot", "js", "pages", "acquista.js"));
+
+        AssertFileDoesNotContain("acquista.js", acquistaJs, "unitPrice", StringComparison.OrdinalIgnoreCase);
+        AssertFileDoesNotMatch("acquista.js", acquistaJs, @"\blength\s*\*");
+        AssertFileDoesNotMatch("acquista.js", acquistaJs, @"\blength \*");
+
+        Assert.Contains("prezzoTotale", acquistaJs);
+        Assert.Contains("prezzoMinimo", acquistaJs);
+        Assert.Contains("prezzoMassimo", acquistaJs);
+        Assert.Contains("seatCategory", acquistaJs, StringComparison.OrdinalIgnoreCase);
+
+        Assert.DoesNotContain("Prezzo unitario", acquistaJs);
+
+        var acquistaHtml = await File.ReadAllTextAsync(Path.Combine(_repoRoot, "frontend", "CineBase.Web", "wwwroot", "acquista.html"));
+        AssertFileDoesNotContain("acquista.html", acquistaHtml, "Prezzo unitario", StringComparison.OrdinalIgnoreCase);
+    }
+
     private static async Task RunNodeProcessAsync(string workingDirectory, string scriptPath, params string[] arguments)
     {
         using var process = new Process();

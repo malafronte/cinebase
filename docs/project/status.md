@@ -1,6 +1,6 @@
 # Stato Progetto
 
-Data aggiornamento: 2026-05-20
+Data aggiornamento: 2026-05-21
 
 ## Branch di lavoro
 - `dev_iteration_5` (iterazione 5 - autenticazione e identità)
@@ -19,6 +19,7 @@ Data aggiornamento: 2026-05-20
 - Proposta implementation-ready del pricing seat-based in `docs/project/dev_iteration/5.3/PropostaImplementationReadyPricingSeatCategoryEListinoShow.md`
 - Checklist tecnica di implementazione pricing seat-based in `docs/project/dev_iteration/5.3/ChecklistImplementazionePricingSeatBased.md`
 - Review critica preventiva della proposta pricing seat-based in `docs/project/dev_iteration/5.3/ReviewCriticaPropostaPricingSeatBased.md`
+- Chiusura FASE 2.3.4 - regression suite e documentazione pricing in `docs/project/dev_iteration/5.3/FASE2_3_4_RegressionSuiteDocumentazionePricing.md`
 - Tutorial introduttivo su produzione vs preview nei deploy frontend Vercel/Cloudflare in `docs/project/dev_iteration/5.3/TutorialDeployFrontendVercelCloudflare_ProduzioneVsPreview.md`
 - Tutorial su frontend ASP.NET Core, reverse proxy e container in `docs/project/dev_iteration/5.3/TutorialFrontendAspNetCoreReverseProxyEContainer_ConcettiEFlussi.md`
 - Guida decisionale topologie deploy/auth in `docs/project/dev_iteration/5.3/GuidaDecisionaleTopologieDeployEAuth.md`
@@ -63,10 +64,52 @@ Riferimenti architetturali 5.2 che restano autorevoli:
 | FASE 2.3.1 - Modello dati e migrazione listino show | **Completata** | 2026-05-20 | `SeatCategory` enum, `ShowSeatPrice` entità, snapshot hold, migration schema + migration dati di backfill; `ShowService`, `SeatHoldService`, `CheckoutService`, `BigliettoService`, `PagamentoService` riallineati; DTO estesi; suite **456/456 PASS** |
 | FASE 2.3.2 - CRUD show admin e rigenerazione programmazione | **Completata** | 2026-05-20 | Modale show admin con 4 input listino (Platea/Galleria/Vip/Access), tabella con range `da X a Y` e policy centralizzata condivisa con il seeder; follow-up review chiuso con fix su payload parziali/default, update di `Prezzo Base` che rigenera i prezzi default-derived senza perdere gli override custom e rerun seeder che riallinea sempre `ShowSeatPrice`; regressioni mirate backend **34/34 PASS** e browser **1/1 PASS** |
 | FASE 2.3.3 - Checkout, ordini, ticket e frontend prenotazione | **Completata** | 2026-05-20 | Seat map e totale ordine passano da prezzo unico show-wide a prezzo reale per posto, con snapshot su hold per congelare il prezzo durante il flusso; follow-up chiuso su range pubblico calcolato dai posti reali e sul caso `€0`; regressioni backend/browser aggiunte |
-| FASE 2.3.4 - Regression suite e documentazione pricing | **Proposta** | 2026-05-20 | Test e documentazione devono consolidare il nuovo listino base e lasciare esplicito il confine rispetto a future campagne sconto, coupon e loyalty |
+| FASE 2.3.4 - Regression suite e documentazione pricing | **Completata** | 2026-05-20 | Test e documentazione consolidano il nuovo listino base e lasciano esplicito il confine rispetto a future campagne sconto, coupon e loyalty. Deliverable: `FASE2_3_4_RegressionSuiteDocumentazionePricing.md`, 14 nuovi test, guardrail FE18. Suite backend: **476/476 PASS**. Follow-up 2026-05-21: browser audit Playwright **34/34 PASS** e `PG22` rafforzato sul range atteso |
 | FASE 3 - Hardening backend auth, segreti, log e token storage | **In corso** | 2026-05-20 | Flusso locale di attivazione account via verifica email completato con rollout legacy sicuro; follow-up UX pubblico chiuso in FASE 2.2; restano aperti fail-fast su segreti, log safe fuori da `Development`, refresh token hashed e semantica logout/expiry coerente |
 | FASE 4 - Migrazione auth a memoria + cookie HttpOnly | **Proposta** | 2026-05-17 | Evoluzione del modello auth restando nel perimetro 5.2 `API-first` e `direct-backend` |
 | FASE 5 - Test automatici, smoke multi-topologia e checklist finale | **Proposta** | 2026-05-17 | Regressione su XSS/base rendering, header, cookie/CORS e topologie produzione/preview |
+
+## Completato in sessione 2026-05-21 (Follow-up regression suite browser e PG22)
+
+### Fix e riallineamenti
+- `tests/frontend/browser-audit.spec.cjs` e `tests/frontend/browser-audit.matrix.cjs`: il caso `/registrati` è stato riallineato al flusso reale con modale `#registration-success-modal`, email mostrata e redirect a `/accedi` solo dal bottone login
+- `tests/frontend/browser-audit.spec.cjs`: l'helper mock `iso(...)` usa ora il giorno locale invece del giorno UTC, chiudendo i falsi negativi date-sensitive che lasciavano vuote le schedule di `scheda-film` e `my-cinemas` subito dopo mezzanotte locale
+- `tests/backend/Integration/ProgrammazioneIntegrationTests.cs`: `PG22` ora verifica il range seedato `PrezzoMinimo=8`, `PrezzoMassimo=12`, oltre a `PrezzoBase=10` e `SupplementoSala=0`
+- `docs/project/status.md`, `docs/project/changelog.md` e `docs/project/dev_iteration/5.3/PianoDiLavoro.md`: tracking riallineato per distinguere il follow-up 2026-05-21 dalla chiusura originale della FASE 2.3.4
+
+**Verifiche**:
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~ProgrammazioneIntegrationTests.PG22_GetFilmScheda_IncludesPrezzoMinimoAndPrezzoMassimoFromShowSeatPrices" --verbosity minimal`: **1/1 PASS**.
+- `npm run test:browser:matrix` in `frontend/CineBase.Web`: **OK**.
+- `npx playwright test -c ../../tests/frontend/playwright.config.cjs` in `frontend/CineBase.Web`: **34/34 PASS**.
+
+## Completato in sessione 2026-05-20 (FASE 2.3.4 - Regression suite e documentazione pricing)
+
+### Regressione automatica e guardrail
+- `tests/backend/Integration/CheckoutIntegrationTests.cs` - CH23 (ordine misto Platea+Vip), CH24 (posto Access), CH25 (snapshot immutability dopo cambio listino)
+- `tests/backend/Integration/TicketIntegrationTests.cs` - TK4 (BigliettoDetailDTO con SeatCategory), TK5 (PDF prezzi differenziati)
+- `tests/backend/Integration/CheckoutHostedIntegrationTests.cs` - CH8P (hosted checkout carta con pricing misto), CH8Q (split credito/carta con tre categorie)
+- `tests/backend/Integration/ValidazioneTicketIntegrationTests.cs` - VT4 (validation lookup Platea), VT5 (validation lookup Vip)
+- `tests/backend/Integration/ProgrammazioneIntegrationTests.cs` - PG22 (FilmScheda con PrezzoMinimo/PrezzoMassimo da ShowSeatPrice)
+- `tests/backend/Integration/SalaIntegrationTests.cs` - S21 (SeatCategory esplicito preservato), S22 (SeatCategory da persistenza), S23 (inferenza da settore)
+- `tests/backend/Integration/FrontendHostedSmokeTests.cs` - FE18 (guardrail anti-regressione acquista.js: no unitPrice, no length*price, no Prezzo unitario, presenza prezzoTotale/prezzoMinimo/prezzoMassimo/seatCategory)
+
+### Documentazione operativa
+- `docs/project/dev_iteration/5.3/FASE2_3_4_RegressionSuiteDocumentazionePricing.md`: nuovo deliverable con copertura riepilogativa, confine esplicito tra listino base e futuro layer sconti, guardrail architetturali e schema concettuale PrezzoTotalePosto → TotaleLordo → [futuro] PrezzoNetto
+
+### Decisioni tecniche
+- La separazione tra backend (snapshot su hold, già completi in 2.3.1) e frontend (visualizzazione per posto, completata in 2.3.3) è ora coperta da test automatici che bloccano regressioni in entrambe le direzioni.
+- I 14 nuovi test coprono il flusso completo: seat map → hold → ordine → pagamento → ticket → PDF → validazione, con categorie miste (Platea, Vip, Access, Galleria).
+- Il guardrail FE18 impedisce che future modifiche al frontend acquista.js reintroducano `unitPrice` globale o `length * price` al posto del calcolo per-posto.
+- Il documento di chiusura formalizza che il listino base (`ShowSeatPrice` + `SupplementoSala`) è separato dal futuro layer sconti: gli sconti non dovranno mai riscrivere `ShowSeatPrice` ma aggiungere campi dedicati (es. `TotaleSconti`, `PrezzoNetto`, `CouponCode`).
+
+**Verifiche**:
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK**.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK**.
+- `dotnet build tests/backend/FilmAPI.Tests.csproj`: **OK**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **476/476 PASS, 0 FAIL, 0 SKIP**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FrontendHostedSmokeTests"`: **34/34 PASS**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~Checkout"`: **47/47 PASS**.
+- `npx playwright test -c ../../tests/frontend/playwright.config.cjs` in `frontend/CineBase.Web`: **33/34 PASS** (1 failure pre-esistente su registrazione non correlato al pricing).
 
 ## Completato in sessione 2026-05-20 (FASE 2.3.3 - Checkout, ordini, ticket e frontend prenotazione)
 
@@ -149,7 +192,7 @@ Riferimenti architetturali 5.2 che restano autorevoli:
 - Guardrail di prodotto chiuso: il listino base per posto resta separato da future campagne sconto, coupon e loyalty e le superfici pubbliche non dovranno continuare a mostrare un prezzo unico scorretto dopo il rollout seat-based.
 
 ### Tracking 5.3 riallineato
-- `docs/project/dev_iteration/5.3/PianoDiLavoro.md`: `FASE 2.3.0` marcata completata con sezione `Esito`, mentre `FASE 2.3.1 -> 2.3.4` restano la roadmap implementativa aperta.
+- `docs/project/dev_iteration/5.3/PianoDiLavoro.md`: `FASE 2.3.0` marcata completata con sezione `Esito`, mentre `FASE 2.3.1 -> 2.3.4` erano la roadmap implementativa (ora tutte completate).
 - `docs/project/status.md` e `docs/project/changelog.md`: aggiornati per riflettere la chiusura documentale della `FASE 2.3.0` e i deliverable tecnici che la sostengono.
 
 **Verifiche**:

@@ -1,8 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
+using FilmAPI.Data;
 using FilmAPI.DTO;
 using FilmAPI.Model;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace FilmAPI.Tests.Integration;
 
@@ -611,6 +613,205 @@ public class CheckoutIntegrationTests : IClassFixture<CustomWebApplicationFactor
         Assert.Equal(0m, payload.PrezzoMinimo);
         Assert.Equal(12m, payload.PrezzoMassimo);
         Assert.Equal(new[] { 0m, 12m }, payload.Posti.Select(posto => posto.PrezzoTotale).OrderBy(prezzo => prezzo).ToArray());
+    }
+
+    [Fact]
+    public async Task CH23_CreateOrdine_MixedPlateaAndVip_CalculatesCorrectTotalFromPerSeatPrices()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedMixedCategoryShowAsync(db));
+        var client = _factory.CreateUserClient(1);
+
+        var holdRequest = new SeatHoldRequestDTO
+        {
+            ShowId = 1,
+            SalaPostoIds = new List<int> { 1, 3 }
+        };
+
+        var holdResponse = await client.PostAsJsonAsync("/checkout/holds", holdRequest);
+        holdResponse.EnsureSuccessStatusCode();
+        var holdPayload = await holdResponse.Content.ReadFromJsonAsync<SeatHoldResponseDTO>();
+        Assert.NotNull(holdPayload);
+
+        var ordineResponse = await client.PostAsJsonAsync("/checkout/orders", new CreateOrdineRequestDTO
+        {
+            HoldToken = holdPayload.HoldToken,
+            IdempotencyKey = $"mixed-{Guid.NewGuid():N}"
+        });
+
+        ordineResponse.EnsureSuccessStatusCode();
+        var ordinePayload = await ordineResponse.Content.ReadFromJsonAsync<OrdineSummaryDTO>();
+        Assert.NotNull(ordinePayload);
+        Assert.Equal(2, ordinePayload.NumeroBiglietti);
+        Assert.Equal("Pending", ordinePayload.Stato);
+        Assert.Equal(22m, ordinePayload.TotaleLordo);
+    }
+
+    [Fact]
+    public async Task CH24_CreateOrdine_WithAccessCategoria_AppliesDiscountedPricing()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedMixedCategoryShowAsync(db));
+        var client = _factory.CreateUserClient(1);
+
+        var holdRequest = new SeatHoldRequestDTO
+        {
+            ShowId = 1,
+            SalaPostoIds = new List<int> { 2 }
+        };
+
+        var holdResponse = await client.PostAsJsonAsync("/checkout/holds", holdRequest);
+        holdResponse.EnsureSuccessStatusCode();
+        var holdPayload = await holdResponse.Content.ReadFromJsonAsync<SeatHoldResponseDTO>();
+        Assert.NotNull(holdPayload);
+
+        var ordineResponse = await client.PostAsJsonAsync("/checkout/orders", new CreateOrdineRequestDTO
+        {
+            HoldToken = holdPayload.HoldToken,
+            IdempotencyKey = $"access-{Guid.NewGuid():N}"
+        });
+
+        ordineResponse.EnsureSuccessStatusCode();
+        var ordinePayload = await ordineResponse.Content.ReadFromJsonAsync<OrdineSummaryDTO>();
+        Assert.NotNull(ordinePayload);
+        Assert.Equal(1, ordinePayload.NumeroBiglietti);
+        Assert.Equal(8m, ordinePayload.TotaleLordo);
+    }
+
+    [Fact]
+    public async Task CH25_SnapshotImmutability_ChangingListinoAfterHold_DoesNotAffectHoldPrices()
+    {
+        await _factory.ResetDatabaseAsync(async db =>
+        {
+            await SeedCinemaSalaFilmShowWithPostiAsync(db, seatCount: 5);
+            db.Set<ShowSeatPrice>().AddRange(
+                new ShowSeatPrice { ShowId = 1, SeatCategory = SeatCategory.Platea, PrezzoBase = 10m },
+                new ShowSeatPrice { ShowId = 1, SeatCategory = SeatCategory.Galleria, PrezzoBase = 10m },
+                new ShowSeatPrice { ShowId = 1, SeatCategory = SeatCategory.Vip, PrezzoBase = 12m },
+                new ShowSeatPrice { ShowId = 1, SeatCategory = SeatCategory.Access, PrezzoBase = 8m });
+            await db.SaveChangesAsync();
+        });
+        var client = _factory.CreateUserClient(1);
+
+        var holdRequest = new SeatHoldRequestDTO
+        {
+            ShowId = 1,
+            SalaPostoIds = new List<int> { 1, 2 }
+        };
+
+        var holdResponse = await client.PostAsJsonAsync("/checkout/holds", holdRequest);
+        holdResponse.EnsureSuccessStatusCode();
+        var holdPayload = await holdResponse.Content.ReadFromJsonAsync<SeatHoldResponseDTO>();
+        Assert.NotNull(holdPayload);
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<FilmAPI.Data.FilmDbContext>();
+            var show = await db.Shows.Include(s => s.SeatPrices).FirstAsync(s => s.Id == 1);
+            show.PrezzoBase = 50m;
+            db.Set<ShowSeatPrice>().RemoveRange(show.SeatPrices);
+            db.Set<ShowSeatPrice>().AddRange(
+                new ShowSeatPrice { ShowId = 1, SeatCategory = SeatCategory.Platea, PrezzoBase = 50m },
+                new ShowSeatPrice { ShowId = 1, SeatCategory = SeatCategory.Galleria, PrezzoBase = 50m },
+                new ShowSeatPrice { ShowId = 1, SeatCategory = SeatCategory.Vip, PrezzoBase = 60m },
+                new ShowSeatPrice { ShowId = 1, SeatCategory = SeatCategory.Access, PrezzoBase = 40m });
+            await db.SaveChangesAsync();
+        }
+
+        var ordineResponse = await client.PostAsJsonAsync("/checkout/orders", new CreateOrdineRequestDTO
+        {
+            HoldToken = holdPayload.HoldToken,
+            IdempotencyKey = $"snapshot-{Guid.NewGuid():N}"
+        });
+
+        ordineResponse.EnsureSuccessStatusCode();
+        var ordinePayload = await ordineResponse.Content.ReadFromJsonAsync<OrdineSummaryDTO>();
+        Assert.NotNull(ordinePayload);
+        Assert.Equal(20m, ordinePayload.TotaleLordo);
+    }
+
+    private static async Task SeedMixedCategoryShowAsync(FilmAPI.Data.FilmDbContext db)
+    {
+        var cinema = new Cinema { Nome = "Cinema Test", Citta = "Roma", Indirizzo = "Via Test 1" };
+        db.Cinemas.Add(cinema);
+        await db.SaveChangesAsync();
+
+        var sala = new Sala
+        {
+            CinemaId = cinema.Id,
+            NumeroProgressivo = 1,
+            TipoSala = TipoSala.DueD,
+            Nome = "Sala 1",
+            Supplemento = 0,
+            IsAttiva = true
+        };
+        db.Sale.Add(sala);
+        await db.SaveChangesAsync();
+
+        db.SalaPosti.Add(new SalaPosto { SalaId = sala.Id, Settore = "PLATEA", Fila = 1, Numero = 1, SeatCategory = SeatCategory.Platea, IsAttivo = true });
+        db.SalaPosti.Add(new SalaPosto { SalaId = sala.Id, Settore = "ACCESS", Fila = 1, Numero = 2, SeatCategory = SeatCategory.Access, IsWheelchair = true, IsAttivo = true });
+        db.SalaPosti.Add(new SalaPosto { SalaId = sala.Id, Settore = "VIP", Fila = 1, Numero = 3, SeatCategory = SeatCategory.Vip, IsAttivo = true });
+        db.SalaPosti.Add(new SalaPosto { SalaId = sala.Id, Settore = "GALLERIA", Fila = 2, Numero = 1, SeatCategory = SeatCategory.Galleria, IsAttivo = true });
+        await db.SaveChangesAsync();
+
+        var regista = new Regista { Nome = "Test", Cognome = "Regista" };
+        db.Registi.Add(regista);
+        await db.SaveChangesAsync();
+
+        var film = new Film
+        {
+            Titolo = "Film Test",
+            Durata = 120,
+            RegistaId = regista.Id,
+            DataProduzione = new DateTime(2024, 1, 1)
+        };
+        db.Films.Add(film);
+        await db.SaveChangesAsync();
+
+        var user1 = new User
+        {
+            Email = "user1@checkout.com",
+            NormalizedEmail = "USER1@CHECKOUT.COM",
+            PasswordHash = "hash",
+            Nome = "User",
+            Cognome = "One",
+            Ruolo = UserRole.User,
+            DataRegistrazione = DateTime.UtcNow,
+            CreditoResiduo = 0
+        };
+        db.Users.Add(user1);
+
+        var user2 = new User
+        {
+            Email = "user2@checkout.com",
+            NormalizedEmail = "USER2@CHECKOUT.COM",
+            PasswordHash = "hash",
+            Nome = "User",
+            Cognome = "Two",
+            Ruolo = UserRole.User,
+            DataRegistrazione = DateTime.UtcNow,
+            CreditoResiduo = 0
+        };
+        db.Users.Add(user2);
+        await db.SaveChangesAsync();
+
+        var show = new Show
+        {
+            CinemaId = cinema.Id,
+            SalaId = sala.Id,
+            FilmId = film.Id,
+            StartAtUtc = DateTime.UtcNow.AddHours(1),
+            DurataMinutiSnapshot = 120,
+            PrezzoBase = 10,
+            SupplementoSala = 0
+        };
+        db.Shows.Add(show);
+        await db.SaveChangesAsync();
+
+        db.Set<ShowSeatPrice>().AddRange(
+            new ShowSeatPrice { ShowId = show.Id, SeatCategory = SeatCategory.Platea, PrezzoBase = 10m },
+            new ShowSeatPrice { ShowId = show.Id, SeatCategory = SeatCategory.Galleria, PrezzoBase = 10m },
+            new ShowSeatPrice { ShowId = show.Id, SeatCategory = SeatCategory.Vip, PrezzoBase = 12m },
+            new ShowSeatPrice { ShowId = show.Id, SeatCategory = SeatCategory.Access, PrezzoBase = 8m });
+        await db.SaveChangesAsync();
     }
 
     private static async Task SeedCinemaSalaFilmShowWithPostiAsync(FilmAPI.Data.FilmDbContext db, int seatCount = 5)

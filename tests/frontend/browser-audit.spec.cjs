@@ -35,9 +35,9 @@ function roleLabel(role) {
 function iso(dayOffset, hour, minute) {
   const now = new Date();
   return new Date(Date.UTC(
-    now.getUTCFullYear(),
-    now.getUTCMonth(),
-    now.getUTCDate() + dayOffset,
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate() + dayOffset,
     hour,
     minute,
     0,
@@ -2476,7 +2476,7 @@ test.describe('Frontend Browser Audit', () => {
     diagnostics();
   });
 
-  test('registration page covers password strength, legal validation and success redirect', async ({ page }) => {
+  test('registration page covers password strength, legal validation, success modal and login redirect', async ({ page }) => {
     await seedAnonymousDefaults(page);
     const diagnostics = attachDiagnostics(page);
     await setupApiRoutes(page, buildState({ role: 'admin' }));
@@ -2499,8 +2499,13 @@ test.describe('Frontend Browser Audit', () => {
     await page.check('#accept-privacy');
     await page.check('#accept-terms');
     await page.click('#submit-btn');
-    await expect(page.locator('#success-alert')).toBeVisible();
-    await page.waitForURL(/^http:\/\/localhost:5001\/$/);
+    await expect(page.locator('#registration-success-modal')).toBeVisible();
+    await expect(page.locator('#success-modal-message')).toContainText('Verifica la tua email prima di accedere');
+    await expect(page.locator('#success-modal-email-pill')).toBeVisible();
+    await expect(page.locator('#success-modal-email')).toContainText('nuovo.utente@cinebase.test');
+    await expect(page).toHaveURL(/^http:\/\/localhost:5001\/registrati$/);
+    await page.click('#success-modal-login-btn');
+    await page.waitForURL(/^http:\/\/localhost:5001\/accedi$/);
 
     diagnostics();
   });

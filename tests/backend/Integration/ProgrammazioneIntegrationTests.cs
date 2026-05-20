@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using FilmAPI.Data;
 using FilmAPI.DTO;
 using FilmAPI.Model;
 
@@ -364,6 +365,29 @@ public class ProgrammazioneIntegrationTests : IClassFixture<CustomWebApplication
         Assert.True(payload.HasNextPage);
         Assert.True(payload.HasPreviousPage);
         Assert.Equal(10, payload.Items.Count);
+    }
+
+    [Fact]
+    public async Task PG22_GetFilmScheda_IncludesPrezzoMinimoAndPrezzoMassimoFromShowSeatPrices()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedFilmSchedaWithSeatPricesAsync(db));
+
+        var client = _factory.CreateAnonymousClient();
+        var response = await client.GetAsync("/films/1/scheda");
+
+        response.EnsureSuccessStatusCode();
+        var payload = await response.Content.ReadFromJsonAsync<FilmSchedaDTO>();
+        Assert.NotNull(payload);
+        Assert.NotEmpty(payload.ShowCalendar);
+        var showItems = payload.ShowCalendar.SelectMany(g => g.GruppiPerTipoSala).SelectMany(ts => ts.Shows).ToList();
+        Assert.NotEmpty(showItems);
+        Assert.All(showItems, show =>
+        {
+            Assert.Equal(10m, show.PrezzoBase);
+            Assert.Equal(0m, show.SupplementoSala);
+            Assert.Equal(8m, show.PrezzoMinimo);
+            Assert.Equal(12m, show.PrezzoMassimo);
+        });
     }
 
     private int SeedDataCategoriaId { get; set; }
@@ -731,6 +755,55 @@ public class ProgrammazioneIntegrationTests : IClassFixture<CustomWebApplication
             });
         }
 
+        await db.SaveChangesAsync();
+    }
+
+    private async Task SeedFilmSchedaWithSeatPricesAsync(FilmAPI.Data.FilmDbContext db)
+    {
+        var regista = new Regista { Nome = "Regista", Cognome = "Test" };
+        db.Registi.Add(regista);
+        await db.SaveChangesAsync();
+
+        var cinema = new Cinema { Nome = "Cinema Test", Indirizzo = "Via Test 1", Citta = "Roma" };
+        db.Cinemas.Add(cinema);
+        await db.SaveChangesAsync();
+
+        var sala = new Sala { CinemaId = cinema.Id, NumeroProgressivo = 1, TipoSala = TipoSala.DueD, Nome = "Sala 1", Supplemento = 0, IsAttiva = true };
+        db.Sale.Add(sala);
+        await db.SaveChangesAsync();
+
+        var film = new Film
+        {
+            Titolo = "Film Con Listino",
+            DataProduzione = new DateTime(2024, 1, 1),
+            RegistaId = regista.Id,
+            Durata = 120,
+            DescrizioneLunga = "Descrizione test",
+            DataRilascio = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-5)),
+            FilmatoPath = "https://www.youtube.com/watch?v=trailer-test"
+        };
+        db.Films.Add(film);
+        await db.SaveChangesAsync();
+
+        var now = DateTime.UtcNow;
+        var show = new Show
+        {
+            CinemaId = cinema.Id,
+            SalaId = sala.Id,
+            FilmId = film.Id,
+            StartAtUtc = now.AddHours(2),
+            DurataMinutiSnapshot = 120,
+            PrezzoBase = 10m,
+            SupplementoSala = 0m
+        };
+        db.Shows.Add(show);
+        await db.SaveChangesAsync();
+
+        db.Set<ShowSeatPrice>().AddRange(
+            new ShowSeatPrice { ShowId = show.Id, SeatCategory = SeatCategory.Platea, PrezzoBase = 10m },
+            new ShowSeatPrice { ShowId = show.Id, SeatCategory = SeatCategory.Galleria, PrezzoBase = 10m },
+            new ShowSeatPrice { ShowId = show.Id, SeatCategory = SeatCategory.Vip, PrezzoBase = 12m },
+            new ShowSeatPrice { ShowId = show.Id, SeatCategory = SeatCategory.Access, PrezzoBase = 8m });
         await db.SaveChangesAsync();
     }
 }

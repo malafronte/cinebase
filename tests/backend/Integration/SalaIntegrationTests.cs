@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using FilmAPI.Data;
 using FilmAPI.DTO;
 using FilmAPI.Model;
 using Microsoft.EntityFrameworkCore;
@@ -364,6 +365,100 @@ public class SalaIntegrationTests : IClassFixture<CustomWebApplicationFactory>
             IsAttiva = true
         };
         db.Sale.Add(sala);
+        await db.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task S21_SavePosti_WithSeatCategory_PreservesCategory()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedCinemaAndSaleAsync(db));
+        var client = _factory.CreateAdminClient();
+
+        var dto = new SalaLayoutSaveDTO
+        {
+            Posti = new List<SalaPostoDTO>
+            {
+                new() { Settore = "PLATEA", Fila = 1, Numero = 1, SeatCategory = "Platea" },
+                new() { Settore = "VIP", Fila = 1, Numero = 2, SeatCategory = "Vip" },
+                new() { Settore = "ACCESS", Fila = 2, Numero = 1, SeatCategory = "Access", IsWheelchair = true },
+            }
+        };
+
+        var response = await client.PutAsJsonAsync("/sale/1/posti", dto);
+
+        response.EnsureSuccessStatusCode();
+        var payload = await response.Content.ReadFromJsonAsync<List<SalaPostoDTO>>();
+        Assert.NotNull(payload);
+        Assert.Equal(3, payload.Count);
+
+        var platea = payload.First(p => p.Numero == 1 && p.Fila == 1);
+        Assert.Equal("Platea", platea.SeatCategory);
+
+        var vip = payload.First(p => p.Numero == 2 && p.Fila == 1);
+        Assert.Equal("Vip", vip.SeatCategory);
+
+        var access = payload.First(p => p.Numero == 1 && p.Fila == 2);
+        Assert.Equal("Access", access.SeatCategory);
+        Assert.True(access.IsWheelchair);
+    }
+
+    [Fact]
+    public async Task S22_GetPosti_ReturnsSeatCategoryFromPersistedData()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedCinemaSalaWithMixedCategoryPostiAsync(db));
+        var client = _factory.CreateAnonymousClient();
+
+        var response = await client.GetAsync("/sale/1/posti");
+
+        response.EnsureSuccessStatusCode();
+        var payload = await response.Content.ReadFromJsonAsync<List<SalaPostoDTO>>();
+        Assert.NotNull(payload);
+        Assert.Equal(3, payload.Count);
+        Assert.Contains(payload, p => p.SeatCategory == "Platea");
+        Assert.Contains(payload, p => p.SeatCategory == "Vip");
+        Assert.Contains(payload, p => p.SeatCategory == "Access");
+    }
+
+    [Fact]
+    public async Task S23_SavePosti_WithoutSeatCategory_InferredFromSettore()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedCinemaAndSaleAsync(db));
+        var client = _factory.CreateAdminClient();
+
+        var dto = new SalaLayoutSaveDTO
+        {
+            Posti = new List<SalaPostoDTO>
+            {
+                new() { Settore = "GALLERIA-CENTRO", Fila = 1, Numero = 1, SeatCategory = "" },
+                new() { Settore = "VIP-RIGHT", Fila = 1, Numero = 2, SeatCategory = "" },
+                new() { Settore = "ACCESS-DX", Fila = 2, Numero = 1, SeatCategory = "" },
+            }
+        };
+
+        var response = await client.PutAsJsonAsync("/sale/1/posti", dto);
+
+        response.EnsureSuccessStatusCode();
+        var payload = await response.Content.ReadFromJsonAsync<List<SalaPostoDTO>>();
+        Assert.NotNull(payload);
+        Assert.Equal(3, payload.Count);
+
+        var galleria = payload.First(p => p.Settore == "GALLERIA-CENTRO");
+        Assert.Equal("Galleria", galleria.SeatCategory);
+
+        var vip = payload.First(p => p.Settore == "VIP-RIGHT");
+        Assert.Equal("Vip", vip.SeatCategory);
+
+        var access = payload.First(p => p.Settore == "ACCESS-DX");
+        Assert.Equal("Access", access.SeatCategory);
+    }
+
+    private static async Task SeedCinemaSalaWithMixedCategoryPostiAsync(FilmAPI.Data.FilmDbContext db)
+    {
+        await SeedCinemaAndSaleAsync(db);
+
+        db.SalaPosti.Add(new SalaPosto { SalaId = 1, Settore = "PLATEA", Fila = 1, Numero = 1, SeatCategory = SeatCategory.Platea });
+        db.SalaPosti.Add(new SalaPosto { SalaId = 1, Settore = "VIP", Fila = 1, Numero = 2, SeatCategory = SeatCategory.Vip });
+        db.SalaPosti.Add(new SalaPosto { SalaId = 1, Settore = "ACCESS", Fila = 2, Numero = 1, SeatCategory = SeatCategory.Access, IsWheelchair = true });
         await db.SaveChangesAsync();
     }
 

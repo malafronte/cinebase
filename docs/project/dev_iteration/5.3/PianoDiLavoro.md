@@ -32,7 +32,7 @@ Portare CineBase da uno stato "funzionante ma poco hardenizzato" a uno stato in 
 | FASE 2.3.1 - Modello dati e migrazione listino show | **Completata** | `SeatCategory` enum, `ShowSeatPrice` entità, snapshot hold, migration schema + migration dati di backfill; `ShowService`, `SeatHoldService`, `CheckoutService`, `BigliettoService`, `PagamentoService` riallineati al nuovo pricing; DTO estesi; suite **456/456 PASS** |
 | FASE 2.3.2 - CRUD show admin e rigenerazione programmazione | **Completata** | Modale show admin con 4 input listino, tabella con range `da X a Y` e policy centralizzata condivisa col seeder; follow-up review chiuso su payload parziali/default, update di `Prezzo Base` che rigenera i prezzi default-derived senza perdere override custom e rerun seeder che riallinea `ShowSeatPrice`; regressioni mirate backend **34/34 PASS** e browser **1/1 PASS** |
 | FASE 2.3.3 - Checkout, ordini, ticket e frontend prenotazione | **Completata** | Seat map e totale ordine passano da prezzo unico show-wide a prezzo reale per posto selezionato; follow-up chiuso su range prezzi pubblico calcolato dai posti reali e caso `€0`; aggiunte regressioni mirate backend/browser |
-| FASE 2.3.4 - Regression suite e documentazione pricing | **Proposta** | Test automatici e documentazione operativa consolidano il nuovo pricing base e preparano le future scontistiche |
+| FASE 2.3.4 - Regression suite e documentazione pricing | **Completata** | Test automatici e documentazione operativa consolidano il nuovo pricing base e preparano le future scontistiche. Deliverable: `FASE2_3_4_RegressionSuiteDocumentazionePricing.md`, 14 nuovi test, guardrail FE18. Suite backend: **476/476 PASS**; follow-up 2026-05-21: browser audit Playwright **34/34 PASS** e `PG22` rafforzato sul range atteso |
 | FASE 3 - Hardening backend auth, segreti, log e token storage | **In corso** | Flusso locale di attivazione account via verifica email già implementato con rollout legacy sicuro; follow-up UX pubblico chiuso in FASE 2.2; restano fail-fast su segreti, log safe, refresh token hash, logout e clock skew |
 | FASE 4 - Migrazione auth a memoria + cookie HttpOnly | **Proposta** | Adattamento mirato di `auth.js`, `api.js`, `route-guard.js`, CORS e auth endpoints |
 | FASE 5 - Test automatici, smoke multi-topologia e checklist finale | **Proposta** | Regressione su XSS/base rendering, cookie/CORS, preview/prod; prime verifiche browser-based reali già introdotte in repo, ma la chiusura completa della fase resta ancora aperta |
@@ -419,6 +419,24 @@ Chiudere il refactoring pricing con prove automatiche e istruzioni operative suf
 - `docs/project/dev_iteration/5.3/ChecklistImplementazionePricingSeatBased.md`
 - `docs/project/dev_iteration/5.3/ReviewCriticaPropostaPricingSeatBased.md`
 - `docs/project/dev_iteration/5.3/PropostaTecnicaPricingSeatCategoryEListinoShow.md`
+
+---
+
+## Esito
+
+- La fase 2.3.4 ha consolidato il refactoring pricing seat-based delle fasi 2.3.1-2.3.3 con 14 nuovi test di regressione e documentazione operativa.
+- **CheckoutIntegrationTests (CH23-CH25)**: ordine con posti misti Platea+Vip, ordine con posto Access scontato, immutabilità snapshot dopo cambio listino.
+- **TicketIntegrationTests (TK4-TK5)**: SeatCategory nei BigliettoDetailDTO, prezzi differenziati nel PDF multi-pagina.
+- **CheckoutHostedIntegrationTests (CH8P-CH8Q)**: hosted checkout Stripe con pricing seat-based misto e split credito/carta.
+- **ValidazioneTicketIntegrationTests (VT4-VT5)**: validation lookup con SeatCategory Platea e Vip.
+- **ProgrammazioneIntegrationTests (PG22)**: FilmSchedaShowItemDTO con range atteso `PrezzoMinimo=8` e `PrezzoMassimo=12` dal listino show seedato.
+- **SalaIntegrationTests (S21-S23)**: persistenza e inferenza SeatCategory nei flussi save/get posti.
+- **FrontendHostedSmokeTests (FE18)**: guardrail anti-regressione su acquista.js (no unitPrice, no `length * price`, presenza prezzoTotale/prezzoMinimo/prezzoMassimo/seatCategory).
+- Follow-up 2026-05-21 sul browser audit: il caso `/registrati` è stato riallineato alla modale `#registration-success-modal` con redirect a `/accedi` solo da bottone login, coerentemente con la UX introdotta in FASE 2.2.
+- Follow-up 2026-05-21 sull'harness Playwright: l'helper mock `iso(...)` usa ora il giorno locale invece del giorno UTC, evitando falsi negativi date-sensitive su `scheda-film` e `my-cinemas` subito dopo mezzanotte locale.
+- Follow-up 2026-05-21 su `PG22`: il test non si limita più a prezzi positivi e ordinati, ma verifica il range seedato `8/12 EUR` insieme a `PrezzoBase=10 EUR` e `SupplementoSala=0 EUR`.
+- Deliverable della fase: `docs/project/dev_iteration/5.3/FASE2_3_4_RegressionSuiteDocumentazionePricing.md` con documentazione operativa sul confine tra listino base e futuro layer sconti, guardrail architetturali e schema concettuale PrezzoTotalePosto → TotaleLordo → [futuro] PrezzoNetto.
+- Verifiche: `dotnet test` suite completa **476/476 PASS, 0 FAIL, 0 SKIP**; `FrontendHostedSmokeTests` **34/34 PASS**; `Checkout` **47/47 PASS**; browser audit Playwright **34/34 PASS**.
 
 ---
 

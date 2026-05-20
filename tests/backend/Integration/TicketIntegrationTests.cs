@@ -139,6 +139,167 @@ public class TicketIntegrationTests : IClassFixture<CustomWebApplicationFactory>
         return orderPayload;
     }
 
+    [Fact]
+    public async Task TK4_GetBigliettoDetail_IncludesSeatCategory()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedMixedCategoryScenarioAsync(db, user1Credit: 50m));
+        var client = _factory.CreateUserClient(1);
+
+        var order = await CreatePendingOrderAsync(client, new[] { 1, 3 });
+        var payResponse = await client.PostAsJsonAsync($"/checkout/orders/{order.Id}/pay", new PayOrdineRequestDTO
+        {
+            MetodoPagamento = "Credito"
+        });
+        payResponse.EnsureSuccessStatusCode();
+
+        var payPayload = await payResponse.Content.ReadFromJsonAsync<PayOrdineResponseDTO>();
+        Assert.NotNull(payPayload);
+        Assert.Equal(2, payPayload.Ordine.Biglietti.Count);
+
+        var plateaTicket = payPayload.Ordine.Biglietti.FirstOrDefault(b => b.Fila == 1 && b.Numero == 1);
+        Assert.NotNull(plateaTicket);
+        Assert.Equal("Platea", plateaTicket.SeatCategory);
+        Assert.Equal(10m, plateaTicket.PrezzoTotale);
+
+        var vipTicket = payPayload.Ordine.Biglietti.FirstOrDefault(b => b.Fila == 1 && b.Numero == 3);
+        Assert.NotNull(vipTicket);
+        Assert.Equal("Vip", vipTicket.SeatCategory);
+        Assert.Equal(12m, vipTicket.PrezzoTotale);
+    }
+
+    [Fact]
+    public async Task TK5_DownloadOrderPdf_WithMixedCategories_ContainsDifferentiatedPrices()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedMixedCategoryScenarioAsync(db, user1Credit: 50m));
+        var client = _factory.CreateUserClient(1);
+
+        var order = await CreatePendingOrderAsync(client, new[] { 1, 3 });
+        var payResponse = await client.PostAsJsonAsync($"/checkout/orders/{order.Id}/pay", new PayOrdineRequestDTO
+        {
+            MetodoPagamento = "Credito"
+        });
+        payResponse.EnsureSuccessStatusCode();
+
+        var pdfResponse = await client.GetAsync($"/checkout/orders/{order.Id}/pdf");
+
+        pdfResponse.EnsureSuccessStatusCode();
+        Assert.Equal("application/pdf", pdfResponse.Content.Headers.ContentType?.MediaType);
+        var pdfBytes = await pdfResponse.Content.ReadAsByteArrayAsync();
+        Assert.StartsWith("%PDF", System.Text.Encoding.ASCII.GetString(pdfBytes, 0, 4));
+
+        using var document = PdfDocument.Open(pdfBytes);
+        Assert.Equal(2, document.NumberOfPages);
+        var fullText = string.Join("\n", document.GetPages().Select(page => ContentOrderTextExtractor.GetText(page)));
+        Assert.Contains("CineBase - Biglietto digitale", fullText);
+        Assert.Contains("Film Test Mixed", fullText);
+        Assert.Contains("Prezzo base: 10,00 EUR", fullText);
+        Assert.Contains("Prezzo base: 12,00 EUR", fullText);
+        Assert.Contains("Totale: 10,00 EUR", fullText);
+        Assert.Contains("Totale: 12,00 EUR", fullText);
+    }
+
+    private static async Task SeedMixedCategoryScenarioAsync(FilmDbContext db, decimal user1Credit)
+    {
+        var cinema = new Cinema
+        {
+            Nome = "Cinema Test",
+            Citta = "Roma",
+            Indirizzo = "Via Test 1",
+            CodiceLocale = "ROMA-CENTRO"
+        };
+        db.Cinemas.Add(cinema);
+
+        var otherCinema = new Cinema
+        {
+            Nome = "Cinema Altro",
+            Citta = "Milano",
+            Indirizzo = "Via Altra 99",
+            CodiceLocale = "MIL-NORD"
+        };
+        db.Cinemas.Add(otherCinema);
+        await db.SaveChangesAsync();
+
+        var sala = new Sala
+        {
+            CinemaId = cinema.Id,
+            NumeroProgressivo = 1,
+            TipoSala = TipoSala.DueD,
+            Nome = "Sala 1",
+            Supplemento = 0m,
+            IsAttiva = true
+        };
+        db.Sale.Add(sala);
+        await db.SaveChangesAsync();
+
+        db.SalaPosti.Add(new SalaPosto { SalaId = sala.Id, Settore = "PLATEA", Fila = 1, Numero = 1, SeatCategory = SeatCategory.Platea, IsAttivo = true });
+        db.SalaPosti.Add(new SalaPosto { SalaId = sala.Id, Settore = "PLATEA", Fila = 1, Numero = 2, SeatCategory = SeatCategory.Platea, IsAttivo = true });
+        db.SalaPosti.Add(new SalaPosto { SalaId = sala.Id, Settore = "VIP", Fila = 1, Numero = 3, SeatCategory = SeatCategory.Vip, IsAttivo = true });
+        db.SalaPosti.Add(new SalaPosto { SalaId = sala.Id, Settore = "VIP", Fila = 1, Numero = 4, SeatCategory = SeatCategory.Vip, IsAttivo = true });
+        db.SalaPosti.Add(new SalaPosto { SalaId = sala.Id, Settore = "ACCESS", Fila = 2, Numero = 1, SeatCategory = SeatCategory.Access, IsWheelchair = true, IsAttivo = true });
+        await db.SaveChangesAsync();
+
+        var regista = new Regista { Nome = "Test", Cognome = "Regista" };
+        db.Registi.Add(regista);
+        await db.SaveChangesAsync();
+
+        var film = new Film
+        {
+            Titolo = "Film Test Mixed",
+            Durata = 120,
+            RegistaId = regista.Id,
+            DataProduzione = new DateTime(2024, 1, 1)
+        };
+        db.Films.Add(film);
+
+        db.Users.Add(new User
+        {
+            Id = 1,
+            Email = "user1@checkout.com",
+            NormalizedEmail = "USER1@CHECKOUT.COM",
+            PasswordHash = "hash",
+            Nome = "User",
+            Cognome = "One",
+            Ruolo = UserRole.User,
+            DataRegistrazione = DateTime.UtcNow,
+            CreditoResiduo = user1Credit
+        });
+
+        db.Users.Add(new User
+        {
+            Id = 2,
+            Email = "user2@checkout.com",
+            NormalizedEmail = "USER2@CHECKOUT.COM",
+            PasswordHash = "hash",
+            Nome = "User",
+            Cognome = "Two",
+            Ruolo = UserRole.User,
+            DataRegistrazione = DateTime.UtcNow,
+            CreditoResiduo = 0m
+        });
+        await db.SaveChangesAsync();
+
+        var show = new Show
+        {
+            Id = 1,
+            CinemaId = cinema.Id,
+            SalaId = sala.Id,
+            FilmId = film.Id,
+            StartAtUtc = new DateTime(2026, 5, 12, 20, 15, 0),
+            DurataMinutiSnapshot = 120,
+            PrezzoBase = 10m,
+            SupplementoSala = 0m
+        };
+        db.Shows.Add(show);
+        await db.SaveChangesAsync();
+
+        db.Set<ShowSeatPrice>().AddRange(
+            new ShowSeatPrice { ShowId = 1, SeatCategory = SeatCategory.Platea, PrezzoBase = 10m },
+            new ShowSeatPrice { ShowId = 1, SeatCategory = SeatCategory.Galleria, PrezzoBase = 10m },
+            new ShowSeatPrice { ShowId = 1, SeatCategory = SeatCategory.Vip, PrezzoBase = 12m },
+            new ShowSeatPrice { ShowId = 1, SeatCategory = SeatCategory.Access, PrezzoBase = 8m });
+        await db.SaveChangesAsync();
+    }
+
     private static async Task SeedScenarioAsync(FilmDbContext db, decimal user1Credit, int seatCount = 5)
     {
         var cinema = new Cinema

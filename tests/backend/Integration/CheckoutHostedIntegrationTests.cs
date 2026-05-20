@@ -19,6 +19,92 @@ public class CheckoutHostedIntegrationTests : IClassFixture<CustomWebApplication
         _factory = factory;
     }
 
+    private static async Task SeedMixedCategoryScenarioAsync(FilmDbContext db, decimal user1Credit = 50m)
+    {
+        var cinema = new Cinema { Nome = "Cinema Test", Citta = "Roma", Indirizzo = "Via Test 1" };
+        db.Cinemas.Add(cinema);
+        await db.SaveChangesAsync();
+
+        var sala = new Sala
+        {
+            CinemaId = cinema.Id,
+            NumeroProgressivo = 1,
+            TipoSala = TipoSala.DueD,
+            Nome = "Sala 1",
+            Supplemento = 0,
+            IsAttiva = true
+        };
+        db.Sale.Add(sala);
+        await db.SaveChangesAsync();
+
+        db.SalaPosti.Add(new SalaPosto { SalaId = sala.Id, Settore = "PLATEA", Fila = 1, Numero = 1, SeatCategory = SeatCategory.Platea, IsAttivo = true });
+        db.SalaPosti.Add(new SalaPosto { SalaId = sala.Id, Settore = "PLATEA", Fila = 1, Numero = 2, SeatCategory = SeatCategory.Platea, IsAttivo = true });
+        db.SalaPosti.Add(new SalaPosto { SalaId = sala.Id, Settore = "VIP", Fila = 1, Numero = 3, SeatCategory = SeatCategory.Vip, IsAttivo = true });
+        db.SalaPosti.Add(new SalaPosto { SalaId = sala.Id, Settore = "VIP", Fila = 1, Numero = 4, SeatCategory = SeatCategory.Vip, IsAttivo = true });
+        db.SalaPosti.Add(new SalaPosto { SalaId = sala.Id, Settore = "ACCESS", Fila = 2, Numero = 1, SeatCategory = SeatCategory.Access, IsWheelchair = true, IsAttivo = true });
+        db.SalaPosti.Add(new SalaPosto { SalaId = sala.Id, Settore = "GALLERIA", Fila = 2, Numero = 1, SeatCategory = SeatCategory.Galleria, IsAttivo = true });
+        await db.SaveChangesAsync();
+
+        var regista = new Regista { Nome = "Test", Cognome = "Regista" };
+        db.Registi.Add(regista);
+        await db.SaveChangesAsync();
+
+        var film = new Film
+        {
+            Titolo = "Film Test",
+            Durata = 120,
+            RegistaId = regista.Id,
+            DataProduzione = new DateTime(2024, 1, 1)
+        };
+        db.Films.Add(film);
+        await db.SaveChangesAsync();
+
+        var show = new Show
+        {
+            CinemaId = cinema.Id,
+            SalaId = sala.Id,
+            FilmId = film.Id,
+            StartAtUtc = DateTime.UtcNow.AddDays(1),
+            DurataMinutiSnapshot = 120,
+            PrezzoBase = 10m,
+            SupplementoSala = 0m
+        };
+        db.Shows.Add(show);
+        await db.SaveChangesAsync();
+
+        db.Set<ShowSeatPrice>().AddRange(
+            new ShowSeatPrice { ShowId = show.Id, SeatCategory = SeatCategory.Platea, PrezzoBase = 10m },
+            new ShowSeatPrice { ShowId = show.Id, SeatCategory = SeatCategory.Galleria, PrezzoBase = 10m },
+            new ShowSeatPrice { ShowId = show.Id, SeatCategory = SeatCategory.Vip, PrezzoBase = 12m },
+            new ShowSeatPrice { ShowId = show.Id, SeatCategory = SeatCategory.Access, PrezzoBase = 8m });
+        await db.SaveChangesAsync();
+
+        db.Users.Add(new User
+        {
+            Email = "user1@checkout.com",
+            NormalizedEmail = "USER1@CHECKOUT.COM",
+            PasswordHash = "hash",
+            Nome = "User",
+            Cognome = "One",
+            Ruolo = UserRole.User,
+            DataRegistrazione = DateTime.UtcNow,
+            CreditoResiduo = user1Credit
+        });
+
+        db.Users.Add(new User
+        {
+            Email = "user2@checkout.com",
+            NormalizedEmail = "USER2@CHECKOUT.COM",
+            PasswordHash = "hash",
+            Nome = "User",
+            Cognome = "Two",
+            Ruolo = UserRole.User,
+            DataRegistrazione = DateTime.UtcNow,
+            CreditoResiduo = 50m
+        });
+        await db.SaveChangesAsync();
+    }
+
     private static async Task SeedScenarioAsync(FilmDbContext db, decimal user1Credit = 50m)
     {
         var cinema = new Cinema { Nome = "Cinema Test", Citta = "Roma", Indirizzo = "Via Test 1" };
@@ -571,6 +657,54 @@ public class CheckoutHostedIntegrationTests : IClassFixture<CustomWebApplication
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
+    [Fact]
+    public async Task CH8P_CreateCheckoutSession_MixedCategories_CalculatesCorrectTotal()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedMixedCategoryScenarioAsync(db, user1Credit: 0m));
+        var client = _factory.CreateUserClient(1);
+
+        var order = await CreatePendingOrderAsync(client, new List<int> { 1, 3 });
+
+        var response = await client.PostAsJsonAsync($"/checkout/orders/{order.Id}/stripe-checkout-session", new CreateCheckoutSessionRequestDTO
+        {
+            MetodoPagamento = "Carta"
+        });
+        response.EnsureSuccessStatusCode();
+
+        var result = await response.Content.ReadFromJsonAsync<CreateCheckoutSessionResponseDTO>();
+        Assert.NotNull(result);
+        Assert.NotEmpty(result.StripeCheckoutSessionId);
+        Assert.NotEmpty(result.StripeCheckoutUrl);
+        Assert.Equal(22m, result.ImportoCarta);
+        Assert.Equal(0m, result.ImportoCredito);
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<FilmDbContext>();
+        var ordine = await db.Ordini.FirstAsync(o => o.Id == order.Id);
+        Assert.Equal(OrdineState.CheckoutInProgress, ordine.Stato);
+        Assert.Equal(22m, ordine.TotaleLordo);
+    }
+
+    [Fact]
+    public async Task CH8Q_CreateCheckoutSession_MixedPlateaVipAccess_CorrectSplit()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedMixedCategoryScenarioAsync(db, user1Credit: 10m));
+        var client = _factory.CreateUserClient(1);
+
+        var order = await CreatePendingOrderAsync(client, new List<int> { 1, 3, 5 });
+
+        var response = await client.PostAsJsonAsync($"/checkout/orders/{order.Id}/stripe-checkout-session", new CreateCheckoutSessionRequestDTO
+        {
+            MetodoPagamento = "Misto",
+            ImportoCreditoRichiesto = 10m
+        });
+        Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+
+        var result = await response.Content.ReadFromJsonAsync<CreateCheckoutSessionResponseDTO>();
+        Assert.NotNull(result);
+        Assert.Equal(10m, result.ImportoCredito);
+        Assert.Equal(20m, result.ImportoCarta);
+    }
     [Fact]
     public async Task CH8N_GetOrdineById_AutoExpiresStaleHostedCheckout()
     {

@@ -27,7 +27,7 @@ const auditTests = Object.freeze({
   refundReview: 'refund review supports filters, detail modal and resolution flow',
   ricaricaCredito: 'ricarica credito supports user search, selection, validation and top-up history',
   login: 'login page covers expired banner, validation failure and successful redirect',
-  registration: 'registration page covers password strength, legal validation and success redirect',
+  registration: 'registration page covers password strength, legal validation, success modal and login redirect',
   forgotPassword: 'forgot password page covers validation and success state',
   resetPassword: 'reset password page covers missing token, validation and success state',
   socialLoginComplete: 'social login completion covers missing code, legal acceptance and redirect',

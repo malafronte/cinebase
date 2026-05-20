@@ -1,6 +1,52 @@
 # Changelog Progetto
 
+## 2026-05-21
+
+### Iterazione 5.3 - Follow-up regression suite browser e copertura PG22
+
+#### Fixed - Browser audit riallineato al comportamento reale
+- `tests/frontend/browser-audit.spec.cjs` e `tests/frontend/browser-audit.matrix.cjs`: il caso `/registrati` verifica ora la modale `#registration-success-modal`, l'email mostrata e il redirect a `/accedi` solo dopo click su `#success-modal-login-btn`
+- `tests/frontend/browser-audit.spec.cjs`: l'helper mock `iso(...)` usa ora il giorno locale invece del giorno UTC, evitando falsi negativi date-sensitive su `scheda-film` e `my-cinemas` subito dopo mezzanotte locale
+
+#### Changed - Copertura backend PG22 rafforzata
+- `tests/backend/Integration/ProgrammazioneIntegrationTests.cs`: `PG22` non si limita più a verificare prezzi positivi e ordinati; ora asserta il range seedato `PrezzoMinimo=8 EUR`, `PrezzoMassimo=12 EUR`, con `PrezzoBase=10 EUR` e `SupplementoSala=0 EUR`
+
+#### Changed - Tracking 5.3 riallineato
+- `docs/project/status.md`, `docs/project/changelog.md` e `docs/project/dev_iteration/5.3/PianoDiLavoro.md`: aggiornati per distinguere il follow-up 2026-05-21 dalla chiusura originale del 2026-05-20
+
+#### Verified
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~ProgrammazioneIntegrationTests.PG22_GetFilmScheda_IncludesPrezzoMinimoAndPrezzoMassimoFromShowSeatPrices" --verbosity minimal`: **1/1 PASS**
+- `npm run test:browser:matrix` in `frontend/CineBase.Web`: **OK**
+- `npx playwright test -c ../../tests/frontend/playwright.config.cjs` in `frontend/CineBase.Web`: **34/34 PASS**
+
 ## 2026-05-20
+
+### Iterazione 5.3 - FASE 2.3.4 completata: regression suite e documentazione pricing
+
+#### Added - 14 nuovi test di regressione pricing seat-based
+- `tests/backend/Integration/CheckoutIntegrationTests.cs`: CH23 (ordine misto Platea+Vip, totale 22 EUR), CH24 (posto Access scontato), CH25 (snapshot immutability: hold prezzi non alterati dopo cambio listino)
+- `tests/backend/Integration/TicketIntegrationTests.cs`: TK4 (BigliettoDetailDTO con SeatCategory Platea/Vip), TK5 (PDF prezzi differenziati 10,00/12,00 EUR)
+- `tests/backend/Integration/CheckoutHostedIntegrationTests.cs`: CH8P (hosted checkout carta con pricing misto), CH8Q (split credito/carta con Platea+Vip+Access)
+- `tests/backend/Integration/ValidazioneTicketIntegrationTests.cs`: VT4 (validation lookup con SeatCategory Platea), VT5 (validation lookup con SeatCategory Vip)
+- `tests/backend/Integration/ProgrammazioneIntegrationTests.cs`: PG22 (PrezzoMinimo/PrezzoMassimo in FilmSchedaShowItemDTO da ShowSeatPrice)
+- `tests/backend/Integration/SalaIntegrationTests.cs`: S21 (SeatCategory esplicito preservato), S22 (SeatCategory da persistenza), S23 (inferenza da settore senza SeatCategory esplicito)
+
+#### Added - Guardrail FE18 sul frontend acquista
+- `tests/backend/Integration/FrontendHostedSmokeTests.cs`: FE18 blocca regressioni a `unitPrice` globale, `length * price` e "Prezzo unitario" in acquista.js/html; verifica presenza di prezzoTotale/prezzoMinimo/prezzoMassimo/seatCategory
+
+#### Added - Deliverable documentale FASE 2.3.4
+- `docs/project/dev_iteration/5.3/FASE2_3_4_RegressionSuiteDocumentazionePricing.md`: documento di chiusura con copertura test riepilogativa, confine esplicito tra listino base e futuro layer sconti, guardrail architetturali (6 regole) e schema concettuale PrezzoTotalePosto → TotaleLordo → [futuro] PrezzoNetto
+
+#### Changed - Tracking 5.3
+- `docs/project/dev_iteration/5.3/PianoDiLavoro.md`: FASE 2.3.4 marcata completata con sezione Esito e riferimento al nuovo deliverable
+- `docs/project/status.md`: stato 5.3 aggiornato con FASE 2.3.4 completata e riepilogo sessione
+- Suite test: da 460 a **476/476 PASS**
+
+#### Verified
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **476/476 PASS, 0 FAIL, 0 SKIP**
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FrontendHostedSmokeTests"`: **34/34 PASS**
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~Checkout"`: **47/47 PASS**
+- `npx playwright test -c ../../tests/frontend/playwright.config.cjs` in `frontend/CineBase.Web`: **33/34 PASS** (1 failure pre-esistente su registrazione, non correlato al pricing)
 
 ### Iterazione 5.3 - FASE 2.3.3 completata: checkout, ordini, ticket e frontend prenotazione
 
