@@ -12,16 +12,24 @@ public static class AuthEndpoints
     {
         var group = endpoints.MapGroup("/auth");
 
-        group.MapPost("/register", async (RegisterRequestDTO dto, IAuthService service) =>
+        group.MapPost("/register", async (RegisterRequestDTO dto, HttpContext context, IAuthService service) =>
         {
             try
             {
-                var result = await service.RegisterAsync(dto);
+                var tokenContext = new TokenCreationContext(
+                    context.Connection.RemoteIpAddress?.ToString(),
+                    context.Request.Headers.UserAgent.ToString());
+
+                var result = await service.RegisterAsync(dto, tokenContext);
                 return Results.Ok(result);
+            }
+            catch (InvalidOperationException ex) when (string.Equals(ex.Message, "Email già registrata", StringComparison.Ordinal))
+            {
+                return Results.Json(new { message = ex.Message }, statusCode: StatusCodes.Status409Conflict);
             }
             catch (InvalidOperationException ex)
             {
-                return Results.Conflict(ex.Message);
+                return Results.Json(new { message = ex.Message }, statusCode: StatusCodes.Status400BadRequest);
             }
         }).AllowAnonymous();
 
@@ -32,11 +40,42 @@ public static class AuthEndpoints
                 var result = await service.LoginAsync(dto);
                 return Results.Ok(result);
             }
+            catch (EmailVerificationRequiredException ex)
+            {
+                return Results.Json(new { message = ex.Message, code = "email_verification_required" }, statusCode: StatusCodes.Status403Forbidden);
+            }
             catch (UnauthorizedAccessException)
             {
                 return Results.Unauthorized();
             }
         }).AllowAnonymous().RequireRateLimiting("LoginRateLimit");
+
+        group.MapPost("/email-verification/confirm", async (EmailVerificationConfirmDTO dto, HttpContext context, IAuthService service) =>
+        {
+            try
+            {
+                var tokenContext = new TokenCreationContext(
+                    context.Connection.RemoteIpAddress?.ToString(),
+                    context.Request.Headers.UserAgent.ToString());
+
+                await service.VerifyEmailAsync(dto.Token, tokenContext);
+                return Results.Ok(new { message = "Email verificata con successo. Ora puoi accedere." });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.Json(new { message = ex.Message }, statusCode: StatusCodes.Status400BadRequest);
+            }
+        }).AllowAnonymous();
+
+        group.MapPost("/email-verification/resend", async (EmailVerificationRequestDTO dto, HttpContext context, IAuthService service) =>
+        {
+            var tokenContext = new TokenCreationContext(
+                context.Connection.RemoteIpAddress?.ToString(),
+                context.Request.Headers.UserAgent.ToString());
+
+            await service.ResendEmailVerificationAsync(dto.Email, tokenContext);
+            return Results.Ok(new { message = "Se l'indirizzo è associato a un account non ancora verificato, riceverai un nuovo link di conferma." });
+        }).AllowAnonymous().RequireRateLimiting("ForgotPasswordRateLimit");
 
         group.MapPost("/refresh", async (RefreshTokenRequestDTO dto, IAuthService service) =>
         {

@@ -271,6 +271,11 @@ public class ExternalAuthService : IExternalAuthService
             }
 
             isLinking = true;
+
+            if (userInfo.EmailVerified && user.EmailVerifiedAtUtc is null)
+            {
+                user.EmailVerifiedAtUtc = DateTime.UtcNow;
+            }
         }
 
         if (user is null)

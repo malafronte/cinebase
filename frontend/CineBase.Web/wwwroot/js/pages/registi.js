@@ -68,6 +68,23 @@ function createIcon(className) {
   return icon;
 }
 
+function createActionButton(action, registaId, className, title, iconClassName, registaName = '') {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = className;
+  button.title = title;
+  button.setAttribute('aria-label', title);
+  button.dataset.registaAction = action;
+  button.dataset.registaId = String(registaId ?? '');
+
+  if (registaName) {
+    button.dataset.registaName = registaName;
+  }
+
+  button.appendChild(createIcon(iconClassName));
+  return button;
+}
+
 async function loadRegisti() {
   const tableBody = document.getElementById('registi-table-body');
   if (!tableBody) return;
@@ -134,20 +151,28 @@ function renderRegisti(registi) {
     const actionsCell = document.createElement('td');
     actionsCell.className = 'px-6 py-4 whitespace-nowrap text-sm font-medium';
 
-    const editButton = document.createElement('button');
-    editButton.type = 'button';
-    editButton.dataset.registaAction = 'edit';
-    editButton.dataset.registaId = String(regista.id ?? '');
-    editButton.className = 'text-brand-gold hover:text-brand-gold-dark mr-3';
-    editButton.appendChild(createIcon('fa-solid fa-pencil'));
+    const editButton = createActionButton(
+      'edit',
+      regista.id,
+      'inline-flex items-center justify-center rounded-lg p-2 text-brand-gold hover:text-brand-gold-dark hover:bg-brand-surface-container mr-1',
+      `Modifica regista ${fullName}`.trim(),
+      'fa-solid fa-pencil'
+    );
+    editButton.addEventListener('click', () => {
+      void editRegista(Number(regista.id));
+    });
 
-    const deleteButton = document.createElement('button');
-    deleteButton.type = 'button';
-    deleteButton.dataset.registaAction = 'delete';
-    deleteButton.dataset.registaId = String(regista.id ?? '');
-    deleteButton.dataset.registaName = fullName;
-    deleteButton.className = 'text-red-600 hover:text-red-900';
-    deleteButton.appendChild(createIcon('fa-solid fa-trash'));
+    const deleteButton = createActionButton(
+      'delete',
+      regista.id,
+      'inline-flex items-center justify-center rounded-lg p-2 text-red-600 hover:text-red-900 hover:bg-red-50 dark:hover:bg-red-950/30',
+      `Elimina regista ${fullName}`.trim(),
+      'fa-solid fa-trash',
+      fullName
+    );
+    deleteButton.addEventListener('click', () => {
+      void deleteRegista(Number(regista.id), fullName);
+    });
 
     actionsCell.append(editButton, deleteButton);
 
@@ -164,27 +189,6 @@ function renderRegisti(registi) {
   });
 
   tableBody.replaceChildren(fragment);
-
-  if (tableBody.dataset.bound !== 'true') {
-    tableBody.addEventListener('click', (event) => {
-      const button = event.target.closest('[data-regista-action]');
-      if (!button || !tableBody.contains(button)) return;
-
-      const id = Number(button.getAttribute('data-regista-id'));
-      if (!Number.isFinite(id)) return;
-
-      if (button.getAttribute('data-regista-action') === 'edit') {
-        editRegista(id);
-        return;
-      }
-
-      if (button.getAttribute('data-regista-action') === 'delete') {
-        deleteRegista(id, button.getAttribute('data-regista-name') || '');
-      }
-    });
-
-    tableBody.dataset.bound = 'true';
-  }
 }
 
 function updateStats(totalCount, visibleItems) {
@@ -265,14 +269,31 @@ function goToLastPage() {
 }
 
 function bindStaticActions() {
-  document.getElementById('open-regista-modal-btn')?.addEventListener('click', () => openModal('regista-modal', 'Aggiungi Regista'));
+  const openButton = document.getElementById('open-regista-modal-btn');
+  const closeButton = document.getElementById('close-regista-modal-btn');
+  const cancelButton = document.getElementById('cancel-regista-modal-btn');
+  const cancelDeleteButton = document.getElementById('cancel-delete-modal-btn');
+
+  if (openButton) {
+    openButton.onclick = () => openModal('regista-modal', 'Aggiungi Regista');
+  }
+
   document.getElementById('pagination-first')?.addEventListener('click', goToFirstPage);
   document.getElementById('pagination-prev')?.addEventListener('click', goToPrevPage);
   document.getElementById('pagination-next')?.addEventListener('click', goToNextPage);
   document.getElementById('pagination-last')?.addEventListener('click', goToLastPage);
-  document.getElementById('close-regista-modal-btn')?.addEventListener('click', () => closeModal('regista-modal'));
-  document.getElementById('cancel-regista-modal-btn')?.addEventListener('click', () => closeModal('regista-modal'));
-  document.getElementById('cancel-delete-modal-btn')?.addEventListener('click', closeDeleteModal);
+
+  if (closeButton) {
+    closeButton.onclick = () => closeModal('regista-modal');
+  }
+
+  if (cancelButton) {
+    cancelButton.onclick = () => closeModal('regista-modal');
+  }
+
+  if (cancelDeleteButton) {
+    cancelDeleteButton.onclick = closeDeleteModal;
+  }
 }
 
 function openModal(modalId, title = 'Aggiungi') {
@@ -296,8 +317,10 @@ function openDeleteModal(itemName, callback) {
   if (!confirmButton) return;
 
   confirmButton.onclick = async () => {
-    await callback();
-    closeDeleteModal();
+    const shouldClose = await callback();
+    if (shouldClose !== false) {
+      closeDeleteModal();
+    }
   };
 }
 
@@ -354,8 +377,10 @@ async function deleteRegista(id, name) {
       await API.deleteRegista(id);
       showToast('Regista eliminato con successo');
       await loadRegisti();
+      return true;
     } catch (error) {
       handleApiError(error);
+      return false;
     }
   });
 }

@@ -101,6 +101,12 @@ var SEO = (function () {
       canonicalPath: '/registrati',
       robots: 'noindex,nofollow'
     },
+    ACCOUNT_VERIFICA_EMAIL: {
+      title: 'Verifica email | CineBase',
+      description: 'Conferma il tuo indirizzo email per attivare il tuo account CineBase.',
+      canonicalPath: '/account/verifica-email',
+      robots: 'noindex,nofollow'
+    },
     PASSWORD_DIMENTICATA: {
       title: 'Recupera password | CineBase',
       description: 'Richiedi il link per recuperare la password del tuo account CineBase.',

@@ -1,6 +1,6 @@
 # Approfondimento Flussi Auth, API, Media e Topologie Deploy - Iterazione 5.3
 
-Data: 2026-05-17
+Data: 2026-05-20
 Stato: **Documento di supporto**
 
 ---
@@ -38,7 +38,8 @@ Quello che cambia davvero nella 5.3 è soprattutto la **gestione della sessione*
 | --- | --- | --- |
 | Access token | salvato in `localStorage` | tenuto solo in memoria JavaScript |
 | Refresh token | salvato in `localStorage` | cookie `HttpOnly` |
-| Login/register | risposta JSON con entrambi i token | body JSON con access token + `Set-Cookie` del refresh token |
+| Login locale | risposta JSON con `access token` e `refresh token` solo dopo email verificata | body JSON con access token + `Set-Cookie` del refresh token |
+| Register locale | crea account non verificato, invia email di attivazione e non apre sessione | può restare separato dal login anche nel modello con refresh cookie `HttpOnly` |
 | Refresh | body JSON con refresh token raw | cookie inviato automaticamente dal browser |
 | Logout | body con refresh token raw | revoca server-side guidata dal cookie refresh |
 | Bootstrap dopo reload | legge storage locale | chiama refresh silenzioso per rigenerare l'access token in memoria |
@@ -84,7 +85,29 @@ Il frontend ASP.NET Core non vede le normali chiamate API o media, a meno che no
 
 ---
 
-## 4.2 Flusso di Login Locale con Credenziali - Target 5.3
+## 4.2 Flusso di Attivazione Account Locale - Stato attuale 5.3
+
+Prima ancora della migrazione completa a `access token` in memoria + cookie `HttpOnly`, il progetto ora separa già in modo esplicito:
+
+- registrazione locale;
+- attivazione account via email;
+- primo login locale.
+
+### Sequenza attuale
+
+1. Il browser carica `/registrati` dal frontend.
+2. Il frontend chiama `POST /api/auth/register`.
+3. Il backend crea l'utente locale in stato non verificato e genera un token monouso `EmailVerification`.
+4. Il backend invia una mail con link frontend `/account/verifica-email?token=...`.
+5. Il browser non riceve token di sessione in risposta alla registrazione.
+6. Quando l'utente apre il link, la pagina pubblica chiama `POST /api/auth/email-verification/confirm`.
+7. Solo dopo la conferma dell'email il login locale può emettere i token applicativi.
+
+### Nota operativa
+
+Se l'utente prova ad accedere con password corretta ma email non ancora verificata, il backend risponde con un errore strutturato `email_verification_required` e il frontend offre il reinvio del link tramite `POST /api/auth/email-verification/resend`.
+
+## 4.3 Flusso di Login Locale con Credenziali - Target 5.3
 
 Caso canonico: frontend `https://www.cinebase.example`, backend `https://api.cinebase.example`.
 

@@ -27,6 +27,7 @@ public class AccountDeletionIntegrationTests : IClassFixture<CustomWebApplicatio
             NormalizedEmail = email.ToUpperInvariant(),
             PasswordHash = localCredentials ? BCrypt.Net.BCrypt.HashPassword(password) : null,
             LocalCredentialsEnabled = localCredentials,
+            EmailVerifiedAtUtc = localCredentials ? DateTime.UtcNow : null,
             Nome = "Test",
             Cognome = "User",
             Ruolo = role,

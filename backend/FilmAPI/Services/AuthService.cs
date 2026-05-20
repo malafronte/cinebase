@@ -37,12 +37,17 @@ public partial class AuthService : IAuthService
         _refreshTokenExpiryDays = int.Parse(Environment.GetEnvironmentVariable("JWT_REFRESH_TOKEN_EXPIRY_DAYS") ?? "7");
     }
 
-    public async Task<AuthResponseDTO> RegisterAsync(RegisterRequestDTO dto)
+    public async Task<RegisterResponseDTO> RegisterAsync(RegisterRequestDTO dto, TokenCreationContext context)
     {
-        var exists = await _context.Users.AnyAsync(u => u.Email == dto.Email);
+        ValidateNewPassword(dto.Password);
+
+        var email = dto.Email.Trim();
+        var normalizedEmail = email.ToUpperInvariant();
+
+        var exists = await _context.Users.AnyAsync(u => u.NormalizedEmail == normalizedEmail);
         if (exists)
         {
-            throw new InvalidOperationException("Email gia registrata");
+            throw new InvalidOperationException("Email già registrata");
         }
 
         var now = DateTime.UtcNow;
@@ -61,8 +66,8 @@ public partial class AuthService : IAuthService
 
         var user = new User
         {
-            Email = dto.Email,
-            NormalizedEmail = dto.Email.ToUpperInvariant(),
+            Email = email,
+            NormalizedEmail = normalizedEmail,
             PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password),
             Nome = dto.Nome,
             Cognome = dto.Cognome,
@@ -78,6 +83,39 @@ public partial class AuthService : IAuthService
         _context.Users.Add(user);
         await _context.SaveChangesAsync();
 
+        await SendEmailVerificationAsync(user, context, "EmailVerificationRequested");
+        await _auditService.LogAsync("LocalUserRegistered", user.Id, actorUserId: user.Id,
+            ipAddress: context.RequestIp, userAgent: context.UserAgent);
+
+        return new RegisterResponseDTO
+        {
+            Email = user.Email,
+            RequiresEmailVerification = true,
+            Message = "Ti abbiamo inviato un link di verifica. Conferma la tua email per attivare l'account."
+        };
+    }
+
+    public async Task<AuthResponseDTO> LoginAsync(LoginRequestDTO dto)
+    {
+        var normalizedEmail = dto.Email.Trim().ToUpperInvariant();
+        var user = await _context.Users.FirstOrDefaultAsync(u => u.NormalizedEmail == normalizedEmail);
+        if (user is null)
+            throw new UnauthorizedAccessException("Credenziali non valide");
+
+        if (user.IsDisabled || user.AnonymizedAtUtc is not null || !user.LocalCredentialsEnabled || user.PasswordHash == null)
+            throw new UnauthorizedAccessException("Credenziali non valide");
+
+        if (!BCrypt.Net.BCrypt.Verify(dto.Password, user.PasswordHash))
+        {
+            throw new UnauthorizedAccessException("Credenziali non valide");
+        }
+
+        if (user.EmailVerifiedAtUtc is null)
+            throw new EmailVerificationRequiredException("Verifica la tua email prima di accedere. Ti possiamo inviare un nuovo link di conferma.");
+
+        user.LastLoginAtUtc = DateTime.UtcNow;
+        user.LastLoginProvider = "Local";
+
         var accessToken = GenerateAccessToken(user);
         var refreshToken = await GenerateRefreshTokenAsync(user.Id, dto.DeviceId);
         await _context.SaveChangesAsync();
@@ -91,31 +129,40 @@ public partial class AuthService : IAuthService
         };
     }
 
-    public async Task<AuthResponseDTO> LoginAsync(LoginRequestDTO dto)
+    public async Task VerifyEmailAsync(string token, TokenCreationContext context)
     {
-        var user = await _context.Users.FirstOrDefaultAsync(u => u.Email == dto.Email);
-        if (user is null)
-            throw new UnauthorizedAccessException("Credenziali non valide");
+        var entity = await _tokenService.ConsumeTokenAsync(token, AccountActionTokenPurpose.EmailVerification);
+        if (entity is null)
+            throw new InvalidOperationException("Token non valido, scaduto o già utilizzato");
 
-        if (user.IsDisabled || user.AnonymizedAtUtc is not null || !user.LocalCredentialsEnabled || user.PasswordHash == null)
-            throw new UnauthorizedAccessException("Credenziali non valide");
+        var user = await _context.Users.FindAsync(entity.UserId)
+            ?? throw new InvalidOperationException("Utente non trovato");
 
-        if (!BCrypt.Net.BCrypt.Verify(dto.Password, user.PasswordHash))
+        if (user.IsDisabled || user.AnonymizedAtUtc is not null)
+            throw new InvalidOperationException("Account non disponibile");
+
+        if (user.EmailVerifiedAtUtc is null)
         {
-            throw new UnauthorizedAccessException("Credenziali non valide");
+            user.EmailVerifiedAtUtc = DateTime.UtcNow;
         }
 
-        var accessToken = GenerateAccessToken(user);
-        var refreshToken = await GenerateRefreshTokenAsync(user.Id, dto.DeviceId);
+        await _auditService.LogAsync("EmailVerified", user.Id, actorUserId: user.Id,
+            ipAddress: context.RequestIp, userAgent: context.UserAgent);
         await _context.SaveChangesAsync();
+    }
 
-        return new AuthResponseDTO
-        {
-            AccessToken = accessToken,
-            RefreshToken = refreshToken.Token,
-            ExpiresAt = refreshToken.ExpiresAt,
-            User = MapUserInfo(user)
-        };
+    public async Task ResendEmailVerificationAsync(string email, TokenCreationContext context)
+    {
+        var normalizedEmail = email.Trim().ToUpperInvariant();
+        var user = await _context.Users.FirstOrDefaultAsync(u => u.NormalizedEmail == normalizedEmail);
+
+        if (user is null || user.IsDisabled || user.AnonymizedAtUtc is not null || !user.LocalCredentialsEnabled)
+            return;
+
+        if (user.EmailVerifiedAtUtc is not null)
+            return;
+
+        await SendEmailVerificationAsync(user, context, "EmailVerificationResent");
     }
 
     public async Task<AuthResponseDTO> RefreshAsync(string refreshToken, string? deviceId)
@@ -262,7 +309,8 @@ public partial class AuthService : IAuthService
 
     public async Task ForgotPasswordAsync(ForgotPasswordRequestDTO dto, TokenCreationContext context)
     {
-        var user = await _context.Users.FirstOrDefaultAsync(u => u.Email == dto.Email);
+        var normalizedEmail = dto.Email.Trim().ToUpperInvariant();
+        var user = await _context.Users.FirstOrDefaultAsync(u => u.NormalizedEmail == normalizedEmail);
 
         if (user is null || user.IsDisabled || user.AnonymizedAtUtc is not null)
             return;
@@ -313,6 +361,7 @@ public partial class AuthService : IAuthService
         user.PasswordChangedAtUtc = DateTime.UtcNow;
         user.MustChangePassword = false;
         user.IsDisabled = false;
+        user.EmailVerifiedAtUtc ??= DateTime.UtcNow;
         user.AuthVersion++;
 
         await RevokeAllUserRefreshTokensAsync(entity.UserId);
@@ -407,12 +456,34 @@ public partial class AuthService : IAuthService
     {
         return purpose switch
         {
+            AccountActionTokenPurpose.EmailVerification => int.Parse(Environment.GetEnvironmentVariable("EMAIL_VERIFICATION_TOKEN_TTL_MINUTES") ?? "1440"),
             AccountActionTokenPurpose.PasswordReset => int.Parse(Environment.GetEnvironmentVariable("PASSWORD_RESET_TOKEN_TTL_MINUTES") ?? "30"),
             AccountActionTokenPurpose.SetPassword => int.Parse(Environment.GetEnvironmentVariable("SET_PASSWORD_TOKEN_TTL_MINUTES") ?? "60"),
             AccountActionTokenPurpose.AdminInvite => int.Parse(Environment.GetEnvironmentVariable("ADMIN_INVITE_TOKEN_TTL_HOURS") ?? "24") * 60,
             AccountActionTokenPurpose.DeleteAccount => int.Parse(Environment.GetEnvironmentVariable("ACCOUNT_DELETION_TOKEN_TTL_MINUTES") ?? "60"),
             _ => 30
         };
+    }
+
+    private async Task SendEmailVerificationAsync(User user, TokenCreationContext context, string auditEventType)
+    {
+        var ttl = TimeSpan.FromMinutes(GetTokenTtlMinutes(AccountActionTokenPurpose.EmailVerification));
+        var rawToken = await _tokenService.CreateTokenAsync(user.Id, AccountActionTokenPurpose.EmailVerification, ttl, null, context);
+        var verificationUrl = FrontendEnvironment.BuildFrontendUrl($"/account/verifica-email?token={Uri.EscapeDataString(rawToken)}");
+
+        await _auditService.LogAsync(auditEventType, user.Id, actorUserId: user.Id,
+            ipAddress: context.RequestIp, userAgent: context.UserAgent);
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await _emailService.SendEmailVerificationAsync(user.Email, $"{user.Nome} {user.Cognome}", verificationUrl);
+            }
+            catch
+            {
+            }
+        });
     }
 
     public static void ValidateNewPassword(string password)

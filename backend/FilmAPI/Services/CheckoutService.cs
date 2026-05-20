@@ -8,10 +8,12 @@ namespace FilmAPI.Services;
 public class CheckoutService : ICheckoutService
 {
     private readonly FilmDbContext _db;
+    private readonly ICreditoService _creditoService;
 
-    public CheckoutService(FilmDbContext db)
+    public CheckoutService(FilmDbContext db, ICreditoService creditoService)
     {
         _db = db;
+        _creditoService = creditoService;
     }
 
     public async Task<OrdineSummaryDTO> CreateOrdineAsync(int userId, CreateOrdineRequestDTO dto)
@@ -120,6 +122,8 @@ public class CheckoutService : ICheckoutService
             .OrderByDescending(o => o.CreatedAtUtc)
             .ToListAsync();
 
+        await ExpireHostedCheckoutOrdersIfNeededAsync(ordini);
+
         return ordini.Select(o => MapToSummary(o, o.Show!)).ToList();
     }
 
@@ -138,6 +142,8 @@ public class CheckoutService : ICheckoutService
 
         if (ordine == null)
             return null;
+
+        await ExpireHostedCheckoutOrdersIfNeededAsync(new List<Ordine> { ordine });
 
         return MapToSummary(ordine, ordine.Show!);
     }
@@ -178,6 +184,53 @@ public class CheckoutService : ICheckoutService
             return null;
 
         return MapToTicketDetail(ticket);
+    }
+
+    private async Task ExpireHostedCheckoutOrdersIfNeededAsync(List<Ordine> ordini)
+    {
+        if (ordini.Count == 0)
+            return;
+
+        var now = DateTime.UtcNow;
+        var expiredOrders = ordini
+            .Where(o => o.Stato == OrdineState.CheckoutInProgress
+                && o.CheckoutExpiresAtUtc.HasValue
+                && o.CheckoutExpiresAtUtc.Value <= now)
+            .ToList();
+
+        foreach (var ordine in expiredOrders)
+        {
+            await ExpireHostedCheckoutOrderAsync(ordine);
+        }
+    }
+
+    private async Task ExpireHostedCheckoutOrderAsync(Ordine ordine)
+    {
+        if (ordine.Stato != OrdineState.CheckoutInProgress)
+            return;
+
+        ordine.Stato = OrdineState.Expired;
+        ordine.LastPaymentError ??= "Checkout scaduto.";
+
+        var holdStates = await _db.ShowPostiStato
+            .Where(s => s.OrdineId == ordine.Id)
+            .ToListAsync();
+
+        if (holdStates.Count > 0)
+        {
+            _db.ShowPostiStato.RemoveRange(holdStates);
+        }
+
+        if (ordine.CreditoRiservato > 0)
+        {
+            await _creditoService.ReleaseReservedOrderCreditAsync(
+                ordine.UserId,
+                ordine.Id,
+                $"Rilascio credito riservato ordine {ordine.CodiceOrdine}");
+            ordine.CreditoRiservato = 0m;
+        }
+
+        await _db.SaveChangesAsync();
     }
 
     private static OrdineSummaryDTO MapToSummary(Ordine ordine, Show show)

@@ -38,16 +38,11 @@
           <p class="text-brand-on-surface-variant text-sm">Registrati per acquistare biglietti e gestire i tuoi dati</p>
         </div>
 
-        <div id="error-alert"
-          class="hidden bg-brand-error-container border border-brand-error/30 text-brand-error px-4 py-3 rounded-xl mb-6 text-sm">
-          <i class="fa-solid fa-circle-exclamation mr-2"></i>
-          <span id="error-message"></span>
-        </div>
-
-        <div id="success-alert"
-          class="hidden bg-green-900/20 border border-green-500/30 text-green-400 px-4 py-3 rounded-xl mb-6 text-sm">
-          <i class="fa-solid fa-check-circle mr-2"></i>
-          <span>Account creato con successo! Reindirizzamento...</span>
+        <div id="error-alert" class="auth-inline-notice auth-inline-notice--error hidden mb-6 text-sm" role="alert">
+          <i class="fa-solid fa-circle-exclamation shrink-0"></i>
+          <div class="auth-inline-notice__body">
+            <span id="error-message"></span>
+          </div>
         </div>
 
         <form id="register-form" class="space-y-4">
@@ -182,6 +177,45 @@
           <i class="fa-solid fa-arrow-left text-xs"></i>
           Torna alla home
         </a>
+      </div>
+    </div>
+  </div>
+
+  <div id="registration-success-modal" class="hidden fixed inset-0 z-50 px-4 py-6" aria-hidden="true">
+    <div class="modal-backdrop absolute inset-0" data-success-modal-close="true"></div>
+    <div class="relative flex min-h-full items-center justify-center">
+      <div class="auth-modal-panel card-elevated w-full max-w-lg rounded-3xl border border-brand-outline-variant/30 p-6 sm:p-8" role="dialog" aria-modal="true" aria-labelledby="registration-success-title" aria-describedby="registration-success-description">
+        <button type="button" class="auth-modal-close absolute right-4 top-4" data-success-modal-close="true" aria-label="Chiudi conferma registrazione">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+
+        <div class="mb-6 flex items-start gap-4">
+          <div class="auth-modal-success-icon flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl">
+            <i class="fa-solid fa-envelope-circle-check text-xl"></i>
+          </div>
+          <div class="pr-8">
+            <p class="mb-2 text-xs font-semibold uppercase tracking-[0.24em] text-brand-gold">Registrazione completata</p>
+            <h2 id="registration-success-title" class="mb-2 text-2xl font-bold text-brand-on-surface">Controlla la tua casella email</h2>
+            <p id="registration-success-description" class="text-sm text-brand-on-surface-variant">Per attivare il tuo account devi aprire il link di verifica che ti abbiamo appena inviato.</p>
+          </div>
+        </div>
+
+        <div class="auth-inline-notice auth-inline-notice--success mb-5 text-sm" role="status" aria-live="polite">
+          <i class="fa-solid fa-circle-check shrink-0"></i>
+          <div class="auth-inline-notice__body">
+            <span id="success-modal-message">Ti abbiamo inviato un link di conferma. Verifica la tua email prima di accedere.</span>
+          </div>
+        </div>
+
+        <div id="success-modal-email-pill" class="auth-email-pill hidden mb-6">
+          <i class="fa-solid fa-at"></i>
+          <span id="success-modal-email"></span>
+        </div>
+
+        <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+          <button type="button" class="btn-outline-brand w-full sm:w-auto" data-success-modal-close="true">Resta qui</button>
+          <button type="button" id="success-modal-login-btn" class="btn-gold w-full sm:w-auto">Vai al login</button>
+        </div>
       </div>
     </div>
   </div>

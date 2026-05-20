@@ -49,6 +49,23 @@ function createIcon(className) {
   return icon;
 }
 
+function createSalaActionButton(action, salaId, className, title, iconClassName, salaName = '') {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = className;
+  button.title = title;
+  button.setAttribute('aria-label', title);
+  button.dataset.salaAction = action;
+  button.dataset.salaId = String(salaId ?? '');
+
+  if (salaName) {
+    button.dataset.salaName = salaName;
+  }
+
+  button.appendChild(createIcon(iconClassName));
+  return button;
+}
+
 function createSalaStatusBadge(isActive) {
   const badge = document.createElement('span');
   badge.className = isActive
@@ -180,31 +197,40 @@ function renderSale(sale) {
     const actionsCell = document.createElement('td');
     actionsCell.className = 'px-6 py-4 whitespace-nowrap text-sm font-medium';
 
-    const editButton = document.createElement('button');
-    editButton.type = 'button';
-    editButton.dataset.salaAction = 'edit';
-    editButton.dataset.salaId = String(s.id ?? '');
-    editButton.className = 'text-brand-gold hover:text-brand-gold-dark mr-3';
-    editButton.title = 'Modifica sala';
-    editButton.appendChild(createIcon('fa-solid fa-pencil'));
+    const editButton = createSalaActionButton(
+      'edit',
+      s.id,
+      'inline-flex items-center justify-center rounded-lg p-2 text-brand-gold hover:text-brand-gold-dark hover:bg-brand-surface-container mr-1',
+      'Modifica sala',
+      'fa-solid fa-pencil'
+    );
+    editButton.addEventListener('click', () => {
+      void editSala(Number(s.id));
+    });
 
-    const editorButton = document.createElement('button');
-    editorButton.type = 'button';
-    editorButton.dataset.salaAction = 'editor';
-    editorButton.dataset.salaId = String(s.id ?? '');
-    editorButton.dataset.salaName = salaName;
-    editorButton.className = 'text-brand-cyan hover:text-brand-cyan-light mr-3';
-    editorButton.title = 'Editor piantina';
-    editorButton.appendChild(createIcon('fa-solid fa-chair'));
+    const editorButton = createSalaActionButton(
+      'editor',
+      s.id,
+      'inline-flex items-center justify-center rounded-lg p-2 text-brand-cyan hover:text-brand-cyan-light hover:bg-brand-surface-container mr-1',
+      'Editor piantina',
+      'fa-solid fa-chair',
+      salaName
+    );
+    editorButton.addEventListener('click', () => {
+      void openSeatEditor(Number(s.id), salaName);
+    });
 
-    const deleteButton = document.createElement('button');
-    deleteButton.type = 'button';
-    deleteButton.dataset.salaAction = 'delete';
-    deleteButton.dataset.salaId = String(s.id ?? '');
-    deleteButton.dataset.salaName = salaName;
-    deleteButton.className = 'text-red-600 hover:text-red-900';
-    deleteButton.title = 'Elimina sala';
-    deleteButton.appendChild(createIcon('fa-solid fa-trash'));
+    const deleteButton = createSalaActionButton(
+      'delete',
+      s.id,
+      'inline-flex items-center justify-center rounded-lg p-2 text-red-600 hover:text-red-900 hover:bg-red-50 dark:hover:bg-red-950/30',
+      'Elimina sala',
+      'fa-solid fa-trash',
+      salaName
+    );
+    deleteButton.addEventListener('click', () => {
+      void deleteSala(Number(s.id), salaName);
+    });
 
     actionsCell.append(editButton, editorButton, deleteButton);
 
@@ -222,34 +248,6 @@ function renderSale(sale) {
   });
 
   tableBody.replaceChildren(fragment);
-
-  if (tableBody.dataset.bound !== 'true') {
-    tableBody.addEventListener('click', (event) => {
-      const button = event.target.closest('[data-sala-action]');
-      if (!button || !tableBody.contains(button)) return;
-
-      const action = button.getAttribute('data-sala-action');
-      const salaId = Number(button.getAttribute('data-sala-id'));
-      const salaName = button.getAttribute('data-sala-name') || '';
-      if (!Number.isFinite(salaId)) return;
-
-      if (action === 'edit') {
-        editSala(salaId);
-        return;
-      }
-
-      if (action === 'editor') {
-        openSeatEditor(salaId, salaName);
-        return;
-      }
-
-      if (action === 'delete') {
-        deleteSala(salaId, salaName);
-      }
-    });
-
-    tableBody.dataset.bound = 'true';
-  }
 }
 
 function openCreateSalaModal() {
@@ -331,7 +329,6 @@ async function deleteSala(salaId, name) {
       await loadSale();
     } catch (error) {
       handleApiError(error);
-      closeDeleteModal();
     }
   });
 }

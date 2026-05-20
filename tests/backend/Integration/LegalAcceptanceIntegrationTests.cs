@@ -68,11 +68,11 @@ public class LegalAcceptanceIntegrationTests : IClassFixture<CustomWebApplicatio
             AcceptedPrivacyPolicy = true,
             AcceptedTerms = true
         });
-        Assert.True(registerResponse.StatusCode == HttpStatusCode.OK || registerResponse.StatusCode == HttpStatusCode.Created);
+        Assert.Equal(HttpStatusCode.OK, registerResponse.StatusCode);
 
-        var authResult = await registerResponse.Content.ReadFromJsonAsync<AuthResponseDTO>();
+        var authResult = await registerResponse.Content.ReadFromJsonAsync<RegisterResponseDTO>();
         Assert.NotNull(authResult);
-        Assert.False(authResult.RequiresLegalAcceptance);
+        Assert.True(authResult.RequiresEmailVerification);
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<FilmAPI.Data.FilmDbContext>();
@@ -131,6 +131,7 @@ public class LegalAcceptanceIntegrationTests : IClassFixture<CustomWebApplicatio
                 NormalizedEmail = "ACCEPT-LEGACY@TEST.COM",
                 PasswordHash = BCrypt.Net.BCrypt.HashPassword("Password123!"),
                 LocalCredentialsEnabled = true,
+                EmailVerifiedAtUtc = DateTime.UtcNow,
                 Nome = "Legacy",
                 Cognome = "User",
                 Ruolo = UserRole.User,

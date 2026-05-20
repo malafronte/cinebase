@@ -25,6 +25,7 @@ public class AccountTokenIntegrationTests : IClassFixture<CustomWebApplicationFa
             NormalizedEmail = email.ToUpperInvariant(),
             PasswordHash = localCredentials ? BCrypt.Net.BCrypt.HashPassword(password) : null,
             LocalCredentialsEnabled = localCredentials,
+            EmailVerifiedAtUtc = localCredentials ? DateTime.UtcNow : null,
             Nome = "Test",
             Cognome = "User",
             Ruolo = role,
@@ -320,7 +321,30 @@ public class AccountTokenIntegrationTests : IClassFixture<CustomWebApplicationFa
     }
 
     [Fact]
-    public async Task E1_AccountEmail_SendPasswordReset_CorrectUrl()
+    public async Task E1_AccountEmail_SendEmailVerification_CorrectUrl()
+    {
+        await _factory.ResetDatabaseAsync(async db =>
+        {
+            await SeedUserAsync(db);
+        });
+
+        using var scope = _factory.Services.CreateScope();
+        var emailService = scope.ServiceProvider.GetRequiredService<IAccountEmailService>();
+
+        var verificationUrl = "http://localhost:5001/account/verifica-email?token=abc123";
+        var result = await emailService.SendEmailVerificationAsync("test@test.com", "Test User", verificationUrl);
+
+        Assert.True(result.Success);
+        var sent = _factory.AccountEmailService.SentEmails;
+        Assert.Single(sent);
+        Assert.Equal("test@test.com", sent[0].RecipientEmail);
+        Assert.Equal("Test User", sent[0].RecipientName);
+        Assert.Equal(verificationUrl, sent[0].ActionUrl);
+        Assert.Equal("EmailVerification", sent[0].Tipo);
+    }
+
+    [Fact]
+    public async Task E2_AccountEmail_SendPasswordReset_CorrectUrl()
     {
         await _factory.ResetDatabaseAsync(async db =>
         {
@@ -343,7 +367,7 @@ public class AccountTokenIntegrationTests : IClassFixture<CustomWebApplicationFa
     }
 
     [Fact]
-    public async Task E2_AccountEmail_SendSetPassword_CorrectUrl()
+    public async Task E3_AccountEmail_SendSetPassword_CorrectUrl()
     {
         await _factory.ResetDatabaseAsync(async db =>
         {
@@ -365,7 +389,7 @@ public class AccountTokenIntegrationTests : IClassFixture<CustomWebApplicationFa
     }
 
     [Fact]
-    public async Task E3_AccountEmail_SendAdminInvite_CorrectUrl()
+    public async Task E4_AccountEmail_SendAdminInvite_CorrectUrl()
     {
         await _factory.ResetDatabaseAsync(async db =>
         {
@@ -388,7 +412,7 @@ public class AccountTokenIntegrationTests : IClassFixture<CustomWebApplicationFa
     }
 
     [Fact]
-    public async Task E4_AccountEmail_SendPasswordChanged()
+    public async Task E5_AccountEmail_SendPasswordChanged()
     {
         await _factory.ResetDatabaseAsync(async db =>
         {
@@ -409,7 +433,7 @@ public class AccountTokenIntegrationTests : IClassFixture<CustomWebApplicationFa
     }
 
     [Fact]
-    public async Task E5_AccountEmail_ForceFailure()
+    public async Task E6_AccountEmail_ForceFailure()
     {
         await _factory.ResetDatabaseAsync();
 
@@ -427,7 +451,7 @@ public class AccountTokenIntegrationTests : IClassFixture<CustomWebApplicationFa
     }
 
     [Fact]
-    public async Task E6_AccountEmail_MultipleEmailsTracked()
+    public async Task E7_AccountEmail_MultipleEmailsTracked()
     {
         await _factory.ResetDatabaseAsync(async db =>
         {
@@ -437,15 +461,17 @@ public class AccountTokenIntegrationTests : IClassFixture<CustomWebApplicationFa
         using var scope = _factory.Services.CreateScope();
         var emailService = scope.ServiceProvider.GetRequiredService<IAccountEmailService>();
 
-        await emailService.SendPasswordResetAsync("user1@test.com", "User1", "http://localhost/1");
-        await emailService.SendSetPasswordAsync("user2@test.com", "User2", "http://localhost/2");
-        await emailService.SendAdminInviteAsync("user3@test.com", "User3", "http://localhost/3", "PowerUser");
+        await emailService.SendEmailVerificationAsync("user1@test.com", "User1", "http://localhost/1");
+        await emailService.SendPasswordResetAsync("user2@test.com", "User2", "http://localhost/2");
+        await emailService.SendSetPasswordAsync("user3@test.com", "User3", "http://localhost/3");
+        await emailService.SendAdminInviteAsync("user4@test.com", "User4", "http://localhost/4", "PowerUser");
 
         var sent = _factory.AccountEmailService.SentEmails;
-        Assert.Equal(3, sent.Count);
+        Assert.Equal(4, sent.Count);
         Assert.Equal("user1@test.com", sent[0].RecipientEmail);
         Assert.Equal("user2@test.com", sent[1].RecipientEmail);
         Assert.Equal("user3@test.com", sent[2].RecipientEmail);
+        Assert.Equal("user4@test.com", sent[3].RecipientEmail);
     }
 
     [Fact]

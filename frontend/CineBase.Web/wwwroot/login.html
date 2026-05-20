@@ -41,17 +41,29 @@
         </div>
 
         <!-- Error Alert -->
-        <div id="error-alert"
-          class="hidden bg-brand-error-container border border-brand-error/30 text-brand-error px-4 py-3 rounded-xl mb-6 text-sm">
-          <i class="fa-solid fa-circle-exclamation mr-2"></i>
-          <span id="error-message"></span>
+        <div id="error-alert" class="auth-inline-notice auth-inline-notice--error hidden mb-6 text-sm" role="alert">
+          <i class="fa-solid fa-circle-exclamation shrink-0"></i>
+          <div class="auth-inline-notice__body">
+            <span id="error-message"></span>
+          </div>
+        </div>
+
+        <div id="verification-alert" class="auth-inline-notice auth-inline-notice--warning hidden mb-6 text-sm" role="status" aria-live="polite">
+          <i class="fa-solid fa-envelope-circle-check shrink-0"></i>
+          <div class="auth-inline-notice__body">
+            <p class="mb-1 font-semibold">Email da verificare</p>
+            <span id="verification-message">Verifica la tua email prima di accedere.</span>
+          </div>
+          <button type="button" id="resend-verification-btn" class="auth-inline-notice__action">Reinvia link</button>
         </div>
 
         <!-- Expired Alert -->
-        <div id="expired-alert"
-          class="hidden bg-brand-amber-900/20 border border-brand-gold/30 text-brand-gold px-4 py-3 rounded-xl mb-6 text-sm">
-          <i class="fa-solid fa-clock mr-2"></i>
-          <span>La tua sessione è scaduta. Effettua il login per continuare.</span>
+        <div id="expired-alert" class="auth-inline-notice auth-inline-notice--warning hidden mb-6 text-sm" role="status">
+          <i class="fa-solid fa-clock shrink-0"></i>
+          <div class="auth-inline-notice__body">
+            <p class="mb-1 font-semibold">Sessione scaduta</p>
+            <span>La tua sessione è scaduta. Effettua il login per continuare.</span>
+          </div>
         </div>
 
         <!-- Login Form -->
@@ -121,10 +133,11 @@
         </div>
 
         <!-- Social Error Alert -->
-        <div id="social-error-alert"
-          class="hidden bg-brand-error-container border border-brand-error/30 text-brand-error px-4 py-3 rounded-xl mt-4 text-sm">
-          <i class="fa-solid fa-circle-exclamation mr-2"></i>
-          <span id="social-error-message"></span>
+        <div id="social-error-alert" class="auth-inline-notice auth-inline-notice--error hidden mt-4 text-sm" role="alert">
+          <i class="fa-solid fa-circle-exclamation shrink-0"></i>
+          <div class="auth-inline-notice__body">
+            <span id="social-error-message"></span>
+          </div>
         </div>
 
         <!-- Register Link -->

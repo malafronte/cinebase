@@ -4,6 +4,8 @@ using FilmAPI.Data;
 using FilmAPI.DTO;
 using FilmAPI.Model;
 using FilmAPI.Services;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace FilmAPI.Tests.Integration;
 
@@ -32,8 +34,17 @@ public class ApiCanonicalNamespaceIntegrationTests : IClassFixture<CustomWebAppl
             AcceptedTerms = true
         });
         registerResponse.EnsureSuccessStatusCode();
-        var registerPayload = await registerResponse.Content.ReadFromJsonAsync<AuthResponseDTO>();
+        var registerPayload = await registerResponse.Content.ReadFromJsonAsync<RegisterResponseDTO>();
         Assert.NotNull(registerPayload);
+        Assert.True(registerPayload.RequiresEmailVerification);
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<FilmDbContext>();
+            var user = await db.Users.FirstAsync(u => u.Email == "api-auth@test.com");
+            user.EmailVerifiedAtUtc = DateTime.UtcNow;
+            await db.SaveChangesAsync();
+        }
 
         var loginResponse = await client.PostAsJsonAsync("/api/auth/login", new LoginRequestDTO
         {

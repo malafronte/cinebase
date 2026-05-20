@@ -25,6 +25,7 @@ public class PasswordCredentialsIntegrationTests : IClassFixture<CustomWebApplic
             NormalizedEmail = email.ToUpperInvariant(),
             PasswordHash = localCredentials != false ? BCrypt.Net.BCrypt.HashPassword(password) : null,
             LocalCredentialsEnabled = localCredentials ?? true,
+            EmailVerifiedAtUtc = localCredentials == false ? null : DateTime.UtcNow,
             Nome = "Test",
             Cognome = "User",
             Ruolo = role,

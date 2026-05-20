@@ -136,6 +136,180 @@ body.body-scroll-locked {
 }
 
 /* ========================================================================
+   Auth Notices
+   ======================================================================== */
+
+.auth-inline-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.95rem 1rem;
+  border-radius: 1rem;
+  border: 1px solid var(--auth-notice-border);
+  background: var(--auth-notice-bg);
+  color: var(--auth-notice-text);
+  box-shadow: 0 10px 24px rgba(25, 26, 45, 0.08);
+  flex-wrap: wrap;
+}
+
+.auth-inline-notice.hidden {
+  display: none;
+}
+
+.auth-inline-notice i {
+  margin-top: 0.1rem;
+  color: var(--auth-notice-accent);
+}
+
+.auth-inline-notice__body {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.auth-inline-notice__action {
+  align-self: center;
+  flex-shrink: 0;
+  border: none;
+  background: transparent;
+  color: var(--auth-notice-accent);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+  white-space: nowrap;
+  padding: 0;
+}
+
+.auth-inline-notice__action:hover {
+  filter: brightness(0.92);
+}
+
+.auth-inline-notice__action:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.auth-inline-notice--error {
+  --auth-notice-bg: #fff1ef;
+  --auth-notice-border: #e5aaa4;
+  --auth-notice-text: #7a1510;
+  --auth-notice-accent: #ba1a1a;
+}
+
+.auth-inline-notice--success {
+  --auth-notice-bg: #edf8f1;
+  --auth-notice-border: #8ccaa7;
+  --auth-notice-text: #114b2b;
+  --auth-notice-accent: #1f8a4d;
+}
+
+.auth-inline-notice--warning {
+  --auth-notice-bg: #fff6df;
+  --auth-notice-border: #d4af37;
+  --auth-notice-text: #5f4800;
+  --auth-notice-accent: #8a6500;
+}
+
+.dark .auth-inline-notice {
+  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.28);
+}
+
+.dark .auth-inline-notice--error {
+  --auth-notice-bg: rgba(147, 0, 10, 0.52);
+  --auth-notice-border: rgba(255, 180, 171, 0.42);
+  --auth-notice-text: #ffe1dd;
+  --auth-notice-accent: #ffb4ab;
+}
+
+.dark .auth-inline-notice--success {
+  --auth-notice-bg: rgba(16, 185, 129, 0.18);
+  --auth-notice-border: rgba(110, 231, 183, 0.34);
+  --auth-notice-text: #d1fae5;
+  --auth-notice-accent: #6ee7b7;
+}
+
+.dark .auth-inline-notice--warning {
+  --auth-notice-bg: rgba(212, 175, 55, 0.16);
+  --auth-notice-border: rgba(255, 224, 136, 0.42);
+  --auth-notice-text: #fff2c3;
+  --auth-notice-accent: #ffe088;
+}
+
+.dark .auth-inline-notice__action:hover {
+  filter: brightness(1.08);
+}
+
+/* ========================================================================
+   Auth Modal
+   ======================================================================== */
+
+.auth-modal-panel {
+  position: relative;
+  overflow: hidden;
+}
+
+.auth-modal-success-icon {
+  background: linear-gradient(135deg, rgba(31, 138, 77, 0.14), rgba(212, 175, 55, 0.16));
+  color: var(--brand-emerald);
+}
+
+.dark .auth-modal-success-icon {
+  background: linear-gradient(135deg, rgba(110, 231, 183, 0.18), rgba(255, 224, 136, 0.12));
+  color: #6ee7b7;
+}
+
+.auth-modal-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 9999px;
+  border: 1px solid var(--brand-outline-variant);
+  background: var(--brand-surface-container);
+  color: var(--brand-on-surface-variant);
+  transition: all 0.2s ease;
+}
+
+.auth-modal-close:hover {
+  border-color: var(--brand-gold);
+  background: var(--brand-surface-container-high);
+  color: var(--brand-gold);
+}
+
+.auth-email-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 100%;
+  padding: 0.75rem 1rem;
+  border-radius: 9999px;
+  border: 1px solid var(--brand-outline-variant);
+  background: var(--brand-surface-container);
+  color: var(--brand-on-surface);
+}
+
+.auth-email-pill.hidden {
+  display: none;
+}
+
+.auth-email-pill i {
+  color: var(--brand-gold);
+}
+
+.auth-email-pill span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .auth-inline-notice__action {
+    width: 100%;
+    text-align: left;
+  }
+}
+
+/* ========================================================================
    Scrollbar
    ======================================================================== */
 

@@ -570,4 +570,85 @@ public class CheckoutHostedIntegrationTests : IClassFixture<CustomWebApplication
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
+
+    [Fact]
+    public async Task CH8N_GetOrdineById_AutoExpiresStaleHostedCheckout()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedScenarioAsync(db, user1Credit: 0m));
+        var client = _factory.CreateUserClient(1);
+
+        var order = await CreatePendingOrderAsync(client, new List<int> { 1, 2 });
+
+        var sessionResponse = await client.PostAsJsonAsync($"/checkout/orders/{order.Id}/stripe-checkout-session", new CreateCheckoutSessionRequestDTO
+        {
+            MetodoPagamento = "Carta"
+        });
+        sessionResponse.EnsureSuccessStatusCode();
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<FilmDbContext>();
+            var ordine = await db.Ordini.FirstAsync(o => o.Id == order.Id);
+            ordine.CheckoutExpiresAtUtc = DateTime.UtcNow.AddMinutes(-5);
+            await db.SaveChangesAsync();
+        }
+
+        var response = await client.GetAsync($"/checkout/orders/{order.Id}");
+        response.EnsureSuccessStatusCode();
+
+        var payload = await response.Content.ReadFromJsonAsync<OrdineSummaryDTO>();
+        Assert.NotNull(payload);
+        Assert.Equal("Expired", payload.Stato);
+
+        using var verifyScope = _factory.Services.CreateScope();
+        var verifyDb = verifyScope.ServiceProvider.GetRequiredService<FilmDbContext>();
+        var persistedOrder = await verifyDb.Ordini.FirstAsync(o => o.Id == order.Id);
+        var holdStates = await verifyDb.ShowPostiStato.Where(sps => sps.OrdineId == order.Id).ToListAsync();
+
+        Assert.Equal(OrdineState.Expired, persistedOrder.Stato);
+        Assert.Empty(holdStates);
+    }
+
+    [Fact]
+    public async Task CH8O_GetOrdini_ReleasesReservedCreditForExpiredMixedHostedCheckout()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedScenarioAsync(db, user1Credit: 7m));
+        var client = _factory.CreateUserClient(1);
+
+        var order = await CreatePendingOrderAsync(client, new List<int> { 3, 4 });
+
+        var sessionResponse = await client.PostAsJsonAsync($"/checkout/orders/{order.Id}/stripe-checkout-session", new CreateCheckoutSessionRequestDTO
+        {
+            MetodoPagamento = "Misto",
+            ImportoCreditoRichiesto = 7m
+        });
+        sessionResponse.EnsureSuccessStatusCode();
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<FilmDbContext>();
+            var ordine = await db.Ordini.FirstAsync(o => o.Id == order.Id);
+            ordine.CheckoutExpiresAtUtc = DateTime.UtcNow.AddMinutes(-5);
+            await db.SaveChangesAsync();
+        }
+
+        var response = await client.GetAsync("/checkout/orders");
+        response.EnsureSuccessStatusCode();
+
+        var payload = await response.Content.ReadFromJsonAsync<List<OrdineSummaryDTO>>();
+        Assert.NotNull(payload);
+        var expiredOrder = payload.Single(o => o.Id == order.Id);
+        Assert.Equal("Expired", expiredOrder.Stato);
+
+        using var verifyScope = _factory.Services.CreateScope();
+        var verifyDb = verifyScope.ServiceProvider.GetRequiredService<FilmDbContext>();
+        var persistedOrder = await verifyDb.Ordini.FirstAsync(o => o.Id == order.Id);
+        var user = await verifyDb.Users.FirstAsync(u => u.Id == 1);
+        var holdStates = await verifyDb.ShowPostiStato.Where(sps => sps.OrdineId == order.Id).ToListAsync();
+
+        Assert.Equal(OrdineState.Expired, persistedOrder.Stato);
+        Assert.Equal(0m, persistedOrder.CreditoRiservato);
+        Assert.Equal(7m, user.CreditoResiduo);
+        Assert.Empty(holdStates);
+    }
 }

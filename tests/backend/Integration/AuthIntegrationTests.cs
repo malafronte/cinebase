@@ -4,6 +4,7 @@ using FilmAPI.Data;
 using FilmAPI.DTO;
 using FilmAPI.Model;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace FilmAPI.Tests.Integration;
 
@@ -17,7 +18,7 @@ public class AuthIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     }
 
     [Fact]
-    public async Task A1_Register_ReturnsAuthResponse_WithValidData()
+    public async Task A1_Register_ReturnsPendingVerificationResponse_WithValidData()
     {
         await _factory.ResetDatabaseAsync();
         var client = _factory.CreateAnonymousClient();
@@ -36,14 +37,19 @@ public class AuthIntegrationTests : IClassFixture<CustomWebApplicationFactory>
         var response = await client.PostAsJsonAsync("/auth/register", request);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var payload = await response.Content.ReadFromJsonAsync<AuthResponseDTO>();
+        var payload = await response.Content.ReadFromJsonAsync<RegisterResponseDTO>();
         Assert.NotNull(payload);
-        Assert.NotEmpty(payload.AccessToken);
-        Assert.NotEmpty(payload.RefreshToken);
-        Assert.Equal("user@test.com", payload.User.Email);
-        Assert.Equal("Mario", payload.User.Nome);
-        Assert.Equal("Rossi", payload.User.Cognome);
-        Assert.Equal("User", payload.User.Ruolo);
+        Assert.Equal("user@test.com", payload.Email);
+        Assert.True(payload.RequiresEmailVerification);
+        Assert.Contains("verifica", payload.Message, StringComparison.OrdinalIgnoreCase);
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<FilmDbContext>();
+        var user = await db.Users.FirstAsync(u => u.Email == "user@test.com");
+        Assert.Null(user.EmailVerifiedAtUtc);
+
+        await Task.Delay(100);
+        Assert.Contains(_factory.AccountEmailService.SentEmails, e => e.Tipo == "EmailVerification" && e.RecipientEmail == "user@test.com");
     }
 
     [Fact]
@@ -69,7 +75,7 @@ public class AuthIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     }
 
     [Fact]
-    public async Task A3_Login_ReturnsAuthResponse_WithValidCredentials()
+    public async Task A3_Login_ReturnsForbidden_WhenEmailNotVerified()
     {
         await _factory.ResetDatabaseAsync();
         var client = _factory.CreateAnonymousClient();
@@ -93,12 +99,10 @@ public class AuthIntegrationTests : IClassFixture<CustomWebApplicationFactory>
 
         var response = await client.PostAsJsonAsync("/auth/login", loginRequest);
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var payload = await response.Content.ReadFromJsonAsync<AuthResponseDTO>();
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        var payload = await response.Content.ReadFromJsonAsync<Dictionary<string, string>>();
         Assert.NotNull(payload);
-        Assert.NotEmpty(payload.AccessToken);
-        Assert.NotEmpty(payload.RefreshToken);
-        Assert.Equal("login@test.com", payload.User.Email);
+        Assert.Equal("email_verification_required", payload["code"]);
     }
 
     [Fact]
@@ -130,7 +134,96 @@ public class AuthIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     }
 
     [Fact]
-    public async Task A5_Refresh_ReturnsNewTokens_AndRevokesOldRefreshToken()
+    public async Task A5_EmailVerification_EnablesLogin_WithValidToken()
+    {
+        await _factory.ResetDatabaseAsync();
+        var client = _factory.CreateAnonymousClient();
+
+        await client.PostAsJsonAsync("/auth/register", new RegisterRequestDTO
+        {
+            Email = "verify@test.com",
+            Password = "Password123!",
+            Nome = "Verify",
+            Cognome = "User",
+            AcceptedPrivacyPolicy = true,
+            AcceptedTerms = true
+        });
+
+        await Task.Delay(100);
+        var email = _factory.AccountEmailService.SentEmails.Last(e => e.Tipo == "EmailVerification" && e.RecipientEmail == "verify@test.com");
+        var token = ExtractToken(email.ActionUrl!);
+
+        var confirmResponse = await client.PostAsJsonAsync("/auth/email-verification/confirm", new EmailVerificationConfirmDTO { Token = token });
+        Assert.Equal(HttpStatusCode.OK, confirmResponse.StatusCode);
+
+        var loginResponse = await client.PostAsJsonAsync("/auth/login", new LoginRequestDTO
+        {
+            Email = "verify@test.com",
+            Password = "Password123!"
+        });
+
+        Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
+        var payload = await loginResponse.Content.ReadFromJsonAsync<AuthResponseDTO>();
+        Assert.NotNull(payload);
+        Assert.Equal("verify@test.com", payload.User.Email);
+    }
+
+    [Fact]
+    public async Task A6_EmailVerification_RejectsReusedToken()
+    {
+        await _factory.ResetDatabaseAsync();
+        var client = _factory.CreateAnonymousClient();
+
+        await client.PostAsJsonAsync("/auth/register", new RegisterRequestDTO
+        {
+            Email = "reuse-verify@test.com",
+            Password = "Password123!",
+            Nome = "Reuse",
+            Cognome = "Verify",
+            AcceptedPrivacyPolicy = true,
+            AcceptedTerms = true
+        });
+
+        await Task.Delay(100);
+        var email = _factory.AccountEmailService.SentEmails.Last(e => e.Tipo == "EmailVerification" && e.RecipientEmail == "reuse-verify@test.com");
+        var token = ExtractToken(email.ActionUrl!);
+
+        var first = await client.PostAsJsonAsync("/auth/email-verification/confirm", new EmailVerificationConfirmDTO { Token = token });
+        var second = await client.PostAsJsonAsync("/auth/email-verification/confirm", new EmailVerificationConfirmDTO { Token = token });
+
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, second.StatusCode);
+    }
+
+    [Fact]
+    public async Task A7_EmailVerificationResend_CreatesNewToken_ForUnverifiedUser()
+    {
+        await _factory.ResetDatabaseAsync();
+        var client = _factory.CreateAnonymousClient();
+
+        await client.PostAsJsonAsync("/auth/register", new RegisterRequestDTO
+        {
+            Email = "resend@test.com",
+            Password = "Password123!",
+            Nome = "Resend",
+            Cognome = "User",
+            AcceptedPrivacyPolicy = true,
+            AcceptedTerms = true
+        });
+
+        await Task.Delay(100);
+        var initialCount = _factory.AccountEmailService.SentEmails.Count(e => e.Tipo == "EmailVerification" && e.RecipientEmail == "resend@test.com");
+
+        var resendResponse = await client.PostAsJsonAsync("/auth/email-verification/resend", new EmailVerificationRequestDTO { Email = "resend@test.com" });
+        Assert.Equal(HttpStatusCode.OK, resendResponse.StatusCode);
+
+        await Task.Delay(100);
+        var newCount = _factory.AccountEmailService.SentEmails.Count(e => e.Tipo == "EmailVerification" && e.RecipientEmail == "resend@test.com");
+        Assert.True(newCount > initialCount);
+    }
+
+    [Fact]
+    public async Task A8_Refresh_ReturnsNewTokens_AndRevokesOldRefreshToken()
     {
         await _factory.ResetDatabaseAsync();
         var client = _factory.CreateAnonymousClient();
@@ -144,11 +237,13 @@ public class AuthIntegrationTests : IClassFixture<CustomWebApplicationFactory>
             AcceptedPrivacyPolicy = true,
             AcceptedTerms = true
         };
-        var registerResponse = await client.PostAsJsonAsync("/auth/register", registerRequest);
-        var registerPayload = await registerResponse.Content.ReadFromJsonAsync<AuthResponseDTO>();
-        Assert.NotNull(registerPayload);
+        var verifyUser = await CreateVerifiedUserAsync("refresh@test.com", "Password123!", "Refresh", "Test");
 
-        var oldRefreshToken = registerPayload.RefreshToken;
+        var loginResponse = await client.PostAsJsonAsync("/auth/login", new LoginRequestDTO { Email = verifyUser.Email, Password = "Password123!" });
+        var loginPayload = await loginResponse.Content.ReadFromJsonAsync<AuthResponseDTO>();
+        Assert.NotNull(loginPayload);
+
+        var oldRefreshToken = loginPayload.RefreshToken;
 
         var refreshRequest = new RefreshTokenRequestDTO
         {
@@ -169,7 +264,7 @@ public class AuthIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     }
 
     [Fact]
-    public async Task A6_Refresh_ReturnsUnauthorized_WithInvalidToken()
+    public async Task A9_Refresh_ReturnsUnauthorized_WithInvalidToken()
     {
         await _factory.ResetDatabaseAsync();
         var client = _factory.CreateAnonymousClient();
@@ -185,22 +280,17 @@ public class AuthIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     }
 
     [Fact]
-    public async Task A7_Logout_RevokesRefreshToken()
+    public async Task A10_Logout_RevokesRefreshToken()
     {
         await _factory.ResetDatabaseAsync();
         var client = _factory.CreateAnonymousClient();
 
-        var registerRequest = new RegisterRequestDTO
+        await CreateVerifiedUserAsync("logout@test.com", "Password123!", "Logout", "Test");
+        var registerPayload = await (await client.PostAsJsonAsync("/auth/login", new LoginRequestDTO
         {
             Email = "logout@test.com",
-            Password = "Password123!",
-            Nome = "Logout",
-            Cognome = "Test",
-            AcceptedPrivacyPolicy = true,
-            AcceptedTerms = true
-        };
-        var registerResponse = await client.PostAsJsonAsync("/auth/register", registerRequest);
-        var registerPayload = await registerResponse.Content.ReadFromJsonAsync<AuthResponseDTO>();
+            Password = "Password123!"
+        })).Content.ReadFromJsonAsync<AuthResponseDTO>();
         Assert.NotNull(registerPayload);
 
         var refreshToken = registerPayload.RefreshToken;
@@ -220,7 +310,7 @@ public class AuthIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     }
 
     [Fact]
-    public async Task A8_Me_ReturnsUserInfo_WhenAuthenticated()
+    public async Task A11_Me_ReturnsUserInfo_WhenAuthenticated()
     {
         await _factory.ResetDatabaseAsync(seed: async db =>
         {
@@ -246,5 +336,35 @@ public class AuthIntegrationTests : IClassFixture<CustomWebApplicationFactory>
         Assert.NotNull(payload);
         Assert.Equal("me@test.com", payload.Email);
         Assert.Equal("MeUser", payload.Nome);
+    }
+
+    private async Task<User> CreateVerifiedUserAsync(string email, string password, string nome, string cognome)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<FilmDbContext>();
+
+        var user = new User
+        {
+            Email = email,
+            NormalizedEmail = email.ToUpperInvariant(),
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword(password),
+            LocalCredentialsEnabled = true,
+            EmailVerifiedAtUtc = DateTime.UtcNow,
+            Nome = nome,
+            Cognome = cognome,
+            Ruolo = UserRole.User,
+            DataRegistrazione = DateTime.UtcNow
+        };
+
+        db.Users.Add(user);
+        await db.SaveChangesAsync();
+        return user;
+    }
+
+    private static string ExtractToken(string url)
+    {
+        var uri = new Uri(url);
+        var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
+        return query["token"] ?? string.Empty;
     }
 }

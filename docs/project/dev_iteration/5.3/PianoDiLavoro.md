@@ -26,7 +26,9 @@ Portare CineBase da uno stato "funzionante ma poco hardenizzato" a uno stato in 
 | FASE 0 - Chiusura requisiti e threat model 5.3 | **Completata** | Deliverable: `docs/project/dev_iteration/5.3/FASE0_ChiusuraRequisitiEThreatModel.md`; produzione fissata su `direct-backend` same-site, preview auth-sensitive su `edge-rewrite`, `SameSite=Strict` approvato come target default |
 | FASE 1 - Riduzione superficie XSS e rimozione pattern DOM pericolosi | **Completata** | Deliverable: `docs/project/dev_iteration/5.3/FASE1_RiduzioneSuperficieXssERimozionePatternDomPericolosi.md`; chiusi sink critici, render errore HTML e handler inline dei flussi principali; validazione successiva completata con guardrail FE17, smoke hosted `33/33 PASS` e audit Playwright/Edge `33/33 PASS` |
 | FASE 2 - Security headers, CSP e dipendenze terze | **Completata** | Header verificabili su ASP.NET host e generator edge; asset UI self-hosted/build-time (`tailwind.css`, Inter, Font Awesome), CSP enforced/report-only riallineate senza CDN remoti né `unsafe-inline` lato `style-src`, con `style-src-attr 'none'` esplicito e guardrail automatico contro regressioni inline-style |
-| FASE 3 - Hardening backend auth, segreti, log e token storage | **Proposta** | Fail-fast su segreti, log safe, refresh token hash, logout e clock skew |
+| FASE 2.1 - Bugfix applicativi post-hardening frontend | **Completata** | Dashboard admin riallineata ai prossimi show con paginazione sintetica; rimossi placeholder vuoti; hardening dei binding click nelle CRUD admin (`cinema`, `categorie`, `registi`, `films`, `sale`, `shows`); checkout Stripe hosted non resta più indefinitamente in `CheckoutInProgress` dopo abbandono/scadenza |
+| FASE 2.2 - Fix UX auth post-verifica email | **Completata** | Contrasto e feedback delle notifiche auth riallineati su `/registrati` e `/accedi`; introdotta modale di conferma registrazione, stato di invio sul reinvio link e fix CSS perché `hidden` resti autorevole |
+| FASE 3 - Hardening backend auth, segreti, log e token storage | **In corso** | Flusso locale di attivazione account via verifica email già implementato con rollout legacy sicuro; follow-up UX pubblico chiuso in FASE 2.2; restano fail-fast su segreti, log safe, refresh token hash, logout e clock skew |
 | FASE 4 - Migrazione auth a memoria + cookie HttpOnly | **Proposta** | Adattamento mirato di `auth.js`, `api.js`, `route-guard.js`, CORS e auth endpoints |
 | FASE 5 - Test automatici, smoke multi-topologia e checklist finale | **Proposta** | Regressione su XSS/base rendering, cookie/CORS, preview/prod; prime verifiche browser-based reali già introdotte in repo, ma la chiusura completa della fase resta ancora aperta |
 
@@ -138,6 +140,70 @@ Introdurre difese browser reali e rendere possibile una CSP seria sia su ASP.NET
 
 ---
 
+## FASE 2.1 - Bugfix applicativi post-hardening frontend
+
+## Scopo
+
+Chiudere i bug di prodotto emersi dopo il giro di hardening frontend, mantenendo coerenti UX, binding DOM espliciti e flussi checkout hosted con Stripe.
+
+## Attività
+
+- correggere la dashboard `/admin` perché mostri i prossimi show in programma, non gli eventi già passati, mantenendo la sezione sintetica con paginazione leggera;
+- rimuovere dalla dashboard admin i placeholder vuoti `Registi in Evidenza` e `Analisi Cinema` finché non esisteranno statistiche reali;
+- correggere i pulsanti non funzionanti nelle CRUD admin, partendo da `cinema` e `categorie` e poi uniformando il wiring su `registi`, `films`, `sale` e `shows`;
+- irrobustire le modali di cancellazione admin, evitando chiusure fuorvianti quando l'operazione backend fallisce;
+- correggere il flusso Stripe hosted perché un checkout abbandonato o scaduto non resti indefinitamente in stato `CheckoutInProgress`;
+- rendere più esplicita la pagina esito nei casi `Cancelled` e `Expired`, chiarendo che i posti sono stati rilasciati.
+
+## Criteri di accettazione
+
+- la dashboard admin mostra solo show futuri ordinati correttamente, con navigazione pagina semplice e senza card placeholder vuote;
+- i pulsanti `Aggiungi`, `Modifica` ed `Elimina` funzionano nelle CRUD admin coperte dal fix, senza dipendere da deleghe click fragili sul `tbody`;
+- il ritorno da Stripe con checkout abbandonato non lascia più l'ordine bloccato in `CheckoutInProgress` in modo indefinito;
+- la pagina esito comunica esplicitamente quando pagamento annullato o scadenza hanno già rilasciato i posti riservati.
+
+## Esito
+
+- `frontend/CineBase.Web/wwwroot/js/pages/dashboard.js` e `dashboard.html`: la dashboard admin mostra ora i prossimi show futuri, paginati a blocchi da 5, con stato coerente e titolo aggiornato; i placeholder vuoti delle statistiche per regista/cinema sono stati rimossi.
+- `frontend/CineBase.Web/wwwroot/js/pages/cinemas.js` e `categorie.js`: corretti i binding di `Aggiungi`, `Modifica` ed `Elimina`, con handler diretti sui controlli renderizzati e modali delete che si chiudono solo in caso di successo.
+- `frontend/CineBase.Web/wwwroot/js/pages/registi.js`, `films.js`, `sale.js` e `shows.js`: applicato lo stesso hardening minimo ai binding click delle CRUD admin per uniformare il comportamento ed evitare regressioni dello stesso tipo.
+- `backend/FilmAPI/Services/CheckoutService.cs`: lettura di ordine singolo e lista ordini riallineata per auto-marcare come `Expired` gli hosted checkout già scaduti, rilasciando anche hold posti e credito riservato.
+- `frontend/CineBase.Web/wwwroot/js/pages/esito-acquisto.js`: il ritorno Stripe con `cancelled=true` annulla subito l'ordine quando ancora annullabile, usa `checkout-status` per convergere sugli stati hosted e mostra messaggi espliciti su rilascio posti per `Cancelled`/`Expired`.
+- `tests/backend/Integration/CheckoutHostedIntegrationTests.cs`: aggiunti test di regressione dedicati all'auto-scadenza degli hosted checkout stale e al rilascio del credito riservato nel caso mixed.
+- Verifiche eseguite durante la fase: `FrontendHostedSmokeTests` **33/33 PASS**; CRUD/admin/frontend mirati **36/36 PASS**, **37/37 PASS**, **40/40 PASS**; `CheckoutHostedIntegrationTests` + smoke hosted **48/48 PASS**.
+
+---
+
+## FASE 2.2 - Fix UX auth post-verifica email
+
+## Scopo
+
+Consolidare la UX pubblica del nuovo flusso di verifica email locale, correggendo visibilità, contrasto e feedback utente su `/registrati` e `/accedi` senza riaprire il perimetro backend della FASE 3.
+
+## Attività
+
+- sostituire il messaggio inline di successo su `/registrati` con una conferma visibile senza bisogno di tornare in cima a un form lungo;
+- riallineare il contrasto delle notice auth in light/dark mode, evitando combinazioni poco leggibili su registrazione e login;
+- aggiungere un feedback esplicito al bottone `Reinvia link` su `/accedi`, così l'utente capisce quando la richiesta è in corso e quando il reinvio è stato accettato;
+- correggere i nuovi componenti CSS auth perché non sovrascrivano la semantica di `hidden`, evitando badge/alert fantasma già al caricamento pagina.
+
+## Criteri di accettazione
+
+- dopo la registrazione locale l'utente vede una conferma chiara e non perde il messaggio per colpa dello scroll del form;
+- su `/accedi` il reinvio link mostra sia lo stato di invio sia un esito visibile, riducendo i click ripetuti e l'incertezza;
+- le notice auth restano leggibili sia in tema chiaro sia in tema scuro;
+- gli alert nascosti non compaiono più al bootstrap pagina senza testo o contenuto reale.
+
+## Esito
+
+- `frontend/CineBase.Web/wwwroot/registrazione.html` e `js/pages/registrazione.js`: il successo registrazione usa ora `#registration-success-modal`, con CTA verso il login, chiusura via backdrop/X/Escape e messaggio di attivazione sempre visibile senza scroll.
+- `frontend/CineBase.Web/wwwroot/login.html` e `js/pages/login.js`: le notice `error`, `verification` ed `expired` usano lo stesso pattern ad alto contrasto; il bottone `Reinvia link` mostra ora `Invio...`, poi `Link inviato`, e resta disabilitato per un breve cooldown dopo la risposta positiva.
+- `frontend/CineBase.Web/wwwroot/css/styles.css`: introdotte classi riusabili `auth-inline-notice*`, `auth-modal-*` e `auth-email-pill`; aggiunti anche gli override `.auth-inline-notice.hidden` e `.auth-email-pill.hidden` per impedire che i nuovi componenti battano `hidden` al caricamento.
+- Il follow-up ha chiuso la regressione segnalata su `/registrati`, dove un badge errore vuoto risultava visibile già all'apertura pagina a causa del conflitto `display:flex` vs `hidden`.
+- Verifiche eseguite durante la fase: `dotnet build frontend/CineBase.Web/CineBase.Web.csproj` **OK**; `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FrontendHostedSmokeTests"` **33/33 PASS, 0 FAIL, 0 SKIP**.
+
+---
+
 ## FASE 3 - Hardening backend auth, segreti, log e token storage
 
 ## Scopo
@@ -149,6 +215,7 @@ Chiudere i gap backend che oggi rendono il sistema fragile anche indipendentemen
 - rimuovere i fallback hardcoded di `JWT_SECRET` e fallire in avvio se i segreti obbligatori non sono configurati;
 - disabilitare `EnableSensitiveDataLogging()` e `EnableDetailedErrors()` fuori da `Development`;
 - rendere i log applicativi coerenti con un profilo safe per staging/prod;
+- introdurre verifica email obbligatoria per la registrazione locale, con token monouso, endpoint di conferma/reinvio e blocco login finché l'account non è attivato;
 - memorizzare i refresh token hashed a riposo invece che in chiaro;
 - impostare esplicitamente `ClockSkew` nella validazione JWT;
 - riallineare il flusso di logout così che la revoca server-side avvenga davvero;
@@ -157,9 +224,19 @@ Chiudere i gap backend che oggi rendono il sistema fragile anche indipendentemen
 ## Criteri di accettazione
 
 - il backend non parte con segreti di default deboli;
+- la registrazione locale non autentica più subito l'utente e richiede conferma email prima del primo login locale;
 - i refresh token non risultano più leggibili dal DB come bearer raw values;
 - i log di produzione non includono dati sensibili non necessari;
 - login, refresh e logout hanno semantica esplicita e verificabile.
+
+## Stato attuale della fase
+
+- `POST /api/auth/register` crea ora un account locale `User` non verificato e restituisce un `RegisterResponseDTO` senza aprire una sessione autenticata.
+- Il backend genera un token monouso `EmailVerification`, invia una mail di attivazione e usa `POST /api/auth/email-verification/confirm` per consumare il token; `POST /api/auth/email-verification/resend` reinvia il link con semantica anti-enumerazione.
+- Il login locale continua a emettere `access token` e `refresh token` nel body JSON solo dopo password valida e `EmailVerifiedAtUtc` valorizzata; se l'account non è ancora attivo il frontend mostra su `/accedi` una notice dedicata con CTA di reinvio e feedback esplicito di invio, mentre `/registrati` usa una modale di conferma visibile senza scroll.
+- `ResetPasswordAsync(...)`, `SetPassword` e `AdminInvite` marcano l'email come verificata quando l'utente imposta la password; il linking social con provider che attestano `EmailVerified=true` può valorizzare `EmailVerifiedAtUtc` anche su un account locale già esistente.
+- Rollout sicuro: `backend/FilmAPI/Data/DataSeeder.cs` esegue un backfill degli account locali legacy creati prima del cutoff `LOCAL_EMAIL_VERIFICATION_ENFORCED_SINCE_UTC` (default `2026-05-19T00:00:00Z`), così da non bloccare il login degli utenti già esistenti.
+- Verifiche eseguite sul sotto-flusso implementato: `dotnet build frontend/CineBase.Web/CineBase.Web.csproj` **OK**; `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "AuthIntegrationTests|PasswordCredentialsIntegrationTests|LegalAcceptanceIntegrationTests|ApiCanonicalNamespaceIntegrationTests|ExternalAuthIntegrationTests|AdminUserSecurityIntegrationTests|AccountTokenIntegrationTests|AccountDeletionIntegrationTests"` **164/164 PASS**; `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FrontendHostedSmokeTests"` **33/33 PASS**.
 
 ---
 

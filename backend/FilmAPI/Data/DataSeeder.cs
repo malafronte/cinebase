@@ -17,9 +17,36 @@ public class DataSeeder
 
     public async Task SeedAsync()
     {
+        await BackfillLegacyLocalEmailVerificationAsync();
         await SeedAdminAsync();
         await SeedCategorieAsync();
         await SeedDevDataAsync();
+    }
+
+    private async Task BackfillLegacyLocalEmailVerificationAsync()
+    {
+        var enforcementSinceUtc = DateTime.Parse(
+            Environment.GetEnvironmentVariable("LOCAL_EMAIL_VERIFICATION_ENFORCED_SINCE_UTC") ?? "2026-05-19T00:00:00Z",
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal);
+
+        var legacyLocalUsers = await _context.Users
+            .Where(u => u.LocalCredentialsEnabled
+                && u.PasswordHash != null
+                && u.EmailVerifiedAtUtc == null
+                && u.DataRegistrazione < enforcementSinceUtc)
+            .ToListAsync();
+
+        if (legacyLocalUsers.Count == 0)
+            return;
+
+        var now = DateTime.UtcNow;
+        foreach (var user in legacyLocalUsers)
+        {
+            user.EmailVerifiedAtUtc = user.DataRegistrazione == default ? now : user.DataRegistrazione;
+        }
+
+        await _context.SaveChangesAsync();
     }
 
     private async Task SeedAdminAsync()
@@ -35,6 +62,7 @@ public class DataSeeder
             Email = adminEmail,
             NormalizedEmail = adminEmail.ToUpperInvariant(),
             PasswordHash = BCrypt.Net.BCrypt.HashPassword(adminPassword),
+            EmailVerifiedAtUtc = DateTime.UtcNow,
             Nome = "Admin",
             Cognome = "CineBase",
             Ruolo = UserRole.Admin,

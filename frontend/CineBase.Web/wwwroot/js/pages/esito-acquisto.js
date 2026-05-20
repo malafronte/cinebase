@@ -112,6 +112,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     await reconcileAfterStripeReturn();
   }
 
+  if (returnFlags.cancelled) {
+    await cancelAfterStripeReturn();
+  }
+
   await loadOrdine();
 });
 
@@ -120,6 +124,18 @@ async function reconcileAfterStripeReturn() {
     await API.reconcileCheckoutSession(orderId);
   } catch {
     // Il webhook potrebbe non essere ancora arrivato; il polling sotto gestira la convergenza.
+  }
+}
+
+async function cancelAfterStripeReturn() {
+  try {
+    await API.cancelOrdine(orderId);
+  } catch (error) {
+    if (error?.status === 404 || error?.status === 409) {
+      return;
+    }
+
+    throw error;
   }
 }
 
@@ -186,6 +202,9 @@ function renderHeader() {
         if (returnFlags.success) {
           const checkoutStatus = await API.reconcileCheckoutSession(orderId);
           updatedOrdine = checkoutStatus?.ordine || await API.getOrdine(orderId);
+        } else if (ordine.stato === 'CheckoutInProgress') {
+          const checkoutStatus = await API.getCheckoutStatus(orderId);
+          updatedOrdine = checkoutStatus?.ordine || await API.getOrdine(orderId);
         } else {
           updatedOrdine = await API.getOrdine(orderId);
         }
@@ -205,13 +224,13 @@ function renderHeader() {
     const h1 = failedHeader.querySelector('h1');
     const p = failedHeader.querySelector('p');
     if (h1) h1.textContent = 'Pagamento annullato';
-    if (p) p.textContent = 'L\'ordine e stato annullato. Puoi riprovare.';
+    if (p) p.textContent = 'Il pagamento e stato annullato e i posti riservati sono stati rilasciati. Puoi riprovare quando vuoi.';
   } else if (stato === 'Expired') {
     failedHeader.classList.remove('hidden');
     const h1 = failedHeader.querySelector('h1');
     const p = failedHeader.querySelector('p');
     if (h1) h1.textContent = 'Ordine scaduto';
-    if (p) p.textContent = 'Il tempo per completare il pagamento e scaduto.';
+    if (p) p.textContent = 'Il tempo per completare il pagamento e scaduto e i posti riservati sono stati rilasciati.';
   } else {
     failedHeader.classList.remove('hidden');
   }

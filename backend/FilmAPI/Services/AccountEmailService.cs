@@ -27,6 +27,13 @@ public class AccountEmailService : IAccountEmailService
         _fromName = ReadSetting("SMTP_FROM_NAME") ?? "CineBase";
     }
 
+    public Task<EmailSendResult> SendEmailVerificationAsync(string toEmail, string toName, string verificationUrl, CancellationToken cancellationToken = default)
+    {
+        var subject = "CineBase - Verifica la tua email";
+        var title = "Conferma il tuo indirizzo email";
+        return SendAccountEmailAsync(toEmail, toName, subject, title, verificationUrl, "Verifica email", cancellationToken);
+    }
+
     public Task<EmailSendResult> SendPasswordResetAsync(string toEmail, string toName, string resetUrl, CancellationToken cancellationToken = default)
     {
         var subject = "CineBase - Recupero password";

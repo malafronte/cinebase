@@ -43,6 +43,13 @@ public class RegisterRequestDTO
     public bool AcceptedTerms { get; set; }
 }
 
+public class RegisterResponseDTO
+{
+    public string Email { get; set; } = string.Empty;
+    public bool RequiresEmailVerification { get; set; }
+    public string Message { get; set; } = string.Empty;
+}
+
 public class AuthResponseDTO
 {
     public string AccessToken { get; set; } = string.Empty;
@@ -50,6 +57,19 @@ public class AuthResponseDTO
     public DateTime ExpiresAt { get; set; }
     public UserInfoDTO User { get; set; } = new();
     public bool RequiresLegalAcceptance { get; set; }
+}
+
+public class EmailVerificationRequestDTO
+{
+    [Required]
+    [EmailAddress]
+    public string Email { get; set; } = string.Empty;
+}
+
+public class EmailVerificationConfirmDTO
+{
+    [Required]
+    public string Token { get; set; } = string.Empty;
 }
 
 public class UserInfoDTO

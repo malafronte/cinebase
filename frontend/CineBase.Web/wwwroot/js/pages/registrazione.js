@@ -4,6 +4,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const homePath = window.Routes?.getPath?.(window.Routes.NAMES.HOME) || '/';
 
   const form = document.getElementById('register-form');
+  const loginPath = window.Routes?.getPath?.(window.Routes.NAMES.ACCEDI) || '/accedi';
   const nomeInput = document.getElementById('nome');
   const cognomeInput = document.getElementById('cognome');
   const emailInput = document.getElementById('email');
@@ -15,7 +16,11 @@ document.addEventListener('DOMContentLoaded', () => {
   const btnLoader = document.getElementById('btn-loader');
   const errorAlert = document.getElementById('error-alert');
   const errorMessage = document.getElementById('error-message');
-  const successAlert = document.getElementById('success-alert');
+  const successModal = document.getElementById('registration-success-modal');
+  const successModalMessage = document.getElementById('success-modal-message');
+  const successModalEmail = document.getElementById('success-modal-email');
+  const successModalEmailPill = document.getElementById('success-modal-email-pill');
+  const successModalLoginBtn = document.getElementById('success-modal-login-btn');
   const togglePasswordBtn = document.getElementById('toggle-password');
   const toggleConfirmPasswordBtn = document.getElementById('toggle-confirm-password');
   const strengthBar = document.getElementById('strength-bar');
@@ -46,6 +51,55 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   if (!form) return;
+
+  function showSuccessModal(email) {
+    if (successModalMessage) {
+      successModalMessage.textContent = 'Ti abbiamo inviato un link di conferma. Verifica la tua email prima di accedere.';
+    }
+
+    if (successModalEmail && successModalEmailPill) {
+      successModalEmail.textContent = email || '';
+      successModalEmailPill.classList.toggle('hidden', !email);
+    }
+
+    if (successModal) {
+      successModal.classList.remove('hidden');
+      successModal.setAttribute('aria-hidden', 'false');
+      document.body.classList.add('body-scroll-locked');
+      successModalLoginBtn?.focus();
+    }
+  }
+
+  function hideSuccessModal() {
+    if (!successModal) return;
+    successModal.classList.add('hidden');
+    successModal.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('body-scroll-locked');
+  }
+
+  if (successModal) {
+    successModal.addEventListener('click', (event) => {
+      const closeTrigger = event.target instanceof Element
+        ? event.target.closest('[data-success-modal-close="true"]')
+        : null;
+
+      if (closeTrigger) {
+        hideSuccessModal();
+      }
+    });
+  }
+
+  if (successModalLoginBtn) {
+    successModalLoginBtn.addEventListener('click', () => {
+      window.location.href = loginPath;
+    });
+  }
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && successModal && !successModal.classList.contains('hidden')) {
+      hideSuccessModal();
+    }
+  });
 
   function togglePasswordVisibility(input, btn) {
     if (!input || !btn) return;
@@ -240,12 +294,11 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       await Auth.register(registerData);
-      
-      if (successAlert) successAlert.classList.remove('hidden');
-      
-      setTimeout(() => {
-        window.location.href = homePath;
-      }, 1500);
+
+      form.reset();
+      updatePasswordStrength();
+      setLoading(false);
+      showSuccessModal(email);
     } catch (err) {
       setLoading(false);
       showError(err.message || 'Errore durante la registrazione');

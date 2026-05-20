@@ -60,6 +60,23 @@ function createIcon(className) {
   return icon;
 }
 
+function createActionButton(action, cinemaId, className, title, iconClassName, cinemaName = '') {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = className;
+  button.title = title;
+  button.setAttribute('aria-label', title);
+  button.dataset.cinemaAction = action;
+  button.dataset.cinemaId = String(cinemaId ?? '');
+
+  if (cinemaName) {
+    button.dataset.cinemaName = cinemaName;
+  }
+
+  button.appendChild(createIcon(iconClassName));
+  return button;
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
   bindStaticActions();
   bindSearch();
@@ -111,20 +128,28 @@ function renderCinemas(cinemas) {
     const actionsCell = document.createElement('td');
     actionsCell.className = 'px-6 py-4 whitespace-nowrap text-sm font-medium';
 
-    const editButton = document.createElement('button');
-    editButton.type = 'button';
-    editButton.dataset.cinemaAction = 'edit';
-    editButton.dataset.cinemaId = String(cinema.id ?? '');
-    editButton.className = 'text-brand-gold hover:text-brand-gold-dark mr-3';
-    editButton.appendChild(createIcon('fa-solid fa-pencil'));
+    const editButton = createActionButton(
+      'edit',
+      cinema.id,
+      'inline-flex items-center justify-center rounded-lg p-2 text-brand-gold hover:text-brand-gold-dark hover:bg-brand-surface-container',
+      `Modifica cinema ${cinema.nome || ''}`.trim(),
+      'fa-solid fa-pencil'
+    );
+    editButton.addEventListener('click', () => {
+      void editCinema(Number(cinema.id));
+    });
 
-    const deleteButton = document.createElement('button');
-    deleteButton.type = 'button';
-    deleteButton.dataset.cinemaAction = 'delete';
-    deleteButton.dataset.cinemaId = String(cinema.id ?? '');
-    deleteButton.dataset.cinemaName = cinema.nome || '';
-    deleteButton.className = 'text-red-600 hover:text-red-900';
-    deleteButton.appendChild(createIcon('fa-solid fa-trash'));
+    const deleteButton = createActionButton(
+      'delete',
+      cinema.id,
+      'inline-flex items-center justify-center rounded-lg p-2 text-red-600 hover:text-red-900 hover:bg-red-50 dark:hover:bg-red-950/30',
+      `Elimina cinema ${cinema.nome || ''}`.trim(),
+      'fa-solid fa-trash',
+      cinema.nome || ''
+    );
+    deleteButton.addEventListener('click', () => {
+      void deleteCinema(Number(cinema.id), cinema.nome || '');
+    });
 
     actionsCell.append(editButton, deleteButton);
 
@@ -140,27 +165,6 @@ function renderCinemas(cinemas) {
   });
 
   tableBody.replaceChildren(fragment);
-
-  if (tableBody.dataset.bound !== 'true') {
-    tableBody.addEventListener('click', (event) => {
-      const button = event.target.closest('[data-cinema-action]');
-      if (!button || !tableBody.contains(button)) return;
-
-      const id = Number(button.getAttribute('data-cinema-id'));
-      if (!Number.isFinite(id)) return;
-
-      if (button.getAttribute('data-cinema-action') === 'edit') {
-        editCinema(id);
-        return;
-      }
-
-      if (button.getAttribute('data-cinema-action') === 'delete') {
-        deleteCinema(id, button.getAttribute('data-cinema-name') || '');
-      }
-    });
-
-    tableBody.dataset.bound = 'true';
-  }
 }
 
 function renderPagination(serverItemsCount) {
@@ -265,8 +269,10 @@ function openDeleteModal(itemName, callback) {
   if (!confirmButton) return;
 
   confirmButton.onclick = async () => {
-    await callback();
-    closeDeleteModal();
+    const shouldClose = await callback();
+    if (shouldClose !== false) {
+      closeDeleteModal();
+    }
   };
 }
 
@@ -336,8 +342,10 @@ async function deleteCinema(id, name) {
       await API.deleteCinema(id);
       showToast('Cinema eliminato con successo');
       await loadCinemas();
+      return true;
     } catch (error) {
       handleApiError(error);
+      return false;
     }
   });
 }

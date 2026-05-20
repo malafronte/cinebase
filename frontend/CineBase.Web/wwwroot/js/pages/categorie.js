@@ -35,6 +35,23 @@ function createIcon(className) {
   return icon;
 }
 
+function createActionButton(action, categoriaId, className, title, iconClassName, categoriaName = '') {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = className;
+  button.title = title;
+  button.setAttribute('aria-label', title);
+  button.dataset.categoriaAction = action;
+  button.dataset.categoriaId = String(categoriaId ?? '');
+
+  if (categoriaName) {
+    button.dataset.categoriaName = categoriaName;
+  }
+
+  button.appendChild(createIcon(iconClassName));
+  return button;
+}
+
 async function loadCategorie() {
   const tableBody = document.getElementById('categorie-table-body');
   if (!tableBody) return;
@@ -66,21 +83,29 @@ function renderCategorie(categorie) {
     const actionsCell = document.createElement('td');
     actionsCell.className = 'px-6 py-4 whitespace-nowrap text-sm font-medium';
 
-    const editButton = document.createElement('button');
-    editButton.type = 'button';
-    editButton.dataset.categoriaAction = 'edit';
-    editButton.dataset.categoriaId = String(categoria.id ?? '');
-    editButton.dataset.categoriaName = categoria.nome || '';
-    editButton.className = 'text-brand-gold hover:text-brand-gold-dark mr-3';
-    editButton.appendChild(createIcon('fa-solid fa-pencil'));
+    const editButton = createActionButton(
+      'edit',
+      categoria.id,
+      'inline-flex items-center justify-center rounded-lg p-2 text-brand-gold hover:text-brand-gold-dark hover:bg-brand-surface-container mr-1',
+      `Modifica categoria ${categoria.nome || ''}`.trim(),
+      'fa-solid fa-pencil',
+      categoria.nome || ''
+    );
+    editButton.addEventListener('click', () => {
+      void editCategoria(Number(categoria.id), categoria.nome || '');
+    });
 
-    const deleteButton = document.createElement('button');
-    deleteButton.type = 'button';
-    deleteButton.dataset.categoriaAction = 'delete';
-    deleteButton.dataset.categoriaId = String(categoria.id ?? '');
-    deleteButton.dataset.categoriaName = categoria.nome || '';
-    deleteButton.className = 'text-red-600 hover:text-red-900';
-    deleteButton.appendChild(createIcon('fa-solid fa-trash'));
+    const deleteButton = createActionButton(
+      'delete',
+      categoria.id,
+      'inline-flex items-center justify-center rounded-lg p-2 text-red-600 hover:text-red-900 hover:bg-red-50 dark:hover:bg-red-950/30',
+      `Elimina categoria ${categoria.nome || ''}`.trim(),
+      'fa-solid fa-trash',
+      categoria.nome || ''
+    );
+    deleteButton.addEventListener('click', () => {
+      void deleteCategoria(Number(categoria.id), categoria.nome || '');
+    });
 
     actionsCell.append(editButton, deleteButton);
 
@@ -94,35 +119,29 @@ function renderCategorie(categorie) {
   });
 
   tableBody.replaceChildren(fragment);
-
-  if (tableBody.dataset.bound !== 'true') {
-    tableBody.addEventListener('click', (event) => {
-      const button = event.target.closest('[data-categoria-action]');
-      if (!button || !tableBody.contains(button)) return;
-
-      const id = Number(button.getAttribute('data-categoria-id'));
-      const nome = button.getAttribute('data-categoria-name') || '';
-      if (!Number.isFinite(id)) return;
-
-      if (button.getAttribute('data-categoria-action') === 'edit') {
-        editCategoria(id, nome);
-        return;
-      }
-
-      if (button.getAttribute('data-categoria-action') === 'delete') {
-        deleteCategoria(id, nome);
-      }
-    });
-
-    tableBody.dataset.bound = 'true';
-  }
 }
 
 function bindStaticActions() {
-  document.getElementById('open-categoria-modal-btn')?.addEventListener('click', () => openModal('categoria-modal', 'Aggiungi Categoria'));
-  document.getElementById('close-categoria-modal-btn')?.addEventListener('click', () => closeModal('categoria-modal'));
-  document.getElementById('cancel-categoria-modal-btn')?.addEventListener('click', () => closeModal('categoria-modal'));
-  document.getElementById('cancel-delete-modal-btn')?.addEventListener('click', closeDeleteModal);
+  const openButton = document.getElementById('open-categoria-modal-btn');
+  const closeButton = document.getElementById('close-categoria-modal-btn');
+  const cancelButton = document.getElementById('cancel-categoria-modal-btn');
+  const cancelDeleteButton = document.getElementById('cancel-delete-modal-btn');
+
+  if (openButton) {
+    openButton.onclick = () => openModal('categoria-modal', 'Aggiungi Categoria');
+  }
+
+  if (closeButton) {
+    closeButton.onclick = () => closeModal('categoria-modal');
+  }
+
+  if (cancelButton) {
+    cancelButton.onclick = () => closeModal('categoria-modal');
+  }
+
+  if (cancelDeleteButton) {
+    cancelDeleteButton.onclick = closeDeleteModal;
+  }
 }
 
 function openModal(modalId, title = 'Aggiungi') {
@@ -146,8 +165,10 @@ function openDeleteModal(itemName, callback) {
   if (!confirmButton) return;
 
   confirmButton.onclick = async () => {
-    await callback();
-    closeDeleteModal();
+    const shouldClose = await callback();
+    if (shouldClose !== false) {
+      closeDeleteModal();
+    }
   };
 }
 
@@ -201,8 +222,10 @@ async function deleteCategoria(id, nome) {
       await API.deleteCategoria(id);
       showToast('Categoria eliminata con successo');
       await loadCategorie();
+      return true;
     } catch (error) {
       handleApiError(error);
+      return false;
     }
   });
 }

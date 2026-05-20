@@ -15,6 +15,11 @@ document.addEventListener('DOMContentLoaded', () => {
   const btnMicrosoft = document.getElementById('btn-microsoft');
   const socialErrorAlert = document.getElementById('social-error-alert');
   const socialErrorMessage = document.getElementById('social-error-message');
+  const verificationAlert = document.getElementById('verification-alert');
+  const verificationMessage = document.getElementById('verification-message');
+  const resendVerificationBtn = document.getElementById('resend-verification-btn');
+  const resendVerificationBtnLabel = resendVerificationBtn?.textContent?.trim() || 'Reinvia link';
+  let resendVerificationResetTimer = null;
 
   const params = new URLSearchParams(window.location.search);
   const expired = params.get('expired');
@@ -60,6 +65,63 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  function showVerification(message) {
+    if (verificationMessage) {
+      verificationMessage.textContent = message;
+    }
+    if (verificationAlert) {
+      verificationAlert.classList.remove('auth-inline-notice--success');
+      verificationAlert.classList.add('auth-inline-notice--warning');
+      verificationAlert.classList.remove('hidden');
+    }
+  }
+
+  function showVerificationSuccess(message) {
+    if (verificationMessage) {
+      verificationMessage.textContent = message;
+    }
+    if (verificationAlert) {
+      verificationAlert.classList.remove('auth-inline-notice--warning');
+      verificationAlert.classList.add('auth-inline-notice--success');
+      verificationAlert.classList.remove('hidden');
+    }
+  }
+
+  function hideVerification() {
+    if (verificationAlert) {
+      verificationAlert.classList.add('hidden');
+      verificationAlert.classList.remove('auth-inline-notice--success');
+      verificationAlert.classList.add('auth-inline-notice--warning');
+    }
+  }
+
+  function setResendVerificationState(state) {
+    if (!resendVerificationBtn) return;
+
+    const isSending = state === 'sending';
+    const isSent = state === 'sent';
+
+    resendVerificationBtn.disabled = isSending || isSent;
+    resendVerificationBtn.textContent = isSending
+      ? 'Invio...'
+      : isSent
+        ? 'Link inviato'
+        : resendVerificationBtnLabel;
+
+    resendVerificationBtn.setAttribute('aria-busy', isSending ? 'true' : 'false');
+  }
+
+  function scheduleResendVerificationReset() {
+    if (resendVerificationResetTimer) {
+      window.clearTimeout(resendVerificationResetTimer);
+    }
+
+    resendVerificationResetTimer = window.setTimeout(() => {
+      setResendVerificationState('idle');
+      resendVerificationResetTimer = null;
+    }, 4000);
+  }
+
   function setLoading(loading) {
     if (submitBtn) submitBtn.disabled = loading;
     if (btnText) btnText.classList.toggle('hidden', loading);
@@ -80,11 +142,35 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  if (resendVerificationBtn) {
+    resendVerificationBtn.addEventListener('click', async () => {
+      const email = emailInput?.value.trim();
+      if (!email) {
+        showError('Inserisci la tua email per ricevere un nuovo link di verifica');
+        emailInput?.focus();
+        return;
+      }
+
+      setResendVerificationState('sending');
+      try {
+        const result = await Auth.resendEmailVerification(email);
+        hideError();
+        showVerificationSuccess(result.message || 'Se l\'indirizzo è associato a un account non ancora verificato, riceverai un nuovo link di conferma.');
+        setResendVerificationState('sent');
+        scheduleResendVerificationReset();
+      } catch (err) {
+        setResendVerificationState('idle');
+        showError(err.message || 'Errore durante il reinvio del link di verifica');
+      }
+    });
+  }
+
   if (!form) return;
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     hideError();
+    hideVerification();
 
     const email = emailInput?.value.trim();
     const password = passwordInput?.value;
@@ -110,6 +196,10 @@ document.addEventListener('DOMContentLoaded', () => {
       window.location.href = safePath || Auth.getDefaultLandingPath();
     } catch (err) {
       setLoading(false);
+      if (err.code === 'email_verification_required') {
+        showVerification(err.message || 'Verifica la tua email prima di accedere.');
+        return;
+      }
       showError(err.message || 'Credenziali non valide');
     }
   });

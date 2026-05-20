@@ -693,6 +693,11 @@ public sealed class FakeAccountEmailService : IAccountEmailService
         }
     }
 
+    public Task<EmailSendResult> SendEmailVerificationAsync(string toEmail, string toName, string verificationUrl, CancellationToken cancellationToken = default)
+    {
+        return SendFakeAsync(toEmail, toName, "CineBase - Verifica la tua email", verificationUrl, "EmailVerification");
+    }
+
     public Task<EmailSendResult> SendPasswordResetAsync(string toEmail, string toName, string resetUrl, CancellationToken cancellationToken = default)
     {
         return SendFakeAsync(toEmail, toName, "CineBase - Recupero password", resetUrl, "PasswordReset");

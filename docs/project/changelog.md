@@ -1,6 +1,71 @@
 # Changelog Progetto
 
+## 2026-05-20
+
+### Iterazione 5.3 - FASE 2.2 completata: fix UX auth post-verifica email
+
+#### Fixed - Registrazione e login pubblici più chiari e visibili
+- `frontend/CineBase.Web/wwwroot/registrazione.html` e `js/pages/registrazione.js`: il successo registrazione usa ora una modale dedicata invece di un alert inline in cima al form, così l'utente vede subito che l'account è stato creato ma resta in attesa di conferma email.
+- `frontend/CineBase.Web/wwwroot/login.html` e `js/pages/login.js`: gli alert auth sono stati riallineati a notice ad alto contrasto e la CTA `Reinvia link` mostra ora un feedback esplicito di stato (`Invio...`, poi `Link inviato`) con cooldown breve dopo la risposta positiva.
+- `frontend/CineBase.Web/wwwroot/css/styles.css`: aggiunte classi condivise per notice/modale auth e corretto il conflitto tra `display:flex` e `hidden`, che faceva comparire su `/registrati` un badge errore vuoto già all'apertura pagina.
+
+#### Changed - Tracking documentale 5.3
+- `docs/project/dev_iteration/5.3/PianoDiLavoro.md`: introdotta la `FASE 2.2 - Fix UX auth post-verifica email` per pianificare e consuntivare il follow-up frontend nato durante la chiusura parziale della `FASE 3`.
+- `docs/project/status.md`: stato 5.3 aggiornato con la nuova fase completata e con il riepilogo sessione dedicato alla UX auth pubblica.
+
+#### Verified
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FrontendHostedSmokeTests"`: **33/33 PASS**.
+
+### Iterazione 5.3 - FASE 3 avviata: attivazione account locale via verifica email
+
+#### Added - Flusso di attivazione account locale
+- `backend/FilmAPI/Services/AuthService.cs`, `DTO/AuthDTO.cs` e `Endpoints/AuthEndpoints.cs`: la registrazione locale restituisce ora `RegisterResponseDTO` senza token, genera un token monouso `EmailVerification`, invia la mail di attivazione e aggiunge gli endpoint `POST /auth/email-verification/confirm` e `POST /auth/email-verification/resend`.
+- `backend/FilmAPI/Services/AccountEmailService.cs`, `IAccountEmailService.cs` e `Model/AccountActionTokenPurpose.cs`: aggiunto il nuovo purpose `EmailVerification` e il relativo invio email riusando l'infrastruttura token/account già presente.
+- `frontend/CineBase.Web/wwwroot/conferma-email.html` e `js/pages/conferma-email.js`: nuova pagina pubblica `/account/verifica-email` per consumare il link di attivazione ricevuto via email.
+
+#### Changed - Login locale, UX pubblica e rollout legacy
+- `backend/FilmAPI/Services/AuthService.cs`: `LoginAsync(...)` consente l'accesso locale solo dopo password valida e `EmailVerifiedAtUtc` valorizzata; `ResetPasswordAsync(...)`, `SetPassword` e `AdminInvite` marcano l'email come verificata quando l'utente imposta la password.
+- `backend/FilmAPI/Services/ExternalAuthService.cs`: il linking social può marcare verificato un account locale esistente quando il provider esterno attesta `EmailVerified=true`.
+- `backend/FilmAPI/Data/DataSeeder.cs`: introdotto backfill degli account locali legacy creati prima del cutoff `LOCAL_EMAIL_VERIFICATION_ENFORCED_SINCE_UTC` (default `2026-05-19T00:00:00Z`) per evitare blocchi di login sugli utenti già presenti.
+- `frontend/CineBase.Web/wwwroot/login.html`, `js/pages/login.js`, `registrazione.html`, `js/pages/registrazione.js`, `js/auth.js`, `js/routes.js`, `js/seo.js`, `js/route-guard.js`, `js/template-loader.js` e `frontend/CineBase.Web/Program.cs`: la registrazione non effettua più auto-login, il login mostra un alert dedicato con CTA `Reinvia link` e la nuova route pubblica di conferma è integrata nella shell hosted.
+
+#### Changed - Documentazione 5.3 riallineata
+- `docs/project/dev_iteration/5.3/PianoDiLavoro.md`: `FASE 3` passa a `In corso` con stato parziale esplicito sul nuovo flusso di attivazione locale.
+- `docs/project/status.md`: tracking aggiornato con sessione 2026-05-20 e riepilogo del rollout backend/frontend/documentazione.
+- `docs/project/dev_iteration/5.3/ApprofondimentoFlussiAuthApiMediaETopologie.md` e `TutorialHardeningAutenticazioneApiFirst.md`: riferimenti auth attuali riallineati alla nuova registrazione con verifica email.
+
+#### Verified
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "AuthIntegrationTests|PasswordCredentialsIntegrationTests|LegalAcceptanceIntegrationTests|ApiCanonicalNamespaceIntegrationTests|ExternalAuthIntegrationTests|AdminUserSecurityIntegrationTests|AccountTokenIntegrationTests|AccountDeletionIntegrationTests"`: **164/164 PASS**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FrontendHostedSmokeTests"`: **33/33 PASS**.
+
 ## 2026-05-19
+
+### Iterazione 5.3 - FASE 2.1 completata: bugfix applicativi post-hardening frontend
+
+#### Fixed - Dashboard admin e CRUD backoffice
+- `frontend/CineBase.Web/wwwroot/js/pages/dashboard.js` e `frontend/CineBase.Web/wwwroot/dashboard.html`: la dashboard `/admin` mostra ora i prossimi show futuri, ordinati e paginati a 5 elementi, e non espone più le sezioni placeholder vuote `Registi in Evidenza` e `Analisi Cinema`.
+- `frontend/CineBase.Web/wwwroot/js/pages/cinemas.js` e `frontend/CineBase.Web/wwwroot/js/pages/categorie.js`: corretti i pulsanti `Aggiungi`, `Modifica` ed `Elimina`, sostituendo la delega click fragile con binding diretti e rendendo le modali di cancellazione coerenti in caso di errore backend.
+- `frontend/CineBase.Web/wwwroot/js/pages/registi.js`, `films.js`, `sale.js` e `shows.js`: applicato lo stesso hardening minimo ai binding delle CRUD admin per uniformare il comportamento delle pagine omogenee del backoffice.
+
+#### Fixed - Hosted checkout Stripe non più bloccato indefinitamente
+- `backend/FilmAPI/Services/CheckoutService.cs`: lettura ordine singolo e lista ordini auto-convergono ora gli hosted checkout già scaduti verso `Expired`, rilasciando hold posti e credito riservato quando necessario.
+- `frontend/CineBase.Web/wwwroot/js/pages/esito-acquisto.js`: il ritorno Stripe con `cancelled=true` annulla subito l'ordine se ancora annullabile, il polling degli stati `CheckoutInProgress` usa `checkout-status` e i messaggi `Cancelled` / `Expired` chiariscono esplicitamente che i posti riservati sono stati rilasciati.
+
+#### Added - Copertura di regressione checkout hosted
+- `tests/backend/Integration/CheckoutHostedIntegrationTests.cs`: aggiunti test dedicati all'auto-scadenza degli hosted checkout stale e al rilascio del credito riservato nel caso mixed.
+
+#### Changed - Tracking documentale 5.3
+- `docs/project/dev_iteration/5.3/PianoDiLavoro.md`: introdotta la `FASE 2.1 - Bugfix applicativi post-hardening frontend` con scopo, attività, criteri di accettazione ed esito.
+- `docs/project/status.md`: stato 5.3 riallineato con la nuova fase completata e con il riepilogo sessione dedicato ai bugfix admin/checkout.
+
+#### Verified
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FrontendHostedSmokeTests"`: **33/33 PASS**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FrontendHostedSmokeTests|C3_GetCinemasById_ReturnsEntity_WhenExists|C4_PutCinemas_UpdatesEntity_WhenExists|C5_DeleteCinemas_DeletesEntity_WhenExists"`: **36/36 PASS**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FrontendHostedSmokeTests|R5_PutRegisti_UpdatesEntity_WhenExists|R7_DeleteRegisti_DeletesEntity_WhenExists|F6_PutFilms_UpdatesEntity_WhenExists|F8_DeleteFilms_DeletesEntity_WhenExists"`: **37/37 PASS**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FrontendHostedSmokeTests|R5_PutRegisti_UpdatesEntity_WhenExists|R7_DeleteRegisti_DeletesEntity_WhenExists|F8_DeleteFilms_DeletesEntity_WhenExists|S9_UpdateSala_UpdatesFields|S11_DeleteSala_DeletesEntity|SH17_UpdateShow_UpdatesFields|SH20_DeleteShow_DeletesEntity"`: **40/40 PASS**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "CheckoutHostedIntegrationTests|FrontendHostedSmokeTests"`: **48/48 PASS**.
 
 ### Iterazione 5.3 - Verifica finale FASE 2 frontend e copertura browser formalizzata
 

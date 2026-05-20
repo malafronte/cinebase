@@ -13,6 +13,7 @@ var Routes = (function () {
     TERMINI: 'TERMINI',
     ACCEDI: 'ACCEDI',
     REGISTRATI: 'REGISTRATI',
+    ACCOUNT_VERIFICA_EMAIL: 'ACCOUNT_VERIFICA_EMAIL',
     PASSWORD_DIMENTICATA: 'PASSWORD_DIMENTICATA',
     PASSWORD_REIMPOSTA: 'PASSWORD_REIMPOSTA',
     SOCIAL_CALLBACK: 'SOCIAL_CALLBACK',
@@ -46,6 +47,7 @@ var Routes = (function () {
   CANONICAL[N.TERMINI] = '/termini-e-condizioni';
   CANONICAL[N.ACCEDI] = '/accedi';
   CANONICAL[N.REGISTRATI] = '/registrati';
+  CANONICAL[N.ACCOUNT_VERIFICA_EMAIL] = '/account/verifica-email';
   CANONICAL[N.PASSWORD_DIMENTICATA] = '/password/dimenticata';
   CANONICAL[N.PASSWORD_REIMPOSTA] = '/password/reimposta';
   CANONICAL[N.SOCIAL_CALLBACK] = '/accesso/social/callback';

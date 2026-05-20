@@ -2,6 +2,7 @@ var RouteGuard = (function () {
   var N = (typeof Routes !== 'undefined' && Routes && Routes.NAMES) ? Routes.NAMES : {
     HOME: 'HOME', PROGRAMMAZIONE: 'PROGRAMMAZIONE', FILM_DETAIL: 'FILM_DETAIL', CINEMA_LIST: 'CINEMA_LIST', CINEMA_DETAIL: 'CINEMA_DETAIL',
     PRIVACY: 'PRIVACY', COOKIE: 'COOKIE', TERMINI: 'TERMINI', ACCEDI: 'ACCEDI', REGISTRATI: 'REGISTRATI',
+    ACCOUNT_VERIFICA_EMAIL: 'ACCOUNT_VERIFICA_EMAIL',
     PASSWORD_DIMENTICATA: 'PASSWORD_DIMENTICATA', PASSWORD_REIMPOSTA: 'PASSWORD_REIMPOSTA', SOCIAL_CALLBACK: 'SOCIAL_CALLBACK',
     ACCOUNT_CANCELLAZIONE: 'ACCOUNT_CANCELLAZIONE', ACCOUNT: 'ACCOUNT', PRENOTAZIONE_POSTI: 'PRENOTAZIONE_POSTI',
     PRENOTAZIONE_PAGAMENTO: 'PRENOTAZIONE_PAGAMENTO', PRENOTAZIONE_ESITO: 'PRENOTAZIONE_ESITO', ADMIN: 'ADMIN',
@@ -26,6 +27,7 @@ var RouteGuard = (function () {
   PAGE_PERMISSIONS[N.TERMINI] = { roles: publicRoles, authRequired: false };
   PAGE_PERMISSIONS[N.ACCEDI] = { roles: ['anonimo'], authRequired: false, anonymousOnly: true };
   PAGE_PERMISSIONS[N.REGISTRATI] = { roles: ['anonimo'], authRequired: false, anonymousOnly: true };
+  PAGE_PERMISSIONS[N.ACCOUNT_VERIFICA_EMAIL] = { roles: publicRoles, authRequired: false };
   PAGE_PERMISSIONS[N.PASSWORD_DIMENTICATA] = { roles: publicRoles, authRequired: false };
   PAGE_PERMISSIONS[N.PASSWORD_REIMPOSTA] = { roles: publicRoles, authRequired: false };
   PAGE_PERMISSIONS[N.SOCIAL_CALLBACK] = { roles: publicRoles, authRequired: false };

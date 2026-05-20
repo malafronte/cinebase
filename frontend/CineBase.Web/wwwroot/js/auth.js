@@ -165,11 +165,13 @@ const Auth = {
         body: JSON.stringify({ email, password, deviceId: this.getOrCreateDeviceId() })
       });
 
-      if (!response.ok) {
-        let message = 'Credenziali non valide';
-        if (response.status === 401) {
+        if (!response.ok) {
+          let message = 'Credenziali non valide';
+        if (response.status === 401 || response.status === 403) {
           const err = await response.json().catch(() => null);
           message = err?.message || message;
+          const code = err?.code;
+          throw { status: response.status, message, code };
         }
         throw { status: response.status, message };
       }
@@ -195,10 +197,7 @@ const Auth = {
       if (!response.ok) {
         let message = 'Errore durante la registrazione';
         let errors;
-        if (response.status === 409) {
-          const err = await response.json().catch(() => null);
-          message = err?.message || 'Email gia registrata';
-        } else if (response.status === 400) {
+        if (response.status === 409 || response.status === 400) {
           const err = await response.json().catch(() => null);
           message = err?.message || message;
           errors = err?.errors;
@@ -206,14 +205,37 @@ const Auth = {
         throw { status: response.status, message, errors };
       }
 
-      const data = await response.json();
-      this.saveTokens(data.accessToken, data.refreshToken);
-      this.saveUser(data.user);
-      return data;
+      return response.json();
     } catch (err) {
       if (err.status) throw err;
       throw { status: 500, message: 'Impossibile connettersi al server. Riprova piu tardi.' };
     }
+  },
+
+  async confirmEmailVerification(token) {
+    const response = await fetch(buildAuthApiUrl('/auth/email-verification/confirm'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token })
+    });
+    if (!response.ok) {
+      const err = await response.json().catch(() => null);
+      throw { status: response.status, message: err?.message || 'Token non valido o scaduto.' };
+    }
+    return response.json();
+  },
+
+  async resendEmailVerification(email) {
+    const response = await fetch(buildAuthApiUrl('/auth/email-verification/resend'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email })
+    });
+    if (!response.ok) {
+      const err = await response.json().catch(() => null);
+      throw { status: response.status, message: err?.message || 'Errore durante l\'invio del link di verifica.' };
+    }
+    return response.json();
   },
 
   async refreshAccessToken() {

@@ -537,27 +537,38 @@ function createShowActionsCell(show, filmTitle, canCancel, isCancelled, cancella
     title: 'Modifica show',
     iconClassName: 'fa-solid fa-pencil'
   });
+  editButton.addEventListener('click', () => {
+    void editShow(Number(show.id));
+  });
   cell.appendChild(editButton);
 
   if (canCancel) {
-    cell.appendChild(createActionButton({
+    const cancelButton = createActionButton({
       action: 'cancel',
       showId: show.id,
       showTitle: filmTitle,
       className: 'text-orange-600 hover:text-orange-900 mr-3',
       title: 'Annulla show',
       iconClassName: 'fa-solid fa-ban'
-    }));
+    });
+    cancelButton.addEventListener('click', () => {
+      void cancelShow(Number(show.id), filmTitle);
+    });
+    cell.appendChild(cancelButton);
   }
 
   if (isCancelled && cancellationId > 0) {
-    cell.appendChild(createActionButton({
+    const detailButton = createActionButton({
       action: 'detail',
       cancellationId,
       className: 'text-blue-600 hover:text-blue-900 mr-3',
       title: 'Dettaglio annullamento e retry',
       iconClassName: 'fa-solid fa-clipboard-list'
-    }));
+    });
+    detailButton.addEventListener('click', () => {
+      openCancellationDetail(cancellationId);
+    });
+    cell.appendChild(detailButton);
   }
 
   if (isCancelled && cancellationId > 0 && manualReviewCount > 0) {
@@ -577,14 +588,18 @@ function createShowActionsCell(show, filmTitle, canCancel, isCancelled, cancella
       disabled: true
     }));
   } else {
-    cell.appendChild(createActionButton({
+    const deleteButton = createActionButton({
       action: 'delete',
       showId: show.id,
       showTitle: filmTitle,
       className: 'text-red-600 hover:text-red-900 mr-3',
       title: 'Elimina show',
       iconClassName: 'fa-solid fa-trash'
-    }));
+    });
+    deleteButton.addEventListener('click', () => {
+      void deleteShow(Number(show.id), filmTitle);
+    });
+    cell.appendChild(deleteButton);
   }
 
   return cell;
@@ -604,41 +619,6 @@ function renderShows(shows) {
     fragment.appendChild(createShowRow(show));
   });
   tableBody.replaceChildren(fragment);
-
-  if (tableBody.dataset.bound !== 'true') {
-    tableBody.addEventListener('click', (event) => {
-      const button = event.target.closest('[data-show-action]');
-      if (!button || !tableBody.contains(button)) return;
-
-      const action = button.getAttribute('data-show-action');
-      if (action === 'detail') {
-        const cancellationId = Number(button.getAttribute('data-cancellation-id'));
-        if (Number.isFinite(cancellationId)) {
-          openCancellationDetail(cancellationId);
-        }
-        return;
-      }
-
-      const showId = Number(button.getAttribute('data-show-id'));
-      if (!Number.isFinite(showId)) return;
-
-      if (action === 'edit') {
-        editShow(showId);
-        return;
-      }
-
-      if (action === 'cancel') {
-        cancelShow(showId, button.getAttribute('data-show-title') || '');
-        return;
-      }
-
-      if (action === 'delete') {
-        deleteShow(showId, button.getAttribute('data-show-title') || '');
-      }
-    });
-
-    tableBody.dataset.bound = 'true';
-  }
 }
 
 function escapeHtml(text) {
@@ -796,7 +776,6 @@ async function deleteShow(id, title) {
       await loadShows();
     } catch (error) {
       handleApiError(error);
-      closeDeleteModal();
     }
   });
 }

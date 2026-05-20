@@ -51,6 +51,23 @@ function createIcon(className) {
   return icon;
 }
 
+function createFilmActionButton(action, filmId, className, title, iconClassName, filmTitle = '') {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = className;
+  button.title = title;
+  button.setAttribute('aria-label', title);
+  button.dataset.filmAction = action;
+  button.dataset.filmId = String(filmId ?? '');
+
+  if (filmTitle) {
+    button.dataset.filmTitle = filmTitle;
+  }
+
+  button.appendChild(createIcon(iconClassName));
+  return button;
+}
+
 function getFilmCoverImage(copertinaPath) {
   if (!copertinaPath) return '/assets/images/defaults/cover-default.jpg';
   return window.CineBaseRuntime?.buildMediaUrl?.(copertinaPath) || copertinaPath;
@@ -252,20 +269,28 @@ function renderFilms(films) {
     const actionsCell = document.createElement('td');
     actionsCell.className = 'px-6 py-4 whitespace-nowrap text-sm font-medium';
 
-    const editButton = document.createElement('button');
-    editButton.type = 'button';
-    editButton.dataset.filmAction = 'edit';
-    editButton.dataset.filmId = String(film.id ?? '');
-    editButton.className = 'text-brand-gold hover:text-brand-gold-dark mr-3';
-    editButton.appendChild(createIcon('fa-solid fa-pencil'));
+    const editButton = createFilmActionButton(
+      'edit',
+      film.id,
+      'inline-flex items-center justify-center rounded-lg p-2 text-brand-gold hover:text-brand-gold-dark hover:bg-brand-surface-container mr-1',
+      `Modifica film ${film.titolo || ''}`.trim(),
+      'fa-solid fa-pencil'
+    );
+    editButton.addEventListener('click', () => {
+      void editFilm(Number(film.id));
+    });
 
-    const deleteButton = document.createElement('button');
-    deleteButton.type = 'button';
-    deleteButton.dataset.filmAction = 'delete';
-    deleteButton.dataset.filmId = String(film.id ?? '');
-    deleteButton.dataset.filmTitle = film.titolo || '';
-    deleteButton.className = 'text-red-600 hover:text-red-900';
-    deleteButton.appendChild(createIcon('fa-solid fa-trash'));
+    const deleteButton = createFilmActionButton(
+      'delete',
+      film.id,
+      'inline-flex items-center justify-center rounded-lg p-2 text-red-600 hover:text-red-900 hover:bg-red-50 dark:hover:bg-red-950/30',
+      `Elimina film ${film.titolo || ''}`.trim(),
+      'fa-solid fa-trash',
+      film.titolo || ''
+    );
+    deleteButton.addEventListener('click', () => {
+      void deleteFilm(Number(film.id), film.titolo || '');
+    });
 
     actionsCell.append(editButton, deleteButton);
 
@@ -284,27 +309,6 @@ function renderFilms(films) {
   });
 
   tableBody.replaceChildren(fragment);
-
-  if (tableBody.dataset.bound !== 'true') {
-    tableBody.addEventListener('click', (event) => {
-      const button = event.target.closest('[data-film-action]');
-      if (!button || !tableBody.contains(button)) return;
-
-      const id = Number(button.getAttribute('data-film-id'));
-      if (!Number.isFinite(id)) return;
-
-      if (button.getAttribute('data-film-action') === 'edit') {
-        editFilm(id);
-        return;
-      }
-
-      if (button.getAttribute('data-film-action') === 'delete') {
-        deleteFilm(id, button.getAttribute('data-film-title') || '');
-      }
-    });
-
-    tableBody.dataset.bound = 'true';
-  }
 }
 
 function getRegistaName(film) {
@@ -436,14 +440,31 @@ function goToLastPage() {
 }
 
 function bindStaticActions() {
-  document.getElementById('open-film-modal-btn')?.addEventListener('click', () => openModal('film-modal', 'Aggiungi Film'));
+  const openButton = document.getElementById('open-film-modal-btn');
+  const closeButton = document.getElementById('close-film-modal-btn');
+  const cancelButton = document.getElementById('cancel-film-modal-btn');
+  const cancelDeleteButton = document.getElementById('cancel-delete-modal-btn');
+
+  if (openButton) {
+    openButton.onclick = () => openModal('film-modal', 'Aggiungi Film');
+  }
+
   document.getElementById('pagination-first')?.addEventListener('click', goToFirstPage);
   document.getElementById('pagination-prev')?.addEventListener('click', goToPrevPage);
   document.getElementById('pagination-next')?.addEventListener('click', goToNextPage);
   document.getElementById('pagination-last')?.addEventListener('click', goToLastPage);
-  document.getElementById('close-film-modal-btn')?.addEventListener('click', () => closeModal('film-modal'));
-  document.getElementById('cancel-film-modal-btn')?.addEventListener('click', () => closeModal('film-modal'));
-  document.getElementById('cancel-delete-modal-btn')?.addEventListener('click', closeDeleteModal);
+
+  if (closeButton) {
+    closeButton.onclick = () => closeModal('film-modal');
+  }
+
+  if (cancelButton) {
+    cancelButton.onclick = () => closeModal('film-modal');
+  }
+
+  if (cancelDeleteButton) {
+    cancelDeleteButton.onclick = closeDeleteModal;
+  }
 }
 
 function openModal(modalId, title = 'Aggiungi') {
@@ -467,8 +488,10 @@ function openDeleteModal(itemName, callback) {
   if (!confirmButton) return;
 
   confirmButton.onclick = async () => {
-    await callback();
-    closeDeleteModal();
+    const shouldClose = await callback();
+    if (shouldClose !== false) {
+      closeDeleteModal();
+    }
   };
 }
 
@@ -590,8 +613,10 @@ async function deleteFilm(id, title) {
       await API.deleteFilm(id);
       showToast('Film eliminato con successo');
       await loadFilms();
+      return true;
     } catch (error) {
       handleApiError(error);
+      return false;
     }
   });
 }

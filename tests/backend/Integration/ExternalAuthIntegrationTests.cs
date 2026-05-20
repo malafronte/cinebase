@@ -4,6 +4,8 @@ using FilmAPI.DTO;
 using FilmAPI.Model;
 using FilmAPI.Services;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace FilmAPI.Tests.Integration;
 
@@ -124,6 +126,11 @@ public class ExternalAuthIntegrationTests : IClassFixture<CustomWebApplicationFa
 
         Assert.Equal(email, result.User.Email);
         Assert.Equal("User", result.User.Ruolo);
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<FilmAPI.Data.FilmDbContext>();
+        var linkedUser = await db.Users.FirstAsync(u => u.Email == email);
+        Assert.NotNull(linkedUser.EmailVerifiedAtUtc);
     }
 
     [Fact]

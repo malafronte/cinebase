@@ -5,10 +5,16 @@ function normalizeDashboardCollection(data) {
   return [];
 }
 
+const DASHBOARD_SHOWS_PAGE_SIZE = 5;
+
 let cachedDashboardFilms = [];
 let cachedDashboardCinemas = [];
+let cachedUpcomingDashboardShows = [];
+let currentDashboardShowsPage = 1;
 
 document.addEventListener('DOMContentLoaded', async () => {
+  bindDashboardShowsPagination();
+
   try {
     const [filmsRaw, registiRaw, cinemasRaw, showsRaw] = await Promise.all([
       API.getFilms(),
@@ -75,9 +81,10 @@ function createDashboardShowRow(show, now) {
   row.className = 'row-hover';
 
   const showDate = show.startAtUtc ? new Date(show.startAtUtc) : null;
+  const isCancelled = show.state === 'Cancelled';
   const isPast = showDate && showDate < now;
-  const statusClass = isPast ? 'chip-past' : 'chip-active';
-  const statusText = isPast ? 'Passato' : 'In programma';
+  const statusClass = isCancelled ? 'chip-past' : (isPast ? 'chip-past' : 'chip-active');
+  const statusText = isCancelled ? 'Annullato' : (isPast ? 'Passato' : 'In programma');
   const formattedDate = showDate ? formatDate(show.startAtUtc) : '-';
   const formattedTime = showDate ? formatTime(show.startAtUtc) : '-';
   const filmTitle = show.filmTitolo || getDashboardFilmTitle(show.filmId);
@@ -99,18 +106,86 @@ function createDashboardShowRow(show, now) {
   return row;
 }
 
-function renderUpcomingDashboardShows(shows) {
+function bindDashboardShowsPagination() {
+  document.getElementById('dashboard-screenings-prev')?.addEventListener('click', () => {
+    changeDashboardShowsPage(currentDashboardShowsPage - 1);
+  });
+
+  document.getElementById('dashboard-screenings-next')?.addEventListener('click', () => {
+    changeDashboardShowsPage(currentDashboardShowsPage + 1);
+  });
+}
+
+function isUpcomingDashboardShow(show, now) {
+  if (!show?.startAtUtc || show.state === 'Cancelled') return false;
+
+  const startAt = new Date(show.startAtUtc);
+  return !Number.isNaN(startAt.getTime()) && startAt >= now;
+}
+
+function renderDashboardShowsPagination(totalShows, renderedShowsCount) {
+  const paginationInfo = document.getElementById('dashboard-screenings-info');
+  const prevButton = document.getElementById('dashboard-screenings-prev');
+  const nextButton = document.getElementById('dashboard-screenings-next');
+
+  if (!paginationInfo || !prevButton || !nextButton) return;
+
+  if (totalShows === 0 || renderedShowsCount === 0) {
+    paginationInfo.textContent = 'Nessuno show futuro da mostrare';
+    prevButton.disabled = true;
+    nextButton.disabled = true;
+    return;
+  }
+
+  const totalPages = Math.max(1, Math.ceil(totalShows / DASHBOARD_SHOWS_PAGE_SIZE));
+  const startItem = ((currentDashboardShowsPage - 1) * DASHBOARD_SHOWS_PAGE_SIZE) + 1;
+  const endItem = Math.min(startItem + renderedShowsCount - 1, totalShows);
+
+  paginationInfo.textContent = `Mostrando ${startItem}-${endItem} di ${totalShows} show in programma`;
+  prevButton.disabled = currentDashboardShowsPage <= 1;
+  nextButton.disabled = currentDashboardShowsPage >= totalPages;
+}
+
+function renderCurrentDashboardShowsPage() {
   const tableBody = document.getElementById('upcoming-screenings');
   if (!tableBody) return;
 
   tableBody.replaceChildren();
 
-  if (!shows.length) {
+  if (!cachedUpcomingDashboardShows.length) {
     tableBody.appendChild(createDashboardEmptyRow('Nessuno show in programma'));
+    renderDashboardShowsPagination(0, 0);
     return;
   }
 
+  const totalPages = Math.max(1, Math.ceil(cachedUpcomingDashboardShows.length / DASHBOARD_SHOWS_PAGE_SIZE));
+  if (currentDashboardShowsPage > totalPages) {
+    currentDashboardShowsPage = totalPages;
+  }
+
+  const startIndex = (currentDashboardShowsPage - 1) * DASHBOARD_SHOWS_PAGE_SIZE;
+  const pageShows = cachedUpcomingDashboardShows.slice(startIndex, startIndex + DASHBOARD_SHOWS_PAGE_SIZE);
   const now = new Date();
-  const rows = shows.slice(0, 5).map((show) => createDashboardShowRow(show, now));
+  const rows = pageShows.map((show) => createDashboardShowRow(show, now));
+
   tableBody.append(...rows);
+  renderDashboardShowsPagination(cachedUpcomingDashboardShows.length, pageShows.length);
+}
+
+function changeDashboardShowsPage(page) {
+  const totalPages = Math.max(1, Math.ceil(cachedUpcomingDashboardShows.length / DASHBOARD_SHOWS_PAGE_SIZE));
+  if (page < 1 || page > totalPages || page === currentDashboardShowsPage) return;
+
+  currentDashboardShowsPage = page;
+  renderCurrentDashboardShowsPage();
+}
+
+function renderUpcomingDashboardShows(shows) {
+  const now = new Date();
+  cachedUpcomingDashboardShows = shows
+    .filter((show) => isUpcomingDashboardShow(show, now))
+    .sort((firstShow, secondShow) => new Date(firstShow.startAtUtc) - new Date(secondShow.startAtUtc));
+  currentDashboardShowsPage = 1;
+
+  renderCurrentDashboardShowsPage();
 }

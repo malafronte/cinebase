@@ -1,7 +1,7 @@
 # Tutorial: Hardening dell'Autenticazione Web in CineBase - Iterazione 5.3
 
 Autore: OpenCode  
-Data: 2026-05-17
+Data: 2026-05-20
 
 ## Indice
 
@@ -46,11 +46,22 @@ Al termine della 5.2 l'architettura canonica del progetto è:
 
 Sul piano auth, il comportamento attuale è:
 
-- login e registrazione su `/api/auth/*`;
-- backend che restituisce [`access token`](#gl-access-token) e [`refresh token`](#gl-refresh-token) nel body JSON;
-- frontend che salva entrambi in `localStorage`;
+- login e registrazione su `/api/auth/*`, ma con semantica diversa tra accesso e attivazione account;
+- il login locale continua a restituire [`access token`](#gl-access-token) e [`refresh token`](#gl-refresh-token) nel body JSON;
+- la registrazione locale crea invece un account non verificato, invia un link di attivazione via email e non apre subito una sessione autenticata;
+- il frontend salva i token in `localStorage` dopo login/refresh, non più dopo la registrazione;
 - richieste protette con header `Authorization: Bearer <accessToken>`;
 - refresh automatico quando l'access token scade.
+
+### 2.1 Nota aggiornata sul flusso locale
+
+Il progetto ora richiede già la verifica email per i nuovi account locali:
+
+1. `POST /api/auth/register` crea l'utente in stato pending e invia una mail di attivazione;
+2. la pagina pubblica `/account/verifica-email` consuma il token monouso;
+3. `POST /api/auth/login` emette i token solo dopo password valida e `EmailVerifiedAtUtc` valorizzata.
+
+Questo passo riduce il rischio di attivazione immediata di account locali con email non confermata anche prima della futura migrazione completa del refresh token verso cookie `HttpOnly`.
 
 ### 2.1 Diagramma dell'assetto attuale
 
