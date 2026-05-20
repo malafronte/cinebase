@@ -2,6 +2,27 @@
 
 ## 2026-05-20
 
+### Iterazione 5.3 - FASE 2.3.0 completata: chiusura modello pricing seat-based
+
+#### Added - Deliverable documentali della fase
+- `docs/project/dev_iteration/5.3/PropostaTecnicaPricingSeatCategoryEListinoShow.md`: proposta tecnica dettagliata del modello dati `SeatCategory + ShowSeatPrice`, con schema suggerito, mapping di backfill dai marker attuali delle piantine, DTO proposti per admin e checkout, e strategia di snapshot prezzo sul hold per congelare il totale durante il flusso di acquisto.
+- `docs/project/dev_iteration/5.3/PropostaImplementationReadyPricingSeatCategoryEListinoShow.md`: versione più vicina all'implementazione, ancorata a `FilmDbContext`, DTO attuali, servizi ticketing reali, migration EF consigliate, rollout per tranche e punti di compatibilità temporanea da mantenere.
+- `docs/project/dev_iteration/5.3/ChecklistImplementazionePricingSeatBased.md`: checklist tecnica operativa fase per fase, dalla chiusura del modello alle migration, fino a CRUD admin, checkout, discovery pubblica, smoke e rollback mentale.
+- `docs/project/dev_iteration/5.3/ReviewCriticaPropostaPricingSeatBased.md`: review critica preventiva con i rischi principali della proposta e relative mitigazioni raccomandate prima di iniziare a toccare il codice.
+
+#### Changed - Piano e tracking 5.3
+- `docs/project/dev_iteration/5.3/PianoDiLavoro.md`: `FASE 2.3.0` marcata completata, con riferimenti per fase ai documenti tecnici pricing e una sezione `Esito` che chiude formalmente categorie, default, mapping e guardrail del modello seat-based.
+- `docs/project/status.md`: stato 5.3 aggiornato per riflettere la chiusura documentale della `FASE 2.3.0`, lasciando `FASE 2.3.1 -> 2.3.4` come roadmap implementativa ancora aperta.
+
+#### Notes - Decisioni chiuse della fase
+- La proposta separa `Settore` come informazione di layout, `IsWheelchair` come informazione di accessibilità e `SeatCategory` come informazione di pricing.
+- I default documentati sono `Platea = base`, `Galleria = base`, `Vip = +20%`, `Access = -20%`, ma i valori vengono persistiti come prezzi assoluti e restano configurabili per singolo show.
+- Il mapping iniziale chiuso per i marker esistenti è: `IsWheelchair => Access`, `ACCESS* => Access`, `VIP* => Vip`, `GALLERIA* => Galleria`, fallback `Platea`.
+- Il listino base per posto viene mantenuto separato dal futuro layer di campagne globali, coupon e punti fedeltà, così le scontistiche non dovranno mutare il listino show come sorgente di verità.
+
+#### Verified
+- Nessuna nuova build o suite test eseguita: aggiornamento solo documentale.
+
 ### Iterazione 5.3 - FASE 2.2 completata: fix UX auth post-verifica email
 
 #### Fixed - Registrazione e login pubblici più chiari e visibili

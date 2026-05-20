@@ -28,6 +28,11 @@ Portare CineBase da uno stato "funzionante ma poco hardenizzato" a uno stato in 
 | FASE 2 - Security headers, CSP e dipendenze terze | **Completata** | Header verificabili su ASP.NET host e generator edge; asset UI self-hosted/build-time (`tailwind.css`, Inter, Font Awesome), CSP enforced/report-only riallineate senza CDN remoti né `unsafe-inline` lato `style-src`, con `style-src-attr 'none'` esplicito e guardrail automatico contro regressioni inline-style |
 | FASE 2.1 - Bugfix applicativi post-hardening frontend | **Completata** | Dashboard admin riallineata ai prossimi show con paginazione sintetica; rimossi placeholder vuoti; hardening dei binding click nelle CRUD admin (`cinema`, `categorie`, `registi`, `films`, `sale`, `shows`); checkout Stripe hosted non resta più indefinitamente in `CheckoutInProgress` dopo abbandono/scadenza |
 | FASE 2.2 - Fix UX auth post-verifica email | **Completata** | Contrasto e feedback delle notifiche auth riallineati su `/registrati` e `/accedi`; introdotta modale di conferma registrazione, stato di invio sul reinvio link e fix CSS perché `hidden` resti autorevole |
+| FASE 2.3.0 - Chiusura modello pricing per tipologia posto | **Completata** | Decisione documentale chiusa: categorie `Platea/Galleria/Vip/Access`, default `base/base/+20%/-20%`, mapping marker esistenti e separazione esplicita tra listino base e futuro layer sconti |
+| FASE 2.3.1 - Modello dati e migrazione listino show | **Proposta** | Introduce categoria posto esplicita e listino prezzi per show/categoria con default `Platea = Galleria`, `Vip = +20%` |
+| FASE 2.3.2 - CRUD show admin e rigenerazione programmazione | **Proposta** | Backoffice `/shows` e `FilmApiSeeder` devono configurare/generare lo stesso listino per categoria posto |
+| FASE 2.3.3 - Checkout, ordini, ticket e frontend prenotazione | **Proposta** | Seat map e totale ordine passano da prezzo unico show-wide a prezzo reale per posto selezionato |
+| FASE 2.3.4 - Regression suite e documentazione pricing | **Proposta** | Test automatici e documentazione operativa consolidano il nuovo pricing base e preparano le future scontistiche |
 | FASE 3 - Hardening backend auth, segreti, log e token storage | **In corso** | Flusso locale di attivazione account via verifica email già implementato con rollout legacy sicuro; follow-up UX pubblico chiuso in FASE 2.2; restano fail-fast su segreti, log safe, refresh token hash, logout e clock skew |
 | FASE 4 - Migrazione auth a memoria + cookie HttpOnly | **Proposta** | Adattamento mirato di `auth.js`, `api.js`, `route-guard.js`, CORS e auth endpoints |
 | FASE 5 - Test automatici, smoke multi-topologia e checklist finale | **Proposta** | Regressione su XSS/base rendering, cookie/CORS, preview/prod; prime verifiche browser-based reali già introdotte in repo, ma la chiusura completa della fase resta ancora aperta |
@@ -204,6 +209,168 @@ Consolidare la UX pubblica del nuovo flusso di verifica email locale, correggend
 
 ---
 
+## FASE 2.3.0 - Chiusura modello pricing per tipologia posto
+
+## Scopo
+
+Formalizzare il nuovo perimetro pricing seat-based senza introdurre ancora il sistema di scontistiche, ma evitando scelte che lo renderebbero rigido o costoso da aggiungere in seguito.
+
+## Analisi sintetica
+
+- oggi `Show` espone solo `PrezzoBase` e `SupplementoSala`, quindi il prezzo applicativo è unico per show e non per posto;
+- `SeatMapDTO`, `acquista.js`, `CheckoutService`, `PagamentoService` e `BigliettoService` assumono tutti un unico prezzo unitario per ogni posto dello show;
+- il dominio posti possiede già un indizio utile in `SalaPosto.Settore`, ma oggi quel campo è testo libero e mescola esigenze di layout (`PLATEA-SX`, `GALLERIA-CENTRO`) con possibili segnali di prezzo (`VIP`);
+- i marker `ACCESS-*` oggi identificano i posti accessibili/wheelchair generati dal seeder e visualizzati come tali dal frontend, ma la loro policy di prezzo non è ancora stata chiusa a livello business;
+- l'obiettivo immediato è introdurre un listino base per tipologia posto robusto, lasciando future campagne globali, coupon e punti fedeltà come layer separato e non come logica fusa nel prezzo base.
+
+## Attività
+
+- chiudere il glossario dei marcatori posto supportati dalla 5.3, separando `settore layout` da `categoria prezzo`;
+- confermare come regola di default che `Platea` e `Galleria` condividano il prezzo base show, mentre `Vip` parta da un sovrapprezzo del `20%`;
+- decidere esplicitamente la regola prezzo dei posti accessibili `ACCESS-*`, evitando assunzioni implicite o fallback nascosti nel codice;
+- fissare come vincolo architetturale che il listino base per posto resti separato da future scontistiche globali, coupon e meccaniche loyalty;
+- chiarire come la UI debba comunicare la presenza di un listino differenziato, così da non continuare a presentare un prezzo unico universale quando i posti non lo sono più.
+
+## Criteri di accettazione
+
+- esiste una decisione documentata su categorie prezzo supportate e mapping dai marker oggi presenti nelle piantine;
+- la regola di default `Platea = Galleria`, `Vip = +20%` è esplicitata e non dipende da hardcode sparsi tra frontend, seeder e servizi backend;
+- i posti `ACCESS-*` hanno una policy di prezzo definita oppure bloccano esplicitamente l'avvio della fase implementativa successiva;
+- è esplicito che il listino base per posto non coincide con il futuro layer sconti.
+
+## Riferimenti
+
+- `docs/project/dev_iteration/5.3/PropostaTecnicaPricingSeatCategoryEListinoShow.md`
+- `docs/project/dev_iteration/5.3/ReviewCriticaPropostaPricingSeatBased.md`
+
+## Esito
+
+- Deliverable della fase: `docs/project/dev_iteration/5.3/PropostaTecnicaPricingSeatCategoryEListinoShow.md`, `docs/project/dev_iteration/5.3/ReviewCriticaPropostaPricingSeatBased.md`, `docs/project/dev_iteration/5.3/PropostaImplementationReadyPricingSeatCategoryEListinoShow.md` e `docs/project/dev_iteration/5.3/ChecklistImplementazionePricingSeatBased.md`.
+- Chiuso il glossario canonico delle categorie prezzo: `Platea`, `Galleria`, `Vip`, `Access`.
+- Chiusa la policy default del listino base: `Platea = base`, `Galleria = base`, `Vip = +20%`, `Access = -20%`, con persistenza di valori assoluti e non di percentuali.
+- Chiusa la separazione di responsabilità tra `Settore` come dato di layout, `IsWheelchair` come dato di accessibilità e `SeatCategory` come sorgente di verità del pricing.
+- Chiuso il mapping di backfill iniziale dei marker esistenti: `IsWheelchair => Access`, `ACCESS* => Access`, `VIP* => Vip`, `GALLERIA* => Galleria`, fallback `Platea`.
+- Formalizzato che il listino base per posto deve restare separato da future campagne globali, coupon e punti fedeltà.
+- Formalizzato anche il guardrail UX: le superfici pubbliche non dovranno continuare a comunicare un prezzo unico scorretto dopo il rollout seat-based.
+
+---
+
+## FASE 2.3.1 - Modello dati e migrazione del listino show
+
+## Scopo
+
+Introdurre un modello persistente che supporti prezzi per tipologia posto senza basarsi su euristiche fragili su `Settore` e senza compromettere future promozioni.
+
+## Attività
+
+- introdurre una categoria posto esplicita a livello dominio, o una normalizzazione equivalente, da usare per il pricing mantenendo `Settore` come dato di layout e visualizzazione;
+- aggiungere un listino prezzi per show e categoria posto, anziché continuare a usare il solo `Show.PrezzoBase` come prezzo universale;
+- generare automaticamente il listino default alla creazione o rigenerazione show: `Platea = PrezzoBase`, `Galleria = PrezzoBase`, `Vip = PrezzoBase * 1.20`, con la regola `ACCESS-*` derivata dalla decisione 2.3.0;
+- predisporre una migrazione o strategia di backfill che classifichi i posti esistenti partendo dai marker oggi usati (`PLATEA-*`, `GALLERIA-*`, `VIP`, `ACCESS-*`) e inizializzi il listino per i dati già presenti;
+- mantenere distinguibile il listino base per posto dal supplemento sala e da future rettifiche o sconti, così che il motore promozionale non debba riscrivere il modello base.
+
+## Criteri di accettazione
+
+- il backend può determinare il prezzo base di un posto senza inferenze text-based sparse nel codice applicativo;
+- ogni show dispone di un listino coerente per le categorie supportate dal dominio;
+- i dati esistenti vengono riallineati senza rompere seat map, ordini, biglietti e seed locale;
+- il modello resta estendibile a campagne globali, coupon e punti fedeltà senza dover reintrodurre un prezzo unico show-wide.
+
+## Riferimenti
+
+- `docs/project/dev_iteration/5.3/PropostaTecnicaPricingSeatCategoryEListinoShow.md`
+- `docs/project/dev_iteration/5.3/PropostaImplementationReadyPricingSeatCategoryEListinoShow.md`
+- `docs/project/dev_iteration/5.3/ReviewCriticaPropostaPricingSeatBased.md`
+
+---
+
+## FASE 2.3.2 - CRUD show admin e rigenerazione programmazione
+
+## Scopo
+
+Permettere la configurazione operativa dei prezzi per show sia nella CRUD admin sia nella rigenerazione automatica della programmazione.
+
+## Attività
+
+- estendere `ShowCreateDTO`, `ShowUpdateDTO`, `ShowDTO`, endpoint `/shows` e `ShowService` per leggere e salvare il listino per categoria posto;
+- aggiornare `shows.html` e `js/pages/shows.js` con una UI che precompili i default ma consenta override espliciti per singolo show;
+- validare lato backend che il listino sia coerente, non negativo e completo per le categorie richieste dal dominio;
+- estendere `backend/scripts/FilmApiSeeder/Program.cs` e la documentazione operativa per rigenerare gli show con lo stesso schema prezzi di default e con la stessa semantica dei payload admin;
+- evitare che la logica `Vip = +20%` viva solo nel frontend admin o solo nel seeder: la regola deve essere centralizzata o comunque verificata server-side.
+
+## Criteri di accettazione
+
+- l'admin può creare e modificare uno show impostando prezzi distinti per le categorie previste;
+- la rigenerazione `FilmApiSeeder` crea show con listino coerente con le stesse regole operative della CRUD admin;
+- API e UI rifiutano configurazioni incomplete o incoerenti;
+- i default riducono l'attrito operativo ma non impediscono pricing specifico per singolo show.
+
+## Riferimenti
+
+- `docs/project/dev_iteration/5.3/PropostaImplementationReadyPricingSeatCategoryEListinoShow.md`
+- `docs/project/dev_iteration/5.3/ChecklistImplementazionePricingSeatBased.md`
+- `docs/project/dev_iteration/5.3/ReviewCriticaPropostaPricingSeatBased.md`
+
+---
+
+## FASE 2.3.3 - Checkout, ordini, ticket e frontend prenotazione
+
+## Scopo
+
+Passare dal prezzo unico per show al prezzo reale per posto selezionato in tutto il flusso di prenotazione, pagamento ed emissione biglietti.
+
+## Attività
+
+- estendere `SeatMapDTO` e `SeatInfoDTO` per esporre la categoria prezzo e il prezzo unitario del singolo posto;
+- aggiornare `SeatHoldService`, `CheckoutService`, `PagamentoService` e `BigliettoService` perché totale ordine, split credito o carta, checkout hosted Stripe e ticket emessi usino la somma dei prezzi reali dei posti selezionati;
+- fare in modo che il riepilogo frontend in `acquista.js` mostri il prezzo di ciascun posto e un totale aggregato corretto, senza più assumere un `unitPrice` globale;
+- riallineare i dettagli ordine e biglietto dove necessario, mantenendo tracciabile il listino base del posto usato in fase di acquisto;
+- rivedere le superfici UI che oggi comunicano implicitamente un prezzo unico, così che in presenza di listino differenziato non inducano l'utente in errore.
+
+## Criteri di accettazione
+
+- due posti di categorie diverse nello stesso show possono produrre prezzi diversi nello stesso ordine;
+- `TotaleLordo`, importi di pagamento e prezzi ticket coincidono con la somma effettiva dei posti acquistati;
+- il frontend mostra prezzi coerenti per posto e totale senza regressioni UX sul timer hold e sul refresh piantina;
+- il flusso hosted Stripe continua a funzionare con importo aggregato corretto.
+
+## Riferimenti
+
+- `docs/project/dev_iteration/5.3/PropostaImplementationReadyPricingSeatCategoryEListinoShow.md`
+- `docs/project/dev_iteration/5.3/ChecklistImplementazionePricingSeatBased.md`
+- `docs/project/dev_iteration/5.3/ReviewCriticaPropostaPricingSeatBased.md`
+
+---
+
+## FASE 2.3.4 - Regression suite e documentazione operativa pricing
+
+## Scopo
+
+Chiudere il refactoring pricing con prove automatiche e istruzioni operative sufficienti a prevenire regressioni future, soprattutto in vista del layer sconti.
+
+## Attività
+
+- aggiungere test di integrazione su creazione e modifica show con listino per categoria, backfill dati esistenti e rigenerazione seeder;
+- aggiungere test checkout su ordini misti `Platea/Galleria/Vip`, totale corretto, ticket emessi con prezzo coerente e compatibilità con checkout hosted Stripe;
+- estendere gli smoke e i test frontend sul riepilogo posti e sui messaggi prezzo lato `acquista`;
+- aggiornare documentazione tecnica e operativa chiarendo la distinzione tra `listino base per posto`, `supplemento sala` e future `scontistiche`;
+- lasciare esplicitati i guardrail per evitare che nuove campagne promo o coupon tornino a dipendere da un prezzo unico show-wide.
+
+## Criteri di accettazione
+
+- esistono test automatici che intercettano regressioni sul pricing per categoria posto;
+- la rigenerazione locale e la CRUD admin sono entrambe coperte da verifiche di base;
+- la documentazione rende chiaro dove finisce il listino base e dove inizierà in futuro il layer sconti;
+- il sistema è pronto a evolvere verso campagne globali, coupon e punti fedeltà senza rework strutturale del pricing base.
+
+## Riferimenti
+
+- `docs/project/dev_iteration/5.3/ChecklistImplementazionePricingSeatBased.md`
+- `docs/project/dev_iteration/5.3/ReviewCriticaPropostaPricingSeatBased.md`
+- `docs/project/dev_iteration/5.3/PropostaTecnicaPricingSeatCategoryEListinoShow.md`
+
+---
+
 ## FASE 3 - Hardening backend auth, segreti, log e token storage
 
 ## Scopo
@@ -299,12 +466,16 @@ La sequenza consigliata per ridurre rischio e rework è:
 
 1. FASE 0
 2. FASE 1
-3. FASE 2 e FASE 3 in parallelo logico dove possibile
-4. FASE 4
-5. FASE 5
+3. FASE 2
+4. FASE 2.1 e FASE 2.2
+5. FASE 2.3.0 -> FASE 2.3.4
+6. FASE 3
+7. FASE 4
+8. FASE 5
 
 Il motivo è semplice:
 
+- se prima si chiude il modello di pricing seat-based e la separazione tra listino base e future scontistiche, si riduce drasticamente il rework su checkout, biglietti, seeder e backoffice;
 - se si sposta subito il refresh token in cookie ma si lascia invariata la superficie XSS e l'assenza di header, il miglioramento c'è ma è incompleto;
 - se invece si chiudono prima i fondamentali, la migrazione auth produce un risultato molto più pulito e difendibile.
 
@@ -314,6 +485,7 @@ Al termine della 5.3 il progetto dovrebbe avere:
 
 - frontend con superficie XSS sensibilmente ridotta;
 - header di sicurezza coerenti su ASP.NET host e deploy edge/static;
+- ticketing con listino base configurabile per tipologia posto e per show, separato dal futuro layer di campagne promo, coupon e loyalty;
 - segreti JWT obbligatori e niente fallback deboli;
 - refresh token non più persistiti in chiaro;
 - modello auth target del tutorial `5.6.3.1` applicato o pronto all'ultimo miglio con rischio residuo molto ridotto;

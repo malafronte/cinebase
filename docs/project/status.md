@@ -15,6 +15,10 @@ Data aggiornamento: 2026-05-20
 - Audit sicurezza autenticazione e hardening in `docs/project/dev_iteration/5.3/AuditSicurezzaAutenticazioneEHardening.md`
 - Tutorial operativo 5.3 con diagrammi Mermaid e glossario in `docs/project/dev_iteration/5.3/TutorialHardeningAutenticazioneApiFirst.md`
 - Approfondimento flussi auth/API/media e topologie deploy in `docs/project/dev_iteration/5.3/ApprofondimentoFlussiAuthApiMediaETopologie.md`
+- Proposta tecnica pricing seat-based con `SeatCategory` e listino show in `docs/project/dev_iteration/5.3/PropostaTecnicaPricingSeatCategoryEListinoShow.md`
+- Proposta implementation-ready del pricing seat-based in `docs/project/dev_iteration/5.3/PropostaImplementationReadyPricingSeatCategoryEListinoShow.md`
+- Checklist tecnica di implementazione pricing seat-based in `docs/project/dev_iteration/5.3/ChecklistImplementazionePricingSeatBased.md`
+- Review critica preventiva della proposta pricing seat-based in `docs/project/dev_iteration/5.3/ReviewCriticaPropostaPricingSeatBased.md`
 - Tutorial introduttivo su produzione vs preview nei deploy frontend Vercel/Cloudflare in `docs/project/dev_iteration/5.3/TutorialDeployFrontendVercelCloudflare_ProduzioneVsPreview.md`
 - Tutorial su frontend ASP.NET Core, reverse proxy e container in `docs/project/dev_iteration/5.3/TutorialFrontendAspNetCoreReverseProxyEContainer_ConcettiEFlussi.md`
 - Guida decisionale topologie deploy/auth in `docs/project/dev_iteration/5.3/GuidaDecisionaleTopologieDeployEAuth.md`
@@ -55,9 +59,38 @@ Riferimenti architetturali 5.2 che restano autorevoli:
 | FASE 2 - Security headers, CSP e dipendenze terze | **Completata** | 2026-05-18 | Header verificabili su host ASP.NET ed edge/static, asset UI localizzati (`tailwind.css`, Inter, Font Awesome), CSP enforced/report-only riallineate senza CDN remoti e senza `unsafe-inline` lato `style-src`; verifica finale 2026-05-19: build asset OK, grep strutturali puliti, browser audit **33/33 PASS** e smoke hosted **33/33 PASS** |
 | FASE 2.1 - Bugfix applicativi post-hardening frontend | **Completata** | 2026-05-19 | Dashboard admin riallineata ai prossimi show con paginazione sintetica e rimozione placeholder vuoti; CRUD admin (`cinema`, `categorie`, `registi`, `films`, `sale`, `shows`) hardenizzate con binding click diretti; checkout Stripe hosted non più bloccato indefinitamente in `CheckoutInProgress` dopo abbandono/scadenza, con messaggi esito espliciti sul rilascio posti |
 | FASE 2.2 - Fix UX auth post-verifica email | **Completata** | 2026-05-20 | UX pubblica di `/registrati` e `/accedi` riallineata: modale di conferma registrazione visibile senza scroll, notice auth ad alto contrasto light/dark, feedback esplicito sul reinvio link e fix CSS perché `hidden` non venga sovrascritta dalle classi custom |
+| FASE 2.3.0 - Chiusura modello pricing per tipologia posto | **Completata** | 2026-05-20 | Decisione documentale chiusa: categorie `Platea/Galleria/Vip/Access`, default `base/base/+20%/-20%`, mapping marker esistenti e separazione esplicita tra listino base e futuro layer sconti |
+| FASE 2.3.1 - Modello dati e migrazione listino show | **Proposta** | 2026-05-20 | Modello canonico proposto: `SeatCategory` su `SalaPosto`, nuova tabella `ShowSeatPrice`, backfill da `Settore`/`IsWheelchair` e default derivati dalla decisione chiusa in `FASE 2.3.0` |
+| FASE 2.3.2 - CRUD show admin e rigenerazione programmazione | **Proposta** | 2026-05-20 | Backoffice `/shows` e `FilmApiSeeder` devono condividere la stessa policy default server-side per il listino per categoria posto |
+| FASE 2.3.3 - Checkout, ordini, ticket e frontend prenotazione | **Proposta** | 2026-05-20 | Seat map e totale ordine passano da prezzo unico show-wide a prezzo reale per posto, con snapshot su hold per congelare il prezzo durante il flusso |
+| FASE 2.3.4 - Regression suite e documentazione pricing | **Proposta** | 2026-05-20 | Test e documentazione devono consolidare il nuovo listino base e lasciare esplicito il confine rispetto a future campagne sconto, coupon e loyalty |
 | FASE 3 - Hardening backend auth, segreti, log e token storage | **In corso** | 2026-05-20 | Flusso locale di attivazione account via verifica email completato con rollout legacy sicuro; follow-up UX pubblico chiuso in FASE 2.2; restano aperti fail-fast su segreti, log safe fuori da `Development`, refresh token hashed e semantica logout/expiry coerente |
 | FASE 4 - Migrazione auth a memoria + cookie HttpOnly | **Proposta** | 2026-05-17 | Evoluzione del modello auth restando nel perimetro 5.2 `API-first` e `direct-backend` |
 | FASE 5 - Test automatici, smoke multi-topologia e checklist finale | **Proposta** | 2026-05-17 | Regressione su XSS/base rendering, header, cookie/CORS e topologie produzione/preview |
+
+## Completato in sessione 2026-05-20 (FASE 2.3.0 - Chiusura modello pricing seat-based)
+
+### Deliverable e decisioni chiuse
+- `docs/project/dev_iteration/5.3/PropostaTecnicaPricingSeatCategoryEListinoShow.md`: nuova proposta tecnica dettagliata del modello `SeatCategory + ShowSeatPrice`, con schema suggerito, regole default `Platea/Galleria/Vip/Access`, mapping di backfill dai marker attuali delle piantine e strategia di snapshot prezzo sul hold per evitare che cambi listino alterino ordini o ticket già avviati.
+- La proposta formalizza anche la separazione tra `Settore` come dato di layout, `IsWheelchair` come dato di accessibilità e `SeatCategory` come dato di pricing, così il prezzo non dipende più dal parsing di stringhe libere.
+- Il documento lascia inoltre esplicito che il listino base per posto deve restare separato dal futuro layer di campagne sconto, coupon e punti fedeltà.
+- `docs/project/dev_iteration/5.3/PropostaImplementationReadyPricingSeatCategoryEListinoShow.md`: traduce la proposta in un piano più vicino al codice reale, con schema EF target, sequenza migration consigliata, DTO transitori e finali, servizi da toccare e rollout pratico consigliato.
+- `docs/project/dev_iteration/5.3/ChecklistImplementazionePricingSeatBased.md`: checklist tecnica fase per fase per guidare l'implementazione, il rollout e le verifiche minime su modello dati, CRUD admin, checkout, discovery pubblica e test.
+- `docs/project/dev_iteration/5.3/ReviewCriticaPropostaPricingSeatBased.md`: review critica preventiva dei rischi principali della proposta, con focus su doppia fonte di verità, immutabilità del prezzo nel tempo, blast radius su test e coerenza tra seeder, admin e checkout.
+
+### Decisioni di fase consolidate
+- Categorie canoniche chiuse: `Platea`, `Galleria`, `Vip`, `Access`.
+- Policy default chiusa: `Platea = base`, `Galleria = base`, `Vip = +20%`, `Access = -20%`, con persistenza di prezzi assoluti e non di percentuali.
+- Mapping di backfill iniziale chiuso: `IsWheelchair => Access`, `ACCESS* => Access`, `VIP* => Vip`, `GALLERIA* => Galleria`, fallback `Platea`.
+- Guardrail architetturale chiuso: `Settore` resta layout, `IsWheelchair` resta accessibilità, `SeatCategory` diventa la sorgente di verità del pricing.
+- Guardrail di prodotto chiuso: il listino base per posto resta separato da future campagne sconto, coupon e loyalty e le superfici pubbliche non dovranno continuare a mostrare un prezzo unico scorretto dopo il rollout seat-based.
+
+### Tracking 5.3 riallineato
+- `docs/project/dev_iteration/5.3/PianoDiLavoro.md`: `FASE 2.3.0` marcata completata con sezione `Esito`, mentre `FASE 2.3.1 -> 2.3.4` restano la roadmap implementativa aperta.
+- `docs/project/status.md` e `docs/project/changelog.md`: aggiornati per riflettere la chiusura documentale della `FASE 2.3.0` e i deliverable tecnici che la sostengono.
+
+**Verifiche**:
+- Nessuna nuova build o suite test eseguita: aggiornamento solo documentale.
 
 ## Completato in sessione 2026-05-20 (FASE 2.2 - Fix UX auth post-verifica email)
 
