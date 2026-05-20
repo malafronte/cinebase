@@ -166,6 +166,14 @@ function buildState(options = {}) {
     const film = films[index % films.length];
     const cinema = cinemas.find((item) => item.id === cinemaId);
     const sala = saleByCinema[cinemaId].find((item) => item.id === salaId);
+    const prezzoBase = 9.5 + index;
+    const seatPrices = [
+      { seatCategory: 'Platea', prezzoBase },
+      { seatCategory: 'Galleria', prezzoBase },
+      { seatCategory: 'Vip', prezzoBase: index === 0 ? 15 : Number((prezzoBase * 1.2).toFixed(2)) },
+      { seatCategory: 'Access', prezzoBase: Number((prezzoBase * 0.8).toFixed(2)) }
+    ];
+    const sortedSeatPrices = [...seatPrices].sort((left, right) => Number(left.prezzoBase) - Number(right.prezzoBase));
     return {
       id: 100 + index,
       filmId: film.id,
@@ -176,8 +184,11 @@ function buildState(options = {}) {
       salaNome: `Sala ${sala.numeroProgressivo}`,
       salaTipo: sala.tipoSala,
       startAtUtc: iso(index, 18 + (index % 3), 30),
-      prezzoBase: 9.5 + index,
+      prezzoBase,
       durataMinutiSnapshot: 125 + index,
+      prezzoMinimo: sortedSeatPrices[0].prezzoBase,
+      prezzoMassimo: sortedSeatPrices[sortedSeatPrices.length - 1].prezzoBase,
+      seatPrices,
       state: 'Scheduled',
       cancellationId: 0,
       manualReviewCount: 0,
@@ -493,6 +504,40 @@ function paginate(items, page, pageSize) {
 function getRequestJson(route) {
   const data = route.request().postData();
   return data ? JSON.parse(data) : {};
+}
+
+function normalizePrice(value) {
+  if (value == null || value === '') return null;
+  const number = Number(value);
+  if (!Number.isFinite(number)) return null;
+  return Math.round(number * 100) / 100;
+}
+
+function buildDefaultSeatPrices(basePrice) {
+  const normalizedBasePrice = normalizePrice(basePrice) || 0;
+  return [
+    { seatCategory: 'Platea', prezzoBase: normalizedBasePrice },
+    { seatCategory: 'Galleria', prezzoBase: normalizedBasePrice },
+    { seatCategory: 'Vip', prezzoBase: Math.round(normalizedBasePrice * 120) / 100 },
+    { seatCategory: 'Access', prezzoBase: Math.round(normalizedBasePrice * 80) / 100 }
+  ];
+}
+
+function sortSeatPrices(seatPrices) {
+  const order = { Platea: 0, Galleria: 1, Vip: 2, Access: 3 };
+  return [...seatPrices].sort((left, right) => (order[left.seatCategory] ?? 99) - (order[right.seatCategory] ?? 99));
+}
+
+function applySeatPricesToShow(show, seatPrices) {
+  const sortedSeatPrices = sortSeatPrices(seatPrices).map((seatPrice) => ({
+    seatCategory: seatPrice.seatCategory,
+    prezzoBase: normalizePrice(seatPrice.prezzoBase)
+  }));
+  const numericPrices = sortedSeatPrices.map((seatPrice) => Number(seatPrice.prezzoBase));
+
+  show.seatPrices = sortedSeatPrices;
+  show.prezzoMinimo = Math.min(...numericPrices);
+  show.prezzoMassimo = Math.max(...numericPrices);
 }
 
 function filterShows(state, searchParams) {
@@ -1324,6 +1369,10 @@ async function setupApiRoutes(page, state) {
       const cinema = state.cinemas.find((item) => Number(item.id) === Number(body.cinemaId));
       const film = state.films.find((item) => Number(item.id) === Number(body.filmId));
       const sala = (state.saleByCinema[Number(body.cinemaId)] || []).find((item) => Number(item.id) === Number(body.salaId));
+      const prezzoBase = body.prezzoBase ?? 10;
+      const seatPrices = Array.isArray(body.seatPrices) && body.seatPrices.length > 0
+        ? body.seatPrices
+        : buildDefaultSeatPrices(prezzoBase);
       const created = {
         id: Math.max(...state.shows.map((item) => item.id)) + 1,
         filmId: Number(body.filmId),
@@ -1334,7 +1383,7 @@ async function setupApiRoutes(page, state) {
         salaNome: sala ? `Sala ${sala.numeroProgressivo}` : 'Sala',
         salaTipo: sala?.tipoSala ?? 0,
         startAtUtc: body.startAtUtc,
-        prezzoBase: body.prezzoBase ?? 10,
+        prezzoBase,
         durataMinutiSnapshot: body.durataMinutiSnapshot ?? 120,
         state: 'Scheduled',
         cancellationId: 0,
@@ -1343,6 +1392,7 @@ async function setupApiRoutes(page, state) {
         refundsFailedCount: 0,
         emailsFailedCount: 0
       };
+      applySeatPricesToShow(created, seatPrices);
       state.shows.push(created);
       await fulfillJson(route, clone(created), 201);
       return;
@@ -1351,7 +1401,11 @@ async function setupApiRoutes(page, state) {
     if (method === 'PUT' && /^\/shows\/\d+$/.test(pathname)) {
       const showId = Number(pathname.split('/')[2]);
       const show = state.shows.find((item) => Number(item.id) === showId);
-      Object.assign(show, getRequestJson(route));
+      const body = getRequestJson(route);
+      Object.assign(show, body);
+      if (Array.isArray(body.seatPrices)) {
+        applySeatPricesToShow(show, body.seatPrices);
+      }
       await fulfillJson(route, clone(show));
       return;
     }
@@ -1837,6 +1891,35 @@ test.describe('Frontend Browser Audit', () => {
     await page.click('#open-show-modal-btn');
     await expect(page.locator('#show-modal')).toBeVisible();
     await expect(page.locator('#show-cinema option')).toHaveCount(2);
+
+    diagnostics();
+  });
+
+  test('shows admin edit keeps custom seat prices and refreshes default-derived ones when base price changes', async ({ page }) => {
+    await seedAuth(page, 'admin');
+    const diagnostics = attachDiagnostics(page);
+    const state = buildState({ role: 'admin' });
+    await setupApiRoutes(page, state);
+
+    await page.goto('/admin/shows', { waitUntil: 'domcontentloaded' });
+
+    await page.locator('#shows-table-body tr').first().locator('[data-show-action="edit"]').click();
+    await expect(page.locator('#show-modal')).toBeVisible();
+    await expect(page.locator('#show-price-vip')).toHaveValue('15');
+
+    await page.fill('#show-prezzo', '20');
+    await page.click('button[type="submit"][form="show-form"]');
+    await expect(page.locator('#show-modal')).toHaveClass(/hidden/);
+
+    const updatedShow = state.shows.find((item) => Number(item.id) === 100);
+    expect(updatedShow).toBeTruthy();
+    expect(updatedShow.prezzoBase).toBe(20);
+    expect(updatedShow.seatPrices).toEqual([
+      { seatCategory: 'Platea', prezzoBase: 20 },
+      { seatCategory: 'Galleria', prezzoBase: 20 },
+      { seatCategory: 'Vip', prezzoBase: 15 },
+      { seatCategory: 'Access', prezzoBase: 16 }
+    ]);
 
     diagnostics();
   });

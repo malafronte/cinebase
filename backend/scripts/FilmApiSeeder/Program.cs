@@ -1,6 +1,7 @@
 using System.Text;
 using FilmAPI.Data;
 using FilmAPI.Model;
+using FilmAPI.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace FilmApiSeeder;
@@ -493,6 +494,7 @@ internal static class Program
 
         var cinemas = await dbContext.Cinemas.AsNoTracking().ToListAsync(cancellationToken);
         var existingShows = await dbContext.Shows.ToListAsync(cancellationToken);
+        var touchedShows = new HashSet<Show>();
         var rawDefaultTicketPrice = Environment.GetEnvironmentVariable("DEFAULT_TICKET_PRICE");
         var defaultTicketPrice = !string.IsNullOrWhiteSpace(rawDefaultTicketPrice)
             && (decimal.TryParse(rawDefaultTicketPrice, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var parsed)
@@ -537,12 +539,42 @@ internal static class Program
                         existing.DurataMinutiSnapshot = film.Film.Durata;
                         existing.PrezzoBase = defaultTicketPrice;
                         existing.SupplementoSala = sala.Supplemento;
+                        touchedShows.Add(existing);
                     }
                 }
             }
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
+
+        var touchedShowIds = touchedShows
+            .Select(show => show.Id)
+            .Where(id => id > 0)
+            .ToHashSet();
+
+        if (touchedShowIds.Count > 0)
+        {
+            var existingSeatPrices = await dbContext.ShowSeatPrices
+                .Where(sp => touchedShowIds.Contains(sp.ShowId))
+                .ToListAsync(cancellationToken);
+
+            if (existingSeatPrices.Count > 0)
+            {
+                dbContext.ShowSeatPrices.RemoveRange(existingSeatPrices);
+            }
+
+            var showsToRefresh = await dbContext.Shows
+                .Where(s => touchedShowIds.Contains(s.Id))
+                .ToListAsync(cancellationToken);
+
+            foreach (var show in showsToRefresh)
+            {
+                var seatPrices = ShowSeatPricingPolicy.BuildDefaults(show.Id, show.PrezzoBase);
+                dbContext.ShowSeatPrices.AddRange(seatPrices);
+            }
+
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
     }
 
     private static async Task ResetShowsAsync(FilmDbContext dbContext, CancellationToken cancellationToken)

@@ -2,6 +2,46 @@
 
 ## 2026-05-20
 
+### Iterazione 5.3 - FASE 2.3.2 review follow-up: chiuse regressioni CRUD show e rerun seeder
+
+#### Fixed - Payload `SeatPrices` parziali e update `Prezzo Base`
+- `backend/FilmAPI/Services/ShowService.cs`: `BuildSeatPricesToPersist(...)` non richiede più che il client invii sempre tutte e quattro le categorie quando vuole solo qualche override; le categorie mancanti vengono completate con i default server-side. In update, quando cambia `Prezzo Base`, i prezzi ancora allineati ai default vengono rigenerati, mentre gli override davvero custom vengono preservati.
+- `frontend/CineBase.Web/wwwroot/js/pages/shows.js`: la modale `/admin/shows` traccia ora lo stato iniziale del listino in edit e distingue tra nessuna modifica, override espliciti e reset ai default per categoria. Il caso comune “cambio solo `Prezzo Base`” non congela più `Platea/Galleria/Access` ai vecchi valori.
+
+#### Fixed - Rerun seeder riallinea il listino degli show toccati
+- `backend/scripts/FilmApiSeeder/Program.cs`: il rerun non si limita più agli show privi di listino. Per ogni show toccato da `UpsertShowsAsync`, il seeder rigenera ora `ShowSeatPrice` a partire dal `PrezzoBase` aggiornato via `ShowSeatPricingPolicy.BuildDefaults(...)`, evitando incoerenze interne tra base price e listino categoria.
+
+#### Added - Regressioni automatiche mirate
+- `tests/backend/Integration/ShowIntegrationTests.cs`: coperti i casi create con `SeatPrices` parziali, update con refresh dei prezzi default-derived e update con `seatPrices: null` che mantiene il listino esistente.
+- `tests/backend/Integration/FilmApiSeederIntegrationTests.cs`: coperto il caso di rerun seeder che deve riallineare `ShowSeatPrice` quando cambia il `PrezzoBase` degli show toccati.
+- `tests/frontend/browser-audit.spec.cjs` e `tests/frontend/browser-audit.matrix.cjs`: aggiunto smoke browser su `/admin/shows` per bloccare la regressione “cambia `Prezzo Base`, mantieni override custom, rigenera i default-derived”.
+- `tests/backend/FilmAPI.Tests.csproj`: aggiunto riferimento a `FilmApiSeeder.csproj` per mantenere compilabile il nuovo perimetro di test.
+
+#### Verified
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~ShowIntegrationTests|FullyQualifiedName~FilmApiSeederIntegrationTests" --verbosity minimal`: **34/34 PASS, 0 FAIL, 0 SKIP**.
+- `npx playwright test -c ../../tests/frontend/playwright.config.cjs --grep "shows admin edit keeps custom seat prices and refreshes default-derived ones when base price changes"` in `frontend/CineBase.Web`: **1/1 PASS**.
+
+### Iterazione 5.3 - FASE 2.3.2 completata: CRUD show admin e rigenerazione programmazione
+
+#### Added - InternalsVisibleTo per il seeder
+- `backend/FilmAPI/FilmAPI.csproj`: aggiunto `InternalsVisibleTo` per `FilmApiSeeder`, permettendo al seeder di usare la policy centralizzata `ShowSeatPricingPolicy`.
+
+#### Changed - Seeder genera ShowSeatPrice automaticamente
+- `backend/scripts/FilmApiSeeder/Program.cs`: `UpsertShowsAsync` ora, dopo aver salvato gli show, crea automaticamente `ShowSeatPrice` per ogni show privo di listino usando `ShowSeatPricingPolicy.BuildDefaults(show.Id, show.PrezzoBase)`. La stessa regola usata dalla CRUD admin viene quindi applicata anche alla rigenerazione programmazione.
+
+#### Changed - UI admin `/shows` con listino per categoria posto
+- `frontend/CineBase.Web/wwwroot/shows.html`: aggiunta sezione "Listino Prezzi per Categoria Posto" nella modale show con quattro input (Platea, Galleria, Vip, Access) con placeholder descrittivi.
+- `frontend/CineBase.Web/wwwroot/js/pages/shows.js`: helper `clearSeatPriceFields()`, `populateSeatPriceFields()`, `collectSeatPrices()`, `formatPriceRange()`. La modale precompila i default, in edit carica i prezzi esistenti, create/update inviano `seatPrices[]` (vuoto = default server-side), colonna Prezzo mostra range `da X a Y` o prezzo singolo.
+
+#### Verified
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK**.
+- `dotnet build backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj`: **OK**.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/shows.js`: **OK**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **456/456 PASS, 0 FAIL, 0 SKIP**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FrontendHostedSmokeTests"`: **33/33 PASS**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~Show"`: **81/81 PASS**.
+
 ### Iterazione 5.3 - FASE 2.3.1 completata: modello dati e migrazione listino show
 
 #### Added - Modello dati pricing seat-based

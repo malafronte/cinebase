@@ -30,7 +30,7 @@ Portare CineBase da uno stato "funzionante ma poco hardenizzato" a uno stato in 
 | FASE 2.2 - Fix UX auth post-verifica email | **Completata** | Contrasto e feedback delle notifiche auth riallineati su `/registrati` e `/accedi`; introdotta modale di conferma registrazione, stato di invio sul reinvio link e fix CSS perché `hidden` resti autorevole |
 | FASE 2.3.0 - Chiusura modello pricing per tipologia posto | **Completata** | Decisione documentale chiusa: categorie `Platea/Galleria/Vip/Access`, default `base/base/+20%/-20%`, mapping marker esistenti e separazione esplicita tra listino base e futuro layer sconti |
 | FASE 2.3.1 - Modello dati e migrazione listino show | **Completata** | `SeatCategory` enum, `ShowSeatPrice` entità, snapshot hold, migration schema + migration dati di backfill; `ShowService`, `SeatHoldService`, `CheckoutService`, `BigliettoService`, `PagamentoService` riallineati al nuovo pricing; DTO estesi; suite **456/456 PASS** |
-| FASE 2.3.2 - CRUD show admin e rigenerazione programmazione | **Proposta** | Backoffice `/shows` e `FilmApiSeeder` devono configurare/generare lo stesso listino per categoria posto |
+| FASE 2.3.2 - CRUD show admin e rigenerazione programmazione | **Completata** | Modale show admin con 4 input listino, tabella con range `da X a Y` e policy centralizzata condivisa col seeder; follow-up review chiuso su payload parziali/default, update di `Prezzo Base` che rigenera i prezzi default-derived senza perdere override custom e rerun seeder che riallinea `ShowSeatPrice`; regressioni mirate backend **34/34 PASS** e browser **1/1 PASS** |
 | FASE 2.3.3 - Checkout, ordini, ticket e frontend prenotazione | **Proposta** | Seat map e totale ordine passano da prezzo unico show-wide a prezzo reale per posto selezionato |
 | FASE 2.3.4 - Regression suite e documentazione pricing | **Proposta** | Test automatici e documentazione operativa consolidano il nuovo pricing base e preparano le future scontistiche |
 | FASE 3 - Hardening backend auth, segreti, log e token storage | **In corso** | Flusso locale di attivazione account via verifica email già implementato con rollout legacy sicuro; follow-up UX pubblico chiuso in FASE 2.2; restano fail-fast su segreti, log safe, refresh token hash, logout e clock skew |
@@ -332,6 +332,19 @@ Permettere la configurazione operativa dei prezzi per show sia nella CRUD admin 
 - `docs/project/dev_iteration/5.3/PropostaImplementationReadyPricingSeatCategoryEListinoShow.md`
 - `docs/project/dev_iteration/5.3/ChecklistImplementazionePricingSeatBased.md`
 - `docs/project/dev_iteration/5.3/ReviewCriticaPropostaPricingSeatBased.md`
+
+## Esito
+
+- `backend/FilmAPI/FilmAPI.csproj`: aggiunto `InternalsVisibleTo` per `FilmApiSeeder` così che il seeder possa usare la policy centralizzata `ShowSeatPricingPolicy`.
+- `backend/FilmAPI/Services/ShowService.cs`: follow-up review 2.3.2 chiuso su `BuildSeatPricesToPersist(...)`; i payload `SeatPrices` parziali vengono completati con i default server-side invece di fallire, e in update i prezzi ancora derivati dai default vengono rigenerati quando cambia `Prezzo Base`, lasciando invariati gli override veramente custom.
+- `backend/scripts/FilmApiSeeder/Program.cs`: `UpsertShowsAsync` non aggiorna più solo gli show privi di listino; gli show toccati dal rerun rigenerano ora sempre `ShowSeatPrice` dal `PrezzoBase` corrente via `ShowSeatPricingPolicy.BuildDefaults()`, eliminando il drift tra base price e listino categoria.
+- `frontend/CineBase.Web/wwwroot/shows.html`: aggiunta sezione "Listino Prezzi per Categoria Posto" nella modale show con quattro input (Platea, Galleria, Vip, Access) e placeholder descrittivi. I campi vuoti attivano i default server-side.
+- `frontend/CineBase.Web/wwwroot/js/pages/shows.js`: oltre agli helper iniziali, la modale edit traccia ora il listino caricato dal DTO e distingue tra nessuna modifica, override espliciti e reset ai default; il caso operativo “cambio solo `Prezzo Base`” non congela più `Platea/Galleria/Access` ai vecchi valori, mentre gli override custom restano stabili.
+- `tests/backend/Integration/ShowIntegrationTests.cs`: aggiunti test di regressione su create con `SeatPrices` parziali, update con refresh dei prezzi default-derived e update con `seatPrices: null` che mantiene il listino esistente.
+- `tests/backend/Integration/FilmApiSeederIntegrationTests.cs`: aggiunto test di regressione sul rerun seeder che deve riallineare `ShowSeatPrice` al `PrezzoBase` degli show toccati.
+- `tests/frontend/browser-audit.spec.cjs` e `tests/frontend/browser-audit.matrix.cjs`: aggiunto guardrail browser per `/admin/shows` sul caso “cambia `Prezzo Base`, mantieni override custom, rigenera i default-derived`.
+- Verifiche iniziali di fase: `dotnet build` su tutti e tre i progetti **OK**; `node --check shows.js` **OK**; `dotnet test` suite completa **456/456 PASS, 0 FAIL, 0 SKIP**; `FrontendHostedSmokeTests` **33/33 PASS**; show-related tests **81/81 PASS**.
+- Verifiche aggiuntive del follow-up review: `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~ShowIntegrationTests|FullyQualifiedName~FilmApiSeederIntegrationTests" --verbosity minimal`: **34/34 PASS, 0 FAIL, 0 SKIP**; `npx playwright test -c ../../tests/frontend/playwright.config.cjs --grep "shows admin edit keeps custom seat prices and refreshes default-derived ones when base price changes"` in `frontend/CineBase.Web`: **1/1 PASS, 0 FAIL, 0 SKIP**.
 
 ---
 

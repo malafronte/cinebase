@@ -7,8 +7,15 @@ let totalPages = 1;
 let totalShowsCount = 0;
 let editingShowId = null;
 let currentRole = '';
+let seatPriceEditState = null;
 
 const TIPO_SALA_LABELS = { 0: '2D', 1: '3D', 2: 'ISENSE', 3: 'XL' };
+const SEAT_PRICE_FIELDS = [
+  { key: 'platea', id: 'show-price-platea', name: 'Platea' },
+  { key: 'galleria', id: 'show-price-galleria', name: 'Galleria' },
+  { key: 'vip', id: 'show-price-vip', name: 'Vip' },
+  { key: 'access', id: 'show-price-access', name: 'Access' }
+];
 
 function getRefundReviewPath(showCancellationId) {
   const path = window.Routes?.getPath?.(window.Routes.NAMES.ADMIN_RIMBORSI) || '/admin/rimborsi/revisioni';
@@ -129,6 +136,55 @@ function formatCurrencyAmount(value) {
   return `€${Number(value || 0).toFixed(2)}`;
 }
 
+function normalizePriceValue(value) {
+  if (value == null || value === '') return null;
+  var number = Number(value);
+  if (!Number.isFinite(number)) return null;
+  return Math.round(number * 100) / 100;
+}
+
+function samePriceValue(left, right) {
+  return normalizePriceValue(left) === normalizePriceValue(right);
+}
+
+function buildDefaultSeatPriceMap(basePrice) {
+  var normalizedBasePrice = normalizePriceValue(basePrice) || 0;
+  return {
+    platea: normalizedBasePrice,
+    galleria: normalizedBasePrice,
+    vip: Math.round(normalizedBasePrice * 120) / 100,
+    access: Math.round(normalizedBasePrice * 80) / 100
+  };
+}
+
+function buildResolvedSeatPriceMap(seatPrices, basePrice) {
+  var resolved = buildDefaultSeatPriceMap(basePrice);
+  if (!Array.isArray(seatPrices)) return resolved;
+
+  seatPrices.forEach(function(seatPrice) {
+    var key = String(seatPrice?.seatCategory || '').toLowerCase();
+    if (!Object.prototype.hasOwnProperty.call(resolved, key)) return;
+
+    var normalizedValue = normalizePriceValue(seatPrice?.prezzoBase);
+    if (normalizedValue != null) {
+      resolved[key] = normalizedValue;
+    }
+  });
+
+  return resolved;
+}
+
+function formatPriceRange(prezzoMinimo, prezzoMassimo) {
+  var min = Number(prezzoMinimo || 0);
+  var max = Number(prezzoMassimo || 0);
+  if (min === max) {
+    return createTextCell('px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant', formatCurrencyAmount(min));
+  }
+  var cell = createElement('td', 'px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant');
+  cell.textContent = 'da ' + formatCurrencyAmount(min) + ' a ' + formatCurrencyAmount(max);
+  return cell;
+}
+
 function createActionButton(options) {
   const button = createElement('button', options.className);
   button.type = 'button';
@@ -232,6 +288,7 @@ function setupStaticControls() {
 
 function closeShowModal() {
   document.getElementById('show-modal')?.classList.add('hidden');
+  resetSeatPriceEditState();
 }
 
 function closeDeleteModal() {
@@ -499,7 +556,7 @@ function createShowRow(show) {
     createTextCell('px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface', salaNome),
     createTextCell('px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant', tipoLabel),
     createTextCell('px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant', `${startDate} ${startTime}`),
-    createTextCell('px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant', show.prezzoBase != null ? formatCurrencyAmount(show.prezzoBase) : '-'),
+    formatPriceRange(show.prezzoMinimo, show.prezzoMassimo),
     createShowActionsCell(show, filmTitle, canCancel, isCancelled, cancellationId, manualReviewCount)
   );
 
@@ -667,6 +724,100 @@ function goToPrevPage() { goToPage(currentPage - 1); }
 function goToNextPage() { goToPage(currentPage + 1); }
 function goToLastPage() { goToPage(totalPages); }
 
+function clearSeatPriceFields() {
+  SEAT_PRICE_FIELDS.forEach(function(field) {
+    var el = document.getElementById(field.id);
+    if (el) el.value = '';
+  });
+}
+
+function getSeatPriceFieldMap() {
+  return SEAT_PRICE_FIELDS.reduce(function(map, field) {
+    map[field.key] = normalizePriceValue(document.getElementById(field.id)?.value);
+    return map;
+  }, {});
+}
+
+function populateSeatPriceFields(seatPrices, basePrice) {
+  clearSeatPriceFields();
+  var priceMap = buildResolvedSeatPriceMap(seatPrices, basePrice);
+  SEAT_PRICE_FIELDS.forEach(function(field) {
+    var el = document.getElementById(field.id);
+    if (el && priceMap[field.key] != null) {
+      el.value = priceMap[field.key];
+    }
+  });
+}
+
+function collectSeatPrices() {
+  var prices = [];
+  SEAT_PRICE_FIELDS.forEach(function(field) {
+    var el = document.getElementById(field.id);
+    if (!el || el.value === '') return;
+    var val = normalizePriceValue(el.value);
+    if (val != null && val >= 0) {
+      prices.push({ seatCategory: field.name, prezzoBase: val });
+    }
+  });
+  return prices;
+}
+
+function resetSeatPriceEditState() {
+  seatPriceEditState = null;
+}
+
+function captureSeatPriceEditState(basePrice, seatPrices) {
+  seatPriceEditState = {
+    basePrice: normalizePriceValue(basePrice) || 0,
+    fieldMap: buildResolvedSeatPriceMap(seatPrices, basePrice)
+  };
+}
+
+function buildSeatPricePayload(basePrice) {
+  if (!seatPriceEditState) {
+    var createSeatPrices = collectSeatPrices();
+    return createSeatPrices.length > 0 ? createSeatPrices : null;
+  }
+
+  var effectiveBasePrice = normalizePriceValue(basePrice);
+  if (effectiveBasePrice == null) {
+    effectiveBasePrice = seatPriceEditState.basePrice;
+  }
+
+  var initialFieldMap = seatPriceEditState.fieldMap;
+  var currentFieldMap = getSeatPriceFieldMap();
+  var initialDefaultMap = buildDefaultSeatPriceMap(seatPriceEditState.basePrice);
+  var nextDefaultMap = buildDefaultSeatPriceMap(effectiveBasePrice);
+  var baseChanged = !samePriceValue(effectiveBasePrice, seatPriceEditState.basePrice);
+  var seatFieldsChanged = SEAT_PRICE_FIELDS.some(function(field) {
+    return !samePriceValue(currentFieldMap[field.key], initialFieldMap[field.key]);
+  });
+
+  if (!baseChanged && !seatFieldsChanged) {
+    return null;
+  }
+
+  return SEAT_PRICE_FIELDS.map(function(field) {
+    var currentValue = currentFieldMap[field.key];
+    var initialValue = initialFieldMap[field.key];
+    var initialWasCustom = !samePriceValue(initialValue, initialDefaultMap[field.key]);
+    var nextValue = nextDefaultMap[field.key];
+
+    if (currentValue == null) {
+      nextValue = nextDefaultMap[field.key];
+    } else if (!samePriceValue(currentValue, initialValue)) {
+      nextValue = currentValue;
+    } else if (!baseChanged || initialWasCustom) {
+      nextValue = currentValue;
+    }
+
+    return {
+      seatCategory: field.name,
+      prezzoBase: nextValue
+    };
+  });
+}
+
 function openShowModal() {
   const form = document.getElementById('show-form');
   if (!form) return;
@@ -677,6 +828,8 @@ function openShowModal() {
   }
 
   form.reset();
+  clearSeatPriceFields();
+  resetSeatPriceEditState();
   editingShowId = null;
   document.getElementById('modal-title').textContent = 'Aggiungi Show';
   document.getElementById('show-sala').disabled = true;
@@ -717,6 +870,9 @@ async function editShow(id) {
     document.getElementById('show-durata').value = show.durataMinutiSnapshot || '';
     document.getElementById('show-prezzo').value = show.prezzoBase != null ? show.prezzoBase : '';
 
+    populateSeatPriceFields(show.seatPrices, show.prezzoBase);
+    captureSeatPriceEditState(show.prezzoBase, show.seatPrices);
+
     document.getElementById('show-modal').classList.remove('hidden');
   } catch (error) {
     handleApiError(error);
@@ -742,6 +898,9 @@ function setupShowForm() {
     const prezzo = form.prezzoBase.value;
     if (prezzo) data.prezzoBase = Number(prezzo);
 
+    var seatPrices = buildSeatPricePayload(data.prezzoBase);
+    if (seatPrices !== null) data.seatPrices = seatPrices;
+
     try {
       if (editingShowId) {
         await API.updateShow(editingShowId, {
@@ -750,7 +909,8 @@ function setupShowForm() {
           filmId: data.filmId,
           startAtUtc: data.startAtUtc,
           durataMinutiSnapshot: data.durataMinutiSnapshot,
-          prezzoBase: data.prezzoBase
+          prezzoBase: data.prezzoBase,
+          seatPrices: seatPrices
         });
         showToast('Show aggiornato con successo');
       } else {

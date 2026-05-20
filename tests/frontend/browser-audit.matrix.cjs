@@ -2,6 +2,7 @@ const auditTests = Object.freeze({
   profileSecurity: 'profilo renders security, pagination, export and deletion flows',
   profileSetPassword: 'profilo renders set-password flow when local credentials are missing',
   showsAdmin: 'shows admin page supports pagination, edit, cancellation, detail and delete flows',
+  showsSeatPriceDefaults: 'shows admin edit keeps custom seat prices and refreshes default-derived ones when base price changes',
   showsCinemaStaff: 'shows cinema staff page limits actions to authorized cinemas',
   usersAdmin: 'users admin page supports invite, role, security, assignments, setup password and delete flows',
   ticketValidation: 'ticket validation page supports lookup, validation, auto mode and error state',
@@ -63,6 +64,7 @@ const pageStateMatrix = [
     states: [
       { id: 'admin-pagination', description: 'admin pagination across multiple pages', coveredBy: [auditTests.showsAdmin] },
       { id: 'admin-edit-modal', description: 'edit modal open and close', coveredBy: [auditTests.showsAdmin] },
+      { id: 'admin-seat-price-default-refresh', description: 'edit save refreshes default-derived seat prices while keeping custom overrides', coveredBy: [auditTests.showsSeatPriceDefaults] },
       { id: 'admin-cancel-flow', description: 'show cancellation preview and confirmation', coveredBy: [auditTests.showsAdmin] },
       { id: 'admin-cancellation-detail', description: 'cancellation detail modal and process action', coveredBy: [auditTests.showsAdmin] },
       { id: 'admin-delete-flow', description: 'delete confirmation and table refresh', coveredBy: [auditTests.showsAdmin] },

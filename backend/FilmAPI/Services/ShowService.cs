@@ -174,6 +174,7 @@ public class ShowService : IShowService
         var newStartAtUtc = dto.StartAtUtc ?? show.StartAtUtc;
         var newDurata = dto.DurataMinutiSnapshot ?? show.DurataMinutiSnapshot;
         var newPrezzoBase = TicketPriceNormalizer.NormalizeUnitPrice(dto.PrezzoBase ?? show.PrezzoBase);
+        var previousPrezzoBase = TicketPriceNormalizer.NormalizeUnitPrice(show.PrezzoBase);
 
         var film = await _context.Films.FindAsync(newFilmId);
         if (film is null)
@@ -204,7 +205,11 @@ public class ShowService : IShowService
 
         if (dto.SeatPrices != null)
         {
-            UpdateSeatPrices(show.Id, dto.SeatPrices, newPrezzoBase);
+            var existingSeatPrices = await _context.ShowSeatPrices
+                .Where(sp => sp.ShowId == show.Id)
+                .ToListAsync();
+
+            UpdateSeatPrices(show.Id, dto.SeatPrices, existingSeatPrices, previousPrezzoBase, newPrezzoBase);
         }
 
         await _context.SaveChangesAsync();
@@ -401,17 +406,50 @@ public class ShowService : IShowService
         }
     }
 
-    private void UpdateSeatPrices(int showId, List<ShowSeatPriceDTO>? seatPrices, decimal fallbackBasePrice)
+    private void UpdateSeatPrices(
+        int showId,
+        List<ShowSeatPriceDTO>? seatPrices,
+        IReadOnlyCollection<ShowSeatPrice> existingSeatPrices,
+        decimal previousBasePrice,
+        decimal fallbackBasePrice)
     {
-        var existing = _context.ShowSeatPrices.Where(sp => sp.ShowId == showId).ToList();
+        var existing = existingSeatPrices.ToList();
+        var pricesToPersist = BuildSeatPricesToPersist(showId, seatPrices, existing, previousBasePrice, fallbackBasePrice);
+
         _context.ShowSeatPrices.RemoveRange(existing);
-        ApplySeatPrices(showId, seatPrices, fallbackBasePrice);
+        foreach (var seatPrice in pricesToPersist)
+        {
+            _context.ShowSeatPrices.Add(seatPrice);
+        }
     }
 
     private static IReadOnlyList<ShowSeatPrice> BuildSeatPricesToPersist(int showId, List<ShowSeatPriceDTO>? seatPrices, decimal fallbackBasePrice)
     {
+        return BuildSeatPricesToPersist(showId, seatPrices, existingSeatPrices: null, previousBasePrice: fallbackBasePrice, fallbackBasePrice);
+    }
+
+    private static IReadOnlyList<ShowSeatPrice> BuildSeatPricesToPersist(
+        int showId,
+        List<ShowSeatPriceDTO>? seatPrices,
+        IReadOnlyCollection<ShowSeatPrice>? existingSeatPrices,
+        decimal previousBasePrice,
+        decimal fallbackBasePrice)
+    {
         if (seatPrices == null || seatPrices.Count == 0)
+        {
+            if (existingSeatPrices is not null)
+                return existingSeatPrices
+                    .Select(existing => new ShowSeatPrice
+                    {
+                        ShowId = showId,
+                        SeatCategory = existing.SeatCategory,
+                        PrezzoBase = TicketPriceNormalizer.NormalizeUnitPrice(existing.PrezzoBase)
+                    })
+                    .OrderBy(sp => (int)sp.SeatCategory)
+                    .ToList();
+
             return ShowSeatPricingPolicy.BuildDefaults(showId, fallbackBasePrice);
+        }
 
         var pricesByCategory = new Dictionary<SeatCategory, decimal>();
 
@@ -430,15 +468,17 @@ public class ShowService : IShowService
             pricesByCategory[category] = normalizedPrice;
         }
 
-        var missingCategories = ShowSeatPricingPolicy.SupportedCategories
-            .Where(category => !pricesByCategory.ContainsKey(category))
-            .Select(category => category.ToString())
-            .ToList();
+        var defaultSource = existingSeatPrices is not null
+            ? BuildDefaultSourceMap(existingSeatPrices, previousBasePrice, fallbackBasePrice)
+            : ShowSeatPricingPolicy.BuildDefaults(showId, fallbackBasePrice)
+                .ToDictionary(sp => sp.SeatCategory, sp => sp.PrezzoBase);
 
-        if (missingCategories.Count > 0)
+        foreach (var category in ShowSeatPricingPolicy.SupportedCategories)
         {
-            throw new ArgumentException(
-                $"Il listino show deve includere tutte le categorie supportate ({string.Join(", ", ShowSeatPricingPolicy.SupportedCategories)}). Mancano: {string.Join(", ", missingCategories)}.");
+            if (!pricesByCategory.ContainsKey(category))
+            {
+                pricesByCategory[category] = defaultSource[category];
+            }
         }
 
         return ShowSeatPricingPolicy.SupportedCategories
@@ -449,5 +489,34 @@ public class ShowService : IShowService
                 PrezzoBase = pricesByCategory[category]
             })
             .ToList();
+    }
+
+    private static Dictionary<SeatCategory, decimal> BuildDefaultSourceMap(
+        IReadOnlyCollection<ShowSeatPrice> existingSeatPrices,
+        decimal previousBasePrice,
+        decimal fallbackBasePrice)
+    {
+        var previousDefaults = ShowSeatPricingPolicy.BuildResolvedPriceMap(existingSeatPrices, previousBasePrice);
+        var newDefaults = ShowSeatPricingPolicy.BuildResolvedPriceMap(null, fallbackBasePrice);
+
+        return ShowSeatPricingPolicy.SupportedCategories.ToDictionary(
+            category => category,
+            category => HasCustomPrice(existingSeatPrices, category, previousDefaults[category])
+                ? TicketPriceNormalizer.NormalizeUnitPrice(existingSeatPrices.First(sp => sp.SeatCategory == category).PrezzoBase)
+                : newDefaults[category]);
+    }
+
+    private static bool HasCustomPrice(
+        IReadOnlyCollection<ShowSeatPrice> existingSeatPrices,
+        SeatCategory category,
+        decimal defaultPrice)
+    {
+        var existing = existingSeatPrices.FirstOrDefault(sp => sp.SeatCategory == category);
+        if (existing is null)
+            return false;
+
+        var normalizedExisting = TicketPriceNormalizer.NormalizeUnitPrice(existing.PrezzoBase);
+        var normalizedDefault = TicketPriceNormalizer.NormalizeUnitPrice(defaultPrice);
+        return normalizedExisting != normalizedDefault;
     }
 }

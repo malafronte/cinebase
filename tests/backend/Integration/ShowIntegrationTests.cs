@@ -193,6 +193,53 @@ public class ShowIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     }
 
     [Fact]
+    public async Task SH9B_CreateShow_PartialSeatPrices_FillsMissingCategoriesWithDefaults()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedCinemaSalaFilmAsync(db));
+        var client = _factory.CreateAdminClient();
+
+        var dto = new ShowCreateDTO
+        {
+            CinemaId = 1,
+            SalaId = 1,
+            FilmId = 1,
+            StartAtUtc = new DateTime(2026, 5, 3, 20, 0, 0, DateTimeKind.Utc),
+            PrezzoBase = 10m,
+            SeatPrices =
+            [
+                new ShowSeatPriceDTO { SeatCategory = "Vip", PrezzoBase = 15m }
+            ]
+        };
+
+        var response = await client.PostAsJsonAsync("/shows", dto);
+
+        response.EnsureSuccessStatusCode();
+        var payload = await response.Content.ReadFromJsonAsync<ShowDTO>();
+        Assert.NotNull(payload);
+        Assert.Collection(payload.SeatPrices.OrderBy(sp => sp.SeatCategory),
+            price =>
+            {
+                Assert.Equal("Access", price.SeatCategory);
+                Assert.Equal(8m, price.PrezzoBase);
+            },
+            price =>
+            {
+                Assert.Equal("Galleria", price.SeatCategory);
+                Assert.Equal(10m, price.PrezzoBase);
+            },
+            price =>
+            {
+                Assert.Equal("Platea", price.SeatCategory);
+                Assert.Equal(10m, price.PrezzoBase);
+            },
+            price =>
+            {
+                Assert.Equal("Vip", price.SeatCategory);
+                Assert.Equal(15m, price.PrezzoBase);
+            });
+    }
+
+    [Fact]
     public async Task SH10_CreateShow_BadRequestOnInvalidCinema()
     {
         await _factory.ResetDatabaseAsync(db => SeedCinemaSalaFilmAsync(db));
@@ -363,6 +410,89 @@ public class ShowIntegrationTests : IClassFixture<CustomWebApplicationFactory>
         Assert.NotNull(payload);
         Assert.Equal(15.00m, payload.PrezzoBase);
         Assert.Equal(130, payload.DurataMinutiSnapshot);
+    }
+
+    [Fact]
+    public async Task SH17B_UpdateShow_PrezzoBaseRefreshesDefaultDerivedSeatPrices_ButKeepsCustomOverrides()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedCinemaSalaFilmAndShowWithSeatPricesAsync(db, 10m, vipPrice: 15m));
+        var client = _factory.CreateAdminClient();
+
+        var dto = new ShowUpdateDTO
+        {
+            PrezzoBase = 20m,
+            SeatPrices =
+            [
+                new ShowSeatPriceDTO { SeatCategory = "Vip", PrezzoBase = 15m }
+            ]
+        };
+
+        var response = await client.PutAsJsonAsync("/shows/1", dto);
+
+        response.EnsureSuccessStatusCode();
+        var payload = await response.Content.ReadFromJsonAsync<ShowDTO>();
+        Assert.NotNull(payload);
+        Assert.Equal(20m, payload.PrezzoBase);
+        Assert.Collection(payload.SeatPrices.OrderBy(sp => sp.SeatCategory),
+            price =>
+            {
+                Assert.Equal("Access", price.SeatCategory);
+                Assert.Equal(16m, price.PrezzoBase);
+            },
+            price =>
+            {
+                Assert.Equal("Galleria", price.SeatCategory);
+                Assert.Equal(20m, price.PrezzoBase);
+            },
+            price =>
+            {
+                Assert.Equal("Platea", price.SeatCategory);
+                Assert.Equal(20m, price.PrezzoBase);
+            },
+            price =>
+            {
+                Assert.Equal("Vip", price.SeatCategory);
+                Assert.Equal(15m, price.PrezzoBase);
+            });
+    }
+
+    [Fact]
+    public async Task SH17C_UpdateShow_WithNullSeatPrices_KeepsExistingSeatPricesUntouched()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedCinemaSalaFilmAndShowWithSeatPricesAsync(db, 10m, vipPrice: 15m));
+        var client = _factory.CreateAdminClient();
+
+        var dto = new ShowUpdateDTO
+        {
+            PrezzoBase = 20m
+        };
+
+        var response = await client.PutAsJsonAsync("/shows/1", dto);
+
+        response.EnsureSuccessStatusCode();
+        var payload = await response.Content.ReadFromJsonAsync<ShowDTO>();
+        Assert.NotNull(payload);
+        Assert.Collection(payload.SeatPrices.OrderBy(sp => sp.SeatCategory),
+            price =>
+            {
+                Assert.Equal("Access", price.SeatCategory);
+                Assert.Equal(8m, price.PrezzoBase);
+            },
+            price =>
+            {
+                Assert.Equal("Galleria", price.SeatCategory);
+                Assert.Equal(10m, price.PrezzoBase);
+            },
+            price =>
+            {
+                Assert.Equal("Platea", price.SeatCategory);
+                Assert.Equal(10m, price.PrezzoBase);
+            },
+            price =>
+            {
+                Assert.Equal("Vip", price.SeatCategory);
+                Assert.Equal(15m, price.PrezzoBase);
+            });
     }
 
     [Fact]
@@ -578,6 +708,20 @@ public class ShowIntegrationTests : IClassFixture<CustomWebApplicationFactory>
             SupplementoSala = 0
         };
         db.Shows.Add(show);
+        await db.SaveChangesAsync();
+    }
+
+    private static async Task SeedCinemaSalaFilmAndShowWithSeatPricesAsync(FilmAPI.Data.FilmDbContext db, decimal basePrice, decimal vipPrice)
+    {
+        await SeedCinemaSalaFilmAndShowAsync(db);
+
+        db.ShowSeatPrices.AddRange(
+            new ShowSeatPrice { ShowId = 1, SeatCategory = SeatCategory.Platea, PrezzoBase = basePrice },
+            new ShowSeatPrice { ShowId = 1, SeatCategory = SeatCategory.Galleria, PrezzoBase = basePrice },
+            new ShowSeatPrice { ShowId = 1, SeatCategory = SeatCategory.Vip, PrezzoBase = vipPrice },
+            new ShowSeatPrice { ShowId = 1, SeatCategory = SeatCategory.Access, PrezzoBase = Math.Round(basePrice * 0.80m, 2, MidpointRounding.AwayFromZero) }
+        );
+
         await db.SaveChangesAsync();
     }
 

@@ -160,6 +160,28 @@
                 <label for="show-prezzo" class="block text-sm font-medium text-brand-on-surface mb-1">Prezzo Base (&euro;, opzionale)</label>
                 <input id="show-prezzo" type="number" name="prezzoBase" step="0.01" min="0" class="ghost-input w-full px-4 py-2" placeholder="Prezzo default" title="Prezzo base biglietto">
               </div>
+              <div>
+                <label class="block text-sm font-medium text-brand-on-surface mb-1">Listino Prezzi per Categoria Posto</label>
+                <div class="grid grid-cols-2 gap-3 mt-1">
+                  <div>
+                    <label for="show-price-platea" class="block text-xs text-brand-on-surface-variant">Platea (&euro;)</label>
+                    <input id="show-price-platea" type="number" step="0.01" min="0" class="ghost-input w-full px-3 py-1.5 text-sm mt-1" placeholder="Base">
+                  </div>
+                  <div>
+                    <label for="show-price-galleria" class="block text-xs text-brand-on-surface-variant">Galleria (&euro;)</label>
+                    <input id="show-price-galleria" type="number" step="0.01" min="0" class="ghost-input w-full px-3 py-1.5 text-sm mt-1" placeholder="Base">
+                  </div>
+                  <div>
+                    <label for="show-price-vip" class="block text-xs text-brand-on-surface-variant">Vip (&euro;)</label>
+                    <input id="show-price-vip" type="number" step="0.01" min="0" class="ghost-input w-full px-3 py-1.5 text-sm mt-1" placeholder="+20%">
+                  </div>
+                  <div>
+                    <label for="show-price-access" class="block text-xs text-brand-on-surface-variant">Access (&euro;)</label>
+                    <input id="show-price-access" type="number" step="0.01" min="0" class="ghost-input w-full px-3 py-1.5 text-sm mt-1" placeholder="-20%">
+                  </div>
+                </div>
+                <p class="text-xs text-brand-on-surface-variant mt-1">Lascia vuoti per usare i default basati sul Prezzo Base.</p>
+              </div>
             </form>
           </div>
           <div class="bg-brand-surface-container-low px-6 py-4 flex justify-end gap-3">
