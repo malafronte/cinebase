@@ -123,7 +123,7 @@ public class SeatHoldService : ISeatHoldService
             PrezzoMinimo = prezzoMinimo,
             PrezzoMassimo = prezzoMassimo,
             HoldToken = holdContext.HoldToken,
-            ScadeAtUtc = myScadeAtUtc,
+            ScadeAtUtc = NormalizeUtcNullable(myScadeAtUtc),
             OrdineAttivoId = holdContext.ActiveOrderId,
             OrdineAttivoStato = holdContext.ActiveOrderState,
             Posti = seatInfos
@@ -501,6 +501,18 @@ public class SeatHoldService : ISeatHoldService
     {
         return ShowSeatPricingPolicy.BuildResolvedPriceMap(show.SeatPrices, show.PrezzoBase)
             .ToDictionary(pair => pair.Key, pair => pair.Value);
+    }
+
+    private static DateTime? NormalizeUtcNullable(DateTime? value)
+    {
+        if (!value.HasValue)
+        {
+            return null;
+        }
+
+        return value.Value.Kind == DateTimeKind.Utc
+            ? value.Value
+            : DateTime.SpecifyKind(value.Value, DateTimeKind.Utc);
     }
 
     private sealed record SeatMapHoldContext(

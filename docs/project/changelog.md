@@ -26,15 +26,22 @@
 - `tests/backend/Integration/CheckoutIntegrationTests.cs`: aggiunti `CH26`, `CH27` e `CH28` per rilascio dei posti rimossi, resume di un ordine pendente e normalizzazione di hold token legacy multipli dello stesso utente/show
 - `tests/frontend/browser-audit.spec.cjs` e `tests/frontend/browser-audit.matrix.cjs`: il caso `/prenotazione/posti/{showId}` copre ora anche il resume da `HeldByMe`/ordine pendente e la CTA `Riprendi pagamento`
 
+#### Fixed - Countdown hold UTC su pagina posti
+- `backend/FilmAPI/Services/SeatHoldService.cs`: `SeatMapDTO.ScadeAtUtc` viene ora normalizzato come UTC prima della serializzazione, così il client non rilegge più una scadenza valida come già passata per via del timezone locale
+- `frontend/CineBase.Web/wwwroot/js/pages/acquista.js`: introdotto un parsing difensivo UTC di `scadeAtUtc` per le risposte `seat-map`, `createHold` e `refreshHold`, eliminando la raffica di popup `Tempo scaduto!...` che partiva subito dopo la selezione di un posto
+- `tests/backend/Integration/CheckoutIntegrationTests.cs`: aggiunto `CH29_GetSeatMap_WithHold_SerializesScadeAtUtcAsUtcTimestamp` per fissare il contratto JSON del countdown hold
+- Smoke reale confermato su `http://localhost:5001/prenotazione/posti/19528`: il flusso non entra più in timeout immediato appena viene creato un hold
+
 #### Verified
 - `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~ProgrammazioneIntegrationTests.PG22_GetFilmScheda_IncludesPrezzoMinimoAndPrezzoMassimoFromShowSeatPrices" --verbosity minimal`: **1/1 PASS**
-- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~CheckoutIntegrationTests" --verbosity minimal`: **28/28 PASS**
-- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **481/481 PASS**
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~CheckoutIntegrationTests" --verbosity minimal`: **29/29 PASS**
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **482/482 PASS**
 - `dotnet build backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj`: **OK**
 - `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~FilmApiSeederIntegrationTests" --verbosity minimal`: **3/3 PASS**
 - `dotnet run --project backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj -- --reset-all --force`: **OK** (`64 film`, `20 cinema`, `83 sale`)
 - `npm run test:browser:matrix` in `frontend/CineBase.Web`: **OK**
-- `npx playwright test -c ../../tests/frontend/playwright.config.cjs` in `frontend/CineBase.Web`: **34/34 PASS**
+- Rerun completo finale post-fix countdown UTC: `npx playwright test -c ../../tests/frontend/playwright.config.cjs` in `frontend/CineBase.Web`: **34/34 PASS** (il precedente `ERR_CONNECTION_REFUSED` si è confermato transitorio del web server Playwright)
+- `npx playwright test -c ../../tests/frontend/playwright.config.cjs --grep "acquista renders seat selection, hold lifecycle, resume state and order creation"` in `frontend/CineBase.Web`: **1/1 PASS**
 
 ## 2026-05-20
 

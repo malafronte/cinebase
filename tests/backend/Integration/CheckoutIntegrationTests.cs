@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using FilmAPI.Data;
 using FilmAPI.DTO;
 using FilmAPI.Model;
@@ -849,6 +850,30 @@ public class CheckoutIntegrationTests : IClassFixture<CustomWebApplicationFactor
         var ordinePayload = await ordineResponse.Content.ReadFromJsonAsync<OrdineSummaryDTO>();
         Assert.NotNull(ordinePayload);
         Assert.Equal(2, ordinePayload.NumeroBiglietti);
+    }
+
+    [Fact]
+    public async Task CH29_GetSeatMap_WithHold_SerializesScadeAtUtcAsUtcTimestamp()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedCinemaSalaFilmShowWithPostiAsync(db));
+        var client = _factory.CreateUserClient(1);
+
+        var holdResponse = await client.PostAsJsonAsync("/checkout/holds", new SeatHoldRequestDTO
+        {
+            ShowId = 1,
+            SalaPostoIds = new List<int> { 1 }
+        });
+        holdResponse.EnsureSuccessStatusCode();
+
+        var seatMapResponse = await client.GetAsync("/checkout/shows/1/seat-map");
+        seatMapResponse.EnsureSuccessStatusCode();
+
+        var json = await seatMapResponse.Content.ReadAsStringAsync();
+        using var document = JsonDocument.Parse(json);
+        var expiresAt = document.RootElement.GetProperty("scadeAtUtc").GetString();
+
+        Assert.False(string.IsNullOrWhiteSpace(expiresAt));
+        Assert.True(expiresAt!.EndsWith("Z", StringComparison.Ordinal), $"Expected UTC timestamp ending with 'Z', got '{expiresAt}'.");
     }
 
     private static async Task SeedMixedCategoryShowAsync(FilmAPI.Data.FilmDbContext db)
