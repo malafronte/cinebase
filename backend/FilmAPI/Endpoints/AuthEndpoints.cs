@@ -33,11 +33,12 @@ public static class AuthEndpoints
             }
         }).AllowAnonymous();
 
-        group.MapPost("/login", async (LoginRequestDTO dto, IAuthService service) =>
+        group.MapPost("/login", async (LoginRequestDTO dto, HttpContext context, IAuthService service) =>
         {
             try
             {
                 var result = await service.LoginAsync(dto);
+                AuthCookieService.AppendRefreshTokenCookie(context, result.RefreshToken, result.ExpiresAt);
                 return Results.Ok(result);
             }
             catch (EmailVerificationRequiredException ex)
@@ -77,22 +78,42 @@ public static class AuthEndpoints
             return Results.Ok(new { message = "Se l'indirizzo è associato a un account non ancora verificato, riceverai un nuovo link di conferma." });
         }).AllowAnonymous().RequireRateLimiting("ForgotPasswordRateLimit");
 
-        group.MapPost("/refresh", async (RefreshTokenRequestDTO dto, IAuthService service) =>
+        group.MapPost("/refresh", async (RefreshTokenRequestDTO dto, HttpContext context, IAuthService service) =>
         {
+            if (!AuthRequestGuard.HasAllowedOriginOrReferer(context))
+            {
+                return Results.StatusCode(StatusCodes.Status403Forbidden);
+            }
+
+            var refreshToken = AuthCookieService.ReadRefreshToken(context) ?? dto.RefreshToken;
+            if (string.IsNullOrWhiteSpace(refreshToken))
+            {
+                return Results.Unauthorized();
+            }
+
             try
             {
-                var result = await service.RefreshAsync(dto.RefreshToken, dto.DeviceId);
+                var result = await service.RefreshAsync(refreshToken, dto.DeviceId);
+                AuthCookieService.AppendRefreshTokenCookie(context, result.RefreshToken, result.ExpiresAt);
                 return Results.Ok(result);
             }
             catch (UnauthorizedAccessException)
             {
+                AuthCookieService.ExpireRefreshTokenCookie(context);
                 return Results.Unauthorized();
             }
         }).AllowAnonymous();
 
-        group.MapPost("/logout", async (RefreshTokenRequestDTO dto, IAuthService service) =>
+        group.MapPost("/logout", async (RefreshTokenRequestDTO dto, HttpContext context, IAuthService service) =>
         {
-            var revoked = await service.LogoutAsync(dto.RefreshToken, dto.DeviceId);
+            if (!AuthRequestGuard.HasAllowedOriginOrReferer(context))
+            {
+                return Results.StatusCode(StatusCodes.Status403Forbidden);
+            }
+
+            var refreshToken = AuthCookieService.ReadRefreshToken(context) ?? dto.RefreshToken;
+            var revoked = await service.LogoutAsync(refreshToken ?? string.Empty, dto.DeviceId);
+            AuthCookieService.ExpireRefreshTokenCookie(context);
             return Results.Ok(new { revoked });
         }).AllowAnonymous();
 
@@ -336,11 +357,12 @@ public static class AuthEndpoints
 
         MapMicrosoftCallbackEndpoint(group, "/microsoft/callback");
 
-        group.MapPost("/exchange", async (ExternalExchangeRequestDTO dto, IExternalAuthService service) =>
+        group.MapPost("/exchange", async (ExternalExchangeRequestDTO dto, HttpContext context, IExternalAuthService service) =>
         {
             try
             {
                 var result = await service.ExchangeCodeAsync(dto.Code, dto.DeviceId);
+                AuthCookieService.AppendRefreshTokenCookie(context, result.RefreshToken, result.ExpiresAt);
                 return Results.Ok(result);
             }
             catch (InvalidOperationException ex)

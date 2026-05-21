@@ -73,7 +73,6 @@ public class ExternalAuthIntegrationTests : IClassFixture<CustomWebApplicationFa
         Assert.Equal("Google", authResult.User.Nome);
         Assert.Equal("User", authResult.User.Cognome);
         Assert.False(string.IsNullOrEmpty(authResult.AccessToken));
-        Assert.False(string.IsNullOrEmpty(authResult.RefreshToken));
     }
 
     [Fact]

@@ -39,10 +39,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (!responseData) return;
 
   function saveAuthSession() {
-    Auth.saveTokens(responseData.accessToken, responseData.refreshToken);
+    Auth.setAccessToken(responseData.accessToken);
     if (responseData.user) {
       Auth.saveUser(responseData.user);
     }
+    Auth.dispatchAuthChanged?.();
   }
 
   function finalizeAndRedirect(sessionSaved) {

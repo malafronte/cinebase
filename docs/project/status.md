@@ -69,8 +69,37 @@ Riferimenti architetturali 5.2 che restano autorevoli:
 | FASE 2.3.4 - Regression suite e documentazione pricing | **Completata** | 2026-05-20 | Test e documentazione consolidano il nuovo listino base e lasciano esplicito il confine rispetto a future campagne sconto, coupon e loyalty. Deliverable: `FASE2_3_4_RegressionSuiteDocumentazionePricing.md`, 14 nuovi test, guardrail FE18. Suite backend: **476/476 PASS**. Follow-up 2026-05-21: browser audit Playwright **34/34 PASS**, `PG22` rafforzato sul range atteso, `FilmApiSeeder --reset-all --force` stabilizzato end-to-end e nuovo guardrail `CH29` sul timestamp UTC della seat map |
 | FASE 2.3.5 - Distinzione visiva stati mappa posti | **Completata** | 2026-05-21 | La piantina pubblica `/prenotazione/posti/{showId}` usa ora colori ad alto contrasto in light/dark per `Disponibile`, `Riservato in attesa` e `Venduto`, con simboli grafici distinti per hold e venduto, marker accessibilità compatibile con tutti gli stati e nuovo guardrail browser sul rendering; browser audit Playwright completo **34/34 PASS** |
 | FASE 3 - Hardening backend auth, segreti, log e token storage | **Completata** | 2026-05-21 | Chiusi fail-fast su `JWT_SECRET` con validazione all'avvio, `EnableSensitiveDataLogging()`/`EnableDetailedErrors()` solo in `Development`, refresh token hashed con backfill legacy safe, `ClockSkew=TimeSpan.Zero` e logout riallineato alla revoca server-side; suite backend completa **483/483 PASS** |
-| FASE 4 - Migrazione auth a memoria + cookie HttpOnly | **Proposta** | 2026-05-17 | Evoluzione del modello auth restando nel perimetro 5.2 `API-first` e `direct-backend` |
+| FASE 4 - Migrazione auth a memoria + cookie HttpOnly | **Completata** | 2026-05-21 | Access token solo in memoria, refresh token via cookie `HttpOnly` host-only `SameSite=Strict` su `/api/auth`, `credentials: include` limitato agli endpoint auth cookie-based, guard `Origin/Referer` su refresh/logout, CORS con credenziali; follow-up bugfix su redirect loop pagine protette con `Auth.whenReady()` e nuovi test cookie-only Playwright. Regressioni backend: **111/111 PASS** subset auth; browser audit: **37/37 PASS** |
 | FASE 5 - Test automatici, smoke multi-topologia e checklist finale | **Proposta** | 2026-05-17 | Regressione su XSS/base rendering, header, cookie/CORS e topologie produzione/preview |
+
+## Completato in sessione 2026-05-21 (FASE 4 - Follow-up redirect loop pagine protette)
+
+### Fix race condition restore sessione via cookie
+- `frontend/CineBase.Web/wwwroot/js/auth.js`: aggiunto `Auth.whenReady()` che restituisce una promise risolta dopo il tentativo di restore sessione iniziale; l'evento `auth:ready` viene ora emesso solo dopo il restore, non più in modo immediato
+- `frontend/CineBase.Web/wwwroot/js/pages/acquista.js`, `profilo.js`, `pagamento.js`, `esito-acquisto.js`: aggiunto `await (Auth?.whenReady?.() || Promise.resolve())` prima del controllo `isLoggedIn()`, così il restore silenzioso via cookie ha il tempo di completarsi prima di decidere il redirect a login
+- `tests/frontend/browser-audit.spec.cjs`: aggiunta `seedCookieOnlyAuth(...)` per il seed con solo cookie valido e `cb_user` ma senza access token in memoria; aggiunti 3 nuovi test:
+  - `protected pages restore session from cookie and render without redirect loop`: navigazione su `/account` con solo cookie valido -> pagina profilo renderizzata senza loop
+  - `acquista restores session from cookie and renders seat map`: navigazione su `/prenotazione/posti/100` con solo cookie valido -> seat map visibile senza redirect
+  - `expired cookie on protected route redirects to login`: cookie scaduto su `/account` -> redirect a `/accedi?redirect=%2Faccount`
+
+**Verifiche**:
+- `node --check tests/frontend/browser-audit.spec.cjs`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/auth.js && node --check frontend/CineBase.Web/wwwroot/js/api.js && node --check frontend/CineBase.Web/wwwroot/js/route-guard.js`: **OK**.
+- `dotnet build tests/backend/FilmAPI.Tests.csproj`: **OK**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~AuthIntegrationTests|FullyQualifiedName~ExternalAuthIntegrationTests|FullyQualifiedName~PasswordCredentialsIntegrationTests|FullyQualifiedName~AdminUserSecurityIntegrationTests|FullyQualifiedName~ApiCanonicalNamespaceIntegrationTests|FullyQualifiedName~CorsConfigurationIntegrationTests" --verbosity minimal`: **111/111 PASS**.
+- `npm run test:browser -- browser-audit.spec.cjs` in `frontend/CineBase.Web`: **37/37 PASS**.
+
+### Test e harness
+- `tests/backend/Integration/CustomWebApplicationFactory.cs`: il client di integrazione conserva ora correttamente i cookie `Set-Cookie`/`Cookie` anche con il prefix canonical `/api`, grazie all'ordine corretto degli handler.
+- `tests/backend/Integration/AuthIntegrationTests.cs`, `ExternalAuthIntegrationTests.cs`, `ApiCanonicalNamespaceIntegrationTests.cs`, `AdminUserSecurityIntegrationTests.cs`, `PasswordCredentialsIntegrationTests.cs`, `CorsConfigurationIntegrationTests.cs`: suite riallineata al contratto cookie-based, a `Origin/Referer`, all'assenza di `refreshToken` nel body JSON e a `Access-Control-Allow-Credentials: true`.
+- `tests/frontend/browser-audit.spec.cjs`: mock auth riallineati a `Set-Cookie`, refresh via cookie, access token solo in memoria, seed browser senza token persistiti in `localStorage` e CORS mock compatibile con `credentials: include`.
+
+**Verifiche**:
+- `node --check tests/frontend/browser-audit.spec.cjs`: **OK**.
+- `node --check frontend/CineBase.Web/wwwroot/js/auth.js && node --check frontend/CineBase.Web/wwwroot/js/api.js && node --check frontend/CineBase.Web/wwwroot/js/route-guard.js`: **OK**.
+- `dotnet build tests/backend/FilmAPI.Tests.csproj`: **OK**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~AuthIntegrationTests|FullyQualifiedName~ExternalAuthIntegrationTests|FullyQualifiedName~PasswordCredentialsIntegrationTests|FullyQualifiedName~AdminUserSecurityIntegrationTests|FullyQualifiedName~ApiCanonicalNamespaceIntegrationTests|FullyQualifiedName~CorsConfigurationIntegrationTests" --verbosity minimal`: **111/111 PASS**.
+- `npm run test:browser -- browser-audit.spec.cjs` in `frontend/CineBase.Web`: **34/34 PASS**.
 
 ## Completato in sessione 2026-05-21 (FASE 3 - Hardening backend auth, segreti, log e token storage)
 

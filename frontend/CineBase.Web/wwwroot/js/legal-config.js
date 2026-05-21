@@ -51,8 +51,6 @@ window.CineBaseLegal = {
   ],
 
   localStorageKeys: [
-    { key: 'cb_access_token', purpose: 'Autenticazione', category: 'Tecnica necessaria', retention: 'Sessione / fino a logout' },
-    { key: 'cb_refresh_token', purpose: 'Rinnovo sessione', category: 'Tecnica necessaria', retention: '7 giorni o fino a revoca' },
     { key: 'cb_user', purpose: 'Cache profilo utente', category: 'Funzionale UX', retention: 'Sessione' },
     { key: 'cb_device_id', purpose: 'Identificatore dispositivo', category: 'Tecnica di sicurezza', retention: 'Persistente tra sessioni' },
     { key: 'cinebase-theme', purpose: 'Preferenza tema chiaro/scuro', category: 'Funzionale/preferenza', retention: 'Persistente' },
@@ -64,10 +62,7 @@ window.CineBaseLegal = {
   ],
 
   thirdPartyResources: [
-    { url: 'cdn.tailwindcss.com', type: 'CDN script/style', scope: 'Presentazione UI' },
-    { url: 'fonts.googleapis.com', type: 'Font remoto', scope: 'Presentazione UI' },
-    { url: 'cdnjs.cloudflare.com', type: 'CDN icone/librerie', scope: 'Presentazione UI' },
-    { url: 'images.unsplash.com', type: 'Immagini remote', scope: 'Presentazione homepage' }
+    { url: 'Nessuna dipendenza runtime remota', type: 'Asset self-hosted', scope: 'Frontend compilato e servito localmente' }
   ],
 
   userTriggeredIntegrations: [

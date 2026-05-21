@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 
 namespace FilmAPI.DTO;
 
@@ -53,7 +54,10 @@ public class RegisterResponseDTO
 public class AuthResponseDTO
 {
     public string AccessToken { get; set; } = string.Empty;
+
+    [JsonIgnore]
     public string RefreshToken { get; set; } = string.Empty;
+
     public DateTime ExpiresAt { get; set; }
     public UserInfoDTO User { get; set; } = new();
     public bool RequiresLegalAcceptance { get; set; }
@@ -85,8 +89,7 @@ public class UserInfoDTO
 
 public class RefreshTokenRequestDTO
 {
-    [Required]
-    public string RefreshToken { get; set; } = string.Empty;
+    public string? RefreshToken { get; set; }
 
     [MaxLength(128)]
     public string? DeviceId { get; set; }

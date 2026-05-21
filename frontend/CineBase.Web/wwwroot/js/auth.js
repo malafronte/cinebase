@@ -16,11 +16,12 @@ function buildAuthApiUrl(endpoint) {
 
 const Auth = {
   STORAGE_KEYS: {
-    ACCESS_TOKEN: 'cb_access_token',
-    REFRESH_TOKEN: 'cb_refresh_token',
     USER: 'cb_user',
     DEVICE_ID: 'cb_device_id'
   },
+
+  _accessToken: null,
+  _refreshInFlight: null,
 
   sanitizeRedirectPath(redirect) {
     if (!redirect || typeof redirect !== 'string') return null;
@@ -43,23 +44,12 @@ const Auth = {
   },
 
   getAccessToken() {
-    return localStorage.getItem(this.STORAGE_KEYS.ACCESS_TOKEN);
-  },
-
-  getRefreshToken() {
-    return localStorage.getItem(this.STORAGE_KEYS.REFRESH_TOKEN);
+    return this._accessToken;
   },
 
   getOrCreateDeviceId() {
     let deviceId = localStorage.getItem(this.STORAGE_KEYS.DEVICE_ID);
     if (deviceId) return deviceId;
-
-    const hasLegacyRefreshToken = !!this.getRefreshToken();
-    if (hasLegacyRefreshToken) {
-      deviceId = 'web-default';
-      localStorage.setItem(this.STORAGE_KEYS.DEVICE_ID, deviceId);
-      return deviceId;
-    }
 
     if (window.crypto?.randomUUID) {
       deviceId = window.crypto.randomUUID();
@@ -71,9 +61,18 @@ const Auth = {
     return deviceId;
   },
 
-  saveTokens(accessToken, refreshToken) {
-    localStorage.setItem(this.STORAGE_KEYS.ACCESS_TOKEN, accessToken);
-    localStorage.setItem(this.STORAGE_KEYS.REFRESH_TOKEN, refreshToken);
+  setAccessToken(accessToken) {
+    this._accessToken = typeof accessToken === 'string' && accessToken.trim() ? accessToken : null;
+  },
+
+  dispatchAuthChanged() {
+    if (typeof document === 'undefined') return;
+    document.dispatchEvent(new CustomEvent('auth:changed', {
+      detail: {
+        isLoggedIn: this.isLoggedIn(),
+        user: this.getUser()
+      }
+    }));
   },
 
   saveUser(user) {
@@ -81,9 +80,11 @@ const Auth = {
   },
 
   clearAuth() {
-    localStorage.removeItem(this.STORAGE_KEYS.ACCESS_TOKEN);
-    localStorage.removeItem(this.STORAGE_KEYS.REFRESH_TOKEN);
+    this._accessToken = null;
     localStorage.removeItem(this.STORAGE_KEYS.USER);
+    localStorage.removeItem('cb_access_token');
+    localStorage.removeItem('cb_refresh_token');
+    this.dispatchAuthChanged();
   },
 
   getUser() {
@@ -161,6 +162,7 @@ const Auth = {
     try {
       const response = await fetch(buildAuthApiUrl('/auth/login'), {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password, deviceId: this.getOrCreateDeviceId() })
       });
@@ -177,8 +179,11 @@ const Auth = {
       }
 
       const data = await response.json();
-      this.saveTokens(data.accessToken, data.refreshToken);
+      this.setAccessToken(data.accessToken);
       this.saveUser(data.user);
+      localStorage.removeItem('cb_access_token');
+      localStorage.removeItem('cb_refresh_token');
+      this.dispatchAuthChanged();
       return data;
     } catch (err) {
       if (err.status) throw err;
@@ -215,6 +220,7 @@ const Auth = {
   async confirmEmailVerification(token) {
     const response = await fetch(buildAuthApiUrl('/auth/email-verification/confirm'), {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ token })
     });
@@ -228,6 +234,7 @@ const Auth = {
   async resendEmailVerification(email) {
     const response = await fetch(buildAuthApiUrl('/auth/email-verification/resend'), {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email })
     });
@@ -239,42 +246,55 @@ const Auth = {
   },
 
   async refreshAccessToken() {
-    try {
-      const refreshToken = this.getRefreshToken();
-      if (!refreshToken) {
-        throw { status: 401, message: 'Nessun refresh token disponibile' };
-      }
-
-      const response = await fetch(buildAuthApiUrl('/auth/refresh'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refreshToken, deviceId: this.getOrCreateDeviceId() })
-      });
-
-      if (!response.ok) {
-        this.clearAuth();
-        throw { status: response.status, message: 'Sessione scaduta' };
-      }
-
-      const data = await response.json();
-      this.saveTokens(data.accessToken, data.refreshToken);
-      if (data.user) {
-        this.saveUser(data.user);
-      }
-      return data;
-    } catch (err) {
-      if (err.status) throw err;
-      throw { status: 500, message: 'Impossibile connettersi al server.' };
+    if (this._refreshInFlight) {
+      return this._refreshInFlight;
     }
+
+    this._refreshInFlight = (async () => {
+      try {
+        const legacyRefreshToken = localStorage.getItem('cb_refresh_token');
+        const response = await fetch(buildAuthApiUrl('/auth/refresh'), {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            refreshToken: legacyRefreshToken || undefined,
+            deviceId: this.getOrCreateDeviceId()
+          })
+        });
+
+        if (!response.ok) {
+          this.clearAuth();
+          throw { status: response.status, message: 'Sessione scaduta' };
+        }
+
+        const data = await response.json();
+        this.setAccessToken(data.accessToken);
+        localStorage.removeItem('cb_access_token');
+        localStorage.removeItem('cb_refresh_token');
+        if (data.user) {
+          this.saveUser(data.user);
+        }
+        this.dispatchAuthChanged();
+        return data;
+      } catch (err) {
+        if (err.status) throw err;
+        throw { status: 500, message: 'Impossibile connettersi al server.' };
+      } finally {
+        this._refreshInFlight = null;
+      }
+    })();
+
+    return this._refreshInFlight;
   },
 
   async logout() {
     try {
       await fetch(buildAuthApiUrl('/auth/logout'), {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          refreshToken: this.getRefreshToken(),
           deviceId: this.getOrCreateDeviceId()
         })
       });
@@ -317,6 +337,7 @@ const Auth = {
     try {
       const response = await fetch(buildAuthApiUrl('/auth/forgot-password'), {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email })
       });
@@ -330,6 +351,7 @@ const Auth = {
   async resetPassword(token, newPassword) {
     const response = await fetch(buildAuthApiUrl('/auth/reset-password'), {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ token, newPassword })
     });
@@ -393,5 +415,17 @@ const Auth = {
 window.Auth = Auth;
 
 if (typeof document !== 'undefined') {
-  document.dispatchEvent(new Event('auth:ready'));
+  var _initialAuthPromise = Promise.resolve();
+
+  if (Auth.getUser() && !Auth.isLoggedIn()) {
+    _initialAuthPromise = Auth.refreshAccessToken().catch(function () { return null; });
+  }
+
+  Auth.whenReady = function () {
+    return _initialAuthPromise;
+  };
+
+  _initialAuthPromise.then(function () {
+    document.dispatchEvent(new Event('auth:ready'));
+  });
 }

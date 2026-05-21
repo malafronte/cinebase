@@ -278,6 +278,10 @@ window.updateNavbarCinema = updateCinemaDisplay;
 window.initializeNavbar = initializeNavbar;
 
 document.addEventListener('components:loaded', initializeNavbar);
+document.addEventListener('auth:changed', function () {
+  updateNavbarAuthUI();
+  updateFooterAuthUI();
+});
 document.addEventListener('cinema:changed', function (event) {
   updateCinemaDisplay(event.detail?.cinemaName || null);
 });

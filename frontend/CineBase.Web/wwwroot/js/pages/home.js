@@ -16,6 +16,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   await loadFeaturedFilms();
 });
 
+document.addEventListener('auth:changed', () => {
+  if (!featuredEntries.length) return;
+  updateFeaturedDisplay(currentFeaturedIndex);
+});
+
 async function loadFeaturedFilms() {
   const featuredGrid = document.getElementById("featured-grid");
   if (!featuredGrid) return;

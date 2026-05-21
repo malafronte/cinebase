@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Net;
 using FilmAPI.Data;
 using FilmAPI.DTO;
 using FilmAPI.Model;
@@ -156,7 +157,7 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
 
     private HttpClient CreateCanonicalApiClient()
     {
-        return CreateDefaultClient(new CanonicalApiPathPrefixHandler());
+        return CreateDefaultClient(new CanonicalApiPathPrefixHandler(), new CookieContainerHandler());
     }
 
     public FakeStripePaymentGateway StripeGateway => _stripeGateway;
@@ -271,6 +272,36 @@ internal sealed class CanonicalApiPathPrefixHandler : DelegatingHandler
         }
 
         return false;
+    }
+}
+
+internal sealed class CookieContainerHandler : DelegatingHandler
+{
+    private readonly CookieContainer _cookies = new();
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        if (request.RequestUri is not null)
+        {
+            var cookieHeader = _cookies.GetCookieHeader(request.RequestUri);
+            if (!string.IsNullOrWhiteSpace(cookieHeader))
+            {
+                request.Headers.Remove("Cookie");
+                request.Headers.TryAddWithoutValidation("Cookie", cookieHeader);
+            }
+        }
+
+        var response = await base.SendAsync(request, cancellationToken);
+
+        if (request.RequestUri is not null && response.Headers.TryGetValues("Set-Cookie", out var setCookieValues))
+        {
+            foreach (var setCookie in setCookieValues)
+            {
+                _cookies.SetCookies(request.RequestUri, setCookie);
+            }
+        }
+
+        return response;
     }
 }
 

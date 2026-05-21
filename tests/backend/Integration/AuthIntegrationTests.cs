@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using FilmAPI.Data;
 using FilmAPI.DTO;
 using FilmAPI.Model;
@@ -167,6 +168,8 @@ public class AuthIntegrationTests : IClassFixture<CustomWebApplicationFactory>
         var payload = await loginResponse.Content.ReadFromJsonAsync<AuthResponseDTO>();
         Assert.NotNull(payload);
         Assert.Equal("verify@test.com", payload.User.Email);
+        Assert.True(loginResponse.Headers.TryGetValues("Set-Cookie", out var loginCookies));
+        Assert.Contains(loginCookies, value => value.Contains("cinebase_refresh=", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -244,12 +247,16 @@ public class AuthIntegrationTests : IClassFixture<CustomWebApplicationFactory>
         var loginPayload = await loginResponse.Content.ReadFromJsonAsync<AuthResponseDTO>();
         Assert.NotNull(loginPayload);
 
-        var oldRefreshToken = loginPayload.RefreshToken;
+        Assert.True(loginResponse.Headers.TryGetValues("Set-Cookie", out var loginCookies));
+        var oldRefreshToken = ExtractRefreshToken(loginCookies);
+        Assert.NotEmpty(oldRefreshToken);
 
         var refreshRequest = new RefreshTokenRequestDTO
         {
-            RefreshToken = oldRefreshToken
+            DeviceId = "web-default"
         };
+
+        AddAllowedOriginHeaders(client);
 
         var refreshResponse = await client.PostAsJsonAsync("/auth/refresh", refreshRequest);
 
@@ -257,8 +264,10 @@ public class AuthIntegrationTests : IClassFixture<CustomWebApplicationFactory>
         var refreshPayload = await refreshResponse.Content.ReadFromJsonAsync<AuthResponseDTO>();
         Assert.NotNull(refreshPayload);
         Assert.NotEmpty(refreshPayload.AccessToken);
-        Assert.NotEmpty(refreshPayload.RefreshToken);
-        Assert.NotEqual(oldRefreshToken, refreshPayload.RefreshToken);
+        Assert.True(refreshResponse.Headers.TryGetValues("Set-Cookie", out var refreshCookies));
+        var newRefreshToken = ExtractRefreshToken(refreshCookies);
+        Assert.NotEmpty(newRefreshToken);
+        Assert.NotEqual(oldRefreshToken, newRefreshToken);
 
         using (var scope = _factory.Services.CreateScope())
         {
@@ -267,12 +276,15 @@ public class AuthIntegrationTests : IClassFixture<CustomWebApplicationFactory>
                 .Where(rt => rt.UserId == verifyUser.Id)
                 .ToListAsync();
 
-            Assert.DoesNotContain(storedTokens, rt => rt.Token == oldRefreshToken || rt.Token == refreshPayload.RefreshToken);
+            Assert.DoesNotContain(storedTokens, rt => rt.Token == oldRefreshToken || rt.Token == newRefreshToken);
             Assert.Contains(storedTokens, rt => rt.Token == RefreshTokenProtector.HashToken(oldRefreshToken) && rt.RevokedAt != null);
-            Assert.Contains(storedTokens, rt => rt.Token == RefreshTokenProtector.HashToken(refreshPayload.RefreshToken) && rt.RevokedAt == null);
+            Assert.Contains(storedTokens, rt => rt.Token == RefreshTokenProtector.HashToken(newRefreshToken) && rt.RevokedAt == null);
         }
 
-        var reuseResponse = await client.PostAsJsonAsync("/auth/refresh", new RefreshTokenRequestDTO { RefreshToken = oldRefreshToken });
+        var reuseClient = _factory.CreateAnonymousClient();
+        reuseClient.DefaultRequestHeaders.TryAddWithoutValidation("Cookie", $"{AuthCookieService.RefreshTokenCookieName}={oldRefreshToken}");
+        AddAllowedOriginHeaders(reuseClient);
+        var reuseResponse = await reuseClient.PostAsJsonAsync("/auth/refresh", new RefreshTokenRequestDTO { DeviceId = "web-default" });
         Assert.Equal(HttpStatusCode.Unauthorized, reuseResponse.StatusCode);
     }
 
@@ -281,6 +293,7 @@ public class AuthIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     {
         await _factory.ResetDatabaseAsync();
         var client = _factory.CreateAnonymousClient();
+        AddAllowedOriginHeaders(client);
 
         var refreshRequest = new RefreshTokenRequestDTO
         {
@@ -306,14 +319,22 @@ public class AuthIntegrationTests : IClassFixture<CustomWebApplicationFactory>
         })).Content.ReadFromJsonAsync<AuthResponseDTO>();
         Assert.NotNull(registerPayload);
 
-        var refreshToken = registerPayload.RefreshToken;
+        var loginResponse = await client.PostAsJsonAsync("/auth/login", new LoginRequestDTO
+        {
+            Email = "logout@test.com",
+            Password = "Password123!"
+        });
+        Assert.True(loginResponse.Headers.TryGetValues("Set-Cookie", out var loginCookies));
+        var refreshToken = ExtractRefreshToken(loginCookies);
 
         var logoutRequest = new RefreshTokenRequestDTO
         {
-            RefreshToken = refreshToken
+            DeviceId = "web-default"
         };
 
         var logoutClient = _factory.CreateAnonymousClient();
+        logoutClient.DefaultRequestHeaders.TryAddWithoutValidation("Cookie", $"{AuthCookieService.RefreshTokenCookieName}={refreshToken}");
+        AddAllowedOriginHeaders(logoutClient);
         var logoutResponse = await logoutClient.PostAsJsonAsync("/auth/logout", logoutRequest);
 
         Assert.Equal(HttpStatusCode.OK, logoutResponse.StatusCode);
@@ -321,8 +342,66 @@ public class AuthIntegrationTests : IClassFixture<CustomWebApplicationFactory>
         var repeatedLogoutResponse = await logoutClient.PostAsJsonAsync("/auth/logout", logoutRequest);
         Assert.Equal(HttpStatusCode.OK, repeatedLogoutResponse.StatusCode);
 
-        var reuseResponse = await client.PostAsJsonAsync("/auth/refresh", new RefreshTokenRequestDTO { RefreshToken = refreshToken });
+        var reuseClient = _factory.CreateAnonymousClient();
+        reuseClient.DefaultRequestHeaders.TryAddWithoutValidation("Cookie", $"{AuthCookieService.RefreshTokenCookieName}={refreshToken}");
+        AddAllowedOriginHeaders(reuseClient);
+        var reuseResponse = await reuseClient.PostAsJsonAsync("/auth/refresh", new RefreshTokenRequestDTO { DeviceId = "web-default" });
         Assert.Equal(HttpStatusCode.Unauthorized, reuseResponse.StatusCode);
+    }
+
+    [Fact]
+    public async Task A13_LoginRefreshLogout_UseCookieBasedSessionContract()
+    {
+        await _factory.ResetDatabaseAsync();
+        await CreateVerifiedUserAsync("cookie@test.com", "Password123!", "Cookie", "User");
+        var client = _factory.CreateAnonymousClient();
+
+        var loginResponse = await client.PostAsJsonAsync("/auth/login", new LoginRequestDTO
+        {
+            Email = "cookie@test.com",
+            Password = "Password123!",
+            DeviceId = "cookie-device"
+        });
+
+        Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
+        var loginBody = await loginResponse.Content.ReadAsStringAsync();
+        Assert.True(loginResponse.Headers.TryGetValues("Set-Cookie", out var loginCookies));
+        var loginSetCookie = string.Join("\n", loginCookies);
+        Assert.Contains("cinebase_refresh=", loginSetCookie, StringComparison.Ordinal);
+        Assert.Contains("HttpOnly", loginSetCookie, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("SameSite=Strict", loginSetCookie, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Path=/api/auth", loginSetCookie, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("refreshToken", loginBody, StringComparison.OrdinalIgnoreCase);
+
+        AddAllowedOriginHeaders(client);
+        var refreshResponse = await client.PostAsJsonAsync("/auth/refresh", new RefreshTokenRequestDTO { DeviceId = "cookie-device" });
+        Assert.Equal(HttpStatusCode.OK, refreshResponse.StatusCode);
+        var refreshBody = await refreshResponse.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("refreshToken", refreshBody, StringComparison.OrdinalIgnoreCase);
+
+        var logoutResponse = await client.PostAsJsonAsync("/auth/logout", new RefreshTokenRequestDTO { DeviceId = "cookie-device" });
+        Assert.Equal(HttpStatusCode.OK, logoutResponse.StatusCode);
+        Assert.True(logoutResponse.Headers.TryGetValues("Set-Cookie", out var logoutCookies));
+        Assert.Contains(logoutCookies, value => value.Contains("cinebase_refresh=", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A14_Refresh_RejectsRequestWithoutAllowedOriginOrReferer()
+    {
+        await _factory.ResetDatabaseAsync();
+        await CreateVerifiedUserAsync("origin@test.com", "Password123!", "Origin", "Guard");
+        var client = _factory.CreateAnonymousClient();
+
+        var loginResponse = await client.PostAsJsonAsync("/auth/login", new LoginRequestDTO
+        {
+            Email = "origin@test.com",
+            Password = "Password123!",
+            DeviceId = "origin-device"
+        });
+        Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
+
+        var refreshResponse = await client.PostAsJsonAsync("/auth/refresh", new RefreshTokenRequestDTO { DeviceId = "origin-device" });
+        Assert.Equal(HttpStatusCode.Forbidden, refreshResponse.StatusCode);
     }
 
     [Fact]
@@ -425,5 +504,28 @@ public class AuthIntegrationTests : IClassFixture<CustomWebApplicationFactory>
         var uri = new Uri(url);
         var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
         return query["token"] ?? string.Empty;
+    }
+
+    private static string ExtractRefreshToken(IEnumerable<string> setCookieHeaders)
+    {
+        foreach (var header in setCookieHeaders)
+        {
+            var parts = header.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            var cookie = parts.FirstOrDefault(part => part.StartsWith(AuthCookieService.RefreshTokenCookieName + "=", StringComparison.Ordinal));
+            if (cookie is not null)
+            {
+                return Uri.UnescapeDataString(cookie[(AuthCookieService.RefreshTokenCookieName.Length + 1)..]);
+            }
+        }
+
+        return string.Empty;
+    }
+
+    private static void AddAllowedOriginHeaders(HttpClient client)
+    {
+        client.DefaultRequestHeaders.Remove("Origin");
+        client.DefaultRequestHeaders.Remove("Referer");
+        client.DefaultRequestHeaders.Add("Origin", "http://localhost:5001");
+        client.DefaultRequestHeaders.Add("Referer", "http://localhost:5001/");
     }
 }

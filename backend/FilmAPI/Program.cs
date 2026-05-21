@@ -117,6 +117,7 @@ builder.Services.AddCors(options =>
         policy.WithOrigins(allowedCorsOrigins)
               .AllowAnyHeader()
               .AllowAnyMethod()
+              .AllowCredentials()
               .WithExposedHeaders("Authorization");
     });
 });

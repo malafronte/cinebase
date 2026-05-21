@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using FilmAPI.Data;
 using FilmAPI.DTO;
 using FilmAPI.Model;
@@ -52,13 +53,20 @@ public class ApiCanonicalNamespaceIntegrationTests : IClassFixture<CustomWebAppl
             Password = "Password123!"
         });
         loginResponse.EnsureSuccessStatusCode();
-        var loginPayload = await loginResponse.Content.ReadFromJsonAsync<AuthResponseDTO>();
+        var loginBody = await loginResponse.Content.ReadAsStringAsync();
+        var loginPayload = JsonSerializer.Deserialize<AuthResponseDTO>(loginBody, new JsonSerializerOptions
+        {
+            PropertyNameCaseInsensitive = true
+        });
         Assert.NotNull(loginPayload);
         Assert.Equal("api-auth@test.com", loginPayload.User.Email);
+        Assert.DoesNotContain("refreshToken", loginBody, StringComparison.OrdinalIgnoreCase);
 
+        client.DefaultRequestHeaders.Add("Origin", "http://localhost:5001");
+        client.DefaultRequestHeaders.Add("Referer", "http://localhost:5001/");
         var refreshResponse = await client.PostAsJsonAsync("/api/auth/refresh", new RefreshTokenRequestDTO
         {
-            RefreshToken = loginPayload.RefreshToken
+            DeviceId = "web-default"
         });
         refreshResponse.EnsureSuccessStatusCode();
         var refreshPayload = await refreshResponse.Content.ReadFromJsonAsync<AuthResponseDTO>();

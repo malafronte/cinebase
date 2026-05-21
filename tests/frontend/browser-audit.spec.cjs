@@ -32,6 +32,32 @@ function roleLabel(role) {
   return labels[role] || role;
 }
 
+function createAuthSession(role, userOverrides = {}) {
+  const user = {
+    id: role === 'cinemastaff' ? 3 : 1,
+    email: `${role}@cinebase.test`,
+    nome: role === 'admin' ? 'Mario' : 'Utente',
+    cognome: role === 'admin' ? 'Rossi' : 'Cinema',
+    ruolo: roleLabel(role),
+    ...userOverrides
+  };
+
+  return {
+    role,
+    accessToken: createToken(role),
+    refreshToken: `refresh-${role}-${user.id}`,
+    user
+  };
+}
+
+function buildRefreshCookie(refreshToken) {
+  return `cinebase_refresh=${refreshToken}; Path=/api/auth; HttpOnly; SameSite=Strict`;
+}
+
+function buildExpiredRefreshCookie() {
+  return 'cinebase_refresh=; Path=/api/auth; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=0; HttpOnly; SameSite=Strict';
+}
+
 function iso(dayOffset, hour, minute) {
   const now = new Date();
   return new Date(Date.UTC(
@@ -269,6 +295,15 @@ function buildState(options = {}) {
     });
   }
 
+  const defaultAuthUser = users.find((item) => String(item.ruolo).toLowerCase() === roleLabel(role).toLowerCase()) || users[0];
+  const authSession = createAuthSession(role, {
+    id: defaultAuthUser.id,
+    email: defaultAuthUser.email,
+    nome: defaultAuthUser.nome,
+    cognome: defaultAuthUser.cognome,
+    ruolo: defaultAuthUser.ruolo
+  });
+
   const seatMaps = {
     100: {
       showId: 100,
@@ -384,6 +419,7 @@ function buildState(options = {}) {
 
   return {
     role,
+    authSession,
     cinemas,
     films,
     saleByCinema,
@@ -397,9 +433,9 @@ function buildState(options = {}) {
       ]
     },
     profile: {
-      email: 'admin@cinebase.test',
-      nome: 'Mario',
-      cognome: 'Rossi',
+      email: authSession.user.email,
+      nome: authSession.user.nome,
+      cognome: authSession.user.cognome,
       telefono: '+39 333 1234567'
     },
     preferredCinema: {
@@ -480,8 +516,10 @@ function buildState(options = {}) {
 }
 
 function corsHeaders() {
+  const origin = arguments[0]?.headers?.().origin || 'http://localhost:5001';
   return {
-    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Origin': origin,
+    'Access-Control-Allow-Credentials': 'true',
     'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization, Idempotency-Key',
     'Cache-Control': 'no-store'
@@ -513,6 +551,16 @@ function paginate(items, page, pageSize) {
 function getRequestJson(route) {
   const data = route.request().postData();
   return data ? JSON.parse(data) : {};
+}
+
+function getRequestCookie(route, cookieName) {
+  const cookieHeader = route.request().headers().cookie || '';
+  return cookieHeader
+    .split(';')
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .map((item) => item.split('='))
+    .find(([name]) => name === cookieName)?.[1] || null;
 }
 
 function normalizePrice(value) {
@@ -772,19 +820,23 @@ function filterManualReviews(state, searchParams) {
   return items;
 }
 
-async function fulfillJson(route, data, status = 200) {
+async function fulfillJson(route, data, status = 200, extraHeaders = {}) {
   await route.fulfill({
     status,
     headers: {
-      ...corsHeaders(),
-      'Content-Type': 'application/json; charset=utf-8'
+      ...corsHeaders(route.request()),
+      'Content-Type': 'application/json; charset=utf-8',
+      ...extraHeaders
     },
     body: JSON.stringify(data)
   });
 }
 
-async function fulfillEmpty(route, status = 204) {
-  const headers = corsHeaders();
+async function fulfillEmpty(route, status = 204, extraHeaders = {}) {
+  const headers = {
+    ...corsHeaders(route.request()),
+    ...extraHeaders
+  };
   if (status === 204) {
     delete headers['Content-Type'];
   }
@@ -907,10 +959,29 @@ async function setupApiRoutes(page, state) {
         await fulfillJson(route, { message: 'Credenziali non valide' }, 401);
         return;
       }
+      state.authSession = createAuthSession('admin', { id: 1, email: 'admin@cinebase.test', nome: 'Mario', cognome: 'Rossi', ruolo: 'Admin' });
       await fulfillJson(route, {
-        accessToken: createToken('admin'),
-        refreshToken: 'refresh-token',
-        user: { id: 1, email: 'admin@cinebase.test', nome: 'Mario', cognome: 'Rossi', ruolo: 'Admin' }
+        accessToken: state.authSession.accessToken,
+        user: clone(state.authSession.user)
+      }, 200, {
+        'Set-Cookie': buildRefreshCookie(state.authSession.refreshToken)
+      });
+      return;
+    }
+
+    if (method === 'POST' && pathname === '/auth/refresh') {
+      const refreshToken = getRequestCookie(route, 'cinebase_refresh');
+      if (!refreshToken || !state.authSession || refreshToken !== state.authSession.refreshToken) {
+        await fulfillJson(route, { message: 'Sessione scaduta' }, 401);
+        return;
+      }
+
+      state.authSession = createAuthSession(state.authSession.role, state.authSession.user);
+      await fulfillJson(route, {
+        accessToken: state.authSession.accessToken,
+        user: clone(state.authSession.user)
+      }, 200, {
+        'Set-Cookie': buildRefreshCookie(state.authSession.refreshToken)
       });
       return;
     }
@@ -922,10 +993,10 @@ async function setupApiRoutes(page, state) {
         return;
       }
       await fulfillJson(route, {
-        accessToken: createToken('user'),
-        refreshToken: 'refresh-token',
-        user: { id: 99, email: body.email, nome: body.nome, cognome: body.cognome, ruolo: 'User' }
-      }, 201);
+        email: body.email,
+        requiresEmailVerification: true,
+        message: 'Ti abbiamo inviato un link di verifica. Conferma la tua email per attivare l\'account.'
+      });
       return;
     }
 
@@ -945,7 +1016,10 @@ async function setupApiRoutes(page, state) {
     }
 
     if (method === 'POST' && pathname === '/auth/logout') {
-      await fulfillJson(route, { success: true });
+      state.authSession = null;
+      await fulfillJson(route, { success: true }, 200, {
+        'Set-Cookie': buildExpiredRefreshCookie()
+      });
       return;
     }
 
@@ -953,7 +1027,7 @@ async function setupApiRoutes(page, state) {
       await route.fulfill({
         status: 200,
         headers: {
-          ...corsHeaders(),
+          ...corsHeaders(route.request()),
           'Content-Type': 'text/html; charset=utf-8'
         },
         body: '<!DOCTYPE html><html><body>Mock external login start</body></html>'
@@ -967,11 +1041,26 @@ async function setupApiRoutes(page, state) {
         await fulfillJson(route, { message: 'Codice di scambio non valido o scaduto. Riprova il login.' }, 400);
         return;
       }
+      state.authSession = createAuthSession('user', {
+        id: 4,
+        email: 'social.only@cinebase.test',
+        nome: 'Sara',
+        cognome: 'Neri',
+        ruolo: 'User'
+      });
+      state.profile = {
+        ...state.profile,
+        email: state.authSession.user.email,
+        nome: state.authSession.user.nome,
+        cognome: state.authSession.user.cognome
+      };
+      state.accountSecurity.localCredentialsEnabled = false;
       await fulfillJson(route, {
-        accessToken: createToken('user'),
-        refreshToken: 'refresh-token',
-        user: { id: 4, email: 'social.only@cinebase.test', nome: 'Sara', cognome: 'Neri', ruolo: 'User' },
+        accessToken: state.authSession.accessToken,
+        user: clone(state.authSession.user),
         requiresLegalAcceptance: body.code === 'need-legal'
+      }, 200, {
+        'Set-Cookie': buildRefreshCookie(state.authSession.refreshToken)
       });
       return;
     }
@@ -999,7 +1088,7 @@ async function setupApiRoutes(page, state) {
       await route.fulfill({
         status: 200,
         headers: {
-          ...corsHeaders(),
+          ...corsHeaders(route.request()),
           'Content-Type': 'application/pdf'
         },
         body: Buffer.from('%PDF-1.4\n% Mock PDF\n', 'utf8')
@@ -1800,7 +1889,13 @@ function attachDiagnostics(page) {
     if (errorText === 'net::ERR_ABORTED' && request.method() === 'DELETE' && request.url().startsWith(`${API_BASE_URL}/`)) {
       return;
     }
+    if (errorText === 'net::ERR_ABORTED' && request.method() === 'POST' && request.url() === `${API_BASE_URL}/auth/refresh`) {
+      return;
+    }
     if (errorText === 'net::ERR_ABORTED' && /youtube-nocookie\.com|player\.vimeo\.com/i.test(request.url())) {
+      return;
+    }
+    if (errorText === 'net::ERR_ABORTED' && /\/accedi/.test(request.url())) {
       return;
     }
     issues.push(`requestfailed: ${request.method()} ${request.url()} :: ${errorText}`);
@@ -1816,23 +1911,60 @@ function attachDiagnostics(page) {
 }
 
 async function seedAuth(page, role, userOverrides = {}) {
-  const token = createToken(role);
-  const user = {
-    id: role === 'cinemastaff' ? 3 : 1,
-    email: `${role}@cinebase.test`,
-    nome: role === 'admin' ? 'Mario' : 'Utente',
-    cognome: role === 'admin' ? 'Rossi' : 'Cinema',
-    ruolo: roleLabel(role),
-    ...userOverrides
-  };
+  const session = createAuthSession(role, userOverrides);
+
+  await page.context().addCookies([{
+    name: 'cinebase_refresh',
+    value: session.refreshToken,
+    url: `${API_ORIGIN}/api/auth/refresh`,
+    httpOnly: true,
+    sameSite: 'Strict'
+  }]);
 
   await page.addInitScript(({ accessToken, userData }) => {
-    window.localStorage.setItem('cb_access_token', accessToken);
-    window.localStorage.setItem('cb_refresh_token', 'refresh-token');
     window.localStorage.setItem('cb_user', JSON.stringify(userData));
     window.localStorage.setItem('cb_device_id', 'audit-device');
     window.localStorage.setItem('cb_cookie_notice_dismissed', '1');
-  }, { accessToken: token, userData: user });
+
+    let authValue;
+    const applyAccessToken = () => {
+      if (authValue && typeof authValue.setAccessToken === 'function') {
+        authValue.setAccessToken(accessToken);
+      }
+    };
+
+    Object.defineProperty(window, 'Auth', {
+      configurable: true,
+      enumerable: true,
+      get() {
+        return authValue;
+      },
+      set(value) {
+        authValue = value;
+        applyAccessToken();
+      }
+    });
+
+    applyAccessToken();
+  }, { accessToken: session.accessToken, userData: session.user });
+}
+
+async function seedCookieOnlyAuth(page, role, userOverrides = {}) {
+  const session = createAuthSession(role, userOverrides);
+
+  await page.context().addCookies([{
+    name: 'cinebase_refresh',
+    value: session.refreshToken,
+    url: `${API_ORIGIN}/api/auth/refresh`,
+    httpOnly: true,
+    sameSite: 'Strict'
+  }]);
+
+  await page.addInitScript(({ userData }) => {
+    window.localStorage.setItem('cb_user', JSON.stringify(userData));
+    window.localStorage.setItem('cb_device_id', 'audit-device');
+    window.localStorage.setItem('cb_cookie_notice_dismissed', '1');
+  }, { userData: session.user });
 }
 
 async function seedAnonymousDefaults(page) {
@@ -2693,6 +2825,56 @@ test.describe('Frontend Browser Audit', () => {
     await page.goto('/account/cancellazione/conferma?token=valid-delete-token', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#status-title')).toContainText('Account cancellato');
     await expect(page.locator('#status-message')).toContainText('cancellato con successo');
+
+    diagnostics();
+  });
+
+  test('protected pages restore session from cookie and render without redirect loop', async ({ page }) => {
+    await seedCookieOnlyAuth(page, 'admin');
+    const diagnostics = attachDiagnostics(page);
+    await setupApiRoutes(page, buildState({ role: 'admin' }));
+
+    await page.goto('/account', { waitUntil: 'domcontentloaded' });
+    await expect(page).not.toHaveURL(/\/accedi/);
+    await expect(page.locator('#user-dropdown')).toBeVisible();
+    await expect(page.locator('.profile-accordion-trigger')).toHaveCount(5);
+
+    diagnostics();
+  });
+
+  test('acquista restores session from cookie and renders seat map', async ({ page }) => {
+    await seedCookieOnlyAuth(page, 'admin');
+    const diagnostics = attachDiagnostics(page);
+    await setupApiRoutes(page, buildState({ role: 'admin' }));
+
+    await page.goto('/prenotazione/posti/100', { waitUntil: 'domcontentloaded' });
+    await expect(page).not.toHaveURL(/\/accedi/);
+    await expect(page.locator('#main-content')).toBeVisible();
+    await expect(page.locator('#show-film-title')).toContainText('Dune: Parte Due');
+
+    diagnostics();
+  });
+
+  test('expired cookie on protected route redirects to login', async ({ page }) => {
+    await page.context().addCookies([{
+      name: 'cinebase_refresh',
+      value: 'expired-token',
+      url: `${API_ORIGIN}/api/auth/refresh`,
+      httpOnly: true,
+      sameSite: 'Strict'
+    }]);
+
+    await page.addInitScript(() => {
+      window.localStorage.setItem('cb_user', JSON.stringify({ id: 1, email: 'admin@cinebase.test', nome: 'Mario', cognome: 'Rossi', ruolo: 'Admin' }));
+      window.localStorage.setItem('cb_device_id', 'audit-device');
+      window.localStorage.setItem('cb_cookie_notice_dismissed', '1');
+    });
+
+    const diagnostics = attachDiagnostics(page);
+    await setupApiRoutes(page, buildState({ role: 'admin' }));
+
+    await page.goto('/account', { waitUntil: 'domcontentloaded' });
+    await page.waitForURL(/\/accedi\?redirect=/);
 
     diagnostics();
   });

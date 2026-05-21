@@ -138,7 +138,7 @@ public class PasswordCredentialsIntegrationTests : IClassFixture<CustomWebApplic
         var loginClient = _factory.CreateAnonymousClient();
         var loginDto = new LoginRequestDTO { Email = "test@test.com", Password = "TestPass1", DeviceId = "test-device" };
         var loginResponse = await loginClient.PostAsJsonAsync("/auth/login", loginDto);
-        var authResult = await loginResponse.Content.ReadFromJsonAsync<AuthResponseDTO>();
+        Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
 
         // Change password
         var client = _factory.CreateAuthenticatedClient("User", userId: 1, email: "test@test.com");
@@ -146,7 +146,9 @@ public class PasswordCredentialsIntegrationTests : IClassFixture<CustomWebApplic
         await client.PostAsJsonAsync("/auth/change-password", changeDto);
 
         // Try to refresh with old token - should fail
-        var refreshDto = new RefreshTokenRequestDTO { RefreshToken = authResult!.RefreshToken, DeviceId = "test-device" };
+        loginClient.DefaultRequestHeaders.Add("Origin", "http://localhost:5001");
+        loginClient.DefaultRequestHeaders.Add("Referer", "http://localhost:5001/");
+        var refreshDto = new RefreshTokenRequestDTO { DeviceId = "test-device" };
         var refreshResponse = await loginClient.PostAsJsonAsync("/auth/refresh", refreshDto);
 
         Assert.Equal(HttpStatusCode.Unauthorized, refreshResponse.StatusCode);
@@ -383,7 +385,7 @@ public class PasswordCredentialsIntegrationTests : IClassFixture<CustomWebApplic
         var loginClient = _factory.CreateAnonymousClient();
         var loginDto = new LoginRequestDTO { Email = "test@test.com", Password = "OldPass1", DeviceId = "dev1" };
         var loginResponse = await loginClient.PostAsJsonAsync("/auth/login", loginDto);
-        var authResult = await loginResponse.Content.ReadFromJsonAsync<AuthResponseDTO>();
+        Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
 
         // Create reset token
         using (var scope = _factory.Services.CreateScope())
@@ -397,7 +399,9 @@ public class PasswordCredentialsIntegrationTests : IClassFixture<CustomWebApplic
         await loginClient.PostAsJsonAsync("/auth/reset-password", dto);
 
         // Old refresh should be invalid
-        var refreshDto = new RefreshTokenRequestDTO { RefreshToken = authResult!.RefreshToken, DeviceId = "dev1" };
+        loginClient.DefaultRequestHeaders.Add("Origin", "http://localhost:5001");
+        loginClient.DefaultRequestHeaders.Add("Referer", "http://localhost:5001/");
+        var refreshDto = new RefreshTokenRequestDTO { DeviceId = "dev1" };
         var refreshResponse = await loginClient.PostAsJsonAsync("/auth/refresh", refreshDto);
         Assert.Equal(HttpStatusCode.Unauthorized, refreshResponse.StatusCode);
     }

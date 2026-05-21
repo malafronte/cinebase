@@ -2,6 +2,48 @@
 
 ## 2026-05-21
 
+### Iterazione 5.3 - Follow-up FASE 4: fix redirect loop pagine protette dopo restore cookie
+
+#### Fixed - Race condition tra restore sessione e redirect eager pagine protette
+- `frontend/CineBase.Web/wwwroot/js/auth.js`: aggiunto `Auth.whenReady()` che restituisce una promise risolta dopo il tentativo di restore sessione iniziale; l'evento `auth:ready` viene ora emesso solo a restore completato
+- `frontend/CineBase.Web/wwwroot/js/pages/acquista.js`, `profilo.js`, `pagamento.js`, `esito-acquisto.js`: aggiunto `await (Auth?.whenReady?.() || Promise.resolve())` prima del controllo `isLoggedIn()`, così il silent refresh via cookie completa prima di decidere il redirect a login
+
+#### Added - Test Playwright per route protette con solo cookie valido
+- `tests/frontend/browser-audit.spec.cjs`: aggiunta `seedCookieOnlyAuth()` per seed con solo cookie valido e `cb_user` senza access token in memoria; aggiunti 3 nuovi test
+
+#### Verified
+- `node --check` su tutti i JS modificati: **OK**
+- `npm run test:browser -- browser-audit.spec.cjs` in `frontend/CineBase.Web`: **37/37 PASS**
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~AuthIntegrationTests|FullyQualifiedName~ExternalAuthIntegrationTests|FullyQualifiedName~PasswordCredentialsIntegrationTests|FullyQualifiedName~AdminUserSecurityIntegrationTests|FullyQualifiedName~ApiCanonicalNamespaceIntegrationTests|FullyQualifiedName~CorsConfigurationIntegrationTests" --verbosity minimal`: **111/111 PASS**
+
+### Iterazione 5.3 - FASE 4 completata: migrazione auth a memoria + cookie HttpOnly
+
+#### Changed - Contratto auth cookie-based senza uscire dal modello API-first
+- `backend/FilmAPI/DTO/AuthDTO.cs`: `AuthResponseDTO.RefreshToken` non viene più serializzato nel body JSON pubblico; `RefreshTokenRequestDTO.RefreshToken` resta opzionale solo come fallback legacy temporaneo durante la migrazione
+- `backend/FilmAPI/Services/AuthCookieService.cs`: introdotto helper centralizzato per il cookie `cinebase_refresh`, con policy host-only, `HttpOnly`, `SameSite=Strict`, `Path=/api/auth` e `Secure` fuori da `Development`
+- `backend/FilmAPI/Services/AuthRequestGuard.cs`: aggiunto controllo `Origin`/`Referer` allowlist sugli endpoint auth cookie-based per mitigazione CSRF leggera e coerente con la topologia `direct-backend`
+- `backend/FilmAPI/Endpoints/AuthEndpoints.cs`: `login`, `refresh`, `logout` ed `external/exchange` emettono/consumano il refresh token via cookie; `refresh` e `logout` applicano il nuovo guard `Origin`/`Referer`; il fallback JSON del refresh token resta solo per client legacy in transizione
+- `backend/FilmAPI/Program.cs`: la policy CORS abilita ora `AllowCredentials()` per supportare il refresh cookie-based senza aprire CORS generico
+
+#### Changed - Frontend auth riallineato a token in memoria + silent refresh
+- `frontend/CineBase.Web/wwwroot/js/auth.js`: l'access token vive solo in memoria, i vecchi `cb_access_token` e `cb_refresh_token` vengono rimossi, `login`/`refresh`/`logout` usano `credentials: 'include'` e viene emesso l'evento `auth:changed`
+- `frontend/CineBase.Web/wwwroot/js/api.js`: `credentials: 'include'` viene applicato automaticamente solo agli endpoint auth che dipendono dal refresh cookie; le API business restano su bearer token nel solo header `Authorization`
+- `frontend/CineBase.Web/wwwroot/js/route-guard.js`: il bootstrap auth non dipende più dal refresh token persistito e tenta il silent refresh quando serve per sopravvivere al reload
+- `frontend/CineBase.Web/wwwroot/js/pages/social-login-complete.js` e `frontend/CineBase.Web/wwwroot/js/navbar.js`: completamento social e UI condivisa navbar/footer sono stati riallineati al nuovo ciclo di vita auth in-memory
+- `frontend/CineBase.Web/wwwroot/js/legal-config.js` e `frontend/CineBase.Web/wwwroot/cookie.html`: disclosure storage/cookie aggiornata al nuovo modello
+
+#### Fixed - Harness e regressioni automatiche riallineati al nuovo contratto
+- `tests/backend/Integration/CustomWebApplicationFactory.cs`: corretto l'ordine degli handler così il `CookieContainer` conserva e reinvia i cookie con `Path=/api/auth` anche con prefix canonical `/api`
+- `tests/backend/Integration/AuthIntegrationTests.cs`, `ExternalAuthIntegrationTests.cs`, `ApiCanonicalNamespaceIntegrationTests.cs`, `AdminUserSecurityIntegrationTests.cs`, `PasswordCredentialsIntegrationTests.cs`, `CorsConfigurationIntegrationTests.cs`: test riallineati a cookie `HttpOnly`, guard `Origin/Referer`, assenza di `refreshToken` nel body JSON e CORS con `Access-Control-Allow-Credentials: true`
+- `tests/frontend/browser-audit.spec.cjs`: mock auth riallineati a `Set-Cookie`, refresh via cookie, access token solo in memoria, seed browser senza token in `localStorage` e diagnostica Playwright resa robusta ai `refresh` abortiti durante redirect anonimi
+
+#### Verified
+- `node --check tests/frontend/browser-audit.spec.cjs`: **OK**
+- `node --check frontend/CineBase.Web/wwwroot/js/auth.js && node --check frontend/CineBase.Web/wwwroot/js/api.js && node --check frontend/CineBase.Web/wwwroot/js/route-guard.js`: **OK**
+- `dotnet build tests/backend/FilmAPI.Tests.csproj`: **OK**
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~AuthIntegrationTests|FullyQualifiedName~ExternalAuthIntegrationTests|FullyQualifiedName~PasswordCredentialsIntegrationTests|FullyQualifiedName~AdminUserSecurityIntegrationTests|FullyQualifiedName~ApiCanonicalNamespaceIntegrationTests|FullyQualifiedName~CorsConfigurationIntegrationTests" --verbosity minimal`: **111/111 PASS**
+- `npm run test:browser -- browser-audit.spec.cjs` in `frontend/CineBase.Web`: **34/34 PASS**
+
 ### Iterazione 5.3 - FASE 3 completata: hardening backend auth, segreti, log e token storage
 
 #### Fixed - Fail-fast JWT e semantica expiry coerente

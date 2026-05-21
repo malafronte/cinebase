@@ -14,7 +14,7 @@ public class CorsConfigurationIntegrationTests : IClassFixture<CustomWebApplicat
     }
 
     [Fact]
-    public async Task CORS1_AllowedOrigin_SimpleApiRequest_ReturnsAllowOrigin_And_NoCredentials()
+    public async Task CORS1_AllowedOrigin_SimpleApiRequest_ReturnsAllowOrigin_And_Credentials()
     {
         await _factory.ResetDatabaseAsync();
 
@@ -27,7 +27,7 @@ public class CorsConfigurationIntegrationTests : IClassFixture<CustomWebApplicat
         response.EnsureSuccessStatusCode();
         Assert.Equal("http://localhost:5001", GetRequiredHeader(response, "Access-Control-Allow-Origin"));
         Assert.Contains("Authorization", GetRequiredHeader(response, "Access-Control-Expose-Headers"), StringComparison.OrdinalIgnoreCase);
-        Assert.False(response.Headers.Contains("Access-Control-Allow-Credentials"));
+        Assert.Equal("true", GetRequiredHeader(response, "Access-Control-Allow-Credentials"));
     }
 
     [Fact]
@@ -64,7 +64,7 @@ public class CorsConfigurationIntegrationTests : IClassFixture<CustomWebApplicat
         var allowedHeaders = GetRequiredHeader(response, "Access-Control-Allow-Headers");
         Assert.Contains("authorization", allowedHeaders, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("content-type", allowedHeaders, StringComparison.OrdinalIgnoreCase);
-        Assert.False(response.Headers.Contains("Access-Control-Allow-Credentials"));
+        Assert.Equal("true", GetRequiredHeader(response, "Access-Control-Allow-Credentials"));
     }
 
     [Fact]

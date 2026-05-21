@@ -250,6 +250,7 @@ function createPrivacySection() {
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
+  await (Auth?.whenReady?.() || Promise.resolve());
   if (!Auth?.isLoggedIn?.()) {
     const redirectUrl = window.location.pathname + window.location.search;
     if (Auth?.redirectToLogin) {

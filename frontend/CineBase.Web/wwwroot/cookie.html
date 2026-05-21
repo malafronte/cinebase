@@ -74,11 +74,12 @@
         </section>
 
         <section>
-          <h2 class="text-lg font-bold text-brand-on-surface mb-3">2. Tecnologie di Storage Locale (localStorage)</h2>
+          <h2 class="text-lg font-bold text-brand-on-surface mb-3">2. Tecnologie di Storage Locale e Cookie Tecnici</h2>
           <p>
             CineBase utilizza <code>localStorage</code>, una tecnologia di memorizzazione lato browser,
-            per conservare temporaneamente dati necessari all'autenticazione e alle preferenze dell'utente.
-            Queste tecnologie sono assimilate ai cookie sotto il profilo funzionale e normativo.
+            per conservare temporaneamente preferenze e metadati non sensibili. Per il rinnovo sessione,
+            CineBase usa inoltre un cookie tecnico <code>HttpOnly</code> host-only sul backend, mentre
+            l'access token applicativo resta solo in memoria runtime e non viene persistito nel browser.
           </p>
 
           <div class="overflow-x-auto mt-3">

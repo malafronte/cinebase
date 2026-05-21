@@ -48,8 +48,6 @@ var RouteGuard = (function () {
   PAGE_PERMISSIONS[N.ADMIN_UTENTI] = { roles: ['admin'], authRequired: true };
   PAGE_PERMISSIONS[N.ADMIN_RIMBORSI] = { roles: powerRoles, authRequired: true };
 
-  var ACCESS_TOKEN_KEY = 'cb_access_token';
-  var REFRESH_TOKEN_KEY = 'cb_refresh_token';
   var AUTH_READY_EVENT = 'auth:ready';
   var guardState = {
     initialized: false,
@@ -90,19 +88,9 @@ var RouteGuard = (function () {
   }
 
   function getAccessToken() {
-    try {
-      return localStorage.getItem(ACCESS_TOKEN_KEY);
-    } catch (e) {
-      return null;
-    }
-  }
-
-  function getRefreshToken() {
-    try {
-      return localStorage.getItem(REFRESH_TOKEN_KEY);
-    } catch (e) {
-      return null;
-    }
+    var auth = getAuthSafe();
+    if (!auth || typeof auth.getAccessToken !== 'function') return null;
+    return auth.getAccessToken();
   }
 
   function getAuthSafe() {
@@ -203,7 +191,6 @@ var RouteGuard = (function () {
   async function tryProactiveRefresh() {
     var auth = getAuthSafe();
     if (!auth || typeof auth.refreshAccessToken !== 'function') return false;
-    if (!getRefreshToken()) return false;
 
     try {
       await auth.refreshAccessToken();
@@ -255,7 +242,6 @@ var RouteGuard = (function () {
   async function ensureAuthReadyForRefresh(permission) {
     if (!isGuardedPermission(permission)) return;
     if (isTokenValid()) return;
-    if (!getRefreshToken()) return;
     if (getAuthSafe()) return;
 
     await whenAuthReady(1500);

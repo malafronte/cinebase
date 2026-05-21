@@ -445,20 +445,19 @@ public class AdminUserSecurityIntegrationTests : IClassFixture<CustomWebApplicat
     {
         await _factory.ResetDatabaseAsync(SeedUsersAsync);
 
-        var userClient = _factory.CreateUserClient(userId: 2);
+        var userClient = _factory.CreateAnonymousClient();
         var loginDto = new LoginRequestDTO { Email = "user@test.com", Password = "UserPass1" };
         var loginResponse = await userClient.PostAsJsonAsync("/auth/login", loginDto);
-        var authResponse = await loginResponse.Content.ReadFromJsonAsync<AuthResponseDTO>();
-        Assert.NotNull(authResponse);
+        Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
 
         var adminClient = _factory.CreateAdminClient(userId: 1);
         var dto = new UpdateRuoloDTO { NuovoRuolo = "PowerUser" };
         var roleResponse = await adminClient.PutAsJsonAsync("/admin/utenti/2/ruolo", dto);
         Assert.Equal(HttpStatusCode.OK, roleResponse.StatusCode);
 
-        var refreshClient = _factory.CreateAnonymousClient();
-        var refreshDto = new { refreshToken = authResponse.RefreshToken, deviceId = "web-default" };
-        var refreshResponse = await refreshClient.PostAsJsonAsync("/auth/refresh", refreshDto);
+        userClient.DefaultRequestHeaders.Add("Origin", "http://localhost:5001");
+        userClient.DefaultRequestHeaders.Add("Referer", "http://localhost:5001/");
+        var refreshResponse = await userClient.PostAsJsonAsync("/auth/refresh", new RefreshTokenRequestDTO { DeviceId = "web-default" });
 
         Assert.Equal(HttpStatusCode.Unauthorized, refreshResponse.StatusCode);
     }

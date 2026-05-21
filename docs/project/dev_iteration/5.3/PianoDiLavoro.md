@@ -35,7 +35,7 @@ Portare CineBase da uno stato "funzionante ma poco hardenizzato" a uno stato in 
 | FASE 2.3.4 - Regression suite e documentazione pricing | **Completata** | Test automatici e documentazione operativa consolidano il nuovo pricing base e preparano le future scontistiche. Deliverable: `FASE2_3_4_RegressionSuiteDocumentazionePricing.md`, 14 nuovi test, guardrail FE18. Suite backend: **476/476 PASS**; follow-up 2026-05-21: browser audit Playwright **34/34 PASS**, `PG22` rafforzato sul range atteso e nuovo guardrail `CH29` sul timestamp UTC della seat map |
 | FASE 2.3.5 - Distinzione visiva stati mappa posti | **Completata** | La piantina `/prenotazione/posti/{showId}` usa ora colori ad alto contrasto in light/dark per `Disponibile`, `Riservato in attesa` e `Venduto`, con simboli grafici distinti per hold e venduto, marker accessibilità compatibile con tutti gli stati e guardrail browser sul rendering visivo; audit Playwright completo **34/34 PASS** |
 | FASE 3 - Hardening backend auth, segreti, log e token storage | **Completata** | Flusso locale di attivazione account via verifica email consolidato; chiusi fail-fast su segreti JWT, log safe fuori da `Development`, refresh token hashed con backfill legacy, `ClockSkew = TimeSpan.Zero` e logout con revoca server-side verificabile |
-| FASE 4 - Migrazione auth a memoria + cookie HttpOnly | **Proposta** | Adattamento mirato di `auth.js`, `api.js`, `route-guard.js`, CORS e auth endpoints |
+| FASE 4 - Migrazione auth a memoria + cookie HttpOnly | **Completata** | Access token solo in memoria, refresh cookie `HttpOnly` host-only `SameSite=Strict` su `/api/auth`, silent refresh, `credentials: include` solo sugli endpoint auth cookie-based, guard `Origin/Referer`, CORS con credenziali; follow-up fix redirect loop pagine protette con `Auth.whenReady()` e nuovi test cookie-only Playwright. Regressioni backend: **111/111 PASS** subset auth; browser audit: **37/37 PASS** |
 | FASE 5 - Test automatici, smoke multi-topologia e checklist finale | **Proposta** | Regressione su XSS/base rendering, cookie/CORS, preview/prod; prime verifiche browser-based reali già introdotte in repo, ma la chiusura completa della fase resta ancora aperta |
 
 ---
@@ -554,6 +554,24 @@ Applicare lo schema target del tutorial `5.6.3.1` senza alterare l'architettura 
 - il browser sopravvive al reload tramite refresh silenzioso;
 - i preview che devono testare auth restano funzionanti tramite topologia documentata;
 - le richieste protette continuano a usare il contratto API-first.
+
+## Esito
+
+- `backend/FilmAPI/DTO/AuthDTO.cs`: `AuthResponseDTO.RefreshToken` non viene più esposto nel body JSON; `RefreshTokenRequestDTO.RefreshToken` resta opzionale solo come fallback legacy temporaneo.
+- `backend/FilmAPI/Services/AuthCookieService.cs`: introdotto helper dedicato al cookie `cinebase_refresh` con policy `HttpOnly`, host-only, `SameSite=Strict`, `Path=/api/auth` e `Secure` fuori da `Development`.
+- `backend/FilmAPI/Services/AuthRequestGuard.cs`: aggiunto controllo `Origin`/`Referer` allowlist sugli endpoint auth che consumano il cookie di refresh.
+- `backend/FilmAPI/Endpoints/AuthEndpoints.cs`: `login`, `refresh`, `logout` ed `external/exchange` usano ora `Set-Cookie`/cookie request per il refresh token; `refresh` e `logout` applicano il nuovo guard CSRF leggero; il fallback body `refreshToken` resta solo per compatibilità di migrazione.
+- `backend/FilmAPI/Program.cs`: la policy CORS abilita `AllowCredentials()`, coerentemente con il refresh cookie-based sugli origin frontend consentiti.
+- `frontend/CineBase.Web/wwwroot/js/auth.js`: l'access token vive solo in memoria, i token legacy in `localStorage` vengono rimossi, `refresh`/`logout`/`login` usano `credentials: 'include'` e lo stato auth notifica il resto dell'app tramite `auth:changed`.
+- `frontend/CineBase.Web/wwwroot/js/api.js`: il cookie viene usato solo sugli endpoint auth dedicati, mentre le API business continuano a dipendere da `Authorization: Bearer <access token>` in piena coerenza con il modello API-first.
+- `frontend/CineBase.Web/wwwroot/js/route-guard.js`: bootstrap auth e reload usano silent refresh proattivo senza più dipendere da un refresh token accessibile da JavaScript.
+- `frontend/CineBase.Web/wwwroot/js/pages/social-login-complete.js` e `frontend/CineBase.Web/wwwroot/js/navbar.js`: completion social e UI auth condivisa sono state riallineate al nuovo ciclo di vita in-memory + cookie.
+- `frontend/CineBase.Web/wwwroot/js/legal-config.js` e `frontend/CineBase.Web/wwwroot/cookie.html`: disclosure storage/cookie aggiornata al nuovo modello.
+- `tests/backend/Integration/CustomWebApplicationFactory.cs`: il harness conserva e reinvia correttamente i cookie anche con prefix canonical `/api` grazie all'ordine corretto degli handler.
+- `tests/backend/Integration/AuthIntegrationTests.cs`, `ExternalAuthIntegrationTests.cs`, `ApiCanonicalNamespaceIntegrationTests.cs`, `AdminUserSecurityIntegrationTests.cs`, `PasswordCredentialsIntegrationTests.cs`, `CorsConfigurationIntegrationTests.cs`: regressioni backend riallineate a cookie `HttpOnly`, `Origin/Referer` e CORS con credenziali.
+- `tests/frontend/browser-audit.spec.cjs`: mock auth riallineati a `Set-Cookie`, refresh via cookie, seed browser senza token in `localStorage` e diagnostica robusta ai `refresh` abortiti durante redirect anonimi.
+- Verifiche di chiusura: `dotnet build tests/backend/FilmAPI.Tests.csproj` **OK**; `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~AuthIntegrationTests|FullyQualifiedName~ExternalAuthIntegrationTests|FullyQualifiedName~PasswordCredentialsIntegrationTests|FullyQualifiedName~AdminUserSecurityIntegrationTests|FullyQualifiedName~ApiCanonicalNamespaceIntegrationTests|FullyQualifiedName~CorsConfigurationIntegrationTests" --verbosity minimal` **111/111 PASS**; `node --check tests/frontend/browser-audit.spec.cjs` **OK**; `node --check frontend/CineBase.Web/wwwroot/js/auth.js && node --check frontend/CineBase.Web/wwwroot/js/api.js && node --check frontend/CineBase.Web/wwwroot/js/route-guard.js` **OK**; `npm run test:browser -- browser-audit.spec.cjs` in `frontend/CineBase.Web` **34/34 PASS**.
+- **Follow-up 2026-05-21 su redirect loop pagine protette**: le pagine `acquista.js`, `profilo.js`, `pagamento.js` ed `esito-acquisto.js` attendono ora `Auth.whenReady()` prima di controllare `isLoggedIn()`, così che il restore silenzioso via cookie abbia il tempo di completarsi. Aggiunti 3 nuovi test Playwright per route protette con solo cookie valido (`/account`, `/prenotazione/posti/100`) e per il caso cookie scaduto. Browser audit completo: **37/37 PASS**; backend auth: **111/111 PASS**.
 
 ---
 

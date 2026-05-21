@@ -27,6 +27,10 @@ function onTokenRefreshed(token) {
   refreshSubscribers = [];
 }
 
+function shouldIncludeCredentials(endpoint) {
+  return /^\/auth\/(login|refresh|logout|external\/exchange|email-verification\/confirm|email-verification\/resend|forgot-password|reset-password)$/.test(endpoint || '');
+}
+
 function getAuthSafe() {
   return typeof window !== 'undefined' && window.Auth ? window.Auth : null;
 }
@@ -155,6 +159,10 @@ async function apiFetch(endpoint, options = {}) {
       ...(options.headers || {})
     }
   };
+
+  if (shouldIncludeCredentials(endpoint) && !Object.prototype.hasOwnProperty.call(requestOptions, 'credentials')) {
+    requestOptions.credentials = 'include';
+  }
 
   if (hasFormDataBody) {
     delete requestOptions.headers['Content-Type'];
