@@ -130,13 +130,11 @@ Impatto:
 
 ## F4 - Alto
 
-**`JWT_SECRET` ha un fallback hardcoded e prevedibile in più punti del backend.**
+**`JWT_SECRET` aveva un fallback hardcoded e prevedibile in più punti del backend.**
 
 Evidenze principali:
 
-- `backend/FilmAPI/Program.cs:167-169`;
-- `backend/FilmAPI/Services/AuthService.cs:33-37`;
-- `backend/FilmAPI/Services/ExternalAuthService.cs:39-45`.
+- Finding chiuso in FASE 3 il 2026-05-21: il backend ora usa `JwtAuthSettings.LoadFromEnvironment()` con fail-fast all'avvio e senza fallback deboli in `Program.cs`, `AuthService.cs` o `ExternalAuthService.cs`.
 
 Impatto:
 
@@ -151,8 +149,7 @@ Questo finding da solo è sufficiente a richiedere hardening immediato lato back
 
 Evidenze principali:
 
-- `backend/FilmAPI/Program.cs:58-64` usa `.LogTo(Console.WriteLine, LogLevel.Information)`, `.EnableSensitiveDataLogging()` e `.EnableDetailedErrors()` senza guardia di ambiente.
-- `backend/FilmAPI/Services/AuthService.cs:123-125,157-158` cerca refresh token in chiaro nel database.
+- Finding chiuso in FASE 3 il 2026-05-21: `Program.cs` abilita logging EF dettagliato solo in `Development`; inoltre il lookup refresh token non usa più bearer raw come chiave persistita.
 
 Impatto:
 
@@ -161,13 +158,11 @@ Impatto:
 
 ## F6 - Alto
 
-**I refresh token sono memorizzati in chiaro nel database.**
+**I refresh token erano memorizzati in chiaro nel database.**
 
 Evidenze principali:
 
-- `backend/FilmAPI/Model/RefreshToken.cs:11-14` definisce `Token` come stringa persistita;
-- `backend/FilmAPI/Services/AuthService.cs:213-223` salva il refresh token raw;
-- `backend/FilmAPI/Services/ExternalAuthService.cs:396-405` fa lo stesso per login esterno.
+- Finding chiuso in FASE 3 il 2026-05-21: `AuthService.cs` ed `ExternalAuthService.cs` persistono ora solo l'hash SHA-256 del refresh token; `DataSeeder.cs` esegue anche il backfill dei token legacy raw.
 
 Impatto:
 
@@ -176,12 +171,11 @@ Impatto:
 
 ## F7 - Medio
 
-**`logout` frontend/backend non sono perfettamente coerenti e la revoca server-side del refresh token può non avvenire.**
+**`logout` frontend/backend non erano perfettamente coerenti e la revoca server-side del refresh token poteva non avvenire.**
 
 Evidenze principali:
 
-- `backend/FilmAPI/Endpoints/AuthEndpoints.cs:54-58` richiede autorizzazione per `POST /auth/logout`;
-- `frontend/CineBase.Web/wwwroot/js/auth.js:249-258` chiama `logout` senza header `Authorization`.
+- Finding chiuso in FASE 3 il 2026-05-21: `POST /auth/logout` è ora anonimo e revoca il refresh token in base al payload `refreshToken + deviceId`, coerentemente con il frontend attuale pre-cookie.
 
 Impatto:
 
@@ -190,11 +184,11 @@ Impatto:
 
 ## F8 - Medio
 
-**Validazione JWT non allineata all'intento documentato: `ClockSkew` non è esplicito.**
+**Validazione JWT non allineata all'intento documentato: `ClockSkew` non era esplicito.**
 
 Evidenze principali:
 
-- il tutorial propone `ClockSkew = TimeSpan.Zero`, ma `backend/FilmAPI/Program.cs:178-188` non lo imposta.
+- Finding chiuso in FASE 3 il 2026-05-21: `backend/FilmAPI/Program.cs` imposta ora esplicitamente `ClockSkew = TimeSpan.Zero`.
 - `frontend/CineBase.Web/wwwroot/js/auth.js:99-106` e `route-guard.js:235-240` considerano invece il token scaduto esattamente a `exp`.
 
 Impatto:

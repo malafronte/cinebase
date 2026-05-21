@@ -29,6 +29,9 @@ else
 }
 
 var builder = WebApplication.CreateBuilder(args);
+var jwtSettings = JwtAuthSettings.LoadFromEnvironment();
+
+builder.Services.AddSingleton(jwtSettings);
 
 builder.Services.AddSingleton(new FrontendRuntimeConfig(
     Environment.GetEnvironmentVariable("STRIPE_PUBLISHABLE_API_KEY")
@@ -55,13 +58,18 @@ var serverVersion = dbUseAutoDetect
     ? ServerVersion.AutoDetect(connectionString)
     : ServerVersion.Parse(dbServerVersion);
 
-builder.Services.AddDbContext<FilmDbContext>(
-    dbContextOptions => dbContextOptions
-        .UseMySql(connectionString, serverVersion)
-        .LogTo(Console.WriteLine, LogLevel.Information)
-        .EnableSensitiveDataLogging()
-        .EnableDetailedErrors()
-);
+builder.Services.AddDbContext<FilmDbContext>(dbContextOptions =>
+{
+    dbContextOptions.UseMySql(connectionString, serverVersion);
+
+    if (builder.Environment.IsDevelopment())
+    {
+        dbContextOptions
+            .LogTo(Console.WriteLine, LogLevel.Information)
+            .EnableSensitiveDataLogging()
+            .EnableDetailedErrors();
+    }
+});
 
 builder.Services.AddScoped<IRegistaService, RegistaService>();
 builder.Services.AddScoped<IFilmService, FilmService>();
@@ -164,10 +172,6 @@ builder.Services.AddOpenApiDocument(config =>
     config.Version = "v1";
 });
 
-var jwtSecret = Environment.GetEnvironmentVariable("JWT_SECRET") ?? "SuperSecretKeyForCineBaseJWTAuth2026!";
-var jwtIssuer = Environment.GetEnvironmentVariable("JWT_ISSUER") ?? "CineBaseAPI";
-var jwtAudience = Environment.GetEnvironmentVariable("JWT_AUDIENCE") ?? "CineBaseWeb";
-
 builder.Services.AddAuthentication(options =>
 {
     options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
@@ -181,9 +185,10 @@ builder.Services.AddAuthentication(options =>
         ValidateAudience = true,
         ValidateLifetime = true,
         ValidateIssuerSigningKey = true,
-        ValidIssuer = jwtIssuer,
-        ValidAudience = jwtAudience,
-        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecret)),
+        ValidIssuer = jwtSettings.Issuer,
+        ValidAudience = jwtSettings.Audience,
+        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.Secret)),
+        ClockSkew = TimeSpan.Zero,
         RoleClaimType = "role"
     };
     options.Events = new JwtBearerEvents

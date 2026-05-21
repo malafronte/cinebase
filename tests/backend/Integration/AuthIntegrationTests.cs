@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using FilmAPI.Data;
 using FilmAPI.DTO;
 using FilmAPI.Model;
+using FilmAPI.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -259,6 +260,18 @@ public class AuthIntegrationTests : IClassFixture<CustomWebApplicationFactory>
         Assert.NotEmpty(refreshPayload.RefreshToken);
         Assert.NotEqual(oldRefreshToken, refreshPayload.RefreshToken);
 
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<FilmDbContext>();
+            var storedTokens = await db.RefreshTokens
+                .Where(rt => rt.UserId == verifyUser.Id)
+                .ToListAsync();
+
+            Assert.DoesNotContain(storedTokens, rt => rt.Token == oldRefreshToken || rt.Token == refreshPayload.RefreshToken);
+            Assert.Contains(storedTokens, rt => rt.Token == RefreshTokenProtector.HashToken(oldRefreshToken) && rt.RevokedAt != null);
+            Assert.Contains(storedTokens, rt => rt.Token == RefreshTokenProtector.HashToken(refreshPayload.RefreshToken) && rt.RevokedAt == null);
+        }
+
         var reuseResponse = await client.PostAsJsonAsync("/auth/refresh", new RefreshTokenRequestDTO { RefreshToken = oldRefreshToken });
         Assert.Equal(HttpStatusCode.Unauthorized, reuseResponse.StatusCode);
     }
@@ -300,10 +313,13 @@ public class AuthIntegrationTests : IClassFixture<CustomWebApplicationFactory>
             RefreshToken = refreshToken
         };
 
-        var logoutClient = _factory.CreateUserClient();
+        var logoutClient = _factory.CreateAnonymousClient();
         var logoutResponse = await logoutClient.PostAsJsonAsync("/auth/logout", logoutRequest);
 
         Assert.Equal(HttpStatusCode.OK, logoutResponse.StatusCode);
+
+        var repeatedLogoutResponse = await logoutClient.PostAsJsonAsync("/auth/logout", logoutRequest);
+        Assert.Equal(HttpStatusCode.OK, repeatedLogoutResponse.StatusCode);
 
         var reuseResponse = await client.PostAsJsonAsync("/auth/refresh", new RefreshTokenRequestDTO { RefreshToken = refreshToken });
         Assert.Equal(HttpStatusCode.Unauthorized, reuseResponse.StatusCode);
@@ -336,6 +352,49 @@ public class AuthIntegrationTests : IClassFixture<CustomWebApplicationFactory>
         Assert.NotNull(payload);
         Assert.Equal("me@test.com", payload.Email);
         Assert.Equal("MeUser", payload.Nome);
+    }
+
+    [Fact]
+    public async Task A12_SeedAsync_BackfillsLegacyRawRefreshTokensToHashes()
+    {
+        var rawRefreshToken = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(64));
+
+        await _factory.ResetDatabaseAsync(async db =>
+        {
+            var user = new User
+            {
+                Email = "legacy-refresh@test.com",
+                NormalizedEmail = "LEGACY-REFRESH@TEST.COM",
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword("Password123!"),
+                LocalCredentialsEnabled = true,
+                EmailVerifiedAtUtc = DateTime.UtcNow,
+                Nome = "Legacy",
+                Cognome = "Refresh",
+                Ruolo = UserRole.User,
+                DataRegistrazione = DateTime.UtcNow
+            };
+
+            db.Users.Add(user);
+            await db.SaveChangesAsync();
+
+            db.RefreshTokens.Add(new RefreshToken
+            {
+                Token = rawRefreshToken,
+                UserId = user.Id,
+                DeviceId = "legacy-device",
+                ExpiresAt = DateTime.UtcNow.AddDays(1),
+                CreatedAt = DateTime.UtcNow
+            });
+        });
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<FilmDbContext>();
+        var seeder = new DataSeeder(db);
+
+        await seeder.SeedAsync();
+
+        var storedToken = await db.RefreshTokens.SingleAsync();
+        Assert.Equal(RefreshTokenProtector.HashToken(rawRefreshToken), storedToken.Token);
     }
 
     private async Task<User> CreateVerifiedUserAsync(string email, string password, string nome, string cognome)

@@ -2,6 +2,30 @@
 
 ## 2026-05-21
 
+### Iterazione 5.3 - FASE 3 completata: hardening backend auth, segreti, log e token storage
+
+#### Fixed - Fail-fast JWT e semantica expiry coerente
+- `backend/FilmAPI/Services/JwtAuthSettings.cs` e `backend/FilmAPI/Program.cs`: `JWT_SECRET` è ora obbligatorio, rifiuta placeholder/valori deboli e viene validato in avvio invece di cadere su fallback hardcoded; la validazione JWT usa inoltre `ClockSkew = TimeSpan.Zero`
+
+#### Fixed - Logging backend più sicuro fuori da `Development`
+- `backend/FilmAPI/Program.cs`: `EnableSensitiveDataLogging()` e `EnableDetailedErrors()` restano attivi solo in `Development`, così staging/prod non loggano query EF dettagliate con parametri sensibili
+- `backend/FilmAPI/Services/AccountEmailService.cs` e `backend/FilmAPI/Services/AuthService.cs`: rimossi warning con email destinatario e audit impropri che usavano l'email come `ipAddress`
+
+#### Fixed - Refresh token hashed a riposo con rollout legacy sicuro
+- `backend/FilmAPI/Services/RefreshTokenProtector.cs`, `AuthService.cs` e `ExternalAuthService.cs`: login locale/social generano un refresh token raw solo per la risposta al client, ma persistono nel DB esclusivamente il digest SHA-256; refresh e logout confrontano l'hash e non il bearer raw
+- `backend/FilmAPI/Data/DataSeeder.cs`: aggiunto backfill automatico dei refresh token legacy ancora persistiti in chiaro, così i DB già esistenti si riallineano senza reset manuale
+
+#### Fixed - Logout pre-cookie di FASE 3 torna a revocare davvero lato server
+- `backend/FilmAPI/Endpoints/AuthEndpoints.cs`: `POST /auth/logout` non richiede più un bearer `Authorization` che il frontend attuale non inviava; il flusso JSON `refreshToken + deviceId` revoca quindi davvero il token server-side anche prima della migrazione cookie `HttpOnly`
+
+#### Added - Regressioni automatiche FASE 3
+- `tests/backend/Integration/AuthIntegrationTests.cs`: aggiunti guardrail su persistenza hashed dei refresh token, rotazione con DB non leggibile raw, logout idempotente e backfill legacy del seeder
+- `tests/backend/Integration/CustomWebApplicationFactory.cs`: aggiunti valori JWT espliciti per rendere i test compatibili con il nuovo fail-fast sui segreti obbligatori
+
+#### Verified
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~AuthIntegrationTests|FullyQualifiedName~ExternalAuthIntegrationTests|FullyQualifiedName~PasswordCredentialsIntegrationTests|FullyQualifiedName~AdminUserSecurityIntegrationTests|FullyQualifiedName~AccountDeletionIntegrationTests|FullyQualifiedName~ApiCanonicalNamespaceIntegrationTests" --verbosity minimal`: **129/129 PASS**
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **483/483 PASS, 0 FAIL, 0 SKIP**
+
 ### Iterazione 5.3 - FASE 2.3.5 completata: distinzione visiva stati mappa posti
 
 #### Fixed - Seat map pubblica più leggibile in light/dark mode

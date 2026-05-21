@@ -18,10 +18,28 @@ public class DataSeeder
 
     public async Task SeedAsync()
     {
+        await BackfillLegacyRefreshTokenHashesAsync();
         await BackfillLegacyLocalEmailVerificationAsync();
         await SeedAdminAsync();
         await SeedCategorieAsync();
         await SeedDevDataAsync();
+    }
+
+    private async Task BackfillLegacyRefreshTokenHashesAsync()
+    {
+        var legacyRefreshTokens = await _context.RefreshTokens
+            .Where(rt => rt.Token.Length != 64)
+            .ToListAsync();
+
+        if (legacyRefreshTokens.Count == 0)
+            return;
+
+        foreach (var refreshToken in legacyRefreshTokens)
+        {
+            refreshToken.Token = RefreshTokenProtector.HashToken(refreshToken.Token);
+        }
+
+        await _context.SaveChangesAsync();
     }
 
     private async Task BackfillLegacyLocalEmailVerificationAsync()

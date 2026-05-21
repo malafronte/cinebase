@@ -92,9 +92,9 @@ public static class AuthEndpoints
 
         group.MapPost("/logout", async (RefreshTokenRequestDTO dto, IAuthService service) =>
         {
-            var result = await service.LogoutAsync(dto.RefreshToken, dto.DeviceId);
-            return result ? Results.Ok() : Results.NotFound();
-        }).RequireAuthorization("Authenticated");
+            var revoked = await service.LogoutAsync(dto.RefreshToken, dto.DeviceId);
+            return Results.Ok(new { revoked });
+        }).AllowAnonymous();
 
         group.MapGet("/me", async (HttpContext context, IAuthService service) =>
         {

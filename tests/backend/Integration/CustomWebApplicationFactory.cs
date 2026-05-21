@@ -38,6 +38,9 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
         Environment.SetEnvironmentVariable("FORGOT_PASSWORD_RATE_LIMIT_WINDOW_SECONDS", "1");
         Environment.SetEnvironmentVariable("AUTH_EXTERNAL_STATE_TTL_MINUTES", "10");
         Environment.SetEnvironmentVariable("AUTH_EXTERNAL_EXCHANGE_TTL_MINUTES", "2");
+        Environment.SetEnvironmentVariable("JWT_SECRET", "UnitTestJwtSecretKey_For_CineBase_2026_Minimum32Bytes!");
+        Environment.SetEnvironmentVariable("JWT_ISSUER", "CineBaseAPI.Tests");
+        Environment.SetEnvironmentVariable("JWT_AUDIENCE", "CineBaseWeb.Tests");
         Environment.SetEnvironmentVariable("FRONTEND_PUBLIC_BASE_URL", "http://localhost:5001");
         Environment.SetEnvironmentVariable("CORS_ALLOWED_ORIGINS", "http://localhost:5001,http://127.0.0.1:5001");
         Environment.SetEnvironmentVariable("GOOGLE_OAUTH_CLIENT_ID", "fake-google-client-id");

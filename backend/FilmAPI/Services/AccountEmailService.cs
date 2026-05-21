@@ -76,7 +76,7 @@ public class AccountEmailService : IAccountEmailService
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Invio email notifica cambio password fallito per {Email}", toEmail);
+            _logger.LogWarning(ex, "Invio email notifica cambio password fallito");
             return Task.FromResult(new EmailSendResult { Success = false, ErrorMessage = ex.Message });
         }
     }
@@ -113,7 +113,7 @@ public class AccountEmailService : IAccountEmailService
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Invio email conferma cancellazione fallito per {Email}", toEmail);
+            _logger.LogWarning(ex, "Invio email conferma cancellazione fallito");
             return Task.FromResult(new EmailSendResult { Success = false, ErrorMessage = ex.Message });
         }
     }
@@ -177,7 +177,7 @@ Se non hai richiesto questa email, ignorala.
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Invio email account fallito per {Email}", toEmail);
+            _logger.LogWarning(ex, "Invio email account fallito");
             return new EmailSendResult { Success = false, ErrorMessage = ex.Message };
         }
     }
@@ -228,7 +228,7 @@ Se non hai richiesto questa email, ignorala.
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Invio email account fallito per {Email}", toEmail);
+            _logger.LogWarning(ex, "Invio email account fallito");
             return new EmailSendResult { Success = false, ErrorMessage = ex.Message };
         }
     }

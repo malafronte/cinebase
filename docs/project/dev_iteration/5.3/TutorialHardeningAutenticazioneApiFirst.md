@@ -504,7 +504,7 @@ L'obiettivo è evitare che query e parametri sensibili finiscano in console, fil
 
 ### 6.6.3 Refresh token hashed a riposo
 
-Il [`refresh token`](#gl-refresh-token) oggi è persistito in chiaro.
+Il [`refresh token`](#gl-refresh-token) nel progetto è ora persistito hashed a riposo; il punto resta comunque centrale come requisito strutturale della fase.
 
 Il modello più robusto è:
 

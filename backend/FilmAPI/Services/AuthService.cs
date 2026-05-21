@@ -17,24 +17,21 @@ public partial class AuthService : IAuthService
     private readonly IAccountTokenService _tokenService;
     private readonly IAccountEmailService _emailService;
     private readonly IUserSecurityAuditService _auditService;
-    private readonly string _jwtSecret;
-    private readonly string _jwtIssuer;
-    private readonly string _jwtAudience;
-    private readonly int _accessTokenExpiryMinutes;
-    private readonly int _refreshTokenExpiryDays;
+    private readonly JwtAuthSettings _jwtSettings;
     private const string DefaultDeviceId = "web-default";
 
-    public AuthService(FilmDbContext context, IAccountTokenService tokenService, IAccountEmailService emailService, IUserSecurityAuditService auditService)
+    public AuthService(
+        FilmDbContext context,
+        IAccountTokenService tokenService,
+        IAccountEmailService emailService,
+        IUserSecurityAuditService auditService,
+        JwtAuthSettings jwtSettings)
     {
         _context = context;
         _tokenService = tokenService;
         _emailService = emailService;
         _auditService = auditService;
-        _jwtSecret = Environment.GetEnvironmentVariable("JWT_SECRET") ?? "SuperSecretKeyForCineBaseJWTAuth2026!";
-        _jwtIssuer = Environment.GetEnvironmentVariable("JWT_ISSUER") ?? "CineBaseAPI";
-        _jwtAudience = Environment.GetEnvironmentVariable("JWT_AUDIENCE") ?? "CineBaseWeb";
-        _accessTokenExpiryMinutes = int.Parse(Environment.GetEnvironmentVariable("JWT_ACCESS_TOKEN_EXPIRY_MINUTES") ?? "15");
-        _refreshTokenExpiryDays = int.Parse(Environment.GetEnvironmentVariable("JWT_REFRESH_TOKEN_EXPIRY_DAYS") ?? "7");
+        _jwtSettings = jwtSettings;
     }
 
     public async Task<RegisterResponseDTO> RegisterAsync(RegisterRequestDTO dto, TokenCreationContext context)
@@ -117,13 +114,13 @@ public partial class AuthService : IAuthService
         user.LastLoginProvider = "Local";
 
         var accessToken = GenerateAccessToken(user);
-        var refreshToken = await GenerateRefreshTokenAsync(user.Id, dto.DeviceId);
+        var (refreshToken, rawRefreshToken) = await GenerateRefreshTokenAsync(user.Id, dto.DeviceId);
         await _context.SaveChangesAsync();
 
         return new AuthResponseDTO
         {
             AccessToken = accessToken,
-            RefreshToken = refreshToken.Token,
+            RefreshToken = rawRefreshToken,
             ExpiresAt = refreshToken.ExpiresAt,
             User = MapUserInfo(user)
         };
@@ -167,24 +164,22 @@ public partial class AuthService : IAuthService
 
     public async Task<AuthResponseDTO> RefreshAsync(string refreshToken, string? deviceId)
     {
-        var storedToken = await _context.RefreshTokens
-            .Include(rt => rt.User)
-            .FirstOrDefaultAsync(rt => rt.Token == refreshToken);
+        if (string.IsNullOrWhiteSpace(refreshToken))
+        {
+            throw new UnauthorizedAccessException("Refresh token non valido o scaduto");
+        }
+
+        var normalizedDeviceId = NormalizeDeviceId(deviceId);
+        var storedToken = await FindRefreshTokenAsync(refreshToken, normalizedDeviceId, includeUser: true);
 
         if (storedToken is null || !storedToken.IsActive)
         {
             throw new UnauthorizedAccessException("Refresh token non valido o scaduto");
         }
 
-        var normalizedDeviceId = NormalizeDeviceId(deviceId);
-        if (!string.Equals(storedToken.DeviceId, normalizedDeviceId, StringComparison.Ordinal))
-        {
-            throw new UnauthorizedAccessException("Refresh token non valido per questo device");
-        }
-
         storedToken.RevokedAt = DateTime.UtcNow;
 
-        var newRefreshToken = await GenerateRefreshTokenAsync(storedToken.UserId, normalizedDeviceId);
+        var (newRefreshToken, rawRefreshToken) = await GenerateRefreshTokenAsync(storedToken.UserId, normalizedDeviceId);
         var accessToken = GenerateAccessToken(storedToken.User!);
 
         await _context.SaveChangesAsync();
@@ -192,7 +187,7 @@ public partial class AuthService : IAuthService
         return new AuthResponseDTO
         {
             AccessToken = accessToken,
-            RefreshToken = newRefreshToken.Token,
+            RefreshToken = rawRefreshToken,
             ExpiresAt = newRefreshToken.ExpiresAt,
             User = MapUserInfo(storedToken.User!)
         };
@@ -200,13 +195,20 @@ public partial class AuthService : IAuthService
 
     public async Task<bool> LogoutAsync(string refreshToken, string? deviceId)
     {
+        if (string.IsNullOrWhiteSpace(refreshToken))
+        {
+            return false;
+        }
+
         var normalizedDeviceId = NormalizeDeviceId(deviceId);
-        var storedToken = await _context.RefreshTokens
-            .FirstOrDefaultAsync(rt => rt.Token == refreshToken && rt.DeviceId == normalizedDeviceId);
+        var storedToken = await FindRefreshTokenAsync(refreshToken, normalizedDeviceId, includeUser: false);
 
-        if (storedToken is null) return false;
+        if (storedToken is null)
+        {
+            return false;
+        }
 
-        storedToken.RevokedAt = DateTime.UtcNow;
+        storedToken.RevokedAt ??= DateTime.UtcNow;
         await _context.SaveChangesAsync();
         return true;
     }
@@ -221,7 +223,7 @@ public partial class AuthService : IAuthService
 
     private string GenerateAccessToken(User user)
     {
-        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtSecret));
+        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtSettings.Secret));
         var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
         var claims = new[]
@@ -234,40 +236,65 @@ public partial class AuthService : IAuthService
         };
 
         var token = new JwtSecurityToken(
-            issuer: _jwtIssuer,
-            audience: _jwtAudience,
+            issuer: _jwtSettings.Issuer,
+            audience: _jwtSettings.Audience,
             claims: claims,
-            expires: DateTime.UtcNow.AddMinutes(_accessTokenExpiryMinutes),
+            expires: DateTime.UtcNow.AddMinutes(_jwtSettings.AccessTokenExpiryMinutes),
             signingCredentials: credentials
         );
 
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
 
-    private async Task<RefreshToken> GenerateRefreshTokenAsync(int userId, string? deviceId)
+    private async Task<(RefreshToken Token, string RawToken)> GenerateRefreshTokenAsync(int userId, string? deviceId)
     {
         var normalizedDeviceId = NormalizeDeviceId(deviceId);
+        var now = DateTime.UtcNow;
 
         var activeTokensForDevice = await _context.RefreshTokens
-            .Where(rt => rt.UserId == userId && rt.DeviceId == normalizedDeviceId && rt.RevokedAt == null && rt.ExpiresAt > DateTime.UtcNow)
+            .Where(rt => rt.UserId == userId && rt.DeviceId == normalizedDeviceId && rt.RevokedAt == null && rt.ExpiresAt > now)
             .ToListAsync();
 
         foreach (var token in activeTokensForDevice)
         {
-            token.RevokedAt = DateTime.UtcNow;
+            token.RevokedAt = now;
         }
+
+        var rawRefreshToken = RefreshTokenProtector.GenerateRawToken();
 
         var refreshToken = new RefreshToken
         {
-            Token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(64)),
+            Token = RefreshTokenProtector.HashToken(rawRefreshToken),
             UserId = userId,
             DeviceId = normalizedDeviceId,
-            ExpiresAt = DateTime.UtcNow.AddDays(_refreshTokenExpiryDays),
-            CreatedAt = DateTime.UtcNow
+            ExpiresAt = now.AddDays(_jwtSettings.RefreshTokenExpiryDays),
+            CreatedAt = now
         };
 
         _context.RefreshTokens.Add(refreshToken);
-        return refreshToken;
+        return (refreshToken, rawRefreshToken);
+    }
+
+    private async Task<RefreshToken?> FindRefreshTokenAsync(string refreshToken, string normalizedDeviceId, bool includeUser)
+    {
+        var hashedRefreshToken = RefreshTokenProtector.HashToken(refreshToken);
+
+        IQueryable<RefreshToken> query = _context.RefreshTokens;
+        if (includeUser)
+        {
+            query = query.Include(rt => rt.User);
+        }
+
+        var storedToken = await query.FirstOrDefaultAsync(rt =>
+            rt.DeviceId == normalizedDeviceId
+            && (rt.Token == hashedRefreshToken || rt.Token == refreshToken));
+
+        if (storedToken is not null && !string.Equals(storedToken.Token, hashedRefreshToken, StringComparison.Ordinal))
+        {
+            storedToken.Token = hashedRefreshToken;
+        }
+
+        return storedToken;
     }
 
     private static string NormalizeDeviceId(string? deviceId)
@@ -300,8 +327,7 @@ public partial class AuthService : IAuthService
 
         await RevokeAllUserRefreshTokensAsync(userId);
 
-        var ip = user.Email;
-        await _auditService.LogAsync("PasswordChanged", userId, userId, ipAddress: ip);
+        await _auditService.LogAsync("PasswordChanged", userId, userId);
         await _context.SaveChangesAsync();
 
         _ = Task.Run(() => _emailService.SendPasswordChangedAsync(user.Email, $"{user.Nome} {user.Cognome}"));

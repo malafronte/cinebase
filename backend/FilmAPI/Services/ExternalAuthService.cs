@@ -16,11 +16,7 @@ public class ExternalAuthService : IExternalAuthService
     private readonly IUserSecurityAuditService _auditService;
     private readonly IExternalAuthProvider _googleProvider;
     private readonly IExternalAuthProvider _microsoftProvider;
-    private readonly string _jwtSecret;
-    private readonly string _jwtIssuer;
-    private readonly string _jwtAudience;
-    private readonly int _accessTokenExpiryMinutes;
-    private readonly int _refreshTokenExpiryDays;
+    private readonly JwtAuthSettings _jwtSettings;
     private readonly int _stateTtlMinutes;
     private readonly int _exchangeTtlMinutes;
     private const string DefaultDeviceId = "web-default";
@@ -28,19 +24,15 @@ public class ExternalAuthService : IExternalAuthService
     public ExternalAuthService(
         FilmDbContext context,
         IUserSecurityAuditService auditService,
-        IEnumerable<IExternalAuthProvider> providers)
+        IEnumerable<IExternalAuthProvider> providers,
+        JwtAuthSettings jwtSettings)
     {
         _context = context;
         _auditService = auditService;
+        _jwtSettings = jwtSettings;
         var providerList = providers.ToList();
         _googleProvider = providerList.First(p => p.Provider == ExternalLoginProvider.Google);
         _microsoftProvider = providerList.First(p => p.Provider == ExternalLoginProvider.Microsoft);
-
-        _jwtSecret = Environment.GetEnvironmentVariable("JWT_SECRET") ?? "SuperSecretKeyForCineBaseJWTAuth2026!";
-        _jwtIssuer = Environment.GetEnvironmentVariable("JWT_ISSUER") ?? "CineBaseAPI";
-        _jwtAudience = Environment.GetEnvironmentVariable("JWT_AUDIENCE") ?? "CineBaseWeb";
-        _accessTokenExpiryMinutes = int.Parse(Environment.GetEnvironmentVariable("JWT_ACCESS_TOKEN_EXPIRY_MINUTES") ?? "15");
-        _refreshTokenExpiryDays = int.Parse(Environment.GetEnvironmentVariable("JWT_REFRESH_TOKEN_EXPIRY_DAYS") ?? "7");
         _stateTtlMinutes = int.Parse(Environment.GetEnvironmentVariable("AUTH_EXTERNAL_STATE_TTL_MINUTES") ?? "10");
         _exchangeTtlMinutes = int.Parse(Environment.GetEnvironmentVariable("AUTH_EXTERNAL_EXCHANGE_TTL_MINUTES") ?? "2");
     }
@@ -178,7 +170,7 @@ public class ExternalAuthService : IExternalAuthService
         await _context.SaveChangesAsync();
 
         var accessToken = GenerateAccessToken(user);
-        var refreshToken = await GenerateRefreshTokenAsync(user.Id, deviceId);
+        var (refreshToken, rawRefreshToken) = await GenerateRefreshTokenAsync(user.Id, deviceId);
         await _context.SaveChangesAsync();
 
         await _auditService.LogAsync("ExternalLoginSucceeded", user.Id, actorUserId: user.Id,
@@ -192,7 +184,7 @@ public class ExternalAuthService : IExternalAuthService
         return new AuthResponseDTO
         {
             AccessToken = accessToken,
-            RefreshToken = refreshToken.Token,
+            RefreshToken = rawRefreshToken,
             ExpiresAt = refreshToken.ExpiresAt,
             User = MapUserInfo(user),
             RequiresLegalAcceptance = requiresAcceptance
@@ -364,7 +356,7 @@ public class ExternalAuthService : IExternalAuthService
 
     private string GenerateAccessToken(User user)
     {
-        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtSecret));
+        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtSettings.Secret));
         var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
         var claims = new[]
@@ -377,38 +369,48 @@ public class ExternalAuthService : IExternalAuthService
         };
 
         var token = new JwtSecurityToken(
-            issuer: _jwtIssuer,
-            audience: _jwtAudience,
+            issuer: _jwtSettings.Issuer,
+            audience: _jwtSettings.Audience,
             claims: claims,
-            expires: DateTime.UtcNow.AddMinutes(_accessTokenExpiryMinutes),
+            expires: DateTime.UtcNow.AddMinutes(_jwtSettings.AccessTokenExpiryMinutes),
             signingCredentials: credentials
         );
 
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
 
-    private async Task<RefreshToken> GenerateRefreshTokenAsync(int userId, string? deviceId)
+    private async Task<(RefreshToken Token, string RawToken)> GenerateRefreshTokenAsync(int userId, string? deviceId)
     {
-        var normalizedDeviceId = string.IsNullOrWhiteSpace(deviceId) ? DefaultDeviceId : deviceId.Trim();
+        var normalizedDeviceId = NormalizeDeviceId(deviceId);
+        var now = DateTime.UtcNow;
 
         var activeTokensForDevice = await _context.RefreshTokens
-            .Where(rt => rt.UserId == userId && rt.DeviceId == normalizedDeviceId && rt.RevokedAt == null && rt.ExpiresAt > DateTime.UtcNow)
+            .Where(rt => rt.UserId == userId && rt.DeviceId == normalizedDeviceId && rt.RevokedAt == null && rt.ExpiresAt > now)
             .ToListAsync();
 
         foreach (var token in activeTokensForDevice)
-            token.RevokedAt = DateTime.UtcNow;
+            token.RevokedAt = now;
+
+        var rawRefreshToken = RefreshTokenProtector.GenerateRawToken();
 
         var refreshToken = new RefreshToken
         {
-            Token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(64)),
+            Token = RefreshTokenProtector.HashToken(rawRefreshToken),
             UserId = userId,
             DeviceId = normalizedDeviceId,
-            ExpiresAt = DateTime.UtcNow.AddDays(_refreshTokenExpiryDays),
-            CreatedAt = DateTime.UtcNow
+            ExpiresAt = now.AddDays(_jwtSettings.RefreshTokenExpiryDays),
+            CreatedAt = now
         };
 
         _context.RefreshTokens.Add(refreshToken);
-        return refreshToken;
+        return (refreshToken, rawRefreshToken);
+    }
+
+    private static string NormalizeDeviceId(string? deviceId)
+    {
+        return string.IsNullOrWhiteSpace(deviceId)
+            ? DefaultDeviceId
+            : deviceId.Trim();
     }
 
     private IExternalAuthProvider ResolveProvider(ExternalLoginProvider provider)
