@@ -48,8 +48,11 @@ function setButtonIconText(button, iconClass, text) {
 }
 
 function createSeatButtonClass(seat) {
-  const statusClass = getSeatStatusClass(seat.stato, seat.isWheelchair);
-  return isSeatSelected(seat.salaPostoId) ? 'seat-btn seat-selected' : `seat-btn ${statusClass}`;
+  const statusClass = getSeatStatusClass(seat.stato);
+  const wheelchairClass = seat.isWheelchair ? ' seat-wheelchair' : '';
+  return isSeatSelected(seat.salaPostoId)
+    ? `seat-btn seat-selected${wheelchairClass}`
+    : `seat-btn ${statusClass}${wheelchairClass}`;
 }
 
 function isSeatSelected(seatId) {
@@ -502,8 +505,7 @@ function prettifySettoreName(name) {
     .replace(/\bACCESS\b/g, 'Access');
 }
 
-function getSeatStatusClass(stato, isWheelchair) {
-  if (isWheelchair) return 'seat-wheelchair';
+function getSeatStatusClass(stato) {
   switch (stato) {
     case 0: return 'seat-available';
     case 1: return 'seat-held-other';
@@ -519,7 +521,7 @@ async function toggleSeat(btn) {
   if (selectedSeatIds.has(seatId)) {
     selectedSeatIds.delete(seatId);
     btn.classList.remove('seat-selected');
-    btn.classList.add(getSeatStatusClass(getOriginalStatus(seatId), btn.dataset.wheelchair === 'true'));
+    btn.classList.add(getSeatStatusClass(getOriginalStatus(seatId)));
     updateSummary();
 
     if (selectedSeatIds.size === 0 && holdToken) {

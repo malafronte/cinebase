@@ -53,6 +53,13 @@ function clone(value) {
   return JSON.parse(JSON.stringify(value));
 }
 
+async function getPseudoContent(locator, pseudo) {
+  return locator.evaluate((element, currentPseudo) => {
+    const raw = window.getComputedStyle(element, currentPseudo).content || '';
+    return raw.replace(/^['"]|['"]$/g, '');
+  }, pseudo);
+}
+
 function buildState(options = {}) {
   const {
     role = 'admin',
@@ -2248,6 +2255,35 @@ test.describe('Frontend Browser Audit', () => {
     await page.goto('/prenotazione/posti/100', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#main-content')).toBeVisible();
     await expect(page.locator('#show-prezzo')).toHaveText(/Prezzo: da 0,00\s€ a 12,00\s€\/posto/);
+    await expect(page.locator('#seat-map-legend')).toContainText('Riservato in attesa');
+
+    const availableSeat = page.locator('[data-seat-id="2"]');
+    const soldSeat = page.locator('[data-seat-id="10"]');
+    const heldLegend = page.locator('#seat-map-legend .seat-held-other');
+    const soldLegend = page.locator('#seat-map-legend .seat-sold');
+
+    await expect(heldLegend).toBeVisible();
+    await expect(soldLegend).toBeVisible();
+    await expect(heldLegend).not.toHaveCSS('background-color', await availableSeat.evaluate((element) => getComputedStyle(element).backgroundColor));
+    await expect(soldSeat).not.toHaveCSS('background-color', await availableSeat.evaluate((element) => getComputedStyle(element).backgroundColor));
+    await expect(soldSeat).not.toHaveCSS('background-color', await heldLegend.evaluate((element) => getComputedStyle(element).backgroundColor));
+    await expect(getPseudoContent(heldLegend, '::before')).resolves.not.toBe('none');
+    await expect(getPseudoContent(soldLegend, '::before')).resolves.not.toBe('none');
+
+    await page.evaluate(() => {
+      localStorage.setItem('cinebase-theme', 'dark');
+      document.documentElement.classList.add('dark');
+    });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#main-content')).toBeVisible();
+
+    const darkAvailableSeat = page.locator('[data-seat-id="2"]');
+    const darkSoldSeat = page.locator('[data-seat-id="10"]');
+    const darkHeldLegend = page.locator('#seat-map-legend .seat-held-other');
+    await expect(darkHeldLegend).not.toHaveCSS('background-color', await darkAvailableSeat.evaluate((element) => getComputedStyle(element).backgroundColor));
+    await expect(darkSoldSeat).not.toHaveCSS('background-color', await darkAvailableSeat.evaluate((element) => getComputedStyle(element).backgroundColor));
+    await expect(darkSoldSeat).not.toHaveCSS('background-color', await darkHeldLegend.evaluate((element) => getComputedStyle(element).backgroundColor));
+
     await expect(page.locator('#summary-count')).toHaveText('1');
     await expect(page.locator('#selected-seats-list')).toContainText('Platea Fila 1, Posto 3');
     await expect(page.locator('#summary-total')).toHaveText(/10,00\s€/);

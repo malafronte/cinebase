@@ -2,6 +2,24 @@
 
 ## 2026-05-21
 
+### Iterazione 5.3 - FASE 2.3.5 completata: distinzione visiva stati mappa posti
+
+#### Fixed - Seat map pubblica più leggibile in light/dark mode
+- `frontend/CineBase.Web/wwwroot/css/styles.css`: la piantina `/prenotazione/posti/{showId}` usa ora selettori scoped `#seat-map` e `#seat-map-legend`, così gli stili pubblici non collidono più con quelli del seat editor admin che riusava classi omonime
+- `frontend/CineBase.Web/wwwroot/css/styles.css`: `Disponibile`, `Riservato in attesa` e `Venduto` hanno ora palette nettamente distinte in entrambi i temi; aggiunti anche simboli grafici differenti (`hourglass` per hold, `xmark` per venduto)
+- `frontend/CineBase.Web/wwwroot/css/styles.css`: il marker accessibilità `seat-wheelchair` è stato trasformato in overlay compatibile con tutti gli stati della piantina, evitando che i posti accessibili perdano il significato visivo di disponibilità, hold o vendita
+- `frontend/CineBase.Web/wwwroot/js/pages/acquista.js`: `createSeatButtonClass(...)` combina ora classe di stato e marker `seat-wheelchair`; `getSeatStatusClass(...)` non tratta più i posti accessibili come una classe unica che maschera lo stato reale
+- `frontend/CineBase.Web/wwwroot/acquista.html`: legenda aggiornata con etichetta `Riservato in attesa` e container dedicato `#seat-map-legend`
+
+#### Added - Guardrail browser sul rendering visuale della piantina
+- `tests/frontend/browser-audit.spec.cjs`: il caso `/prenotazione/posti/{showId}` verifica ora che `Disponibile`, `Riservato in attesa` e `Venduto` abbiano colori diversi e che hold/venduto espongano simboli distinti sia in tema chiaro sia in dark mode
+
+#### Verified
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/acquista.js`: **OK**
+- `node --check tests/frontend/browser-audit.spec.cjs`: **OK**
+- `npx playwright test -c ../../tests/frontend/playwright.config.cjs --grep "acquista renders seat selection, hold lifecycle, resume state and order creation"` in `frontend/CineBase.Web`: **1/1 PASS**
+- `npx playwright test -c ../../tests/frontend/playwright.config.cjs` in `frontend/CineBase.Web`: **34/34 PASS, 0 FAIL, 0 SKIP**
+
 ### Iterazione 5.3 - Follow-up regression suite browser, copertura PG22, reset completo seeder e flusso prenotazione posti
 
 #### Fixed - Browser audit riallineato al comportamento reale

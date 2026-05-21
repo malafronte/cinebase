@@ -20,6 +20,8 @@ Data aggiornamento: 2026-05-21
 - Checklist tecnica di implementazione pricing seat-based in `docs/project/dev_iteration/5.3/ChecklistImplementazionePricingSeatBased.md`
 - Review critica preventiva della proposta pricing seat-based in `docs/project/dev_iteration/5.3/ReviewCriticaPropostaPricingSeatBased.md`
 - Chiusura FASE 2.3.4 - regression suite e documentazione pricing in `docs/project/dev_iteration/5.3/FASE2_3_4_RegressionSuiteDocumentazionePricing.md`
+- Chiusura FASE 2.3.5 - distinzione visiva stati mappa posti in `docs/project/dev_iteration/5.3/PianoDiLavoro.md`
+- Tutorial sulla prenotazione posti con hold immediato, timeout, cleanup backend e confronto pessimista/ottimista in `docs/tutorials/TUTORIAL_PRENOTAZIONE_POSTI_HOLD_PESSIMISTA_CINEBASE.md`
 - Tutorial introduttivo su produzione vs preview nei deploy frontend Vercel/Cloudflare in `docs/project/dev_iteration/5.3/TutorialDeployFrontendVercelCloudflare_ProduzioneVsPreview.md`
 - Tutorial su frontend ASP.NET Core, reverse proxy e container in `docs/project/dev_iteration/5.3/TutorialFrontendAspNetCoreReverseProxyEContainer_ConcettiEFlussi.md`
 - Guida decisionale topologie deploy/auth in `docs/project/dev_iteration/5.3/GuidaDecisionaleTopologieDeployEAuth.md`
@@ -65,9 +67,26 @@ Riferimenti architetturali 5.2 che restano autorevoli:
 | FASE 2.3.2 - CRUD show admin e rigenerazione programmazione | **Completata** | 2026-05-20 | Modale show admin con 4 input listino (Platea/Galleria/Vip/Access), tabella con range `da X a Y` e policy centralizzata condivisa con il seeder; follow-up review chiuso con fix su payload parziali/default, update di `Prezzo Base` che rigenera i prezzi default-derived senza perdere gli override custom e rerun seeder che riallinea sempre `ShowSeatPrice`; regressioni mirate backend **34/34 PASS** e browser **1/1 PASS** |
 | FASE 2.3.3 - Checkout, ordini, ticket e frontend prenotazione | **Completata** | 2026-05-20 | Seat map e totale ordine passano da prezzo unico show-wide a prezzo reale per posto, con snapshot su hold per congelare il prezzo durante il flusso; follow-up chiuso su range pubblico calcolato dai posti reali, caso `€0` e, il 2026-05-21, su resume ordine pendente, riallineamento `HeldByMe`/riepilogo, rilascio corretto dei posti rimossi e fix del timeout immediato causato da `ScadeAtUtc` non normalizzato come UTC |
 | FASE 2.3.4 - Regression suite e documentazione pricing | **Completata** | 2026-05-20 | Test e documentazione consolidano il nuovo listino base e lasciano esplicito il confine rispetto a future campagne sconto, coupon e loyalty. Deliverable: `FASE2_3_4_RegressionSuiteDocumentazionePricing.md`, 14 nuovi test, guardrail FE18. Suite backend: **476/476 PASS**. Follow-up 2026-05-21: browser audit Playwright **34/34 PASS**, `PG22` rafforzato sul range atteso, `FilmApiSeeder --reset-all --force` stabilizzato end-to-end e nuovo guardrail `CH29` sul timestamp UTC della seat map |
+| FASE 2.3.5 - Distinzione visiva stati mappa posti | **Completata** | 2026-05-21 | La piantina pubblica `/prenotazione/posti/{showId}` usa ora colori ad alto contrasto in light/dark per `Disponibile`, `Riservato in attesa` e `Venduto`, con simboli grafici distinti per hold e venduto, marker accessibilità compatibile con tutti gli stati e nuovo guardrail browser sul rendering; browser audit Playwright completo **34/34 PASS** |
 | FASE 3 - Hardening backend auth, segreti, log e token storage | **In corso** | 2026-05-20 | Flusso locale di attivazione account via verifica email completato con rollout legacy sicuro; follow-up UX pubblico chiuso in FASE 2.2; restano aperti fail-fast su segreti, log safe fuori da `Development`, refresh token hashed e semantica logout/expiry coerente |
 | FASE 4 - Migrazione auth a memoria + cookie HttpOnly | **Proposta** | 2026-05-17 | Evoluzione del modello auth restando nel perimetro 5.2 `API-first` e `direct-backend` |
 | FASE 5 - Test automatici, smoke multi-topologia e checklist finale | **Proposta** | 2026-05-17 | Regressione su XSS/base rendering, header, cookie/CORS e topologie produzione/preview |
+
+## Completato in sessione 2026-05-21 (FASE 2.3.5 - Distinzione visiva stati mappa posti)
+
+### Fix UI/UX seat map
+- `frontend/CineBase.Web/wwwroot/css/styles.css`: la seat map pubblica è ora scoped su `#seat-map` e `#seat-map-legend`, così gli stili di prenotazione non collidono più con quelli del seat editor admin; i colori di `Disponibile`, `Riservato in attesa` e `Venduto` sono stati separati nettamente sia in tema chiaro sia in dark mode
+- `frontend/CineBase.Web/wwwroot/css/styles.css`: aggiunti simboli grafici distinti per gli stati non selezionabili della piantina (`hourglass` per posto riservato in attesa, `xmark` per posto venduto)
+- `frontend/CineBase.Web/wwwroot/css/styles.css`: il marker accessibilità `seat-wheelchair` è ora un overlay compatibile con tutti gli stati della piantina e non sostituisce più il colore semantico del posto
+- `frontend/CineBase.Web/wwwroot/js/pages/acquista.js`: la composizione classi della seat map combina ora stato reale e marker accessibilità, evitando che i posti disabili risultino tutti uguali indipendentemente da disponibilità, hold o vendita
+- `frontend/CineBase.Web/wwwroot/acquista.html`: legenda aggiornata con etichetta `Riservato in attesa` e container dedicato `#seat-map-legend`
+- `tests/frontend/browser-audit.spec.cjs`: aggiunto guardrail browser che verifica colori distinti e simboli diversi per `Disponibile`, `Riservato in attesa` e `Venduto`, sia in tema chiaro sia in dark mode
+
+**Verifiche**:
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/acquista.js`: **OK**.
+- `node --check tests/frontend/browser-audit.spec.cjs`: **OK**.
+- `npx playwright test -c ../../tests/frontend/playwright.config.cjs --grep "acquista renders seat selection, hold lifecycle, resume state and order creation"` in `frontend/CineBase.Web`: **1/1 PASS**.
+- `npx playwright test -c ../../tests/frontend/playwright.config.cjs` in `frontend/CineBase.Web`: **34/34 PASS, 0 FAIL, 0 SKIP**.
 
 ## Completato in sessione 2026-05-21 (Follow-up regression suite browser, PG22, reset completo seeder e prenotazione posti)
 

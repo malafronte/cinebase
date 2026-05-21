@@ -1545,7 +1545,7 @@ img {
   margin-bottom: 0.08rem;
 }
 
-.seat-btn {
+#seat-map .seat-btn {
   width: 1.28rem;
   height: 1.28rem;
   border-radius: 0.24rem;
@@ -1554,17 +1554,21 @@ img {
   transition: all 0.15s ease;
   font-size: 0;
   padding: 0;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 @media (min-width: 640px) {
-  .seat-btn {
+  #seat-map .seat-btn {
     width: 1.4rem;
     height: 1.4rem;
   }
 }
 
 @media (min-width: 1280px) {
-  .seat-btn {
+  #seat-map .seat-btn {
     width: 1.2rem;
     height: 1.2rem;
   }
@@ -1580,51 +1584,102 @@ img {
   }
 }
 
-.seat-available {
-  background: var(--brand-surface-container-highest);
-  border-color: var(--brand-outline-variant);
+#seat-map .seat-available,
+#seat-map-legend .seat-available {
+  background: #dff6e7;
+  border-color: #2c8f5b;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.32);
 }
 
-.seat-available:hover {
-  border-color: var(--brand-gold);
-  background: rgba(212, 175, 55, 0.1);
+#seat-map .seat-available:hover {
+  border-color: #1f6f46;
+  background: #ccefd9;
   transform: scale(1.1);
 }
 
-.seat-selected {
+.dark #seat-map .seat-available,
+.dark #seat-map-legend .seat-available {
+  background: #1d6a47;
+  border-color: #72d09d;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.dark #seat-map .seat-available:hover {
+  background: #257c55;
+  border-color: #9be7b9;
+}
+
+#seat-map .seat-selected,
+#seat-map-legend .seat-selected {
   background: var(--brand-gold) !important;
   border-color: var(--brand-gold-dark) !important;
   transform: scale(1.03);
   box-shadow: 0 0 5px rgba(212, 175, 55, 0.32);
 }
 
-.seat-held-other {
-  background: var(--brand-surface-container);
-  border-color: var(--brand-outline-variant);
+#seat-map .seat-held-other,
+#seat-map-legend .seat-held-other {
+  background: #ffe1b2;
+  border-color: #d68b00;
   cursor: not-allowed;
-  opacity: 0.5;
+  opacity: 0.98;
+  color: #7a4c00;
 }
 
-.seat-held-me {
+#seat-map .seat-held-other::before,
+#seat-map-legend .seat-held-other::before {
+  content: '\f252';
+  font-family: 'Font Awesome 6 Free';
+  font-weight: 900;
+  font-size: 0.52rem;
+  line-height: 1;
+}
+
+.dark #seat-map .seat-held-other,
+.dark #seat-map-legend .seat-held-other {
+  background: #7a4a00;
+  border-color: #f3bf61;
+  color: #ffe6b8;
+}
+
+#seat-map .seat-held-me {
   background: var(--brand-gold);
   border-color: var(--brand-gold-dark);
   opacity: 0.7;
 }
 
-.seat-sold {
-  background: var(--brand-surface-container);
-  border-color: transparent;
+#seat-map .seat-sold,
+#seat-map-legend .seat-sold {
+  background: #e24b4b;
+  border-color: #8f1f1f;
   cursor: not-allowed;
-  opacity: 0.3;
+  opacity: 0.98;
+  color: #fff2f2;
 }
 
-.seat-wheelchair {
-  background: var(--brand-surface-container-highest);
-  border-color: var(--brand-outline-variant);
+#seat-map .seat-sold::before,
+#seat-map-legend .seat-sold::before {
+  content: '\f00d';
+  font-family: 'Font Awesome 6 Free';
+  font-weight: 900;
+  font-size: 0.58rem;
+  line-height: 1;
+}
+
+.dark #seat-map .seat-sold,
+.dark #seat-map-legend .seat-sold {
+  background: #8f2323;
+  border-color: #ff9f9f;
+  color: #ffe0e0;
+}
+
+#seat-map .seat-wheelchair,
+#seat-map-legend .seat-wheelchair {
   position: relative;
 }
 
-.seat-wheelchair::after {
+#seat-map .seat-wheelchair::after,
+#seat-map-legend .seat-wheelchair::after {
   content: '';
   position: absolute;
   bottom: 0;
@@ -1634,12 +1689,19 @@ img {
   height: 0.42rem;
   border-radius: 50%;
   border: 1px solid var(--brand-on-surface-variant);
-  opacity: 0.5;
+  opacity: 0.85;
+  background: rgba(255, 255, 255, 0.22);
 }
 
-.seat-wheelchair.seat-selected::after {
+#seat-map .seat-wheelchair.seat-selected::after {
   border-color: #1A1B2E;
   opacity: 0.7;
+}
+
+#seat-map .seat-wheelchair.seat-held-other::after,
+#seat-map .seat-wheelchair.seat-sold::after {
+  border-color: currentColor;
+  background: rgba(255, 255, 255, 0.1);
 }
 
 .seat-placeholder {
@@ -1648,40 +1710,17 @@ img {
   display: inline-block;
 }
 
-.seat-legend {
-  display: inline-block;
+#seat-map-legend .seat-legend {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 1.25rem;
   height: 1.25rem;
   border-radius: 0.25rem;
   border: 2px solid transparent;
-}
-
-.seat-legend.seat-available {
-  background: var(--brand-surface-container-highest);
-  border-color: var(--brand-outline-variant);
-}
-
-.seat-legend.seat-selected {
-  background: var(--brand-gold);
-  border-color: var(--brand-gold-dark);
-}
-
-.seat-legend.seat-held-other {
-  background: var(--brand-surface-container);
-  border-color: var(--brand-outline-variant);
-  opacity: 0.5;
-}
-
-.seat-legend.seat-sold {
-  background: var(--brand-surface-container);
-  opacity: 0.3;
-}
-
-.seat-legend.seat-wheelchair {
-  background: var(--brand-surface-container-highest);
-  border-color: var(--brand-outline-variant);
   position: relative;
 }
+
 
 .fila-label {
   width: 1.35rem;

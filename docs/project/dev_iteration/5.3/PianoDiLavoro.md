@@ -33,6 +33,7 @@ Portare CineBase da uno stato "funzionante ma poco hardenizzato" a uno stato in 
 | FASE 2.3.2 - CRUD show admin e rigenerazione programmazione | **Completata** | Modale show admin con 4 input listino, tabella con range `da X a Y` e policy centralizzata condivisa col seeder; follow-up review chiuso su payload parziali/default, update di `Prezzo Base` che rigenera i prezzi default-derived senza perdere override custom e rerun seeder che riallinea `ShowSeatPrice`; regressioni mirate backend **34/34 PASS** e browser **1/1 PASS** |
 | FASE 2.3.3 - Checkout, ordini, ticket e frontend prenotazione | **Completata** | Seat map e totale ordine passano da prezzo unico show-wide a prezzo reale per posto selezionato; follow-up chiuso su range prezzi pubblico calcolato dai posti reali, caso `€0` e, il 2026-05-21, su resume ordine pendente, riallineamento `HeldByMe`/riepilogo, rilascio corretto dei posti rimossi e fix del timeout immediato legato a `ScadeAtUtc` |
 | FASE 2.3.4 - Regression suite e documentazione pricing | **Completata** | Test automatici e documentazione operativa consolidano il nuovo pricing base e preparano le future scontistiche. Deliverable: `FASE2_3_4_RegressionSuiteDocumentazionePricing.md`, 14 nuovi test, guardrail FE18. Suite backend: **476/476 PASS**; follow-up 2026-05-21: browser audit Playwright **34/34 PASS**, `PG22` rafforzato sul range atteso e nuovo guardrail `CH29` sul timestamp UTC della seat map |
+| FASE 2.3.5 - Distinzione visiva stati mappa posti | **Completata** | La piantina `/prenotazione/posti/{showId}` usa ora colori ad alto contrasto in light/dark per `Disponibile`, `Riservato in attesa` e `Venduto`, con simboli grafici distinti per hold e venduto, marker accessibilità compatibile con tutti gli stati e guardrail browser sul rendering visivo; audit Playwright completo **34/34 PASS** |
 | FASE 3 - Hardening backend auth, segreti, log e token storage | **In corso** | Flusso locale di attivazione account via verifica email già implementato con rollout legacy sicuro; follow-up UX pubblico chiuso in FASE 2.2; restano fail-fast su segreti, log safe, refresh token hash, logout e clock skew |
 | FASE 4 - Migrazione auth a memoria + cookie HttpOnly | **Proposta** | Adattamento mirato di `auth.js`, `api.js`, `route-guard.js`, CORS e auth endpoints |
 | FASE 5 - Test automatici, smoke multi-topologia e checklist finale | **Proposta** | Regressione su XSS/base rendering, cookie/CORS, preview/prod; prime verifiche browser-based reali già introdotte in repo, ma la chiusura completa della fase resta ancora aperta |
@@ -449,6 +450,40 @@ Chiudere il refactoring pricing con prove automatiche e istruzioni operative suf
 - `FilmApiSeederIntegrationTests`: nuovi guardrail su inferenza `SeatCategory` del layout seedato e su reset completo con `UserCinemaAssignment` attivo.
 - Deliverable della fase: `docs/project/dev_iteration/5.3/FASE2_3_4_RegressionSuiteDocumentazionePricing.md` con documentazione operativa sul confine tra listino base e futuro layer sconti, guardrail architetturali e schema concettuale PrezzoTotalePosto → TotaleLordo → [futuro] PrezzoNetto.
 - Verifiche: `dotnet test` suite completa **476/476 PASS, 0 FAIL, 0 SKIP**; `FrontendHostedSmokeTests` **34/34 PASS**; `Checkout` **47/47 PASS**; browser audit Playwright **34/34 PASS**; `FilmApiSeederIntegrationTests` **3/3 PASS**; `dotnet run --project backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj -- --reset-all --force` **OK**.
+- Tutorial collegato: `docs/tutorials/TUTORIAL_PRENOTAZIONE_POSTI_HOLD_PESSIMISTA_CINEBASE.md`, con spiegazione dettagliata del flusso hold immediato → ordine → pagamento, delle responsabilità client/backend, del cleanup automatico e del confronto con un approccio ottimista.
+
+---
+
+## FASE 2.3.5 - Distinzione visiva stati mappa posti
+
+## Scopo
+
+Rendere la piantina pubblica di prenotazione leggibile a colpo d'occhio sia in tema chiaro sia in dark mode, evitando che `Disponibile`, `Riservato` e `Venduto` risultino quasi indistinguibili e senza perdere il marker dei posti accessibili.
+
+## Attività
+
+- riallineare la palette della seat map con colori più distanti per `Disponibile`, `Riservato in attesa` e `Venduto` in entrambi i temi;
+- introdurre un simbolo grafico distinto per i posti temporaneamente riservati e per quelli già venduti;
+- fare in modo che il marker `wheelchair` si sommi allo stato reale del posto invece di sostituirlo;
+- isolare gli stili della seat map pubblica dagli stili generici del seat editor admin, che riusavano classi CSS omonime;
+- aggiungere un guardrail browser sul rendering visuale degli stati principali anche in dark mode.
+
+## Criteri di accettazione
+
+- `Disponibile`, `Riservato in attesa` e `Venduto` sono distinguibili visivamente in light/dark senza affidarsi a sfumature quasi identiche;
+- `Riservato in attesa` e `Venduto` espongono simboli diversi oltre al colore;
+- un posto accessibile mantiene il marker dedicato ma continua a mostrare chiaramente anche il proprio stato di disponibilità;
+- esiste almeno un test browser che blocca regressioni su contrasto e marcatori della piantina.
+
+## Esito
+
+- `frontend/CineBase.Web/wwwroot/css/styles.css`: la piantina pubblica usa ora selettori scoped `#seat-map` e `#seat-map-legend`, così gli stili di `/prenotazione/posti/{showId}` non vengono più sovrascritti dal seat editor admin. La palette è stata riallineata con verde per `Disponibile`, ambra per `Riservato in attesa` e rosso per `Venduto`, con varianti dedicate anche in dark mode.
+- `frontend/CineBase.Web/wwwroot/css/styles.css`: aggiunti marcatori grafici distinti con pseudo-elementi Font Awesome (`hourglass` per i posti tenuti da altri utenti, `xmark` per i posti venduti), mantenendo `Selezionato` sul gold già esistente.
+- `frontend/CineBase.Web/wwwroot/css/styles.css`: il marker accessibilità `seat-wheelchair` è ora un overlay compatibile con tutti gli stati della seat map e non azzera più il contrasto semantico del posto.
+- `frontend/CineBase.Web/wwwroot/js/pages/acquista.js`: `createSeatButtonClass(...)` compone ora la classe di stato e il marker `seat-wheelchair`; `getSeatStatusClass(...)` non collassa più i posti accessibili in una sola classe, e il restore dopo deselezione torna allo stato originario del posto senza perdere il marker accessibilità.
+- `frontend/CineBase.Web/wwwroot/acquista.html`: legenda riallineata con etichetta `Riservato in attesa` e container dedicato `#seat-map-legend` per styling e verifiche automatiche più robuste.
+- `tests/frontend/browser-audit.spec.cjs`: il caso `/prenotazione/posti/{showId}` verifica ora che i colori di `Disponibile`, `Riservato in attesa` e `Venduto` siano distinti e che `Riservato`/`Venduto` espongano marcatori grafici diversi sia in tema chiaro sia in dark mode.
+- Verifiche: `node --check frontend/CineBase.Web/wwwroot/js/pages/acquista.js` **OK**; `node --check tests/frontend/browser-audit.spec.cjs` **OK**; `npx playwright test -c ../../tests/frontend/playwright.config.cjs --grep "acquista renders seat selection, hold lifecycle, resume state and order creation"` in `frontend/CineBase.Web`: **1/1 PASS**; `npx playwright test -c ../../tests/frontend/playwright.config.cjs` in `frontend/CineBase.Web`: **34/34 PASS, 0 FAIL, 0 SKIP**.
 
 ---
 
@@ -549,7 +584,7 @@ La sequenza consigliata per ridurre rischio e rework è:
 2. FASE 1
 3. FASE 2
 4. FASE 2.1 e FASE 2.2
-5. FASE 2.3.0 -> FASE 2.3.4
+5. FASE 2.3.0 -> FASE 2.3.5
 6. FASE 3
 7. FASE 4
 8. FASE 5
