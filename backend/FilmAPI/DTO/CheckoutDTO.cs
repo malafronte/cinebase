@@ -19,7 +19,10 @@ public class SeatMapDTO
     public decimal SupplementoSala { get; set; }
     public decimal PrezzoMinimo { get; set; }
     public decimal PrezzoMassimo { get; set; }
+    public string? HoldToken { get; set; }
     public DateTime? ScadeAtUtc { get; set; }
+    public int? OrdineAttivoId { get; set; }
+    public string? OrdineAttivoStato { get; set; }
     public List<SeatInfoDTO> Posti { get; set; } = new();
 }
 

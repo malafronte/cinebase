@@ -3,6 +3,7 @@ using FilmAPI.Model;
 using FilmAPI.Services;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using System.Reflection;
 
 namespace FilmAPI.Tests.Integration;
 
@@ -95,5 +96,123 @@ public class FilmApiSeederIntegrationTests
 
         show1Prices.Should().Equal(20m, 20m, 24m, 16m);
         show2Prices.Should().Equal(10m, 10m, 13.50m, 8m);
+    }
+
+    [Fact]
+    public async Task SeederStyleSeatLayout_AssignsSeatCategoryFromSettoreAndWheelchair()
+    {
+        var generatedSeats = new[]
+        {
+            new SalaPosto
+            {
+                Settore = "PLATEA-SX",
+                IsWheelchair = false,
+                SeatCategory = ShowSeatPricingPolicy.InferSeatCategoryFromSettoreAndWheelchair("PLATEA-SX", false)
+            },
+            new SalaPosto
+            {
+                Settore = "GALLERIA-CENTRO",
+                IsWheelchair = false,
+                SeatCategory = ShowSeatPricingPolicy.InferSeatCategoryFromSettoreAndWheelchair("GALLERIA-CENTRO", false)
+            },
+            new SalaPosto
+            {
+                Settore = "VIP",
+                IsWheelchair = false,
+                SeatCategory = ShowSeatPricingPolicy.InferSeatCategoryFromSettoreAndWheelchair("VIP", false)
+            },
+            new SalaPosto
+            {
+                Settore = "ACCESS-DX",
+                IsWheelchair = true,
+                SeatCategory = ShowSeatPricingPolicy.InferSeatCategoryFromSettoreAndWheelchair("ACCESS-DX", true)
+            }
+        };
+
+        generatedSeats.Select(seat => seat.SeatCategory).Should().Equal(
+            SeatCategory.Platea,
+            SeatCategory.Galleria,
+            SeatCategory.Vip,
+            SeatCategory.Access);
+    }
+
+    [Fact]
+    public async Task ResetAllAsync_RemovesUserCinemaAssignmentsBeforeDeletingCinemas()
+    {
+        await using var connection = new SqliteConnection("DataSource=:memory:");
+        await connection.OpenAsync();
+
+        var options = new DbContextOptionsBuilder<FilmDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        await using var db = new FilmDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+
+        db.Users.AddRange(
+            new User
+            {
+                Id = 1,
+                Email = "staff@example.com",
+                NormalizedEmail = "STAFF@EXAMPLE.COM",
+                Nome = "Staff",
+                Cognome = "User",
+                Ruolo = UserRole.CinemaStaff,
+                DataRegistrazione = DateTime.UtcNow,
+                CreditoResiduo = 0m,
+                LocalCredentialsEnabled = true,
+                AuthVersion = 0,
+                MustChangePassword = false,
+                IsDisabled = false
+            },
+            new User
+            {
+                Id = 2,
+                Email = "admin@example.com",
+                NormalizedEmail = "ADMIN@EXAMPLE.COM",
+                Nome = "Admin",
+                Cognome = "User",
+                Ruolo = UserRole.Admin,
+                DataRegistrazione = DateTime.UtcNow,
+                CreditoResiduo = 0m,
+                LocalCredentialsEnabled = true,
+                AuthVersion = 0,
+                MustChangePassword = false,
+                IsDisabled = false
+            });
+        db.Cinemas.Add(new Cinema { Id = 1, Nome = "Cinema Test", Citta = "Roma", Indirizzo = "Via Test", CodiceLocale = "roma-test" });
+        db.Sale.Add(new Sala { Id = 1, CinemaId = 1, NumeroProgressivo = 1, TipoSala = TipoSala.DueD, Nome = "Sala 1", Supplemento = 0m, IsAttiva = true });
+        db.SalaPosti.Add(new SalaPosto { Id = 1, SalaId = 1, Settore = "PLATEA", Fila = 1, Numero = 1, SeatCategory = SeatCategory.Platea, IsWheelchair = false, IsAttivo = true });
+        db.Registi.Add(new Regista { Id = 1, Nome = "Test", Cognome = "Regista", Nazionalita = "IT" });
+        db.Films.Add(new Film { Id = 1, Titolo = "Film Test", Durata = 120, RegistaId = 1, DataProduzione = new DateTime(2024, 1, 1) });
+        db.UserCinemaAssignments.Add(new UserCinemaAssignment
+        {
+            Id = 1,
+            UserId = 1,
+            CinemaId = 1,
+            CanManageShows = true,
+            IsActive = true,
+            CreatedAtUtc = DateTime.UtcNow,
+            CreatedByUserId = 2
+        });
+        await db.SaveChangesAsync();
+
+        var programType = Assembly.Load("FilmApiSeeder")
+            .GetType("FilmApiSeeder.Program", throwOnError: true);
+
+        var resetAllAsync = programType!
+            .GetMethod("ResetAllAsync", BindingFlags.NonPublic | BindingFlags.Static);
+
+        resetAllAsync.Should().NotBeNull();
+
+        var task = (Task)resetAllAsync!.Invoke(null, [db, CancellationToken.None])!;
+        await task;
+
+        (await db.UserCinemaAssignments.CountAsync()).Should().Be(0);
+        (await db.Cinemas.CountAsync()).Should().Be(0);
+        (await db.Sale.CountAsync()).Should().Be(0);
+        (await db.SalaPosti.CountAsync()).Should().Be(0);
+        (await db.Films.CountAsync()).Should().Be(0);
+        (await db.Registi.CountAsync()).Should().Be(0);
     }
 }

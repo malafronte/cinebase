@@ -25,6 +25,7 @@ public class SeatHoldService : ISeatHoldService
         var now = DateTime.UtcNow;
 
         await CleanupExpiredHoldsForShowAsync(showId);
+        var holdContext = await NormalizeCurrentUserHoldContextAsync(showId, userId, now);
 
         var show = await _db.Shows
             .Include(s => s.Sala)
@@ -53,7 +54,7 @@ public class SeatHoldService : ISeatHoldService
         var supplemento = TicketPriceNormalizer.NormalizeUnitPrice(show.SupplementoSala);
 
         var seatInfos = new List<SeatInfoDTO>();
-        DateTime? myScadeAtUtc = null;
+        DateTime? myScadeAtUtc = holdContext.ScadeAtUtc;
 
         foreach (var posto in posti)
         {
@@ -76,7 +77,9 @@ public class SeatHoldService : ISeatHoldService
                         status = SeatStatus.HeldByMe;
                         if (stato.ScadeAtUtc.HasValue)
                         {
-                            myScadeAtUtc = stato.ScadeAtUtc.Value;
+                            myScadeAtUtc = !myScadeAtUtc.HasValue || stato.ScadeAtUtc.Value > myScadeAtUtc.Value
+                                ? stato.ScadeAtUtc.Value
+                                : myScadeAtUtc;
                         }
                     }
                     else
@@ -119,17 +122,24 @@ public class SeatHoldService : ISeatHoldService
             SupplementoSala = supplemento,
             PrezzoMinimo = prezzoMinimo,
             PrezzoMassimo = prezzoMassimo,
+            HoldToken = holdContext.HoldToken,
             ScadeAtUtc = myScadeAtUtc,
+            OrdineAttivoId = holdContext.ActiveOrderId,
+            OrdineAttivoStato = holdContext.ActiveOrderState,
             Posti = seatInfos
         };
     }
 
     public async Task<SeatHoldResponseDTO> CreateHoldAsync(int showId, int userId, List<int> salaPostoIds)
     {
-        if (salaPostoIds.Count == 0)
+        var requestedSeatIds = salaPostoIds
+            .Distinct()
+            .ToList();
+
+        if (requestedSeatIds.Count == 0)
             throw new ArgumentException("Nessun posto selezionato.");
 
-        if (salaPostoIds.Count > MaxSeatsPerOrder)
+        if (requestedSeatIds.Count > MaxSeatsPerOrder)
             throw new ArgumentException($"Massimo {MaxSeatsPerOrder} posti per ordine.");
 
         var now = DateTime.UtcNow;
@@ -150,21 +160,48 @@ public class SeatHoldService : ISeatHoldService
         if (show.State == ShowState.Cancelled)
             throw new InvalidOperationException("Lo spettacolo è stato annullato. Non è possibile prenotare posti.");
 
-        var postiValidi = await _db.SalaPosti
-            .Where(p => salaPostoIds.Contains(p.Id) && p.SalaId == show.SalaId && p.IsAttivo)
+        var existingUserHolds = await _db.ShowPostiStato
+            .Where(sps => sps.ShowId == showId
+                && sps.UserId == userId
+                && sps.Stato == ShowPostoState.Hold
+                && sps.ScadeAtUtc > now)
+            .OrderByDescending(sps => sps.UpdatedAtUtc)
+            .ThenByDescending(sps => sps.Id)
             .ToListAsync();
 
-        if (postiValidi.Count != salaPostoIds.Count)
+        var activeOrderIds = existingUserHolds
+            .Where(sps => sps.OrdineId.HasValue)
+            .Select(sps => sps.OrdineId!.Value)
+            .Distinct()
+            .ToList();
+
+        if (activeOrderIds.Count > 0)
+        {
+            var activeOrderExists = await _db.Ordini.AnyAsync(o => activeOrderIds.Contains(o.Id)
+                && o.UserId == userId
+                && (o.Stato == OrdineState.Pending || o.Stato == OrdineState.CheckoutInProgress));
+
+            if (activeOrderExists)
+            {
+                throw new InvalidOperationException("Esiste già un ordine in corso per questi posti. Riprendi o annulla l'ordine prima di modificare la selezione.");
+            }
+        }
+
+        var postiValidi = await _db.SalaPosti
+            .Where(p => requestedSeatIds.Contains(p.Id) && p.SalaId == show.SalaId && p.IsAttivo)
+            .ToListAsync();
+
+        if (postiValidi.Count != requestedSeatIds.Count)
             throw new ArgumentException("Uno o piu posti non appartengono alla sala dello show o non sono attivi.");
 
         var statiEsistenti = await _db.ShowPostiStato
-            .Where(sps => sps.ShowId == showId && salaPostoIds.Contains(sps.SalaPostoId))
+            .Where(sps => sps.ShowId == showId && requestedSeatIds.Contains(sps.SalaPostoId))
             .ToListAsync();
 
         var conflitti = new List<string>();
         var postiDaAcquisire = new List<int>();
 
-        foreach (var postoId in salaPostoIds)
+        foreach (var postoId in requestedSeatIds)
         {
             var esistente = statiEsistenti.FirstOrDefault(sps => sps.SalaPostoId == postoId);
             if (esistente != null)
@@ -198,6 +235,16 @@ public class SeatHoldService : ISeatHoldService
             }
         }
 
+        var requestedSeatIdSet = requestedSeatIds.ToHashSet();
+        var userHoldsToRelease = existingUserHolds
+            .Where(sps => !requestedSeatIdSet.Contains(sps.SalaPostoId))
+            .ToList();
+
+        if (userHoldsToRelease.Count > 0)
+        {
+            _db.ShowPostiStato.RemoveRange(userHoldsToRelease);
+        }
+
         if (conflitti.Count > 0)
         {
             await transaction.RollbackAsync();
@@ -210,7 +257,10 @@ public class SeatHoldService : ISeatHoldService
             };
         }
 
-        var holdToken = $"{userId}_{showId}_{Guid.NewGuid():N}";
+        var holdToken = existingUserHolds
+            .Select(sps => sps.HoldToken)
+            .FirstOrDefault(token => !string.IsNullOrWhiteSpace(token))
+            ?? $"{userId}_{showId}_{Guid.NewGuid():N}";
         var priceByCategory = BuildPriceByCategory(show);
         var supplemento = TicketPriceNormalizer.NormalizeUnitPrice(show.SupplementoSala);
         var postiById = postiValidi.ToDictionary(p => p.Id);
@@ -263,7 +313,7 @@ public class SeatHoldService : ISeatHoldService
         {
             HoldToken = holdToken,
             ScadeAtUtc = expiresAt,
-            SalaPostoIds = postiDaAcquisire,
+            SalaPostoIds = requestedSeatIds,
             Conflitti = new List<string>()
         };
     }
@@ -342,9 +392,120 @@ public class SeatHoldService : ISeatHoldService
         }
     }
 
+    private async Task<SeatMapHoldContext> NormalizeCurrentUserHoldContextAsync(int showId, int userId, DateTime now)
+    {
+        var myActiveHolds = await _db.ShowPostiStato
+            .Where(sps => sps.ShowId == showId
+                && sps.UserId == userId
+                && sps.Stato == ShowPostoState.Hold
+                && sps.ScadeAtUtc > now)
+            .OrderByDescending(sps => sps.UpdatedAtUtc)
+            .ThenByDescending(sps => sps.Id)
+            .ToListAsync();
+
+        if (myActiveHolds.Count == 0)
+        {
+            return new SeatMapHoldContext(null, null, null, null);
+        }
+
+        var activeOrderIds = myActiveHolds
+            .Where(sps => sps.OrdineId.HasValue)
+            .Select(sps => sps.OrdineId!.Value)
+            .Distinct()
+            .ToList();
+
+        Ordine? activeOrder = null;
+        if (activeOrderIds.Count > 0)
+        {
+            activeOrder = await _db.Ordini
+                .Where(o => activeOrderIds.Contains(o.Id)
+                    && o.UserId == userId
+                    && (o.Stato == OrdineState.Pending || o.Stato == OrdineState.CheckoutInProgress))
+                .OrderByDescending(o => o.CreatedAtUtc)
+                .FirstOrDefaultAsync();
+        }
+
+        var hasChanges = false;
+        string? canonicalHoldToken;
+        DateTime? canonicalExpiresAt;
+
+        if (activeOrder is not null)
+        {
+            canonicalHoldToken = activeOrder.HoldToken;
+
+            var orderedHoldStates = myActiveHolds
+                .Where(sps => sps.OrdineId == activeOrder.Id)
+                .ToList();
+
+            var strayHoldStates = myActiveHolds
+                .Where(sps => sps.OrdineId != activeOrder.Id)
+                .ToList();
+
+            if (strayHoldStates.Count > 0)
+            {
+                _db.ShowPostiStato.RemoveRange(strayHoldStates);
+                hasChanges = true;
+            }
+
+            canonicalExpiresAt = orderedHoldStates.Count > 0
+                ? orderedHoldStates.Max(sps => sps.ScadeAtUtc)
+                : null;
+
+            foreach (var holdState in orderedHoldStates)
+            {
+                if (!string.Equals(holdState.HoldToken, canonicalHoldToken, StringComparison.Ordinal))
+                {
+                    holdState.HoldToken = canonicalHoldToken;
+                    hasChanges = true;
+                }
+            }
+        }
+        else
+        {
+            canonicalHoldToken = myActiveHolds
+                .Select(sps => sps.HoldToken)
+                .FirstOrDefault(token => !string.IsNullOrWhiteSpace(token))
+                ?? $"{userId}_{showId}_{Guid.NewGuid():N}";
+
+            canonicalExpiresAt = myActiveHolds.Max(sps => sps.ScadeAtUtc);
+
+            foreach (var holdState in myActiveHolds)
+            {
+                if (!string.Equals(holdState.HoldToken, canonicalHoldToken, StringComparison.Ordinal))
+                {
+                    holdState.HoldToken = canonicalHoldToken;
+                    hasChanges = true;
+                }
+
+                if (canonicalExpiresAt.HasValue && holdState.ScadeAtUtc != canonicalExpiresAt)
+                {
+                    holdState.ScadeAtUtc = canonicalExpiresAt;
+                    hasChanges = true;
+                }
+            }
+        }
+
+        if (hasChanges)
+        {
+            await _db.SaveChangesAsync();
+        }
+
+        return new SeatMapHoldContext(
+            canonicalHoldToken,
+            canonicalExpiresAt,
+            activeOrder?.Id,
+            activeOrder?.Stato.ToString());
+    }
+
     private static Dictionary<SeatCategory, decimal> BuildPriceByCategory(Show show)
     {
         return ShowSeatPricingPolicy.BuildResolvedPriceMap(show.SeatPrices, show.PrezzoBase)
             .ToDictionary(pair => pair.Key, pair => pair.Value);
     }
+
+    private sealed record SeatMapHoldContext(
+        string? HoldToken,
+        DateTime? ScadeAtUtc,
+        int? ActiveOrderId,
+        string? ActiveOrderState);
 }

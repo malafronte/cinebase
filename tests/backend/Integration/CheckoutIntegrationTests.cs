@@ -390,6 +390,7 @@ public class CheckoutIntegrationTests : IClassFixture<CustomWebApplicationFactor
         Assert.NotNull(payload);
         var posto1 = payload.Posti.First(p => p.SalaPostoId == 1);
         Assert.Equal(SeatStatus.HeldByMe, posto1.Stato);
+        Assert.False(string.IsNullOrWhiteSpace(payload.HoldToken));
         Assert.NotNull(payload.ScadeAtUtc);
     }
 
@@ -726,6 +727,128 @@ public class CheckoutIntegrationTests : IClassFixture<CustomWebApplicationFactor
         var ordinePayload = await ordineResponse.Content.ReadFromJsonAsync<OrdineSummaryDTO>();
         Assert.NotNull(ordinePayload);
         Assert.Equal(20m, ordinePayload.TotaleLordo);
+    }
+
+    [Fact]
+    public async Task CH26_CreateHold_SameUserChangingSelection_ReleasesSeatsRemovedFromSelection()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedCinemaSalaFilmShowWithPostiAsync(db));
+        var client = _factory.CreateUserClient(1);
+
+        var firstHold = await client.PostAsJsonAsync("/checkout/holds", new SeatHoldRequestDTO
+        {
+            ShowId = 1,
+            SalaPostoIds = new List<int> { 1, 2 }
+        });
+        firstHold.EnsureSuccessStatusCode();
+
+        var updatedHold = await client.PostAsJsonAsync("/checkout/holds", new SeatHoldRequestDTO
+        {
+            ShowId = 1,
+            SalaPostoIds = new List<int> { 2 }
+        });
+        updatedHold.EnsureSuccessStatusCode();
+
+        var seatMapResponse = await client.GetAsync("/checkout/shows/1/seat-map");
+        seatMapResponse.EnsureSuccessStatusCode();
+        var seatMap = await seatMapResponse.Content.ReadFromJsonAsync<SeatMapDTO>();
+        Assert.NotNull(seatMap);
+        Assert.Equal(SeatStatus.Available, seatMap.Posti.First(p => p.SalaPostoId == 1).Stato);
+        Assert.Equal(SeatStatus.HeldByMe, seatMap.Posti.First(p => p.SalaPostoId == 2).Stato);
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<FilmDbContext>();
+        var holdStates = await db.ShowPostiStato
+            .Where(sps => sps.ShowId == 1 && sps.UserId == 1 && sps.Stato == ShowPostoState.Hold)
+            .OrderBy(sps => sps.SalaPostoId)
+            .ToListAsync();
+
+        Assert.Single(holdStates);
+        Assert.Equal(2, holdStates[0].SalaPostoId);
+    }
+
+    [Fact]
+    public async Task CH27_GetSeatMap_WithPendingOrder_ReturnsActiveOrderContextForResume()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedCinemaSalaFilmShowWithPostiAsync(db));
+        var client = _factory.CreateUserClient(1);
+
+        var holdResponse = await client.PostAsJsonAsync("/checkout/holds", new SeatHoldRequestDTO
+        {
+            ShowId = 1,
+            SalaPostoIds = new List<int> { 1, 2 }
+        });
+        holdResponse.EnsureSuccessStatusCode();
+        var holdPayload = await holdResponse.Content.ReadFromJsonAsync<SeatHoldResponseDTO>();
+        Assert.NotNull(holdPayload);
+
+        var ordineResponse = await client.PostAsJsonAsync("/checkout/orders", new CreateOrdineRequestDTO
+        {
+            HoldToken = holdPayload.HoldToken,
+            IdempotencyKey = $"resume-{Guid.NewGuid():N}"
+        });
+        ordineResponse.EnsureSuccessStatusCode();
+        var ordinePayload = await ordineResponse.Content.ReadFromJsonAsync<OrdineSummaryDTO>();
+        Assert.NotNull(ordinePayload);
+
+        var seatMapResponse = await client.GetAsync("/checkout/shows/1/seat-map");
+        seatMapResponse.EnsureSuccessStatusCode();
+        var seatMap = await seatMapResponse.Content.ReadFromJsonAsync<SeatMapDTO>();
+        Assert.NotNull(seatMap);
+        Assert.Equal(ordinePayload.Id, seatMap.OrdineAttivoId);
+        Assert.Equal("Pending", seatMap.OrdineAttivoStato);
+        Assert.Equal(holdPayload.HoldToken, seatMap.HoldToken);
+        Assert.Equal(new[] { 1, 2 }, seatMap.Posti.Where(p => p.Stato == SeatStatus.HeldByMe).Select(p => p.SalaPostoId).OrderBy(id => id).ToArray());
+    }
+
+    [Fact]
+    public async Task CH28_GetSeatMap_NormalizesLegacyMultipleHoldTokens_ForCurrentUser()
+    {
+        await _factory.ResetDatabaseAsync(async db =>
+        {
+            await SeedCinemaSalaFilmShowWithPostiAsync(db);
+            db.ShowPostiStato.AddRange(
+                new ShowPostoStato
+                {
+                    ShowId = 1,
+                    SalaPostoId = 1,
+                    UserId = 1,
+                    Stato = ShowPostoState.Hold,
+                    HoldToken = "legacy-hold-a",
+                    ScadeAtUtc = DateTime.UtcNow.AddMinutes(8),
+                    UpdatedAtUtc = DateTime.UtcNow.AddMinutes(-2)
+                },
+                new ShowPostoStato
+                {
+                    ShowId = 1,
+                    SalaPostoId = 2,
+                    UserId = 1,
+                    Stato = ShowPostoState.Hold,
+                    HoldToken = "legacy-hold-b",
+                    ScadeAtUtc = DateTime.UtcNow.AddMinutes(9),
+                    UpdatedAtUtc = DateTime.UtcNow.AddMinutes(-1)
+                });
+            await db.SaveChangesAsync();
+        });
+
+        var client = _factory.CreateUserClient(1);
+
+        var seatMapResponse = await client.GetAsync("/checkout/shows/1/seat-map");
+        seatMapResponse.EnsureSuccessStatusCode();
+        var seatMap = await seatMapResponse.Content.ReadFromJsonAsync<SeatMapDTO>();
+        Assert.NotNull(seatMap);
+        Assert.False(string.IsNullOrWhiteSpace(seatMap.HoldToken));
+        Assert.Equal(new[] { 1, 2 }, seatMap.Posti.Where(p => p.Stato == SeatStatus.HeldByMe).Select(p => p.SalaPostoId).OrderBy(id => id).ToArray());
+
+        var ordineResponse = await client.PostAsJsonAsync("/checkout/orders", new CreateOrdineRequestDTO
+        {
+            HoldToken = seatMap.HoldToken!,
+            IdempotencyKey = $"legacy-merge-{Guid.NewGuid():N}"
+        });
+        ordineResponse.EnsureSuccessStatusCode();
+        var ordinePayload = await ordineResponse.Content.ReadFromJsonAsync<OrdineSummaryDTO>();
+        Assert.NotNull(ordinePayload);
+        Assert.Equal(2, ordinePayload.NumeroBiglietti);
     }
 
     private static async Task SeedMixedCategoryShowAsync(FilmAPI.Data.FilmDbContext db)

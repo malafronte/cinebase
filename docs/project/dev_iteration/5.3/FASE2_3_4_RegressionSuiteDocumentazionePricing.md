@@ -199,14 +199,21 @@ dotnet build tests/backend/FilmAPI.Tests.csproj: OK
 
 ### 6.4 Follow-up 2026-05-21
 
-Il giorno successivo alla chiusura originaria della fase è stato eseguito un follow-up mirato per riallineare la suite browser e rafforzare la copertura di `PG22`.
+Il giorno successivo alla chiusura originaria della fase è stato eseguito un follow-up mirato per riallineare la suite browser, rafforzare la copertura di `PG22` e stabilizzare il seeder locale usato per verificare i prezzi per categoria posto.
 
 - `tests/frontend/browser-audit.spec.cjs` e `tests/frontend/browser-audit.matrix.cjs`: il caso `/registrati` verifica ora la modale `#registration-success-modal`, l'email mostrata e il redirect a `/accedi` solo dopo click su `#success-modal-login-btn`, coerentemente con la UX introdotta in FASE 2.2.
 - `tests/frontend/browser-audit.spec.cjs`: l'helper mock `iso(...)` usa ora il giorno locale invece del giorno UTC, evitando falsi negativi date-sensitive su `scheda-film` e `my-cinemas` subito dopo mezzanotte locale.
 - `tests/backend/Integration/ProgrammazioneIntegrationTests.cs`: `PG22` non si limita più a prezzi positivi e ordinati; ora verifica il range seedato `PrezzoMinimo = 8 EUR`, `PrezzoMassimo = 12 EUR`, insieme a `PrezzoBase = 10 EUR` e `SupplementoSala = 0 EUR`.
+- `backend/scripts/FilmApiSeeder/Program.cs`: la creazione dei `SalaPosto` valorizza ora `SeatCategory` tramite `ShowSeatPricingPolicy.InferSeatCategoryFromSettoreAndWheelchair(...)`, così i posti ricreati da `--reset-all --force` mantengono il pricing per categoria corretto.
+- `backend/scripts/FilmApiSeeder/Program.cs`: `ResetAllAsync` rimuove prima le `UserCinemaAssignments` e continua ad azzerare `CinemaPreferitoId`, evitando il vincolo FK che bloccava il reset completo nei DB locali con staff assegnato ai cinema seedati.
+- `tests/backend/Integration/FilmApiSeederIntegrationTests.cs`: aggiunti i test `SeederStyleSeatLayout_AssignsSeatCategoryFromSettoreAndWheelchair` e `ResetAllAsync_RemovesUserCinemaAssignmentsBeforeDeletingCinemas`.
+- `backend/scripts/FilmApiSeeder/README.md`: aggiornata la nota operativa del reset completo, esplicitando l'impatto su riferimenti utente e la rigenerazione coerente del pricing seat-based.
 
 Verifiche follow-up:
 - `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~ProgrammazioneIntegrationTests.PG22_GetFilmScheda_IncludesPrezzoMinimoAndPrezzoMassimoFromShowSeatPrices" --verbosity minimal`: **1/1 PASS**
+- `dotnet build backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj`: **OK**
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~FilmApiSeederIntegrationTests" --verbosity minimal`: **3/3 PASS**
+- `dotnet run --project backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj -- --reset-all --force`: **OK** (`64 film`, `20 cinema`, `83 sale`)
 - `npm run test:browser:matrix` in `frontend/CineBase.Web`: **OK**
 - `npx playwright test -c ../../tests/frontend/playwright.config.cjs` in `frontend/CineBase.Web`: **34/34 PASS**
 

@@ -444,6 +444,7 @@ internal static class Program
                         Numero = p.Numero,
                         PosX = p.PosX,
                         PosY = p.PosY,
+                        SeatCategory = ShowSeatPricingPolicy.InferSeatCategoryFromSettoreAndWheelchair(p.Settore, p.IsWheelchair),
                         IsWheelchair = p.IsWheelchair,
                         IsAttivo = true
                     })
@@ -645,6 +646,13 @@ internal static class Program
         await ResetShowsAsync(dbContext, cancellationToken);
 
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+
+        var userCinemaAssignments = await dbContext.UserCinemaAssignments.ToListAsync(cancellationToken);
+        if (userCinemaAssignments.Count > 0)
+        {
+            dbContext.UserCinemaAssignments.RemoveRange(userCinemaAssignments);
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
 
         var salaPosti = await dbContext.SalaPosti.ToListAsync(cancellationToken);
         if (salaPosti.Count > 0)

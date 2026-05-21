@@ -2,7 +2,7 @@
 
 ## 2026-05-21
 
-### Iterazione 5.3 - Follow-up regression suite browser e copertura PG22
+### Iterazione 5.3 - Follow-up regression suite browser, copertura PG22, reset completo seeder e flusso prenotazione posti
 
 #### Fixed - Browser audit riallineato al comportamento reale
 - `tests/frontend/browser-audit.spec.cjs` e `tests/frontend/browser-audit.matrix.cjs`: il caso `/registrati` verifica ora la modale `#registration-success-modal`, l'email mostrata e il redirect a `/accedi` solo dopo click su `#success-modal-login-btn`
@@ -14,8 +14,25 @@
 #### Changed - Tracking 5.3 riallineato
 - `docs/project/status.md`, `docs/project/changelog.md` e `docs/project/dev_iteration/5.3/PianoDiLavoro.md`: aggiornati per distinguere il follow-up 2026-05-21 dalla chiusura originale del 2026-05-20
 
+#### Fixed - Seeder reset completo riallineato al pricing seat-based
+- `backend/scripts/FilmApiSeeder/Program.cs`: la creazione dei `SalaPosto` valorizza ora `SeatCategory` usando `ShowSeatPricingPolicy.InferSeatCategoryFromSettoreAndWheelchair(...)`, così il reset completo ricrea posti coerenti con il pricing per categoria
+- `backend/scripts/FilmApiSeeder/Program.cs`: `ResetAllAsync` rimuove prima le `UserCinemaAssignments` e continua ad azzerare `CinemaPreferitoId`, evitando il vincolo FK che faceva fallire `--reset-all --force` sui DB locali con staff assegnato ai cinema seedati
+- `tests/backend/Integration/FilmApiSeederIntegrationTests.cs`: aggiunti guardrail su inferenza `SeatCategory` del layout seedato e su reset completo con `UserCinemaAssignment`
+- `backend/scripts/FilmApiSeeder/README.md`: documentate le implicazioni operative del reset completo su riferimenti utente e pricing per categoria posto
+
+#### Fixed - Prenotazione posti riallineata su ritorno, hold e resume ordine
+- `backend/FilmAPI/DTO/CheckoutDTO.cs` e `backend/FilmAPI/Services/SeatHoldService.cs`: `SeatMapDTO` espone ora `HoldToken`, `OrdineAttivoId` e `OrdineAttivoStato`; `GetSeatMapAsync` normalizza gli hold attivi dell'utente sullo show e `CreateHoldAsync` rilascia anche i posti rimossi dalla nuova selezione dello stesso utente, evitando hold fantasma e stati divergenti
+- `frontend/CineBase.Web/wwwroot/js/pages/acquista.js`: il riepilogo viene ricostruito dai posti `HeldByMe`, il ritorno su uno show con ordine `Pending` o `CheckoutInProgress` mostra `Riprendi pagamento` invece del countdown e del toast falso di timeout, i due pulsanti back sono allineati e il rilascio best-effort in uscita pagina usa `fetch(..., { method: 'DELETE', keepalive: true })` invece di `sendBeacon`
+- `tests/backend/Integration/CheckoutIntegrationTests.cs`: aggiunti `CH26`, `CH27` e `CH28` per rilascio dei posti rimossi, resume di un ordine pendente e normalizzazione di hold token legacy multipli dello stesso utente/show
+- `tests/frontend/browser-audit.spec.cjs` e `tests/frontend/browser-audit.matrix.cjs`: il caso `/prenotazione/posti/{showId}` copre ora anche il resume da `HeldByMe`/ordine pendente e la CTA `Riprendi pagamento`
+
 #### Verified
 - `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~ProgrammazioneIntegrationTests.PG22_GetFilmScheda_IncludesPrezzoMinimoAndPrezzoMassimoFromShowSeatPrices" --verbosity minimal`: **1/1 PASS**
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~CheckoutIntegrationTests" --verbosity minimal`: **28/28 PASS**
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **481/481 PASS**
+- `dotnet build backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj`: **OK**
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~FilmApiSeederIntegrationTests" --verbosity minimal`: **3/3 PASS**
+- `dotnet run --project backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj -- --reset-all --force`: **OK** (`64 film`, `20 cinema`, `83 sale`)
 - `npm run test:browser:matrix` in `frontend/CineBase.Web`: **OK**
 - `npx playwright test -c ../../tests/frontend/playwright.config.cjs` in `frontend/CineBase.Web`: **34/34 PASS**
 

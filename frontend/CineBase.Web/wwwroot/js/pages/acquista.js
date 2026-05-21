@@ -9,6 +9,8 @@ let seatMap = null;
 let holdToken = null;
 let holdExpiresAt = null;
 let selectedSeatIds = new Set();
+let activeOrderId = null;
+let activeOrderState = null;
 let countdownInterval = null;
 let keepAliveInterval = null;
 let pollInterval = null;
@@ -33,7 +35,69 @@ function setButtonIconText(button, iconClass, text) {
 
 function createSeatButtonClass(seat) {
   const statusClass = getSeatStatusClass(seat.stato, seat.isWheelchair);
-  return selectedSeatIds.has(seat.salaPostoId) ? 'seat-btn seat-selected' : `seat-btn ${statusClass}`;
+  return isSeatSelected(seat.salaPostoId) ? 'seat-btn seat-selected' : `seat-btn ${statusClass}`;
+}
+
+function isSeatSelected(seatId) {
+  return selectedSeatIds.has(seatId);
+}
+
+function hasActiveSelection() {
+  return selectedSeatIds.size > 0;
+}
+
+function hasActiveOrderResume() {
+  return Number.isFinite(activeOrderId) && activeOrderId > 0 && typeof activeOrderState === 'string' && activeOrderState.length > 0;
+}
+
+function clearSeatSelectionState() {
+  holdToken = null;
+  holdExpiresAt = null;
+  activeOrderId = null;
+  activeOrderState = null;
+  selectedSeatIds.clear();
+  stopCountdown();
+  stopKeepAlive();
+  stopPolling();
+}
+
+function syncSeatStateFromSeatMap() {
+  const heldByMeSeatIds = Array.isArray(seatMap?.posti)
+    ? seatMap.posti
+      .filter((seat) => Number(seat.stato) === 2)
+      .map((seat) => Number(seat.salaPostoId))
+    : [];
+
+  selectedSeatIds = new Set(heldByMeSeatIds);
+  holdToken = seatMap?.holdToken || null;
+  holdExpiresAt = seatMap?.scadeAtUtc ? new Date(seatMap.scadeAtUtc) : null;
+  activeOrderId = Number.isFinite(Number(seatMap?.ordineAttivoId)) ? Number(seatMap.ordineAttivoId) : null;
+  activeOrderState = seatMap?.ordineAttivoStato || null;
+}
+
+function syncHoldLifecycle() {
+  if (holdExpiresAt && !hasActiveOrderResume()) {
+    startCountdown();
+    startKeepAlive();
+    startPolling();
+    return;
+  }
+
+  stopCountdown();
+  stopKeepAlive();
+  stopPolling();
+}
+
+async function leaveSeatSelection() {
+  if (!holdToken || hasActiveOrderResume()) return;
+
+  try {
+    await API.releaseHold(holdToken);
+  } catch {
+    // ignore
+  }
+
+  clearSeatSelectionState();
 }
 
 function createSectorBlock(name, rows, compact) {
@@ -89,7 +153,7 @@ function createSectorBlock(name, rows, compact) {
       seatButton.dataset.numero = String(seat.numero);
       seatButton.dataset.settore = seat.settore || '';
       seatButton.dataset.wheelchair = String(Boolean(seat.isWheelchair));
-      seatButton.disabled = seat.stato === 2 || seat.stato === 3;
+      seatButton.disabled = seat.stato === 1 || seat.stato === 3 || hasActiveOrderResume();
       seatButton.title = `${name} - Fila ${seat.fila}, Posto ${seat.numero}${seat.isWheelchair ? ' (disabile)' : ''}`;
       rowElement.appendChild(seatButton);
     }
@@ -135,7 +199,8 @@ function createSelectedSeatItem(seat) {
 
 function setupStaticActions() {
   const backButton = document.getElementById('back-button');
-  backButton?.addEventListener('click', () => {
+  backButton?.addEventListener('click', async () => {
+    await leaveSeatSelection();
     window.history.back();
   });
 }
@@ -187,13 +252,11 @@ async function loadSeatMap() {
   showLoading();
   try {
     seatMap = await API.getSeatMap(showId);
+    syncSeatStateFromSeatMap();
     renderShowInfo();
     renderSeatMap();
-    if (seatMap.scadeAtUtc) {
-      holdExpiresAt = new Date(seatMap.scadeAtUtc);
-      startCountdown();
-      startKeepAlive();
-    }
+    updateSummary();
+    syncHoldLifecycle();
     hideLoading();
     document.getElementById('main-content').classList.remove('hidden');
   } catch (error) {
@@ -470,14 +533,12 @@ async function toggleSeat(btn) {
 
     holdToken = result.holdToken;
     holdExpiresAt = new Date(result.scadeAtUtc);
+    activeOrderId = null;
+    activeOrderState = null;
 
     selectedSeatIds = new Set(result.salaPostoIds);
 
-    startCountdown();
-    startKeepAlive();
-    renderSeatMap();
-    updateSummary();
-    startPolling();
+    await refreshSeatMap();
   } catch (error) {
     if (error.status === 409) {
       showToast('Posto non più disponibile. La piantina verrà aggiornata.', 'warning');
@@ -503,19 +564,15 @@ async function refreshHoldSeats() {
 
     holdToken = result.holdToken;
     holdExpiresAt = new Date(result.scadeAtUtc);
+    activeOrderId = null;
+    activeOrderState = null;
     selectedSeatIds = new Set(result.salaPostoIds);
 
-    renderSeatMap();
-    updateSummary();
+    await refreshSeatMap();
   } catch (error) {
     if (error.status === 409) {
       showToast('Conflitto sui posti. La piantina verrà aggiornata.', 'warning');
-      selectedSeatIds.clear();
-      holdToken = null;
-      holdExpiresAt = null;
-      stopCountdown();
-      stopKeepAlive();
-      stopPolling();
+      clearSeatSelectionState();
       await refreshSeatMap();
     }
   }
@@ -528,20 +585,17 @@ async function releaseCurrentHold() {
   } catch {
     // ignore
   }
-  holdToken = null;
-  holdExpiresAt = null;
-  selectedSeatIds.clear();
-  stopCountdown();
-  stopKeepAlive();
-  stopPolling();
-  renderSeatMap();
-  updateSummary();
+  clearSeatSelectionState();
+  await refreshSeatMap();
 }
 
 async function refreshSeatMap() {
   try {
     seatMap = await API.getSeatMap(showId);
+    syncSeatStateFromSeatMap();
     renderSeatMap();
+    updateSummary();
+    syncHoldLifecycle();
   } catch {
     // ignore
   }
@@ -568,7 +622,13 @@ function updateSummary() {
     list.replaceChildren(fragment);
     btnContinue.disabled = false;
     btnContinue.classList.remove('opacity-50', 'cursor-not-allowed');
-    countdownCard.classList.remove('hidden');
+    if (hasActiveOrderResume()) {
+      setButtonIconText(btnContinue, 'fa-solid fa-rotate-right mr-2', 'Riprendi pagamento');
+      countdownCard.classList.add('hidden');
+    } else {
+      setButtonIconText(btnContinue, 'fa-solid fa-credit-card mr-2', 'Continua al pagamento');
+      countdownCard.classList.remove('hidden');
+    }
   } else {
     const emptyMessage = document.createElement('p');
     emptyMessage.className = 'text-sm text-brand-on-surface-variant text-center py-4';
@@ -582,7 +642,7 @@ function updateSummary() {
 
 function getSelectedSeats() {
   if (!seatMap || !seatMap.posti) return [];
-  return seatMap.posti.filter(p => selectedSeatIds.has(p.salaPostoId));
+  return seatMap.posti.filter(p => isSeatSelected(p.salaPostoId));
 }
 
 function startCountdown() {
@@ -608,10 +668,10 @@ function updateCountdownDisplay() {
     stopCountdown();
     stopKeepAlive();
     stopPolling();
-    showToast('Tempo scaduto! I posti sono stati rilasciati.', 'warning');
-    selectedSeatIds.clear();
-    holdToken = null;
-    holdExpiresAt = null;
+    if (hasActiveSelection() && !hasActiveOrderResume()) {
+      showToast('Tempo scaduto! I posti sono stati rilasciati.', 'warning');
+    }
+    clearSeatSelectionState();
     refreshSeatMap();
     updateSummary();
     return;
@@ -655,7 +715,9 @@ function startPolling() {
   pollInterval = setInterval(async () => {
     try {
       seatMap = await API.getSeatMap(showId);
+      syncSeatStateFromSeatMap();
       renderSeatMap();
+      updateSummary();
     } catch {
       // ignore
     }
@@ -674,6 +736,11 @@ function setupActions() {
   const btnBack = document.getElementById('btn-back');
 
   btnContinue.addEventListener('click', async () => {
+    if (hasActiveOrderResume()) {
+      window.location.href = window.Routes?.getPath?.(window.Routes.NAMES.PRENOTAZIONE_PAGAMENTO, { orderId: activeOrderId }) || `/prenotazione/pagamento/${encodeURIComponent(activeOrderId)}`;
+      return;
+    }
+
     if (selectedSeatIds.size === 0 || !holdToken) {
       showToast('Seleziona almeno un posto', 'warning');
       return;
@@ -689,6 +756,8 @@ function setupActions() {
       stopPolling();
       stopKeepAlive();
       stopCountdown();
+      activeOrderId = ordine.id;
+      activeOrderState = ordine.stato || 'Pending';
 
       window.location.href = window.Routes?.getPath?.(window.Routes.NAMES.PRENOTAZIONE_PAGAMENTO, { orderId: ordine.id }) || `/prenotazione/pagamento/${encodeURIComponent(ordine.id)}`;
     } catch (error) {
@@ -699,13 +768,7 @@ function setupActions() {
   });
 
   btnBack.addEventListener('click', async () => {
-    if (holdToken && selectedSeatIds.size > 0) {
-      try {
-        await API.releaseHold(holdToken);
-      } catch {
-        // ignore
-      }
-    }
+    await leaveSeatSelection();
     window.history.back();
   });
 }
@@ -733,13 +796,15 @@ function showError(message) {
 }
 
 window.addEventListener('beforeunload', async () => {
-  if (holdToken && selectedSeatIds.size > 0) {
+  if (holdToken && selectedSeatIds.size > 0 && !hasActiveOrderResume()) {
     const token = holdToken;
+    const accessToken = Auth?.getAccessToken?.();
     try {
-      navigator.sendBeacon(
-        buildCanonicalApiUrl(`/checkout/holds/${encodeURIComponent(token)}`),
-        JSON.stringify({})
-      );
+      fetch(buildCanonicalApiUrl(`/checkout/holds/${encodeURIComponent(token)}`), {
+        method: 'DELETE',
+        headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+        keepalive: true
+      });
     } catch {
       // best effort
     }

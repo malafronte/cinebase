@@ -15,7 +15,7 @@ const auditTests = Object.freeze({
   myCinemasList: 'my cinemas list redirects anonymous users when they set a preferred cinema',
   myCinemaDetail: 'my cinema detail renders schedule and allows saving a preferred cinema',
   acquistaAnonymous: 'acquista redirects anonymous users to login',
-  acquistaAuthenticated: 'acquista renders seat selection, hold lifecycle and order creation',
+  acquistaAuthenticated: 'acquista renders seat selection, hold lifecycle, resume state and order creation',
   pagamentoMain: 'pagamento handles legal blocking, mixed split and credit-only payment',
   pagamentoPaidRedirect: 'pagamento redirects already paid orders to the result page',
   dashboard: 'dashboard renders KPIs and upcoming screenings',
@@ -207,7 +207,8 @@ const pageStateMatrix = [
       { id: 'seat-selection-hold', description: 'seat selection creates hold and countdown', coveredBy: [auditTests.acquistaAuthenticated] },
       { id: 'multi-seat-summary', description: 'multiple seats update summary', coveredBy: [auditTests.acquistaAuthenticated] },
       { id: 'deselect-refresh', description: 'deselecting a seat refreshes hold state', coveredBy: [auditTests.acquistaAuthenticated] },
-      { id: 'order-creation-redirect', description: 'continue creates order and redirects to payment', coveredBy: [auditTests.acquistaAuthenticated] }
+      { id: 'order-creation-redirect', description: 'continue creates order and redirects to payment', coveredBy: [auditTests.acquistaAuthenticated] },
+      { id: 'resume-held-by-me', description: 'held-by-me seats rebuild summary and resume pending payment on return', coveredBy: [auditTests.acquistaAuthenticated] }
     ]
   },
   {

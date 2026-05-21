@@ -83,6 +83,8 @@ Reset completo del seed e rigenerazione totale:
 dotnet run --project backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj -- --reset-all --force
 ```
 
+Questa modalità azzera anche i riferimenti utente che impedirebbero la rimozione dei cinema seedati (`UserCinemaAssignments` e `CinemaPreferitoId`), così il catalogo locale può essere ricreato davvero da zero anche dopo prove con staff operativo o cinema preferito salvato.
+
 Help:
 
 ```bash
@@ -117,6 +119,7 @@ Il numero esatto di film e show puo variare in base ai dati restituiti da TMDB e
 - Le modalità di reset richiedono `--force` per evitare cancellazioni accidentali.
 - `--reset-shows` e `--reset-all` sono mutuamente esclusivi.
 - Il seeder usa `backend/.env` come unica sorgente condivisa con `FilmAPI`, evitando duplicazione di configurazione.
+- Dopo `--reset-all --force`, i posti ricreati ricevono `SeatCategory` coerente con settore/accessibilità, così i prezzi per categoria posto restano immediatamente visibili anche su un DB locale ricostruito da zero.
 
 ## Note
 

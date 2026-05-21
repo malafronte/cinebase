@@ -521,6 +521,53 @@ function findSeatInShow(state, showId, seatId) {
   return seatMap.posti.find((seat) => Number(seat.salaPostoId) === Number(seatId)) || null;
 }
 
+function syncSeatMapForCurrentHolds(state, showId) {
+  const seatMap = state.seatMaps[showId];
+  if (!seatMap) return null;
+
+  const activeHoldEntries = Object.entries(state.holds)
+    .filter(([, hold]) => Number(hold.showId) === Number(showId));
+
+  const heldByMeSeatIds = new Set();
+  let holdToken = null;
+  let scadeAtUtc = null;
+
+  activeHoldEntries.forEach(([token, hold]) => {
+    if (Array.isArray(hold.salaPostoIds)) {
+      hold.salaPostoIds.forEach((seatId) => heldByMeSeatIds.add(Number(seatId)));
+    }
+
+    if (!holdToken) {
+      holdToken = token;
+      scadeAtUtc = hold.scadeAtUtc || futureIso(10);
+    }
+  });
+
+  const activeOrder = state.orders.find((order) => Number(order.showId) === Number(showId) && (order.stato === 'Pending' || order.stato === 'CheckoutInProgress')) || null;
+  if (activeOrder?.holdToken) {
+    holdToken = activeOrder.holdToken;
+    const hold = state.holds[activeOrder.holdToken];
+    if (hold?.salaPostoIds) {
+      hold.salaPostoIds.forEach((seatId) => heldByMeSeatIds.add(Number(seatId)));
+      scadeAtUtc = hold.scadeAtUtc || scadeAtUtc || futureIso(10);
+    }
+  }
+
+  const cloned = clone(seatMap);
+  cloned.holdToken = holdToken;
+  cloned.scadeAtUtc = holdToken ? (scadeAtUtc || futureIso(10)) : null;
+  cloned.ordineAttivoId = activeOrder?.id || null;
+  cloned.ordineAttivoStato = activeOrder?.stato || null;
+  cloned.posti = cloned.posti.map((seat) => {
+    if (heldByMeSeatIds.has(Number(seat.salaPostoId))) {
+      return { ...seat, stato: 2 };
+    }
+    return seat;
+  });
+
+  return cloned;
+}
+
 function buildDefaultSeatPrices(basePrice) {
   const normalizedBasePrice = normalizePrice(basePrice) || 0;
   return [
@@ -981,12 +1028,12 @@ async function setupApiRoutes(page, state) {
 
     if (method === 'GET' && /^\/checkout\/shows\/\d+\/seat-map$/.test(pathname)) {
       const showId = Number(pathname.split('/')[3]);
-      const seatMap = state.seatMaps[showId];
+      const seatMap = syncSeatMapForCurrentHolds(state, showId);
       if (!seatMap) {
         await fulfillJson(route, { message: 'Show non trovato' }, 404);
         return;
       }
-      await fulfillJson(route, clone(seatMap));
+      await fulfillJson(route, seatMap);
       return;
     }
 
@@ -998,16 +1045,22 @@ async function setupApiRoutes(page, state) {
         return;
       }
       const requestedIds = Array.isArray(body.salaPostoIds) ? body.salaPostoIds.map(Number) : [];
-      const conflicts = seatMap.posti.filter((seat) => requestedIds.includes(Number(seat.salaPostoId)) && Number(seat.stato) >= 2);
+      const currentSeatMap = syncSeatMapForCurrentHolds(state, body.showId);
+      const conflicts = currentSeatMap.posti.filter((seat) => requestedIds.includes(Number(seat.salaPostoId)) && Number(seat.stato) >= 2 && Number(seat.stato) !== 2);
       if (conflicts.length) {
         await fulfillJson(route, { message: 'Posto non disponibile' }, 409);
         return;
       }
       const holdToken = `hold-${body.showId}-${requestedIds.join('-') || 'empty'}`;
-      state.holds[holdToken] = { showId: body.showId, salaPostoIds: requestedIds };
+      Object.keys(state.holds).forEach((token) => {
+        if (Number(state.holds[token]?.showId) === Number(body.showId)) {
+          delete state.holds[token];
+        }
+      });
+      state.holds[holdToken] = { showId: body.showId, salaPostoIds: requestedIds, scadeAtUtc: futureIso(10) };
       await fulfillJson(route, {
         holdToken,
-        scadeAtUtc: futureIso(10),
+        scadeAtUtc: state.holds[holdToken].scadeAtUtc,
         salaPostoIds: requestedIds,
         conflitti: []
       });
@@ -1020,7 +1073,8 @@ async function setupApiRoutes(page, state) {
         await fulfillJson(route, { message: 'Hold scaduto' }, 404);
         return;
       }
-      await fulfillJson(route, { scadeAtUtc: futureIso(15) });
+      state.holds[token].scadeAtUtc = futureIso(15);
+      await fulfillJson(route, { scadeAtUtc: state.holds[token].scadeAtUtc });
       return;
     }
 
@@ -1044,6 +1098,7 @@ async function setupApiRoutes(page, state) {
       const created = {
         id: 999,
         showId: hold.showId,
+        holdToken: body.holdToken,
         codiceOrdine: 'ORD-2026-999',
         filmTitolo: show?.filmTitolo || 'Film',
         cinemaNome: show?.cinemaNome || 'Cinema',
@@ -2185,7 +2240,7 @@ test.describe('Frontend Browser Audit', () => {
     await page.waitForURL(/\/accedi\?redirect=/);
   });
 
-  test('acquista renders seat selection, hold lifecycle and order creation', async ({ page }) => {
+  test('acquista renders seat selection, hold lifecycle, resume state and order creation', async ({ page }) => {
     await seedAuth(page, 'admin');
     const diagnostics = attachDiagnostics(page);
     await setupApiRoutes(page, buildState({ role: 'admin' }));
@@ -2193,29 +2248,38 @@ test.describe('Frontend Browser Audit', () => {
     await page.goto('/prenotazione/posti/100', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#main-content')).toBeVisible();
     await expect(page.locator('#show-prezzo')).toHaveText(/Prezzo: da 0,00\s€ a 12,00\s€\/posto/);
-    await expect(page.locator('#summary-count')).toHaveText('0');
-    await page.click('[data-seat-id="1"]');
     await expect(page.locator('#summary-count')).toHaveText('1');
-    await expect(page.locator('#selected-seats-list')).toContainText('Platea Fila 1, Posto 1');
+    await expect(page.locator('#selected-seats-list')).toContainText('Platea Fila 1, Posto 3');
     await expect(page.locator('#summary-total')).toHaveText(/10,00\s€/);
+    await page.click('[data-seat-id="1"]');
+    await expect(page.locator('#summary-count')).toHaveText('2');
+    await expect(page.locator('#selected-seats-list')).toContainText('Platea Fila 1, Posto 1');
+    await expect(page.locator('#summary-total')).toHaveText(/20,00\s€/);
     await expect(page.locator('#countdown-card')).toBeVisible();
     await page.click('[data-seat-id="4"]');
-    await expect(page.locator('#summary-count')).toHaveText('2');
+    await expect(page.locator('#summary-count')).toHaveText('3');
     await expect(page.locator('#selected-seats-list')).toContainText('Access Fila 1, Posto 4');
     await expect(page.locator('#selected-seats-list')).toContainText(/0,00\s€/);
-    await expect(page.locator('#summary-total')).toHaveText(/10,00\s€/);
+    await expect(page.locator('#summary-total')).toHaveText(/20,00\s€/);
     await page.click('[data-seat-id="1"]');
-    await expect(page.locator('#summary-count')).toHaveText('1');
-    await expect(page.locator('#summary-total')).toHaveText(/0,00\s€/);
-    await page.click('[data-seat-id="9"]');
     await expect(page.locator('#summary-count')).toHaveText('2');
+    await expect(page.locator('#summary-total')).toHaveText(/10,00\s€/);
+    await page.click('[data-seat-id="9"]');
+    await expect(page.locator('#summary-count')).toHaveText('3');
     await expect(page.locator('#selected-seats-list')).toContainText('Vip Fila 1, Posto 1');
-    await expect(page.locator('#summary-total')).toHaveText(/12,00\s€/);
+    await expect(page.locator('#summary-total')).toHaveText(/22,00\s€/);
 
     diagnostics();
 
     await page.click('#btn-continue');
     await page.waitForURL(/\/prenotazione\/pagamento\/999$/);
+
+    await page.goBack({ waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#main-content')).toBeVisible();
+    await expect(page.locator('#summary-count')).toHaveText('3');
+    await expect(page.locator('#selected-seats-list')).toContainText('Vip Fila 1, Posto 1');
+    await expect(page.locator('#btn-continue')).toContainText('Riprendi pagamento');
+    await expect(page.locator('#countdown-card')).toHaveClass(/hidden/);
   });
 
   test('pagamento handles legal blocking, mixed split and credit-only payment', async ({ page }) => {
