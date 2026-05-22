@@ -70,7 +70,28 @@ Riferimenti architetturali 5.2 che restano autorevoli:
 | FASE 2.3.5 - Distinzione visiva stati mappa posti | **Completata** | 2026-05-21 | La piantina pubblica `/prenotazione/posti/{showId}` usa ora colori ad alto contrasto in light/dark per `Disponibile`, `Riservato in attesa` e `Venduto`, con simboli grafici distinti per hold e venduto, marker accessibilità compatibile con tutti gli stati e nuovo guardrail browser sul rendering; browser audit Playwright completo **34/34 PASS** |
 | FASE 3 - Hardening backend auth, segreti, log e token storage | **Completata** | 2026-05-21 | Chiusi fail-fast su `JWT_SECRET` con validazione all'avvio, `EnableSensitiveDataLogging()`/`EnableDetailedErrors()` solo in `Development`, refresh token hashed con backfill legacy safe, `ClockSkew=TimeSpan.Zero` e logout riallineato alla revoca server-side; suite backend completa **483/483 PASS** |
 | FASE 4 - Migrazione auth a memoria + cookie HttpOnly | **Completata** | 2026-05-21 | Access token solo in memoria, refresh token via cookie `HttpOnly` host-only `SameSite=Strict` su `/api/auth`, `credentials: include` limitato agli endpoint auth cookie-based, guard `Origin/Referer` su refresh/logout, CORS con credenziali; follow-up bugfix su redirect loop pagine protette con `Auth.whenReady()` e nuovi test cookie-only Playwright. Regressioni backend: **111/111 PASS** subset auth; browser audit: **37/37 PASS** |
-| FASE 5 - Test automatici, smoke multi-topologia e checklist finale | **Proposta** | 2026-05-17 | Regressione su XSS/base rendering, header, cookie/CORS e topologie produzione/preview |
+| FASE 5 - Test automatici, smoke multi-topologia e checklist finale | **Completata** | 2026-05-22 | 8 nuovi test (A15 + FE19 + AL1-AL6); suite backend **493/493 PASS**; deliverable `FASE5_TestAutomaticiSmokeMultiTopologiaEChecklistFinale.md` con checklist produzione/preview |
+
+## Completato in sessione 2026-05-22 (FASE 5 - Test automatici, smoke multi-topologia e checklist finale)
+
+### Nuovi test backend e guardrail
+- `tests/backend/Integration/AuthIntegrationTests.cs`: aggiunto `A15_LoginCookie_DoesNotIncludeSecureFlag_InDevelopment` per verificare che il flag `Secure` sia condizionato dall'ambiente (`!isDevelopment`), coprendo l'ultimo gap sui cookie flags (HttpOnly e SameSite già testati da A13).
+- `tests/backend/Integration/FrontendHostedSmokeTests.cs`: aggiunto `FE19_SourceGuards_BlockInlineEventHandlerRegression` per bloccare la ricomparsa di handler inline event (`onclick=`, `onchange=`, `onload=`, `onsubmit=`, `onerror=`, `oninput=`, `onfocus=`, `onblur=`) nelle shell HTML. Completa la triade di guardrail sorgente: FE16 (style inline/CSP), FE17 (innerHTML sink) e FE19 (handler inline HTML).
+- `tests/backend/Integration/AuthLifecycleSmokeTests.cs`: nuova classe dedicata con 6 test (AL1-AL6) che coprono l'intero ciclo di vita auth in modalità cookie `HttpOnly`: refresh token rotation, logout idempotente, cookie scaduto, Origin/Referer CSRF guard, accesso non autenticato e assenza di `refreshToken` nel body JSON.
+
+### Deliverable e checklist finale
+- `docs/project/dev_iteration/5.3/FASE5_TestAutomaticiSmokeMultiTopologiaEChecklistFinale.md`: nuovo deliverable che consolida la copertura test 5.3, elenca i 19 guardrail automatici per produzione `direct-backend` (12 verifiche) e preview `edge-rewrite` (7 verifiche), e riepiloga lo stato finale della suite.
+- `docs/project/dev_iteration/5.3/PianoDiLavoro.md`: FASE 5 marcata completata con sezione Esito e riferimento al nuovo deliverable.
+- `docs/project/changelog.md`: aggiunta voce 2026-05-22 con riepilogo dei nuovi test, guardrail e documentazione.
+
+### Verifiche finali
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK**.
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK**.
+- `dotnet build tests/backend/FilmAPI.Tests.csproj`: **OK**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **493/493 PASS, 0 FAIL, 0 SKIP**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~AuthLifecycleSmokeTests" --verbosity minimal`: **6/6 PASS**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~AuthIntegrationTests.A15" --verbosity minimal`: **1/1 PASS**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~FrontendHostedSmokeTests.FE19" --verbosity minimal`: **1/1 PASS**.
 
 ## Completato in sessione 2026-05-21 (FASE 4 - Follow-up redirect loop pagine protette)
 

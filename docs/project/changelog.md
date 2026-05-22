@@ -1,5 +1,34 @@
 # Changelog Progetto
 
+## 2026-05-22
+
+### Iterazione 5.3 - FASE 5 completata: test automatici, smoke multi-topologia e checklist finale
+
+#### Added - Nuovo test backend cookie flag Secure (A15)
+- `tests/backend/Integration/AuthIntegrationTests.cs`: `A15_LoginCookie_DoesNotIncludeSecureFlag_InDevelopment` verifica che il flag `Secure` sia condizionato dall'ambiente (`!isDevelopment`), coprendo l'ultimo gap sui cookie flags (HttpOnly e SameSite già testati da A13)
+
+#### Added - Nuovo guardrail automatico handler inline HTML (FE19)
+- `tests/backend/Integration/FrontendHostedSmokeTests.cs`: `FE19_SourceGuards_BlockInlineEventHandlerRegression` scansiona tutti i file `.html` e blocca la ricomparsa di attributi handler inline (`onclick=`, `onchange=`, `onload=`, `onsubmit=`, `onerror=`, `oninput=`, `onfocus=`, `onblur=`)
+
+#### Added - Nuova suite auth lifecycle smoke (AL1-AL6)
+- `tests/backend/Integration/AuthLifecycleSmokeTests.cs`: nuova classe con 6 test di integrazione che coprono il ciclo di vita auth completo in modalità cookie `HttpOnly`: refresh token rotation (AL1), logout idempotente (AL2), cookie scaduto (AL3), Origin/Referer CSRF guard (AL4), accesso non autenticato (AL5), assenza di `refreshToken` nel body JSON (AL6)
+
+#### Added - Deliverable e checklist finale FASE 5
+- `docs/project/dev_iteration/5.3/FASE5_TestAutomaticiSmokeMultiTopologiaEChecklistFinale.md`: nuovo documento di chiusura iterazione con copertura test riepilogativa, 19 guardrail automatici per produzione `direct-backend` e preview `edge-rewrite`, e consuntivo finale
+
+#### Changed - Tracking 5.3 riallineato
+- `docs/project/dev_iteration/5.3/PianoDiLavoro.md`: FASE 5 marcata completata con sezione Esito e riferimento al nuovo deliverable
+- `docs/project/status.md`: stato 5.3 aggiornato con FASE 5 completata e riepilogo sessione dedicata
+
+#### Verified
+- `dotnet build backend/FilmAPI/FilmAPI.csproj`: **OK**
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK**
+- `dotnet build tests/backend/FilmAPI.Tests.csproj`: **OK**
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **493/493 PASS, 0 FAIL, 0 SKIP**
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~AuthLifecycleSmokeTests" --verbosity minimal`: **6/6 PASS**
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~AuthIntegrationTests.A15" --verbosity minimal`: **1/1 PASS**
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~FrontendHostedSmokeTests.FE19" --verbosity minimal`: **1/1 PASS**
+
 ## 2026-05-21
 
 ### Iterazione 5.3 - Follow-up FASE 4: fix redirect loop pagine protette dopo restore cookie

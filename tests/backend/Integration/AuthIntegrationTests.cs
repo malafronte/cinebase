@@ -476,6 +476,36 @@ public class AuthIntegrationTests : IClassFixture<CustomWebApplicationFactory>
         Assert.Equal(RefreshTokenProtector.HashToken(rawRefreshToken), storedToken.Token);
     }
 
+    [Fact]
+    public async Task A15_LoginCookie_DoesNotIncludeSecureFlag_InDevelopment()
+    {
+        await _factory.ResetDatabaseAsync();
+        await CreateVerifiedUserAsync("dev@test.com", "Password123!", "Dev", "Test");
+
+        var client = _factory.CreateAnonymousClient();
+
+        var loginRequest = new LoginRequestDTO
+        {
+            Email = "dev@test.com",
+            Password = "Password123!",
+            DeviceId = "dev-device"
+        };
+
+        var loginResponse = await client.PostAsJsonAsync("/auth/login", loginRequest);
+        Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
+
+        Assert.True(loginResponse.Headers.TryGetValues("Set-Cookie", out var loginCookies));
+        var loginSetCookie = string.Join("\n", loginCookies!);
+        Assert.Contains("cinebase_refresh=", loginSetCookie, StringComparison.Ordinal);
+        Assert.Contains("HttpOnly", loginSetCookie, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("SameSite=Strict", loginSetCookie, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Path=/api/auth", loginSetCookie, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Secure", loginSetCookie, StringComparison.OrdinalIgnoreCase);
+
+        var loginBody = await loginResponse.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("refreshToken", loginBody, StringComparison.OrdinalIgnoreCase);
+    }
+
     private async Task<User> CreateVerifiedUserAsync(string email, string password, string nome, string cognome)
     {
         using var scope = _factory.Services.CreateScope();

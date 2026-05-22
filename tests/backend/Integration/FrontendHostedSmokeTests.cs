@@ -599,6 +599,28 @@ public class FrontendHostedSmokeTests : IClassFixture<FrontendWebApplicationFact
         AssertFileDoesNotContain("acquista.html", acquistaHtml, "Prezzo unitario", StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public async Task FE19_SourceGuards_BlockInlineEventHandlerRegression()
+    {
+        var htmlRoot = Path.Combine(_repoRoot, "frontend", "CineBase.Web", "wwwroot");
+        var htmlFiles = Directory.EnumerateFiles(htmlRoot, "*.html", SearchOption.AllDirectories);
+
+        string[] htmlEventPatterns =
+        {
+            @"\bonclick\s*=", @"\bonchange\s*=", @"\bonload\s*=", @"\bonsubmit\s*=",
+            @"\bonerror\s*=", @"\boninput\s*=", @"\bonfocus\s*=", @"\bonblur\s*="
+        };
+
+        foreach (var htmlFile in htmlFiles)
+        {
+            var content = await File.ReadAllTextAsync(htmlFile);
+            foreach (var pattern in htmlEventPatterns)
+            {
+                AssertFileDoesNotMatch(htmlFile, content, pattern);
+            }
+        }
+    }
+
     private static async Task RunNodeProcessAsync(string workingDirectory, string scriptPath, params string[] arguments)
     {
         using var process = new Process();

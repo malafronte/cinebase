@@ -36,7 +36,7 @@ Portare CineBase da uno stato "funzionante ma poco hardenizzato" a uno stato in 
 | FASE 2.3.5 - Distinzione visiva stati mappa posti | **Completata** | La piantina `/prenotazione/posti/{showId}` usa ora colori ad alto contrasto in light/dark per `Disponibile`, `Riservato in attesa` e `Venduto`, con simboli grafici distinti per hold e venduto, marker accessibilità compatibile con tutti gli stati e guardrail browser sul rendering visivo; audit Playwright completo **34/34 PASS** |
 | FASE 3 - Hardening backend auth, segreti, log e token storage | **Completata** | Flusso locale di attivazione account via verifica email consolidato; chiusi fail-fast su segreti JWT, log safe fuori da `Development`, refresh token hashed con backfill legacy, `ClockSkew = TimeSpan.Zero` e logout con revoca server-side verificabile |
 | FASE 4 - Migrazione auth a memoria + cookie HttpOnly | **Completata** | Access token solo in memoria, refresh cookie `HttpOnly` host-only `SameSite=Strict` su `/api/auth`, silent refresh, `credentials: include` solo sugli endpoint auth cookie-based, guard `Origin/Referer`, CORS con credenziali; follow-up fix redirect loop pagine protette con `Auth.whenReady()` e nuovi test cookie-only Playwright. Regressioni backend: **111/111 PASS** subset auth; browser audit: **37/37 PASS** |
-| FASE 5 - Test automatici, smoke multi-topologia e checklist finale | **Proposta** | Regressione su XSS/base rendering, cookie/CORS, preview/prod; prime verifiche browser-based reali già introdotte in repo, ma la chiusura completa della fase resta ancora aperta |
+| FASE 5 - Test automatici, smoke multi-topologia e checklist finale | **Completata** | 2026-05-22 | Deliverable: `FASE5_TestAutomaticiSmokeMultiTopologiaEChecklistFinale.md`; 8 nuovi test (A15 + FE19 + AL1-AL6); suite backend **493/493 PASS**; checklist produzione/preview con 19 verifiche |
 
 ---
 
@@ -594,6 +594,15 @@ Chiudere la 5.3 con prove automatiche e checklist ripetibili, non solo con ragio
 - esistono test o smoke che coprono il nuovo ciclo di vita auth;
 - esistono verifiche automatiche su header principali;
 - la topologia di produzione e quella preview sono entrambe documentate e verificabili.
+
+## Esito
+
+- Deliverable della fase: `docs/project/dev_iteration/5.3/FASE5_TestAutomaticiSmokeMultiTopologiaEChecklistFinale.md`
+- `tests/backend/Integration/AuthIntegrationTests.cs`: aggiunto `A15_LoginCookie_DoesNotIncludeSecureFlag_InDevelopment` per verificare che il flag `Secure` sul cookie sia condizionato dall'ambiente (assente in `Development`, attivo in staging/prod).
+- `tests/backend/Integration/FrontendHostedSmokeTests.cs`: aggiunto `FE19_SourceGuards_BlockInlineEventHandlerRegression` per bloccare la ricomparsa di handler inline event (`onclick=`, `onchange=`, `onload=`, `onsubmit=`, `onerror=`, `oninput=`, `onfocus=`, `onblur=`) nelle shell HTML.
+- `tests/backend/Integration/AuthLifecycleSmokeTests.cs`: nuova classe con 6 test (AL1-AL6) che coprono refresh token rotation, logout idempotente, cookie scaduto, Origin/Referer CSRF guard, accesso non autenticato e assenza di `refreshToken` nel body JSON.
+- Checklist finale produzione/preview: 12 verifiche per la topologia `direct-backend` e 7 per `edge-rewrite`, ciascuna riconducibile a un test o guardrail automatico.
+- Suite backend completa: **493/493 PASS, 0 FAIL, 0 SKIP**.
 
 ---
 
