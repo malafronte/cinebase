@@ -23,13 +23,12 @@ public class ProgrammazioneService : IProgrammazioneService
 
         var nowUtc = DateTime.UtcNow;
         var next7DaysUtc = nowUtc.AddDays(7);
-        var today = DateOnly.FromDateTime(nowUtc);
-        var todayPlus14 = today.AddDays(14);
 
         var filmsQuery = _context.Films
             .Include(f => f.FilmCategorie)
                 .ThenInclude(fc => fc.Categoria)
             .AsNoTracking()
+            .Where(f => f.Stato != FilmStatus.FuoriCartellone)
             .AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(search))
@@ -82,19 +81,16 @@ public class ProgrammazioneService : IProgrammazioneService
         foreach (var film in films)
         {
             var showCount = showCountsByFilm.GetValueOrDefault(film.Id, 0);
-            var isInEvidenza = showCount > 0;
+            var isInEvidenza = showCount > 0 && film.Stato == FilmStatus.InCartellone;
             var hasAnyShow = hasAnyShowByFilm.GetValueOrDefault(film.Id, false);
             var availableInSelectedCinema = cinemaId.HasValue && disponibileNelCinemaByFilm.GetValueOrDefault(film.Id, false);
-            var isInUscita = film.DataRilascio.HasValue
-                && film.DataRilascio.Value >= today
-                && film.DataRilascio.Value <= todayPlus14
-                && !hasAnyShow;
+            var isInUscita = film.Stato == FilmStatus.InArrivo;
 
             bool includeInTab = tab switch
             {
                 "evidenza" => isInEvidenza,
                 "uscita" => isInUscita,
-                "tutti" => showCount > 0 || (film.DataRilascio.HasValue && film.DataRilascio.Value <= todayPlus14),
+                "tutti" => true,
                 _ => true
             };
 

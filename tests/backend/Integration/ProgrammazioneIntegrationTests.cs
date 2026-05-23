@@ -457,7 +457,8 @@ public class ProgrammazioneIntegrationTests : IClassFixture<CustomWebApplication
             DataProduzione = new DateTime(2025, 1, 1),
             RegistaId = regista.Id,
             Durata = 120,
-            DataRilascio = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(7))
+            DataRilascio = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(7)),
+            Stato = FilmStatus.InArrivo
         };
         var oldFilm = new Film
         {

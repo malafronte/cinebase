@@ -2,6 +2,20 @@
 
 ## 2026-05-23
 
+### Iterazione 5.3 - FASE 5.7 completata: programmazione pubblica con FilmStatus
+
+#### Changed - Programmazione pubblica ora usa FilmStatus al posto dell'euristica sulle date
+- `backend/FilmAPI/Services/ProgrammazioneService.cs`:
+  - Query principale filtra `FuoriCartellone` con `.Where(f => f.Stato != FilmStatus.FuoriCartellone)`
+  - Tab `uscita`: `isInUscita` ora deriva da `film.Stato == FilmStatus.InArrivo` invece dell'euristica `DataRilascio tra oggi e oggi+14gg && nessuno show`
+  - Tab `evidenza`: aggiunto `&& film.Stato == FilmStatus.InCartellone` come safety net
+  - Tab `tutti`: semplificato a `true` (la query principale già esclude `FuoriCartellone`)
+  - Rimosse variabili `today` e `todayPlus14` non più utilizzate nella logica di filtraggio
+- `tests/backend/Integration/ProgrammazioneIntegrationTests.cs`: seed PG3 (`SeedUpcomingFilmsAsync`) ora imposta esplicitamente `Stato = FilmStatus.InArrivo`
+
+#### Verified
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **509/509 PASS, 0 FAIL, 0 SKIP**
+
 ### Iterazione 5.3 - FASE 5.6 completata: modello FilmStatus, migrazione, DTO e servizio backend
 
 #### Added - Enum FilmStatus e colonna TmdbId

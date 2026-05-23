@@ -43,7 +43,7 @@ Portare CineBase da uno stato "funzionante ma poco hardenizzato" a uno stato in 
 | FASE 5.4 - Pagina impostazioni piattaforma e parametri globali configurabili | **Completata** | 2026-05-23 | Nuova pagina `/admin/settings` con form per prezzo base default, buffer planner, sovrapprezzo VIP e sconto Access; backend `PlatformSettings` con modello, servizio, endpoint API AdminOnly, migrazione e seed; pricing seat-based reso configurabile da DB; planner show carica default dalle impostazioni; icona ingranaggio sidebar ora funzionale; fix spaziatura mobile menu tra Programmazione e Area Admin; 9 test backend (SET1-SET9) + test Playwright + matrix |
 | FASE 5.5 - Fix paginazione `/admin/shows` con range date e default da oggi | **Completata** | 2026-05-23 | Sostituito filtro data singolo con range `dateFrom`/`dateTo` (backend `GetPagedAsync`, endpoint `GET /shows`, frontend con due input Data Da/Data A); `filter-date-from` pre-popolato alla data odierna così per default si vedono solo show odierni e futuri (non ~800 pagine di seed); rimossa `innerHTML =` da `settings.js` con `createElement` + `createTextNode`; mock Playwright `filterShows` aggiornato; backend **509/509 PASS** |
 | FASE 5.6 - Modello FilmStatus, migrazione, DTO e servizio backend | **Completata** | 2026-05-23 | Enum `FilmStatus` (InArrivo/InCartellone/FuoriCartellone), colonna `TmdbId` con indice univoco, migrazione EF con backfill, DTO estesi, `GET /films?stato=`, default create `InArrivo`, auto-transizione `InArrivo→InCartellone` in `ShowService.CreateAsync`/`PlanShowsAsync`, seeder imposta `TmdbId` e `Stato`; suite backend **509/509 PASS** |
-| FASE 5.7 - Programmazione pubblica con FilmStatus | **Pianificata** | — | Tab `uscita` → `Stato = InArrivo` (non più `DataRilascio+14gg`); tab `tutti` esclude `FuoriCartellone`; query principale filtrata |
+| FASE 5.7 - Programmazione pubblica con FilmStatus | **Completata** | 2026-05-23 | Tab `uscita` → `Stato = InArrivo` (non più `DataRilascio+14gg`); tab `tutti` esclude `FuoriCartellone`; query principale filtrata |
 | FASE 5.8 - Frontend admin films: colonna stato, filtro e 3 nuovi campi form | **Pianificata** | — | Colonna "Stato" con badge colorato; filtro per stato; form edit con `DescrizioneLunga`, `CastText`, `DataRilascio` e dropdown `Stato` |
 | FASE 5.9 - Dropdown film, fix Vai agli show, dashboard e seeder | **Pianificata** | — | Dropdown `/admin/shows` filtrano `InCartellone` + toggle `InArrivo`; fix scroll "Vai agli show" su scheda film; dashboard contatori per stato; seeder `--film-status` e `TmdbId` |
 | FASE 5.10 - Import film da TMDB con modale ricerca autocomplete | **Pianificata** | — | `TmdbClient` spostato in FilmAPI; endpoint `GET /api/tmdb/search` e `POST /api/tmdb/import/{id}`; modale con debounce 300ms, dropdown risultati, preview dettaglio, import one-click; prevenzione duplicati via `TmdbId` |
@@ -1157,6 +1157,18 @@ Sostituire l'euristica `DataRilascio entro 14 giorni + nessuno show` per la tab 
 | File | Tipo | Modifica |
 |------|------|----------|
 | `backend/FilmAPI/Services/ProgrammazioneService.cs` | Modifica | Tab `uscita` → `InArrivo`; query principale filtra `FuoriCartellone` |
+| `tests/backend/Integration/ProgrammazioneIntegrationTests.cs` | Modifica | PG3 seed data: `Stato = FilmStatus.InArrivo` |
+
+## Esito
+
+- `backend/FilmAPI/Services/ProgrammazioneService.cs`:
+  - Query principale: aggiunto `.Where(f => f.Stato != FilmStatus.FuoriCartellone)` per non caricare mai i film fuori cartellone
+  - `isInUscita`: sostituita l'euristica `DataRilascio tra oggi e oggi+14gg && !hasAnyShow` con `film.Stato == FilmStatus.InArrivo`
+  - `isInEvidenza`: aggiunto `&& film.Stato == FilmStatus.InCartellone` come safety net
+  - `tutti` tab: semplificata la condizione a `true` (tutto ciò che passa la query principale è `InArrivo ∪ InCartellone`)
+  - Rimosse variabili `today` e `todayPlus14` non più necessarie
+- `tests/backend/Integration/ProgrammazioneIntegrationTests.cs`: `SeedUpcomingFilmsAsync` valorizza `Stato = FilmStatus.InArrivo` per il film "Film Futuro"
+- Suite backend: **509/509 PASS, 0 FAIL, 0 SKIP**
 
 ---
 
