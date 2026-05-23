@@ -599,7 +599,8 @@ deleteFilm: (id) => apiFetch(`/films/${id}`, { method: 'DELETE' }),
     if (params.cinemaId) query.set('cinemaId', String(params.cinemaId));
     if (params.salaId) query.set('salaId', String(params.salaId));
     if (params.filmId) query.set('filmId', String(params.filmId));
-    if (params.date) query.set('date', params.date);
+    if (params.dateFrom) query.set('dateFrom', params.dateFrom);
+    if (params.dateTo) query.set('dateTo', params.dateTo);
     const queryString = query.toString();
     return apiFetch(`/shows${queryString ? `?${queryString}` : ''}`);
   },

@@ -42,7 +42,7 @@
 
     <!-- Filters -->
     <div class="card-elevated mb-6 p-4">
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <div>
           <label for="filter-cinema" class="block text-xs font-medium text-brand-on-surface-variant mb-1">Cinema</label>
           <select id="filter-cinema" class="ghost-input w-full px-3 py-1.5 text-sm" title="Filtra per cinema">
@@ -62,8 +62,12 @@
           </select>
         </div>
         <div>
-          <label for="filter-date" class="block text-xs font-medium text-brand-on-surface-variant mb-1">Data</label>
-          <input id="filter-date" type="date" class="ghost-input w-full px-3 py-1.5 text-sm" title="Filtra per data">
+          <label for="filter-date-from" class="block text-xs font-medium text-brand-on-surface-variant mb-1">Data Da</label>
+          <input id="filter-date-from" type="date" class="ghost-input w-full px-3 py-1.5 text-sm" title="Filtra data inizio">
+        </div>
+        <div>
+          <label for="filter-date-to" class="block text-xs font-medium text-brand-on-surface-variant mb-1">Data A</label>
+          <input id="filter-date-to" type="date" class="ghost-input w-full px-3 py-1.5 text-sm" title="Filtra data fine">
         </div>
       </div>
     </div>

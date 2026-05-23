@@ -17,12 +17,13 @@ public static class ShowsEndpoints
             int? cinemaId,
             int? salaId,
             int? filmId,
-            DateTime? date,
+            DateTime? dateFrom,
+            DateTime? dateTo,
             IShowService service,
             HttpContext context) =>
         {
             var includeCancellationMetadata = CanSeeCancellationMetadata(context);
-            if (!page.HasValue && !pageSize.HasValue && !cinemaId.HasValue && !salaId.HasValue && !filmId.HasValue && !date.HasValue)
+            if (!page.HasValue && !pageSize.HasValue && !cinemaId.HasValue && !salaId.HasValue && !filmId.HasValue && !dateFrom.HasValue && !dateTo.HasValue)
             {
                 return Results.Ok(await service.GetAllAsync(includeCancellationMetadata));
             }
@@ -33,7 +34,8 @@ public static class ShowsEndpoints
                 cinemaId,
                 salaId,
                 filmId,
-                date,
+                dateFrom,
+                dateTo,
                 includeCancellationMetadata);
             return Results.Ok(result);
         }).AllowAnonymous();

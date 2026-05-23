@@ -2,6 +2,22 @@
 
 ## 2026-05-23
 
+### Iterazione 5.3 - FASE 5.5 completata: fix paginazione `/admin/shows` con range date e default da oggi
+
+#### Changed - Paginazione e filtro date a range (dateFrom/dateTo)
+- `backend/FilmAPI/Services/IShowService.cs`, `ShowService.cs`: `GetPagedAsync` ora accetta `dateFrom`/`dateTo` (ciascuno opzionale) invece del singolo `date`; `>= dateFrom` e `< dateTo+1` indipendenti
+- `backend/FilmAPI/Endpoints/ShowsEndpoints.cs`: query params `dateFrom`/`dateTo` al posto di `date` nel `GET /shows`
+- `frontend/CineBase.Web/wwwroot/shows.html`: sostituito input singolo "Data" con "Data Da" + "Data A"; griglia filtri da `lg:grid-cols-4` a `lg:grid-cols-5`
+- `frontend/CineBase.Web/wwwroot/js/api.js`: `getShows` invia `dateFrom`/`dateTo` invece di `date`
+- `frontend/CineBase.Web/wwwroot/js/pages/shows.js`: `setupFilters()` pre-popola `filter-date-from` con data odierna; `loadShows()` e `loadShowsForAuthorizedCinemas()` leggono e inviano `dateFrom`/`dateTo`
+- `tests/frontend/browser-audit.spec.cjs`: `filterShows` mock aggiornato per `dateFrom`/`dateTo`
+
+#### Fixed - Rimozione `innerHTML` da `settings.js`
+- `frontend/CineBase.Web/wwwroot/js/pages/settings.js`: rimosso uso di `innerHTML =` per lo stato di salvataggio del pulsante; ora usa `createElement('i')` + `appendChild` + `createTextNode`
+
+#### Verified
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **509/509 PASS, 0 FAIL, 0 SKIP**
+
 ### Iterazione 5.3 - FASE 5.4 completata: pagina impostazioni piattaforma con parametri globali configurabili
 
 #### Added - Modello dati e backend PlatformSettings

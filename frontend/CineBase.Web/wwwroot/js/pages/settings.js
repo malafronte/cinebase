@@ -63,13 +63,29 @@
     if (!validate(values)) return;
 
     var saveBtn = document.getElementById('settings-save-btn');
-    var originalText = saveBtn ? saveBtn.innerHTML : '';
+
+    function setSavingState() {
+      if (!saveBtn) return;
+      saveBtn.disabled = true;
+      while (saveBtn.firstChild) saveBtn.removeChild(saveBtn.firstChild);
+      var icon = document.createElement('i');
+      icon.className = 'fa-solid fa-spinner fa-spin mr-2';
+      saveBtn.appendChild(icon);
+      saveBtn.appendChild(document.createTextNode('Salvataggio...'));
+    }
+
+    function restoreButton() {
+      if (!saveBtn) return;
+      saveBtn.disabled = false;
+      while (saveBtn.firstChild) saveBtn.removeChild(saveBtn.firstChild);
+      var icon = document.createElement('i');
+      icon.className = 'fa-solid fa-floppy-disk mr-2';
+      saveBtn.appendChild(icon);
+      saveBtn.appendChild(document.createTextNode('Salva Impostazioni'));
+    }
 
     try {
-      if (saveBtn) {
-        saveBtn.disabled = true;
-        saveBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i>Salvataggio...';
-      }
+      setSavingState();
 
       var result = await API.updateSettings(values);
 
@@ -87,10 +103,7 @@
       if (error && error.error) msg = error.error;
       showToast(msg, 'error');
     } finally {
-      if (saveBtn) {
-        saveBtn.disabled = false;
-        saveBtn.innerHTML = originalText;
-      }
+      restoreButton();
     }
   }
 

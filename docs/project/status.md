@@ -75,6 +75,7 @@ Riferimenti architetturali 5.2 che restano autorevoli:
 | FASE 5.2 - Batch planner show multi-sala | **Completata** | 2026-05-23 | Planner modale con griglia per-sala (slot 10 min), occupancy API con tooltip film sugli slot occupati, validazione sovrapposizione completa, supporto fasce notturne, per-room pricing override, cancellazione rapida dal planner con modale conferma in stile sito; fix timezone per orari CEST; 7 nuovi test backend (SH29-SH35) per occupancy e batch planner, 1 nuovo test Playwright `showsAdminPlanner`; suite backend **500/500 PASS**, browser audit **39/39 PASS** |
 | FASE 5.3 - Fix orari UTC su PDF, email e frontend | **Completata** | 2026-05-23 | Correzione sistematica della gestione date UTC nell'intero codice: `ShowDateTimeFormatter` ripristina conversione UTC→Europe/Rome per PDF/email biglietti; ~30 `new Date(campoUtc)` in 13 file JS migrati a `parseUtcDateTime`; planner batch: confronto occupancy/slot UTC corretto; `parseUtcDate` duplicato rimosso da `acquista.js`; bug latente in `prepare-edge-deploy.mjs` fixato; unit test `parseUtcDateTime` (10 suite) + browser audit test con stringhe bare-UTC (senza `Z`); suite backend **500/500 PASS**, browser audit **40/40 PASS** |
 | FASE 5.4 - Pagina impostazioni piattaforma e parametri globali configurabili | **Completata** | 2026-05-23 | Nuova pagina `/admin/settings` con form per prezzo base default, buffer planner, sovrapprezzo VIP e sconto Access; backend `PlatformSettings` con modello, servizio, endpoint API e migrazione; pricing seat-based reso configurabile da DB; planner show ora carica i default dalle impostazioni; 9 test backend (SET1-SET9) + test Playwright + matrix; icona ingranaggio sidebar admin ora funzionale |
+| FASE 5.5 - Fix paginazione `/admin/shows` con range date e default da oggi | **Completata** | 2026-05-23 | Sostituito filtro data singolo con range `dateFrom`/`dateTo` (backend + frontend); `filter-date-from` pre-popolato alla data odierna per default (~800 pagine ridotte a poche decine); rimossa `innerHTML =` da `settings.js` (usa `createElement` + `createTextNode`); backend **509/509 PASS** |
 
 ## Completato in sessione 2026-05-23 (FASE 5.2 - Batch planner show multi-sala)
 
@@ -106,6 +107,22 @@ Riferimenti architetturali 5.2 che restano autorevoli:
 - `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **500/500 PASS, 0 FAIL, 0 SKIP**
 - `npx playwright test -c ../../tests/frontend/playwright.config.cjs` in `frontend/CineBase.Web`: **39/39 PASS, 0 FAIL, 0 SKIP**
 - `node tests/frontend/validate-browser-audit-matrix.cjs`: **passed**
+
+## Completato in sessione 2026-05-23 (FASE 5.5 - Fix paginazione `/admin/shows` con range date e default da oggi)
+
+### Filtro date a range (dateFrom/dateTo)
+- `backend/FilmAPI/Services/ShowService.cs` e `IShowService.cs`: `GetPagedAsync` usa `dateFrom` (>=) e `dateTo` (<+1) indipendenti, ciascuno opzionale
+- `backend/FilmAPI/Endpoints/ShowsEndpoints.cs`: `GET /shows` accetta `dateFrom`/`dateTo` al posto di `date`
+- `frontend/CineBase.Web/wwwroot/shows.html`: "Data Da" + "Data A" al posto dell'input singolo; griglia `lg:grid-cols-5`
+- `frontend/CineBase.Web/wwwroot/js/api.js`: `getShows` invia `dateFrom`/`dateTo`
+- `frontend/CineBase.Web/wwwroot/js/pages/shows.js`: `filter-date-from` pre-popolato alla data odierna in `setupFilters()`; `loadShows()` invia entrambi i campi
+- `tests/frontend/browser-audit.spec.cjs`: `filterShows` mock aggiornato per `dateFrom`/`dateTo`
+
+### Fix `innerHTML` in `settings.js`
+- `frontend/CineBase.Web/wwwroot/js/pages/settings.js`: stato di salvataggio pulsante ora usa `createElement('i')` + `appendChild` + `createTextNode` invece di `innerHTML =`
+
+### Verifiche
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **509/509 PASS, 0 FAIL, 0 SKIP**
 
 ## Completato in sessione 2026-05-23 (FASE 5.4 - Pagina impostazioni piattaforma)
 

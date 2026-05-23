@@ -54,7 +54,7 @@ public class ShowService : IShowService
         return shows;
     }
 
-    public async Task<ShowPagedResultDTO> GetPagedAsync(int page, int pageSize, int? cinemaId = null, int? salaId = null, int? filmId = null, DateTime? date = null, bool includeCancellationMetadata = false)
+    public async Task<ShowPagedResultDTO> GetPagedAsync(int page, int pageSize, int? cinemaId = null, int? salaId = null, int? filmId = null, DateTime? dateFrom = null, DateTime? dateTo = null, bool includeCancellationMetadata = false)
     {
         var normalizedPage = page < 1 ? 1 : page;
         var normalizedPageSize = pageSize < 1 ? 10 : pageSize;
@@ -82,11 +82,16 @@ public class ShowService : IShowService
             query = query.Where(s => s.FilmId == filmId.Value);
         }
 
-        if (date.HasValue)
+        if (dateFrom.HasValue)
         {
-            var dayStart = date.Value.Date;
-            var dayEnd = dayStart.AddDays(1);
-            query = query.Where(s => s.StartAtUtc >= dayStart && s.StartAtUtc < dayEnd);
+            var fromStart = dateFrom.Value.Date;
+            query = query.Where(s => s.StartAtUtc >= fromStart);
+        }
+
+        if (dateTo.HasValue)
+        {
+            var toEnd = dateTo.Value.Date.AddDays(1);
+            query = query.Where(s => s.StartAtUtc < toEnd);
         }
 
         var totalCount = await query.CountAsync();

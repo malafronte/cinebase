@@ -41,6 +41,7 @@ Portare CineBase da uno stato "funzionante ma poco hardenizzato" a uno stato in 
 | FASE 5.2 - Batch planner show multi-sala | **Completata** | 2026-05-23 | Planner modale con griglia per-sala (slot 10 min), occupancy API con tooltip film sugli slot occupati, validazione sovrapposizione completa, supporto fasce notturne, per-room pricing override, cancellazione rapida dal planner con modale conferma in stile sito; fix timezone per orari CEST; suite backend **493/493 PASS**, browser audit **37/37 PASS** |
 | FASE 5.3 - Fix orari UTC su PDF, email e tutto il frontend | **Completata** | 2026-05-23 | Correzione sistematica gestione date UTC: `ShowDateTimeFormatter` ripristina UTC→Europe/Rome per PDF/email; ~30 `new Date()` in 13 file JS → `parseUtcDateTime()`; planner grid occupancy UTC corretto; `parseUtcDate` duplicato rimosso; bug latente `prepare-edge-deploy.mjs` fixato; 10 suite unit test `parseUtcDateTime` + browser audit con bare-UTC; suite backend **500/500 PASS**, browser audit **40/40 PASS** |
 | FASE 5.4 - Pagina impostazioni piattaforma e parametri globali configurabili | **Completata** | 2026-05-23 | Nuova pagina `/admin/settings` con form per prezzo base default, buffer planner, sovrapprezzo VIP e sconto Access; backend `PlatformSettings` con modello, servizio, endpoint API AdminOnly, migrazione e seed; pricing seat-based reso configurabile da DB; planner show carica default dalle impostazioni; icona ingranaggio sidebar ora funzionale; fix spaziatura mobile menu tra Programmazione e Area Admin; 9 test backend (SET1-SET9) + test Playwright + matrix |
+| FASE 5.5 - Fix paginazione `/admin/shows` con range date e default da oggi | **Completata** | 2026-05-23 | Sostituito filtro data singolo con range `dateFrom`/`dateTo` (backend `GetPagedAsync`, endpoint `GET /shows`, frontend con due input Data Da/Data A); `filter-date-from` pre-popolato alla data odierna così per default si vedono solo show odierni e futuri (non ~800 pagine di seed); rimossa `innerHTML =` da `settings.js` con `createElement` + `createTextNode`; mock Playwright `filterShows` aggiornato; backend **509/509 PASS** |
 
 ---
 
@@ -761,6 +762,7 @@ La sequenza consigliata per ridurre rischio e rework è:
 10. FASE 5.2
 11. FASE 5.3
 12. FASE 5.4
+13. FASE 5.5
 
 Il motivo è semplice:
 
@@ -776,6 +778,7 @@ Al termine della 5.3 il progetto dovrebbe avere:
 - header di sicurezza coerenti su ASP.NET host e deploy edge/static;
 - ticketing con listino base configurabile per tipologia posto e per show, separato dal futuro layer di campagne promo, coupon e loyalty;
 - pagina impostazioni piattaforma con parametri globali (prezzo base, buffer planner, sovrapprezzo VIP, sconto Access) configurabili da admin e usati come default operativi;
+- backoffice `/admin/shows` con paginazione sensata (default da oggi, range date Da/A) e gestibile anche con migliaia di show;
 - segreti JWT obbligatori e niente fallback deboli;
 - refresh token non più persistiti in chiaro;
 - modello auth target del tutorial `5.6.3.1` applicato o pronto all'ultimo miglio con rischio residuo molto ridotto;
@@ -945,6 +948,79 @@ Rendere funzionale l'icona ingranaggio (Settings) nella sidebar admin, introduce
 | `tests/backend/Integration/SettingsIntegrationTests.cs` | 9 test backend |
 | `tests/frontend/browser-audit.spec.cjs` | Test Playwright |
 | `tests/frontend/browser-audit.matrix.cjs` | Entry matrix |
+
+---
+
+## FASE 5.5 - Fix paginazione `/admin/shows` con range date e default da oggi
+
+## Scopo
+
+Risolvere due problemi emersi dopo la FASE 5.4:
+1. La tabella principale di `/admin/shows` mostrava ~800 pagine di show a partire dalla data di seed (21/05/2026), rendendo la navigazione ingestibile
+2. Il pulsante "Salva" di `/admin/settings` usava `innerHTML =` vietato dai guardrail sorgente (FE17)
+
+## Contesto
+
+- `GET /shows` supportava solo un singolo parametro `date` che filtrava per giorno esatto; senza filtro, restituiva tutti gli show del database
+- Il seed aveva creato show dal 21/05/2026, producendo paginazione su ~8000 show
+- La pagina `/admin` (dashboard) già applicava il default "da oggi" — mancava lo stesso comportamento su `/admin/shows`
+- `settings.js` usava `innerHTML =` per animare lo stato del pulsante durante il salvataggio
+
+## Attività
+
+### Backend
+- Cambiare `GetPagedAsync` da `DateTime? date` a `DateTime? dateFrom, DateTime? dateTo`, con filtro `>= dateFrom` e `< dateTo+1`
+- Aggiornare `IShowService` e `ShowsEndpoints` coerentemente
+
+### Frontend
+- Sostituire input singolo "Data" con "Data Da" + "Data A" in `shows.html`
+- In `setupFilters()`, pre-popolare `filter-date-from` con la data odierna
+- In `loadShows()`, leggere e inviare entrambi i campi
+- Aggiornare `api.js` per inviare `dateFrom`/`dateTo`
+- Rimuovere `innerHTML =` da `settings.js`, usando `createElement`/`createTextNode`
+
+### Test
+- Aggiornare `filterShows` mock in `browser-audit.spec.cjs` per gestire `dateFrom`/`dateTo`
+
+## Criteri di accettazione
+
+- Al caricamento di `/admin/shows`, vengono mostrati solo gli show da oggi in poi (poche pagine)
+- Selezionando "Data Da" a una data passata, compaiono anche gli show passati
+- "Data A" opzionale limita il range superiore
+- Il pulsante "Salva" di `/admin/settings` non usa `innerHTML` e il test FE17 passa
+- Nessuna regressione nella suite backend
+
+## Esito
+
+### Backend
+- `backend/FilmAPI/Services/ShowService.cs`: `GetPagedAsync` filtra con `if (dateFrom.HasValue) query.Where(s => s.StartAtUtc >= fromStart)` e `if (dateTo.HasValue) query.Where(s => s.StartAtUtc < toEnd)`
+- `backend/FilmAPI/Services/IShowService.cs`: firma aggiornata
+- `backend/FilmAPI/Endpoints/ShowsEndpoints.cs`: query params `dateFrom`/`dateTo`; condizione `GetAllAsync` aggiornata
+
+### Frontend
+- `shows.html`: "Data Da" + "Data A" nella griglia filtri, `lg:grid-cols-5`
+- `shows.js`: `setupFilters()` pre-popola `filter-date-from` con oggi; `loadShows()` e `loadShowsForAuthorizedCinemas()` inviano `dateFrom`/`dateTo`
+- `api.js`: `getShows` invia `dateFrom`/`dateTo`
+- `settings.js`: `setSavingState()`/`restoreButton()` usano `createElement`/`appendChild`/`createTextNode`
+
+### Fix `innerHTML`
+- `frontend/CineBase.Web/wwwroot/js/pages/settings.js`: funzione `setSavingState()` crea icona spinner + testo via DOM API; `restoreButton()` ricrea icona floppy-disk + testo originale
+
+### Verifiche
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **509/509 PASS, 0 FAIL, 0 SKIP** (FE17 ora passa)
+
+## File modificati
+
+| File | Modifica |
+| --- | --- |
+| `backend/FilmAPI/Services/IShowService.cs` | Parametri `dateFrom`/`dateTo` |
+| `backend/FilmAPI/Services/ShowService.cs` | Filtro range indipendente |
+| `backend/FilmAPI/Endpoints/ShowsEndpoints.cs` | Query params `dateFrom`/`dateTo` |
+| `frontend/CineBase.Web/wwwroot/shows.html` | Input Data Da/Data A, griglia 5 colonne |
+| `frontend/CineBase.Web/wwwroot/js/api.js` | `getShows` invia `dateFrom`/`dateTo` |
+| `frontend/CineBase.Web/wwwroot/js/pages/shows.js` | Default today, invio `dateFrom`/`dateTo` |
+| `frontend/CineBase.Web/wwwroot/js/pages/settings.js` | Rimossa `innerHTML =` |
+| `tests/frontend/browser-audit.spec.cjs` | `filterShows` mock aggiornato |
 
 ## Riferimenti
 

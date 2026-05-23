@@ -437,7 +437,8 @@ function setupCascadingCinema() {
 function setupFilters() {
   const filterSala = document.getElementById('filter-sala');
   const filterFilm = document.getElementById('filter-film');
-  const filterDate = document.getElementById('filter-date');
+  const filterDateFrom = document.getElementById('filter-date-from');
+  const filterDateTo = document.getElementById('filter-date-to');
 
   const populateFilmFilter = () => {
     if (!filterFilm) return;
@@ -449,14 +450,23 @@ function setupFilters() {
   };
   populateFilmFilter();
 
+  if (filterDateFrom && !filterDateFrom.value) {
+    const today = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    filterDateFrom.value = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+  }
+
   if (filterSala) {
     filterSala.addEventListener('change', async () => { currentPage = 1; await loadShows(); });
   }
   if (filterFilm) {
     filterFilm.addEventListener('change', async () => { currentPage = 1; await loadShows(); });
   }
-  if (filterDate) {
-    filterDate.addEventListener('change', async () => { currentPage = 1; await loadShows(); });
+  if (filterDateFrom) {
+    filterDateFrom.addEventListener('change', async () => { currentPage = 1; await loadShows(); });
+  }
+  if (filterDateTo) {
+    filterDateTo.addEventListener('change', async () => { currentPage = 1; await loadShows(); });
   }
 }
 
@@ -469,12 +479,14 @@ async function loadShows() {
     const cinemaId = document.getElementById('filter-cinema')?.value;
     const salaId = document.getElementById('filter-sala')?.value;
     const filmId = document.getElementById('filter-film')?.value;
-    const date = document.getElementById('filter-date')?.value;
+    const dateFrom = document.getElementById('filter-date-from')?.value;
+    const dateTo = document.getElementById('filter-date-to')?.value;
 
     if (cinemaId) params.cinemaId = Number(cinemaId);
     if (salaId) params.salaId = Number(salaId);
     if (filmId) params.filmId = Number(filmId);
-    if (date) params.date = date;
+    if (dateFrom) params.dateFrom = dateFrom;
+    if (dateTo) params.dateTo = dateTo;
 
     if (currentRole === 'cinemastaff' && allCinemas.length === 0) {
       totalPages = 1;

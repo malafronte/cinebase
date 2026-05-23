@@ -4,7 +4,7 @@ namespace FilmAPI.Services;
 
 public interface IShowService
 {
-    Task<ShowPagedResultDTO> GetPagedAsync(int page, int pageSize, int? cinemaId = null, int? salaId = null, int? filmId = null, DateTime? date = null, bool includeCancellationMetadata = false);
+    Task<ShowPagedResultDTO> GetPagedAsync(int page, int pageSize, int? cinemaId = null, int? salaId = null, int? filmId = null, DateTime? dateFrom = null, DateTime? dateTo = null, bool includeCancellationMetadata = false);
     Task<List<ShowDTO>> GetAllAsync(bool includeCancellationMetadata = false);
     Task<ShowDTO?> GetByIdAsync(int id, bool includeCancellationMetadata = false);
     Task<ShowDTO> CreateAsync(ShowCreateDTO dto);

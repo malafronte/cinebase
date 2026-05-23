@@ -674,12 +674,14 @@ function filterShows(state, searchParams) {
   const cinemaId = Number(searchParams.get('cinemaId') || 0);
   const salaId = Number(searchParams.get('salaId') || 0);
   const filmId = Number(searchParams.get('filmId') || 0);
-  const date = searchParams.get('date');
+  const dateFrom = searchParams.get('dateFrom');
+  const dateTo = searchParams.get('dateTo');
 
   if (cinemaId) items = items.filter((item) => Number(item.cinemaId) === cinemaId);
   if (salaId) items = items.filter((item) => Number(item.salaId) === salaId);
   if (filmId) items = items.filter((item) => Number(item.filmId) === filmId);
-  if (date) items = items.filter((item) => String(item.startAtUtc).startsWith(date));
+  if (dateFrom) items = items.filter((item) => String(item.startAtUtc) >= dateFrom);
+  if (dateTo) items = items.filter((item) => String(item.startAtUtc) < `${dateTo}T23:59:59`);
 
   return items.sort((a, b) => Number(a.id) - Number(b.id));
 }
