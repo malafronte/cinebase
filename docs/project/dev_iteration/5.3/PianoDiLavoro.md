@@ -42,6 +42,13 @@ Portare CineBase da uno stato "funzionante ma poco hardenizzato" a uno stato in 
 | FASE 5.3 - Fix orari UTC su PDF, email e tutto il frontend | **Completata** | 2026-05-23 | Correzione sistematica gestione date UTC: `ShowDateTimeFormatter` ripristina UTC→Europe/Rome per PDF/email; ~30 `new Date()` in 13 file JS → `parseUtcDateTime()`; planner grid occupancy UTC corretto; `parseUtcDate` duplicato rimosso; bug latente `prepare-edge-deploy.mjs` fixato; 10 suite unit test `parseUtcDateTime` + browser audit con bare-UTC; suite backend **500/500 PASS**, browser audit **40/40 PASS** |
 | FASE 5.4 - Pagina impostazioni piattaforma e parametri globali configurabili | **Completata** | 2026-05-23 | Nuova pagina `/admin/settings` con form per prezzo base default, buffer planner, sovrapprezzo VIP e sconto Access; backend `PlatformSettings` con modello, servizio, endpoint API AdminOnly, migrazione e seed; pricing seat-based reso configurabile da DB; planner show carica default dalle impostazioni; icona ingranaggio sidebar ora funzionale; fix spaziatura mobile menu tra Programmazione e Area Admin; 9 test backend (SET1-SET9) + test Playwright + matrix |
 | FASE 5.5 - Fix paginazione `/admin/shows` con range date e default da oggi | **Completata** | 2026-05-23 | Sostituito filtro data singolo con range `dateFrom`/`dateTo` (backend `GetPagedAsync`, endpoint `GET /shows`, frontend con due input Data Da/Data A); `filter-date-from` pre-popolato alla data odierna così per default si vedono solo show odierni e futuri (non ~800 pagine di seed); rimossa `innerHTML =` da `settings.js` con `createElement` + `createTextNode`; mock Playwright `filterShows` aggiornato; backend **509/509 PASS** |
+| FASE 5.6 - Modello FilmStatus, migrazione, DTO e servizio backend | **Pianificata** | — | Enum `FilmStatus` (InArrivo/InCartellone/FuoriCartellone), colonna `TmdbId`, migrazione backfill, DTO estesi, `GET /films?stato=`, auto-transizione `InArrivo→InCartellone` in ShowService |
+| FASE 5.7 - Programmazione pubblica con FilmStatus | **Pianificata** | — | Tab `uscita` → `Stato = InArrivo` (non più `DataRilascio+14gg`); tab `tutti` esclude `FuoriCartellone`; query principale filtrata |
+| FASE 5.8 - Frontend admin films: colonna stato, filtro e 3 nuovi campi form | **Pianificata** | — | Colonna "Stato" con badge colorato; filtro per stato; form edit con `DescrizioneLunga`, `CastText`, `DataRilascio` e dropdown `Stato` in entrambi i modali |
+| FASE 5.9 - Dropdown film, fix Vai agli show, dashboard e seeder | **Pianificata** | — | Dropdown `/admin/shows` filtrano `InCartellone` + toggle `InArrivo`; fix scroll "Vai agli show" su scheda film; dashboard contatori per stato; seeder `--film-status` e `TmdbId` |
+| FASE 5.10 - Import film da TMDB con modale ricerca autocomplete | **Pianificata** | — | `TmdbClient` spostato in FilmAPI; endpoint `GET /api/tmdb/search` e `POST /api/tmdb/import/{id}`; modale con debounce 300ms, dropdown risultati, preview dettaglio, import one-click; prevenzione duplicati via `TmdbId` |
+| FASE 5.11 - Test automatici per FASE 5.6–5.10 | **Pianificata** | — | `FilmIntegrationTests` (stato, auto-transizione, campi form), `TmdbIntegrationTests` (search, import, RBAC), test programmazione, mock Playwright estesi, matrix aggiornata |
+| FASE 5.12 - Hardening flag `IsAttiva` su Sala: bloccare show e prenotazioni in sale disabilitate | **Pianificata** | — | Il flag `IsAttiva` oggi è puramente cosmetico (solo card cinema). Va reso operativo: `ShowService.CreateAsync`/`UpdateAsync` rifiutano sale non attive; `SeatHoldService` blocca seat map e hold; `ProgrammazioneService` filtra show in sale disabilitate; `SalaService.UpdateAsync` avvisa se ci sono show futuri quando si disabilita |
 
 ---
 
@@ -763,6 +770,13 @@ La sequenza consigliata per ridurre rischio e rework è:
 11. FASE 5.3
 12. FASE 5.4
 13. FASE 5.5
+14. FASE 5.6
+15. FASE 5.7
+16. FASE 5.8
+17. FASE 5.9
+18. FASE 5.10
+19. FASE 5.11
+20. FASE 5.12
 
 Il motivo è semplice:
 
@@ -779,6 +793,8 @@ Al termine della 5.3 il progetto dovrebbe avere:
 - ticketing con listino base configurabile per tipologia posto e per show, separato dal futuro layer di campagne promo, coupon e loyalty;
 - pagina impostazioni piattaforma con parametri globali (prezzo base, buffer planner, sovrapprezzo VIP, sconto Access) configurabili da admin e usati come default operativi;
 - backoffice `/admin/shows` con paginazione sensata (default da oggi, range date Da/A) e gestibile anche con migliaia di show;
+- film con ciclo di vita esplicito (`InArrivo`/`InCartellone`/`FuoriCartellone`), dropdown admin che caricano solo i film rilevanti, import da TMDB con ricerca autocomplete, e programmazione pubblica che usa lo stato invece di euristiche sulle date;
+- sale con flag `IsAttiva` realmente operativo: show bloccati in sale disabilitate, seat map e prenotazioni inaccessibili, schedule pubbliche filtrate;
 - segreti JWT obbligatori e niente fallback deboli;
 - refresh token non più persistiti in chiaro;
 - modello auth target del tutorial `5.6.3.1` applicato o pronto all'ultimo miglio con rischio residuo molto ridotto;
@@ -1021,6 +1037,498 @@ Risolvere due problemi emersi dopo la FASE 5.4:
 | `frontend/CineBase.Web/wwwroot/js/pages/shows.js` | Default today, invio `dateFrom`/`dateTo` |
 | `frontend/CineBase.Web/wwwroot/js/pages/settings.js` | Rimossa `innerHTML =` |
 | `tests/frontend/browser-audit.spec.cjs` | `filterShows` mock aggiornato |
+
+---
+
+## FASE 5.6 - Modello FilmStatus, migrazione, DTO e servizio backend
+
+## Scopo
+
+Introdurre il nuovo enum `FilmStatus` a tre stati sul modello `Film`, la colonna `TmdbId` per tracciare l'import da TMDB, la migrazione EF con backfill, l'estensione dei DTO e il servizio backend con filtro per stato, più l'auto-transizione `InArrivo → InCartellone` alla creazione del primo show.
+
+## Contesto
+
+- Oggi il modello `Film` non ha alcun campo di stato/visibilità. I film sono tutti visibili ovunque (dropdown, tabelle, API).
+- A regime, con migliaia di film, dropdown e API caricano tutto in memoria diventando ingestibili.
+- L'euristica `DataRilascio entro 14 giorni + nessuno show` per la tab `uscita` è fragile e non gestibile dall'admin.
+- `Show.FilmId` è FK `Restrict` → non si può cancellare un film con show. `Ordine.FilmId` idem.
+- Il seeder carica film da TMDB: serve un `TmdbId` per tracciare la provenienza e prevenire duplicati all'import.
+
+## Attività
+
+### Modello
+1. Creare `backend/FilmAPI/Model/FilmStatus.cs`: enum `InArrivo = 0, InCartellone = 1, FuoriCartellone = 2`
+2. Aggiungere `Stato` a `Film.cs` con default `FilmStatus.InCartellone` (retrocompatibile: tutti i test esistenti creano `new Film{}` senza stato → default CLR `InCartellone` = 1)
+3. Aggiungere `TmdbId` (int?, indice univoco) a `Film.cs` per tracciare provenienza TMDB e prevenire duplicati
+
+### Migrazione
+4. Creare migrazione EF `AddFilmStatusAndTmdbId`:
+   - Colonna `Stato` (int, NOT NULL, default 1 = InCartellone)
+   - Colonna `TmdbId` (int?, unique index)
+   - Backfill: film con show non cancellati → `InCartellone`; film con `DataRilascio` futura e nessuno show → `InArrivo`; resto → `InCartellone`
+5. Aggiornare `FilmDbContext.cs`: configurazione EF per `Stato` e indice univoco su `TmdbId`
+
+### DTO
+6. `FilmDTO`, `FilmCreateDTO`, `FilmUpdateDTO`: aggiungere campi `Stato` / `FilmStatus` e `TmdbId`
+
+### Servizio
+7. `IFilmService.GetPagedAsync` e `GetAllAsync`: aggiungere parametro opzionale `FilmStatus? stato`
+8. `FilmService.GetPagedAsync`: applicare filtro `WHERE Stato == stato` se il parametro è valorizzato; se `null` restituisce tutti (retrocompatibile)
+9. `FilmService.CreateAsync`: default `Stato = InArrivo` (un film appena creato normalmente non ha ancora show)
+10. `FilmService.UpdateAsync`: permettere modifica dello `Stato` (l'admin decide)
+
+### Auto-transizione
+11. `ShowService.CreateAsync` e `PlanShowsAsync`: dopo aver creato uno show, se `film.Stato == InArrivo`, promuoverlo automaticamente a `InCartellone` e salvare
+
+### Endpoint
+12. `FilmsEndpoints.GET /films`: aggiungere query param `?stato=InArrivo|InCartellone|FuoriCartellone` (opzionale; omesso = tutti)
+
+## Criteri di accettazione
+
+- Il modello `Film` espone `Stato` e `TmdbId` con valori coerenti dopo la migrazione
+- `GET /films?stato=InCartellone` restituisce solo film in cartellone
+- `GET /films` senza `?stato=` restituisce tutti i film (retrocompatibile)
+- Creare un film senza specificare stato lo imposta a `InArrivo`
+- Creare uno show per un film `InArrivo` lo promuove automaticamente a `InCartellone`
+- `TmdbId` è univoco: il DB rifiuta duplicati
+
+## File modificati
+
+| File | Tipo | Modifica |
+|------|------|----------|
+| `backend/FilmAPI/Model/FilmStatus.cs` | Nuovo | Enum `InArrivo=0, InCartellone=1, FuoriCartellone=2` |
+| `backend/FilmAPI/Model/Film.cs` | Modifica | Aggiunti `Stato` (default `InCartellone`) e `TmdbId` (int?, unique) |
+| `backend/FilmAPI/Data/FilmDbContext.cs` | Modifica | Configurazione EF per `Stato` e indice univoco `TmdbId` |
+| `backend/FilmAPI/Migrations/*_AddFilmStatusAndTmdbId.cs` | Nuovo | Migration schema `Stato` + `TmdbId` e dati backfill |
+| `backend/FilmAPI/DTO/FilmDTO.cs` | Modifica | `FilmDTO`, `CreateDTO`, `UpdateDTO` con `Stato` e `TmdbId` |
+| `backend/FilmAPI/Services/IFilmService.cs` | Modifica | `GetPagedAsync`/`GetAllAsync` con `FilmStatus? stato` |
+| `backend/FilmAPI/Services/FilmService.cs` | Modifica | Filtro per stato, default create `InArrivo`, update stato |
+| `backend/FilmAPI/Services/ShowService.cs` | Modifica | Auto-transizione `InArrivo→InCartellone` in `CreateAsync`/`PlanShowsAsync` |
+| `backend/FilmAPI/Endpoints/FilmsEndpoints.cs` | Modifica | Query param `?stato=` su `GET /films` |
+
+---
+
+## FASE 5.7 - Programmazione pubblica con FilmStatus
+
+## Scopo
+
+Sostituire l'euristica `DataRilascio entro 14 giorni + nessuno show` per la tab `uscita` della programmazione pubblica con il nuovo campo `Stato = InArrivo`, rendendo la selezione dei film "in uscita" esplicita e gestibile dall'admin. Escludere i film `FuoriCartellone` dalla tab `tutti`.
+
+## Contesto
+
+- `ProgrammazioneService.GetFilmsAsync()` carica TUTTI i film e filtra in memoria per tab. Con il nuovo stato, può aggiungere un filtro `WHERE` sulla query principale.
+- Tab `evidenza`: già funzionante (show entro 7 giorni). Si aggiunge `&& Stato == InCartellone` come safety net.
+- Tab `uscita`: oggi `DataRilascio tra oggi e oggi+14gg && nessuno show`. Diventa `Stato == InArrivo`.
+- Tab `tutti`: oggi tutti i film. Diventa `Stato IN (InArrivo, InCartellone)` — esclude `FuoriCartellone`.
+
+## Attività
+
+1. `ProgrammazioneService.GetFilmsAsync()`:
+   - Aggiungere filtro `WHERE Stato IN (InArrivo, InCartellone)` sulla query principale per non caricare `FuoriCartellone` in memoria
+   - Tab `uscita`: sostituire condizione `DataRilascio + 14gg + nessuno show` con `WHERE Stato == InArrivo`
+   - Tab `evidenza`: aggiungere `&& Stato == InCartellone` alla condizione esistente
+   - Tab `tutti`: già coperto dal filtro principale `IN (InArrivo, InCartellone)`
+2. `ProgrammazioneDTO`: nessuna modifica richiesta (i flag `InEvidenza`/`InUscita` restano calcolati, ma ora sono allineati allo stato)
+
+## Criteri di accettazione
+
+- La tab `uscita` della programmazione pubblica mostra solo film con `Stato = InArrivo`
+- La tab `tutti` mostra `InArrivo ∪ InCartellone` (non `FuoriCartellone`)
+- La tab `evidenza` mostra film in cartellone con show entro 7 giorni
+- I film `FuoriCartellone` non appaiono mai nella programmazione pubblica
+
+## File modificati
+
+| File | Tipo | Modifica |
+|------|------|----------|
+| `backend/FilmAPI/Services/ProgrammazioneService.cs` | Modifica | Tab `uscita` → `InArrivo`; query principale filtra `FuoriCartellone` |
+
+---
+
+## FASE 5.8 - Frontend admin films: colonna stato, filtro e 3 nuovi campi form
+
+## Scopo
+
+Aggiornare la pagina `/admin/films` per mostrare lo stato di ogni film (badge colorato), permettere il filtro per stato e aggiungere al form create/edit i 3 campi mancanti che il seeder già popola da TMDB ma che il modale CRUD non esponeva: `DescrizioneLunga` (trama), `CastText` (attori principali), `DataRilascio` (data uscita).
+
+## Gap form admin vs seeder TMDB
+
+Il seeder `FilmApiSeeder.UpsertFilmsAsync` popola 9 campi scalari da TMDB, ma il form "Aggiungi/Modifica Film" di `/admin/films` ne espone solo 6. I 3 campi mancanti sono:
+
+| Campo | Tipo DB | Fonte TMDB | Usato da |
+|-------|---------|------------|----------|
+| `DescrizioneLunga` | `string?` max 2000 | `details.Overview` (trama) | Scheda film pubblica |
+| `CastText` | `string?` max 2000 | Top 8 attori da `Credits.Cast` | Scheda film pubblica |
+| `DataRilascio` | `DateOnly?` | `details.ReleaseDate` | Programmazione `uscita`, scheda film |
+
+## Attività
+
+1. `films.html`: aggiungere colonna "Stato" nella tabella con badge colorato:
+   - `InArrivo` → blu, `InCartellone` → verde, `FuoriCartellone` → grigio
+2. `films.html`: aggiungere dropdown filtro per stato sopra la tabella (default "In cartellone", opzioni: "In arrivo", "Fuori cartellone", "Tutti")
+3. `films.html`: aggiungere al form `#film-form`:
+   - `<textarea id="film-descrizione" maxlength="2000" rows="4">` per `DescrizioneLunga`
+   - `<textarea id="film-cast" maxlength="2000" rows="2" placeholder="Nome Cognome, Nome Cognome, ...">` per `CastText`
+   - `<input type="date" id="film-data-rilascio">` per `DataRilascio`
+   - `<select id="film-stato">` per `Stato` (con valori InArrivo/InCartellone/FuoriCartellone)
+4. `films.js` `loadFilms()`: inviare `?stato=...` alla API in base al filtro selezionato
+5. `films.js` `editFilm()`: popolare `Stato`, `DescrizioneLunga`, `CastText`, `DataRilascio` dal DTO caricato
+6. `films.js` `openAddModal()`: reset del form con `Stato = InArrivo` (default per nuovi film), altri campi vuoti
+7. `films.js` `setupFormSubmit()`: includere `Stato`, `DescrizioneLunga`, `CastText`, `DataRilascio` nel payload JSON
+8. `films.js`: aggiornare statistiche (contatori separati per `InArrivo`, `InCartellone`, `FuoriCartellone`)
+9. `api.js`: `getFilms` supporta il query param `stato`
+
+## Criteri di accettazione
+
+- La tabella mostra la colonna "Stato" con badge colorato per ogni film
+- Il filtro per stato permette di vedere `InArrivo`, `FuoriCartellone` o tutti; default `InCartellone`
+- Il form create/edit permette di impostare stato, trama, cast e data rilascio
+- Entrambi i modali (Aggiungi e Modifica) condividono `#film-form` → i nuovi campi sono disponibili in entrambi
+- In edit, i campi vengono pre-popolati con i valori esistenti dal DTO
+- Il payload JSON inviato include tutti i nuovi campi
+
+## File modificati
+
+| File | Tipo | Modifica |
+|------|------|----------|
+| `frontend/CineBase.Web/wwwroot/films.html` | Modifica | Colonna stato, filtro stato, form con `Stato` + 3 nuovi campi |
+| `frontend/CineBase.Web/wwwroot/js/pages/films.js` | Modifica | `loadFilms` con `?stato=`, edit popola nuovi campi, submit li include, stats per stato |
+| `frontend/CineBase.Web/wwwroot/js/api.js` | Modifica | `getFilms` supporta `stato` |
+
+---
+
+## FASE 5.9 - Dropdown film in `/admin/shows`, fix Vai agli show, dashboard e seeder
+
+## Scopo
+
+Allineare i dropdown di selezione film in `/admin/shows` (creazione, modifica, planner, filtro) al nuovo stato, fixare il pulsante "Vai agli show" nella scheda film pubblica, aggiornare la dashboard admin con contatori per stato e adeguare il seeder `FilmApiSeeder` ai nuovi campi `Stato` e `TmdbId`.
+
+## Attività
+
+### Dropdown film in `/admin/shows`
+1. `shows.js`: `populateShowFilmSelect()` e `populateFilmFilter()` chiamano `API.getFilms({ stato: 'InCartellone' })` invece di `API.getFilms()` senza filtri
+2. `shows.html`: aggiungere checkbox toggle "Includi film in arrivo" vicino al dropdown film nel form e nel filtro; se attivo, chiama `API.getFilms({ stato: null })` per includere anche `InArrivo`
+
+### Fix pulsante "Vai agli show" su scheda film
+3. `scheda-film.js`: il pulsante `#go-to-shows-btn` tenta `scrollIntoView` su `#shows-section` che ha `class="hidden"` (`display: none`) quando non ci sono show per la data odierna o nessun cinema è selezionato. Un elemento con `display: none` non ha layout box → `scrollIntoView` non ha effetto
+4. Fix: cercare la prima sezione visibile (senza `class="hidden"`) tra `#shows-section`, `#no-shows-state`, `#no-cinema-warning`, `#date-rail-container` e scrollare a quella
+5. `scheda-film.html`: aggiungere `type="button"` al pulsante per evitare comportamento submit accidentale
+
+### Dashboard admin
+6. `dashboard.js`: contatore `stat-movies` → film `InCartellone`; aggiungere contatori `InArrivo` e `FuoriCartellone`
+
+### Seeder
+7. `FilmApiSeeder/Program.cs`: nuovo parametro CLI `--film-status <InArrivo|InCartellone|FuoriCartellone>` (default `InCartellone` per retrocompatibilità)
+8. `UpsertFilmsAsync`: applicare lo stato ai film creati/aggiornati; valorizzare anche `TmdbId` dal `details.Id` di TMDB
+9. `FilmApiSeeder/README.md`: documentare il nuovo parametro
+
+### Fix messaggio eliminazione regista con film associati
+10. `RegistaService.DeleteAsync`: aggiungere conteggio film associati PRIMA del `SaveChanges`, così da restituire un messaggio esplicito: "Impossibile eliminare: ci sono {N} film associati a questo regista. Riassegna i film a un altro regista prima di eliminare."
+11. `registi.js`: intercettare l'errore e mostrarlo nel toast (invece del generico "Errore durante l'eliminazione")
+
+### Test
+12. `RegistaServiceTests` o `ApiIntegrationTests`: nuovo test `E2_DeleteRegista_WithRelatedFilms_ReturnsConflictWithCount` — verifica che il messaggio menzioni il numero di film (es. "ci sono 3 film associati")
+13. `browser-audit.spec.cjs`: estendere test esistente su `/admin/registi` per verificare che l'eliminazione di un regista con film mostri il messaggio specifico
+14. `browser-audit.spec.cjs`: aggiungere al test `/admin/shows` la verifica che il dropdown film mostri solo `InCartellone` e che il toggle "Includi in arrivo" funzioni
+15. `browser-audit.spec.cjs`: aggiungere al test `/film/{id}` la verifica che il pulsante "Vai agli show" scrolli alla sezione corretta anche quando `#shows-section` è nascosta
+16. `browser-audit.matrix.cjs`: aggiornare con stati `regista-delete-blocked`, `shows-film-dropdown-filter`, `scheda-film-go-to-shows`
+
+## Criteri di accettazione
+
+- I dropdown film in `/admin/shows` mostrano solo `InCartellone` di default
+- Il toggle "Includi in arrivo" aggiunge anche i film `InArrivo` ai dropdown
+- I film `FuoriCartellone` non appaiono mai nei dropdown di creazione show
+- Il pulsante "Vai agli show" nella scheda film scrolla alla sezione effettivamente visibile
+- La dashboard admin mostra contatori separati per i tre stati
+- Il seeder supporta `--film-status` e popola `TmdbId` per i film importati da TMDB
+- L'eliminazione di un regista con film mostra il messaggio esplicito con conteggio film
+
+## File modificati
+
+| File | Tipo | Modifica |
+|------|------|----------|
+| `frontend/CineBase.Web/wwwroot/js/pages/shows.js` | Modifica | Dropdown film filtrano `InCartellone` |
+| `frontend/CineBase.Web/wwwroot/shows.html` | Modifica | Toggle "Includi in arrivo" |
+| `frontend/CineBase.Web/wwwroot/js/pages/scheda-film.js` | Modifica | Fix scroll a prima sezione visibile |
+| `frontend/CineBase.Web/wwwroot/scheda-film.html` | Modifica | `type="button"` su `#go-to-shows-btn` |
+| `frontend/CineBase.Web/wwwroot/js/pages/dashboard.js` | Modifica | Contatori per stato |
+| `frontend/CineBase.Web/wwwroot/js/pages/registi.js` | Modifica | Messaggio errore delete con conteggio film |
+| `backend/FilmAPI/Services/RegistaService.cs` | Modifica | `DeleteAsync` conteggia film prima dell'eliminazione |
+| `backend/scripts/FilmApiSeeder/Program.cs` | Modifica | Parametro `--film-status`, valorizza `TmdbId` |
+| `backend/scripts/FilmApiSeeder/README.md` | Modifica | Documentazione nuovo parametro |
+| `tests/backend/Integration/ApiIntegrationTests.cs` | Modifica | `E2_DeleteRegista_WithRelatedFilms` |
+| `tests/frontend/browser-audit.spec.cjs` | Modifica | Test dropdown filter, scheda-film scroll, regista delete |
+| `tests/frontend/browser-audit.matrix.cjs` | Modifica | Nuovi stati per `/admin/shows`, `/film/{id}`, `/admin/registi` |
+
+---
+
+## FASE 5.10 - Import film da TMDB con modale di ricerca e autocomplete
+
+## Scopo
+
+Permettere all'admin o power user di importare film direttamente da TMDB tramite un modale con ricerca autocomplete nella pagina `/admin/films`. Il flusso copre: ricerca in tempo reale, preview dettaglio, import one-click con tutti i metadati.
+
+## Contesto
+
+- Il seeder `FilmApiSeeder` ha già un `TmdbClient` completamente funzionante (HTTP a `api.themoviedb.org/3/`, autenticazione Bearer Token, DTO inline). Zero dipendenze esterne — solo `System.Net.Http.Json` (built-in .NET).
+- Il token `TMDB_BEARER_TOKEN` è già in `backend/.env`.
+- Il mapping generi TMDB → categorie locali esiste in `SeedCatalog.TmdbGenreToCategoria` (da spostare in codice condiviso o duplicare nel servizio).
+- La colonna `TmdbId` su `Film` (introdotta in FASE 5.6) previene duplicati.
+
+## Attività
+
+### Backend
+1. Spostare `TmdbClient.cs` da `backend/scripts/FilmApiSeeder/` a `backend/FilmAPI/Services/TmdbClient.cs` (con DTO inline). Il seeder continuerà a referenziarlo via `ProjectReference`
+2. Registrare `TmdbClient` come servizio singleton in `Program.cs`, leggendo `TMDB_BEARER_TOKEN` da env. Se il token manca, il servizio è `null` e gli endpoint restituiscono `503 Service Unavailable`
+3. Nuovo endpoint `GET /api/tmdb/search?query={titolo}` (AdminOrPowerUser):
+   - Chiama `TmdbClient.SearchMovieAsync(query)` (con fallback senza anno)
+   - Restituisce lista di `{ tmdbId, titolo, anno, posterUrl, overview (primi 200 caratteri) }`
+   - Limite 10 risultati. Cache in-memory 60 secondi per ridurre chiamate durante il typing
+4. Nuovo endpoint `POST /api/tmdb/import/{tmdbId}` (AdminOrPowerUser):
+   - Chiama `GetMovieDetailsAsync(tmdbId)` per ottenere dati completi (credits, videos, genres)
+   - Cerca o crea il regista via `GetPersonDetailsAsync`
+   - Mappa generi TMDB → categorie locali (da `TmdbGenreToCategoria`)
+   - Crea `Film` con `Stato = InCartellone` e tutti i metadati
+   - Se esiste già un film con lo stesso `TmdbId` → `409 Conflict`
+   - Restituisce il `FilmDTO` creato con `201 Created`
+5. Nuovo endpoint `GET /api/tmdb/search?query={titolo}`: gestire `400 Bad Request` se query vuota o troppo corta (< 2 caratteri)
+
+### Frontend
+6. `films.html`: pulsante "Importa da TMDB" accanto a "Aggiungi Film" nella toolbar
+7. `films.html`: modale `#tmdb-import-modal` con:
+   - Input `<input type="search">` con icona lente e placeholder "Cerca film su TMDB..."
+   - Dropdown risultati (max 10, scrollabile) che appare durante la digitazione. Ogni item: poster thumbnail (o placeholder), titolo in grassetto, anno tra parentesi
+   - Area preview dettaglio (inizialmente nascosta, visibile dopo click su un risultato): poster grande, titolo, anno, regista, trama (primi 300 caratteri), cast (primi 5 nomi), generi mappati
+   - Pulsante "Importa" (disabilitato finché nessun risultato è selezionato)
+   - Pulsante "Annulla" per chiudere
+8. `films.js` (`setupTmdbImport()`):
+   - Debounce 300ms sull'input di ricerca
+   - `API.searchTmdb(query)` → popola dropdown risultati
+   - Click su risultato → mostra preview dettaglio + abilita "Importa"
+   - Click "Importa" → `API.importTmdb(tmdbId)` → toast successo → refresh tabella → chiudi modale
+   - Gestione errori: `409 Conflict` → "Film già presente nel database"; `401/403` → "Non autorizzato"; `503` → "Servizio TMDB non configurato"
+   - Loading state durante ricerca e import
+9. `api.js`: `searchTmdb(query)` → `GET /api/tmdb/search?query=...`; `importTmdb(tmdbId)` → `POST /api/tmdb/import/{tmdbId}`
+
+## Criteri di accettazione
+
+- Il pulsante "Importa da TMDB" è visibile solo per Admin e PowerUser
+- Digitando nell'input di ricerca, dopo 300ms appare un dropdown con fino a 10 risultati
+- Selezionando un risultato, viene mostrata la preview con tutti i dettagli disponibili
+- Cliccando "Importa", il film viene creato con `Stato = InCartellone` e tutti i metadati
+- Se il film esiste già (stesso `TmdbId`), viene mostrato un messaggio "Film già presente"
+- Dopo l'import, la tabella film si aggiorna automaticamente
+- Se `TMDB_BEARER_TOKEN` non è configurato, gli endpoint TMDB restituiscono `503` e il frontend mostra un messaggio appropriato
+
+## File modificati
+
+| File | Tipo | Modifica |
+|------|------|----------|
+| `backend/FilmAPI/Services/TmdbClient.cs` | Nuovo (da seeder) | Client TMDB spostato dal seeder con DTO inline |
+| `backend/FilmAPI/Endpoints/TmdbEndpoints.cs` | Nuovo | `GET /api/tmdb/search` e `POST /api/tmdb/import/{id}` |
+| `backend/FilmAPI/Services/TmdbImportService.cs` | Nuovo | Logica import: ricerca/creazione regista, mappatura generi, creazione film |
+| `backend/FilmAPI/Program.cs` | Modifica | Lettura `TMDB_BEARER_TOKEN`, registrazione `TmdbClient` e endpoint |
+| `backend/scripts/FilmApiSeeder/Program.cs` | Modifica | Riferimento a `TmdbClient` spostato in FilmAPI |
+| `frontend/CineBase.Web/wwwroot/films.html` | Modifica | Pulsante "Importa da TMDB" + modale con search/dropdown/preview |
+| `frontend/CineBase.Web/wwwroot/js/pages/films.js` | Modifica | `setupTmdbImport` con debounce, search, preview, import |
+| `frontend/CineBase.Web/wwwroot/js/api.js` | Modifica | `searchTmdb` e `importTmdb` |
+
+---
+
+## FASE 5.11 - Test automatici per FASE 5.6–5.10
+
+## Scopo
+
+Coprire con test automatici (backend e frontend) tutte le nuove funzionalità introdotte nelle fasi 5.6–5.10 e i fix della 5.9, garantendo che non ci siano regressioni e che i nuovi flussi (stato film, import TMDB, form admin, programmazione, dropdown filtro, regista delete, scheda-film scroll) siano verificati.
+
+Nota: i test specifici per la FASE 5.9 (regista delete, scheda-film scroll, dropdown filter) sono già elencati nella FASE 5.9 stessa e referenziati qui per completezza.
+
+## Attività
+
+### Backend — Nuovi test (Film + TMDB)
+1. `FilmIntegrationTests.cs` (nuova classe):
+   - `FI1_GetFilms_WithStatoInCartellone_ReturnsOnlyInCartellone` — `GET /films?stato=InCartellone`
+   - `FI2_GetFilms_WithStatoInArrivo_ReturnsOnlyInArrivo` — `GET /films?stato=InArrivo`
+   - `FI3_GetFilms_WithoutStato_ReturnsAll` — `GET /films` senza `?stato=` (retrocompatibilità)
+   - `FI4_CreateFilm_WithStatoInArrivo_CreatesCorrectly` — `POST /films` con `Stato=InArrivo`
+   - `FI5_CreateFilm_WithoutStato_DefaultsToInArrivo` — `POST /films` senza `Stato`
+   - `FI6_UpdateFilm_ChangesStato` — `PUT /films/{id}` cambia stato
+   - `FI7_CreateShow_AutoTransitionsFilmToInCartellone` — creare show per film `InArrivo` → film diventa `InCartellone`
+   - `FI8_CreateFilm_WithDuplicateTmdbId_ReturnsConflict` — `POST /films` con `TmdbId` duplicato → `409`
+   - `FI9_CreateFilm_WithAllNewFields_PersistsCorrectly` — `POST /films` con `DescrizioneLunga`, `CastText`, `DataRilascio`
+
+2. `TmdbIntegrationTests.cs` (nuova classe):
+   - `TM1_SearchTmdb_WithQuery_ReturnsResults` — `GET /api/tmdb/search?query=matrix`
+   - `TM2_SearchTmdb_WithEmptyQuery_Returns400` — `GET /api/tmdb/search?query=`
+   - `TM3_ImportTmdb_CreatesFilmWithAllMetadata` — `POST /api/tmdb/import/{id}` → `201`, `Stato=InCartellone`
+   - `TM4_ImportTmdb_Duplicate_Returns409` — seconda chiamata stesso id → `409 Conflict`
+   - `TM5_ImportTmdb_Anonymous_Returns401` — senza auth
+   - `TM6_ImportTmdb_StandardUser_Returns403` — ruolo User
+   - `TM7_ImportTmdb_AdminOrPowerUser_Returns201` — ruolo Admin/PowerUser
+   - `TM8_SearchTmdb_WithoutToken_Returns503` — `TMDB_BEARER_TOKEN` non configurato
+
+### Backend — Test esistenti aggiornati
+3. `ProgrammazioneIntegrationTests.cs`:
+   - `PG23_GetFilms_TabUscita_ReturnsOnlyInArrivo` — tab `uscita` → `Stato=InArrivo`
+   - `PG24_GetFilms_TabTutti_ExcludesFuoriCartellone` — tab `tutti` non include `FuoriCartellone`
+4. `ApiIntegrationTests.cs`: verificare `F8_DeleteFilms` invariato
+5. `FilmServiceTests.cs`: aggiornare test con campo `Stato` (create default, update)
+6. `FilmApiSeederIntegrationTests.cs`: aggiornare per `--film-status` e `TmdbId`
+
+### Frontend — Playwright mock e test
+7. `browser-audit.spec.cjs` — aggiornamenti ai mock:
+   - `state.films`: aggiungere campi `stato` e `tmdbId` a tutti i film nel seed
+   - `filterFilms`: estendere per supportare `?stato=` query param
+   - Aggiungere route mock `GET /api/tmdb/search` (restituisce 3 risultati fake)
+   - Aggiungere route mock `POST /api/tmdb/import/{id}` (crea film in `state.films` con i metadati)
+8. `browser-audit.spec.cjs` — nuovi test:
+   - `admin films page supports status filter, new form fields and TMDB import flow`:
+     - Carica `/admin/films` → verifica filtro "In cartellone" attivo di default
+     - Cambia filtro a "In arrivo" → verifica che la tabella mostri solo film `InArrivo`
+     - Apri modale modifica → verifica che `Stato`, `DescrizioneLunga`, `CastText`, `DataRilascio` siano popolati
+     - Apri modale TMDB import → digita "matrix" → verifica dropdown con 3 risultati
+     - Clicca primo risultato → verifica preview dettaglio
+     - Clicca "Importa" → verifica toast successo e refresh tabella
+   - `regista delete blocked shows specific film count message`:
+     - Naviga su `/admin/registi` → clicca elimina su regista con 3 film → verifica toast "ci sono 3 film associati"
+   - `shows admin dropdown filters InCartellone and toggle InArrivo`:
+     - Naviga su `/admin/shows` → verifica dropdown film contenga solo `InCartellone`
+     - Attiva toggle "Includi in arrivo" → verifica dropdown ora contenga anche `InArrivo`
+   - `scheda film go-to-shows button scrolls to visible section`:
+     - Naviga su `/film/{id}` con show visibili → clicca "Vai agli show" → verifica scroll a `#shows-section`
+     - Naviga su `/film/{id}` senza show per oggi → clicca "Vai agli show" → verifica scroll a `#no-shows-state`
+9. `browser-audit.matrix.cjs`: aggiungere stati:
+   - `film-status-filter` (page-render, filter-InArrivo, filter-FuoriCartellone)
+   - `film-form-fields` (create, edit)
+   - `tmdb-import` (search, preview, import, duplicate)
+   - `film-dropdown-filter` (InCartellone-default, toggle-InArrivo)
+   - `scheda-film-scroll` (shows-visible, no-shows)
+   - `regista-delete-blocked`
+
+## Criteri di accettazione
+
+- Tutti i nuovi test backend passano: `FilmIntegrationTests` (9 test), `TmdbIntegrationTests` (8 test), `ProgrammazioneIntegrationTests` (2 nuovi)
+- I test esistenti non hanno regressioni (suite invariata o estesa)
+- I mock Playwright supportano tutti i nuovi campi, endpoint e query param
+- I test Playwright coprono: filtro stato, form edit con nuovi campi, import TMDB (search→preview→import→duplicate), regista delete bloccato, dropdown film filtrato, scheda-film scroll
+- La matrix è aggiornata con copertura 100% per tutti i nuovi stati
+
+## File modificati
+
+| File | Tipo | Modifica |
+|------|------|----------|
+| `tests/backend/Integration/FilmIntegrationTests.cs` | Nuovo | 9 test: stato, auto-transizione, campi form, duplicati TmdbId |
+| `tests/backend/Integration/TmdbIntegrationTests.cs` | Nuovo | 8 test: search, import, duplicati, RBAC |
+| `tests/backend/Integration/ProgrammazioneIntegrationTests.cs` | Modifica | `PG23` tab uscita, `PG24` tab tutti |
+| `tests/backend/Unit/FilmServiceTests.cs` | Modifica | Test con campo `Stato` |
+| `tests/backend/Integration/ApiIntegrationTests.cs` | Modifica | Verifica `F8_DeleteFilms` invariato |
+| `tests/backend/Integration/FilmApiSeederIntegrationTests.cs` | Modifica | Test `--film-status` e `TmdbId` |
+| `tests/frontend/browser-audit.spec.cjs` | Modifica | Mock estesi (stato, tmdbId, TMDB routes) + 4 nuovi test |
+| `tests/frontend/browser-audit.matrix.cjs` | Modifica | 6 nuovi gruppi di stati per `/admin/films`, `/admin/shows`, `/admin/registi`, `/film/{id}` |
+
+---
+
+## FASE 5.12 - Hardening flag `IsAttiva` su Sala: bloccare show e prenotazioni in sale disabilitate
+
+## Scopo
+
+Rendere il flag `IsAttiva` su `Sala` realmente operativo. Oggi disabilitare una sala è puramente cosmetico: rimuove la tipologia sala dalle card cinema pubbliche, ma non impedisce di creare show, accedere alla seat map, prenotare posti o visualizzare show in quella sala. Questo è un bug funzionale: l'admin si aspetta che una sala disabilitata sia effettivamente fuori servizio.
+
+## Analisi del problema
+
+Il flag `Sala.IsAttiva` (bool, default `true`) viene controllato in soli due punti:
+- `ProgrammazioneService.GetCinemasAsync` (line 172): filtra `sale.Where(s => s.IsAttiva)` per mostrare i tipi sala sulle card cinema
+- `FilmApiSeeder`: genera show solo per sale attive
+
+**Non viene controllato in:**
+- `ShowService.CreateAsync` / `UpdateAsync` — puoi creare show in una sala disabilitata
+- `SeatHoldService.GetSeatMapAsync` — la seat map si carica normalmente
+- `SeatHoldService.CreateHoldAsync` — puoi prenotare posti
+- `ProgrammazioneService.GetFilmSchedaAsync` / `GetCinemaScheduleAsync` — gli show appaiono nelle schedule
+- `CheckoutService` — nessun controllo nel flusso di checkout
+- `ShowService.GetAllAsync` / `GetPagedAsync` — gli show in sale disabilitate appaiono nella tabella admin
+
+## Attività
+
+### Backend — Blocco operativo
+1. `ShowService.CreateAsync`: dopo il caricamento della sala, aggiungere controllo `if (!sala.IsAttiva) throw new InvalidOperationException("Impossibile creare show: la sala non è attiva.")`
+2. `ShowService.UpdateAsync`: se il DTO cambia `SalaId`, verificare che la nuova sala sia attiva
+3. `ShowService.PlanShowsAsync`: per ogni sala selezionata nel batch, verificare `IsAttiva`
+4. `SeatHoldService.GetSeatMapAsync`: aggiungere controllo `if (!show.Sala.IsAttiva) throw new InvalidOperationException("La sala di questo show non è più attiva.")` — restituire `410 Gone` dall'endpoint
+5. `SeatHoldService.CreateHoldAsync`: stesso controllo
+
+### Backend — Filtro schedule pubbliche
+6. `ProgrammazioneService.GetFilmSchedaAsync`: filtrare show per `sala.IsAttiva` nella query (oggi filtra solo per `State != Cancelled` e futuro)
+7. `ProgrammazioneService.GetCinemaScheduleAsync`: stesso filtro
+8. `ShowService.GetPagedAsync` / `GetAllAsync`: opzionalmente aggiungere parametro `?salaAttiva=true` per filtrare gli show in base allo stato della sala (default `null` = nessun filtro, retrocompatibile)
+
+### Backend — Endpoint di conteggio show per sala
+9. Nuovo endpoint `GET /api/sale/{salaId}/show-count?stato=futuri` (AdminOrPowerUser): restituisce `{ showFuturi: N, showTotali: M, hasBiglietti: bool }` per permettere al frontend di mostrare un messaggio di conferma prima di disabilitare
+
+### Backend — Warning in disabilitazione + riattivazione
+10. `SalaService.UpdateAsync`: quando `dto.IsAttiva == false` e la sala era `true`:
+    - NON bloccare l'operazione (l'admin potrebbe dover disabilitare per manutenzione urgente)
+    - Loggare un warning con conteggio show futuri
+    - La disabilitazione NON cancella show, NON invalida biglietti, NON rimborsa nulla
+11. `SalaService.UpdateAsync`: quando `dto.IsAttiva == true` e la sala era `false` (riattivazione):
+    - Nessuna azione speciale — gli show tornano immediatamente visibili e prenotabili
+    - Se alcuni show nel frattempo sono scaduti (StartAtUtc passato), restano nello stato in cui sono
+
+### Frontend
+12. `sale.js`: quando l'admin clicca "Elimina" su una sala e il backend risponde `409 Conflict`, mostrare il messaggio specifico restituito (es. "Impossibile eliminare la sala: esistono show futuri programmati" o "esistono biglietti emessi per questa sala") invece di un errore generico
+13. `sale.js`: nuovo endpoint `API.getSalaShowCount(salaId)` chiamato quando l'admin deseleziona "Sala attiva":
+    - Se `showFuturi == 0`: nessun messaggio, disabilitazione immediata
+    - Se `showFuturi > 0`: modale di conferma con messaggio esplicito:
+      > "Ci sono **X show futuri** programmati in questa sala. Disabilitandola:
+      > - Non potrai più creare nuovi show in questa sala
+      > - Le prenotazioni per gli show esistenti saranno **bloccate** (seat map non accessibile)
+      > - La sala e i suoi show **scompariranno** dalle schedule pubbliche
+      > - I biglietti già emessi restano **validi**
+      > - Potrai **riattivare** la sala in qualsiasi momento e tutto tornerà come prima.
+      > Vuoi procedere?"
+    - Pulsanti: "Annulla" / "Disabilita sala"
+13. `sale.js`: la colonna "Stato" nella tabella sale mostra:
+    - Badge verde "Attiva" con icona check
+    - Badge rosso/ambra "Non attiva" con icona pause
+14. `sale.js`: quando si modifica una sala disabilitata e si riseleziona "Sala attiva", nessun messaggio — salvataggio immediato, la sala torna operativa
+15. `shows.html` / `shows.js`: nella tabella show, accanto al nome sala, mostrare un'icona ⚠️ (o `fa-triangle-exclamation`) con tooltip "Sala non attiva" se `sala.isAttiva == false`
+
+### Test
+16. `SalaIntegrationTests.cs`: nuovi test per verificare:
+    - `DeleteAsync` bloccata se esistono show futuri → `409 Conflict`
+    - `DeleteAsync` bloccata se esistono biglietti emessi → `409 Conflict`
+    - `DeleteAsync` consentita se solo show passati senza biglietti → `204 No Content`
+    - `CreateAsync` rifiuta show in sala non attiva → `400 Bad Request`
+    - `GetSeatMapAsync` su show in sala disabilitata → `410 Gone`
+    - `CreateHoldAsync` su show in sala disabilitata → `400 Bad Request`
+    - `UpdateAsync` su sala: disabilitare con show futuri → warning, operazione accettata
+    - Schedule pubbliche non mostrano show in sale disabilitate
+18. `browser-audit.spec.cjs`: estendere mock `state.sale` con `isAttiva`; test eliminazione sala bloccata, test disabilitazione con conferma
+
+## Criteri di accettazione
+
+- Non è possibile creare show in una sala disabilitata (`400 Bad Request`)
+- La seat map di uno show in sala disabilitata restituisce `410 Gone` con messaggio "La sala di questo show non è più attiva"
+- Le schedule pubbliche non mostrano show in sale disabilitate
+- Disabilitare una sala con show futuri mostra un modale di conferma con conteggio esplicito e descrizione delle conseguenze (blocco prenotazioni, scomparsa schedule, biglietti validi, possibilità riattivazione)
+- Riattivare una sala è immediato: nessun messaggio, gli show tornano visibili e prenotabili
+- Eliminare una sala è bloccato se ci sono show futuri o biglietti emessi (`409 Conflict` con messaggio specifico)
+- I test esistenti non hanno regressioni
+
+## File modificati
+
+| File | Tipo | Modifica |
+|------|------|----------|
+| `backend/FilmAPI/Services/ShowService.cs` | Modifica | Controllo `sala.IsAttiva` in `CreateAsync`, `UpdateAsync`, `PlanShowsAsync` |
+| `backend/FilmAPI/Services/SeatHoldService.cs` | Modifica | Controllo `sala.IsAttiva` in `GetSeatMapAsync` (`410 Gone`), `CreateHoldAsync` |
+| `backend/FilmAPI/Services/ProgrammazioneService.cs` | Modifica | Filtro `sala.IsAttiva` in schedule pubbliche |
+| `backend/FilmAPI/Services/SalaService.cs` | Modifica | Warning log in `UpdateAsync`; endpoint conteggio show futuri |
+| `backend/FilmAPI/Endpoints/SaleEndpoints.cs` | Modifica | Nuovo `GET /api/sale/{id}/show-count`; `410 Gone` da `SeatHoldService` mappato correttamente |
+| `frontend/CineBase.Web/wwwroot/js/pages/sale.js` | Modifica | Modale conferma disabilitazione; messaggio errore delete `409`; badge stato |
+| `frontend/CineBase.Web/wwwroot/js/pages/shows.js` | Modifica | Icona warning per show in sale disabilitate |
+| `frontend/CineBase.Web/wwwroot/js/api.js` | Modifica | `getSalaShowCount(salaId)` |
+| `tests/backend/Integration/SalaIntegrationTests.cs` | Modifica | Nuovi test: delete bloccato, create bloccato, seat map bloccato, schedule filtrato |
+| `tests/frontend/browser-audit.spec.cjs` | Modifica | Mock e test disabilitazione + eliminazione sala |
 
 ## Riferimenti
 

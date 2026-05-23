@@ -318,10 +318,20 @@ function renderFilm() {
   // Go to shows button
   const goToShowsBtn = document.getElementById('go-to-shows-btn');
   if (goToShowsBtn) {
+    goToShowsBtn.type = 'button';
     setElementHandler(goToShowsBtn, 'click', () => {
-      const showsSection = document.getElementById('shows-section');
-      if (showsSection) {
-        showsSection.scrollIntoView({ behavior: 'smooth' });
+      var target = document.getElementById('shows-section');
+      if (!target || target.classList.contains('hidden')) {
+        target = document.getElementById('no-shows-state');
+      }
+      if (!target || target.classList.contains('hidden')) {
+        target = document.getElementById('no-cinema-warning');
+      }
+      if (!target || target.classList.contains('hidden')) {
+        target = document.getElementById('date-rail-container');
+      }
+      if (target && !target.classList.contains('hidden')) {
+        target.scrollIntoView({ behavior: 'smooth' });
       }
     });
   }

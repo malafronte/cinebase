@@ -76,6 +76,13 @@ Riferimenti architetturali 5.2 che restano autorevoli:
 | FASE 5.3 - Fix orari UTC su PDF, email e frontend | **Completata** | 2026-05-23 | Correzione sistematica della gestione date UTC nell'intero codice: `ShowDateTimeFormatter` ripristina conversione UTC→Europe/Rome per PDF/email biglietti; ~30 `new Date(campoUtc)` in 13 file JS migrati a `parseUtcDateTime`; planner batch: confronto occupancy/slot UTC corretto; `parseUtcDate` duplicato rimosso da `acquista.js`; bug latente in `prepare-edge-deploy.mjs` fixato; unit test `parseUtcDateTime` (10 suite) + browser audit test con stringhe bare-UTC (senza `Z`); suite backend **500/500 PASS**, browser audit **40/40 PASS** |
 | FASE 5.4 - Pagina impostazioni piattaforma e parametri globali configurabili | **Completata** | 2026-05-23 | Nuova pagina `/admin/settings` con form per prezzo base default, buffer planner, sovrapprezzo VIP e sconto Access; backend `PlatformSettings` con modello, servizio, endpoint API e migrazione; pricing seat-based reso configurabile da DB; planner show ora carica i default dalle impostazioni; 9 test backend (SET1-SET9) + test Playwright + matrix; icona ingranaggio sidebar admin ora funzionale |
 | FASE 5.5 - Fix paginazione `/admin/shows` con range date e default da oggi | **Completata** | 2026-05-23 | Sostituito filtro data singolo con range `dateFrom`/`dateTo` (backend + frontend); `filter-date-from` pre-popolato alla data odierna per default (~800 pagine ridotte a poche decine); rimossa `innerHTML =` da `settings.js` (usa `createElement` + `createTextNode`); backend **509/509 PASS** |
+| FASE 5.6 - Modello FilmStatus, migrazione, DTO e servizio backend | **Pianificata** | — | Enum `FilmStatus` (InArrivo/InCartellone/FuoriCartellone), colonna `TmdbId`, migrazione backfill, DTO estesi, `GET /films?stato=`, auto-transizione `InArrivo→InCartellone` in ShowService |
+| FASE 5.7 - Programmazione pubblica con FilmStatus | **Pianificata** | — | Tab `uscita` → `Stato = InArrivo` (non più `DataRilascio+14gg`); tab `tutti` esclude `FuoriCartellone`; query principale filtrata |
+| FASE 5.8 - Frontend admin films: colonna stato, filtro e 3 nuovi campi form | **Pianificata** | — | Colonna "Stato" con badge colorato; filtro per stato; form edit con `DescrizioneLunga`, `CastText`, `DataRilascio` e dropdown `Stato` |
+| FASE 5.9 - Dropdown film, fix Vai agli show, dashboard, seeder e regista delete | **Pianificata** | — | Dropdown `/admin/shows` filtrano `InCartellone` + toggle `InArrivo`; fix scroll "Vai agli show"; dashboard contatori per stato; seeder `--film-status` e `TmdbId`; messaggio esplicito eliminazione regista con film |
+| FASE 5.10 - Import film da TMDB con modale ricerca autocomplete | **Pianificata** | — | `TmdbClient` in FilmAPI; endpoint `GET /api/tmdb/search` e `POST /api/tmdb/import/{id}`; modale con debounce 300ms, dropdown risultati, preview dettaglio, import one-click |
+| FASE 5.11 - Test automatici per FASE 5.6–5.10 | **Pianificata** | — | `FilmIntegrationTests` (9 test), `TmdbIntegrationTests` (8 test), `ProgrammazioneIntegrationTests` (2 nuovi), Playwright mock estesi, 4 nuovi test browser, matrix aggiornata |
+| FASE 5.12 - Hardening flag `IsAttiva` su Sala: bloccare show e prenotazioni in sale disabilitate | **Pianificata** | — | `ShowService`/`SeatHoldService` bloccano sale non attive; schedule pubbliche filtrate; modale conferma disabilitazione con conteggio show futuri; riattivazione immediata; icona warning su show in sale disabilitate; 6 test backend + Playwright |
 
 ## Completato in sessione 2026-05-23 (FASE 5.2 - Batch planner show multi-sala)
 
@@ -107,6 +114,21 @@ Riferimenti architetturali 5.2 che restano autorevoli:
 - `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **500/500 PASS, 0 FAIL, 0 SKIP**
 - `npx playwright test -c ../../tests/frontend/playwright.config.cjs` in `frontend/CineBase.Web`: **39/39 PASS, 0 FAIL, 0 SKIP**
 - `node tests/frontend/validate-browser-audit-matrix.cjs`: **passed**
+
+## Pianificazione in corso — 2026-05-23 (FASI 5.6–5.12)
+
+Le fasi 5.6–5.12 sono state pianificate nel dettaglio in `docs/project/dev_iteration/5.3/PianoDiLavoro.md`. Riassumono il lavoro di analisi e progettazione su:
+
+- **Ciclo di vita film**: enum `FilmStatus` (InArrivo/InCartellone/FuoriCartellone), colonna `TmdbId`, migrazione backfill, auto-transizione `InArrivo→InCartellone` alla creazione del primo show
+- **Allineamento form admin con seeder TMDB**: 3 nuovi campi nel modale CRUD (`DescrizioneLunga`, `CastText`, `DataRilascio`)
+- **Import da TMDB**: modale con ricerca autocomplete, preview dettaglio, import one-click con tutti i metadati
+- **Dropdown e UX**: dropdown film in `/admin/shows` filtrano `InCartellone`; fix pulsante "Vai agli show" su scheda film (già applicato); messaggio esplicito eliminazione regista con film associati
+- **Sala**: hardening flag `IsAttiva` (oggi puramente cosmetico) per bloccare show, seat map e prenotazioni in sale disabilitate; modale conferma; riattivazione immediata
+- **Test**: ~25 nuovi test backend, 4 nuovi test Playwright, matrix estesa
+
+### Fix già applicati in questa sessione
+- `scheda-film.js` + `scheda-film.html`: pulsante "Vai agli show" ora scrolla alla prima sezione visibile (non solo `#shows-section` che può essere `display: none`)
+- `PianoDiLavoro.md`: ristrutturata la FASE 5.6 originale in 7 sotto-fasi (5.6–5.12) con ~100 task dettagliati
 
 ## Completato in sessione 2026-05-23 (FASE 5.5 - Fix paginazione `/admin/shows` con range date e default da oggi)
 

@@ -2,6 +2,23 @@
 
 ## 2026-05-23
 
+### Iterazione 5.3 - Pianificazione FASE 5.6–5.12: ciclo di vita film, import TMDB e hardening sale
+
+#### Pianificazione completata
+- `docs/project/dev_iteration/5.3/PianoDiLavoro.md`: la precedente FASE 5.6 è stata scomposta in 7 fasi distinte (5.6–5.12), ciascuna con Scopo, Contesto, Attività numerate, Criteri di accettazione e tabella File modificati, per un totale di ~100 task pianificati:
+  - **FASE 5.6** — Modello `FilmStatus` (InArrivo/InCartellone/FuoriCartellone), colonna `TmdbId`, migrazione backfill, DTO, `FilmService` con `?stato=`, auto-transizione `InArrivo→InCartellone`
+  - **FASE 5.7** — Programmazione pubblica: tab `uscita` → `InArrivo`; tab `tutti` esclude `FuoriCartellone`
+  - **FASE 5.8** — Frontend `/admin/films`: colonna stato con badge, filtro, 3 nuovi campi form (`DescrizioneLunga`, `CastText`, `DataRilascio`)
+  - **FASE 5.9** — Dropdown `/admin/shows` filtrano `InCartellone` + toggle `InArrivo`; fix pulsante "Vai agli show"; dashboard contatori; seeder `--film-status` e `TmdbId`; messaggio esplicito eliminazione regista con film associati
+  - **FASE 5.10** — Import TMDB: `TmdbClient` in FilmAPI, endpoint `GET /api/tmdb/search` e `POST /api/tmdb/import/{id}`, modale con autocomplete e preview
+  - **FASE 5.11** — Test: `FilmIntegrationTests` (9 test), `TmdbIntegrationTests` (8 test), programmazione, Playwright mock estesi, matrix aggiornata
+  - **FASE 5.12** — Hardening `IsAttiva` su Sala: blocco show/prenotazioni in sale disabilitate, modale conferma, badge stato, icona warning show; ~17 task + 6 test pianificati
+- `docs/project/status.md`: tabella stato aggiornata con le 7 nuove fasi pianificate
+
+#### Added - Fix pulsante "Vai agli show" su scheda film
+- `frontend/CineBase.Web/wwwroot/js/pages/scheda-film.js`: il pulsante `#go-to-shows-btn` tenta `scrollIntoView` su `#shows-section` che ha `display: none` quando non ci sono show — nessun effetto. Fix: cerca la prima sezione visibile tra `#shows-section`, `#no-shows-state`, `#no-cinema-warning`, `#date-rail-container` e scrolla a quella
+- `frontend/CineBase.Web/wwwroot/scheda-film.html`: aggiunto `type="button"` al pulsante
+
 ### Iterazione 5.3 - FASE 5.5 completata: fix paginazione `/admin/shows` con range date e default da oggi
 
 #### Changed - Paginazione e filtro date a range (dateFrom/dateTo)
