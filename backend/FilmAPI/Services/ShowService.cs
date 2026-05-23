@@ -183,6 +183,12 @@ public class ShowService : IShowService
         await _context.SaveChangesAsync();
 
         ApplySeatPrices(show.Id, dto.SeatPrices, prezzoBase);
+
+        if (film.Stato == FilmStatus.InArrivo)
+        {
+            film.Stato = FilmStatus.InCartellone;
+        }
+
         await _context.SaveChangesAsync();
 
         return await GetByIdAsync(show.Id)
@@ -681,6 +687,12 @@ public class ShowService : IShowService
             var createdDto = await GetByIdAsync(show.Id);
             if (createdDto is not null)
                 result.Created.Add(createdDto);
+        }
+
+        if (film.Stato == FilmStatus.InArrivo)
+        {
+            film.Stato = FilmStatus.InCartellone;
+            await _context.SaveChangesAsync();
         }
 
         return result;

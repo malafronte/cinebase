@@ -14,6 +14,8 @@ public class FilmDTO
     public string? DescrizioneLunga { get; set; }
     public string? CastText { get; set; }
     public DateOnly? DataRilascio { get; set; }
+    public string? Stato { get; set; }
+    public int? TmdbId { get; set; }
     public List<CategoriaDTO> Categorie { get; set; } = new();
 }
 
@@ -37,6 +39,8 @@ public class FilmCreateDTO
     public string? DescrizioneLunga { get; set; }
     public string? CastText { get; set; }
     public DateOnly? DataRilascio { get; set; }
+    public string? Stato { get; set; }
+    public int? TmdbId { get; set; }
     public List<int>? CategorieIds { get; set; }
 }
 
@@ -51,5 +55,7 @@ public class FilmUpdateDTO
     public string? DescrizioneLunga { get; set; }
     public string? CastText { get; set; }
     public DateOnly? DataRilascio { get; set; }
+    public string? Stato { get; set; }
+    public int? TmdbId { get; set; }
     public List<int>? CategorieIds { get; set; }
 }

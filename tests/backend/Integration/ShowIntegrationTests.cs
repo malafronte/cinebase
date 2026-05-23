@@ -585,7 +585,7 @@ public class ShowIntegrationTests : IClassFixture<CustomWebApplicationFactory>
         await _factory.ResetDatabaseAsync(db => SeedCinemaSalaFilmAndShowAsync(db));
         var client = _factory.CreateAnonymousClient();
 
-        var response = await client.GetAsync("/shows?date=2026-05-01");
+        var response = await client.GetAsync("/shows?dateFrom=2026-05-01&dateTo=2026-05-01");
 
         response.EnsureSuccessStatusCode();
         var payload = await response.Content.ReadFromJsonAsync<ShowPagedResultDTO>();
@@ -599,7 +599,7 @@ public class ShowIntegrationTests : IClassFixture<CustomWebApplicationFactory>
         await _factory.ResetDatabaseAsync(db => SeedCinemaSalaFilmAndShowAsync(db));
         var client = _factory.CreateAnonymousClient();
 
-        var response = await client.GetAsync("/shows?date=2026-06-15");
+        var response = await client.GetAsync("/shows?dateFrom=2026-06-15&dateTo=2026-06-15");
 
         response.EnsureSuccessStatusCode();
         var payload = await response.Content.ReadFromJsonAsync<ShowPagedResultDTO>();

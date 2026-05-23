@@ -42,9 +42,9 @@ Portare CineBase da uno stato "funzionante ma poco hardenizzato" a uno stato in 
 | FASE 5.3 - Fix orari UTC su PDF, email e tutto il frontend | **Completata** | 2026-05-23 | Correzione sistematica gestione date UTC: `ShowDateTimeFormatter` ripristina UTC→Europe/Rome per PDF/email; ~30 `new Date()` in 13 file JS → `parseUtcDateTime()`; planner grid occupancy UTC corretto; `parseUtcDate` duplicato rimosso; bug latente `prepare-edge-deploy.mjs` fixato; 10 suite unit test `parseUtcDateTime` + browser audit con bare-UTC; suite backend **500/500 PASS**, browser audit **40/40 PASS** |
 | FASE 5.4 - Pagina impostazioni piattaforma e parametri globali configurabili | **Completata** | 2026-05-23 | Nuova pagina `/admin/settings` con form per prezzo base default, buffer planner, sovrapprezzo VIP e sconto Access; backend `PlatformSettings` con modello, servizio, endpoint API AdminOnly, migrazione e seed; pricing seat-based reso configurabile da DB; planner show carica default dalle impostazioni; icona ingranaggio sidebar ora funzionale; fix spaziatura mobile menu tra Programmazione e Area Admin; 9 test backend (SET1-SET9) + test Playwright + matrix |
 | FASE 5.5 - Fix paginazione `/admin/shows` con range date e default da oggi | **Completata** | 2026-05-23 | Sostituito filtro data singolo con range `dateFrom`/`dateTo` (backend `GetPagedAsync`, endpoint `GET /shows`, frontend con due input Data Da/Data A); `filter-date-from` pre-popolato alla data odierna così per default si vedono solo show odierni e futuri (non ~800 pagine di seed); rimossa `innerHTML =` da `settings.js` con `createElement` + `createTextNode`; mock Playwright `filterShows` aggiornato; backend **509/509 PASS** |
-| FASE 5.6 - Modello FilmStatus, migrazione, DTO e servizio backend | **Pianificata** | — | Enum `FilmStatus` (InArrivo/InCartellone/FuoriCartellone), colonna `TmdbId`, migrazione backfill, DTO estesi, `GET /films?stato=`, auto-transizione `InArrivo→InCartellone` in ShowService |
+| FASE 5.6 - Modello FilmStatus, migrazione, DTO e servizio backend | **Completata** | 2026-05-23 | Enum `FilmStatus` (InArrivo/InCartellone/FuoriCartellone), colonna `TmdbId` con indice univoco, migrazione EF con backfill, DTO estesi, `GET /films?stato=`, default create `InArrivo`, auto-transizione `InArrivo→InCartellone` in `ShowService.CreateAsync`/`PlanShowsAsync`, seeder imposta `TmdbId` e `Stato`; suite backend **509/509 PASS** |
 | FASE 5.7 - Programmazione pubblica con FilmStatus | **Pianificata** | — | Tab `uscita` → `Stato = InArrivo` (non più `DataRilascio+14gg`); tab `tutti` esclude `FuoriCartellone`; query principale filtrata |
-| FASE 5.8 - Frontend admin films: colonna stato, filtro e 3 nuovi campi form | **Pianificata** | — | Colonna "Stato" con badge colorato; filtro per stato; form edit con `DescrizioneLunga`, `CastText`, `DataRilascio` e dropdown `Stato` in entrambi i modali |
+| FASE 5.8 - Frontend admin films: colonna stato, filtro e 3 nuovi campi form | **Pianificata** | — | Colonna "Stato" con badge colorato; filtro per stato; form edit con `DescrizioneLunga`, `CastText`, `DataRilascio` e dropdown `Stato` |
 | FASE 5.9 - Dropdown film, fix Vai agli show, dashboard e seeder | **Pianificata** | — | Dropdown `/admin/shows` filtrano `InCartellone` + toggle `InArrivo`; fix scroll "Vai agli show" su scheda film; dashboard contatori per stato; seeder `--film-status` e `TmdbId` |
 | FASE 5.10 - Import film da TMDB con modale ricerca autocomplete | **Pianificata** | — | `TmdbClient` spostato in FilmAPI; endpoint `GET /api/tmdb/search` e `POST /api/tmdb/import/{id}`; modale con debounce 300ms, dropdown risultati, preview dettaglio, import one-click; prevenzione duplicati via `TmdbId` |
 | FASE 5.11 - Test automatici per FASE 5.6–5.10 | **Pianificata** | — | `FilmIntegrationTests` (stato, auto-transizione, campi form), `TmdbIntegrationTests` (search, import, RBAC), test programmazione, mock Playwright estesi, matrix aggiornata |
@@ -1105,6 +1105,21 @@ Introdurre il nuovo enum `FilmStatus` a tre stati sul modello `Film`, la colonna
 | `backend/FilmAPI/Services/FilmService.cs` | Modifica | Filtro per stato, default create `InArrivo`, update stato |
 | `backend/FilmAPI/Services/ShowService.cs` | Modifica | Auto-transizione `InArrivo→InCartellone` in `CreateAsync`/`PlanShowsAsync` |
 | `backend/FilmAPI/Endpoints/FilmsEndpoints.cs` | Modifica | Query param `?stato=` su `GET /films` |
+
+## Esito
+
+- `backend/FilmAPI/Model/FilmStatus.cs`: nuovo enum con valori `InArrivo = 0, InCartellone = 1, FuoriCartellone = 2`.
+- `backend/FilmAPI/Model/Film.cs`: aggiunti `Stato` (default `InCartellone`) e `TmdbId` (int?, indice univoco con filtro `NOT NULL`).
+- `backend/FilmAPI/Data/FilmDbContext.cs`: configurazione EF con indice univoco su `TmdbId`.
+- `backend/FilmAPI/Migrations/20260523182615_AddFilmStatusAndTmdbId.cs`: migration schema con colonne `Stato` e `TmdbId`, indice univoco e SQL backfill (film con `DataRilascio` futura senza show → `InArrivo`).
+- `backend/FilmAPI/DTO/FilmDTO.cs`: `FilmDTO` espone `Stato (string)` e `TmdbId (int?)`; `FilmCreateDTO` e `FilmUpdateDTO` accettano `Stato` e `TmdbId` opzionali.
+- `backend/FilmAPI/Services/IFilmService.cs`: `GetAllAsync` e `GetPagedAsync` accettano `FilmStatus? stato` opzionale.
+- `backend/FilmAPI/Services/FilmService.cs`: `GetAllAsync`/`GetPagedAsync` applicano filtro `WHERE Stato == stato`; `CreateAsync` imposta `Stato = InArrivo` se non specificato; `UpdateAsync` modifica `Stato` e `TmdbId`; tutti i mapping DTO includono `Stato.ToString()` e `TmdbId`.
+- `backend/FilmAPI/Services/ShowService.cs`: `CreateAsync` e `PlanShowsAsync` promuovono automaticamente il film da `InArrivo` a `InCartellone` alla creazione del primo show.
+- `backend/FilmAPI/Endpoints/FilmsEndpoints.cs`: `GET /films` accetta query param `?stato=InArrivo|InCartellone|FuoriCartellone`; helper `ParseFilmStatus` ignora valori non validi.
+- `backend/scripts/FilmApiSeeder/Program.cs`: `UpsertFilmsAsync` valorizza `film.TmdbId = details.Id` e `film.Stato = FilmStatus.InCartellone`; `PrepareComingSoonFilmsAsync` imposta `film.Stato = FilmStatus.InArrivo` per i film "in uscita" senza show.
+- Test: fixati `SH24`/`SH25` (usavano `?date=` pre-FASE 5.5, ora `?dateFrom=`/`?dateTo=`).
+- Suite backend: **509/509 PASS, 0 FAIL, 0 SKIP**.
 
 ---
 

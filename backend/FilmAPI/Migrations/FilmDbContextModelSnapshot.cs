@@ -366,14 +366,24 @@ namespace FilmAPI.Migrations
                     b.Property<int>("RegistaId")
                         .HasColumnType("int");
 
+                    b.Property<int>("Stato")
+                        .HasColumnType("int");
+
                     b.Property<string>("Titolo")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("varchar(200)");
 
+                    b.Property<int?>("TmdbId")
+                        .HasColumnType("int");
+
                     b.HasKey("Id");
 
                     b.HasIndex("RegistaId");
+
+                    b.HasIndex("TmdbId")
+                        .IsUnique()
+                        .HasFilter("[TmdbId] IS NOT NULL");
 
                     b.ToTable("Films");
                 });

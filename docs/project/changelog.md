@@ -2,6 +2,30 @@
 
 ## 2026-05-23
 
+### Iterazione 5.3 - FASE 5.6 completata: modello FilmStatus, migrazione, DTO e servizio backend
+
+#### Added - Enum FilmStatus e colonna TmdbId
+- `backend/FilmAPI/Model/FilmStatus.cs`: nuovo enum `InArrivo = 0, InCartellone = 1, FuoriCartellone = 2`
+- `backend/FilmAPI/Model/Film.cs`: aggiunti `Stato` (default `InCartellone` per retrocompatibilità) e `TmdbId` (int?, indice univoco con filtro `NOT NULL`)
+- `backend/FilmAPI/Data/FilmDbContext.cs`: indice univoco su `TmdbId`
+- `backend/FilmAPI/Migrations/20260523182615_AddFilmStatusAndTmdbId.cs`: migration schema + SQL backfill (film con `DataRilascio` futura senza show → `InArrivo`; resto → `InCartellone`)
+
+#### Changed - DTO e servizio film con filtro per stato
+- `backend/FilmAPI/DTO/FilmDTO.cs`: `FilmDTO` espone `Stato` (string) e `TmdbId` (int?); `FilmCreateDTO`/`FilmUpdateDTO` accettano `Stato` e `TmdbId` opzionali
+- `backend/FilmAPI/Services/IFilmService.cs`: `GetAllAsync` e `GetPagedAsync` accettano `FilmStatus? stato` opzionale
+- `backend/FilmAPI/Services/FilmService.cs`: filtro `WHERE Stato == stato`; `CreateAsync` imposta default `InArrivo`; `UpdateAsync` modifica `Stato` e `TmdbId`; tutti i mapping DTO includono `Stato` e `TmdbId`
+- `backend/FilmAPI/Endpoints/FilmsEndpoints.cs`: `GET /films` accetta `?stato=InArrivo|InCartellone|FuoriCartellone`; helper `ParseFilmStatus` ignora valori non validi
+
+#### Changed - Auto-transizione e seeder
+- `backend/FilmAPI/Services/ShowService.cs`: `CreateAsync` e `PlanShowsAsync` promuovono automaticamente il film da `InArrivo` a `InCartellone` alla creazione del primo show
+- `backend/scripts/FilmApiSeeder/Program.cs`: `UpsertFilmsAsync` valorizza `film.TmdbId = details.Id` e `film.Stato = FilmStatus.InCartellone`; `PrepareComingSoonFilmsAsync` imposta `film.Stato = FilmStatus.InArrivo` per i film "in uscita" senza show
+
+#### Fixed - Test SH24/SH25 aggiornati (regressione FASE 5.5)
+- `tests/backend/Integration/ShowIntegrationTests.cs`: `SH24_GetShowsByDate_FiltersByDate` e `SH25_GetShowsByDate_NoResultsForDifferentDate` usavano `?date=` (ignorato dopo FASE 5.5) → ora usano `?dateFrom=`/`?dateTo=`
+
+#### Verified
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **509/509 PASS, 0 FAIL, 0 SKIP**
+
 ### Iterazione 5.3 - Pianificazione FASE 5.6–5.12: ciclo di vita film, import TMDB e hardening sale
 
 #### Pianificazione completata

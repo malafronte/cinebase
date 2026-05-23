@@ -246,6 +246,8 @@ internal static class Program
             film.CastText = BuildCastText(details.Credits.Cast);
             film.CopertinaPath = details.PosterFullUrl;
             film.FilmatoPath = details.TrailerUrl;
+            film.TmdbId = details.Id;
+            film.Stato = FilmStatus.InCartellone;
 
             await dbContext.SaveChangesAsync(cancellationToken);
 
@@ -335,6 +337,7 @@ internal static class Program
             if (isComingSoonOnly)
             {
                 seededFilm.Film.DataRilascio = today.AddDays(releaseOffset);
+                seededFilm.Film.Stato = FilmStatus.InArrivo;
                 releaseOffset = Math.Min(releaseOffset + 1, 14);
             }
 

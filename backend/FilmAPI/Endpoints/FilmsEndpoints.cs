@@ -1,5 +1,6 @@
 using FilmAPI.Data;
 using FilmAPI.DTO;
+using FilmAPI.Model;
 using FilmAPI.Services;
 using Microsoft.EntityFrameworkCore;
 
@@ -11,14 +12,16 @@ public static class FilmsEndpoints
     {
         var group = endpoints.MapGroup("/films");
 
-        group.MapGet("", async (int? page, int? pageSize, string? search, IFilmService service) =>
+        group.MapGet("", async (int? page, int? pageSize, string? search, string? stato, IFilmService service) =>
         {
-            if (!page.HasValue && !pageSize.HasValue && string.IsNullOrWhiteSpace(search))
+            var filmStatus = ParseFilmStatus(stato);
+
+            if (!page.HasValue && !pageSize.HasValue && string.IsNullOrWhiteSpace(search) && !filmStatus.HasValue)
             {
-                return Results.Ok(await service.GetAllAsync());
+                return Results.Ok(await service.GetAllAsync(filmStatus));
             }
 
-            var result = await service.GetPagedAsync(page ?? 1, pageSize ?? 10, search);
+            var result = await service.GetPagedAsync(page ?? 1, pageSize ?? 10, search, filmStatus);
             return Results.Ok(result);
         }).AllowAnonymous();
 
@@ -59,5 +62,16 @@ public static class FilmsEndpoints
             var result = await service.DeleteAsync(id);
             return result ? Results.NoContent() : Results.NotFound();
         }).RequireAuthorization("PowerUserOrAdmin");
+    }
+
+    private static FilmStatus? ParseFilmStatus(string? stato)
+    {
+        if (string.IsNullOrWhiteSpace(stato))
+            return null;
+
+        if (Enum.TryParse<FilmStatus>(stato, ignoreCase: true, out var result))
+            return result;
+
+        return null;
     }
 }

@@ -16,12 +16,18 @@ public class FilmService : IFilmService
         _defaultCoverPath = Environment.GetEnvironmentVariable("DEFAULT_COVER_IMAGE_PATH") ?? "/media/defaults/cover-default.jpg";
     }
 
-    public async Task<List<FilmDTO>> GetAllAsync()
+    public async Task<List<FilmDTO>> GetAllAsync(FilmStatus? stato = null)
     {
-        return await _context.Films
+        var query = _context.Films
             .Include(f => f.Regista)
             .Include(f => f.FilmCategorie)
                 .ThenInclude(fc => fc.Categoria)
+            .AsQueryable();
+
+        if (stato.HasValue)
+            query = query.Where(f => f.Stato == stato.Value);
+
+        return await query
             .Select(f => new FilmDTO
             {
                 Id = f.Id,
@@ -36,6 +42,8 @@ public class FilmService : IFilmService
                 DescrizioneLunga = f.DescrizioneLunga,
                 CastText = f.CastText,
                 DataRilascio = f.DataRilascio,
+                Stato = f.Stato.ToString(),
+                TmdbId = f.TmdbId,
                 Categorie = f.FilmCategorie.Select(fc => new CategoriaDTO
                 {
                     Id = fc.Categoria!.Id,
@@ -45,7 +53,7 @@ public class FilmService : IFilmService
             .ToListAsync();
     }
 
-    public async Task<FilmPagedResultDTO> GetPagedAsync(int page, int pageSize, string? search)
+    public async Task<FilmPagedResultDTO> GetPagedAsync(int page, int pageSize, string? search, FilmStatus? stato = null)
     {
         var normalizedPage = page < 1 ? 1 : page;
         var normalizedPageSize = pageSize < 1 ? 10 : pageSize;
@@ -67,6 +75,9 @@ public class FilmService : IFilmService
                      EF.Functions.Like(f.Regista.Nome, likePattern) ||
                      EF.Functions.Like(f.Regista.Cognome, likePattern))));
         }
+
+        if (stato.HasValue)
+            query = query.Where(f => f.Stato == stato.Value);
 
         var totalCount = await query.CountAsync();
         var totalPages = totalCount == 0
@@ -96,6 +107,8 @@ public class FilmService : IFilmService
                 DescrizioneLunga = f.DescrizioneLunga,
                 CastText = f.CastText,
                 DataRilascio = f.DataRilascio,
+                Stato = f.Stato.ToString(),
+                TmdbId = f.TmdbId,
                 Categorie = f.FilmCategorie.Select(fc => new CategoriaDTO
                 {
                     Id = fc.Categoria!.Id,
@@ -147,7 +160,9 @@ public class FilmService : IFilmService
             FilmatoPath = dto.FilmatoPath,
             DescrizioneLunga = dto.DescrizioneLunga,
             CastText = dto.CastText,
-            DataRilascio = dto.DataRilascio
+            DataRilascio = dto.DataRilascio,
+            Stato = string.IsNullOrEmpty(dto.Stato) ? FilmStatus.InArrivo : Enum.Parse<FilmStatus>(dto.Stato),
+            TmdbId = dto.TmdbId
         };
 
         if (dto.CategorieIds != null && dto.CategorieIds.Count > 0)
@@ -183,6 +198,10 @@ public class FilmService : IFilmService
         film.DescrizioneLunga = dto.DescrizioneLunga;
         film.CastText = dto.CastText;
         film.DataRilascio = dto.DataRilascio;
+        film.TmdbId = dto.TmdbId;
+
+        if (!string.IsNullOrEmpty(dto.Stato))
+            film.Stato = Enum.Parse<FilmStatus>(dto.Stato);
 
         if (dto.CategorieIds != null)
         {
@@ -202,6 +221,63 @@ public class FilmService : IFilmService
         _context.Films.Remove(film);
         await _context.SaveChangesAsync();
         return true;
+    }
+
+    private FilmDTO MapToDTO(Film film)
+    {
+        return new FilmDTO
+        {
+            Id = film.Id,
+            Titolo = film.Titolo,
+            DataProduzione = film.DataProduzione,
+            RegistaId = film.RegistaId,
+            RegistaNome = film.Regista?.Nome,
+            RegistaCognome = film.Regista?.Cognome,
+            Durata = film.Durata,
+            CopertinaPath = film.CopertinaPath ?? _defaultCoverPath,
+            FilmatoPath = film.FilmatoPath,
+            DescrizioneLunga = film.DescrizioneLunga,
+            CastText = film.CastText,
+            DataRilascio = film.DataRilascio,
+            Stato = film.Stato.ToString(),
+            TmdbId = film.TmdbId,
+            Categorie = film.FilmCategorie.Select(fc => new CategoriaDTO
+            {
+                Id = fc.Categoria!.Id,
+                Nome = fc.Categoria.Nome
+            }).ToList()
+        };
+    }
+
+    private async Task<FilmDTO> MapToDTOAsync(Film film, Regista regista)
+    {
+        var filmWithCategories = await _context.Films
+            .Include(f => f.FilmCategorie)
+                .ThenInclude(fc => fc.Categoria)
+            .FirstOrDefaultAsync(f => f.Id == film.Id);
+
+        return new FilmDTO
+        {
+            Id = film.Id,
+            Titolo = film.Titolo,
+            DataProduzione = film.DataProduzione,
+            RegistaId = film.RegistaId,
+            RegistaNome = regista.Nome,
+            RegistaCognome = regista.Cognome,
+            Durata = film.Durata,
+            CopertinaPath = film.CopertinaPath,
+            FilmatoPath = film.FilmatoPath,
+            DescrizioneLunga = film.DescrizioneLunga,
+            CastText = film.CastText,
+            DataRilascio = film.DataRilascio,
+            Stato = film.Stato.ToString(),
+            TmdbId = film.TmdbId,
+            Categorie = filmWithCategories?.FilmCategorie.Select(fc => new CategoriaDTO
+            {
+                Id = fc.Categoria!.Id,
+                Nome = fc.Categoria.Nome
+            }).ToList() ?? new List<CategoriaDTO>()
+        };
     }
 
     private static void ValidateFilmatoPath(string? filmatoPath)
@@ -244,58 +320,5 @@ public class FilmService : IFilmService
                 });
             }
         }
-    }
-
-    private FilmDTO MapToDTO(Film film)
-    {
-        return new FilmDTO
-        {
-            Id = film.Id,
-            Titolo = film.Titolo,
-            DataProduzione = film.DataProduzione,
-            RegistaId = film.RegistaId,
-            RegistaNome = film.Regista?.Nome,
-            RegistaCognome = film.Regista?.Cognome,
-            Durata = film.Durata,
-            CopertinaPath = film.CopertinaPath ?? _defaultCoverPath,
-            FilmatoPath = film.FilmatoPath,
-            DescrizioneLunga = film.DescrizioneLunga,
-            CastText = film.CastText,
-            DataRilascio = film.DataRilascio,
-            Categorie = film.FilmCategorie.Select(fc => new CategoriaDTO
-            {
-                Id = fc.Categoria!.Id,
-                Nome = fc.Categoria.Nome
-            }).ToList()
-        };
-    }
-
-    private async Task<FilmDTO> MapToDTOAsync(Film film, Regista regista)
-    {
-        var filmWithCategories = await _context.Films
-            .Include(f => f.FilmCategorie)
-                .ThenInclude(fc => fc.Categoria)
-            .FirstOrDefaultAsync(f => f.Id == film.Id);
-
-        return new FilmDTO
-        {
-            Id = film.Id,
-            Titolo = film.Titolo,
-            DataProduzione = film.DataProduzione,
-            RegistaId = film.RegistaId,
-            RegistaNome = regista.Nome,
-            RegistaCognome = regista.Cognome,
-            Durata = film.Durata,
-            CopertinaPath = film.CopertinaPath,
-            FilmatoPath = film.FilmatoPath,
-            DescrizioneLunga = film.DescrizioneLunga,
-            CastText = film.CastText,
-            DataRilascio = film.DataRilascio,
-            Categorie = filmWithCategories?.FilmCategorie.Select(fc => new CategoriaDTO
-            {
-                Id = fc.Categoria!.Id,
-                Nome = fc.Categoria.Nome
-            }).ToList() ?? new List<CategoriaDTO>()
-        };
     }
 }

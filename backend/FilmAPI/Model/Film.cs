@@ -38,6 +38,10 @@ public class Film
 
     public DateOnly? DataRilascio { get; set; }
 
+    public FilmStatus Stato { get; set; } = FilmStatus.InCartellone;
+
+    public int? TmdbId { get; set; }
+
     public ICollection<FilmCategoria> FilmCategorie { get; set; } = new List<FilmCategoria>();
     public ICollection<Show> Shows { get; set; } = new List<Show>();
 }

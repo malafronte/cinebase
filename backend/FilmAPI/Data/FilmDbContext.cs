@@ -45,6 +45,10 @@ public class FilmDbContext : DbContext
                   .WithMany(r => r.Films)
                   .HasForeignKey(f => f.RegistaId)
                   .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasIndex(f => f.TmdbId)
+                  .IsUnique()
+                  .HasFilter("[TmdbId] IS NOT NULL");
         });
 
         modelBuilder.Entity<FilmCategoria>(entity =>
