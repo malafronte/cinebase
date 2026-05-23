@@ -2,6 +2,28 @@
 
 ## 2026-05-23
 
+### Iterazione 5.3 - FASE 5.8 completata: frontend admin films con colonna stato, filtro e nuovi campi form
+
+#### Added - Colonna Stato con badge colorato, filtro stato, 3 nuovi campi form
+- `frontend/CineBase.Web/wwwroot/films.html`:
+  - Stats grid: contatori per `InCartellone`, `InArrivo`, `FuoriCartellone` (più Totale)
+  - Filtro: dropdown `#stato-filter` con opzioni "In cartellone" (default), "In arrivo", "Fuori cartellone", "Tutti"
+  - Tabella: colonna "Stato" con badge colorato (verde `InCartellone`, azzurro `InArrivo`, grigio `FuoriCartellone`)
+  - Form: `DescrizioneLunga` (textarea), `CastText` (textarea), `DataRilascio` (date input), dropdown `Stato`
+- `frontend/CineBase.Web/wwwroot/js/pages/films.js`:
+  - `getFilteredFilms()`: filtro client-side per `stato`
+  - `createStatoCell()`: rendering badge per i tre stati
+  - `updateStats()`: contatori per `InArrivo`, `InCartellone`, `FuoriCartellone` + Totale
+  - `openModal()`: default `Stato = InArrivo`
+  - `editFilm()`: popola `Stato`, `DataRilascio`, `DescrizioneLunga`, `CastText`
+  - `setupFormSubmit()`: include `stato`, `dataRilascio`, `descrizioneLunga`, `castText` in payload
+
+#### Fixed - FE13 aggiornato con nuovi label stat
+- `tests/backend/Integration/FrontendHostedSmokeTests.cs`: `FE13` verifica ora "In cartellone", "In arrivo", "Fuori cartellone" invece dei vecchi "In uscita", "Con trailer", "Categorie attive"
+
+#### Verified
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **509/509 PASS, 0 FAIL, 0 SKIP**
+
 ### Iterazione 5.3 - FASE 5.7 completata: programmazione pubblica con FilmStatus
 
 #### Changed - Programmazione pubblica ora usa FilmStatus al posto dell'euristica sulle date

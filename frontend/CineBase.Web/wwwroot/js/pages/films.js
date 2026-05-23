@@ -8,7 +8,7 @@ const pageSize = 10;
 let totalPages = 1;
 let currentSearch = '';
 let currentGenre = 'all';
-let upcomingFilmsCount = 0;
+let currentStato = 'InCartellone';
 
 document.addEventListener('DOMContentLoaded', async () => {
   bindStaticActions();
@@ -81,22 +81,13 @@ async function loadFilms() {
   if (!tableBody) return;
 
   try {
-    const [filmsResponse, upcomingResponse] = await Promise.all([
-      API.getFilms(),
-      API.getProgrammazioneFilms({
-        tab: 'uscita',
-        page: 1,
-        pageSize: 1
-      })
-    ]);
+    const filmsResponse = await API.getFilms();
 
     catalogFilms = sortFilmsById(normalizeCollection(filmsResponse));
-    upcomingFilmsCount = normalizeTotalCount(upcomingResponse);
     renderCurrentPage();
   } catch (error) {
     handleApiError(error);
-    upcomingFilmsCount = 0;
-    tableBody.replaceChildren(createMessageRow(8, 'Errore nel caricamento dei film', 'text-brand-error'));
+    tableBody.replaceChildren(createMessageRow(9, 'Errore nel caricamento dei film', 'text-brand-error'));
     updateStats([]);
     renderPagination(0);
   }
@@ -130,6 +121,10 @@ function renderCurrentPage() {
 
 function getFilteredFilms(films) {
   let filteredFilms = films;
+
+  if (currentStato && currentStato !== 'all') {
+    filteredFilms = filteredFilms.filter(film => String(film?.stato || '') === currentStato);
+  }
 
   if (currentSearch) {
     const normalizedSearch = normalizeSearchText(currentSearch);
@@ -225,11 +220,41 @@ function populateCategorieCheckboxes() {
   container.replaceChildren(fragment);
 }
 
+function createStatoCell(stato) {
+  const cell = document.createElement('td');
+  cell.className = 'px-6 py-4 whitespace-nowrap';
+
+  const badge = document.createElement('span');
+  badge.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium';
+
+  const statoValue = String(stato || '');
+  switch (statoValue) {
+    case 'InArrivo':
+      badge.classList.add('bg-blue-100', 'text-blue-800', 'dark:bg-blue-900/30', 'dark:text-blue-300');
+      badge.textContent = 'In arrivo';
+      break;
+    case 'InCartellone':
+      badge.classList.add('bg-emerald-100', 'text-emerald-800', 'dark:bg-emerald-900/30', 'dark:text-emerald-300');
+      badge.textContent = 'In cartellone';
+      break;
+    case 'FuoriCartellone':
+      badge.classList.add('bg-gray-200', 'text-gray-600', 'dark:bg-gray-700', 'dark:text-gray-400');
+      badge.textContent = 'Fuori cartellone';
+      break;
+    default:
+      badge.classList.add('bg-gray-100', 'text-gray-500');
+      badge.textContent = (statoValue) || '-';
+  }
+
+  cell.appendChild(badge);
+  return cell;
+}
+
 function renderFilms(films) {
   const tableBody = document.getElementById('films-table-body');
   if (!tableBody) return;
   if (!films.length) {
-    tableBody.replaceChildren(createMessageRow(8, 'Nessun film trovato', 'text-brand-on-surface-variant'));
+    tableBody.replaceChildren(createMessageRow(9, 'Nessun film trovato', 'text-brand-on-surface-variant'));
     return;
   }
 
@@ -301,6 +326,7 @@ function renderFilms(films) {
       createTextCell('px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant', film.id),
       coverCell,
       createTextCell('px-6 py-4 whitespace-nowrap text-sm font-medium text-brand-on-surface', film.titolo),
+      createStatoCell(film.stato),
       createTextCell('px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant', formatDate(film.dataProduzione)),
       createTextCell('px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant', getRegistaName(film)),
       createTextCell('px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant', durationValue),
@@ -327,25 +353,25 @@ function updateStats(films) {
   const totalFilmsEl = document.getElementById('total-films');
   if (totalFilmsEl) totalFilmsEl.textContent = String(films.length);
 
-  const newReleasesEl = document.getElementById('new-releases');
-  if (newReleasesEl) newReleasesEl.textContent = String(upcomingFilmsCount);
+  let inArrivo = 0;
+  let inCartellone = 0;
+  let fuoriCartellone = 0;
 
-  const filmsWithTrailer = films.filter(film => typeof film?.filmatoPath === 'string' && film.filmatoPath.trim().length > 0).length;
-  const filmsWithTrailerEl = document.getElementById('films-with-trailer');
-  if (filmsWithTrailerEl) filmsWithTrailerEl.textContent = String(filmsWithTrailer);
-
-  const activeCategories = new Set();
   films.forEach(film => {
-    const categorie = Array.isArray(film?.categorie) ? film.categorie : [];
-    categorie.forEach(categoria => {
-      if (categoria?.id != null) {
-        activeCategories.add(String(categoria.id));
-      }
-    });
+    const stato = String(film?.stato || '');
+    if (stato === 'InArrivo') inArrivo++;
+    else if (stato === 'FuoriCartellone') fuoriCartellone++;
+    else inCartellone++;
   });
 
-  const activeCategoriesEl = document.getElementById('active-categories');
-  if (activeCategoriesEl) activeCategoriesEl.textContent = String(activeCategories.size);
+  const cartelloneEl = document.getElementById('stat-in-cartellone');
+  if (cartelloneEl) cartelloneEl.textContent = String(inCartellone);
+
+  const arrivoEl = document.getElementById('stat-in-arrivo');
+  if (arrivoEl) arrivoEl.textContent = String(inArrivo);
+
+  const fuoriEl = document.getElementById('stat-fuori-cartellone');
+  if (fuoriEl) fuoriEl.textContent = String(fuoriCartellone);
 }
 
 function setupFilters() {
@@ -362,6 +388,13 @@ function setupFilters() {
 
   categoriaFilter?.addEventListener('change', async (e) => {
     currentGenre = e.target.value || 'all';
+    currentPage = 1;
+    renderCurrentPage();
+  });
+
+  const statoFilter = document.getElementById('stato-filter');
+  statoFilter?.addEventListener('change', async (e) => {
+    currentStato = e.target.value || 'InCartellone';
     currentPage = 1;
     renderCurrentPage();
   });
@@ -478,6 +511,8 @@ function openModal(modalId, title = 'Aggiungi') {
   if (form) {
     form.dataset.editId = '';
   }
+  const statoSelect = document.getElementById('film-stato');
+  if (statoSelect) statoSelect.value = 'InArrivo';
   updateCoverPreview(null);
 }
 
@@ -547,6 +582,18 @@ function setupFormSubmit() {
             delete data.copertinaFile;
             delete data.categoria;
 
+            const statoSelect = document.getElementById('film-stato');
+            if (statoSelect) data.stato = statoSelect.value;
+
+            const dataRilascioInput = document.getElementById('film-data-rilascio');
+            data.dataRilascio = (dataRilascioInput?.value?.trim?.() || '').length > 0 ? dataRilascioInput.value : null;
+
+            const descrizioneInput = document.getElementById('film-descrizione');
+            data.descrizioneLunga = (descrizioneInput?.value?.trim?.() || '').length > 0 ? descrizioneInput.value.trim() : null;
+
+            const castInput = document.getElementById('film-cast');
+            data.castText = (castInput?.value?.trim?.() || '').length > 0 ? castInput.value.trim() : null;
+
             const selectedCats = Array.from(form.querySelectorAll('input[name="categoria"]:checked'))
               .map(cb => Number(cb.value));
             if (selectedCats.length > 0) {
@@ -594,6 +641,18 @@ async function editFilm(id) {
         form.querySelector('[name="durata"]').value = film.durata || '';
         form.querySelector('[name="registaId"]').value = film.registaId || '';
         form.querySelector('[name="filmatoPath"]').value = film.filmatoPath || '';
+
+        const statoSelect = document.getElementById('film-stato');
+        if (statoSelect) statoSelect.value = film.stato || 'InArrivo';
+
+        const dataRilascioInput = document.getElementById('film-data-rilascio');
+        if (dataRilascioInput) dataRilascioInput.value = film.dataRilascio || '';
+
+        const descrizioneInput = document.getElementById('film-descrizione');
+        if (descrizioneInput) descrizioneInput.value = film.descrizioneLunga || '';
+
+        const castInput = document.getElementById('film-cast');
+        if (castInput) castInput.value = film.castText || '';
         
         const copertinaPathInput = document.getElementById('copertina-path');
         if (copertinaPathInput) copertinaPathInput.value = film.copertinaPath || '';

@@ -55,26 +55,26 @@
       </div>
       <div class="card-elevated overflow-hidden">
         <div class="p-5 flex items-center">
-          <div class="flex-shrink-0 bg-brand-cyan rounded-md p-3">
-            <i class="fa-solid fa-calendar text-white text-xl"></i>
+          <div class="flex-shrink-0 bg-brand-emerald rounded-md p-3">
+            <i class="fa-solid fa-circle-check text-white text-xl"></i>
           </div>
           <div class="ml-5 w-0 flex-1">
             <dl>
-              <dt class="text-sm font-medium text-brand-on-surface-variant truncate">In uscita</dt>
-              <dd class="text-2xl font-semibold text-brand-on-surface" id="new-releases">0</dd>
+              <dt class="text-sm font-medium text-brand-on-surface-variant truncate">In cartellone</dt>
+              <dd class="text-2xl font-semibold text-brand-on-surface" id="stat-in-cartellone">0</dd>
             </dl>
           </div>
         </div>
       </div>
       <div class="card-elevated overflow-hidden">
         <div class="p-5 flex items-center">
-          <div class="flex-shrink-0 bg-brand-emerald rounded-md p-3">
-            <i class="fa-solid fa-circle-play text-white text-xl"></i>
+          <div class="flex-shrink-0 bg-brand-cyan rounded-md p-3">
+            <i class="fa-solid fa-clock text-white text-xl"></i>
           </div>
           <div class="ml-5 w-0 flex-1">
             <dl>
-              <dt class="text-sm font-medium text-brand-on-surface-variant truncate">Con trailer</dt>
-              <dd class="text-2xl font-semibold text-brand-on-surface" id="films-with-trailer">0</dd>
+              <dt class="text-sm font-medium text-brand-on-surface-variant truncate">In arrivo</dt>
+              <dd class="text-2xl font-semibold text-brand-on-surface" id="stat-in-arrivo">0</dd>
             </dl>
           </div>
         </div>
@@ -82,12 +82,12 @@
       <div class="card-elevated overflow-hidden">
         <div class="p-5 flex items-center">
           <div class="flex-shrink-0 bg-brand-indigo-light rounded-md p-3">
-            <i class="fa-solid fa-tags text-white text-xl"></i>
+            <i class="fa-solid fa-archive text-white text-xl"></i>
           </div>
           <div class="ml-5 w-0 flex-1">
             <dl>
-              <dt class="text-sm font-medium text-brand-on-surface-variant truncate">Categorie attive</dt>
-              <dd class="text-2xl font-semibold text-brand-on-surface" id="active-categories">0</dd>
+              <dt class="text-sm font-medium text-brand-on-surface-variant truncate">Fuori cartellone</dt>
+              <dd class="text-2xl font-semibold text-brand-on-surface" id="stat-fuori-cartellone">0</dd>
             </dl>
           </div>
         </div>
@@ -105,6 +105,12 @@
         <select id="categoria-filter" title="Filtra per categoria" class="ghost-input px-4 py-2">
           <option value="all">Tutte le Categorie</option>
         </select>
+        <select id="stato-filter" title="Filtra per stato" class="ghost-input px-4 py-2">
+          <option value="InCartellone">In cartellone</option>
+          <option value="InArrivo">In arrivo</option>
+          <option value="FuoriCartellone">Fuori cartellone</option>
+          <option value="all">Tutti</option>
+        </select>
       </div>
     </div>
 
@@ -116,6 +122,7 @@
             <th class="px-6 py-3 text-left label-caps">ID</th>
             <th class="px-6 py-3 text-left label-caps">Poster</th>
             <th class="px-6 py-3 text-left label-caps">Titolo</th>
+            <th class="px-6 py-3 text-left label-caps">Stato</th>
             <th class="px-6 py-3 text-left label-caps">Data Uscita</th>
             <th class="px-6 py-3 text-left label-caps">Regista</th>
             <th class="px-6 py-3 text-left label-caps">Durata</th>
@@ -125,7 +132,7 @@
         </thead>
         <tbody id="films-table-body" class="bg-brand-surface divide-y divide-brand-outline-variant/10">
           <tr>
-            <td colspan="8" class="px-6 py-4 text-center text-brand-on-surface-variant">Caricamento...</td>
+            <td colspan="9" class="px-6 py-4 text-center text-brand-on-surface-variant">Caricamento...</td>
           </tr>
         </tbody>
       </table>
@@ -221,6 +228,32 @@
                 <label class="block text-sm font-medium text-brand-on-surface mb-1">Trailer URL</label>
                 <input type="url" name="filmatoPath" placeholder="https://youtube.com/..."
                   class="ghost-input w-full px-4 py-2">
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-brand-on-surface mb-1">Stato</label>
+                <select id="film-stato" name="stato" title="Stato del film"
+                  class="ghost-input w-full px-4 py-2">
+                  <option value="InArrivo">In arrivo</option>
+                  <option value="InCartellone">In cartellone</option>
+                  <option value="FuoriCartellone">Fuori cartellone</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-brand-on-surface mb-1">Data Rilascio</label>
+                <input type="date" id="film-data-rilascio" name="dataRilascio" title="Data uscita del film"
+                  class="ghost-input w-full px-4 py-2">
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-brand-on-surface mb-1">Trama</label>
+                <textarea id="film-descrizione" name="descrizioneLunga" maxlength="2000" rows="4"
+                  placeholder="Descrizione della trama del film..."
+                  class="ghost-input w-full px-4 py-2 resize-y"></textarea>
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-brand-on-surface mb-1">Cast</label>
+                <textarea id="film-cast" name="castText" maxlength="2000" rows="2"
+                  placeholder="Nome Cognome, Nome Cognome, ..."
+                  class="ghost-input w-full px-4 py-2 resize-y"></textarea>
               </div>
               <div>
                 <label class="block text-sm font-medium text-brand-on-surface mb-1">Regista</label>

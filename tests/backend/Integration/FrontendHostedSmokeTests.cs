@@ -411,9 +411,9 @@ public class FrontendHostedSmokeTests : IClassFixture<FrontendWebApplicationFact
         Assert.DoesNotContain("fa-download", html);
         Assert.DoesNotContain("Valutazione Media", html);
         Assert.DoesNotContain(">Genres<", html);
-        Assert.Contains("In uscita", html);
-        Assert.Contains("Con trailer", html);
-        Assert.Contains("Categorie attive", html);
+        Assert.Contains("In cartellone", html);
+        Assert.Contains("In arrivo", html);
+        Assert.Contains("Fuori cartellone", html);
     }
 
     [Fact]

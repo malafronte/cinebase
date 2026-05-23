@@ -44,7 +44,7 @@ Portare CineBase da uno stato "funzionante ma poco hardenizzato" a uno stato in 
 | FASE 5.5 - Fix paginazione `/admin/shows` con range date e default da oggi | **Completata** | 2026-05-23 | Sostituito filtro data singolo con range `dateFrom`/`dateTo` (backend `GetPagedAsync`, endpoint `GET /shows`, frontend con due input Data Da/Data A); `filter-date-from` pre-popolato alla data odierna così per default si vedono solo show odierni e futuri (non ~800 pagine di seed); rimossa `innerHTML =` da `settings.js` con `createElement` + `createTextNode`; mock Playwright `filterShows` aggiornato; backend **509/509 PASS** |
 | FASE 5.6 - Modello FilmStatus, migrazione, DTO e servizio backend | **Completata** | 2026-05-23 | Enum `FilmStatus` (InArrivo/InCartellone/FuoriCartellone), colonna `TmdbId` con indice univoco, migrazione EF con backfill, DTO estesi, `GET /films?stato=`, default create `InArrivo`, auto-transizione `InArrivo→InCartellone` in `ShowService.CreateAsync`/`PlanShowsAsync`, seeder imposta `TmdbId` e `Stato`; suite backend **509/509 PASS** |
 | FASE 5.7 - Programmazione pubblica con FilmStatus | **Completata** | 2026-05-23 | Tab `uscita` → `Stato = InArrivo` (non più `DataRilascio+14gg`); tab `tutti` esclude `FuoriCartellone`; query principale filtrata |
-| FASE 5.8 - Frontend admin films: colonna stato, filtro e 3 nuovi campi form | **Pianificata** | — | Colonna "Stato" con badge colorato; filtro per stato; form edit con `DescrizioneLunga`, `CastText`, `DataRilascio` e dropdown `Stato` |
+| FASE 5.8 - Frontend admin films: colonna stato, filtro e 3 nuovi campi form | **Completata** | 2026-05-23 | Colonna "Stato" con badge colorato; filtro per stato; form edit con `DescrizioneLunga`, `CastText`, `DataRilascio` e dropdown `Stato` |
 | FASE 5.9 - Dropdown film, fix Vai agli show, dashboard e seeder | **Pianificata** | — | Dropdown `/admin/shows` filtrano `InCartellone` + toggle `InArrivo`; fix scroll "Vai agli show" su scheda film; dashboard contatori per stato; seeder `--film-status` e `TmdbId` |
 | FASE 5.10 - Import film da TMDB con modale ricerca autocomplete | **Pianificata** | — | `TmdbClient` spostato in FilmAPI; endpoint `GET /api/tmdb/search` e `POST /api/tmdb/import/{id}`; modale con debounce 300ms, dropdown risultati, preview dettaglio, import one-click; prevenzione duplicati via `TmdbId` |
 | FASE 5.11 - Test automatici per FASE 5.6–5.10 | **Pianificata** | — | `FilmIntegrationTests` (stato, auto-transizione, campi form), `TmdbIntegrationTests` (search, import, RBAC), test programmazione, mock Playwright estesi, matrix aggiornata |
@@ -1221,6 +1221,27 @@ Il seeder `FilmApiSeeder.UpsertFilmsAsync` popola 9 campi scalari da TMDB, ma il
 | `frontend/CineBase.Web/wwwroot/films.html` | Modifica | Colonna stato, filtro stato, form con `Stato` + 3 nuovi campi |
 | `frontend/CineBase.Web/wwwroot/js/pages/films.js` | Modifica | `loadFilms` con `?stato=`, edit popola nuovi campi, submit li include, stats per stato |
 | `frontend/CineBase.Web/wwwroot/js/api.js` | Modifica | `getFilms` supporta `stato` |
+
+## Esito
+
+- `frontend/CineBase.Web/wwwroot/films.html`:
+  - Stats grid: sostituiti i vecchi contatori ("In uscita", "Con trailer", "Categorie attive") con "In cartellone" (verde), "In arrivo" (azzurro), "Fuori cartellone" (indaco)
+  - Filtro: aggiunto dropdown `#stato-filter` con opzioni "In cartellone" (default), "In arrivo", "Fuori cartellone", "Tutti"
+  - Tabella: aggiunta colonna "Stato" con badge colorato (verde/azzurro/grigio) dopo "Titolo"
+  - Form modale: aggiunti `DescrizioneLunga` (textarea 4 righe), `CastText` (textarea 2 righe), `DataRilascio` (date input), `Stato` (dropdown con InArrivo/InCartellone/FuoriCartellone)
+  - Colspan aggiornato da 8 a 9
+- `frontend/CineBase.Web/wwwroot/js/pages/films.js`:
+  - `currentStato = 'InCartellone'` come default
+  - `getFilteredFilms()`: filtro client-side per stato
+  - `createStatoCell()`: rendering badge colorato per i tre stati con classi Tailwind
+  - `renderFilms()`: includere colonna stato
+  - `updateStats()`: contatori per `InCartellone`, `InArrivo`, `FuoriCartellone` (più Totale)
+  - `setupFilters()`: listener dropdown `#stato-filter`
+  - `openModal()`: default `Stato = InArrivo` in aggiunta
+  - `editFilm()`: popola `Stato`, `DataRilascio`, `DescrizioneLunga`, `CastText`
+  - `setupFormSubmit()`: include `stato`, `dataRilascio`, `descrizioneLunga`, `castText` nel payload JSON
+- `tests/backend/Integration/FrontendHostedSmokeTests.cs`: FE13 aggiornato con i nuovi label stat ("In cartellone", "In arrivo", "Fuori cartellone")
+- Suite backend: **509/509 PASS, 0 FAIL, 0 SKIP**
 
 ---
 
