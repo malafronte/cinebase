@@ -519,4 +519,133 @@ public class ShowService : IShowService
         var normalizedDefault = TicketPriceNormalizer.NormalizeUnitPrice(defaultPrice);
         return normalizedExisting != normalizedDefault;
     }
+
+    public async Task<ShowOccupancyDTO> GetOccupancyAsync(int salaId, DateTime fromUtc, DateTime toUtc)
+    {
+        var sala = await _context.Sale.FindAsync(salaId);
+        if (sala is null)
+            throw new ArgumentException("Sala non trovata.");
+
+        var shows = await _context.Shows
+            .Include(s => s.Film)
+            .Where(s => s.SalaId == salaId
+                && s.State == ShowState.Scheduled
+                && s.StartAtUtc < toUtc
+                && s.StartAtUtc.AddMinutes(s.DurataMinutiSnapshot) > fromUtc)
+            .OrderBy(s => s.StartAtUtc)
+            .ToListAsync();
+
+        return new ShowOccupancyDTO
+        {
+            SalaId = salaId,
+            OccupiedSlots = shows.Select(s => new OccupiedSlotDTO
+            {
+                ShowId = s.Id,
+                StartAtUtc = s.StartAtUtc,
+                EndAtUtc = s.StartAtUtc.AddMinutes(s.DurataMinutiSnapshot),
+                FilmTitolo = s.Film?.Titolo ?? string.Empty
+            }).ToList()
+        };
+    }
+
+    public async Task<BatchShowPlanResultDTO> PlanShowsAsync(BatchShowPlanRequestDTO request)
+    {
+        var result = new BatchShowPlanResultDTO();
+
+        var film = await _context.Films.FindAsync(request.FilmId);
+        if (film is null)
+            throw new ArgumentException("Film non trovato.");
+
+        if (film.Durata <= 0)
+            throw new ArgumentException("Il film non ha una durata valida.");
+
+        var cinema = await _context.Cinemas.FindAsync(request.CinemaId);
+        if (cinema is null)
+            throw new ArgumentException("Cinema non trovato.");
+
+        if (request.Entries.Count == 0)
+            throw new ArgumentException("Nessuna proiezione da pianificare.");
+
+        var saleIds = request.Entries.Select(e => e.SalaId).Distinct().ToList();
+        var saleList = await _context.Sale
+            .Where(s => saleIds.Contains(s.Id) && s.CinemaId == request.CinemaId)
+            .ToListAsync();
+        var sale = saleList.ToDictionary(s => s.Id);
+
+        foreach (var entry in request.Entries)
+        {
+            if (!sale.TryGetValue(entry.SalaId, out var sala))
+            {
+                result.Conflicts.Add(new BatchShowConflictDTO
+                {
+                    Entry = entry,
+                    Reason = $"Sala {entry.SalaId} non trovata o non appartiene al cinema specificato."
+                });
+                continue;
+            }
+
+            if (entry.StartAtUtc.Kind == DateTimeKind.Unspecified)
+                entry.StartAtUtc = DateTime.SpecifyKind(entry.StartAtUtc, DateTimeKind.Utc);
+
+            var endAtUtc = entry.StartAtUtc.AddMinutes(film.Durata);
+            var prezzoBase = TicketPriceNormalizer.NormalizeUnitPrice(entry.PrezzoBase ?? 10m);
+
+            var overlappingShow = await _context.Shows
+                .Where(s => s.SalaId == entry.SalaId
+                    && s.State == ShowState.Scheduled
+                    && s.StartAtUtc < endAtUtc
+                    && s.StartAtUtc.AddMinutes(s.DurataMinutiSnapshot) > entry.StartAtUtc)
+                .FirstOrDefaultAsync();
+
+            if (overlappingShow is not null)
+            {
+                var existingEnd = overlappingShow.StartAtUtc.AddMinutes(overlappingShow.DurataMinutiSnapshot);
+                result.Conflicts.Add(new BatchShowConflictDTO
+                {
+                    Entry = entry,
+                    Reason = $"Sovrapposizione con show esistente (ID: {overlappingShow.Id}) nella sala {sala.Id}: {overlappingShow.StartAtUtc:dd/MM HH:mm} - {existingEnd:dd/MM HH:mm}."
+                });
+                continue;
+            }
+
+            var internalOverlap = result.Created
+                .Where(c => c.SalaId == entry.SalaId)
+                .Any(c =>
+                    c.StartAtUtc < endAtUtc
+                    && c.StartAtUtc.AddMinutes(c.DurataMinutiSnapshot) > entry.StartAtUtc);
+
+            if (internalOverlap)
+            {
+                result.Conflicts.Add(new BatchShowConflictDTO
+                {
+                    Entry = entry,
+                    Reason = $"Sovrapposizione con un'altra proiezione pianificata nello stesso batch nella sala {sala.Id}."
+                });
+                continue;
+            }
+
+            var show = new Show
+            {
+                CinemaId = request.CinemaId,
+                SalaId = entry.SalaId,
+                FilmId = request.FilmId,
+                StartAtUtc = entry.StartAtUtc,
+                DurataMinutiSnapshot = film.Durata,
+                PrezzoBase = prezzoBase,
+                SupplementoSala = TicketPriceNormalizer.NormalizeUnitPrice(sala.Supplemento)
+            };
+
+            _context.Shows.Add(show);
+            await _context.SaveChangesAsync();
+
+            ApplySeatPrices(show.Id, entry.SeatPrices, prezzoBase);
+            await _context.SaveChangesAsync();
+
+            var createdDto = await GetByIdAsync(show.Id);
+            if (createdDto is not null)
+                result.Created.Add(createdDto);
+        }
+
+        return result;
+    }
 }

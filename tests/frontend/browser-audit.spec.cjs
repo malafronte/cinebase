@@ -1581,6 +1581,98 @@ async function setupApiRoutes(page, state) {
       return;
     }
 
+    if (method === 'GET' && pathname === '/shows/occupancy') {
+      const salaId = Number(searchParams.get('salaId') || 0);
+      const fromParam = searchParams.get('from');
+      const toParam = searchParams.get('to');
+      const from = fromParam ? new Date(fromParam) : new Date(0);
+      const to = toParam ? new Date(toParam) : new Date(8640000000000000);
+      const occupiedSlots = state.shows
+        .filter((item) => Number(item.salaId) === salaId && item.state === 'Scheduled')
+        .map((item) => {
+          const start = new Date(item.startAtUtc);
+          const end = new Date(start.getTime() + (item.durataMinutiSnapshot || 120) * 60000);
+          return {
+            showId: item.id,
+            startAtUtc: item.startAtUtc,
+            endAtUtc: end.toISOString(),
+            filmTitolo: item.filmTitolo || ''
+          };
+        })
+        .filter((slot) => {
+          const start = new Date(slot.startAtUtc);
+          const end = new Date(slot.endAtUtc);
+          return start < to && end > from;
+        });
+      await fulfillJson(route, { salaId, occupiedSlots });
+      return;
+    }
+
+    if (method === 'POST' && pathname === '/shows/batch') {
+      const body = getRequestJson(route);
+      const result = { created: [], conflicts: [] };
+      const film = state.films.find((item) => Number(item.id) === Number(body.filmId));
+      const cinema = state.cinemas.find((item) => Number(item.id) === Number(body.cinemaId));
+      const processed = [];
+      for (const entry of body.entries || []) {
+        const sala = (state.saleByCinema[Number(body.cinemaId)] || []).find((item) => Number(item.id) === Number(entry.salaId));
+        if (!sala) {
+          result.conflicts.push({ entry, reason: `Sala ${entry.salaId} non trovata.` });
+          continue;
+        }
+        const start = new Date(entry.startAtUtc);
+        const end = new Date(start.getTime() + (film?.durata || 120) * 60000);
+        const overlapExisting = state.shows.find((item) =>
+          Number(item.salaId) === Number(entry.salaId) &&
+          item.state === 'Scheduled' &&
+          new Date(item.startAtUtc) < end &&
+          new Date(new Date(item.startAtUtc).getTime() + (item.durataMinutiSnapshot || 120) * 60000) > start
+        );
+        if (overlapExisting) {
+          result.conflicts.push({ entry, reason: `Sovrapposizione con show esistente (ID: ${overlapExisting.id}).` });
+          continue;
+        }
+        const overlapInternal = processed.find((item) =>
+          Number(item.salaId) === Number(entry.salaId) &&
+          new Date(item.startAtUtc) < end &&
+          new Date(new Date(item.startAtUtc).getTime() + (film?.durata || 120) * 60000) > start
+        );
+        if (overlapInternal) {
+          result.conflicts.push({ entry, reason: 'Sovrapposizione con un\'altra proiezione pianificata nello stesso batch.' });
+          continue;
+        }
+        const prezzoBase = entry.prezzoBase ?? 10;
+        const seatPrices = Array.isArray(entry.seatPrices) && entry.seatPrices.length > 0
+          ? entry.seatPrices
+          : buildDefaultSeatPrices(prezzoBase);
+        const created = {
+          id: Math.max(0, ...state.shows.map((item) => Number(item.id))) + 1,
+          filmId: Number(body.filmId),
+          filmTitolo: film?.titolo || 'Nuovo film',
+          cinemaId: Number(body.cinemaId),
+          cinemaNome: cinema?.nome || 'Cinema',
+          salaId: Number(entry.salaId),
+          salaNome: sala ? `Sala ${sala.numeroProgressivo}` : 'Sala',
+          salaTipo: sala?.tipoSala ?? 0,
+          startAtUtc: entry.startAtUtc,
+          prezzoBase,
+          durataMinutiSnapshot: film?.durata || 120,
+          state: 'Scheduled',
+          cancellationId: 0,
+          manualReviewCount: 0,
+          refundsPendingCount: 0,
+          refundsFailedCount: 0,
+          emailsFailedCount: 0
+        };
+        applySeatPricesToShow(created, seatPrices);
+        state.shows.push(created);
+        processed.push(created);
+        result.created.push(created);
+      }
+      await fulfillJson(route, result);
+      return;
+    }
+
     if (method === 'GET' && /^\/shows\/\d+\/cancellation-preview$/.test(pathname)) {
       await fulfillJson(route, {
         canCancel: true,
@@ -2131,6 +2223,63 @@ test.describe('Frontend Browser Audit', () => {
     diagnostics();
   });
 
+  test('shows admin planner supports multi-sala grid, slot selection and batch submit', async ({ page }) => {
+    await seedAuth(page, 'admin');
+    const diagnostics = attachDiagnostics(page);
+    const state = buildState({ role: 'admin' });
+    await setupApiRoutes(page, state);
+
+    await page.goto('/admin/shows', { waitUntil: 'domcontentloaded' });
+
+    // Apri il planner
+    await page.click('#open-plan-modal-btn');
+    await expect(page.locator('#plan-modal')).toBeVisible();
+
+    // Seleziona film (primo film del mock)
+    const firstFilm = state.films[0];
+    await page.selectOption('#plan-film', String(firstFilm.id));
+
+    // Seleziona cinema (CineBase Milano Centro = id 1)
+    await page.selectOption('#plan-cinema', '1');
+
+    // Aspetta che le sale siano caricate e seleziona la prima sala
+    await expect(page.locator('#plan-sale-checkboxes label')).toHaveCount(2);
+    await page.check('#plan-sale-checkboxes input[type="checkbox"]:nth-of-type(1)');
+
+    // Imposta date e orari (intervallo 10:00-12:00 per evitare show esistenti)
+    const today = new Date().toISOString().split('T')[0];
+    await page.fill('#plan-date-from', today);
+    await page.fill('#plan-date-to', today);
+    await page.fill('#plan-time-from', '10:00');
+    await page.fill('#plan-time-to', '12:00');
+    await page.fill('#plan-buffer', '15');
+
+    // La griglia deve apparire
+    await expect(page.locator('#plan-grids-container')).toBeVisible();
+    await expect(page.locator('#plan-grids-container table')).toBeVisible();
+
+    // Clicca uno slot libero (prima cella dati della prima riga orario 10:00)
+    const firstFreeCell = page.locator('#plan-grids-container tbody tr:first-child td:nth-child(2)');
+    await firstFreeCell.click();
+
+    // Lo slot deve diventare "pianificato" (gold)
+    await expect(firstFreeCell).toHaveClass(/bg-brand-gold\/40/);
+    await expect(firstFreeCell.locator('i.fa-solid.fa-film')).toBeVisible();
+
+    // Il riepilogo deve mostrare 1 proiezione
+    await expect(page.locator('#plan-summary')).toBeVisible();
+    await expect(page.locator('#plan-summary-count')).toHaveText('Totale: 1 proiezioni da pianificare');
+
+    // Submit del piano
+    await page.click('#plan-submit-btn');
+
+    // Il modale si chiude e il nuovo show appare nella tabella
+    await expect(page.locator('#plan-modal')).toHaveClass(/hidden/);
+    await expect(page.locator('#shows-table-body')).toContainText(firstFilm.titolo);
+
+    diagnostics();
+  });
+
   test('users admin page supports invite, role, security, assignments, setup password and delete flows', async ({ page }) => {
     await seedAuth(page, 'admin');
     const diagnostics = attachDiagnostics(page);
@@ -2526,6 +2675,53 @@ test.describe('Frontend Browser Audit', () => {
     await updatedRow.locator('[data-film-action="delete"]').click();
     await page.click('#confirm-delete-btn');
     await expect(page.locator('#films-table-body')).not.toContainText('Film Browser Aggiornato');
+
+    diagnostics();
+  });
+
+  test('films admin cover preview supports URL input, file preview and remove', async ({ page }) => {
+    await seedAuth(page, 'admin');
+    const diagnostics = attachDiagnostics(page);
+    const state = buildState({ role: 'admin' });
+    await setupApiRoutes(page, state);
+
+    await page.goto('/admin/films', { waitUntil: 'domcontentloaded' });
+
+    // "Aggiungi Film" deve mostrare il pannello anteprima con campo URL vuoto
+    await page.click('#open-film-modal-btn');
+    await expect(page.locator('#current-cover-preview')).toBeVisible();
+    await expect(page.locator('#current-cover-url')).toHaveValue('');
+    await expect(page.locator('#current-cover-img')).toBeHidden();
+    await expect(page.locator('#remove-cover-btn')).toBeHidden();
+
+    // Digitare un URL deve mostrare l'anteprima e sincronizzare il campo hidden
+    await page.fill('#current-cover-url', '/assets/images/defaults/cover-default.jpg');
+    await expect(page.locator('#current-cover-img')).toBeVisible();
+    await expect(page.locator('#current-cover-img')).toHaveAttribute('src', /cover-default.jpg/);
+    await expect(page.locator('#remove-cover-btn')).toBeVisible();
+    await expect(page.locator('#copertina-path')).toHaveValue('/assets/images/defaults/cover-default.jpg');
+
+    // "Rimuovi copertina" deve svuotare URL e miniatura ma mantenere il pannello visibile
+    await page.click('#remove-cover-btn');
+    await expect(page.locator('#current-cover-img')).toBeHidden();
+    await expect(page.locator('#current-cover-url')).toHaveValue('');
+    await expect(page.locator('#remove-cover-btn')).toBeHidden();
+    await expect(page.locator('#copertina-path')).toHaveValue('');
+    await expect(page.locator('#current-cover-preview')).toBeVisible();
+
+    await page.click('#cancel-film-modal-btn');
+
+    // "Modifica Film" deve mostrare l'anteprima con l'URL esistente
+    const filmWithCover = state.films.find((f) => f.copertinaPath && f.copertinaPath !== '/assets/images/defaults/cover-default.jpg');
+    const targetFilm = filmWithCover || state.films[0];
+    const row = page.locator('#films-table-body tr').filter({ hasText: targetFilm.titolo }).first();
+    await row.locator('[data-film-action="edit"]').click();
+    await expect(page.locator('#current-cover-preview')).toBeVisible();
+    await expect(page.locator('#current-cover-url')).toHaveValue(targetFilm.copertinaPath);
+    await expect(page.locator('#current-cover-img')).toBeVisible();
+    await expect(page.locator('#remove-cover-btn')).toBeVisible();
+
+    await page.click('#cancel-film-modal-btn');
 
     diagnostics();
   });

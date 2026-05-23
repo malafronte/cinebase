@@ -37,6 +37,8 @@ Portare CineBase da uno stato "funzionante ma poco hardenizzato" a uno stato in 
 | FASE 3 - Hardening backend auth, segreti, log e token storage | **Completata** | Flusso locale di attivazione account via verifica email consolidato; chiusi fail-fast su segreti JWT, log safe fuori da `Development`, refresh token hashed con backfill legacy, `ClockSkew = TimeSpan.Zero` e logout con revoca server-side verificabile |
 | FASE 4 - Migrazione auth a memoria + cookie HttpOnly | **Completata** | Access token solo in memoria, refresh cookie `HttpOnly` host-only `SameSite=Strict` su `/api/auth`, silent refresh, `credentials: include` solo sugli endpoint auth cookie-based, guard `Origin/Referer`, CORS con credenziali; follow-up fix redirect loop pagine protette con `Auth.whenReady()` e nuovi test cookie-only Playwright. Regressioni backend: **111/111 PASS** subset auth; browser audit: **37/37 PASS** |
 | FASE 5 - Test automatici, smoke multi-topologia e checklist finale | **Completata** | 2026-05-22 | Deliverable: `FASE5_TestAutomaticiSmokeMultiTopologiaEChecklistFinale.md`; 8 nuovi test (A15 + FE19 + AL1-AL6); suite backend **493/493 PASS**; checklist produzione/preview con 19 verifiche |
+| FASE 5.1 - Fix UX modale copertina film admin | **Completata** | 2026-05-23 | Anteprima e URL copertina editabile nei modali Aggiungi/Modifica Film di `/admin/films`; risolta ambiguità tra upload file e URL manuale |
+| FASE 5.2 - Batch planner show multi-sala | **Completata** | 2026-05-23 | Planner modale con griglia per-sala (slot 10 min), occupancy API con tooltip film sugli slot occupati, validazione sovrapposizione completa, supporto fasce notturne, per-room pricing override, cancellazione rapida dal planner con modale conferma in stile sito; fix timezone per orari CEST; suite backend **493/493 PASS**, browser audit **37/37 PASS** |
 
 ---
 
@@ -606,6 +608,141 @@ Chiudere la 5.3 con prove automatiche e checklist ripetibili, non solo con ragio
 
 ---
 
+## FASE 5.1 - Fix UX modale copertina film admin
+
+## Scopo
+
+Rendere visibile e modificabile l'URL della copertina nei modali "Aggiungi Film" e "Modifica Film" della pagina `/admin/films`, risolvendo l'ambiguità tra caricamento file locale e URL manuale.
+
+## Problema iniziale
+
+Nel modale "Modifica Film" il campo `CopertinaPath` veniva memorizzato in un `<input type="hidden">` ma non era mai mostrato all'utente. Il campo file permetteva di caricare una nuova copertina, ma l'URL della copertina attualmente in uso restava invisibile, rendendo impossibile copiarlo, modificarlo o semplicemente sapere quale fosse.
+
+## Attività
+
+- aggiungere nel modale un'anteprima della copertina corrente (miniatura + campo testo editabile con l'URL);
+- rendere il campo URL sincrono con il campo nascosto `copertinaPath` usato dal submit del form;
+- gestire l'ambiguità tra URL manuale e upload file: quando l'utente digita un URL, il file selezionato viene resettato;
+- estendere la stessa logica di anteprima anche al modale "Aggiungi Film" (in precedenza il pannello anteprima era del tutto assente);
+- aggiungere un pulsante "Rimuovi copertina" che svuota URL e miniatura lasciando il campo testo pronto per un nuovo inserimento.
+
+## Criteri di accettazione
+
+- aprendo "Modifica Film" per un film con copertina, la miniatura e l'URL sono visibili e l'URL è copiabile/modificabile;
+- aprendo "Aggiungi Film", il pannello anteprima è presente con campo URL vuoto pronto per l'inserimento;
+- se l'utente digita un URL nel campo testo, l'eventuale file selezionato viene automaticamente deselezionato;
+- se l'utente seleziona un file, il campo URL mostra il nome del file a scopo informativo e l'upload ha la priorità al salvataggio;
+- il pulsante "Rimuovi copertina" svuota miniatura e URL ma mantiene il pannello visibile e pronto per un nuovo URL o upload;
+- una nota nel form chiarisce il comportamento: "Se carichi un file, l'URL verrà ignorato."
+
+## Esito
+
+- `frontend/CineBase.Web/wwwroot/films.html`: nel modale, il `<p>` statico che mostrava l'URL è stato sostituito da un `<input type="text">` editabile con placeholder `URL o path della copertina`; aggiunto un `<div id="current-cover-preview">` con miniatura `<img>`, campo testo e pulsante "Rimuovi copertina"; aggiunta nota informativa sulla priorità file vs URL.
+- `frontend/CineBase.Web/wwwroot/js/pages/films.js`:
+  - `updateCoverPreview(copertinaPath)`: mostra/nasconde miniatura, popola il campo URL, mostra il pulsante "Rimuovi", sincronizza `#copertina-path`. Se `copertinaPath` è vuoto, nasconde la miniatura ma mantiene visibile il pannello con campo URL vuoto.
+  - `hideCoverPreview()`: nasconde completamente il pannello anteprima (usato solo per cleanup).
+  - `setupCoverFilePreview()`: all'evento `change` sul file input, mostra anteprima locale via `FileReader`, scrive il nome file nel campo URL a scopo informativo, azzera `#copertina-path`.
+  - `setupCoverUrlSync()`: all'evento `input` sul campo URL, sincronizza `#copertina-path`, resetta il file input se presente, aggiorna la miniatura in tempo reale.
+  - `"Rimuovi copertina"`: nasconde miniatura, svuota URL e `copertina-path`, resetta il file input, mantiene il pannello visibile.
+  - `openModal()`: chiama `updateCoverPreview(null)` invece di `hideCoverPreview()`, così anche "Aggiungi Film" mostra il pannello anteprima pronto per l'input.
+  - `editFilm()`: chiama `updateCoverPreview(film.copertinaPath)` per popolare l'anteprima con la copertina corrente all'apertura del modale di modifica.
+
+### Test aggiunti
+
+- **Frontend** (`tests/frontend/browser-audit.spec.cjs`): `films admin cover preview supports URL input, file preview and remove`
+  - Verifica che il pannello anteprima sia visibile sia in "Aggiungi Film" (campo URL vuoto, miniatura nascosta) sia in "Modifica Film" (URL popolato, miniatura visibile).
+  - Verifica che la digitazione di un URL attivi la preview live, sincronizzi `#copertina-path` e mostri il pulsante "Rimuovi".
+  - Verifica che il click su "Rimuovi copertina" svuoti URL, miniatura e campo hidden mantenendo il pannello visibile.
+- **Frontend matrix** (`tests/frontend/browser-audit.matrix.cjs`): aggiunto stato `cover-preview` alla pagina `/admin/films`, coperto dal nuovo test `filmsAdminCoverPreview`.
+
+### Decisioni tecniche
+- Il campo URL della copertina è ora un `<input type="text">` visibile anziché un `<input type="hidden">`, mantenendo la retrocompatibilità con il submit del form che legge ancora `#copertina-path`.
+- Quando l'utente digita un URL, il file input viene resettato per evitare ambiguità; quando l'utente seleziona un file, il campo URL mostra il nome del file a scopo informativo ma l'upload ha la priorità al salvataggio.
+- Il pulsante "Rimuovi copertina" non nasconde il pannello anteprima, ma lo svuota lasciando il campo URL pronto per un nuovo inserimento.
+- La stessa logica di anteprima è stata estesa anche al modale "Aggiungi Film", che in precedenza non aveva alcun pannello di preview.
+
+### Verifiche
+- `dotnet build frontend/CineBase.Web/CineBase.Web.csproj`: **OK**
+- `node --check frontend/CineBase.Web/wwwroot/js/pages/films.js`: **OK**
+- `FrontendHostedSmokeTests` (browser audit): **33/33 PASS** (la fase non introduce regressioni)
+
+## File modificati
+
+| File | Modifica |
+| --- | --- |
+| `frontend/CineBase.Web/wwwroot/films.html` | Aggiunto pannello anteprima con miniatura, campo URL editabile e pulsante "Rimuovi copertina" |
+| `frontend/CineBase.Web/wwwroot/js/pages/films.js` | Aggiunte `updateCoverPreview()`, `hideCoverPreview()`, `setupCoverFilePreview()`, `setupCoverUrlSync()`; modificata `openModal()` per mostrare anteprima anche in "Aggiungi"; modificata `editFilm()` per popolare anteprima |
+
+---
+
+## FASE 5.2 - Batch planner show multi-sala
+
+## Scopo
+
+Permettere la pianificazione batch di show multi-sala direttamente dalla pagina `/admin/shows`, con visualizzazione degli slot occupati, validazione sovrapposizione e possibilità di cancellare show esistenti per liberare slot.
+
+## Attività
+
+- aggiungere un modale "Pianifica Show" con selezione film, cinema, sale multiple (checkbox), range date, buffer minuti, prezzo base e percentuali Vip/Access configurabili;
+- implementare una griglia per-sala con slot ogni 10 minuti, dove gli slot occupati da show esistenti sono visibili in rosso e gli slot pianificati in oro;
+- esporre un endpoint backend `GET /shows/occupancy` che restituisca gli slot occupati per sala in un range di date, includendo il titolo del film;
+- esporre un endpoint backend `POST /shows/batch` che accetti un batch di proiezioni da creare, con controllo sovrapposizione e ritorno di created/conflicts;
+- validare lato frontend che uno show pianificato non si sovrapponga (anche parzialmente) a show esistenti o già pianificati nello stesso batch;
+- supportare fasce orarie notturne che attraversano la mezzanotte (es. 22:00-02:00);
+- permettere la cancellazione rapida di uno show esistente direttamente dal planner, con modale di conferma in stile sito;
+- correggere il problema di timezone per cui gli orari venivano interpretati come locali invece che UTC, causando uno shift di 2 ore in CEST.
+
+## Criteri di accettazione
+
+- l'admin può pianificare batch di show per più sale in un singolo submit;
+- gli slot occupati mostrano il titolo del film e l'orario nel tooltip;
+- click su uno slot occupato permette di cancellare lo show con conferma in stile sito (non `confirm()` nativo del browser);
+- la griglia supporta fasce orarie che attraversano la mezzanotte senza blocchi artificiali;
+- gli orari pianificati corrispondono esattamente agli orari salvati nel backend (nessuno shift timezone);
+- la suite backend e il browser audit rimangono verdi.
+
+## Esito
+
+- `frontend/CineBase.Web/wwwroot/shows.html`: nuovo modale "Pianifica Show" con film, cinema, sale multiple, range date, buffer, prezzo base, percentuali Vip/Access e griglia per-sala
+- `frontend/CineBase.Web/wwwroot/js/pages/shows.js`: logica planner completa con `setupPlanModal`, `openPlanModal`, `loadPlanSale`, `renderPlanGrids`, `togglePlanSlot`, `submitPlan`, `getExistingOccupant`; `buildPlanTimeSlots` gestisce fasce notturne con wrap-around; validazione sovrapposizione completa prima dell'inserimento; per-room pricing override (Platea/Galleria/Vip/Access)
+- `frontend/CineBase.Web/wwwroot/js/api.js`: `getShowsOccupancy` e `planBatchShows`
+- `backend/FilmAPI/DTO/ShowDTO.cs`: `ShowOccupancyDTO`, `OccupiedSlotDTO` (con `FilmTitolo`), `BatchShowPlanRequestDTO`, `BatchShowEntryDTO`, `BatchShowPlanResultDTO`, `BatchShowConflictDTO`
+- `backend/FilmAPI/Services/ShowService.cs`: `GetOccupancyAsync` (con `.Include(s => s.Film)`) e `PlanShowsAsync` (batch insert con controllo sovrapposizione)
+- `backend/FilmAPI/Endpoints/ShowsEndpoints.cs`: `GET /shows/occupancy` e `POST /shows/batch`
+- `frontend/CineBase.Web/wwwroot/shows.html`: nuovo `planner-confirm-modal` per cancellazione rapida in stile sito
+- `frontend/CineBase.Web/wwwroot/js/utils.js`: `parseUtcDateTime` forza interpretazione UTC anche quando il backend serializza senza suffisso `Z`; `formatDate`, `formatTime`, `formatDateForInput` aggiornate
+  - Rimosso limite artificiale della mezzanotte nel planner
+  - Verifiche: `npm run test:browser:full` **37/37 PASS**; `dotnet test tests/backend/FilmAPI.Tests.csproj --no-build` **493/493 PASS**
+
+### Test aggiunti
+
+- **Backend** (`tests/backend/Integration/ShowIntegrationTests.cs`) — 7 nuovi test:
+  - `SH29_GetOccupancy_ReturnsOccupiedSlots` — verifica che l'endpoint `GET /shows/occupancy` restituisca gli slot occupati con titolo del film, orario di inizio e fine per una sala in un range di date.
+  - `SH30_GetOccupancy_EmptyWhenNoShows` — verifica che l'occupancy restituisca lista vuota quando non ci sono show nel range richiesto.
+  - `SH31_PlanShows_CreatesMultipleShows` — verifica che `POST /shows/batch` crei show multi-sala senza conflitti e ritorni i DTO creati.
+  - `SH32_PlanShows_DetectsOverlapWithExisting` — verifica che il batch blocchi l'inserimento di uno show che si sovrapponga a uno esistente, restituendo un conflitto con motivazione.
+  - `SH33_PlanShows_DetectsInternalOverlap` — verifica che il batch rilevi la sovrapposizione interna tra due entry dello stesso batch nella stessa sala.
+  - `SH34_PlanShows_RequiresAdminOrPowerUser` — verifica che utenti anonimi (`401 Unauthorized`) e utenti standard (`403 Forbidden`) non possano invocare il batch planner.
+  - `SH35_GetOccupancy_UnknownSala_ReturnsBadRequest` — verifica che richiedere occupancy per una sala inesistente restituisca `400 BadRequest`.
+- **Frontend** (`tests/frontend/browser-audit.spec.cjs`) — 1 nuovo test:
+  - `shows admin planner supports multi-sala grid, slot selection and batch submit` — apre il planner, seleziona film/cinema/sala, imposta date/orari, verifica la griglia per-sala, seleziona uno slot libero (diventa gold), controlla il riepilogo, esegue il submit e conferma che il nuovo show appaia nella tabella admin.
+- **Frontend mock** (`tests/frontend/browser-audit.spec.cjs`): aggiunte route mock per `GET /shows/occupancy` (con logica di filtraggio per range e stato `Scheduled`) e `POST /shows/batch` (con validazione completa di sovrapposizione esistente e interna).
+- **Frontend matrix** (`tests/frontend/browser-audit.matrix.cjs`): aggiunto stato `admin-planner-modal` alla pagina `/admin/shows`, coperto dal nuovo test `showsAdminPlanner`.
+
+## File modificati
+
+| File | Modifica |
+| --- | --- |
+| `frontend/CineBase.Web/wwwroot/shows.html` | Aggiunto modale "Pianifica Show" con griglia per-sala e modale conferma cancellazione planner |
+| `frontend/CineBase.Web/wwwroot/js/pages/shows.js` | Logica planner completa: setup, render griglia, toggle slot, submit batch, occupancy tooltip, cancellazione rapida |
+| `frontend/CineBase.Web/wwwroot/js/api.js` | Aggiunte `getShowsOccupancy` e `planBatchShows` |
+| `frontend/CineBase.Web/wwwroot/js/utils.js` | `parseUtcDateTime` per forzare UTC; `formatDate`, `formatTime`, `formatDateForInput` aggiornate |
+| `backend/FilmAPI/DTO/ShowDTO.cs` | `OccupiedSlotDTO` con `FilmTitolo`; DTO batch plan |
+| `backend/FilmAPI/Services/ShowService.cs` | `GetOccupancyAsync` e `PlanShowsAsync` |
+| `backend/FilmAPI/Endpoints/ShowsEndpoints.cs` | `GET /shows/occupancy` e `POST /shows/batch` |
+
+---
+
 ## Sequenza Raccomandata
 
 La sequenza consigliata per ridurre rischio e rework è:
@@ -618,6 +755,8 @@ La sequenza consigliata per ridurre rischio e rework è:
 6. FASE 3
 7. FASE 4
 8. FASE 5
+9. FASE 5.1
+10. FASE 5.2
 
 Il motivo è semplice:
 

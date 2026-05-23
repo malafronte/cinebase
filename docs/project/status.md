@@ -1,6 +1,6 @@
 # Stato Progetto
 
-Data aggiornamento: 2026-05-21
+Data aggiornamento: 2026-05-23
 
 ## Branch di lavoro
 - `dev_iteration_5` (iterazione 5 - autenticazione e identità)
@@ -71,6 +71,39 @@ Riferimenti architetturali 5.2 che restano autorevoli:
 | FASE 3 - Hardening backend auth, segreti, log e token storage | **Completata** | 2026-05-21 | Chiusi fail-fast su `JWT_SECRET` con validazione all'avvio, `EnableSensitiveDataLogging()`/`EnableDetailedErrors()` solo in `Development`, refresh token hashed con backfill legacy safe, `ClockSkew=TimeSpan.Zero` e logout riallineato alla revoca server-side; suite backend completa **483/483 PASS** |
 | FASE 4 - Migrazione auth a memoria + cookie HttpOnly | **Completata** | 2026-05-21 | Access token solo in memoria, refresh token via cookie `HttpOnly` host-only `SameSite=Strict` su `/api/auth`, `credentials: include` limitato agli endpoint auth cookie-based, guard `Origin/Referer` su refresh/logout, CORS con credenziali; follow-up bugfix su redirect loop pagine protette con `Auth.whenReady()` e nuovi test cookie-only Playwright. Regressioni backend: **111/111 PASS** subset auth; browser audit: **37/37 PASS** |
 | FASE 5 - Test automatici, smoke multi-topologia e checklist finale | **Completata** | 2026-05-22 | 8 nuovi test (A15 + FE19 + AL1-AL6); suite backend **493/493 PASS**; deliverable `FASE5_TestAutomaticiSmokeMultiTopologiaEChecklistFinale.md` con checklist produzione/preview |
+| FASE 5.1 - Fix UX modale copertina film admin | **Completata** | 2026-05-23 | Anteprima e URL copertina editabile nei modali Aggiungi/Modifica Film di `/admin/films`; risolta ambiguità tra upload file e URL manuale; bugfix: il pulsante "Rimuovi copertina" ora funziona anche dopo input manuale dell'URL (registrato listener all'avvio); nuovo test Playwright `filmsAdminCoverPreview`; browser audit **39/39 PASS** |
+| FASE 5.2 - Batch planner show multi-sala | **Completata** | 2026-05-23 | Planner modale con griglia per-sala (slot 10 min), occupancy API con tooltip film sugli slot occupati, validazione sovrapposizione completa, supporto fasce notturne, per-room pricing override, cancellazione rapida dal planner con modale conferma in stile sito; fix timezone per orari CEST; 7 nuovi test backend (SH29-SH35) per occupancy e batch planner, 1 nuovo test Playwright `showsAdminPlanner`; suite backend **500/500 PASS**, browser audit **39/39 PASS** |
+
+## Completato in sessione 2026-05-23 (FASE 5.2 - Batch planner show multi-sala)
+
+### Batch planner multi-sala
+- `frontend/CineBase.Web/wwwroot/shows.html` e `js/pages/shows.js`: modale "Pianifica Show" con selezione film, cinema, sale multiple, range date, buffer, prezzo base, percentuali Vip/Access e griglia per-sala con slot ogni 10 minuti
+- `frontend/CineBase.Web/wwwroot/js/api.js`: `getShowsOccupancy` e `planBatchShows`
+- `backend/FilmAPI/DTO/ShowDTO.cs`: `ShowOccupancyDTO`, `OccupiedSlotDTO`, `BatchShowPlanRequestDTO`, `BatchShowEntryDTO`, `BatchShowPlanResultDTO`, `BatchShowConflictDTO`
+- `backend/FilmAPI/Services/ShowService.cs`: `GetOccupancyAsync` e `PlanShowsAsync` con controllo sovrapposizione
+- `backend/FilmAPI/Endpoints/ShowsEndpoints.cs`: `GET /shows/occupancy` e `POST /shows/batch`
+
+### Tooltip film e cancellazione rapida
+- `OccupiedSlotDTO` include `FilmTitolo`; `GetOccupancyAsync` carica `.Include(s => s.Film)`
+- Gli slot occupati nel planner mostrano tooltip con titolo del film e orario; click apre modale di conferma in stile sito per cancellare lo show e liberare lo slot
+
+### Fix timezone e orari
+- `utils.js`: `parseUtcDateTime` forza interpretazione UTC anche quando il backend serializza senza suffisso `Z`
+- Rimosso limite mezzanotte artificiale nel planner
+
+### Test aggiunti in questa sessione
+- **Backend** (`tests/backend/Integration/ShowIntegrationTests.cs`): 7 nuovi test per occupancy e batch planner:
+  - `SH29_GetOccupancy_ReturnsOccupiedSlots`, `SH30_GetOccupancy_EmptyWhenNoShows`, `SH31_PlanShows_CreatesMultipleShows`, `SH32_PlanShows_DetectsOverlapWithExisting`, `SH33_PlanShows_DetectsInternalOverlap`, `SH34_PlanShows_RequiresAdminOrPowerUser`, `SH35_GetOccupancy_UnknownSala_ReturnsBadRequest`
+- **Frontend** (`tests/frontend/browser-audit.spec.cjs`): 2 nuovi test:
+  - `shows admin planner supports multi-sala grid, slot selection and batch submit` (FASE 5.2)
+  - `films admin cover preview supports URL input, file preview and remove` (FASE 5.1 — bugfix listener "Rimuovi copertina" incluso)
+- **Frontend mock** (`tests/frontend/browser-audit.spec.cjs`): aggiunte route mock per `GET /shows/occupancy` e `POST /shows/batch` con logica di sovrapposizione completa
+- **Frontend matrix** (`tests/frontend/browser-audit.matrix.cjs`): aggiornata con `showsAdminPlanner` e `filmsAdminCoverPreview`
+
+### Verifiche finali
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **500/500 PASS, 0 FAIL, 0 SKIP**
+- `npx playwright test -c ../../tests/frontend/playwright.config.cjs` in `frontend/CineBase.Web`: **39/39 PASS, 0 FAIL, 0 SKIP**
+- `node tests/frontend/validate-browser-audit-matrix.cjs`: **passed**
 
 ## Completato in sessione 2026-05-22 (FASE 5 - Test automatici, smoke multi-topologia e checklist finale)
 

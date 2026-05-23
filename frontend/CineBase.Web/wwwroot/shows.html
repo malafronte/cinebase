@@ -30,7 +30,10 @@
         <h1 class="text-2xl font-bold text-brand-on-surface">Gestione Show</h1>
         <p class="text-sm text-brand-on-surface-variant mt-1">Gestisci gli spettacoli multi-sala</p>
       </div>
-      <div class="mt-4 md:mt-0">
+      <div class="mt-4 md:mt-0 flex gap-3">
+        <button id="open-plan-modal-btn" type="button" class="btn-gold text-white px-4 py-2 rounded-lg text-sm font-medium">
+          <i class="fa-solid fa-calendar-plus mr-2"></i>Pianifica Show
+        </button>
         <button id="open-show-modal-btn" type="button" class="btn-gold text-white px-4 py-2 rounded-lg text-sm font-medium">
           <i class="fa-solid fa-plus mr-2"></i>Aggiungi Show
         </button>
@@ -193,6 +196,107 @@
     </div>
   </div>
 
+  <!-- Plan Show Modal -->
+  <div id="plan-modal" class="fixed inset-0 z-50 hidden">
+    <div class="fixed inset-0 bg-gray-500/75 modal-backdrop"></div>
+    <div class="fixed inset-0 z-10 overflow-y-auto">
+      <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+        <div class="relative transform overflow-hidden rounded-xl bg-brand-surface-container-lowest text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-5xl max-h-[90vh] flex flex-col">
+          <div class="bg-brand-surface-container-lowest px-6 pt-6 pb-4 flex-shrink-0">
+            <h3 class="text-lg font-bold text-brand-on-surface">Pianifica Show</h3>
+            <button id="close-plan-modal-btn" type="button" class="absolute top-4 right-4 text-brand-on-surface-variant hover:text-brand-on-surface"
+              title="Chiudi" aria-label="Chiudi modal">
+              <i class="fa-solid fa-xmark text-xl"></i>
+            </button>
+          </div>
+          <div class="bg-brand-surface-container-lowest px-6 pb-4 overflow-y-auto flex-1">
+            <form id="plan-form" class="space-y-4">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label for="plan-film" class="block text-sm font-medium text-brand-on-surface mb-1">Film</label>
+                  <select id="plan-film" required class="ghost-input w-full px-4 py-2" title="Seleziona il film">
+                    <option value="">Seleziona Film</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="plan-cinema" class="block text-sm font-medium text-brand-on-surface mb-1">Cinema</label>
+                  <select id="plan-cinema" required class="ghost-input w-full px-4 py-2" title="Seleziona il cinema">
+                    <option value="">Seleziona Cinema</option>
+                  </select>
+                </div>
+              </div>
+              <div id="plan-sale-container" class="hidden">
+                <label class="block text-sm font-medium text-brand-on-surface mb-2">Sale da utilizzare</label>
+                <div id="plan-sale-checkboxes" class="flex flex-wrap gap-3">
+                </div>
+                <div class="mt-1 flex gap-3">
+                  <button type="button" id="plan-select-all-sale" class="text-xs text-brand-gold hover:underline">Seleziona tutte</button>
+                  <button type="button" id="plan-deselect-all-sale" class="text-xs text-brand-gold hover:underline">Deseleziona tutte</button>
+                </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label for="plan-date-from" class="block text-sm font-medium text-brand-on-surface mb-1">Data Inizio</label>
+                  <input id="plan-date-from" type="date" required class="ghost-input w-full px-4 py-2" title="Data inizio pianificazione">
+                </div>
+                <div>
+                  <label for="plan-date-to" class="block text-sm font-medium text-brand-on-surface mb-1">Data Fine</label>
+                  <input id="plan-date-to" type="date" required class="ghost-input w-full px-4 py-2" title="Data fine pianificazione">
+                </div>
+                <div>
+                  <label for="plan-buffer" class="block text-sm font-medium text-brand-on-surface mb-1">Buffer (min)</label>
+                  <input id="plan-buffer" type="number" min="0" max="120" value="15" class="ghost-input w-full px-4 py-2" title="Minuti di pausa tra show">
+                </div>
+              </div>
+              <div>
+                <label for="plan-prezzo" class="block text-sm font-medium text-brand-on-surface mb-1">Prezzo Base (&euro;, opzionale)</label>
+                <div class="flex items-center gap-2">
+                  <input id="plan-prezzo" type="number" step="0.10" min="0" class="ghost-input flex-1 px-4 py-2" placeholder="Prezzo default (10.00)" title="Prezzo base biglietto">
+                  <button type="button" id="plan-reset-pricing-btn" class="btn-outline-brand px-3 py-2 rounded-lg text-xs whitespace-nowrap">Reset prezzi</button>
+                </div>
+                <div class="flex items-center gap-3 mt-2">
+                  <label class="flex items-center gap-1 text-xs">
+                    <span class="text-brand-on-surface-variant">Vip</span>
+                    <span class="text-brand-on-surface-variant">+</span>
+                    <input id="plan-vip-pct" type="number" step="1" min="0" max="100" value="20" class="ghost-input w-14 px-2 py-1 text-xs" title="Maggiorazione percentuale Vip">
+                    <span class="text-brand-on-surface-variant">%</span>
+                  </label>
+                  <label class="flex items-center gap-1 text-xs">
+                    <span class="text-brand-on-surface-variant">Access</span>
+                    <span class="text-brand-on-surface-variant">-</span>
+                    <input id="plan-access-pct" type="number" step="1" min="0" max="100" value="20" class="ghost-input w-14 px-2 py-1 text-xs" title="Riduzione percentuale Access">
+                    <span class="text-brand-on-surface-variant">%</span>
+                  </label>
+                </div>
+                <p class="text-xs text-brand-on-surface-variant mt-1">Prezzo globale per tutti gli show. Ogni sala può sovrascrivere Platea/Galleria/Vip/Access sotto la griglia. Lascia vuoto per usare 10.00 EUR.</p>
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-brand-on-surface mb-1">Fascia Oraria</label>
+                <div class="flex items-center gap-3">
+                  <input id="plan-time-from" type="time" value="10:00" class="ghost-input px-3 py-1.5 text-sm" title="Ora inizio fascia">
+                  <span class="text-brand-on-surface-variant">-</span>
+                  <input id="plan-time-to" type="time" value="23:00" class="ghost-input px-3 py-1.5 text-sm" title="Ora fine fascia">
+                  <span class="text-xs text-brand-on-surface-variant">(slot ogni 10 min)</span>
+                </div>
+              </div>
+              <div id="plan-grids-container" class="space-y-6 hidden">
+              </div>
+              <div id="plan-summary" class="hidden">
+                <p class="text-sm font-medium text-brand-on-surface mb-2">Riepilogo proiezioni pianificate:</p>
+                <div id="plan-summary-list" class="text-sm text-brand-on-surface-variant space-y-1 max-h-32 overflow-y-auto"></div>
+                <p id="plan-summary-count" class="text-sm font-medium text-brand-on-surface mt-2"></p>
+              </div>
+            </form>
+          </div>
+          <div class="bg-brand-surface-container-low px-6 py-4 flex justify-end gap-3 flex-shrink-0">
+            <button id="cancel-plan-modal-btn" type="button" class="btn-outline-brand px-4 py-2 rounded-lg text-sm font-medium">Annulla</button>
+            <button type="submit" form="plan-form" class="btn-gold" id="plan-submit-btn" disabled>Pianifica</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Delete Modal -->
   <div id="delete-modal" class="fixed inset-0 z-50 hidden">
     <div class="fixed inset-0 bg-gray-500/75 modal-backdrop"></div>
@@ -264,6 +368,32 @@
             <button id="cancel-cancel-modal-btn" type="button" class="btn-outline-brand px-4 py-2 rounded-lg text-sm font-medium">Annulla</button>
             <button type="button" id="cancel-preview-btn" class="px-4 py-2 bg-orange-600 text-white rounded-lg text-sm font-medium hover:bg-orange-700">Anteprima</button>
             <button type="button" id="cancel-confirm-btn" class="hidden px-4 py-2 bg-red-600 text-white rounded-lg text-sm font-medium hover:bg-red-700">Conferma Annullamento</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Planner Confirm Modal -->
+  <div id="planner-confirm-modal" class="fixed inset-0 z-50 hidden">
+    <div class="fixed inset-0 bg-gray-500/75 modal-backdrop"></div>
+    <div class="fixed inset-0 z-10 overflow-y-auto">
+      <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+        <div class="relative transform overflow-hidden rounded-xl bg-brand-surface-container-lowest text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-md">
+          <div class="bg-brand-surface-container-lowest px-6 pt-6 pb-4">
+            <div class="flex items-center gap-4">
+              <div class="flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-red-100 dark:bg-red-900">
+                <i class="fa-solid fa-triangle-exclamation text-red-600 dark:text-red-400 text-xl"></i>
+              </div>
+              <div>
+                <h3 class="text-lg font-bold text-brand-on-surface">Conferma Cancellazione</h3>
+                <p class="text-sm text-brand-on-surface-variant mt-1" id="planner-confirm-message">Sei sicuro di voler procedere?</p>
+              </div>
+            </div>
+          </div>
+          <div class="bg-brand-surface-container-low px-6 py-4 flex justify-end gap-3">
+            <button id="cancel-planner-confirm-btn" type="button" class="btn-outline-brand px-4 py-2 rounded-lg text-sm font-medium">Annulla</button>
+            <button type="button" id="confirm-planner-confirm-btn" class="px-4 py-2 bg-red-600 text-white rounded-lg text-sm font-medium hover:bg-red-700">Conferma</button>
           </div>
         </div>
       </div>

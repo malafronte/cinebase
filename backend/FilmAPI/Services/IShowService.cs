@@ -13,4 +13,6 @@ public interface IShowService
     Task<List<ShowDTO>> GetByCinemaAsync(int cinemaId, bool includeCancellationMetadata = false);
     Task<List<ShowDTO>> GetByFilmAsync(int filmId, bool includeCancellationMetadata = false);
     Task<List<ShowDTO>> GetByDateAsync(DateTime date, bool includeCancellationMetadata = false);
+    Task<ShowOccupancyDTO> GetOccupancyAsync(int salaId, DateTime fromUtc, DateTime toUtc);
+    Task<BatchShowPlanResultDTO> PlanShowsAsync(BatchShowPlanRequestDTO request);
 }

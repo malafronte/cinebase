@@ -202,7 +202,20 @@
                 <input type="file" id="copertina-file" name="copertinaFile" accept="image/png,image/jpeg,image/webp"
                   title="Seleziona file copertina" class="ghost-input w-full px-4 py-2">
                 <input type="hidden" name="copertinaPath" id="copertina-path" value="">
-                <p class="text-xs text-brand-on-surface-variant mt-1">Formati supportati: JPG, PNG, WebP (max 5MB)</p>
+                <div id="current-cover-preview" class="mt-2 hidden">
+                  <p class="text-xs text-brand-on-surface-variant mb-1">Copertina attuale:</p>
+                  <div class="flex items-center gap-3">
+                    <img id="current-cover-img" src="" alt="Copertina attuale" class="h-20 w-14 object-cover rounded border border-brand-outline-variant/20 hidden">
+                    <div class="flex-1 min-w-0">
+                      <input type="text" id="current-cover-url" placeholder="URL o path della copertina"
+                        class="ghost-input w-full px-3 py-1.5 text-xs">
+                      <button type="button" id="remove-cover-btn" class="text-xs text-red-500 hover:text-red-700 mt-1 hidden">
+                        <i class="fa-solid fa-trash mr-1"></i>Rimuovi copertina
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <p class="text-xs text-brand-on-surface-variant mt-1">Formati supportati: JPG, PNG, WebP (max 5MB). Se carichi un file, l'URL verrà ignorato.</p>
               </div>
               <div>
                 <label class="block text-sm font-medium text-brand-on-surface mb-1">Trailer URL</label>

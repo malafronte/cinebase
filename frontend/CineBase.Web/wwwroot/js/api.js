@@ -613,6 +613,17 @@ deleteFilm: (id) => apiFetch(`/films/${id}`, { method: 'DELETE' }),
     body: JSON.stringify(data)
   }),
   deleteShow: (id) => apiFetch(`/shows/${id}`, { method: 'DELETE' }),
+  getShowsOccupancy: (salaId, from, to) => {
+    const query = new URLSearchParams();
+    query.set('salaId', String(salaId));
+    query.set('from', from.toISOString());
+    query.set('to', to.toISOString());
+    return apiFetch(`/shows/occupancy?${query.toString()}`);
+  },
+  planBatchShows: (data) => apiFetch('/shows/batch', {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
 
   // Credito Admin
   getUserByEmail: (email) => apiFetch(`/admin/credito/users?email=${encodeURIComponent(email)}`),

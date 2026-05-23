@@ -38,6 +38,22 @@ public static class ShowsEndpoints
             return Results.Ok(result);
         }).AllowAnonymous();
 
+        group.MapGet("/occupancy", async (
+            int salaId,
+            DateTime from,
+            DateTime to,
+            IShowService service) =>
+        {
+            try
+            {
+                return Results.Ok(await service.GetOccupancyAsync(salaId, from, to));
+            }
+            catch (ArgumentException ex)
+            {
+                return Results.BadRequest(ex.Message);
+            }
+        }).AllowAnonymous();
+
         group.MapGet("/{id}", async (int id, IShowService service, HttpContext context) =>
         {
             var result = await service.GetByIdAsync(id, CanSeeCancellationMetadata(context));
@@ -57,6 +73,34 @@ public static class ShowsEndpoints
 
                 var result = await service.CreateAsync(dto);
                 return Results.Created(EndpointRouteLocation.BuildCreatedLocation(context, $"/shows/{result.Id}"), result);
+            }
+            catch (ArgumentException ex)
+            {
+                return Results.BadRequest(ex.Message);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.Conflict(ex.Message);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return Results.Problem(statusCode: 403, detail: ex.Message);
+            }
+        }).RequireAuthorization("CinemaStaffOrPowerUserOrAdmin");
+
+        group.MapPost("/batch", async (BatchShowPlanRequestDTO request, HttpContext context, IShowService service, ICinemaAccessService accessService) =>
+        {
+            try
+            {
+                var userId = GetUserId(context);
+                var role = GetUserRole(context);
+                if (userId != null && role != null)
+                {
+                    await accessService.EnsureCanManageShowsAsync(userId.Value, role.Value, request.CinemaId);
+                }
+
+                var result = await service.PlanShowsAsync(request);
+                return Results.Ok(result);
             }
             catch (ArgumentException ex)
             {

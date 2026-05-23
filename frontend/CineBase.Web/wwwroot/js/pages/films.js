@@ -20,6 +20,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   populateCategorieCheckboxes();
   setupFilters();
   setupFormSubmit();
+  setupCoverFilePreview();
+  setupCoverUrlSync();
+  setupCoverRemoveButton();
   await loadFilms();
 });
 
@@ -475,6 +478,7 @@ function openModal(modalId, title = 'Aggiungi') {
   if (form) {
     form.dataset.editId = '';
   }
+  updateCoverPreview(null);
 }
 
 function closeModal(modalId) {
@@ -597,6 +601,8 @@ async function editFilm(id) {
         const copertinaFileInput = document.getElementById('copertina-file');
         if (copertinaFileInput) copertinaFileInput.value = '';
 
+        updateCoverPreview(film.copertinaPath);
+
         const filmCats = film.categorie || [];
         const filmCatIds = filmCats.map(c => Number(c.id));
         form.querySelectorAll('input[name="categoria"]').forEach(cb => {
@@ -605,6 +611,121 @@ async function editFilm(id) {
     } catch (error) {
         handleApiError(error);
     }
+}
+
+function updateCoverPreview(copertinaPath) {
+    const previewContainer = document.getElementById('current-cover-preview');
+    const coverImg = document.getElementById('current-cover-img');
+    const coverUrl = document.getElementById('current-cover-url');
+    const removeBtn = document.getElementById('remove-cover-btn');
+    const hiddenPath = document.getElementById('copertina-path');
+
+    if (!previewContainer || !coverImg || !coverUrl) return;
+
+    if (!copertinaPath) {
+        coverImg.classList.add('hidden');
+        coverUrl.value = '';
+        if (hiddenPath) hiddenPath.value = '';
+        if (removeBtn) removeBtn.classList.add('hidden');
+        previewContainer.classList.remove('hidden');
+        return;
+    }
+
+    const fullUrl = getFilmCoverImage(copertinaPath);
+    coverImg.src = fullUrl;
+    coverImg.classList.remove('hidden');
+    coverUrl.value = copertinaPath;
+    if (hiddenPath) hiddenPath.value = copertinaPath;
+    previewContainer.classList.remove('hidden');
+
+    if (removeBtn) {
+        removeBtn.classList.remove('hidden');
+    }
+}
+
+function hideCoverPreview() {
+    const previewContainer = document.getElementById('current-cover-preview');
+    const coverImg = document.getElementById('current-cover-img');
+    const coverUrl = document.getElementById('current-cover-url');
+    const removeBtn = document.getElementById('remove-cover-btn');
+    const hiddenPath = document.getElementById('copertina-path');
+
+    if (previewContainer) previewContainer.classList.add('hidden');
+    if (coverImg) coverImg.classList.add('hidden');
+    if (coverUrl) coverUrl.value = '';
+    if (removeBtn) removeBtn.classList.add('hidden');
+    if (hiddenPath) hiddenPath.value = '';
+}
+
+function setupCoverFilePreview() {
+    const fileInput = document.getElementById('copertina-file');
+    if (!fileInput) return;
+
+    fileInput.addEventListener('change', () => {
+        const file = fileInput.files[0];
+        const previewContainer = document.getElementById('current-cover-preview');
+        const coverImg = document.getElementById('current-cover-img');
+        const coverUrl = document.getElementById('current-cover-url');
+        const removeBtn = document.getElementById('remove-cover-btn');
+        const hiddenPath = document.getElementById('copertina-path');
+
+        if (!file || !previewContainer || !coverImg || !coverUrl) return;
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            coverImg.src = e.target.result;
+            coverImg.classList.remove('hidden');
+            coverUrl.value = file.name;
+            previewContainer.classList.remove('hidden');
+            if (removeBtn) removeBtn.classList.add('hidden');
+            if (hiddenPath) hiddenPath.value = '';
+        };
+        reader.readAsDataURL(file);
+    });
+}
+
+function setupCoverRemoveButton() {
+    const removeBtn = document.getElementById('remove-cover-btn');
+    if (!removeBtn) return;
+    removeBtn.addEventListener('click', () => {
+        const coverImg = document.getElementById('current-cover-img');
+        const coverUrl = document.getElementById('current-cover-url');
+        const hiddenPath = document.getElementById('copertina-path');
+        if (coverImg) coverImg.classList.add('hidden');
+        if (coverUrl) coverUrl.value = '';
+        if (hiddenPath) hiddenPath.value = '';
+        removeBtn.classList.add('hidden');
+        const fileInput = document.getElementById('copertina-file');
+        if (fileInput) fileInput.value = '';
+    });
+}
+
+function setupCoverUrlSync() {
+    const coverUrl = document.getElementById('current-cover-url');
+    const hiddenPath = document.getElementById('copertina-path');
+    if (!coverUrl || !hiddenPath) return;
+
+    coverUrl.addEventListener('input', () => {
+        hiddenPath.value = coverUrl.value;
+        const coverImg = document.getElementById('current-cover-img');
+        const removeBtn = document.getElementById('remove-cover-btn');
+        const previewContainer = document.getElementById('current-cover-preview');
+        const fileInput = document.getElementById('copertina-file');
+
+        if (coverUrl.value.trim()) {
+            if (fileInput) fileInput.value = '';
+            if (previewContainer) previewContainer.classList.remove('hidden');
+            if (removeBtn) removeBtn.classList.remove('hidden');
+            if (coverImg) {
+                const fullUrl = getFilmCoverImage(coverUrl.value.trim());
+                coverImg.src = fullUrl;
+                coverImg.classList.remove('hidden');
+            }
+        } else {
+            if (coverImg) coverImg.classList.add('hidden');
+            if (removeBtn) removeBtn.classList.add('hidden');
+        }
+    });
 }
 
 async function deleteFilm(id, title) {

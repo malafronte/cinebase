@@ -1,5 +1,52 @@
 # Changelog Progetto
 
+## 2026-05-23
+
+### Iterazione 5.3 - FASE 5.2 completata: batch planner show multi-sala con occupancy, tooltip e cancellazione rapida
+
+#### Added - Batch planner show multi-sala
+- `frontend/CineBase.Web/wwwroot/shows.html`: nuovo modale "Pianifica Show" con selezione film, cinema, sale multiple (checkbox), range date, buffer, prezzo base, percentuali Vip/Access configurabili e griglia per-sala con slot ogni 10 minuti
+- `frontend/CineBase.Web/wwwroot/js/pages/shows.js`: logica completa del planner con `setupPlanModal`, `openPlanModal`, `loadPlanSale`, `renderPlanGrids`, `togglePlanSlot`, `submitPlan`; supporto per fasce orarie notturne che attraversano la mezzanotte (`buildPlanTimeSlots` con wrap-around); validazione sovrapposizione completa prima dell'inserimento; per-room pricing override (Platea/Galleria/Vip/Access)
+- `frontend/CineBase.Web/wwwroot/js/api.js`: `getShowsOccupancy` e `planBatchShows` per caricare occupancy esistente e inviare batch di pianificazione
+- `backend/FilmAPI/DTO/ShowDTO.cs`: `ShowOccupancyDTO`, `OccupiedSlotDTO`, `BatchShowPlanRequestDTO`, `BatchShowEntryDTO`, `BatchShowPlanResultDTO`, `BatchShowConflictDTO`
+- `backend/FilmAPI/Services/ShowService.cs`: `GetOccupancyAsync` (carica show esistenti per sala in un range di date) e `PlanShowsAsync` (batch insert con controllo sovrapposizione e ritorno created/conflicts)
+- `backend/FilmAPI/Endpoints/ShowsEndpoints.cs`: `GET /shows/occupancy` e `POST /shows/batch`
+
+#### Added - Tooltip film sugli slot occupati e cancellazione rapida dal planner
+- `backend/FilmAPI/DTO/ShowDTO.cs`: `OccupiedSlotDTO` espone ora `FilmTitolo`
+- `backend/FilmAPI/Services/ShowService.cs`: `GetOccupancyAsync` include `.Include(s => s.Film)` e popola il titolo nel DTO
+- `frontend/CineBase.Web/wwwroot/js/pages/shows.js`: `getExistingOccupant` trova lo show esistente che occupa una cella; gli slot occupati mostrano tooltip con titolo del film e orario (es. "Titolo Film (14:00-16:15)"); click su slot occupato apre modale di conferma in stile sito (`planner-confirm-modal`) per cancellare lo show e liberare lo slot, con refresh automatico della griglia
+- `frontend/CineBase.Web/wwwroot/shows.html`: nuovo `planner-confirm-modal` con icona warning, messaggio dinamico e bottoni Annulla/Conferma in stile sito
+
+#### Fixed - Timezone e orari nel planner e nelle CRUD
+- `frontend/CineBase.Web/wwwroot/js/utils.js`: nuova `parseUtcDateTime` che appende `'Z'` alle stringhe ISO senza indicatore di timezone, forzando l'interpretazione UTC; `formatDate`, `formatTime` e `formatDateForInput` aggiornate per usare `parseUtcDateTime`
+- `frontend/CineBase.Web/wwwroot/js/pages/shows.js`: modale edit popola il campo `datetime-local` correttamente usando `parseUtcDateTime(show.startAtUtc)` invece di `new Date()`, evitando lo shift di 2 ore in CEST
+- Rimosso limite artificiale della mezzanotte nel planner (`isSlotOccupied` e `togglePlanSlot`): gli show possono ora attraversare la mezzanotte legittimamente (es. maratone cinema horror)
+
+#### Added - Test automatici per FASE 5.1 e FASE 5.2
+- `tests/backend/Integration/ShowIntegrationTests.cs`: 7 nuovi test per occupancy e batch planner:
+  - `SH29_GetOccupancy_ReturnsOccupiedSlots` — verifica che `GET /shows/occupancy` restituisca slot occupati con titolo film, start e end UTC
+  - `SH30_GetOccupancy_EmptyWhenNoShows` — verifica occupancy vuota quando non ci sono show nel range
+  - `SH31_PlanShows_CreatesMultipleShows` — verifica batch insert multi-sala senza conflitti
+  - `SH32_PlanShows_DetectsOverlapWithExisting` — verifica blocco sovrapposizione con show esistente
+  - `SH33_PlanShows_DetectsInternalOverlap` — verifica blocco sovrapposizione interna nel batch
+  - `SH34_PlanShows_RequiresAdminOrPowerUser` — verifica `401/403` per anonimi e utenti standard
+  - `SH35_GetOccupancy_UnknownSala_ReturnsBadRequest` — verifica `400` per sala inesistente
+- `tests/frontend/browser-audit.spec.cjs`: aggiunte route mock per `GET /shows/occupancy` e `POST /shows/batch` (con logica di sovrapposizione completa); 2 nuovi test Playwright:
+  - `shows admin planner supports multi-sala grid, slot selection and batch submit` — apertura planner, selezione film/cinema/sala, griglia per-sala, click slot libero (gold), riepilogo, submit batch, verifica show in tabella
+  - `films admin cover preview supports URL input, file preview and remove` — verifica pannello anteprima in "Aggiungi Film" (URL vuoto) e "Modifica Film" (URL popolato), preview live su input, sincronizzazione campo hidden, rimozione che svuota senza nascondere il pannello
+- `tests/frontend/browser-audit.matrix.cjs`: aggiornata con `showsAdminPlanner` (stato `admin-planner-modal` su `/admin/shows`) e `filmsAdminCoverPreview` (stato `cover-preview` su `/admin/films`)
+
+#### Fixed - Bug listener "Rimuovi copertina" in FASE 5.1
+- `frontend/CineBase.Web/wwwroot/js/pages/films.js`: il pulsante "Rimuovi copertina" funzionava solo quando l'anteprima era popolata da `updateCoverPreview(path)` (modifica film), ma non quando l'URL era digitato manualmente. Aggiunta `setupCoverRemoveButton()` che registra il listener click una sola volta all'avvio, rendendo il pulsante funzionante in entrambi i casi.
+
+#### Verified
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **500/500 PASS, 0 FAIL, 0 SKIP**
+- `npx playwright test -c ../../tests/frontend/playwright.config.cjs` in `frontend/CineBase.Web`: **39/39 PASS, 0 FAIL, 0 SKIP**
+- `node tests/frontend/validate-browser-audit-matrix.cjs`: **passed**
+
+---
+
 ## 2026-05-22
 
 ### Iterazione 5.3 - FASE 5 completata: test automatici, smoke multi-topologia e checklist finale

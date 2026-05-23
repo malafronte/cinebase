@@ -4,6 +4,7 @@ const auditTests = Object.freeze({
   showsAdmin: 'shows admin page supports pagination, edit, cancellation, detail and delete flows',
   showsSeatPriceDefaults: 'shows admin edit keeps custom seat prices and refreshes default-derived ones when base price changes',
   showsCinemaStaff: 'shows cinema staff page limits actions to authorized cinemas',
+  showsAdminPlanner: 'shows admin planner supports multi-sala grid, slot selection and batch submit',
   usersAdmin: 'users admin page supports invite, role, security, assignments, setup password and delete flows',
   ticketValidation: 'ticket validation page supports lookup, validation, auto mode and error state',
   checkoutResult: 'checkout result page renders order, tickets, downloads and auth-aware shared components',
@@ -20,6 +21,7 @@ const auditTests = Object.freeze({
   pagamentoPaidRedirect: 'pagamento redirects already paid orders to the result page',
   dashboard: 'dashboard renders KPIs and upcoming screenings',
   filmsAdmin: 'films admin supports create, edit and delete flows',
+  filmsAdminCoverPreview: 'films admin cover preview supports URL input, file preview and remove',
   cinemasAdmin: 'cinemas admin supports search, create, edit and delete flows',
   categorieAdmin: 'categorie admin supports create, edit and delete flows',
   registiAdmin: 'registi admin supports search, create, edit and delete flows',
@@ -69,7 +71,8 @@ const pageStateMatrix = [
       { id: 'admin-cancellation-detail', description: 'cancellation detail modal and process action', coveredBy: [auditTests.showsAdmin] },
       { id: 'admin-delete-flow', description: 'delete confirmation and table refresh', coveredBy: [auditTests.showsAdmin] },
       { id: 'staff-authorized-scope', description: 'cinema staff scoped filters and allowed actions', coveredBy: [auditTests.showsCinemaStaff] },
-      { id: 'staff-create-modal', description: 'cinema staff modal opens with restricted cinema options', coveredBy: [auditTests.showsCinemaStaff] }
+      { id: 'staff-create-modal', description: 'cinema staff modal opens with restricted cinema options', coveredBy: [auditTests.showsCinemaStaff] },
+      { id: 'admin-planner-modal', description: 'planner modal open, grid render, slot selection and batch submit', coveredBy: [auditTests.showsAdminPlanner] }
     ]
   },
   {
@@ -251,7 +254,8 @@ const pageStateMatrix = [
       { id: 'stats-render', description: 'catalog stats render', coveredBy: [auditTests.filmsAdmin] },
       { id: 'create-film', description: 'create film flow', coveredBy: [auditTests.filmsAdmin] },
       { id: 'edit-film', description: 'edit film flow', coveredBy: [auditTests.filmsAdmin] },
-      { id: 'delete-film', description: 'delete film flow', coveredBy: [auditTests.filmsAdmin] }
+      { id: 'delete-film', description: 'delete film flow', coveredBy: [auditTests.filmsAdmin] },
+      { id: 'cover-preview', description: 'cover preview panel with URL input, file preview and remove', coveredBy: [auditTests.filmsAdminCoverPreview] }
     ]
   },
   {

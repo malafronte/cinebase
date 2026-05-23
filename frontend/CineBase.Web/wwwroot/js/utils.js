@@ -1,26 +1,41 @@
-// Formattazione data ISO -> DD/MM/YYYY
+// Interpreta una stringa ISO come UTC anche se manca il suffisso Z.
+// Il backend serializza DateTime senza indicatore di timezone; noi assumiamo sempre UTC.
+function parseUtcDateTime(value) {
+  if (!value) return null;
+  var str = String(value).trim();
+  if (/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2})?)?$/.test(str)) {
+    return new Date(str + 'Z');
+  }
+  return new Date(str);
+}
+
+// Formattazione data ISO -> DD/MM/YYYY (con conversione timezone)
 function formatDate(isoDate) {
   if (!isoDate) return '-';
-  // Estrai solo la parte data dall'ISO per evitare problemi timezone
-  const datePart = isoDate.split('T')[0];
-  const [year, month, day] = datePart.split('-');
-  return `${day}/${month}/${year}`;
+  var d = parseUtcDateTime(isoDate);
+  if (!d || Number.isNaN(d.getTime())) return '-';
+  var day = String(d.getDate()).padStart(2, '0');
+  var month = String(d.getMonth() + 1).padStart(2, '0');
+  var year = d.getFullYear();
+  return day + '/' + month + '/' + year;
 }
 
 // Formattazione data per input date (YYYY-MM-DD)
 function formatDateForInput(isoDate) {
   if (!isoDate) return '';
-  return isoDate.split('T')[0];
+  var d = parseUtcDateTime(isoDate);
+  if (!d || Number.isNaN(d.getTime())) return '';
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
 
 // Formattazione ora (HH:MM)
 function formatTime(timeString) {
   if (!timeString || timeString === '00:00:00') return '';
-  // Se contiene 'T', estrai l'ora dalla parte dopo la T
-  if (timeString.includes('T')) {
-    return timeString.split('T')[1].substring(0, 5);
-  }
-  return timeString.substring(0, 5);
+  var d = parseUtcDateTime(timeString);
+  if (!d || Number.isNaN(d.getTime())) return '';
+  var h = String(d.getHours()).padStart(2, '0');
+  var m = String(d.getMinutes()).padStart(2, '0');
+  return h + ':' + m;
 }
 
 // Troncamento testo

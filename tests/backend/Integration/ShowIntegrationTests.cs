@@ -903,4 +903,209 @@ public class ShowIntegrationTests : IClassFixture<CustomWebApplicationFactory>
         db.Biglietti.Add(biglietto);
         await db.SaveChangesAsync();
     }
+
+    private static async Task SeedCinemaWithTwoSaleFilmAsync(FilmAPI.Data.FilmDbContext db)
+    {
+        await SeedCinemaSalaFilmAsync(db);
+
+        var sala2 = new Sala
+        {
+            CinemaId = 1,
+            NumeroProgressivo = 2,
+            TipoSala = TipoSala.TreD,
+            Nome = "Sala 2",
+            Supplemento = 2,
+            IsAttiva = true
+        };
+        db.Sale.Add(sala2);
+        await db.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task SH29_GetOccupancy_ReturnsOccupiedSlots()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedCinemaSalaFilmAndShowAsync(db));
+        var client = _factory.CreateAdminClient();
+
+        var fromUtc = new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc);
+        var toUtc = new DateTime(2026, 5, 2, 0, 0, 0, DateTimeKind.Utc);
+
+        var response = await client.GetAsync($"/shows/occupancy?salaId=1&from={fromUtc:O}&to={toUtc:O}");
+
+        response.EnsureSuccessStatusCode();
+        var payload = await response.Content.ReadFromJsonAsync<ShowOccupancyDTO>();
+        Assert.NotNull(payload);
+        Assert.Equal(1, payload.SalaId);
+        Assert.Single(payload.OccupiedSlots);
+        Assert.Equal("Film Test", payload.OccupiedSlots[0].FilmTitolo);
+        Assert.Equal(new DateTime(2026, 5, 1, 20, 0, 0, DateTimeKind.Utc), payload.OccupiedSlots[0].StartAtUtc);
+        Assert.Equal(new DateTime(2026, 5, 1, 22, 0, 0, DateTimeKind.Utc), payload.OccupiedSlots[0].EndAtUtc);
+    }
+
+    [Fact]
+    public async Task SH30_GetOccupancy_EmptyWhenNoShows()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedCinemaSalaFilmAsync(db));
+        var client = _factory.CreateAdminClient();
+
+        var fromUtc = new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc);
+        var toUtc = new DateTime(2026, 5, 2, 0, 0, 0, DateTimeKind.Utc);
+
+        var response = await client.GetAsync($"/shows/occupancy?salaId=1&from={fromUtc:O}&to={toUtc:O}");
+
+        response.EnsureSuccessStatusCode();
+        var payload = await response.Content.ReadFromJsonAsync<ShowOccupancyDTO>();
+        Assert.NotNull(payload);
+        Assert.Equal(1, payload.SalaId);
+        Assert.Empty(payload.OccupiedSlots);
+    }
+
+    [Fact]
+    public async Task SH31_PlanShows_CreatesMultipleShows()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedCinemaWithTwoSaleFilmAsync(db));
+        var client = _factory.CreateAdminClient();
+
+        var request = new BatchShowPlanRequestDTO
+        {
+            FilmId = 1,
+            CinemaId = 1,
+            Entries =
+            [
+                new BatchShowEntryDTO
+                {
+                    SalaId = 1,
+                    StartAtUtc = new DateTime(2026, 5, 10, 18, 0, 0, DateTimeKind.Utc),
+                    PrezzoBase = 12m
+                },
+                new BatchShowEntryDTO
+                {
+                    SalaId = 2,
+                    StartAtUtc = new DateTime(2026, 5, 10, 21, 0, 0, DateTimeKind.Utc),
+                    PrezzoBase = 14m
+                }
+            ]
+        };
+
+        var response = await client.PostAsJsonAsync("/shows/batch", request);
+
+        response.EnsureSuccessStatusCode();
+        var payload = await response.Content.ReadFromJsonAsync<BatchShowPlanResultDTO>();
+        Assert.NotNull(payload);
+        Assert.Equal(2, payload.Created.Count);
+        Assert.Empty(payload.Conflicts);
+        Assert.Contains(payload.Created, s => s.SalaId == 1 && s.PrezzoBase == 12m);
+        Assert.Contains(payload.Created, s => s.SalaId == 2 && s.PrezzoBase == 14m);
+        Assert.All(payload.Created, s => Assert.Equal("Film Test", s.FilmTitolo));
+    }
+
+    [Fact]
+    public async Task SH32_PlanShows_DetectsOverlapWithExisting()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedCinemaSalaFilmAndShowAsync(db));
+        var client = _factory.CreateAdminClient();
+
+        var request = new BatchShowPlanRequestDTO
+        {
+            FilmId = 1,
+            CinemaId = 1,
+            Entries =
+            [
+                new BatchShowEntryDTO
+                {
+                    SalaId = 1,
+                    StartAtUtc = new DateTime(2026, 5, 1, 20, 30, 0, DateTimeKind.Utc),
+                    PrezzoBase = 12m
+                }
+            ]
+        };
+
+        var response = await client.PostAsJsonAsync("/shows/batch", request);
+
+        response.EnsureSuccessStatusCode();
+        var payload = await response.Content.ReadFromJsonAsync<BatchShowPlanResultDTO>();
+        Assert.NotNull(payload);
+        Assert.Empty(payload.Created);
+        Assert.Single(payload.Conflicts);
+        Assert.Contains("Sovrapposizione", payload.Conflicts[0].Reason);
+    }
+
+    [Fact]
+    public async Task SH33_PlanShows_DetectsInternalOverlap()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedCinemaSalaFilmAsync(db));
+        var client = _factory.CreateAdminClient();
+
+        var request = new BatchShowPlanRequestDTO
+        {
+            FilmId = 1,
+            CinemaId = 1,
+            Entries =
+            [
+                new BatchShowEntryDTO
+                {
+                    SalaId = 1,
+                    StartAtUtc = new DateTime(2026, 5, 10, 18, 0, 0, DateTimeKind.Utc),
+                    PrezzoBase = 12m
+                },
+                new BatchShowEntryDTO
+                {
+                    SalaId = 1,
+                    StartAtUtc = new DateTime(2026, 5, 10, 18, 30, 0, DateTimeKind.Utc),
+                    PrezzoBase = 12m
+                }
+            ]
+        };
+
+        var response = await client.PostAsJsonAsync("/shows/batch", request);
+
+        response.EnsureSuccessStatusCode();
+        var payload = await response.Content.ReadFromJsonAsync<BatchShowPlanResultDTO>();
+        Assert.NotNull(payload);
+        Assert.Single(payload.Created);
+        Assert.Single(payload.Conflicts);
+        Assert.Contains("Sovrapposizione", payload.Conflicts[0].Reason);
+    }
+
+    [Fact]
+    public async Task SH34_PlanShows_RequiresAdminOrPowerUser()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedCinemaSalaFilmAsync(db));
+        var userClient = _factory.CreateUserClient();
+        var anonClient = _factory.CreateAnonymousClient();
+
+        var request = new BatchShowPlanRequestDTO
+        {
+            FilmId = 1,
+            CinemaId = 1,
+            Entries =
+            [
+                new BatchShowEntryDTO
+                {
+                    SalaId = 1,
+                    StartAtUtc = new DateTime(2026, 5, 10, 18, 0, 0, DateTimeKind.Utc)
+                }
+            ]
+        };
+
+        var userResponse = await userClient.PostAsJsonAsync("/shows/batch", request);
+        Assert.Equal(HttpStatusCode.Forbidden, userResponse.StatusCode);
+
+        var anonResponse = await anonClient.PostAsJsonAsync("/shows/batch", request);
+        Assert.Equal(HttpStatusCode.Unauthorized, anonResponse.StatusCode);
+    }
+
+    [Fact]
+    public async Task SH35_GetOccupancy_UnknownSala_ReturnsBadRequest()
+    {
+        await _factory.ResetDatabaseAsync();
+        var client = _factory.CreateAdminClient();
+
+        var fromUtc = new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc);
+        var toUtc = new DateTime(2026, 5, 2, 0, 0, 0, DateTimeKind.Utc);
+
+        var response = await client.GetAsync($"/shows/occupancy?salaId=999&from={fromUtc:O}&to={toUtc:O}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
 }

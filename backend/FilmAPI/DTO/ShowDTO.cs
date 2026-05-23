@@ -72,3 +72,44 @@ public class ShowUpdateDTO
     public decimal? PrezzoBase { get; set; }
     public List<ShowSeatPriceDTO>? SeatPrices { get; set; }
 }
+
+public class OccupiedSlotDTO
+{
+    public int ShowId { get; set; }
+    public DateTime StartAtUtc { get; set; }
+    public DateTime EndAtUtc { get; set; }
+    public string FilmTitolo { get; set; } = string.Empty;
+}
+
+public class ShowOccupancyDTO
+{
+    public int SalaId { get; set; }
+    public List<OccupiedSlotDTO> OccupiedSlots { get; set; } = new();
+}
+
+public class BatchShowEntryDTO
+{
+    public int SalaId { get; set; }
+    public DateTime StartAtUtc { get; set; }
+    public decimal? PrezzoBase { get; set; }
+    public List<ShowSeatPriceDTO>? SeatPrices { get; set; }
+}
+
+public class BatchShowPlanRequestDTO
+{
+    public int FilmId { get; set; }
+    public int CinemaId { get; set; }
+    public List<BatchShowEntryDTO> Entries { get; set; } = new();
+}
+
+public class BatchShowPlanResultDTO
+{
+    public List<ShowDTO> Created { get; set; } = new();
+    public List<BatchShowConflictDTO> Conflicts { get; set; } = new();
+}
+
+public class BatchShowConflictDTO
+{
+    public BatchShowEntryDTO Entry { get; set; } = null!;
+    public string Reason { get; set; } = string.Empty;
+}

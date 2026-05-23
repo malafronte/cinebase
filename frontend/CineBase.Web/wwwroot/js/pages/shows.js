@@ -157,6 +157,19 @@ function buildDefaultSeatPriceMap(basePrice) {
   };
 }
 
+function buildPlanSeatPriceMap(basePrice, vipPct, accessPct) {
+  var normalizedBasePrice = normalizePriceValue(basePrice) || 0;
+  var vipMultiplier = 1 + (Number(vipPct) || 20) / 100;
+  var accessMultiplier = 1 - (Number(accessPct) || 20) / 100;
+  if (accessMultiplier < 0) accessMultiplier = 0;
+  return {
+    platea: normalizedBasePrice,
+    galleria: normalizedBasePrice,
+    vip: Math.round(normalizedBasePrice * vipMultiplier * 100) / 100,
+    access: Math.round(normalizedBasePrice * accessMultiplier * 100) / 100
+  };
+}
+
 function buildResolvedSeatPriceMap(seatPrices, basePrice) {
   var resolved = buildDefaultSeatPriceMap(basePrice);
   if (!Array.isArray(seatPrices)) return resolved;
@@ -250,6 +263,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   setupFilters();
   setupShowForm();
   setupCascadingCinema();
+  setupPlanModal();
   await loadShows();
 });
 
@@ -861,10 +875,12 @@ async function editShow(id) {
     document.getElementById('show-film').value = show.filmId || '';
 
     if (show.startAtUtc) {
-      const d = new Date(show.startAtUtc);
-      const pad = (n) => String(n).padStart(2, '0');
-      document.getElementById('show-start').value =
-        `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      const d = parseUtcDateTime(show.startAtUtc);
+      if (d) {
+        const pad = (n) => String(n).padStart(2, '0');
+        document.getElementById('show-start').value =
+          `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      }
     }
 
     document.getElementById('show-durata').value = show.durataMinutiSnapshot || '';
@@ -1386,6 +1402,673 @@ async function runCancellationAction(action) {
 function closeCancellationDetailModal() {
   document.getElementById('cancellation-detail-modal')?.classList.add('hidden');
   activeCancellationId = null;
+}
+
+let plannerConfirmCallback = null;
+
+function openPlannerConfirmModal(message, onConfirm) {
+  plannerConfirmCallback = onConfirm;
+  document.getElementById('planner-confirm-message').textContent = message;
+  document.getElementById('planner-confirm-modal')?.classList.remove('hidden');
+}
+
+function closePlannerConfirmModal() {
+  document.getElementById('planner-confirm-modal')?.classList.add('hidden');
+  plannerConfirmCallback = null;
+}
+
+let planOccupancyData = {};
+let planShowsPerSala = {};
+let planPricingPerSala = {};
+
+function setupPlanModal() {
+  document.getElementById('open-plan-modal-btn')?.addEventListener('click', openPlanModal);
+  document.getElementById('close-plan-modal-btn')?.addEventListener('click', closePlanModal);
+  document.getElementById('cancel-plan-modal-btn')?.addEventListener('click', closePlanModal);
+
+  document.getElementById('cancel-planner-confirm-btn')?.addEventListener('click', closePlannerConfirmModal);
+  document.getElementById('confirm-planner-confirm-btn')?.addEventListener('click', async () => {
+    var cb = plannerConfirmCallback;
+    closePlannerConfirmModal();
+    if (typeof cb === 'function') {
+      try {
+        await cb();
+      } catch (error) {
+        handleApiError(error);
+      }
+    }
+  });
+
+  const planPrezzoInput = document.getElementById('plan-prezzo');
+  planPrezzoInput?.addEventListener('focus', () => {
+    if (planPrezzoInput.value === '' && planPrezzoInput.placeholder) {
+      planPrezzoInput.value = planPrezzoInput.placeholder;
+    }
+  });
+  planPrezzoInput?.addEventListener('change', () => {
+    if (allSelectedSaleIds().length > 0) loadPlanGrids();
+  });
+
+  document.getElementById('plan-vip-pct')?.addEventListener('change', () => {
+    if (allSelectedSaleIds().length > 0) loadPlanGrids();
+  });
+
+  document.getElementById('plan-access-pct')?.addEventListener('change', () => {
+    if (allSelectedSaleIds().length > 0) loadPlanGrids();
+  });
+
+  document.getElementById('plan-reset-pricing-btn')?.addEventListener('click', () => {
+    planPricingPerSala = {};
+    document.getElementById('plan-prezzo').value = '';
+    document.getElementById('plan-vip-pct').value = '20';
+    document.getElementById('plan-access-pct').value = '20';
+    if (allSelectedSaleIds().length > 0) loadPlanGrids();
+  });
+
+  document.getElementById('plan-cinema')?.addEventListener('change', () => {
+    loadPlanSale();
+    clearPlanGrids();
+  });
+
+  document.getElementById('plan-film')?.addEventListener('change', () => {
+    clearPlanGrids();
+  });
+
+  document.getElementById('plan-date-from')?.addEventListener('change', () => {
+    if (allSelectedSaleIds().length > 0) loadPlanGrids();
+  });
+  document.getElementById('plan-date-to')?.addEventListener('change', () => {
+    if (allSelectedSaleIds().length > 0) loadPlanGrids();
+  });
+  document.getElementById('plan-time-from')?.addEventListener('change', () => {
+    if (allSelectedSaleIds().length > 0) loadPlanGrids();
+  });
+  document.getElementById('plan-time-to')?.addEventListener('change', () => {
+    if (allSelectedSaleIds().length > 0) loadPlanGrids();
+  });
+  document.getElementById('plan-buffer')?.addEventListener('change', () => {
+    if (allSelectedSaleIds().length > 0) loadPlanGrids();
+  });
+
+  document.getElementById('plan-select-all-sale')?.addEventListener('click', () => {
+    document.querySelectorAll('#plan-sale-checkboxes input[type="checkbox"]').forEach(cb => { cb.checked = true; });
+    loadPlanGrids();
+  });
+  document.getElementById('plan-deselect-all-sale')?.addEventListener('click', () => {
+    document.querySelectorAll('#plan-sale-checkboxes input[type="checkbox"]').forEach(cb => { cb.checked = false; });
+    clearPlanGrids();
+  });
+
+  document.getElementById('plan-sale-checkboxes')?.addEventListener('change', (e) => {
+    if (e.target?.type === 'checkbox') {
+      const salaId = Number(e.target.value);
+      if (!e.target.checked) {
+        delete planShowsPerSala[salaId];
+      }
+      loadPlanGrids();
+    }
+  });
+
+  document.getElementById('plan-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    await submitPlan();
+  });
+}
+
+function openPlanModal() {
+  document.getElementById('plan-modal')?.classList.remove('hidden');
+  populatePlanFilmSelect();
+  populatePlanCinemaSelect();
+  planOccupancyData = {};
+  planShowsPerSala = {};
+  planPricingPerSala = {};
+  document.getElementById('plan-submit-btn').disabled = true;
+  document.getElementById('plan-date-from').value = '';
+  document.getElementById('plan-date-to').value = '';
+  document.getElementById('plan-buffer').value = '15';
+  document.getElementById('plan-prezzo').value = '';
+}
+
+function closePlanModal() {
+  document.getElementById('plan-modal')?.classList.add('hidden');
+}
+
+function populatePlanFilmSelect() {
+  const select = document.getElementById('plan-film');
+  if (!select) return;
+  select.replaceChildren(createOption('', 'Seleziona Film'));
+  allFilms.forEach(f => select.appendChild(createOption(f.id, `${f.titolo || ''} (${f.durata || 0} min)`)));
+}
+
+function populatePlanCinemaSelect() {
+  const select = document.getElementById('plan-cinema');
+  if (!select) return;
+  select.replaceChildren(createOption('', 'Seleziona Cinema'));
+  getOperationalCinemas().forEach(c => select.appendChild(createOption(c.id, c.nome || '')));
+}
+
+function buildPlanTimeSlots(timeFrom, timeTo) {
+  const slots = [];
+  const [fh, fm] = timeFrom.split(':').map(Number);
+  const [th, tm] = timeTo.split(':').map(Number);
+  let current = fh * 60 + fm;
+  const end = th * 60 + tm;
+  const dayEnd = 24 * 60;
+
+  if (current > end) {
+    // Fascia notturna che attraversa la mezzanotte (es. 22:00 - 02:00)
+    while (current < dayEnd) {
+      const h = Math.floor(current / 60);
+      const m = current % 60;
+      slots.push(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
+      current += 10;
+    }
+    current = 0;
+    while (current <= end) {
+      const h = Math.floor(current / 60);
+      const m = current % 60;
+      slots.push(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
+      current += 10;
+    }
+  } else {
+    while (current <= end) {
+      const h = Math.floor(current / 60);
+      const m = current % 60;
+      slots.push(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
+      current += 10;
+    }
+  }
+
+  return slots;
+}
+
+function getOperationalCinemas() {
+  if (currentRole === 'admin' || currentRole === 'poweruser') return allCinemas;
+  return allCinemas.filter(c => c.isOperational !== false);
+}
+
+function allSelectedSaleIds() {
+  const checkboxes = document.querySelectorAll('#plan-sale-checkboxes input[type="checkbox"]:checked');
+  return Array.from(checkboxes).map(cb => Number(cb.value)).filter(id => !Number.isNaN(id));
+}
+
+function allSelectedSaleNames() {
+  const checkboxes = document.querySelectorAll('#plan-sale-checkboxes input[type="checkbox"]:checked');
+  return Array.from(checkboxes).map(cb => cb.dataset.name || '').filter(Boolean);
+}
+
+async function loadPlanSale() {
+  const cinemaId = Number(document.getElementById('plan-cinema')?.value || 0);
+  const container = document.getElementById('plan-sale-container');
+  const checkboxesContainer = document.getElementById('plan-sale-checkboxes');
+  if (!container || !checkboxesContainer || !cinemaId) {
+    container?.classList.add('hidden');
+    return;
+  }
+
+  try {
+    const sale = normalizeCollection(await API.getSale(cinemaId));
+    checkboxesContainer.replaceChildren();
+    sale.forEach(sala => {
+      const label = createElement('label', 'inline-flex items-center gap-2 cursor-pointer');
+      const input = createElement('input', 'w-4 h-4 rounded border-brand-outline text-brand-gold focus:ring-brand-gold');
+      input.type = 'checkbox';
+      input.value = String(sala.id);
+      input.dataset.name = sala.nome || '';
+      const span = createElement('span', 'text-sm text-brand-on-surface', `${sala.nome || `Sala ${sala.numeroProgressivo}`} (${TIPO_SALA_LABELS[sala.tipoSala] || '2D'})`);
+      label.append(input, span);
+      checkboxesContainer.appendChild(label);
+    });
+    container.classList.remove('hidden');
+  } catch (error) {
+    handleApiError(error);
+  }
+}
+
+function clearPlanGrids() {
+  document.getElementById('plan-grids-container')?.classList.add('hidden');
+  document.getElementById('plan-grids-container').replaceChildren();
+  document.getElementById('plan-summary')?.classList.add('hidden');
+  document.getElementById('plan-submit-btn').disabled = true;
+  planOccupancyData = {};
+  planShowsPerSala = {};
+}
+
+async function loadPlanGrids() {
+  const salaIds = allSelectedSaleIds();
+  if (salaIds.length === 0) {
+    clearPlanGrids();
+    return;
+  }
+
+  const dateFrom = document.getElementById('plan-date-from')?.value;
+  const dateTo = document.getElementById('plan-date-to')?.value;
+  if (!dateFrom || !dateTo) return;
+
+  const from = new Date(dateFrom + 'T00:00:00');
+  const to = new Date(dateTo + 'T23:59:59');
+
+  planOccupancyData = {};
+  const promises = salaIds.map(async (salaId) => {
+    try {
+      const data = await API.getShowsOccupancy(salaId, from, to);
+      planOccupancyData[salaId] = normalizeCollection(data?.occupiedSlots || data?.OccupiedSlots || []);
+    } catch {
+      planOccupancyData[salaId] = [];
+    }
+  });
+  await Promise.all(promises);
+
+  for (const salaId of salaIds) {
+    if (!planShowsPerSala[salaId]) {
+      planShowsPerSala[salaId] = [];
+    }
+  }
+
+  renderPlanGrids();
+}
+
+function getPlanConfig() {
+  const filmId = Number(document.getElementById('plan-film')?.value || 0);
+  const filmOption = document.getElementById('plan-film')?.selectedOptions?.[0];
+  const filmText = filmOption?.textContent || '';
+  const durataMatch = filmText.match(/\((\d+)\s*min\)/);
+  const durata = durataMatch ? Number(durataMatch[1]) : 0;
+  const buffer = Number(document.getElementById('plan-buffer')?.value || 15);
+  const dateFrom = document.getElementById('plan-date-from')?.value || '';
+  const dateTo = document.getElementById('plan-date-to')?.value || '';
+  const timeFrom = document.getElementById('plan-time-from')?.value || '10:00';
+  const timeTo = document.getElementById('plan-time-to')?.value || '23:00';
+  return { filmId, durata, buffer, dateFrom, dateTo, timeFrom, timeTo };
+}
+
+function buildPlanDates(dateFrom, dateTo) {
+  const dates = [];
+  const current = new Date(dateFrom + 'T00:00:00');
+  const end = new Date(dateTo + 'T00:00:00');
+  while (current <= end) {
+    const y = current.getFullYear();
+    const m = String(current.getMonth() + 1).padStart(2, '0');
+    const d = String(current.getDate()).padStart(2, '0');
+    dates.push(`${y}-${m}-${d}`);
+    current.setDate(current.getDate() + 1);
+  }
+  return dates;
+}
+
+function isSlotOccupied(salaId, date, time, durataMin, bufferMin) {
+  const slotStart = new Date(date + 'T' + time + ':00');
+  const cellEnd = new Date(slotStart.getTime() + 10 * 60000);
+
+  const occupancy = planOccupancyData[salaId] || [];
+  for (const occ of occupancy) {
+    const occStart = new Date(occ.startAtUtc || occ.StartAtUtc);
+    const occEnd = new Date(occ.endAtUtc || occ.EndAtUtc);
+    if (slotStart < occEnd && cellEnd > occStart) return true;
+  }
+
+  const planned = planShowsPerSala[salaId] || [];
+  for (const p of planned) {
+    const pStart = new Date(p.date + 'T' + p.time + ':00');
+    const pTotalMin = (p.durata || durataMin) + (p.buffer || bufferMin || 0);
+    const pEnd = new Date(pStart.getTime() + pTotalMin * 60000);
+    if (slotStart < pEnd && cellEnd > pStart) return true;
+  }
+
+  return false;
+}
+
+function getExistingOccupant(salaId, date, time) {
+  const slotStart = new Date(date + 'T' + time + ':00');
+  const cellEnd = new Date(slotStart.getTime() + 10 * 60000);
+
+  const occupancy = planOccupancyData[salaId] || [];
+  for (const occ of occupancy) {
+    const occStart = new Date(occ.startAtUtc || occ.StartAtUtc);
+    const occEnd = new Date(occ.endAtUtc || occ.EndAtUtc);
+    if (slotStart < occEnd && cellEnd > occStart) {
+      return {
+        showId: occ.showId || occ.ShowId,
+        filmTitolo: occ.filmTitolo || occ.FilmTitolo || 'Show sconosciuto',
+        startAtUtc: occ.startAtUtc || occ.StartAtUtc,
+        endAtUtc: occ.endAtUtc || occ.EndAtUtc
+      };
+    }
+  }
+  return null;
+}
+
+function renderPlanGrids() {
+  const config = getPlanConfig();
+  if (!config.durata || !config.dateFrom || !config.dateTo) return;
+
+  const saleIds = allSelectedSaleIds();
+  const saleNames = allSelectedSaleNames();
+  const timeSlots = buildPlanTimeSlots(config.timeFrom, config.timeTo);
+  const dates = buildPlanDates(config.dateFrom, config.dateTo);
+
+  if (dates.length === 0 || timeSlots.length === 0) return;
+
+  const container = document.getElementById('plan-grids-container');
+  container.replaceChildren();
+  container.classList.remove('hidden');
+
+  saleIds.forEach((salaId, idx) => {
+    const section = document.createElement('div');
+    const title = document.createElement('p');
+    title.className = 'text-sm font-medium text-brand-on-surface mb-2';
+    title.textContent = 'Sala: ' + (saleNames[idx] || ('Sala ' + salaId));
+    section.appendChild(title);
+
+    const pricingRow = document.createElement('div');
+    pricingRow.className = 'flex flex-wrap items-center gap-2 mb-2 text-xs';
+    const globalBase = normalizePriceValue(document.getElementById('plan-prezzo')?.value);
+    const vipPct = Number(document.getElementById('plan-vip-pct')?.value || 20);
+    const accessPct = Number(document.getElementById('plan-access-pct')?.value || 20);
+    const defaults = buildPlanSeatPriceMap(globalBase || 10, vipPct, accessPct);
+    if (!planPricingPerSala[salaId]) planPricingPerSala[salaId] = { platea: null, galleria: null, vip: null, access: null };
+
+    const makePriceInput = (label, key) => {
+      const wrap = document.createElement('label');
+      wrap.className = 'flex items-center gap-1';
+      const span = document.createElement('span');
+      span.className = 'text-brand-on-surface-variant';
+      span.textContent = label + ':';
+      const input = document.createElement('input');
+      input.type = 'number';
+      input.step = '0.10';
+      input.min = '0';
+      input.className = 'ghost-input w-16 px-2 py-1 text-xs';
+      input.placeholder = defaults[key] ? defaults[key].toFixed(2) : '';
+      input.value = planPricingPerSala[salaId][key] != null ? planPricingPerSala[salaId][key] : '';
+      input.addEventListener('focus', () => {
+        if (input.value === '' && input.placeholder) {
+          input.value = input.placeholder;
+          planPricingPerSala[salaId][key] = normalizePriceValue(input.value);
+        }
+      });
+      input.addEventListener('change', () => {
+        planPricingPerSala[salaId][key] = normalizePriceValue(input.value);
+      });
+      wrap.append(span, input);
+      return wrap;
+    };
+
+    pricingRow.appendChild(makePriceInput('Platea', 'platea'));
+    pricingRow.appendChild(makePriceInput('Galleria', 'galleria'));
+    pricingRow.appendChild(makePriceInput('Vip', 'vip'));
+    pricingRow.appendChild(makePriceInput('Access', 'access'));
+
+    const pricingHelp = document.createElement('p');
+    pricingHelp.className = 'text-xs text-brand-on-surface-variant mt-1';
+    pricingHelp.textContent = 'Lascia vuoti per usare i default basati sul Prezzo Base (Platea/Galleria=base, Vip=+' + vipPct + '%, Access=-' + accessPct + '%).';
+    section.appendChild(pricingRow);
+    section.appendChild(pricingHelp);
+
+    const wrapper = document.createElement('div');
+    wrapper.className = 'overflow-x-auto border border-brand-outline-variant/20 rounded-lg';
+
+    const table = document.createElement('table');
+    table.className = 'border-collapse text-xs';
+
+    const thead = document.createElement('thead');
+    const headerRow = document.createElement('tr');
+    const cornerTh = document.createElement('th');
+    cornerTh.className = 'bg-brand-surface-container px-2 py-1 text-left font-medium text-brand-on-surface-variant sticky left-0 z-10';
+    cornerTh.textContent = '';
+    headerRow.appendChild(cornerTh);
+
+    dates.forEach(date => {
+      const d = new Date(date + 'T00:00:00');
+      const dayLabel = d.toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'numeric' });
+      const th = document.createElement('th');
+      th.className = 'bg-brand-surface-container px-1 py-1 text-center font-medium text-brand-on-surface-variant whitespace-nowrap';
+      th.textContent = dayLabel;
+      headerRow.appendChild(th);
+    });
+    thead.appendChild(headerRow);
+    table.appendChild(thead);
+
+    const tbody = document.createElement('tbody');
+    timeSlots.forEach(time => {
+      const row = document.createElement('tr');
+      const timeCell = document.createElement('td');
+      timeCell.className = 'bg-brand-surface-container px-2 py-1 text-right text-brand-on-surface-variant font-medium sticky left-0';
+      timeCell.textContent = time;
+      row.appendChild(timeCell);
+
+      dates.forEach(date => {
+        const occupied = isSlotOccupied(salaId, date, time, config.durata, config.buffer);
+        const isPlanned = (planShowsPerSala[salaId] || []).some(p => p.date === date && p.time === time);
+        const cell = document.createElement('td');
+        cell.className = 'px-1 py-1 text-center border border-brand-outline-variant/10';
+
+        if (isPlanned) {
+          cell.className += ' bg-brand-gold/40 cursor-pointer hover:bg-brand-gold/60';
+          const showEnd = new Date(new Date(date + 'T' + time + ':00').getTime() + (config.durata + config.buffer) * 60000);
+          const endTime = showEnd.getHours().toString().padStart(2, '0') + ':' + showEnd.getMinutes().toString().padStart(2, '0');
+          cell.title = `Show: ${time}-${endTime} (${config.durata} min + ${config.buffer} min buffer). Clicca per rimuovere.`;
+          const icon = document.createElement('i');
+          icon.className = 'fa-solid fa-film text-brand-on-surface';
+          cell.appendChild(icon);
+          cell.addEventListener('click', () => { togglePlanSlot(salaId, date, time); });
+        } else if (occupied) {
+          const occupant = getExistingOccupant(salaId, date, time);
+          if (occupant) {
+            cell.className += ' bg-red-100 dark:bg-red-950/40 cursor-pointer hover:bg-red-200 dark:hover:bg-red-900/60';
+            const startLabel = formatTime(occupant.startAtUtc);
+            const endLabel = formatTime(occupant.endAtUtc);
+            cell.title = `${occupant.filmTitolo} (${startLabel}-${endLabel}). Clicca per cancellare e liberare lo slot.`;
+            const icon = document.createElement('i');
+            icon.className = 'fa-solid fa-xmark text-red-400 dark:text-red-500/60 text-xs';
+            cell.appendChild(icon);
+            cell.addEventListener('click', () => {
+              openPlannerConfirmModal(
+                `Cancellare lo show "${occupant.filmTitolo}" (${startLabel}-${endLabel})?\n\nQuesto libererà lo slot per una nuova pianificazione.`,
+                async () => {
+                  await API.deleteShow(occupant.showId);
+                  showToast('Show cancellato');
+                  await loadPlanGrids();
+                }
+              );
+            });
+          } else {
+            cell.className += ' bg-red-100 dark:bg-red-950/40 cursor-not-allowed';
+            cell.title = 'Slot occupato da una proiezione pianificata';
+            const icon = document.createElement('i');
+            icon.className = 'fa-solid fa-xmark text-red-400 dark:text-red-500/60 text-xs';
+            cell.appendChild(icon);
+          }
+        } else {
+          cell.className += ' bg-brand-surface cursor-pointer hover:bg-brand-gold/20';
+          cell.title = `Aggiungi show alle ${time}`;
+          cell.addEventListener('click', () => { togglePlanSlot(salaId, date, time); });
+        }
+
+        row.appendChild(cell);
+      });
+      tbody.appendChild(row);
+    });
+    table.appendChild(tbody);
+    wrapper.appendChild(table);
+    section.appendChild(wrapper);
+    container.appendChild(section);
+  });
+
+  updatePlanSummary(config);
+}
+
+function togglePlanSlot(salaId, date, time) {
+  const config = getPlanConfig();
+  if (!config.durata) return;
+
+  if (!planShowsPerSala[salaId]) planShowsPerSala[salaId] = [];
+
+  const existing = planShowsPerSala[salaId].findIndex(p => p.date === date && p.time === time);
+  if (existing >= 0) {
+    planShowsPerSala[salaId].splice(existing, 1);
+  } else {
+    const slotStart = new Date(date + 'T' + time + ':00');
+    const showTotalMin = config.durata + (config.buffer || 0);
+    const showEnd = new Date(slotStart.getTime() + showTotalMin * 60000);
+
+    const occupancy = planOccupancyData[salaId] || [];
+    for (const occ of occupancy) {
+      const occStart = new Date(occ.startAtUtc || occ.StartAtUtc);
+      const occEnd = new Date(occ.endAtUtc || occ.EndAtUtc);
+      if (slotStart < occEnd && showEnd > occStart) {
+        showToast('Sovrapposizione con uno show esistente. Seleziona un altro orario.', 'warning');
+        return;
+      }
+    }
+
+    for (const p of planShowsPerSala[salaId]) {
+      const pStart = new Date(p.date + 'T' + p.time + ':00');
+      const pTotalMin = (p.durata || config.durata) + (p.buffer || config.buffer || 0);
+      const pEnd = new Date(pStart.getTime() + pTotalMin * 60000);
+      if (slotStart < pEnd && showEnd > pStart) {
+        showToast('Sovrapposizione con uno show già pianificato. Seleziona un altro orario.', 'warning');
+        return;
+      }
+    }
+
+    planShowsPerSala[salaId].push({ date, time, durata: config.durata, buffer: config.buffer });
+  }
+
+  planShowsPerSala[salaId].sort((a, b) => {
+    if (a.date !== b.date) return a.date.localeCompare(b.date);
+    return a.time.localeCompare(b.time);
+  });
+
+  renderPlanGrids();
+}
+
+function updatePlanSummary(config) {
+  const total = Object.values(planShowsPerSala).reduce((sum, arr) => sum + arr.length, 0);
+  const summary = document.getElementById('plan-summary');
+  const summaryList = document.getElementById('plan-summary-list');
+  const summaryCount = document.getElementById('plan-summary-count');
+  const submitBtn = document.getElementById('plan-submit-btn');
+
+  if (!summary || !summaryList || !summaryCount || !submitBtn) return;
+
+  if (total === 0) {
+    summary.classList.add('hidden');
+    submitBtn.disabled = true;
+    return;
+  }
+
+  summary.classList.remove('hidden');
+  submitBtn.disabled = false;
+
+  const saleNames = {};
+  document.querySelectorAll('#plan-sale-checkboxes input[type="checkbox"]:checked').forEach(cb => {
+    saleNames[Number(cb.value)] = cb.dataset.name || `Sala ${cb.value}`;
+  });
+
+  summaryList.replaceChildren();
+  Object.entries(planShowsPerSala).forEach(([salaId, shows]) => {
+    if (shows.length === 0) return;
+    const salaName = saleNames[Number(salaId)] || `Sala ${salaId}`;
+    const showsText = shows.map(s => `${s.date} ${s.time}`).join(', ');
+    const item = createElement('p', 'mb-1', `${salaName}: ${shows.length} show`);
+    item.title = showsText;
+    summaryList.appendChild(item);
+  });
+
+  summaryCount.textContent = `Totale: ${total} proiezioni da pianificare`;
+}
+
+async function submitPlan() {
+  const config = getPlanConfig();
+  if (!config.filmId || config.durata <= 0) {
+    showToast('Seleziona un film valido.', 'danger');
+    return;
+  }
+
+  const cinemaId = Number(document.getElementById('plan-cinema')?.value || 0);
+  if (!cinemaId) {
+    showToast('Seleziona un cinema.', 'danger');
+    return;
+  }
+
+  const entries = [];
+  Object.entries(planShowsPerSala).forEach(([salaId, shows]) => {
+    const pricing = planPricingPerSala[Number(salaId)] || {};
+    const seatPrices = [];
+    const seatCatKeys = ['platea', 'galleria', 'vip', 'access'];
+    seatCatKeys.forEach(key => {
+      const val = pricing[key];
+      if (val != null) {
+        const catName = key.charAt(0).toUpperCase() + key.slice(1);
+        if (key === 'vip') seatPrices.push({ seatCategory: 'Vip', prezzoBase: val });
+        else if (key === 'platea') seatPrices.push({ seatCategory: 'Platea', prezzoBase: val });
+        else if (key === 'galleria') seatPrices.push({ seatCategory: 'Galleria', prezzoBase: val });
+        else if (key === 'access') seatPrices.push({ seatCategory: 'Access', prezzoBase: val });
+      }
+    });
+
+    const globalPrezzoBase = normalizePriceValue(document.getElementById('plan-prezzo')?.value) || null;
+
+    shows.forEach(s => {
+      const startAtUtc = new Date(s.date + 'T' + s.time + ':00');
+      const entry = {
+        salaId: Number(salaId),
+        startAtUtc: startAtUtc.toISOString(),
+        prezzoBase: globalPrezzoBase
+      };
+      if (seatPrices.length > 0) {
+        entry.seatPrices = seatPrices;
+      }
+      entries.push(entry);
+    });
+  });
+
+  if (entries.length === 0) {
+    showToast('Nessuna proiezione da pianificare.', 'danger');
+    return;
+  }
+
+  const submitBtn = document.getElementById('plan-submit-btn');
+  const originalText = submitBtn?.textContent || 'Pianifica';
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Pianificazione in corso...';
+  }
+
+  try {
+    const result = await API.planBatchShows({
+      filmId: config.filmId,
+      cinemaId: cinemaId,
+      entries: entries
+    });
+
+    const created = normalizeCollection(result?.created || result?.Created || []);
+    const conflicts = normalizeCollection(result?.conflicts || result?.Conflicts || []);
+
+    if (created.length > 0) {
+      showToast(`${created.length} show creati con successo.`);
+    }
+
+    if (conflicts.length > 0) {
+      const conflictMsgs = conflicts.map(c => {
+        const entry = c.entry || c.Entry || {};
+        const start = entry.startAtUtc || entry.StartAtUtc || '';
+        return `Sala ${entry.salaId || entry.SalaId} ${start}: ${c.reason || c.Reason}`;
+      }).join('\n');
+      showToast(`Conflitti rilevati (${conflicts.length}):\n${conflictMsgs}`, 'danger');
+    }
+
+    closePlanModal();
+    await loadShows();
+  } catch (error) {
+    handleApiError(error);
+  } finally {
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = originalText;
+    }
+  }
 }
 
 window.cancelShow = cancelShow;
