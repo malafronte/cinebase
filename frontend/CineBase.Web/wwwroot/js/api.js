@@ -676,5 +676,12 @@ deleteFilm: (id) => apiFetch(`/films/${id}`, { method: 'DELETE' }),
   resolveManualReview: (id, data) => apiFetch(`/show-cancellations/manual-reviews/${id}/resolve`, {
     method: 'POST',
     body: JSON.stringify(data)
+  }),
+
+  // Platform Settings
+  getSettings: () => apiFetch('/admin/settings'),
+  updateSettings: (data) => apiFetch('/admin/settings', {
+    method: 'PUT',
+    body: JSON.stringify(data)
   })
 };

@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="it-IT">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Impostazioni | CineBase</title>
+  <meta name="description" content="Impostazioni globali della piattaforma CineBase.">
+  <meta name="robots" content="noindex,nofollow">
+  <link rel="canonical" href="/admin/settings">
+
+  <link href="/vendor/inter/inter.css" rel="stylesheet">
+  <link href="/vendor/fontawesome/css/all.min.css" rel="stylesheet">
+  <link href="/css/tailwind.css" rel="stylesheet">
+  <link href="/css/styles.css" rel="stylesheet">
+  <script src="/js/theme.js"></script>
+  <script src="/js/routes.js"></script>
+  <script src="/js/runtime-config.js"></script>
+  <script src="/js/seo.js"></script>
+  <script src="/js/route-guard.js"></script>
+</head>
+
+<body class="bg-brand-surface text-brand-on-surface font-sans">
+  <main class="px-4 sm:px-6 lg:px-8 py-8">
+    <div class="mb-8">
+      <h2 class="text-xl sm:text-2xl font-bold text-brand-on-surface">Impostazioni</h2>
+      <p class="text-sm text-brand-on-surface-variant mt-1">Configura i parametri globali della piattaforma.</p>
+    </div>
+
+    <form id="settings-form" class="max-w-xl space-y-6">
+      <div class="card-elevated p-6 space-y-5">
+        <div>
+          <label for="settings-ticket-price" class="block text-sm font-medium text-brand-on-surface mb-1">
+            Prezzo base default biglietti (&euro;)
+          </label>
+          <input id="settings-ticket-price" type="number" step="0.10" min="0.10" max="100"
+            class="ghost-input w-full px-4 py-2"
+            placeholder="8.50"
+            title="Prezzo base usato come default per i nuovi show e dal planner 'Pianifica Show'.">
+          <p class="text-xs text-brand-on-surface-variant mt-1">Prezzo predefinito per i biglietti Platea/Galleria. I prezzi VIP e Access sono calcolati a partire da questo valore.</p>
+        </div>
+
+        <div>
+          <label for="settings-buffer" class="block text-sm font-medium text-brand-on-surface mb-1">
+            Buffer Pianifica Show (minuti)
+          </label>
+          <input id="settings-buffer" type="number" step="1" min="0" max="120"
+            class="ghost-input w-full px-4 py-2"
+            placeholder="15"
+            title="Minuti di pausa tra uno show e l'altro nel planner 'Pianifica Show'.">
+          <p class="text-xs text-brand-on-surface-variant mt-1">Intervallo di tempo aggiunto tra proiezioni consecutive nel planner.</p>
+        </div>
+
+        <div>
+          <label for="settings-vip-pct" class="block text-sm font-medium text-brand-on-surface mb-1">
+            Sovrapprezzo VIP (%)
+          </label>
+          <input id="settings-vip-pct" type="number" step="1" min="0" max="100"
+            class="ghost-input w-full px-4 py-2"
+            placeholder="20"
+            title="Percentuale di sovrapprezzo applicata ai posti VIP rispetto al prezzo base.">
+          <p class="text-xs text-brand-on-surface-variant mt-1">Es: 20 = prezzo VIP = prezzo base + 20%.</p>
+        </div>
+
+        <div>
+          <label for="settings-access-pct" class="block text-sm font-medium text-brand-on-surface mb-1">
+            Sconto Access (%)
+          </label>
+          <input id="settings-access-pct" type="number" step="1" min="0" max="100"
+            class="ghost-input w-full px-4 py-2"
+            placeholder="20"
+            title="Percentuale di sconto applicata ai posti Access rispetto al prezzo base.">
+          <p class="text-xs text-brand-on-surface-variant mt-1">Es: 20 = prezzo Access = prezzo base - 20%.</p>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between">
+        <p id="settings-updated-at" class="text-xs text-brand-on-surface-variant hidden"></p>
+        <button type="submit" id="settings-save-btn" class="btn-gold">
+          <i class="fa-solid fa-floppy-disk mr-2"></i>Salva Impostazioni
+        </button>
+      </div>
+    </form>
+  </main>
+
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50"></div>
+
+  <script src="/js/utils.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/admin-shell.js"></script>
+  <script src="/js/pages/settings.js"></script>
+</body>
+
+</html>

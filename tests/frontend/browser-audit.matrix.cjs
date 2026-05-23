@@ -26,6 +26,7 @@ const auditTests = Object.freeze({
   categorieAdmin: 'categorie admin supports create, edit and delete flows',
   registiAdmin: 'registi admin supports search, create, edit and delete flows',
   saleAdmin: 'sale admin supports create, seat editor save and delete flows',
+  adminSettings: 'admin settings page loads and saves platform configuration',
   refundReview: 'refund review supports filters, detail modal and resolution flow',
   ricaricaCredito: 'ricarica credito supports user search, selection, validation and top-up history',
   login: 'login page covers expired banner, validation failure and successful redirect',
@@ -318,6 +319,19 @@ const pageStateMatrix = [
       { id: 'create-sala', description: 'create sala flow', coveredBy: [auditTests.saleAdmin] },
       { id: 'seat-editor-save', description: 'seat editor generate and save flow', coveredBy: [auditTests.saleAdmin] },
       { id: 'delete-sala', description: 'delete sala flow', coveredBy: [auditTests.saleAdmin] }
+    ]
+  },
+  {
+    route: '/admin/settings',
+    pageFiles: [
+      'frontend/CineBase.Web/wwwroot/settings.html',
+      'frontend/CineBase.Web/wwwroot/js/pages/settings.js'
+    ],
+    importance: 'high',
+    targetCoverage: 0.8,
+    states: [
+      { id: 'page-render', description: 'settings page renders with default values', coveredBy: [auditTests.adminSettings] },
+      { id: 'save-flow', description: 'settings save updates values and shows toast', coveredBy: [auditTests.adminSettings] }
     ]
   },
   {

@@ -98,6 +98,7 @@ builder.Services.AddScoped<IExternalAuthService, ExternalAuthService>();
 builder.Services.AddScoped<IAccountDeletionService, AccountDeletionService>();
 builder.Services.AddScoped<ICinemaAccessService, CinemaAccessService>();
 builder.Services.AddScoped<IShowCancellationService, ShowCancellationService>();
+builder.Services.AddScoped<IPlatformSettingsService, PlatformSettingsService>();
 builder.Services.AddScoped<IExternalAuthProvider, GoogleExternalAuthProvider>();
 builder.Services.AddScoped<IExternalAuthProvider, MicrosoftExternalAuthProvider>();
 builder.Services.AddHttpClient<GoogleExternalAuthProvider>();
@@ -248,6 +249,7 @@ api.MapCheckoutEndpoints();
 api.MapCreditoEndpoints();
 api.MapValidazioneBigliettiEndpoints();
 api.MapShowCancellationEndpoints();
+api.MapAdminSettingsEndpoints();
 
 // Frontend runtime config — under /api namespace
 api.MapGet("/config/frontend", (FrontendRuntimeConfig config) => Results.Ok(new

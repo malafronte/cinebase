@@ -723,6 +723,34 @@ namespace FilmAPI.Migrations
                     b.ToTable("OrdineRefunds");
                 });
 
+            modelBuilder.Entity("FilmAPI.Model.PlatformSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("AccessDiscountPercent")
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<decimal>("DefaultBaseTicketPrice")
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<int>("DefaultBufferMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<decimal>("VipSurchargePercent")
+                        .HasColumnType("decimal(5,2)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("PlatformSettings");
+                });
+
             modelBuilder.Entity("FilmAPI.Model.RefreshToken", b =>
                 {
                     b.Property<int>("Id")

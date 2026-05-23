@@ -34,7 +34,8 @@
       [N.ADMIN_CREDITO, 'Ricarica Credito'],
       [N.ADMIN_BIGLIETTI, 'Validazione Biglietti'],
       [N.ADMIN_UTENTI, 'Gestione Utenti'],
-      [N.ADMIN_RIMBORSI, 'Revisione Rimborsi']
+      [N.ADMIN_RIMBORSI, 'Revisione Rimborsi'],
+      [N.ADMIN_SETTINGS, 'Impostazioni']
     ];
 
     ADMIN_PATHS = new Set();
@@ -253,6 +254,7 @@
     var bigliettiP = R ? R.getPath(R.NAMES.ADMIN_BIGLIETTI) : '/admin/biglietti/validazione';
     var utentiP = R ? R.getPath(R.NAMES.ADMIN_UTENTI) : '/admin/utenti';
     var rimborsiP = R ? R.getPath(R.NAMES.ADMIN_RIMBORSI) : '/admin/rimborsi/revisioni';
+    var settingsP = R ? R.getPath(R.NAMES.ADMIN_SETTINGS) : '/admin/settings';
     var accountP = R ? R.getPath(R.NAMES.ACCOUNT) : '/account';
 
     var navItems = [
@@ -324,8 +326,8 @@
         themeToggle,
         createElement('a', {
           className: 'flex items-center gap-3 px-4 py-3 rounded-xl text-brand-sidebar-text hover:text-brand-gold transition-colors',
-          attrs: { href: '#' },
-          children: [createIcon('fa-solid fa-gear'), 'Settings']
+          attrs: { href: settingsP, 'data-admin-roles': 'admin' },
+          children: [createIcon('fa-solid fa-gear'), 'Impostazioni']
         })
       ]
     });

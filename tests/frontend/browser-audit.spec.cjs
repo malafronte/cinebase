@@ -522,7 +522,15 @@ function buildState(options = {}) {
     manualReviews,
     creditUsers,
     ricariche,
-    frontendConfig
+    frontendConfig,
+    settings: {
+      id: 1,
+      defaultBaseTicketPrice: 8.50,
+      defaultBufferMinutes: 15,
+      vipSurchargePercent: 20,
+      accessDiscountPercent: 20,
+      updatedAtUtc: iso(0, 10, 0)
+    }
   };
 }
 
@@ -1905,6 +1913,25 @@ async function setupApiRoutes(page, state) {
       return;
     }
 
+    if (method === 'GET' && pathname === '/admin/settings') {
+      await fulfillJson(route, clone(state.settings));
+      return;
+    }
+
+    if (method === 'PUT' && pathname === '/admin/settings') {
+      const body = getRequestJson(route);
+      state.settings = {
+        ...state.settings,
+        defaultBaseTicketPrice: body.defaultBaseTicketPrice ?? state.settings.defaultBaseTicketPrice,
+        defaultBufferMinutes: body.defaultBufferMinutes ?? state.settings.defaultBufferMinutes,
+        vipSurchargePercent: body.vipSurchargePercent ?? state.settings.vipSurchargePercent,
+        accessDiscountPercent: body.accessDiscountPercent ?? state.settings.accessDiscountPercent,
+        updatedAtUtc: iso(5, 12, 0)
+      };
+      await fulfillJson(route, clone(state.settings));
+      return;
+    }
+
     if (method === 'GET' && pathname === '/admin/credito/users') {
       const email = String(searchParams.get('email') || '').trim().toLowerCase();
       const items = email
@@ -3119,6 +3146,37 @@ test.describe('Frontend Browser Audit', () => {
         throw new Error('Expected time (HH:MM) to appear somewhere in the orders section');
       }
     }
+
+    diagnostics();
+  });
+
+  test('admin settings page loads and saves platform configuration', async ({ page }) => {
+    await seedAuth(page, 'admin');
+    const diagnostics = attachDiagnostics(page);
+    await setupApiRoutes(page, buildState({ role: 'admin' }));
+
+    await page.goto('/admin/settings', { waitUntil: 'domcontentloaded' });
+
+    await expect(page.locator('#settings-ticket-price')).toBeVisible();
+    await expect(page.locator('#settings-buffer')).toBeVisible();
+    await expect(page.locator('#settings-vip-pct')).toBeVisible();
+    await expect(page.locator('#settings-access-pct')).toBeVisible();
+
+    await expect(page.locator('#settings-ticket-price')).toHaveValue('8.5');
+    await expect(page.locator('#settings-buffer')).toHaveValue('15');
+
+    await page.fill('#settings-ticket-price', '12.00');
+    await page.fill('#settings-buffer', '30');
+    await page.fill('#settings-vip-pct', '25');
+    await page.fill('#settings-access-pct', '10');
+    await page.click('#settings-save-btn');
+
+    await expect(page.locator('#toast-container')).toContainText('salvate');
+
+    await expect(page.locator('#settings-ticket-price')).toHaveValue('12');
+    await expect(page.locator('#settings-buffer')).toHaveValue('30');
+    await expect(page.locator('#settings-vip-pct')).toHaveValue('25');
+    await expect(page.locator('#settings-access-pct')).toHaveValue('10');
 
     diagnostics();
   });

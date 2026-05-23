@@ -33,6 +33,7 @@ public class FilmDbContext : DbContext
     public DbSet<ShowCancellation> ShowCancellations { get; set; }
     public DbSet<OrdineRefund> OrdineRefunds { get; set; }
     public DbSet<ManualRefundReview> ManualRefundReviews { get; set; }
+    public DbSet<PlatformSettings> PlatformSettings { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

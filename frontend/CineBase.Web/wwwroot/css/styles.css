@@ -783,6 +783,16 @@ html:not(.dark) .table-row-hover:hover {
 }
 
 /* ========================================================================
+   Mobile Menu Navigation Links — full-width blocks with breathing room
+   ======================================================================== */
+
+#mobile-menu .btn-outline-brand:not(.hidden),
+#mobile-menu .btn-gold:not(.hidden) {
+  display: block;
+  width: 100%;
+}
+
+/* ========================================================================
    Pagination & Small Button Hover — works in both themes
    ======================================================================== */
 

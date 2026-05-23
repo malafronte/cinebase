@@ -74,6 +74,7 @@ Riferimenti architetturali 5.2 che restano autorevoli:
 | FASE 5.1 - Fix UX modale copertina film admin | **Completata** | 2026-05-23 | Anteprima e URL copertina editabile nei modali Aggiungi/Modifica Film di `/admin/films`; risolta ambiguità tra upload file e URL manuale; bugfix: il pulsante "Rimuovi copertina" ora funziona anche dopo input manuale dell'URL (registrato listener all'avvio); nuovo test Playwright `filmsAdminCoverPreview`; browser audit **39/39 PASS** |
 | FASE 5.2 - Batch planner show multi-sala | **Completata** | 2026-05-23 | Planner modale con griglia per-sala (slot 10 min), occupancy API con tooltip film sugli slot occupati, validazione sovrapposizione completa, supporto fasce notturne, per-room pricing override, cancellazione rapida dal planner con modale conferma in stile sito; fix timezone per orari CEST; 7 nuovi test backend (SH29-SH35) per occupancy e batch planner, 1 nuovo test Playwright `showsAdminPlanner`; suite backend **500/500 PASS**, browser audit **39/39 PASS** |
 | FASE 5.3 - Fix orari UTC su PDF, email e frontend | **Completata** | 2026-05-23 | Correzione sistematica della gestione date UTC nell'intero codice: `ShowDateTimeFormatter` ripristina conversione UTC→Europe/Rome per PDF/email biglietti; ~30 `new Date(campoUtc)` in 13 file JS migrati a `parseUtcDateTime`; planner batch: confronto occupancy/slot UTC corretto; `parseUtcDate` duplicato rimosso da `acquista.js`; bug latente in `prepare-edge-deploy.mjs` fixato; unit test `parseUtcDateTime` (10 suite) + browser audit test con stringhe bare-UTC (senza `Z`); suite backend **500/500 PASS**, browser audit **40/40 PASS** |
+| FASE 5.4 - Pagina impostazioni piattaforma e parametri globali configurabili | **Completata** | 2026-05-23 | Nuova pagina `/admin/settings` con form per prezzo base default, buffer planner, sovrapprezzo VIP e sconto Access; backend `PlatformSettings` con modello, servizio, endpoint API e migrazione; pricing seat-based reso configurabile da DB; planner show ora carica i default dalle impostazioni; 9 test backend (SET1-SET9) + test Playwright + matrix; icona ingranaggio sidebar admin ora funzionale |
 
 ## Completato in sessione 2026-05-23 (FASE 5.2 - Batch planner show multi-sala)
 
@@ -105,6 +106,40 @@ Riferimenti architetturali 5.2 che restano autorevoli:
 - `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **500/500 PASS, 0 FAIL, 0 SKIP**
 - `npx playwright test -c ../../tests/frontend/playwright.config.cjs` in `frontend/CineBase.Web`: **39/39 PASS, 0 FAIL, 0 SKIP**
 - `node tests/frontend/validate-browser-audit-matrix.cjs`: **passed**
+
+## Completato in sessione 2026-05-23 (FASE 5.4 - Pagina impostazioni piattaforma)
+
+### Pagina impostazioni e parametri globali
+- Nuova pagina `/admin/settings` con form per prezzo base default (8.50 EUR), buffer planner (15 min), sovrapprezzo VIP (20%) e sconto Access (20%)
+- `backend/FilmAPI/Model/PlatformSettings.cs`: entità singleton (Id=1)
+- `backend/FilmAPI/Services/PlatformSettingsService.cs`: `IPlatformSettingsService` con `GetAsync()`/`UpdateAsync()`
+- `backend/FilmAPI/Endpoints/AdminSettingsEndpoints.cs`: `GET/PUT /api/admin/settings` (AdminOnly) con validazione input
+- `backend/FilmAPI/Data/DataSeeder.cs`: `SeedPlatformSettingsAsync` rispetta `DEFAULT_TICKET_PRICE` da env
+- Migrazione EF `AddPlatformSettings` creata e applicata al database
+
+### Pricing reso configurabile
+- `ShowSeatPricingPolicy`: metodi `BuildDefaults`/`BuildDefaultForCategory`/`BuildResolvedPriceMap` accettano `vipPercent`/`accessPercent`
+- `ShowService`: iniettato `IPlatformSettingsService`; `CreateAsync` e `PlanShowsAsync` usano `settings.DefaultBaseTicketPrice` (non più hardcoded `10m`)
+
+### Frontend
+- `settings.html` + `js/pages/settings.js`: nuova pagina admin con form, validazione client e toast feedback
+- `admin-shell.js`: icona ingranaggio → `/admin/settings` (con `data-admin-roles="admin"`)
+- `shows.js`: planner carica default da `PlatformSettings` via `loadPlanSettings()`
+- `api.js`: `getSettings()` e `updateSettings()`
+- `frontend/CineBase.Web/Program.cs`: registrata route `/admin/settings`; `routes.js`, `route-guard.js`, `template-loader.js` aggiornati
+
+### Fix spaziatura mobile menu
+- `template-loader.js` e `navbar-landing.html`: `space-y-1` → `space-y-4` nel container navigazione mobile
+- `styles.css`: regola `#mobile-menu .btn-outline-brand:not(.hidden), #mobile-menu .btn-gold:not(.hidden)` con `display: block; width: 100%`
+
+### Test aggiunti
+- **Backend**: `SettingsIntegrationTests.cs` — 9 test (SET1-SET9): GET default, PUT update, validazione 400, RBAC 401/403, persistenza
+- **Frontend**: mock `state.settings` + test `admin settings page loads and saves platform configuration`
+- **Matrix**: `/admin/settings` 2 stati coperti al 100%
+
+### Verifiche
+- `dotnet test --filter "SettingsIntegrationTests"`: **9/9 PASS**
+- `npm run test:browser:matrix`: **passed** (`/admin/settings` 100%)
 
 ## Completato in sessione 2026-05-23 (FASE 5.3 - Fix orari UTC su PDF, email e frontend)
 

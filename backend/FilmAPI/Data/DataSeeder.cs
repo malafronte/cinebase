@@ -22,6 +22,7 @@ public class DataSeeder
         await BackfillLegacyLocalEmailVerificationAsync();
         await SeedAdminAsync();
         await SeedCategorieAsync();
+        await SeedPlatformSettingsAsync();
         await SeedDevDataAsync();
     }
 
@@ -111,6 +112,33 @@ public class DataSeeder
             _context.Categorie.Add(new Categoria { Nome = nome });
         }
 
+        await _context.SaveChangesAsync();
+    }
+
+    private async Task SeedPlatformSettingsAsync()
+    {
+        if (_context.PlatformSettings.Any())
+            return;
+
+        var rawDefaultTicketPrice = Environment.GetEnvironmentVariable("DEFAULT_TICKET_PRICE");
+        var defaultTicketPrice = !string.IsNullOrWhiteSpace(rawDefaultTicketPrice)
+            && (decimal.TryParse(rawDefaultTicketPrice, NumberStyles.Number, CultureInfo.InvariantCulture, out var price)
+                || decimal.TryParse(rawDefaultTicketPrice, NumberStyles.Number, CultureInfo.GetCultureInfo("it-IT"), out price)
+                || decimal.TryParse(rawDefaultTicketPrice, out price))
+            ? price
+            : 8.50m;
+
+        var settings = new PlatformSettings
+        {
+            Id = 1,
+            DefaultBaseTicketPrice = defaultTicketPrice,
+            DefaultBufferMinutes = 15,
+            VipSurchargePercent = 20m,
+            AccessDiscountPercent = 20m,
+            UpdatedAtUtc = DateTime.UtcNow
+        };
+
+        _context.PlatformSettings.Add(settings);
         await _context.SaveChangesAsync();
     }
 

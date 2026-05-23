@@ -8,10 +8,34 @@ namespace FilmAPI.Services;
 public class ShowService : IShowService
 {
     private readonly FilmDbContext _context;
+    private readonly IPlatformSettingsService _settings;
+    private PlatformSettings? _cachedSettings;
 
-    public ShowService(FilmDbContext context)
+    public ShowService(FilmDbContext context, IPlatformSettingsService settings)
     {
         _context = context;
+        _settings = settings;
+    }
+
+    private async Task<PlatformSettings> GetSettingsAsync()
+    {
+        if (_cachedSettings is null)
+            _cachedSettings = await _settings.GetAsync();
+        return _cachedSettings;
+    }
+
+    private (decimal vipPercent, decimal accessPercent) _pricingPercentages;
+    private bool _percentagesLoaded;
+
+    private async Task<(decimal vipPercent, decimal accessPercent)> GetPricingPercentagesAsync()
+    {
+        if (!_percentagesLoaded)
+        {
+            var settings = await GetSettingsAsync();
+            _pricingPercentages = (settings.VipSurchargePercent, settings.AccessDiscountPercent);
+            _percentagesLoaded = true;
+        }
+        return _pricingPercentages;
     }
 
     public async Task<List<ShowDTO>> GetAllAsync(bool includeCancellationMetadata = false)
@@ -131,7 +155,8 @@ public class ShowService : IShowService
         if (durata <= 0)
             throw new ArgumentException("Durata non valida. Specificare DurataMinutiSnapshot o assicurarsi che il film abbia una durata configurata.");
 
-        var prezzoBase = TicketPriceNormalizer.NormalizeUnitPrice(dto.PrezzoBase ?? 10m);
+        var settings = await GetSettingsAsync();
+        var prezzoBase = TicketPriceNormalizer.NormalizeUnitPrice(dto.PrezzoBase ?? settings.DefaultBaseTicketPrice);
 
         var startAtUtc = dto.StartAtUtc;
         var endAtUtc = startAtUtc.AddMinutes(durata);
@@ -399,7 +424,8 @@ public class ShowService : IShowService
 
     private void ApplySeatPrices(int showId, List<ShowSeatPriceDTO>? seatPrices, decimal fallbackBasePrice)
     {
-        var pricesToPersist = BuildSeatPricesToPersist(showId, seatPrices, fallbackBasePrice);
+        var percentages = GetPricingPercentagesAsync().GetAwaiter().GetResult();
+        var pricesToPersist = BuildSeatPricesToPersist(showId, seatPrices, fallbackBasePrice, percentages.vipPercent, percentages.accessPercent);
         foreach (var seatPrice in pricesToPersist)
         {
             _context.ShowSeatPrices.Add(seatPrice);
@@ -413,8 +439,9 @@ public class ShowService : IShowService
         decimal previousBasePrice,
         decimal fallbackBasePrice)
     {
+        var percentages = GetPricingPercentagesAsync().GetAwaiter().GetResult();
         var existing = existingSeatPrices.ToList();
-        var pricesToPersist = BuildSeatPricesToPersist(showId, seatPrices, existing, previousBasePrice, fallbackBasePrice);
+        var pricesToPersist = BuildSeatPricesToPersist(showId, seatPrices, existing, previousBasePrice, fallbackBasePrice, percentages.vipPercent, percentages.accessPercent);
 
         _context.ShowSeatPrices.RemoveRange(existing);
         foreach (var seatPrice in pricesToPersist)
@@ -423,9 +450,9 @@ public class ShowService : IShowService
         }
     }
 
-    private static IReadOnlyList<ShowSeatPrice> BuildSeatPricesToPersist(int showId, List<ShowSeatPriceDTO>? seatPrices, decimal fallbackBasePrice)
+    private IReadOnlyList<ShowSeatPrice> BuildSeatPricesToPersist(int showId, List<ShowSeatPriceDTO>? seatPrices, decimal fallbackBasePrice, decimal vipPercent, decimal accessPercent)
     {
-        return BuildSeatPricesToPersist(showId, seatPrices, existingSeatPrices: null, previousBasePrice: fallbackBasePrice, fallbackBasePrice);
+        return BuildSeatPricesToPersist(showId, seatPrices, existingSeatPrices: null, previousBasePrice: fallbackBasePrice, fallbackBasePrice, vipPercent, accessPercent);
     }
 
     private static IReadOnlyList<ShowSeatPrice> BuildSeatPricesToPersist(
@@ -433,7 +460,9 @@ public class ShowService : IShowService
         List<ShowSeatPriceDTO>? seatPrices,
         IReadOnlyCollection<ShowSeatPrice>? existingSeatPrices,
         decimal previousBasePrice,
-        decimal fallbackBasePrice)
+        decimal fallbackBasePrice,
+        decimal vipPercent,
+        decimal accessPercent)
     {
         if (seatPrices == null || seatPrices.Count == 0)
         {
@@ -448,7 +477,7 @@ public class ShowService : IShowService
                     .OrderBy(sp => (int)sp.SeatCategory)
                     .ToList();
 
-            return ShowSeatPricingPolicy.BuildDefaults(showId, fallbackBasePrice);
+            return ShowSeatPricingPolicy.BuildDefaults(showId, fallbackBasePrice, vipPercent, accessPercent);
         }
 
         var pricesByCategory = new Dictionary<SeatCategory, decimal>();
@@ -469,8 +498,8 @@ public class ShowService : IShowService
         }
 
         var defaultSource = existingSeatPrices is not null
-            ? BuildDefaultSourceMap(existingSeatPrices, previousBasePrice, fallbackBasePrice)
-            : ShowSeatPricingPolicy.BuildDefaults(showId, fallbackBasePrice)
+            ? BuildDefaultSourceMap(existingSeatPrices, previousBasePrice, fallbackBasePrice, vipPercent, accessPercent)
+            : ShowSeatPricingPolicy.BuildDefaults(showId, fallbackBasePrice, vipPercent, accessPercent)
                 .ToDictionary(sp => sp.SeatCategory, sp => sp.PrezzoBase);
 
         foreach (var category in ShowSeatPricingPolicy.SupportedCategories)
@@ -494,9 +523,11 @@ public class ShowService : IShowService
     private static Dictionary<SeatCategory, decimal> BuildDefaultSourceMap(
         IReadOnlyCollection<ShowSeatPrice> existingSeatPrices,
         decimal previousBasePrice,
-        decimal fallbackBasePrice)
+        decimal fallbackBasePrice,
+        decimal vipPercent,
+        decimal accessPercent)
     {
-        var previousDefaults = ShowSeatPricingPolicy.BuildResolvedPriceMap(existingSeatPrices, previousBasePrice);
+        var previousDefaults = ShowSeatPricingPolicy.BuildResolvedPriceMap(existingSeatPrices, previousBasePrice, vipPercent, accessPercent);
         var newDefaults = ShowSeatPricingPolicy.BuildResolvedPriceMap(null, fallbackBasePrice);
 
         return ShowSeatPricingPolicy.SupportedCategories.ToDictionary(
@@ -551,6 +582,7 @@ public class ShowService : IShowService
     public async Task<BatchShowPlanResultDTO> PlanShowsAsync(BatchShowPlanRequestDTO request)
     {
         var result = new BatchShowPlanResultDTO();
+        var settings = await GetSettingsAsync();
 
         var film = await _context.Films.FindAsync(request.FilmId);
         if (film is null)
@@ -588,7 +620,7 @@ public class ShowService : IShowService
                 entry.StartAtUtc = DateTime.SpecifyKind(entry.StartAtUtc, DateTimeKind.Utc);
 
             var endAtUtc = entry.StartAtUtc.AddMinutes(film.Durata);
-            var prezzoBase = TicketPriceNormalizer.NormalizeUnitPrice(entry.PrezzoBase ?? 10m);
+            var prezzoBase = TicketPriceNormalizer.NormalizeUnitPrice(entry.PrezzoBase ?? settings.DefaultBaseTicketPrice);
 
             var overlappingShow = await _context.Shows
                 .Where(s => s.SalaId == entry.SalaId

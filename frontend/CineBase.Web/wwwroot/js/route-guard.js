@@ -8,7 +8,8 @@ var RouteGuard = (function () {
     PRENOTAZIONE_PAGAMENTO: 'PRENOTAZIONE_PAGAMENTO', PRENOTAZIONE_ESITO: 'PRENOTAZIONE_ESITO', ADMIN: 'ADMIN',
     ADMIN_FILMS: 'ADMIN_FILMS', ADMIN_REGISTI: 'ADMIN_REGISTI', ADMIN_CINEMA: 'ADMIN_CINEMA', ADMIN_SHOWS: 'ADMIN_SHOWS',
     ADMIN_CATEGORIE: 'ADMIN_CATEGORIE', ADMIN_SALE: 'ADMIN_SALE', ADMIN_CREDITO: 'ADMIN_CREDITO', ADMIN_BIGLIETTI: 'ADMIN_BIGLIETTI',
-    ADMIN_UTENTI: 'ADMIN_UTENTI', ADMIN_RIMBORSI: 'ADMIN_RIMBORSI'
+    ADMIN_UTENTI: 'ADMIN_UTENTI', ADMIN_RIMBORSI: 'ADMIN_RIMBORSI',
+    ADMIN_SETTINGS: 'ADMIN_SETTINGS'
   };
 
   var publicRoles = ['anonimo', 'user', 'cinemastaff', 'poweruser', 'admin'];
@@ -47,6 +48,7 @@ var RouteGuard = (function () {
   PAGE_PERMISSIONS[N.ADMIN_BIGLIETTI] = { roles: backofficeRoles, authRequired: true };
   PAGE_PERMISSIONS[N.ADMIN_UTENTI] = { roles: ['admin'], authRequired: true };
   PAGE_PERMISSIONS[N.ADMIN_RIMBORSI] = { roles: powerRoles, authRequired: true };
+  PAGE_PERMISSIONS[N.ADMIN_SETTINGS] = { roles: ['admin'], authRequired: true };
 
   var AUTH_READY_EVENT = 'auth:ready';
   var guardState = {

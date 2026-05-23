@@ -2,6 +2,47 @@
 
 ## 2026-05-23
 
+### Iterazione 5.3 - FASE 5.4 completata: pagina impostazioni piattaforma con parametri globali configurabili
+
+#### Added - Modello dati e backend PlatformSettings
+- `backend/FilmAPI/Model/PlatformSettings.cs`: nuova entità singleton con `DefaultBaseTicketPrice`, `DefaultBufferMinutes`, `VipSurchargePercent`, `AccessDiscountPercent`, `UpdatedAtUtc`
+- `backend/FilmAPI/Data/FilmDbContext.cs`: aggiunto `DbSet<PlatformSettings>`
+- `backend/FilmAPI/Services/PlatformSettingsService.cs`: `IPlatformSettingsService` con `GetAsync()` e `UpdateAsync()`
+- `backend/FilmAPI/Endpoints/AdminSettingsEndpoints.cs`: `GET /api/admin/settings` (AdminOnly) e `PUT /api/admin/settings` (AdminOnly) con validazione
+- `backend/FilmAPI/Data/DataSeeder.cs`: `SeedPlatformSettingsAsync` crea riga default (Id=1) al primo avvio, rispettando `DEFAULT_TICKET_PRICE` da env
+- Migrazione EF `AddPlatformSettings` creata e applicata al database
+
+#### Changed - Pricing reso configurabile dalle impostazioni
+- `backend/FilmAPI/Services/ShowSeatPricingPolicy.cs`: `BuildDefaults`, `BuildDefaultForCategory`, `BuildResolvedPriceMap` ora accettano `vipPercent` e `accessPercent` come parametri configurabili (default 20%)
+- `backend/FilmAPI/Services/ShowService.cs`: iniettato `IPlatformSettingsService`; `CreateAsync` e `PlanShowsAsync` usano `settings.DefaultBaseTicketPrice` invece di `10m` hardcoded; metodi privati `BuildSeatPricesToPersist` e `BuildDefaultSourceMap` propagano `vipPercent`/`accessPercent`
+
+#### Added - Frontend pagina impostazioni
+- `frontend/CineBase.Web/wwwroot/settings.html`: nuova pagina admin `/admin/settings` con form per prezzo base default, buffer planner, sovrapprezzo VIP e sconto Access
+- `frontend/CineBase.Web/wwwroot/js/pages/settings.js`: logica pagina con load/save via API, validazione client-side e toast di feedback
+- `frontend/CineBase.Web/Program.cs`: registrata route `/admin/settings` → `settings.html`, aggiunto `settings.html` ai legacy path bloccati
+- `frontend/CineBase.Web/wwwroot/js/routes.js`: aggiunta `ADMIN_SETTINGS` con canonical `/admin/settings`
+- `frontend/CineBase.Web/wwwroot/js/route-guard.js`: `ADMIN_SETTINGS` richiede ruolo `admin`
+- `frontend/CineBase.Web/wwwroot/js/template-loader.js`: aggiunta `ADMIN_SETTINGS` agli `adminShellRouteNames`
+- `frontend/CineBase.Web/wwwroot/js/admin-shell.js`: l'icona ingranaggio in fondo alla sidebar ora punta a `/admin/settings` (con `data-admin-roles="admin"`); aggiunto path e PAGE_TITLES
+- `frontend/CineBase.Web/wwwroot/js/api.js`: aggiunti `getSettings()` e `updateSettings()`
+
+#### Changed - Planner show usa i default da impostazioni
+- `frontend/CineBase.Web/wwwroot/js/pages/shows.js`: `openPlanModal` ora popola buffer, prezzo base, VIP% e Access% dai valori di `PlatformSettings` caricati all'avvio; aggiunta `loadPlanSettings()` chiamata in `DOMContentLoaded`
+
+#### Added - Test automatici
+- `tests/backend/Integration/SettingsIntegrationTests.cs`: 9 test (SET1-SET9) — GET default, PUT update, validazione input (prezzo negativo, buffer fuori range), RBAC (PowerUser→403, User→403, anonimo→401), persistenza valori dopo update
+- `tests/frontend/browser-audit.spec.cjs`: aggiunto mock `state.settings` con route `GET/PUT /admin/settings`; nuovo test `admin settings page loads and saves platform configuration` — verifica render con valori default, compilazione form, salvataggio, toast successo e valori aggiornati
+- `tests/frontend/browser-audit.matrix.cjs`: aggiunto `adminSettings` con stati `page-render` e `save-flow` su `/admin/settings` (importance `high`, coverage 100%)
+
+#### Fixed - Spaziatura mobile menu tra Programmazione e Area Admin
+- `frontend/CineBase.Web/wwwroot/js/template-loader.js`: `space-y-1` → `space-y-4` nel container navigazione mobile
+- `frontend/CineBase.Web/wwwroot/components/navbar-landing.html`: stesso fix
+- `frontend/CineBase.Web/wwwroot/css/styles.css`: aggiunto `#mobile-menu .btn-outline-brand:not(.hidden), #mobile-menu .btn-gold:not(.hidden)` con `display: block; width: 100%` per forzare full-width su mobile
+
+#### Verified
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~SettingsIntegrationTests"`: **9/9 PASS**
+- `npm run test:browser:matrix` in `frontend/CineBase.Web`: **passed** (`/admin/settings` 100% coverage)
+
 ### Iterazione 5.3 - FASE 5.2 completata: batch planner show multi-sala con occupancy, tooltip e cancellazione rapida
 
 #### Added - Batch planner show multi-sala

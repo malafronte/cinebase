@@ -40,6 +40,7 @@ Portare CineBase da uno stato "funzionante ma poco hardenizzato" a uno stato in 
 | FASE 5.1 - Fix UX modale copertina film admin | **Completata** | 2026-05-23 | Anteprima e URL copertina editabile nei modali Aggiungi/Modifica Film di `/admin/films`; risolta ambiguità tra upload file e URL manuale |
 | FASE 5.2 - Batch planner show multi-sala | **Completata** | 2026-05-23 | Planner modale con griglia per-sala (slot 10 min), occupancy API con tooltip film sugli slot occupati, validazione sovrapposizione completa, supporto fasce notturne, per-room pricing override, cancellazione rapida dal planner con modale conferma in stile sito; fix timezone per orari CEST; suite backend **493/493 PASS**, browser audit **37/37 PASS** |
 | FASE 5.3 - Fix orari UTC su PDF, email e tutto il frontend | **Completata** | 2026-05-23 | Correzione sistematica gestione date UTC: `ShowDateTimeFormatter` ripristina UTC→Europe/Rome per PDF/email; ~30 `new Date()` in 13 file JS → `parseUtcDateTime()`; planner grid occupancy UTC corretto; `parseUtcDate` duplicato rimosso; bug latente `prepare-edge-deploy.mjs` fixato; 10 suite unit test `parseUtcDateTime` + browser audit con bare-UTC; suite backend **500/500 PASS**, browser audit **40/40 PASS** |
+| FASE 5.4 - Pagina impostazioni piattaforma e parametri globali configurabili | **Completata** | 2026-05-23 | Nuova pagina `/admin/settings` con form per prezzo base default, buffer planner, sovrapprezzo VIP e sconto Access; backend `PlatformSettings` con modello, servizio, endpoint API AdminOnly, migrazione e seed; pricing seat-based reso configurabile da DB; planner show carica default dalle impostazioni; icona ingranaggio sidebar ora funzionale; fix spaziatura mobile menu tra Programmazione e Area Admin; 9 test backend (SET1-SET9) + test Playwright + matrix |
 
 ---
 
@@ -758,6 +759,8 @@ La sequenza consigliata per ridurre rischio e rework è:
 8. FASE 5
 9. FASE 5.1
 10. FASE 5.2
+11. FASE 5.3
+12. FASE 5.4
 
 Il motivo è semplice:
 
@@ -772,6 +775,7 @@ Al termine della 5.3 il progetto dovrebbe avere:
 - frontend con superficie XSS sensibilmente ridotta;
 - header di sicurezza coerenti su ASP.NET host e deploy edge/static;
 - ticketing con listino base configurabile per tipologia posto e per show, separato dal futuro layer di campagne promo, coupon e loyalty;
+- pagina impostazioni piattaforma con parametri globali (prezzo base, buffer planner, sovrapprezzo VIP, sconto Access) configurabili da admin e usati come default operativi;
 - segreti JWT obbligatori e niente fallback deboli;
 - refresh token non più persistiti in chiaro;
 - modello auth target del tutorial `5.6.3.1` applicato o pronto all'ultimo miglio con rischio residuo molto ridotto;
@@ -833,6 +837,114 @@ Correggere la gestione delle date UTC nell'intero codice: il backend serializza 
 - **`TicketIntegrationTests.cs`**: seed data corretto da wall-clock 20:15 a 18:15 UTC (= 20:15 Italy CEST). Assertion PDF invariata.
 - **Nuovi test**: `parse-utc-datetime.test.cjs` (10 suite), browser audit `utc date handling` (1 test), helper `stripZ()`, matrix aggiornata con `utcDateHandling`.
 - **Suite completa**: backend **500/500 PASS, 0 FAIL, 0 SKIP**; Playwright **40/40 PASS, 0 FAIL, 0 SKIP**; unit test parseUtcDateTime **10/10 PASS**; matrix validation **passed**.
+
+---
+
+## FASE 5.4 - Pagina impostazioni piattaforma e parametri globali configurabili
+
+## Scopo
+
+Rendere funzionale l'icona ingranaggio (Settings) nella sidebar admin, introducendo una pagina di configurazione dei parametri globali della piattaforma: prezzo base default dei biglietti, buffer minuti per il planner "Pianifica Show", percentuali di sovrapprezzo VIP e sconto Access. I valori configurati vengono usati come default operativi in tutto il sistema.
+
+## Contesto
+
+- L'icona ingranaggio nella sidebar admin puntava a `#` ed era inutilizzabile
+- Il prezzo base default era hardcoded a `10m` in `ShowService.CreateAsync` e `PlanShowsAsync`
+- Le percentuali VIP (+20%) e Access (-20%) erano hardcoded in `ShowSeatPricingPolicy`
+- Il buffer del planner era hardcoded a `15` in `openPlanModal()` e `getPlanConfig()`
+
+## Attività
+
+### Backend
+- Creare entità `PlatformSettings` (singleton Id=1) con `DefaultBaseTicketPrice`, `DefaultBufferMinutes`, `VipSurchargePercent`, `AccessDiscountPercent`, `UpdatedAtUtc`
+- Aggiungere `DbSet<PlatformSettings>` al `FilmDbContext`
+- Implementare `IPlatformSettingsService` con `GetAsync()` (auto-crea default) e `UpdateAsync()`
+- Esporre endpoint `GET/PUT /api/admin/settings` (AdminOnly) con validazione
+- Aggiornare `DataSeeder` per seed default al primo avvio
+- Rendere configurabili `vipPercent`/`accessPercent` in `ShowSeatPricingPolicy`
+- Aggiornare `ShowService` per usare `IPlatformSettingsService`
+
+### Frontend
+- Creare `settings.html` + `js/pages/settings.js` con form e toast feedback
+- Registrare route in `Program.cs`, `routes.js`, `route-guard.js`, `template-loader.js`
+- Icona ingranaggio sidebar con `href` reale e visibilità Admin-only
+- Planner show carica default da `PlatformSettings`
+- `api.js`: `getSettings()` e `updateSettings()`
+
+### Fix spaziatura mobile menu
+- `space-y-1` → `space-y-4` in `template-loader.js` e `navbar-landing.html`
+- Regola CSS full-width per bottoni mobile menu
+
+## Criteri di accettazione
+
+- `/admin/settings` accessibile solo Admin
+- Form carica valori correnti e valida input
+- Salvataggio persiste i valori e mostra conferma
+- Nuovi show e planner usano i default configurati
+- Icona ingranaggio sidebar funzionale
+- Bottoni mobile menu con spaziatura adeguata
+
+## Esito
+
+### Backend
+- `backend/FilmAPI/Model/PlatformSettings.cs`: entità singleton con `Id=1`
+- `backend/FilmAPI/Services/PlatformSettingsService.cs`: `IPlatformSettingsService` + implementazione
+- `backend/FilmAPI/Endpoints/AdminSettingsEndpoints.cs`: `GET/PUT /api/admin/settings` con DTO `UpdatePlatformSettingsDTO`
+- `backend/FilmAPI/Program.cs`: registrato servizio + endpoint `MapAdminSettingsEndpoints()`
+- `backend/FilmAPI/Data/DataSeeder.cs`: `SeedPlatformSettingsAsync()` rispetta `DEFAULT_TICKET_PRICE` env
+- `backend/FilmAPI/Services/ShowSeatPricingPolicy.cs`: metodi estesi con `vipPercent`/`accessPercent` configurabili
+- `backend/FilmAPI/Services/ShowService.cs`: iniettato `IPlatformSettingsService`; campi cached; `CreateAsync`/`PlanShowsAsync` usano `settings.DefaultBaseTicketPrice`; metodi privati propagano `vipPercent`/`accessPercent`
+- Migrazione EF `AddPlatformSettings` creata e applicata (tabella `PlatformSettings`)
+
+### Frontend
+- `settings.html` + `js/pages/settings.js`: pagina admin con form card-elevated, 4 input, validazione client, toast
+- `frontend/CineBase.Web/Program.cs`: `PageRoute("/admin/settings", "settings.html")` + legacy path bloccato
+- `routes.js`: `ADMIN_SETTINGS` con canonical `/admin/settings`
+- `route-guard.js`: `ADMIN_SETTINGS` → solo admin
+- `template-loader.js`: `ADMIN_SETTINGS` in `adminShellRouteNames`
+- `admin-shell.js`: icona ingranaggio → `/admin/settings` (con `data-admin-roles="admin"`)
+- `api.js`: `getSettings()` e `updateSettings()`
+- `shows.js`: `planSettingsCache` + `loadPlanSettings()`; planner popola buffer/prezzo/VIP%/Access% da cache
+
+### Fix mobile menu
+- `template-loader.js` + `navbar-landing.html`: `space-y-1` → `space-y-4`
+- `styles.css`: `#mobile-menu .btn-outline-brand:not(.hidden), #mobile-menu .btn-gold:not(.hidden)` → `display: block; width: 100%`
+
+### Test
+- `tests/backend/Integration/SettingsIntegrationTests.cs`: 9 test (SET1-SET9) — GET, PUT, validazione, RBAC, persistenza
+- `tests/frontend/browser-audit.spec.cjs`: mock `state.settings` + route handler + test `admin settings page loads and saves platform configuration`
+- `tests/frontend/browser-audit.matrix.cjs`: `/admin/settings` 2 stati, 100% coverage
+
+### Verifiche
+- `dotnet test --filter "SettingsIntegrationTests"`: **9/9 PASS**
+- `npm run test:browser:matrix`: **passed** (`/admin/settings` 100%)
+
+## File modificati
+
+| File | Modifica |
+| --- | --- |
+| `backend/FilmAPI/Model/PlatformSettings.cs` | Nuova entità |
+| `backend/FilmAPI/Data/FilmDbContext.cs` | `DbSet<PlatformSettings>` |
+| `backend/FilmAPI/Services/PlatformSettingsService.cs` | Nuovo servizio |
+| `backend/FilmAPI/Endpoints/AdminSettingsEndpoints.cs` | Nuovi endpoint |
+| `backend/FilmAPI/Program.cs` | Registrazione servizio + endpoint |
+| `backend/FilmAPI/Data/DataSeeder.cs` | `SeedPlatformSettingsAsync` |
+| `backend/FilmAPI/Services/ShowSeatPricingPolicy.cs` | Parametri VIP/Access configurabili |
+| `backend/FilmAPI/Services/ShowService.cs` | Default price da DB |
+| `frontend/CineBase.Web/wwwroot/settings.html` | Nuova pagina |
+| `frontend/CineBase.Web/wwwroot/js/pages/settings.js` | Logica pagina |
+| `frontend/CineBase.Web/Program.cs` | Route `/admin/settings` |
+| `frontend/CineBase.Web/wwwroot/js/routes.js` | `ADMIN_SETTINGS` |
+| `frontend/CineBase.Web/wwwroot/js/route-guard.js` | Permesso admin |
+| `frontend/CineBase.Web/wwwroot/js/template-loader.js` | Route + fix mobile |
+| `frontend/CineBase.Web/wwwroot/js/admin-shell.js` | Icona sidebar |
+| `frontend/CineBase.Web/wwwroot/js/api.js` | `getSettings`/`updateSettings` |
+| `frontend/CineBase.Web/wwwroot/js/pages/shows.js` | Planner default da impostazioni |
+| `frontend/CineBase.Web/wwwroot/components/navbar-landing.html` | Fix mobile menu |
+| `frontend/CineBase.Web/wwwroot/css/styles.css` | CSS mobile menu |
+| `tests/backend/Integration/SettingsIntegrationTests.cs` | 9 test backend |
+| `tests/frontend/browser-audit.spec.cjs` | Test Playwright |
+| `tests/frontend/browser-audit.matrix.cjs` | Entry matrix |
 
 ## Riferimenti
 

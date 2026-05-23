@@ -54,7 +54,8 @@ var removedLegacyPagePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCas
     "/ricarica-credito.html",
     "/validazione-biglietti.html",
     "/utenti.html",
-    "/refund-review.html"
+    "/refund-review.html",
+    "/settings.html"
 };
 
 app.Use(async (context, next) =>
@@ -104,7 +105,8 @@ MapPages(
     new PageRoute("/admin/credito/ricariche", "ricarica-credito.html"),
     new PageRoute("/admin/biglietti/validazione", "validazione-biglietti.html"),
     new PageRoute("/admin/utenti", "utenti.html"),
-    new PageRoute("/admin/rimborsi/revisioni", "refund-review.html")
+    new PageRoute("/admin/rimborsi/revisioni", "refund-review.html"),
+    new PageRoute("/admin/settings", "settings.html")
 );
 
 app.Run();

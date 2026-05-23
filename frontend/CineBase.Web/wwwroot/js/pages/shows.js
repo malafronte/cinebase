@@ -1,6 +1,7 @@
 let allCinemas = [];
 let allFilms = [];
 let allSale = [];
+let planSettingsCache = null;
 let currentPage = 1;
 const pageSize = 10;
 let totalPages = 1;
@@ -256,7 +257,7 @@ function renderTextMessage(container, text, className) {
 document.addEventListener('DOMContentLoaded', async () => {
   currentRole = getCurrentRole();
   setupStaticControls();
-  await Promise.all([loadCinemas(), loadFilms()]);
+  await Promise.all([loadCinemas(), loadFilms(), loadPlanSettings()]);
   populateFilterCinemas();
   populateShowCinemaSelect();
   populateShowFilmSelect();
@@ -1525,8 +1526,19 @@ function openPlanModal() {
   document.getElementById('plan-submit-btn').disabled = true;
   document.getElementById('plan-date-from').value = '';
   document.getElementById('plan-date-to').value = '';
-  document.getElementById('plan-buffer').value = '15';
-  document.getElementById('plan-prezzo').value = '';
+  document.getElementById('plan-buffer').value = planSettingsCache ? planSettingsCache.defaultBufferMinutes : '15';
+  document.getElementById('plan-prezzo').value = planSettingsCache && planSettingsCache.defaultBaseTicketPrice
+    ? String(planSettingsCache.defaultBaseTicketPrice) : '';
+  document.getElementById('plan-vip-pct').value = planSettingsCache ? planSettingsCache.vipSurchargePercent : '20';
+  document.getElementById('plan-access-pct').value = planSettingsCache ? planSettingsCache.accessDiscountPercent : '20';
+}
+
+async function loadPlanSettings() {
+  try {
+    planSettingsCache = await API.getSettings();
+  } catch {
+    planSettingsCache = null;
+  }
 }
 
 function closePlanModal() {

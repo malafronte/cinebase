@@ -32,7 +32,8 @@ var Routes = (function () {
     ADMIN_CREDITO: 'ADMIN_CREDITO',
     ADMIN_BIGLIETTI: 'ADMIN_BIGLIETTI',
     ADMIN_UTENTI: 'ADMIN_UTENTI',
-    ADMIN_RIMBORSI: 'ADMIN_RIMBORSI'
+    ADMIN_RIMBORSI: 'ADMIN_RIMBORSI',
+    ADMIN_SETTINGS: 'ADMIN_SETTINGS'
   };
 
   // Canonical URL patterns used by clean frontend routes
@@ -67,6 +68,7 @@ var Routes = (function () {
   CANONICAL[N.ADMIN_BIGLIETTI] = '/admin/biglietti/validazione';
   CANONICAL[N.ADMIN_UTENTI] = '/admin/utenti';
   CANONICAL[N.ADMIN_RIMBORSI] = '/admin/rimborsi/revisioni';
+  CANONICAL[N.ADMIN_SETTINGS] = '/admin/settings';
 
   function normalizePathname(pathname) {
     var key = (pathname || '/').toLowerCase();
