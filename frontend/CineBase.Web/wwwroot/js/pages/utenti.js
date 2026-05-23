@@ -121,13 +121,13 @@
 
   function formatDate(iso) {
     if (!iso) return '-';
-    var d = new Date(iso);
+    var d = parseUtcDateTime(iso);
     return d.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric' });
   }
 
   function formatDateTime(iso) {
     if (!iso) return '-';
-    var d = new Date(iso);
+    var d = parseUtcDateTime(iso);
     return d.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric' }) +
       ' ' + d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
   }

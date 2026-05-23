@@ -159,7 +159,7 @@ function renderReviews(items) {
   items.forEach((item) => {
     const reasonBadge = REASON_BADGES[item.reasonCode] || { bg: 'bg-gray-100', text: 'text-gray-600', label: item.reasonCode };
     const statusBadge = STATUS_BADGES[item.status] || { bg: 'bg-gray-100', text: 'text-gray-600', label: item.status };
-    const showDate = item.showStartAtUtc ? new Date(item.showStartAtUtc).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '-';
+    const showDate = item.showStartAtUtc ? parseUtcDateTime(item.showStartAtUtc).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '-';
 
     const row = document.createElement('tr');
     row.className = 'hover:bg-brand-surface-container/50 cursor-pointer';
@@ -313,7 +313,7 @@ async function openDetail(reviewId) {
     title.textContent = item.filmTitolo || 'Show';
     const subtitle = document.createElement('p');
     subtitle.className = 'text-sm text-brand-on-surface-variant';
-    subtitle.textContent = `${item.cinemaNome || ''} · ${new Date(item.showStartAtUtc).toLocaleString('it-IT')}`;
+    subtitle.textContent = `${item.cinemaNome || ''} · ${parseUtcDateTime(item.showStartAtUtc).toLocaleString('it-IT')}`;
     header.append(title, subtitle);
 
     const detailsGrid = document.createElement('div');

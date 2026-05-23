@@ -45,6 +45,52 @@
 - `npx playwright test -c ../../tests/frontend/playwright.config.cjs` in `frontend/CineBase.Web`: **39/39 PASS, 0 FAIL, 0 SKIP**
 - `node tests/frontend/validate-browser-audit-matrix.cjs`: **passed**
 
+### Iterazione 5.3 - FASE 5.3 completata: fix orari UTC su PDF, email e tutto il frontend
+
+#### Fixed - ShowDateTimeFormatter ripristina conversione UTC → Europe/Rome
+- `backend/FilmAPI/Services/ShowDateTimeFormatter.cs`: ripristinata conversione timezone per biglietti PDF ed email; il commento precedente "Show times are stored as cinema-local wall-clock" era sbagliato — il frontend converte già in UTC via `.toISOString()`. Risoluzione cross-platform: prova `Europe/Rome` (IANA/Linux), `W. Europe Standard Time` (Windows), fallback su ricerca per offset UTC+1 con DST.
+
+#### Fixed - ~30 `new Date(campoUtc)` migrati a `parseUtcDateTime()` in 13 file JS
+- Tutti i campi UTC dal backend venivano interpretati come ora locale da `new Date()`, causando uno shift di 2 ore in Italia (CEST). La funzione `parseUtcDateTime` in `utils.js` esisteva ma era usata solo in pochi file:
+  - `esito-acquisto.js` — 2 occorrenze (order date, email sent date)
+  - `pagamento.js` — 1 occorrenza (order date)
+  - `home.js` — 3 occorrenze (featured shows filter, release date) — **BUG 3**
+  - `dashboard.js` — 3 occorrenze (show date, isUpcoming, sorting)
+  - `validazione-biglietti.js` — 3 occorrenze (startAtUtc ×2, validatoAtUtc)
+  - `refund-review.js` — 2 occorrenze (showStartAtUtc)
+  - `profilo.js` — 7 occorrenze (linkedAtUtc, lastLoginAtUtc, createdAtUtc, startAtUtc ×2, validatoAtUtc, passwordChangedAtUtc)
+  - `my-cinemas.js` — `formatLocalTime()` → `parseUtcDateTime()`
+  - `utenti.js` — `formatDate()` / `formatDateTime()` → `parseUtcDateTime()`
+  - `programmazione.js` — `formatDateTimeLocal()` → `parseUtcDateTime()`
+  - `scheda-film.js` — `formatLocalTime()` → `parseUtcDateTime()`
+  - `shows.js` — 6 occorrenze (sorting, cancelledAtUtc, 4 confronti planner occupancy) — **BUG 2**
+
+#### Fixed - Planner batch: confronto date locali vs UTC (BUG 2)
+- `isSlotOccupied()`, `getExistingOccupant()`, `togglePlanSlot()`: le date occupancy dal backend venivano confrontate con slot locali usando `new Date()` (interpretazione locale), causando uno sfasamento di 2 ore nella griglia di occupazione. Ora usano `parseUtcDateTime()` per interpretare correttamente i valori UTC.
+
+#### Fixed - Bug filtro 7 giorni su home (BUG 3)
+- `home.js:63-64`: `new Date(show.startAtUtc)` interpretava come locale; ora `parseUtcDateTime()` garantisce confronto corretto con `new Date()` (ora corrente) e `next7Days`.
+
+#### Fixed - `parseUtcDate` duplicato rimosso da `acquista.js` (ISSUE 5)
+- Rimossa la funzione `parseUtcDate` locale identica a `parseUtcDateTime`; tutte le occorrenze (`scadeAtUtc`, `seatMap.startAtUtc`) migrate a `parseUtcDateTime`.
+
+#### Fixed - Bug latente in `prepare-edge-deploy.mjs`
+- `formatDateTime()` (codice morto, mai chiamata): `new Date(dateValue)` → ora usa il pattern `parseUtcDateTime` per forzare parsing UTC prima di formattare in `Europe/Rome`.
+
+#### Fixed - Seed data test `TicketIntegrationTests.cs`
+- `StartAtUtc = new DateTime(2026, 5, 12, 18, 15, 0, DateTimeKind.Utc)` (18:15 UTC = 20:15 Italy CEST); prima era `20:15` wall-clock con `Unspecified` kind. Assertion PDF invariata: `"Data e ora show: 12/05/2026 20:15"`.
+
+#### Added - Test automatici per la fix UTC
+- `tests/frontend/unit/parse-utc-datetime.test.cjs`: **10 suite di test** per `parseUtcDateTime` — parsing bare-ISO come UTC, regressione `new Date()` vs `parseUtcDateTime()`, tutti i campi UTC del backend reale
+- `tests/frontend/browser-audit.spec.cjs`: nuovo test `utc date handling displays correct time across dashboard and profilo with bare UTC strings` — mocka API **senza suffisso Z** (simulazione fedele del backend) e verifica formattazione date su dashboard e profilo; helper `stripZ()` per convertire mock Z-suffixed → bare-ISO
+- `tests/frontend/browser-audit.matrix.cjs`: aggiunto `utcDateHandling` con stati `utc-date-display` su `/admin` e `/account`
+
+#### Verified
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **500/500 PASS, 0 FAIL, 0 SKIP**
+- `npx playwright test -c ../../tests/frontend/playwright.config.cjs` in `frontend/CineBase.Web`: **40/40 PASS, 0 FAIL, 0 SKIP**
+- `node tests/frontend/unit/parse-utc-datetime.test.cjs`: **10/10 PASS**
+- `node tests/frontend/validate-browser-audit-matrix.cjs`: **passed**
+
 ---
 
 ## 2026-05-22

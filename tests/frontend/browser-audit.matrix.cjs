@@ -34,7 +34,8 @@ const auditTests = Object.freeze({
   resetPassword: 'reset password page covers missing token, validation and success state',
   socialLoginComplete: 'social login completion covers missing code, legal acceptance and redirect',
   legalPages: 'legal pages render shared layout and injected content',
-  deletionConfirmation: 'account deletion confirmation page covers invalid and successful token states'
+  deletionConfirmation: 'account deletion confirmation page covers invalid and successful token states',
+  utcDateHandling: 'utc date handling displays correct time across dashboard and profilo with bare UTC strings'
 });
 
 const pageStateMatrix = [
@@ -52,7 +53,8 @@ const pageStateMatrix = [
       { id: 'orders-pagination', description: 'orders section pagination', coveredBy: [auditTests.profileSecurity] },
       { id: 'tickets-pagination', description: 'tickets section pagination', coveredBy: [auditTests.profileSecurity] },
       { id: 'export-data', description: 'personal data export flow', coveredBy: [auditTests.profileSecurity] },
-      { id: 'delete-account-confirmation', description: 'account deletion modal confirmation flow', coveredBy: [auditTests.profileSecurity] }
+      { id: 'delete-account-confirmation', description: 'account deletion modal confirmation flow', coveredBy: [auditTests.profileSecurity] },
+      { id: 'utc-date-display', description: 'order dates displayed correctly with bare UTC strings from backend', coveredBy: [auditTests.utcDateHandling] }
     ]
   },
   {
@@ -239,7 +241,8 @@ const pageStateMatrix = [
     targetCoverage: 0.7,
     states: [
       { id: 'kpi-render', description: 'overview KPI cards render', coveredBy: [auditTests.dashboard] },
-      { id: 'upcoming-shows-list', description: 'upcoming shows table render', coveredBy: [auditTests.dashboard] }
+      { id: 'upcoming-shows-list', description: 'upcoming shows table render', coveredBy: [auditTests.dashboard] },
+      { id: 'utc-date-display', description: 'show dates displayed correctly with bare UTC strings from backend', coveredBy: [auditTests.utcDateHandling] }
     ]
   },
   {

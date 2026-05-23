@@ -527,7 +527,7 @@ async function loadShowsForAuthorizedCinemas(baseParams) {
   const responses = await Promise.all(requests);
   const shows = responses
     .flatMap(response => normalizePaged(response).items)
-    .sort((a, b) => new Date(a.startAtUtc || 0) - new Date(b.startAtUtc || 0));
+    .sort((a, b) => (parseUtcDateTime(a.startAtUtc) || 0) - (parseUtcDateTime(b.startAtUtc) || 0));
 
   totalShowsCount = shows.length;
   totalPages = Math.max(1, Math.ceil(totalShowsCount / pageSize));
@@ -1364,7 +1364,7 @@ function renderCancellationDetail(detail) {
     completedRefunds: refunds.filter(r => r.status === 'Completed').length,
     failedEmails: refunds.filter(r => !r.emailSent && r.emailLastError).length,
     manualReviewCount: Number(detail.manualReviewCount || 0),
-    cancelledAt: detail.cancelledAtUtc ? new Date(detail.cancelledAtUtc).toLocaleString('it-IT') : '-'
+    cancelledAt: detail.cancelledAtUtc ? parseUtcDateTime(detail.cancelledAtUtc).toLocaleString('it-IT') : '-'
   };
 
   replaceElementChildren(content, createCancellationDetailContent(detail, summary));
@@ -1702,8 +1702,8 @@ function isSlotOccupied(salaId, date, time, durataMin, bufferMin) {
 
   const occupancy = planOccupancyData[salaId] || [];
   for (const occ of occupancy) {
-    const occStart = new Date(occ.startAtUtc || occ.StartAtUtc);
-    const occEnd = new Date(occ.endAtUtc || occ.EndAtUtc);
+    const occStart = parseUtcDateTime(occ.startAtUtc || occ.StartAtUtc);
+    const occEnd = parseUtcDateTime(occ.endAtUtc || occ.EndAtUtc);
     if (slotStart < occEnd && cellEnd > occStart) return true;
   }
 
@@ -1724,8 +1724,8 @@ function getExistingOccupant(salaId, date, time) {
 
   const occupancy = planOccupancyData[salaId] || [];
   for (const occ of occupancy) {
-    const occStart = new Date(occ.startAtUtc || occ.StartAtUtc);
-    const occEnd = new Date(occ.endAtUtc || occ.EndAtUtc);
+    const occStart = parseUtcDateTime(occ.startAtUtc || occ.StartAtUtc);
+    const occEnd = parseUtcDateTime(occ.endAtUtc || occ.EndAtUtc);
     if (slotStart < occEnd && cellEnd > occStart) {
       return {
         showId: occ.showId || occ.ShowId,
@@ -1914,8 +1914,8 @@ function togglePlanSlot(salaId, date, time) {
 
     const occupancy = planOccupancyData[salaId] || [];
     for (const occ of occupancy) {
-      const occStart = new Date(occ.startAtUtc || occ.StartAtUtc);
-      const occEnd = new Date(occ.endAtUtc || occ.EndAtUtc);
+      const occStart = parseUtcDateTime(occ.startAtUtc || occ.StartAtUtc);
+      const occEnd = parseUtcDateTime(occ.endAtUtc || occ.EndAtUtc);
       if (slotStart < occEnd && showEnd > occStart) {
         showToast('Sovrapposizione con uno show esistente. Seleziona un altro orario.', 'warning');
         return;

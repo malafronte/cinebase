@@ -238,7 +238,11 @@ function formatDateTime(dateValue) {
     return '';
   }
 
-  const parsed = new Date(dateValue);
+  var str = String(dateValue).trim();
+  var parsed = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2})?)?$/.test(str)
+    ? new Date(str + 'Z')
+    : new Date(str);
+
   if (Number.isNaN(parsed.getTime())) {
     return String(dateValue);
   }

@@ -439,7 +439,7 @@ function renderLookupDetail(ticket) {
   if (!lookupDetail || !lookupActions) return;
 
   const alreadyValidated = ticket.stato === 'Validated' || ticket.validatoAtUtc;
-  const startDate = ticket.startAtUtc ? new Date(ticket.startAtUtc).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-';
+  const startDate = ticket.startAtUtc ? parseUtcDateTime(ticket.startAtUtc).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-';
 
   const grid = createElement('div', 'grid grid-cols-1 sm:grid-cols-2 gap-4');
   grid.append(
@@ -460,7 +460,7 @@ function renderLookupDetail(ticket) {
       document.createTextNode('Questo biglietto è già stato validato')
     );
     if (ticket.validatoAtUtc) {
-      message.append(document.createTextNode(` il ${new Date(ticket.validatoAtUtc).toLocaleString('it-IT')}`));
+      message.append(document.createTextNode(` il ${parseUtcDateTime(ticket.validatoAtUtc).toLocaleString('it-IT')}`));
     }
     wrapper.appendChild(message);
     replaceElementChildren(lookupActions, wrapper);
@@ -522,7 +522,7 @@ async function validateTicket() {
 }
 
 function renderValidationSuccess(result, ticket) {
-  const startDate = ticket?.startAtUtc ? new Date(ticket.startAtUtc).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-';
+  const startDate = ticket?.startAtUtc ? parseUtcDateTime(ticket.startAtUtc).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-';
   return createValidationResultCard({
     cardClassName: 'validazione-success',
     iconClassName: 'fa-solid fa-circle-check',

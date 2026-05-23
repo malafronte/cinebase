@@ -73,6 +73,7 @@ Riferimenti architetturali 5.2 che restano autorevoli:
 | FASE 5 - Test automatici, smoke multi-topologia e checklist finale | **Completata** | 2026-05-22 | 8 nuovi test (A15 + FE19 + AL1-AL6); suite backend **493/493 PASS**; deliverable `FASE5_TestAutomaticiSmokeMultiTopologiaEChecklistFinale.md` con checklist produzione/preview |
 | FASE 5.1 - Fix UX modale copertina film admin | **Completata** | 2026-05-23 | Anteprima e URL copertina editabile nei modali Aggiungi/Modifica Film di `/admin/films`; risolta ambiguità tra upload file e URL manuale; bugfix: il pulsante "Rimuovi copertina" ora funziona anche dopo input manuale dell'URL (registrato listener all'avvio); nuovo test Playwright `filmsAdminCoverPreview`; browser audit **39/39 PASS** |
 | FASE 5.2 - Batch planner show multi-sala | **Completata** | 2026-05-23 | Planner modale con griglia per-sala (slot 10 min), occupancy API con tooltip film sugli slot occupati, validazione sovrapposizione completa, supporto fasce notturne, per-room pricing override, cancellazione rapida dal planner con modale conferma in stile sito; fix timezone per orari CEST; 7 nuovi test backend (SH29-SH35) per occupancy e batch planner, 1 nuovo test Playwright `showsAdminPlanner`; suite backend **500/500 PASS**, browser audit **39/39 PASS** |
+| FASE 5.3 - Fix orari UTC su PDF, email e frontend | **Completata** | 2026-05-23 | Correzione sistematica della gestione date UTC nell'intero codice: `ShowDateTimeFormatter` ripristina conversione UTC→Europe/Rome per PDF/email biglietti; ~30 `new Date(campoUtc)` in 13 file JS migrati a `parseUtcDateTime`; planner batch: confronto occupancy/slot UTC corretto; `parseUtcDate` duplicato rimosso da `acquista.js`; bug latente in `prepare-edge-deploy.mjs` fixato; unit test `parseUtcDateTime` (10 suite) + browser audit test con stringhe bare-UTC (senza `Z`); suite backend **500/500 PASS**, browser audit **40/40 PASS** |
 
 ## Completato in sessione 2026-05-23 (FASE 5.2 - Batch planner show multi-sala)
 
@@ -103,6 +104,37 @@ Riferimenti architetturali 5.2 che restano autorevoli:
 ### Verifiche finali
 - `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **500/500 PASS, 0 FAIL, 0 SKIP**
 - `npx playwright test -c ../../tests/frontend/playwright.config.cjs` in `frontend/CineBase.Web`: **39/39 PASS, 0 FAIL, 0 SKIP**
+- `node tests/frontend/validate-browser-audit-matrix.cjs`: **passed**
+
+## Completato in sessione 2026-05-23 (FASE 5.3 - Fix orari UTC su PDF, email e frontend)
+
+### Analisi e root cause
+- Il database memorizza `StartAtUtc` effettivamente in UTC (convertito dal frontend via `.toISOString()`), non come wall-clock locale come erroneamente ipotizzato dal commento precedente
+- `ShowDateTimeFormatter.Format()` era stato "fixato" per rimuovere la conversione di timezone (causando lo slittamento 20:15→22:15), ma questo ha rotto il caso reale in cui il valore è UTC: il PDF mostrava l'orario UTC invece di quello locale (es. 12:45 invece di 14:45)
+
+### Fix backend — `ShowDateTimeFormatter.cs`
+- Ripristinata conversione UTC → Europe/Rome per PDF ed email biglietti
+- Risoluzione cross-platform del timezone: prova IANA `Europe/Rome` (Linux), poi Windows `W. Europe Standard Time`, fallback su ricerca per offset UTC+1 con DST
+- Seed data `TicketIntegrationTests.cs`: valori `StartAtUtc` corretti da wall-clock 20:15 a UTC 18:15 (= 20:15 Italy CEST); assertion PDF invariata
+
+### Fix frontend — `parseUtcDateTime()` su tutte le pagine
+- **13 file JS** aggiornati (~30 occorrenze di `new Date(campoUtc)` → `parseUtcDateTime(campoUtc)`):
+  - `esito-acquisto.js` (2), `pagamento.js` (1), `home.js` (3), `dashboard.js` (3)
+  - `validazione-biglietti.js` (3), `refund-review.js` (2), `profilo.js` (7)
+  - `my-cinemas.js` (1), `utenti.js` (2), `programmazione.js` (1), `scheda-film.js` (1)
+  - `shows.js` (6 — planner grid: `isSlotOccupied`, `getExistingOccupant`, `togglePlanSlot`, sorting, display)
+- `acquista.js`: `parseUtcDate` duplicato rimosso e sostituito da `parseUtcDateTime`
+- `prepare-edge-deploy.mjs`: `formatDateTime()` (codice morto) fixato con pattern `parseUtcDateTime`
+
+### Nuovi test
+- `tests/frontend/unit/parse-utc-datetime.test.cjs`: **10 suite di test** che verificano parsing UTC bare-ISO, regressione `new Date()` vs `parseUtcDateTime()`, tutti i campi UTC del backend reale
+- `tests/frontend/browser-audit.spec.cjs`: nuovo test `utc date handling displays correct time across dashboard and profilo with bare UTC strings` che mocka risposte API **senza suffisso Z** (simulando il backend reale) e verifica formattazione date su dashboard e profilo
+- `tests/frontend/browser-audit.matrix.cjs`: aggiunto `utcDateHandling` con stati `utc-date-display` su `/admin` e `/account`
+
+### Verifiche finali
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **500/500 PASS, 0 FAIL, 0 SKIP**
+- `npx playwright test -c ../../tests/frontend/playwright.config.cjs` in `frontend/CineBase.Web`: **40/40 PASS, 0 FAIL, 0 SKIP**
+- `node tests/frontend/unit/parse-utc-datetime.test.cjs`: **10/10 PASS**
 - `node tests/frontend/validate-browser-audit-matrix.cjs`: **passed**
 
 ## Completato in sessione 2026-05-22 (FASE 5 - Test automatici, smoke multi-topologia e checklist finale)

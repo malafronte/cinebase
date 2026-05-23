@@ -60,8 +60,8 @@ function buildFeaturedSelection(films, shows) {
   next7Days.setDate(next7Days.getDate() + 7);
 
   const upcoming = shows.filter((show) => {
-    const date = new Date(show.startAtUtc);
-    return Number.isFinite(date.getTime()) && date >= new Date() && date <= next7Days;
+    const date = parseUtcDateTime(show.startAtUtc);
+    return Number.isFinite(date) && date >= new Date() && date <= next7Days;
   });
 
   const countByFilm = new Map();
@@ -74,7 +74,7 @@ function buildFeaturedSelection(films, shows) {
     .map((film) => ({
       film,
       score: countByFilm.get(Number(film.id)) || 0,
-      releaseDate: new Date(film.dataProduzione || 0)
+      releaseDate: parseUtcDateTime(film.dataProduzione) || new Date(0)
     }))
     .sort((a, b) => {
       // Priorita' ai film in programmazione rispetto a quelli non programmati

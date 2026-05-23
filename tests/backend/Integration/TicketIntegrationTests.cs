@@ -284,7 +284,7 @@ public class TicketIntegrationTests : IClassFixture<CustomWebApplicationFactory>
             CinemaId = cinema.Id,
             SalaId = sala.Id,
             FilmId = film.Id,
-            StartAtUtc = new DateTime(2026, 5, 12, 20, 15, 0),
+            StartAtUtc = new DateTime(2026, 5, 12, 18, 15, 0, DateTimeKind.Utc),
             DurataMinutiSnapshot = 120,
             PrezzoBase = 10m,
             SupplementoSala = 0m
@@ -391,7 +391,7 @@ public class TicketIntegrationTests : IClassFixture<CustomWebApplicationFactory>
             CinemaId = cinema.Id,
             SalaId = sala.Id,
             FilmId = film.Id,
-            StartAtUtc = new DateTime(2026, 5, 12, 20, 15, 0),
+            StartAtUtc = new DateTime(2026, 5, 12, 18, 15, 0, DateTimeKind.Utc),
             DurataMinutiSnapshot = 120,
             PrezzoBase = 10m,
             SupplementoSala = 1.5m

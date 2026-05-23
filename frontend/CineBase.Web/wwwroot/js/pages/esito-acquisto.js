@@ -240,7 +240,7 @@ function renderHeader() {
 function renderOrderDetails() {
   document.getElementById('order-code').textContent = ordine.codiceOrdine;
 
-  const startDate = new Date(ordine.startAtUtc);
+  const startDate = parseUtcDateTime(ordine.startAtUtc);
   const dateOptions = { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' };
   const dateStr = startDate.toLocaleDateString('it-IT', dateOptions);
 
@@ -332,7 +332,7 @@ function renderEmailStatus() {
   card.classList.remove('hidden');
 
   if (ordine.ticketEmailSentAtUtc) {
-    const sentDate = new Date(ordine.ticketEmailSentAtUtc);
+    const sentDate = parseUtcDateTime(ordine.ticketEmailSentAtUtc);
     icon.className = 'fa-solid fa-circle-check text-emerald-500 text-lg';
     text.textContent = 'Email di conferma inviata';
     detail.textContent = `Inviata il ${sentDate.toLocaleDateString('it-IT', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}`;

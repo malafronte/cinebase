@@ -16,20 +16,6 @@ let keepAliveInterval = null;
 let pollInterval = null;
 let zoomIndex = DEFAULT_ZOOM_INDEX;
 
-function parseUtcDate(value) {
-  if (!value) return null;
-
-  const rawValue = String(value).trim();
-  if (!rawValue) return null;
-
-  const normalizedValue = /(?:[zZ]|[+\-]\d{2}:\d{2})$/.test(rawValue)
-    ? rawValue
-    : `${rawValue}Z`;
-
-  const parsed = new Date(normalizedValue);
-  return Number.isFinite(parsed.getTime()) ? parsed : null;
-}
-
 function setElementIconText(elementId, iconClass, text) {
   const element = document.getElementById(elementId);
   if (!element) return;
@@ -87,7 +73,7 @@ function syncSeatStateFromSeatMap() {
 
   selectedSeatIds = new Set(heldByMeSeatIds);
   holdToken = seatMap?.holdToken || null;
-  holdExpiresAt = parseUtcDate(seatMap?.scadeAtUtc);
+  holdExpiresAt = parseUtcDateTime(seatMap?.scadeAtUtc);
   activeOrderId = Number.isFinite(Number(seatMap?.ordineAttivoId)) ? Number(seatMap.ordineAttivoId) : null;
   activeOrderState = seatMap?.ordineAttivoStato || null;
 }
@@ -287,7 +273,7 @@ function renderShowInfo() {
   setElementIconText('show-cinema', 'fa-solid fa-location-dot', seatMap.cinemaNome);
   setElementIconText('show-sala', 'fa-solid fa-door-open', seatMap.salaNome);
 
-  const startDate = new Date(seatMap.startAtUtc);
+  const startDate = parseUtcDateTime(seatMap.startAtUtc);
   const options = { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' };
   const dateStr = startDate.toLocaleDateString('it-IT', options);
   setElementIconText('show-datetime', 'fa-regular fa-calendar', dateStr);
@@ -549,7 +535,7 @@ async function toggleSeat(btn) {
     }
 
     holdToken = result.holdToken;
-    holdExpiresAt = parseUtcDate(result.scadeAtUtc);
+    holdExpiresAt = parseUtcDateTime(result.scadeAtUtc);
     activeOrderId = null;
     activeOrderState = null;
 
@@ -580,7 +566,7 @@ async function refreshHoldSeats() {
     const result = await API.createHold(showId, seatIdsArray);
 
     holdToken = result.holdToken;
-    holdExpiresAt = parseUtcDate(result.scadeAtUtc);
+    holdExpiresAt = parseUtcDateTime(result.scadeAtUtc);
     activeOrderId = null;
     activeOrderState = null;
     selectedSeatIds = new Set(result.salaPostoIds);
@@ -713,7 +699,7 @@ function startKeepAlive() {
     if (!holdToken) return;
     try {
       const result = await API.refreshHold(holdToken);
-      holdExpiresAt = parseUtcDate(result.scadeAtUtc);
+      holdExpiresAt = parseUtcDateTime(result.scadeAtUtc);
     } catch {
       // hold may have expired
     }

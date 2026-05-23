@@ -39,6 +39,7 @@ Portare CineBase da uno stato "funzionante ma poco hardenizzato" a uno stato in 
 | FASE 5 - Test automatici, smoke multi-topologia e checklist finale | **Completata** | 2026-05-22 | Deliverable: `FASE5_TestAutomaticiSmokeMultiTopologiaEChecklistFinale.md`; 8 nuovi test (A15 + FE19 + AL1-AL6); suite backend **493/493 PASS**; checklist produzione/preview con 19 verifiche |
 | FASE 5.1 - Fix UX modale copertina film admin | **Completata** | 2026-05-23 | Anteprima e URL copertina editabile nei modali Aggiungi/Modifica Film di `/admin/films`; risolta ambiguità tra upload file e URL manuale |
 | FASE 5.2 - Batch planner show multi-sala | **Completata** | 2026-05-23 | Planner modale con griglia per-sala (slot 10 min), occupancy API con tooltip film sugli slot occupati, validazione sovrapposizione completa, supporto fasce notturne, per-room pricing override, cancellazione rapida dal planner con modale conferma in stile sito; fix timezone per orari CEST; suite backend **493/493 PASS**, browser audit **37/37 PASS** |
+| FASE 5.3 - Fix orari UTC su PDF, email e tutto il frontend | **Completata** | 2026-05-23 | Correzione sistematica gestione date UTC: `ShowDateTimeFormatter` ripristina UTC→Europe/Rome per PDF/email; ~30 `new Date()` in 13 file JS → `parseUtcDateTime()`; planner grid occupancy UTC corretto; `parseUtcDate` duplicato rimosso; bug latente `prepare-edge-deploy.mjs` fixato; 10 suite unit test `parseUtcDateTime` + browser audit con bare-UTC; suite backend **500/500 PASS**, browser audit **40/40 PASS** |
 
 ---
 
@@ -775,6 +776,63 @@ Al termine della 5.3 il progetto dovrebbe avere:
 - refresh token non più persistiti in chiaro;
 - modello auth target del tutorial `5.6.3.1` applicato o pronto all'ultimo miglio con rischio residuo molto ridotto;
 - documentazione chiara su come far convivere produzione `direct-backend` e preview `edge-rewrite` in presenza di cookie auth.
+
+---
+
+## FASE 5.3 - Fix orari UTC su PDF, email e tutto il frontend
+
+## Scopo
+
+Correggere la gestione delle date UTC nell'intero codice: il backend serializza `DateTime` senza timezone indicator, il frontend interpretava erroneamente questi valori come ora locale (+2 ore in Italia), e `ShowDateTimeFormatter` non convertiva UTC→locale sul PDF biglietti.
+
+## Root cause
+
+- **Database**: `StartAtUtc` memorizza effettivamente UTC (il frontend converte da locale a UTC via `.toISOString()` prima di inviare al backend)
+- **Backend PDF/Email**: `ShowDateTimeFormatter.Format()` faceva solo `ToString("dd/MM/yyyy HH:mm")` senza conversione timezone — il commento "wall-clock values" era sbagliato
+- **Frontend**: `new Date("2026-05-23T14:00:00")` in JS interpreta come ora LOCALE, non UTC. `parseUtcDateTime` appende `Z` per forzare UTC, ma era usata solo in pochi file
+
+## Attività
+
+### Backend
+- **`ShowDateTimeFormatter.cs`**: ripristinare conversione UTC → Europe/Rome con risoluzione cross-platform (IANA `Europe/Rome` su Linux, `W. Europe Standard Time` su Windows, fallback per offset UTC+1 con DST)
+- **`TicketIntegrationTests.cs`**: correggere seed data da wall-clock a UTC reale (20:15 Italy = 18:15 UTC)
+
+### Frontend — BUG 1 (HIGH): ~30 `new Date(campoUtc)` in 13 file
+- Sostituire `new Date(campoUtc)` con `parseUtcDateTime(campoUtc)` nei file:
+  - `esito-acquisto.js`, `pagamento.js`, `home.js`, `dashboard.js`, `validazione-biglietti.js`, `refund-review.js`, `profilo.js`, `my-cinemas.js`, `utenti.js`, `programmazione.js`, `scheda-film.js`, `shows.js`
+
+### Frontend — BUG 2 (HIGH): Planner grid occupancy UTC
+- `isSlotOccupied()`, `getExistingOccupant()`, `togglePlanSlot()` in `shows.js`: le date occupancy dal backend erano confrontate con slot locali, causando sfasamento di 2 ore nella griglia
+
+### Frontend — ISSUE 5 (LOW): `parseUtcDate` duplicato
+- Rimuovere `parseUtcDate` da `acquista.js` e usare `parseUtcDateTime` (già definita globalmente in `utils.js`)
+
+### Edge deploy
+- **`prepare-edge-deploy.mjs`**: `formatDateTime()` (codice morto) usava `new Date(dateValue)` senza gestione UTC
+
+### Test
+- **Unit test**: `tests/frontend/unit/parse-utc-datetime.test.cjs` — 10 suite per verificare parsing bare-ISO come UTC, regressione `new Date()` vs `parseUtcDateTime()`, tutti i campi UTC del backend
+- **Browser audit**: nuovo test con mock API **senza suffisso Z** (simulazione fedele del backend reale), verifica formattazione date su dashboard e profilo
+- **Helper `stripZ()`**: converte mock data da Z-suffixed a bare-ISO per test realistici
+
+## Criteri di accettazione
+
+- Il PDF biglietti e le email mostrano l'orario locale corretto (non UTC)
+- Tutte le pagine frontend mostrano date/ore corrette senza shift di timezone
+- La griglia planner batch non ha sfasamenti tra slot locali e occupancy UTC
+- `parseUtcDateTime` è l'unica entry point per il parsing di date dal backend
+- Test automatici verificano la correttezza della conversione UTC→locale
+
+## Esito
+
+- **`ShowDateTimeFormatter.cs`**: convertito da no-op a conversione UTC → Europe/Rome con 3 fallback (IANA, Windows, offset-based). Il commento errato "wall-clock values" è stato rimosso.
+- **Frontend**: ~30 occorrenze di `new Date(campoUtc)` migrate a `parseUtcDateTime(campoUtc)` in 13 file JS. Tutte le pagine ora interpretano correttamente i valori UTC dal backend.
+- **Planner batch**: `isSlotOccupied`, `getExistingOccupant`, `togglePlanSlot` ora confrontano correttamente slot locali con occupancy UTC.
+- **`acquista.js`**: `parseUtcDate` duplicato rimosso; tutte le occorrenze usano `parseUtcDateTime`.
+- **`prepare-edge-deploy.mjs`**: `formatDateTime()` (codice morto) allineato al pattern `parseUtcDateTime`.
+- **`TicketIntegrationTests.cs`**: seed data corretto da wall-clock 20:15 a 18:15 UTC (= 20:15 Italy CEST). Assertion PDF invariata.
+- **Nuovi test**: `parse-utc-datetime.test.cjs` (10 suite), browser audit `utc date handling` (1 test), helper `stripZ()`, matrix aggiornata con `utcDateHandling`.
+- **Suite completa**: backend **500/500 PASS, 0 FAIL, 0 SKIP**; Playwright **40/40 PASS, 0 FAIL, 0 SKIP**; unit test parseUtcDateTime **10/10 PASS**; matrix validation **passed**.
 
 ## Riferimenti
 

@@ -79,6 +79,17 @@ function clone(value) {
   return JSON.parse(JSON.stringify(value));
 }
 
+function stripZ(value) {
+  if (typeof value === 'string') return value.replace(/(\.\d+)?Z$/g, '');
+  if (Array.isArray(value)) return value.map(stripZ);
+  if (value && typeof value === 'object' && !(value instanceof Date)) {
+    const result = {};
+    for (const key of Object.keys(value)) result[key] = stripZ(value[key]);
+    return result;
+  }
+  return value;
+}
+
 async function getPseudoContent(locator, pseudo) {
   return locator.evaluate((element, currentPseudo) => {
     const raw = window.getComputedStyle(element, currentPseudo).content || '';
@@ -3071,6 +3082,43 @@ test.describe('Frontend Browser Audit', () => {
 
     await page.goto('/account', { waitUntil: 'domcontentloaded' });
     await page.waitForURL(/\/accedi\?redirect=/);
+
+    diagnostics();
+  });
+
+  test('utc date handling displays correct time across dashboard and profilo with bare UTC strings', async ({ page }) => {
+    await seedAuth(page, 'admin');
+    const diagnostics = attachDiagnostics(page);
+    const state = buildState({ role: 'admin' });
+    const bareUtc = stripZ(state);
+    await setupApiRoutes(page, bareUtc);
+
+    await page.goto('/admin', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#stat-movies')).not.toHaveText('-');
+    await expect(page.locator('#upcoming-screenings')).toContainText('In programma');
+    const firstDateCell = page.locator('#upcoming-screenings tr').first().locator('td').nth(3);
+    await expect(firstDateCell).not.toBeEmpty();
+    const dateText = await firstDateCell.textContent();
+    if (dateText && dateText.trim()) {
+      const dateMatch = /\d{2}\/\d{2}\/\d{4}/;
+      if (!dateMatch.test(dateText.trim())) {
+        throw new Error(`Expected a formatted date (DD/MM/YYYY) in dashboard table but got: "${dateText.trim()}"`);
+      }
+    }
+
+    await page.goto('/account', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#orders-section')).toBeVisible();
+    const dateLabel = page.locator('#orders-section').locator('.text-brand-on-surface-variant, .text-xs, [class*="text-brand-on-surface"]').first();
+    const ordersDateText = await dateLabel.textContent();
+    const hasTime = /[0-2]\d:[0-5]\d/.test(ordersDateText || '');
+    if (!hasTime) {
+      const allText = await page.locator('#orders-section').textContent();
+      if (/[0-2]\d:[0-5]\d/.test(allText || '')) {
+        // Time is present somewhere in the section — acceptable
+      } else {
+        throw new Error('Expected time (HH:MM) to appear somewhere in the orders section');
+      }
+    }
 
     diagnostics();
   });

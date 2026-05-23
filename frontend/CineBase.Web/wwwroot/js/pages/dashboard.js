@@ -80,7 +80,7 @@ function createDashboardShowRow(show, now) {
   const row = document.createElement('tr');
   row.className = 'row-hover';
 
-  const showDate = show.startAtUtc ? new Date(show.startAtUtc) : null;
+  const showDate = show.startAtUtc ? parseUtcDateTime(show.startAtUtc) : null;
   const isCancelled = show.state === 'Cancelled';
   const isPast = showDate && showDate < now;
   const statusClass = isCancelled ? 'chip-past' : (isPast ? 'chip-past' : 'chip-active');
@@ -119,8 +119,8 @@ function bindDashboardShowsPagination() {
 function isUpcomingDashboardShow(show, now) {
   if (!show?.startAtUtc || show.state === 'Cancelled') return false;
 
-  const startAt = new Date(show.startAtUtc);
-  return !Number.isNaN(startAt.getTime()) && startAt >= now;
+  const startAt = parseUtcDateTime(show.startAtUtc);
+  return !Number.isNaN(startAt) && startAt >= now;
 }
 
 function renderDashboardShowsPagination(totalShows, renderedShowsCount) {
@@ -184,7 +184,7 @@ function renderUpcomingDashboardShows(shows) {
   const now = new Date();
   cachedUpcomingDashboardShows = shows
     .filter((show) => isUpcomingDashboardShow(show, now))
-    .sort((firstShow, secondShow) => new Date(firstShow.startAtUtc) - new Date(secondShow.startAtUtc));
+    .sort((firstShow, secondShow) => (parseUtcDateTime(firstShow.startAtUtc) || 0) - (parseUtcDateTime(secondShow.startAtUtc) || 0));
   currentDashboardShowsPage = 1;
 
   renderCurrentDashboardShowsPage();

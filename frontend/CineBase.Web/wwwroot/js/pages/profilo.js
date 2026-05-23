@@ -130,7 +130,7 @@ function createSecurityProviderRow(provider) {
   const details = createElement('div');
   details.append(
     createElement('p', 'font-medium text-brand-on-surface text-sm', isGoogle ? 'Google' : 'Microsoft'),
-    createElement('p', 'text-xs text-brand-on-surface-variant', `Collegato il ${new Date(provider.linkedAtUtc).toLocaleDateString('it-IT')}${provider.lastLoginAtUtc ? ' · Ultimo accesso: ' + new Date(provider.lastLoginAtUtc).toLocaleDateString('it-IT') : ''}`)
+    createElement('p', 'text-xs text-brand-on-surface-variant', `Collegato il ${parseUtcDateTime(provider.linkedAtUtc).toLocaleDateString('it-IT')}${provider.lastLoginAtUtc ? ' · Ultimo accesso: ' + parseUtcDateTime(provider.lastLoginAtUtc).toLocaleDateString('it-IT') : ''}`)
   );
   left.append(iconWrapper, details);
   row.appendChild(left);
@@ -515,7 +515,7 @@ async function loadCredito() {
         const icon = isPositive ? 'fa-arrow-down' : 'fa-arrow-up';
         const color = isPositive ? 'text-emerald-500' : 'text-red-400';
         const sign = isPositive ? '+' : '';
-        const date = new Date(m.createdAtUtc);
+        const date = parseUtcDateTime(m.createdAtUtc);
         const row = createElement('div', 'flex items-center justify-between text-sm');
         const left = createElement('div', 'flex items-center gap-2');
         left.append(
@@ -609,7 +609,7 @@ function bindOrdiniActions(container) {
 }
 
 function renderOrdineCard(o) {
-  const startDate = new Date(o.startAtUtc);
+  const startDate = parseUtcDateTime(o.startAtUtc);
   const dateStr = startDate.toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   const statoBadge = getStatoBadge(o.stato);
   const ticketCount = Number.isFinite(Number(o.numeroBiglietti)) ? Number(o.numeroBiglietti) : 0;
@@ -669,7 +669,7 @@ function renderBiglietti() {
 }
 
 function renderBigliettoCard(b) {
-  const startDate = new Date(b.startAtUtc);
+  const startDate = parseUtcDateTime(b.startAtUtc);
   const dateStr = startDate.toLocaleDateString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const statoClass = b.stato === 'Issued' ? 'text-emerald-500' : b.stato === 'Validated' ? 'text-blue-500' : 'text-brand-on-surface-variant';
   const statoLabel = b.stato === 'Issued' ? 'Emesso' : b.stato === 'Validated' ? 'Validato' : b.stato === 'Cancelled' ? 'Annullato' : b.stato;
@@ -693,7 +693,7 @@ function renderBigliettoCard(b) {
   );
   details.append(meta, createElement('p', 'text-xs text-brand-on-surface-variant mt-1 font-mono', b.codiceBiglietto || ''));
   if (b.validatoAtUtc) {
-    details.appendChild(createSummaryLine('fa-solid fa-check mr-1', `Validato il ${new Date(b.validatoAtUtc).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}`, 'text-xs text-blue-500 mt-1'));
+    details.appendChild(createSummaryLine('fa-solid fa-check mr-1', `Validato il ${parseUtcDateTime(b.validatoAtUtc).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}`, 'text-xs text-blue-500 mt-1'));
   }
   layout.appendChild(details);
   card.appendChild(layout);
@@ -788,7 +788,7 @@ async function loadSecurity() {
     const hasLocal = securityData.localCredentialsEnabled;
     const hasSocial = providers.length > 0;
     const fragment = document.createDocumentFragment();
-    fragment.appendChild(createSecurityCard(hasLocal, securityData.passwordChangedAtUtc ? new Date(securityData.passwordChangedAtUtc).toLocaleDateString('it-IT') : 'Mai'));
+    fragment.appendChild(createSecurityCard(hasLocal, securityData.passwordChangedAtUtc ? parseUtcDateTime(securityData.passwordChangedAtUtc).toLocaleDateString('it-IT') : 'Mai'));
     providers.forEach((provider) => fragment.appendChild(createSecurityProviderRow(provider)));
     if (!hasLocal && !hasSocial) {
       fragment.appendChild(createElement('p', 'text-sm text-brand-on-surface-variant py-2', 'Nessun provider configurato'));

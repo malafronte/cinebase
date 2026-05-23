@@ -106,7 +106,7 @@ function renderOrderSummary() {
   const container = document.getElementById('order-summary');
   if (!container) return;
 
-  const startDate = new Date(ordine.startAtUtc);
+  const startDate = parseUtcDateTime(ordine.startAtUtc);
   const dateOptions = { weekday: 'short', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' };
   const dateStr = startDate.toLocaleDateString('it-IT', dateOptions);
 
