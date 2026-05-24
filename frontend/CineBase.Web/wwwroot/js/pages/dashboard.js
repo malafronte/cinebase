@@ -418,14 +418,50 @@ async function loadRevenueData() {
   }
 }
 
+async function loadRevenueSummaryAndTrend() {
+  const cinemaId = getSelectedCinemaId();
+  const granularity = document.getElementById('revenue-granularity')?.value || 'mensile';
+
+  try {
+    const [summary, trend] = await Promise.all([
+      API.getRevenueSummary(cinemaId),
+      API.getRevenueTrend(cinemaId, granularity)
+    ]);
+
+    document.getElementById('rev-week-curr').textContent = formatEuro(summary.incassoSettimanaCorrente);
+    document.getElementById('rev-week-prev').textContent = formatEuro(summary.incassoSettimanaScorsa);
+    renderDelta('rev-week-delta', summary.incassoSettimanaCorrente, summary.incassoSettimanaScorsa);
+    document.getElementById('rev-month-curr').textContent = formatEuro(summary.incassoMeseCorrente);
+    document.getElementById('rev-month-prev').textContent = formatEuro(summary.incassoMeseScorso);
+    renderDelta('rev-month-delta', summary.incassoMeseCorrente, summary.incassoMeseScorso);
+    document.getElementById('rev-year').textContent = formatEuro(summary.incassoAnno);
+
+    renderRevenueChart(trend);
+  } catch (error) {
+    console.error('Error loading revenue summary/trend:', error);
+  }
+}
+
+async function loadTopFilms() {
+  const cinemaId = getSelectedCinemaId();
+  const period = document.getElementById('top-films-period')?.value || 'mese';
+
+  try {
+    const topFilms = await API.getTopFilms(cinemaId, period);
+    renderTopFilms(topFilms);
+  } catch (error) {
+    console.error('Error loading top films:', error);
+  }
+}
+
 function bindRevenueListeners() {
   document.getElementById('revenue-cinema-filter')?.addEventListener('change', () => {
     loadRevenueData();
   });
   document.getElementById('revenue-granularity')?.addEventListener('change', () => {
-    loadRevenueData();
+    loadRevenueSummaryAndTrend();
   });
   document.getElementById('top-films-period')?.addEventListener('change', () => {
-    loadRevenueData();
+    loadTopFilms();
   });
 }

@@ -2887,6 +2887,11 @@ test.describe('Frontend Browser Audit', () => {
     await expect(page.locator('#top-films-table-body')).toContainText('Il Padrino');
     await expect(page.locator('#top-films-table-body')).toContainText('Inception');
 
+    await page.selectOption('#top-films-period', 'anno');
+    await page.waitForTimeout(1500);
+    await expect(page.locator('#top-films-table-body')).not.toContainText('Caricamento');
+    await expect(page.locator('#top-films-table-body')).toContainText('Il Padrino');
+
     diagnostics();
   });
 
