@@ -14,6 +14,7 @@ let currentDashboardShowsPage = 1;
 
 document.addEventListener('DOMContentLoaded', async () => {
   bindDashboardShowsPagination();
+  bindRevenueListeners();
 
   try {
     const [filmsRaw, registiRaw, cinemasRaw, showsRaw] = await Promise.all([
@@ -58,9 +59,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('stat-screenings').textContent = String(todayShows.length);
 
     renderUpcomingDashboardShows(shows);
+
+    populateCinemaFilter(cinemas);
   } catch (error) {
     console.error('Error loading dashboard:', error);
   }
+
+  loadRevenueData();
 });
 
 function getDashboardFilmTitle(filmId) {
@@ -209,4 +214,218 @@ function renderUpcomingDashboardShows(shows) {
   currentDashboardShowsPage = 1;
 
   renderCurrentDashboardShowsPage();
+}
+
+function populateCinemaFilter(cinemas) {
+  const select = document.getElementById('revenue-cinema-filter');
+  if (!select) return;
+  (cinemas || []).forEach((cinema) => {
+    const option = document.createElement('option');
+    option.value = String(cinema.id);
+    option.textContent = cinema.nome;
+    select.appendChild(option);
+  });
+}
+
+function getSelectedCinemaId() {
+  const select = document.getElementById('revenue-cinema-filter');
+  if (!select) return null;
+  const val = select.value;
+  return val ? Number(val) : null;
+}
+
+function formatEuro(amount) {
+  if (amount == null) return '--';
+  return '\u20AC ' + Number(amount).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function renderDelta(elId, current, previous) {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  el.replaceChildren();
+  if (!previous && !current) {
+    return;
+  }
+  if (!previous) {
+    const span = document.createElement('span');
+    span.className = 'text-brand-emerald';
+    span.textContent = '\u2191 +100%';
+    el.appendChild(span);
+    return;
+  }
+  const delta = ((current - previous) / previous) * 100;
+  const arrow = delta >= 0 ? '\u2191' : '\u2193';
+  const cls = delta > 0 ? 'text-green-600' : (delta < 0 ? 'text-red-500' : 'text-brand-on-surface-variant');
+  const span = document.createElement('span');
+  span.className = cls;
+  span.textContent = arrow + ' ' + (delta >= 0 ? '+' : '') + delta.toFixed(0) + '% vs periodo prec.';
+  el.appendChild(span);
+}
+
+let revenueChart = null;
+
+function renderRevenueChart(trendData) {
+  const chartWrap = document.getElementById('revenue-trend-chart');
+  const emptyEl = document.getElementById('revenue-trend-empty');
+  if (!chartWrap || !emptyEl) return;
+
+  if (revenueChart) {
+    revenueChart.destroy();
+    revenueChart = null;
+  }
+
+  if (!trendData || !trendData.length) {
+    chartWrap.parentElement.classList.add('hidden');
+    emptyEl.classList.remove('hidden');
+    return;
+  }
+
+  chartWrap.parentElement.classList.remove('hidden');
+  emptyEl.classList.add('hidden');
+
+  const labels = trendData.map((p) => p.label);
+  const importi = trendData.map((p) => p.importo);
+  const cumulativi = trendData.map((p) => p.cumulativo);
+
+  revenueChart = new Chart(chartWrap, {
+    type: 'bar',
+    data: {
+      labels: labels,
+      datasets: [
+        {
+          label: 'Incasso',
+          data: importi,
+          backgroundColor: 'rgba(59, 130, 246, 0.6)',
+          borderColor: 'rgb(37, 99, 235)',
+          borderRadius: 4,
+          yAxisID: 'y'
+        },
+        {
+          label: 'Cumulativo',
+          data: cumulativi,
+          type: 'line',
+          borderColor: 'rgb(239, 68, 68)',
+          backgroundColor: 'rgba(239, 68, 68, 0.1)',
+          borderWidth: 2,
+          pointRadius: 3,
+          pointBackgroundColor: 'rgb(239, 68, 68)',
+          fill: false,
+          tension: 0.2,
+          yAxisID: 'y1'
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: {
+        intersect: false,
+        mode: 'index'
+      },
+      plugins: {
+        legend: {
+          labels: {
+            usePointStyle: true,
+            boxWidth: 8
+          }
+        }
+      },
+      scales: {
+        y: {
+          beginAtZero: true,
+          ticks: {
+            callback: function (value) {
+              return '\u20AC ' + value.toLocaleString('it-IT');
+            }
+          }
+        },
+        y1: {
+          position: 'right',
+          beginAtZero: true,
+          grid: { drawOnChartArea: false },
+          ticks: {
+            callback: function (value) {
+              return '\u20AC ' + value.toLocaleString('it-IT');
+            }
+          }
+        }
+      }
+    }
+  });
+}
+
+function renderTopFilms(films) {
+  const tbody = document.getElementById('top-films-table-body');
+  if (!tbody) return;
+  tbody.replaceChildren();
+
+  if (!films || !films.length) {
+    const row = document.createElement('tr');
+    const cell = document.createElement('td');
+    cell.colSpan = 3;
+    cell.className = 'px-4 py-4 text-center text-sm text-brand-on-surface-variant';
+    cell.textContent = 'Nessun incasso registrato';
+    row.appendChild(cell);
+    tbody.appendChild(row);
+    return;
+  }
+
+  films.forEach((film, idx) => {
+    const row = document.createElement('tr');
+    row.className = 'row-hover';
+
+    const rankCell = document.createElement('td');
+    rankCell.className = 'px-4 py-2 text-sm font-bold text-brand-on-surface';
+    rankCell.textContent = String(idx + 1) + '\u00B0';
+
+    const titleCell = document.createElement('td');
+    titleCell.className = 'px-4 py-2 text-sm text-brand-on-surface';
+    titleCell.textContent = film.titolo || '---';
+
+    const amountCell = document.createElement('td');
+    amountCell.className = 'px-4 py-2 text-sm text-right font-medium text-brand-on-surface';
+    amountCell.textContent = formatEuro(film.incasso);
+
+    row.append(rankCell, titleCell, amountCell);
+    tbody.appendChild(row);
+  });
+}
+
+async function loadRevenueData() {
+  const cinemaId = getSelectedCinemaId();
+  const granularity = document.getElementById('revenue-granularity')?.value || 'mensile';
+  const period = document.getElementById('top-films-period')?.value || 'mese';
+
+  try {
+    const [summary, trend, topFilms] = await Promise.all([
+      API.getRevenueSummary(cinemaId),
+      API.getRevenueTrend(cinemaId, granularity),
+      API.getTopFilms(cinemaId, period)
+    ]);
+
+    document.getElementById('rev-week-curr').textContent = formatEuro(summary.incassoSettimanaCorrente);
+    document.getElementById('rev-week-prev').textContent = formatEuro(summary.incassoSettimanaScorsa);
+    renderDelta('rev-week-delta', summary.incassoSettimanaCorrente, summary.incassoSettimanaScorsa);
+    document.getElementById('rev-month-curr').textContent = formatEuro(summary.incassoMeseCorrente);
+    document.getElementById('rev-month-prev').textContent = formatEuro(summary.incassoMeseScorso);
+    renderDelta('rev-month-delta', summary.incassoMeseCorrente, summary.incassoMeseScorso);
+    document.getElementById('rev-year').textContent = formatEuro(summary.incassoAnno);
+
+    renderTopFilms(topFilms);
+    renderRevenueChart(trend);
+  } catch (error) {
+    console.error('Error loading revenue data:', error);
+  }
+}
+
+function bindRevenueListeners() {
+  document.getElementById('revenue-cinema-filter')?.addEventListener('change', () => {
+    loadRevenueData();
+  });
+  document.getElementById('revenue-granularity')?.addEventListener('change', () => {
+    loadRevenueData();
+  });
+  document.getElementById('top-films-period')?.addEventListener('change', () => {
+    loadRevenueData();
+  });
 }

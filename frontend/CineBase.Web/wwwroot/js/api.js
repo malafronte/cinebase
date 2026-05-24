@@ -693,5 +693,25 @@ deleteFilm: (id) => apiFetch(`/films/${id}`, { method: 'DELETE' }),
   updateSettings: (data) => apiFetch('/admin/settings', {
     method: 'PUT',
     body: JSON.stringify(data)
-  })
+  }),
+
+  // Dashboard Revenue Stats
+  getRevenueSummary: (cinemaId) => {
+    const query = cinemaId ? `?cinemaId=${encodeURIComponent(cinemaId)}` : '';
+    return apiFetch(`/admin/dashboard/revenue-summary${query}`);
+  },
+  getRevenueTrend: (cinemaId, granularity) => {
+    const params = new URLSearchParams();
+    if (cinemaId) params.set('cinemaId', String(cinemaId));
+    if (granularity) params.set('granularity', granularity);
+    const query = params.toString();
+    return apiFetch(`/admin/dashboard/revenue-trend${query ? '?' + query : ''}`);
+  },
+  getTopFilms: (cinemaId, period) => {
+    const params = new URLSearchParams();
+    if (cinemaId) params.set('cinemaId', String(cinemaId));
+    if (period) params.set('period', period);
+    const query = params.toString();
+    return apiFetch(`/admin/dashboard/top-films${query ? '?' + query : ''}`);
+  }
 };

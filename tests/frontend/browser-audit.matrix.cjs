@@ -19,7 +19,7 @@ const auditTests = Object.freeze({
   acquistaAuthenticated: 'acquista renders seat selection, hold lifecycle, resume state and order creation',
   pagamentoMain: 'pagamento handles legal blocking, mixed split and credit-only payment',
   pagamentoPaidRedirect: 'pagamento redirects already paid orders to the result page',
-  dashboard: 'dashboard renders KPIs and upcoming screenings',
+  dashboard: 'dashboard renders KPIs, upcoming screenings and revenue stats',
   filmsAdmin: 'films admin supports create, edit and delete flows',
   filmsAdminCoverPreview: 'films admin cover preview supports URL input, file preview and remove',
   cinemasAdmin: 'cinemas admin supports search, create, edit and delete flows',

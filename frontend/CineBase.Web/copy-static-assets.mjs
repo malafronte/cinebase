@@ -34,5 +34,12 @@ async function copyFontAwesome() {
   await cp(path.join(sourceDirectory, 'webfonts'), path.join(targetDirectory, 'webfonts'), { recursive: true });
 }
 
+async function copyChartJs() {
+  const source = path.join(nodeModulesDirectory, 'chart.js', 'dist', 'chart.umd.js');
+  const targetDirectory = path.join(vendorDirectory, 'chartjs');
+  await mkdir(targetDirectory, { recursive: true });
+  await cp(source, path.join(targetDirectory, 'chart.umd.js'));
+}
+
 await mkdir(vendorDirectory, { recursive: true });
-await Promise.all([copyInter(), copyFontAwesome()]);
+await Promise.all([copyInter(), copyFontAwesome(), copyChartJs()]);

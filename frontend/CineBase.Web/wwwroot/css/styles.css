@@ -1905,3 +1905,7 @@ input[type="range"]::-moz-range-thumb {
   background-color: var(--brand-error);
   color: white;
 }
+
+.revenue-chart-container {
+  height: 320px;
+}

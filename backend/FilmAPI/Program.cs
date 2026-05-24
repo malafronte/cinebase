@@ -99,6 +99,7 @@ builder.Services.AddScoped<IAccountDeletionService, AccountDeletionService>();
 builder.Services.AddScoped<ICinemaAccessService, CinemaAccessService>();
 builder.Services.AddScoped<IShowCancellationService, ShowCancellationService>();
 builder.Services.AddScoped<IPlatformSettingsService, PlatformSettingsService>();
+builder.Services.AddScoped<IDashboardStatsService, DashboardStatsService>();
 
 var tmdbToken = Environment.GetEnvironmentVariable("TMDB_BEARER_TOKEN");
 var tmdbAvailable = !string.IsNullOrWhiteSpace(tmdbToken);
@@ -256,6 +257,7 @@ api.MapCreditoEndpoints();
 api.MapValidazioneBigliettiEndpoints();
 api.MapShowCancellationEndpoints();
 api.MapAdminSettingsEndpoints();
+api.MapDashboardStatsEndpoints();
 api.MapTmdbEndpoints();
 
 // Frontend runtime config — under /api namespace

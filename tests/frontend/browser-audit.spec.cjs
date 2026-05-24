@@ -537,7 +537,29 @@ function buildState(options = {}) {
       vipSurchargePercent: 20,
       accessDiscountPercent: 20,
       updatedAtUtc: iso(0, 10, 0)
-    }
+    },
+    revenueSummary: {
+      incassoSettimanaCorrente: 1250.00,
+      incassoSettimanaScorsa: 980.00,
+      deltaSettimanaPercent: 27.55,
+      incassoMeseCorrente: 4500.00,
+      incassoMeseScorso: 3200.00,
+      deltaMesePercent: 40.63,
+      incassoAnno: 18500.00
+    },
+    revenueTrend: [
+      { label: 'Jan', importo: 3200, cumulativo: 3200 },
+      { label: 'Feb', importo: 2800, cumulativo: 6000 },
+      { label: 'Mar', importo: 3500, cumulativo: 9500 },
+      { label: 'Apr', importo: 4200, cumulativo: 13700 }
+    ],
+    topFilms: [
+      { filmId: 1, titolo: 'Il Padrino', incasso: 4500 },
+      { filmId: 2, titolo: 'Inception', incasso: 3800 },
+      { filmId: 3, titolo: 'Pulp Fiction', incasso: 3200 },
+      { filmId: 4, titolo: 'Matrix', incasso: 2800 },
+      { filmId: 5, titolo: 'Interstellar', incasso: 2200 }
+    ]
   };
 }
 
@@ -2078,6 +2100,27 @@ async function setupApiRoutes(page, state) {
       return;
     }
 
+    if (method === 'GET' && pathname === '/admin/dashboard/revenue-summary') {
+      const cinemaId = searchParams.get('cinemaId');
+      const summary = clone(state.revenueSummary);
+      if (cinemaId) summary.incassoSettimanaCorrente = 500;
+      await fulfillJson(route, summary);
+      return;
+    }
+
+    if (method === 'GET' && pathname === '/admin/dashboard/revenue-trend') {
+      await fulfillJson(route, clone(state.revenueTrend));
+      return;
+    }
+
+    if (method === 'GET' && pathname === '/admin/dashboard/top-films') {
+      const period = searchParams.get('period');
+      const films = clone(state.topFilms);
+      if (period === 'settimana') films.length = Math.min(3, films.length);
+      await fulfillJson(route, films);
+      return;
+    }
+
     if (method === 'GET' && pathname === '/admin/credito/users') {
       const email = String(searchParams.get('email') || '').trim().toLowerCase();
       const items = email
@@ -2820,7 +2863,7 @@ test.describe('Frontend Browser Audit', () => {
     diagnostics();
   });
 
-  test('dashboard renders KPIs and upcoming screenings', async ({ page }) => {
+  test('dashboard renders KPIs, upcoming screenings and revenue stats', async ({ page }) => {
     await seedAuth(page, 'admin');
     const diagnostics = attachDiagnostics(page);
     await setupApiRoutes(page, buildState({ role: 'admin' }));
@@ -2833,6 +2876,15 @@ test.describe('Frontend Browser Audit', () => {
     await expect(page.locator('#stat-cinemas')).not.toHaveText('-');
     await expect(page.locator('#stat-screenings')).not.toHaveText('-');
     await expect(page.locator('#upcoming-screenings')).toContainText('In programma');
+
+    await expect(page.locator('#rev-week-curr')).toContainText('€');
+    await expect(page.locator('#rev-month-curr')).toContainText('€');
+    await expect(page.locator('#rev-year')).toContainText('€');
+    await expect(page.locator('#revenue-trend-chart')).toBeVisible();
+    await page.waitForTimeout(2000);
+    await expect(page.locator('#top-films-table-body')).not.toContainText('Caricamento');
+    await expect(page.locator('#top-films-table-body')).toContainText('Il Padrino');
+    await expect(page.locator('#top-films-table-body')).toContainText('Inception');
 
     diagnostics();
   });
