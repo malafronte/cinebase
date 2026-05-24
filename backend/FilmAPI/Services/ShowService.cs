@@ -159,6 +159,9 @@ public class ShowService : IShowService
         if (!sala.IsAttiva)
             throw new InvalidOperationException("Impossibile creare show: la sala non è attiva.");
 
+        if (film.Stato == FilmStatus.FuoriCartellone)
+            throw new InvalidOperationException("Impossibile creare show: il film non è più in cartellone.");
+
         var durata = dto.DurataMinutiSnapshot ?? film.Durata;
         if (durata <= 0)
             throw new ArgumentException("Durata non valida. Specificare DurataMinutiSnapshot o assicurarsi che il film abbia una durata configurata.");
@@ -232,6 +235,9 @@ public class ShowService : IShowService
 
         if (dto.SalaId.HasValue && !sala.IsAttiva)
             throw new InvalidOperationException("Impossibile spostare lo show: la sala non è attiva.");
+
+        if (film.Stato == FilmStatus.FuoriCartellone)
+            throw new InvalidOperationException("Impossibile modificare lo show: il film non è più in cartellone.");
 
         var endAtUtc = newStartAtUtc.AddMinutes(newDurata);
 
@@ -608,6 +614,9 @@ public class ShowService : IShowService
 
         if (film.Durata <= 0)
             throw new ArgumentException("Il film non ha una durata valida.");
+
+        if (film.Stato == FilmStatus.FuoriCartellone)
+            throw new InvalidOperationException("Impossibile pianificare show: il film non è più in cartellone.");
 
         var cinema = await _context.Cinemas.FindAsync(request.CinemaId);
         if (cinema is null)

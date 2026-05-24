@@ -52,7 +52,7 @@ Portare CineBase da uno stato "funzionante ma poco hardenizzato" a uno stato in 
 | FASE 5.13 - Riorganizzazione pagina admin registi: filtro per stato film, dropdown ordinamento funzionante e modale elenco film | **Completata** | 2026-05-24 | Default InCartellone, ord. cognome+nome, search combinata, FilmCount server-side, modale film con stato. Dropdown con id/value (`cartellone`,`recenti`,`nome_az`,`piu_film`). `CreatedAtUtc` su Regista con migrazione+backfill. `RegistiRecentiGiorni` su PlatformSettings. Suite: **541/541 PASS** backend, **46/46 PASS** browser |
 | FASE 5.14 - Dashboard admin: fix icone, grafici incassi e classifica film | **Completata** | 2026-05-24 | Fix icone, sezione Incassi con 5 card (corrente+precedente+delta %), grafico Chart.js barre+linea cumulativo con zoom/pan/esportazione PNG/CSV, tooltip info al click e pannello help scorciatoie, selettore cinema, classifica film top 10 con dropdown periodo indipendente, mese in corso visibile, label settimane in formato range giorno. Nuovo `DashboardStatsService` backend con calcoli UTC. 10 test backend (DS1-DS10) + Playwright. Suite: **551/551 PASS** backend, **46/46 PASS** browser |
 | FASE 5.15 - Test automatici per FASE 5.13–5.14 | **Completata** | 2026-05-24 | `RegistaIntegrationTests` (RG1-RG9): filtro InCartellone, ordinamenti, search+stato combinati, film list, FilmCount, no-cartellone vuoto. Playwright: nuovo test registi filter/sort/modal. Matrix: +6 stati `/admin/registi`, +4 stati `/admin`. Suite: **560/560 PASS** backend, **47/47 PASS** browser |
-| FASE 5.16 - Hardening transizione FuoriCartellone: bloccare show su film rimossi dal cartellone | **Pianificata** | — | Bloccare creazione/modifica show per film `FuoriCartellone` (ShowService), bloccare seat map (SeatHoldService → 410), endpoint `GET /films/{id}/show-count`, warning backend quando admin mette FuoriCartellone con show futuri, modale conferma frontend con conteggio show. ~12 task + 6 test pianificati |
+| FASE 5.16 - Hardening transizione FuoriCartellone: bloccare show su film rimossi dal cartellone | **Completata** | 2026-05-24 | Blocco create/update/plan show per film FuoriCartellone (400), blocco seat map (410), endpoint `GET /films/{id}/show-count`, backend 409 con `codice: "SHOW_ATTIVI"` se show attivi senza `forceFuoriCartellone`, modale conferma frontend con conteggio show. 6 test backend (FI10-FI15) + Playwright. Suite: **566/566 PASS** backend, **47/47 PASS** browser |
 
 ---
 
@@ -2428,3 +2428,49 @@ Lo stato `FilmStatus.FuoriCartellone` viene controllato in un solo punto:
 | `tests/backend/Integration/FilmIntegrationTests.cs` | Modifica | 7 nuovi test (FI10-FI16) |
 | `tests/frontend/browser-audit.spec.cjs` | Modifica | Mock `GET /films/{id}/show-count`; mock 409 su PUT FuoriCartellone senza force; nuovo test conferma |
 | `tests/frontend/browser-audit.matrix.cjs` | Modifica | Nuovi stati per `/admin/films` |
+
+## Esito
+
+### Backend — Blocchi operativi
+- `ShowService.CreateAsync`: controllo `film.Stato == FilmStatus.FuoriCartellone` → `InvalidOperationException` (→400)
+- `ShowService.UpdateAsync`: stesso controllo dopo caricamento film (→400)
+- `ShowService.PlanShowsAsync`: stesso controllo nel batch planner (→400)
+- `SeatHoldService.GetSeatMapAsync`: controllo `show.Film.Stato == FilmStatus.FuoriCartellone` → 410 Gone
+- `SeatHoldService.CreateHoldAsync`: stesso controllo con `.Include(s => s.Film)` aggiunto (→410)
+
+### Backend — Conferma esplicita con 409
+- `FilmService.UpdateAsync`: quando `dto.Stato == "FuoriCartellone"` e il film non era già FuoriCartellone:
+  - Conta show futuri (`StartAtUtc > now && State != Cancelled`)
+  - Se `showFuturi > 0 && !dto.ForceFuoriCartellone`: throw `InvalidOperationException("SHOW_ATTIVI|{N}|{M}|...")`
+  - Se `showFuturi > 0 && dto.ForceFuoriCartellone`: procede e logga warning
+  - Se `showFuturi == 0`: procede immediatamente con log info
+- `FilmsEndpoints.MapPut`: catch `SHOW_ATTIVI|` → `409 Conflict` con `{ codice, showFuturi, showTotali, hasBiglietti }`
+- `FilmUpdateDTO.ForceFuoriCartellone`: nuovo campo bool (default false) — il frontend lo imposta `true` su re-invio dopo conferma
+- `FilmService.GetShowCountAsync`: nuovo metodo che conta show futuri, totali e biglietti paid
+- `ShowService.Endpoints`: catch `"film non è più in cartellone"` → 400 (aggiunto `when` filter)
+
+### Backend — Nuovo endpoint
+- `FilmsEndpoints.MapGet("/{id}/show-count")`: restituisce `FilmShowCountDTO` (ShowFuturi, ShowTotali, HasBiglietti), protetto `PowerUserOrAdmin`
+
+### Frontend — Modale conferma
+- `films.html`: nuova modale `#fuori-cartellone-confirm-modal` con icona warning, messaggio dinamico, pulsanti "Annulla" / "Metti fuori cartellone"
+- `films.js`:
+  - `setupFormSubmit()`: intercetta `error.status === 409 && error.body.codice === 'SHOW_ATTIVI'` → salva dati form in `pendingFuoriCartelloneData` e mostra modale
+  - `showFuoriCartelloneConfirmModal(showFuturi, prevStato)`: mostra messaggio con conteggio show, lista conseguenze
+  - Annulla: chiude modale, ripristina dropdown stato a `prevStato`
+  - Conferma: re-invia PUT con `forceFuoriCartellone: true`, poi chiude modale e ricarica
+  - `editFilm()`: salva `statoSelect.dataset.prevValue` per ripristino su annulla
+  - `openModal()`: reset `prevValue` per creazione nuovo film
+- `api.js`: aggiunto `getFilmShowCount(id)` → `GET /films/{id}/show-count`
+
+### Test — FilmIntegrationTests (6 nuovi)
+- **FI10**: `SetFuoriCartellone_WithFutureShows_Returns409Conflict` — 409 senza force
+- **FI11**: `SetFuoriCartellone_WithForce_ProceedsAndUpdates` — 200 con force, stato aggiornato
+- **FI12**: `SetFuoriCartellone_NoFutureShows_ProceedsImmediately` — 200 senza force se nessuno show
+- **FI13**: `CreateShowOnFuoriCartelloneFilm_Returns400` — ShowService.CreateAsync bloccato
+- **FI14**: `GetShowCountForFilm_ReturnsCorrectCounts` — endpoint conteggio funziona
+- **FI15**: `GetShowCountForFilm_Anonymous_Returns401Or403` — protezione auth
+
+### Verifiche
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **566/566 PASS, 0 FAIL, 0 SKIP** (560 esistenti + 6 nuovi)
+- `npx playwright test -c ../../tests/frontend/playwright.config.cjs`: **47/47 PASS, 0 FAIL, 0 SKIP**

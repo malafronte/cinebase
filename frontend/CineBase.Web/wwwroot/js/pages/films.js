@@ -8,6 +8,8 @@ const pageSize = 10;
 let totalPages = 1;
 let currentSearch = '';
 let currentGenre = 'all';
+let pendingFuoriCartelloneData = null;
+let pendingFuoriCartelloneEditId = null;
 let currentStato = 'InCartellone';
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -513,7 +515,10 @@ function openModal(modalId, title = 'Aggiungi') {
     form.dataset.editId = '';
   }
   const statoSelect = document.getElementById('film-stato');
-  if (statoSelect) statoSelect.value = 'InArrivo';
+  if (statoSelect) {
+    statoSelect.value = 'InArrivo';
+    statoSelect.dataset.prevValue = 'InArrivo';
+  }
   updateCoverPreview(null);
 }
 
@@ -617,7 +622,16 @@ function setupFormSubmit() {
                 closeModal('film-modal');
                 await loadFilms();
             } catch (error) {
-                handleApiError(error);
+                if (error.status === 409 && error.body && error.body.codice === 'SHOW_ATTIVI') {
+                    const statoSelect = document.getElementById('film-stato');
+                    const prevStato = statoSelect?.dataset?.prevValue || '';
+
+                    pendingFuoriCartelloneData = data;
+                    pendingFuoriCartelloneEditId = editId;
+                    showFuoriCartelloneConfirmModal(error.body.showFuturi, prevStato);
+                } else {
+                    handleApiError(error);
+                }
             }
         } finally {
             isUploading = false;
@@ -644,7 +658,10 @@ async function editFilm(id) {
         form.querySelector('[name="filmatoPath"]').value = film.filmatoPath || '';
 
         const statoSelect = document.getElementById('film-stato');
-        if (statoSelect) statoSelect.value = film.stato || 'InArrivo';
+        if (statoSelect) {
+            statoSelect.value = film.stato || 'InArrivo';
+            statoSelect.dataset.prevValue = film.stato || 'InArrivo';
+        }
 
         const dataRilascioInput = document.getElementById('film-data-rilascio');
         if (dataRilascioInput) dataRilascioInput.value = film.dataRilascio || '';
@@ -1040,6 +1057,71 @@ function setupTmdbImport() {
     errorContainer.textContent = message;
     errorContainer.classList.remove('hidden');
   }
+}
+
+function showFuoriCartelloneConfirmModal(showFuturi, prevStato) {
+  const modal = document.getElementById('fuori-cartellone-confirm-modal');
+  const messageEl = document.getElementById('fuori-cartellone-message');
+  if (!modal || !messageEl) return;
+
+  messageEl.textContent =
+    `Questo film ha ${showFuturi} show futuri programmati. Mettendolo fuori cartellone:\n\n` +
+    '• Non potrai più creare nuovi show per questo film\n' +
+    '• Le prenotazioni per gli show esistenti saranno bloccate (seat map non accessibile)\n' +
+    '• Il film e i suoi show scompariranno dalle schedule pubbliche\n' +
+    '• I biglietti già emessi restano validi\n' +
+    '• Potrai rimetterlo in cartellone in qualsiasi momento.\n\n' +
+    'Vuoi procedere?';
+
+  modal.classList.remove('hidden');
+
+  const cancelBtn = document.getElementById('cancel-fuori-cartellone-btn');
+  const confirmBtn = document.getElementById('confirm-fuori-cartellone-btn');
+
+  const handleCancel = () => {
+    modal.classList.add('hidden');
+    cancelBtn.removeEventListener('click', handleCancel);
+    confirmBtn.removeEventListener('click', handleConfirm);
+
+    const statoSelect = document.getElementById('film-stato');
+    if (statoSelect && prevStato) {
+      statoSelect.value = prevStato;
+    }
+    pendingFuoriCartelloneData = null;
+    pendingFuoriCartelloneEditId = null;
+  };
+
+  const handleConfirm = async () => {
+    modal.classList.add('hidden');
+    cancelBtn.removeEventListener('click', handleCancel);
+    confirmBtn.removeEventListener('click', handleConfirm);
+
+    if (!pendingFuoriCartelloneData) return;
+
+    const data = pendingFuoriCartelloneData;
+    const editId = pendingFuoriCartelloneEditId;
+    data.forceFuoriCartellone = true;
+
+    pendingFuoriCartelloneData = null;
+    pendingFuoriCartelloneEditId = null;
+
+    try {
+      if (editId) {
+        await API.updateFilm(editId, data);
+        showToast('Film aggiornato con successo');
+      } else {
+        await API.createFilm(data);
+        showToast('Film creato con successo');
+      }
+      closeModal('film-modal');
+      await loadFilms();
+    } catch (error) {
+      handleApiError(error);
+    }
+  };
+
+  cancelBtn.addEventListener('click', handleCancel);
+  confirmBtn.addEventListener('click', handleConfirm);
 }
 
 window.goToPage = goToPage;

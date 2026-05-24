@@ -262,6 +262,181 @@ public class FilmIntegrationTests : IClassFixture<CustomWebApplicationFactory>
         Assert.Equal("InArrivo", film.Stato);
     }
 
+    [Fact]
+    public async Task FI10_SetFuoriCartellone_WithFutureShows_Returns409Conflict()
+    {
+        await _factory.ResetDatabaseAsync(SeedFilmWithFutureShowsAsync);
+
+        var client = _factory.CreateAdminClient();
+        var dto = new FilmUpdateDTO
+        {
+            Titolo = "Film Con Show",
+            DataProduzione = new DateTime(2026, 1, 1),
+            RegistaId = 1,
+            Durata = 120,
+            Stato = "FuoriCartellone"
+        };
+
+        var response = await client.PutAsJsonAsync("/films/1", dto);
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task FI11_SetFuoriCartellone_WithForce_ProceedsAndUpdates()
+    {
+        await _factory.ResetDatabaseAsync(SeedFilmWithFutureShowsAsync);
+
+        var client = _factory.CreateAdminClient();
+        var dto = new FilmUpdateDTO
+        {
+            Titolo = "Film Con Show",
+            DataProduzione = new DateTime(2026, 1, 1),
+            RegistaId = 1,
+            Durata = 120,
+            Stato = "FuoriCartellone",
+            ForceFuoriCartellone = true
+        };
+
+        var response = await client.PutAsJsonAsync("/films/1", dto);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var film = await response.Content.ReadFromJsonAsync<FilmDTO>();
+        Assert.NotNull(film);
+        Assert.Equal("FuoriCartellone", film.Stato);
+    }
+
+    [Fact]
+    public async Task FI12_SetFuoriCartellone_NoFutureShows_ProceedsImmediately()
+    {
+        await _factory.ResetDatabaseAsync(SeedRegistaAndCategoriaAsync);
+
+        var client = _factory.CreateAdminClient();
+
+        var createDto = new FilmCreateDTO
+        {
+            Titolo = "Film Senza Show",
+            DataProduzione = new DateTime(2026, 1, 1),
+            RegistaId = 1,
+            Durata = 120,
+            Stato = "InCartellone"
+        };
+        var createResponse = await client.PostAsJsonAsync("/films", createDto);
+        createResponse.EnsureSuccessStatusCode();
+        var createdFilm = await createResponse.Content.ReadFromJsonAsync<FilmDTO>();
+        var filmId = createdFilm!.Id;
+
+        var dto = new FilmUpdateDTO
+        {
+            Titolo = "Film Senza Show",
+            DataProduzione = new DateTime(2026, 1, 1),
+            RegistaId = 1,
+            Durata = 120,
+            Stato = "FuoriCartellone"
+        };
+
+        var response = await client.PutAsJsonAsync($"/films/{filmId}", dto);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var film = await response.Content.ReadFromJsonAsync<FilmDTO>();
+        Assert.NotNull(film);
+        Assert.Equal("FuoriCartellone", film.Stato);
+    }
+
+    [Fact]
+    public async Task FI13_CreateShowOnFuoriCartelloneFilm_Returns400()
+    {
+        await _factory.ResetDatabaseAsync(SeedFuoriCartelloneFilmWithCinemaAsync);
+
+        var client = _factory.CreateAdminClient();
+
+        var showDto = new
+        {
+            filmId = 1,
+            cinemaId = 1,
+            salaId = 1,
+            startAtUtc = DateTime.UtcNow.AddDays(1),
+            durataMinutiSnapshot = 120,
+            prezzoBase = 10m
+        };
+
+        var response = await client.PostAsJsonAsync("/shows", showDto);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task FI14_GetShowCountForFilm_ReturnsCorrectCounts()
+    {
+        await _factory.ResetDatabaseAsync(SeedFilmWithFutureShowsAsync);
+
+        var client = _factory.CreateAdminClient();
+        var response = await client.GetAsync("/films/1/show-count");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var sc = await response.Content.ReadFromJsonAsync<FilmShowCountDTO>();
+        Assert.NotNull(sc);
+        Assert.True(sc.ShowFuturi >= 1);
+        Assert.True(sc.ShowTotali >= sc.ShowFuturi);
+    }
+
+    [Fact]
+    public async Task FI15_GetShowCountForFilm_Anonymous_Returns401Or403()
+    {
+        await _factory.ResetDatabaseAsync(SeedFilmWithFutureShowsAsync);
+
+        var client = _factory.CreateAnonymousClient();
+        var response = await client.GetAsync("/films/1/show-count");
+        Assert.True(
+            response.StatusCode == HttpStatusCode.Unauthorized ||
+            response.StatusCode == HttpStatusCode.Forbidden ||
+            response.StatusCode == HttpStatusCode.NotFound);
+    }
+
+    private static async Task SeedFuoriCartelloneFilmWithCinemaAsync(FilmDbContext db)
+    {
+        db.Cinemas.Add(new Cinema { Id = 1, Nome = "Cinema Test", Citta = "Roma" });
+        db.Sale.Add(new Sala { Id = 1, CinemaId = 1, NumeroProgressivo = 1, TipoSala = TipoSala.DueD, IsAttiva = true });
+        db.Registi.Add(new Regista { Id = 1, Nome = "Test", Cognome = "Regista", Nazionalita = "IT" });
+        db.Films.Add(new Film
+        {
+            Id = 1,
+            Titolo = "Film Fuori Cartellone",
+            DataProduzione = new DateTime(2024, 1, 1),
+            RegistaId = 1,
+            Durata = 120,
+            Stato = FilmStatus.FuoriCartellone
+        });
+        await db.SaveChangesAsync();
+    }
+
+    private static async Task SeedFilmWithFutureShowsAsync(FilmDbContext db)
+    {
+        db.Cinemas.Add(new Cinema { Id = 1, Nome = "Cinema Test", Citta = "Roma" });
+        db.Sale.Add(new Sala { Id = 1, CinemaId = 1, NumeroProgressivo = 1, TipoSala = TipoSala.DueD, IsAttiva = true });
+        db.Users.Add(new User { Id = 1, Email = "admin@test.com", PasswordHash = "hash", Nome = "Admin", Cognome = "User", Ruolo = UserRole.Admin, DataRegistrazione = DateTime.UtcNow, CreditoResiduo = 0 });
+        db.Registi.Add(new Regista { Id = 1, Nome = "Test", Cognome = "Regista", Nazionalita = "IT" });
+        db.Films.Add(new Film
+        {
+            Id = 1,
+            Titolo = "Film Con Show",
+            DataProduzione = new DateTime(2026, 1, 1),
+            RegistaId = 1,
+            Durata = 120,
+            Stato = FilmStatus.InCartellone
+        });
+        db.Shows.Add(new Show
+        {
+            Id = 1,
+            FilmId = 1,
+            CinemaId = 1,
+            SalaId = 1,
+            StartAtUtc = DateTime.UtcNow.AddDays(7),
+            DurataMinutiSnapshot = 120,
+            PrezzoBase = 10m,
+            State = ShowState.Scheduled
+        });
+        await db.SaveChangesAsync();
+    }
+
     private static async Task SeedRegistaAndCategoriaAsync(FilmDbContext db)
     {
         db.Registi.Add(new Regista { Nome = "Christopher", Cognome = "Nolan", Nazionalita = "UK" });

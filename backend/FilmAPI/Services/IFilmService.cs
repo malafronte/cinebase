@@ -11,4 +11,5 @@ public interface IFilmService
     Task<FilmDTO> CreateAsync(FilmCreateDTO dto);
     Task<FilmDTO?> UpdateAsync(int id, FilmUpdateDTO dto);
     Task<bool> DeleteAsync(int id);
+    Task<FilmShowCountDTO> GetShowCountAsync(int filmId);
 }

@@ -55,10 +55,27 @@ public static class FilmsEndpoints
                 var result = await service.UpdateAsync(id, dto);
                 return result is null ? Results.NotFound() : Results.Ok(result);
             }
+            catch (InvalidOperationException ex) when (ex.Message.StartsWith("SHOW_ATTIVI|"))
+            {
+                var parts = ex.Message.Split('|');
+                return Results.Conflict(new
+                {
+                    codice = "SHOW_ATTIVI",
+                    showFuturi = int.Parse(parts[1]),
+                    showTotali = int.Parse(parts[2]),
+                    hasBiglietti = parts[3] == "1"
+                });
+            }
             catch (ArgumentException ex)
             {
                 return Results.BadRequest(ex.Message);
             }
+        }).RequireAuthorization("PowerUserOrAdmin");
+
+        group.MapGet("/{id}/show-count", async (int id, IFilmService service) =>
+        {
+            var result = await service.GetShowCountAsync(id);
+            return Results.Ok(result);
         }).RequireAuthorization("PowerUserOrAdmin");
 
         group.MapDelete("/{id}", async (int id, IFilmService service) =>

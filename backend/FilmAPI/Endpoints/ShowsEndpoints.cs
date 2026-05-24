@@ -84,6 +84,10 @@ public static class ShowsEndpoints
             {
                 return Results.BadRequest(ex.Message);
             }
+            catch (InvalidOperationException ex) when (ex.Message.Contains("film non è più in cartellone"))
+            {
+                return Results.BadRequest(ex.Message);
+            }
             catch (InvalidOperationException ex)
             {
                 return Results.Conflict(ex.Message);
@@ -149,6 +153,10 @@ public static class ShowsEndpoints
                 return Results.BadRequest(ex.Message);
             }
             catch (InvalidOperationException ex) when (ex.Message.Contains("sala non è attiva"))
+            {
+                return Results.BadRequest(ex.Message);
+            }
+            catch (InvalidOperationException ex) when (ex.Message.Contains("film non è più in cartellone"))
             {
                 return Results.BadRequest(ex.Message);
             }

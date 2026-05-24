@@ -319,6 +319,7 @@ const API = {
     return apiFetch(`/films${queryString ? `?${queryString}` : ''}`);
   },
   getFilm: (id) => apiFetch(`/films/${id}`),
+  getFilmShowCount: (id) => apiFetch(`/films/${id}/show-count`),
   createFilm: (data) => apiFetch('/films', { 
     method: 'POST', 
     body: JSON.stringify(data) 

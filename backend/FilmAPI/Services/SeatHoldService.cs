@@ -43,6 +43,9 @@ public class SeatHoldService : ISeatHoldService
         if (!show.Sala.IsAttiva)
             throw new InvalidOperationException("La sala di questo show non è più attiva.");
 
+        if (show.Film.Stato == FilmStatus.FuoriCartellone)
+            throw new InvalidOperationException("Questo film non è più in cartellone.");
+
         var posti = await _db.SalaPosti
             .Where(p => p.SalaId == show.SalaId && p.IsAttivo)
             .ToListAsync();
@@ -154,6 +157,7 @@ public class SeatHoldService : ISeatHoldService
 
         var show = await _db.Shows
             .Include(s => s.Sala)
+            .Include(s => s.Film)
             .Include(s => s.SeatPrices)
             .FirstOrDefaultAsync(s => s.Id == showId);
 
@@ -165,6 +169,9 @@ public class SeatHoldService : ISeatHoldService
 
         if (!show.Sala.IsAttiva)
             throw new InvalidOperationException("La sala di questo show non è più attiva.");
+
+        if (show.Film.Stato == FilmStatus.FuoriCartellone)
+            throw new InvalidOperationException("Questo film non è più in cartellone.");
 
         var existingUserHolds = await _db.ShowPostiStato
             .Where(sps => sps.ShowId == showId

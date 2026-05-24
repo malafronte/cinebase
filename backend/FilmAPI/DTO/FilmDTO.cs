@@ -58,4 +58,12 @@ public class FilmUpdateDTO
     public string? Stato { get; set; }
     public int? TmdbId { get; set; }
     public List<int>? CategorieIds { get; set; }
+    public bool ForceFuoriCartellone { get; set; }
+}
+
+public class FilmShowCountDTO
+{
+    public int ShowFuturi { get; set; }
+    public int ShowTotali { get; set; }
+    public bool HasBiglietti { get; set; }
 }

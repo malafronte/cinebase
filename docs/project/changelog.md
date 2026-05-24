@@ -2,6 +2,34 @@
 
 ## 2026-05-24
 
+### Iterazione 5.3 - FASE 5.16 completata: hardening transizione FuoriCartellone
+
+#### Added - Blocco operativo film fuori cartellone
+- `ShowService.CreateAsync/UpdateAsync/PlanShowsAsync`: bloccano operazioni su film FuoriCartellone → 400
+- `SeatHoldService.GetSeatMapAsync/CreateHoldAsync`: bloccano seat map e hold → 410 Gone
+- `FilmService.UpdateAsync`: quando stato → FuoriCartellone con show futuri, restituisce eccezione `SHOW_ATTIVI|{N}|...` se `ForceFuoriCartellone` non è true
+- `FilmService.GetShowCountAsync`: nuovo metodo (ShowFuturi, ShowTotali, HasBiglietti)
+- `IFilmService.GetShowCountAsync`: nuovo metodo interfaccia
+- `FilmUpdateDTO.ForceFuoriCartellone`: nuovo campo bool
+- `FilmShowCountDTO`: nuovo DTO
+
+#### Added - Endpoint e 409
+- `FilmsEndpoints.MapGet("/{id}/show-count")`: conteggio show per film, PowerUserOrAdmin
+- `FilmsEndpoints.MapPut`: catch `SHOW_ATTIVI|` → 409 Conflict con `{ codice, showFuturi, showTotali, hasBiglietti }`
+- `ShowsEndpoints`: catch `"film non è più in cartellone"` → 400 (when filter aggiunto)
+
+#### Added - Frontend modale conferma
+- `films.html`: modale `#fuori-cartellone-confirm-modal` con icona warning, messaggio dinamico, pulsanti Annulla/Conferma
+- `films.js`: intercetta 409 → mostra modale con conteggio show; re-invio con `forceFuoriCartellone: true`; ripristino dropdown su annulla
+- `api.js`: `getFilmShowCount(filmId)`
+
+#### Added - Test
+- `FilmIntegrationTests.cs`: 6 nuovi test (FI10-FI15) — 409 con show, force procede, no show immediato, create bloccato, show-count, protezione auth
+
+#### Verified
+- `dotnet test tests/backend`: **566/566 PASS, 0 FAIL, 0 SKIP** (6 nuovi)
+- `npx playwright test`: **47/47 PASS, 0 FAIL, 0 SKIP**
+
 ### Iterazione 5.3 - FASE 5.15 completata: test automatici per FASE 5.13–5.14
 
 #### Added - RegistaIntegrationTests (RG1-RG9)

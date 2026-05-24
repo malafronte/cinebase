@@ -9,10 +9,12 @@ public class FilmService : IFilmService
 {
     private readonly FilmDbContext _context;
     private readonly string _defaultCoverPath;
+    private readonly ILogger<FilmService>? _logger;
 
-    public FilmService(FilmDbContext context)
+    public FilmService(FilmDbContext context, ILogger<FilmService>? logger = null)
     {
         _context = context;
+        _logger = logger;
         _defaultCoverPath = Environment.GetEnvironmentVariable("DEFAULT_COVER_IMAGE_PATH") ?? "/media/defaults/cover-default.jpg";
     }
 
@@ -211,7 +213,41 @@ public class FilmService : IFilmService
         film.TmdbId = dto.TmdbId;
 
         if (!string.IsNullOrEmpty(dto.Stato))
-            film.Stato = Enum.Parse<FilmStatus>(dto.Stato);
+        {
+            var newStato = Enum.Parse<FilmStatus>(dto.Stato);
+            if (newStato == FilmStatus.FuoriCartellone && film.Stato != FilmStatus.FuoriCartellone)
+            {
+                var showFuturi = await _context.Shows
+                    .CountAsync(s => s.FilmId == id
+                        && s.StartAtUtc > DateTime.UtcNow
+                        && s.State != ShowState.Cancelled);
+
+                if (showFuturi > 0 && !dto.ForceFuoriCartellone)
+                {
+                    var showTotali = await _context.Shows
+                        .CountAsync(s => s.FilmId == id && s.State != ShowState.Cancelled);
+                    var hasBiglietti = await _context.Ordini
+                        .AnyAsync(o => o.FilmId == id && o.Stato == OrdineState.Paid);
+                    throw new InvalidOperationException(
+                        $"SHOW_ATTIVI|{showFuturi}|{showTotali}|{(hasBiglietti ? "1" : "0")}");
+                }
+
+                if (showFuturi > 0)
+                {
+                    _logger?.LogWarning(
+                        "Film {FilmId} ({Titolo}) messo FuoriCartellone con {ShowFuturi} show futuri ancora programmati (forzato da admin).",
+                        id, film.Titolo, showFuturi);
+                }
+                else
+                {
+                    _logger?.LogInformation(
+                        "Film {FilmId} ({Titolo}) messo FuoriCartellone (nessuno show futuro).",
+                        id, film.Titolo);
+                }
+            }
+
+            film.Stato = newStato;
+        }
 
         if (dto.CategorieIds != null)
         {
@@ -231,6 +267,26 @@ public class FilmService : IFilmService
         _context.Films.Remove(film);
         await _context.SaveChangesAsync();
         return true;
+    }
+
+    public async Task<FilmShowCountDTO> GetShowCountAsync(int filmId)
+    {
+        var now = DateTime.UtcNow;
+        var showFuturi = await _context.Shows
+            .CountAsync(s => s.FilmId == filmId
+                && s.StartAtUtc > now
+                && s.State != ShowState.Cancelled);
+        var showTotali = await _context.Shows
+            .CountAsync(s => s.FilmId == filmId && s.State != ShowState.Cancelled);
+        var hasBiglietti = await _context.Ordini
+            .AnyAsync(o => o.FilmId == filmId && o.Stato == OrdineState.Paid);
+
+        return new FilmShowCountDTO
+        {
+            ShowFuturi = showFuturi,
+            ShowTotali = showTotali,
+            HasBiglietti = hasBiglietti
+        };
     }
 
     private FilmDTO MapToDTO(Film film)
