@@ -2,6 +2,41 @@
 
 ## 2026-05-24
 
+### Iterazione 5.3 - FASE 5.14 completata: dashboard admin — fix icone, grafici incassi e classifica film
+
+#### Added - Backend DashboardStatsService
+- `backend/FilmAPI/DTO/DashboardStatsDTO.cs`: `DashboardRevenueSummaryDTO`, `DashboardRevenueTrendPointDTO`, `DashboardTopFilmDTO`
+- `backend/FilmAPI/Services/IDashboardStatsService.cs` + `DashboardStatsService.cs`: `GetRevenueSummaryAsync` (5 periodi con delta %), `GetRevenueTrendAsync` (mensile/settimanale con cumulato, mese in corso incluso), `GetTopFilmsByRevenueAsync` (top 10)
+- `backend/FilmAPI/Endpoints/DashboardStatsEndpoints.cs`: `GET /admin/dashboard/revenue-summary`, `revenue-trend`, `top-films` (PowerUserOrAdmin)
+- Calcoli UTC su `PaidAtUtc` con confini `[startUtc, endUtc)`
+
+#### Fixed - Icone dashboard
+- `dashboard.html`: `bg-brand-amber` → `bg-amber-600`, `bg-brand-purple` → `bg-purple-600`
+
+#### Added - Frontend sezione incassi
+- Chart.js 4.4.9 + chartjs-plugin-zoom 2.2.0 + hammerjs installati e copiati in vendor
+- `dashboard.html`: 5 card incasso (corrente+precedente+delta %), canvas grafico barre+linea cumulativa con zoom/pan, selettore cinema, classifica film top 10, pulsanti export PNG/CSV, tooltip info al click, pannello help scorciatoie
+- `dashboard.js`: `populateCinemaFilter`, `formatEuro`, `renderRevenueChart` (Chart.js + zoom plugin, pan Shift), `resetChartZoom`, `exportChartPng`, `exportChartCsv`, `renderTopFilms`, `loadRevenueData`/`loadRevenueSummaryAndTrend`/`loadTopFilms` (dropdown indipendenti)
+- `api.js`: `getRevenueSummary`, `getRevenueTrend`, `getTopFilms`
+
+#### Bugfix/migliorie post-commit
+- Nome variabile: `canvas` → `chartWrap` (ReferenceError)
+- Periodo classifica non ricarica più grafico incassi (dropdown indipendenti)
+- Tooltip: da `group-hover` a click + listener JS
+- Pan: da Ctrl a Shift (conflitto zoom browser)
+- Label settimane: da `Wdd/MM` a range `"5-11 gen"`, cross-month: `"26 gen - 1 feb"`
+- Mese in corso: ora visibile con "(in corso)"
+- Pannello help scorciatoie (zoom, pan, export desktop/mobile)
+- Guardrail FE16/FE17: rimosso `style=` inline e `.style.` da JS, `innerHTML =` sostituito
+
+#### Added - Test
+- `DashboardStatsIntegrationTests.cs`: 10 test (DS1-DS10) — summary zero, totali, filtro cinema, delta, trend mensile/settimanale, cumulativo, top 10, filtro periodo, anonimo
+- Playwright: mock `revenue-summary`/`revenue-trend`/`top-films`, test dashboard esteso con card, chart, classifica e cambio periodo
+
+#### Verified
+- `dotnet test tests/backend`: **551/551 PASS, 0 FAIL, 0 SKIP** (10 nuovi)
+- `npx playwright test`: **46/46 PASS, 0 FAIL, 0 SKIP**
+
 ### Iterazione 5.3 - FASE 5.13 completata: riorganizzazione pagina admin registi
 
 #### Added - Backend model e migrazione

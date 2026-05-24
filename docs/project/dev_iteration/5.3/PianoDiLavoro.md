@@ -50,7 +50,7 @@ Portare CineBase da uno stato "funzionante ma poco hardenizzato" a uno stato in 
 | FASE 5.11 - Test automatici per FASE 5.6–5.10 | **Completata** | 2026-05-24 | 22 nuovi test backend (`FilmIntegrationTests` FI1-FI9, `TmdbIntegrationTests` TM1-TM7d, `ProgrammazioneIntegrationTests` PG23-PG24); `TmdbId` duplicate validation in `FilmService.CreateAsync` con 409 nei film CRUD; fake `ITmdbImportService` nel test factory; TMDB mock routes in Playwright con supporto `?stato=`; 4 nuovi test browser + 6 nuovi gruppi matrix; suite **533/533 PASS** |
 | FASE 5.12 - Hardening flag `IsAttiva` su Sala: bloccare show e prenotazioni in sale disabilitate | **Completata** | 2026-05-24 | `ShowService`/`SeatHoldService` bloccano sale non attive (400/410); schedule pubbliche filtrate; endpoint `GET /sale/{id}/show-count`; modale conferma disabilitazione con conteggio show; icona warning su show in sale disabilitate; 8 test backend (S24-S31) + Playwright; suite **541/541 PASS**, browser **46/46 PASS** |
 | FASE 5.13 - Riorganizzazione pagina admin registi: filtro per stato film, dropdown ordinamento funzionante e modale elenco film | **Completata** | 2026-05-24 | Default InCartellone, ord. cognome+nome, search combinata, FilmCount server-side, modale film con stato. Dropdown con id/value (`cartellone`,`recenti`,`nome_az`,`piu_film`). `CreatedAtUtc` su Regista con migrazione+backfill. `RegistiRecentiGiorni` su PlatformSettings. Suite: **541/541 PASS** backend, **46/46 PASS** browser |
-| FASE 5.14 - Dashboard admin: fix icone, grafici incassi e classifica film | **Pianificata** | — | Fix icone Registi (`bg-brand-amber`→`bg-amber-600`) e Proiezioni Oggi (`bg-brand-purple`→`bg-purple-600`). Nuova sezione incassi con Chart.js: 6 card (corrente+precedente con delta %) + grafico barre andamento mensile/settimanale con cumulato + selettore cinema. Classifica film per incasso (settimana/mese/anno). Nuovo `DashboardStatsService` backend. 10 test backend + Playwright |
+| FASE 5.14 - Dashboard admin: fix icone, grafici incassi e classifica film | **Completata** | 2026-05-24 | Fix icone, sezione Incassi con 5 card (corrente+precedente+delta %), grafico Chart.js barre+linea cumulativo con zoom/pan/esportazione PNG/CSV, tooltip info al click e pannello help scorciatoie, selettore cinema, classifica film top 10 con dropdown periodo indipendente, mese in corso visibile, label settimane in formato range giorno. Nuovo `DashboardStatsService` backend con calcoli UTC. 10 test backend (DS1-DS10) + Playwright. Suite: **551/551 PASS** backend, **46/46 PASS** browser |
 | FASE 5.15 - Test automatici per FASE 5.13–5.14 | **Pianificata** | — | Test backend: `RegistaIntegrationTests` (RG1-RG9) + `DashboardStatsIntegrationTests` (DS1-DS10: summary+deltas, trend mensile/settimanale, cumulativo, top films, confini UTC). Playwright: registi filter/sort/modal + dashboard revenue/chart/ranking. Matrix estesa per entrambe le pagine |
 
 ---
@@ -2117,6 +2117,91 @@ Rendere la dashboard admin `/admin` uno strumento operativo reale, non solo una 
 | `tests/frontend/browser-audit.matrix.cjs` | Modifica | Nuovi stati per `/admin` |
 
 ---
+## Esito
+
+### Backend — Nuovo servizio incassi
+- `backend/FilmAPI/DTO/DashboardStatsDTO.cs`: nuovi DTO `DashboardRevenueSummaryDTO` (7 decimali: settimana/mese corrente e scorso + delta % + anno), `DashboardRevenueTrendPointDTO` (Label, Importo, Cumulativo), `DashboardTopFilmDTO` (FilmId, Titolo, Incasso)
+- `backend/FilmAPI/Services/IDashboardStatsService.cs`: interfaccia con `GetRevenueSummaryAsync(int? cinemaId)`, `GetRevenueTrendAsync(int? cinemaId, string granularity)`, `GetTopFilmsByRevenueAsync(int? cinemaId, string period)`
+- `backend/FilmAPI/Services/DashboardStatsService.cs`: implementazione completa
+  - `GetRevenueSummaryAsync`: query scalari con `SUM(TotaleLordo)` su `Ordini` paid per 5 periodi UTC (settimana corrente/scorsa, mese corrente/scorso, anno), calcolo delta %
+  - `GetRevenueTrendAsync`: aggregazione mensile/settimanale con cumulato progressivo. Include mese/settimana in corso con etichetta "(in corso)". Label settimane in formato `"5-11 gen"` (range), settimane a cavallo mese: `"26 gen - 1 feb"`
+  - `GetTopFilmsByRevenueAsync`: top 10 per incasso decrescente, filtro per periodo (settimana/mese/anno). Ordinamento client-side per compatibilità SQLite (ORDER BY con decimal non supportato)
+  - Confini UTC semi-aperti `[startUtc, endUtc)` su `PaidAtUtc`
+- `backend/FilmAPI/Endpoints/DashboardStatsEndpoints.cs`: 3 endpoint sotto `/admin/dashboard` con auth `PowerUserOrAdmin`
+  - `GET /revenue-summary?cinemaId=`
+  - `GET /revenue-trend?cinemaId=&granularity=mensile|settimanale`
+  - `GET /top-films?cinemaId=&period=settimana|mese|anno`
+- `backend/FilmAPI/Program.cs`: registrazione `IDashboardStatsService` + `MapDashboardStatsEndpoints()`
+- Nota: policy `AdminOrPowerUser` non esiste → corretta in `PowerUserOrAdmin` (coerente con altri endpoint admin)
+
+### Frontend — Fix icone
+- `dashboard.html`: `bg-brand-amber` → `bg-amber-600`, `bg-brand-purple` → `bg-purple-600`
+
+### Frontend — Nuova sezione incassi
+- `package.json`: aggiunte dipendenze `chart.js@4.4.9`, `chartjs-plugin-zoom@2.2.0`, `hammerjs@2.0.8`
+- `copy-static-assets.mjs`: copia `chart.umd.js`, `chartjs-plugin-zoom.min.js`, `hammer.min.js` in `vendor/chartjs/`
+- `dashboard.html`:
+  - Sezione "Incassi" con dropdown cinema (`#revenue-cinema-filter`, popolato da API `getCinemas`)
+  - 5 card riepilogo: questa settimana, settimana scorsa, questo mese, mese scorso, YTD (occupa 2 colonne)
+  - Card con delta % e freccia ↑↓ (verde/rosso/grigio), caso precedente=0 gestito
+  - Dropdown granularità (`#revenue-granularity`, Mensile/Settimanale) + canvas `#revenue-trend-chart`
+  - Sezione "Classifica Film" con dropdown periodo e tabella top 10
+  - Pulsanti esportazione PNG e CSV accanto alla granularità
+  - Icona ⓘ (info tooltip al click) e icona 🎹 (pannello help scorciatoie al click)
+  - Guida testuale sotto il grafico: "Trascina per zoommare, tieni premuto Shift e trascina per spostarti"
+  - CSS `.revenue-chart-container { height: 320px; }` in `styles.css` (no `style=` inline)
+  - Layout `flex-wrap` per mobile
+- `dashboard.js`:
+  - `populateCinemaFilter(cinemas)`: popola il dropdown cinema
+  - `formatEuro(amount)`: formattazione € con `it-IT`
+  - `renderDelta(elId, current, previous)`: calcolo e rendering delta % (usa `replaceChildren()` non `innerHTML`)
+  - `renderRevenueChart(trendData)`: inizializzazione Chart.js con zoom plugin, bar chart (barre blu) + line chart (cumulativo rosso, asse Y destro), pan con Shift
+  - `resetChartZoom()`, `exportChartPng()` (toBase64Image), `exportChartCsv()` (BOM UTF-8, header annotati)
+  - `renderTopFilms(films)`: tabella con posizione (1°, 2°, ...), titolo, incasso
+  - `loadRevenueData()`: carica summary+trend+topFilms (caricamento iniziale e cambio cinema)
+  - `loadRevenueSummaryAndTrend()`: solo summary+trend (cambio granularità)
+  - `loadTopFilms()`: solo classifica (cambio periodo classifica)
+  - `bindRevenueListeners()`: wiring 3 dropdown + 3 pulsanti (reset zoom, export PNG, export CSV) + tooltip info + pannello help
+  - Tutti i rendering usano `textContent`/`createElement`/`replaceChildren` — zero `innerHTML` e zero `.style.` (conformità guardrail FE16/FE17)
+- `api.js`: `getRevenueSummary(cinemaId)`, `getRevenueTrend(cinemaId, granularity)`, `getTopFilms(cinemaId, period)`
+
+### Chart.js — Zoom, pan, export
+- Zoom: trascina sul grafico per selezionare area (xy), rotellina + Shift per zoom avanti/indietro
+- Pan: Shift + trascina per spostarsi sull'asse X
+- Reset zoom: pulsante ⛶
+- Export PNG: pulsante 🖼 (canvas.toBase64Image)
+- Export CSV: pulsante 📄 (BOM UTF-8, header con cinema, data, granularità)
+
+### Bugfix e miglioramenti successivi
+- **Nome variabile errato**: `new Chart(canvas, ...)` → `new Chart(chartWrap, ...)` (ReferenceError)
+- **Dropdown periodo classifica ricaricava tutto**: separati in `loadRevenueSummaryAndTrend()` e `loadTopFilms()`
+- **Tooltip**: da `group-hover` (non funzionante) a click con listener JS + chiusura al click esterno
+- **Pan**: da `Ctrl` a `Shift` (Ctrl conflittava con zoom browser)
+- **Label settimane**: da `Wdd/MM` a range `"5-11 gen"`, cross-month: `"26 gen - 1 feb"`
+- **Mese in corso**: incluso con etichetta `"mag (in corso)"` (prima escluso)
+- **Pannello help scorciatoie**: elenca zoom, pan, wheel, reset, export (desktop e mobile)
+- **Layout mobile**: `flex-wrap` + `gap-2` sulla riga header
+- **Guardrail FE16/FE17**: rimosso `style=` inline e `.style.` da JS, rimosso `innerHTML =`
+
+### Test
+- `tests/backend/Integration/DashboardStatsIntegrationTests.cs` (10 test — DS1-DS10):
+  - DS1: summary con zero ordini paid → tutti 0
+  - DS2: totali corretti con ordini in periodi diversi
+  - DS3: filtro per cinema
+  - DS4: calcolo delta % con precedente>0
+  - DS5: trend mensile — solo mesi ≤ corrente, label in italiano
+  - DS6: trend settimanale — label formato range
+  - DS7: cumulativo progressivo corretto
+  - DS8: top 10 ordinati per incasso decrescente
+  - DS9: filtro periodo (settimana vs anno)
+  - DS10: anonimo → 401/403/404 (route protetta)
+- `tests/frontend/browser-audit.spec.cjs`: mock `GET /admin/dashboard/revenue-summary`, `revenue-trend`, `top-films`; test dashboard esteso con verifica card incasso, canvas chart, classifica film, cambio periodo classifica
+- `tests/frontend/browser-audit.matrix.cjs`: test name aggiornato
+
+### Verifiche
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **551/551 PASS, 0 FAIL, 0 SKIP** (541 esistenti + 10 nuovi)
+- `npx playwright test -c ../../tests/frontend/playwright.config.cjs`: **46/46 PASS, 0 FAIL, 0 SKIP**
+- `node tests/frontend/validate-browser-audit-matrix.cjs`: **passed**
 
 ## FASE 5.15 - Test automatici per FASE 5.13–5.14
 
