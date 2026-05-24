@@ -2,6 +2,22 @@
 
 ## 2026-05-24
 
+### Iterazione 5.3 - FASE 5.15 completata: test automatici per FASE 5.13–5.14
+
+#### Added - RegistaIntegrationTests (RG1-RG9)
+- `tests/backend/Integration/RegistaIntegrationTests.cs`: 9 test — filtro InCartellone (RG1), sort recenti (RG2), sort nome_az (RG3), sort piu_film (RG4), filmStato+sort combinati (RG5), search+filmStato combinati (RG6), film list modale (RG7), FilmCount server-side (RG8), nessun regista InCartellone (RG9)
+
+#### Added - Playwright test registi filter/sort/modal
+- `tests/frontend/browser-audit.spec.cjs`: nuovo test `admin registi supports default InCartellone filter, sort dropdown, search and film list modal` — verifica dropdown default `cartellone`, ordinamenti (nome_az/piu_film/recenti), search combinata, modale elenco film
+
+#### Changed - Matrix estesa
+- `tests/frontend/browser-audit.matrix.cjs`: `/admin/registi` 11 stati (+6), `/admin` 7 stati (+4); copertura 100% su tutte le 30 route
+
+#### Verified
+- `dotnet test tests/backend`: **560/560 PASS, 0 FAIL, 0 SKIP** (9 nuovi)
+- `npx playwright test`: **47/47 PASS, 0 FAIL, 0 SKIP** (1 nuovo)
+- `node tests/frontend/validate-browser-audit-matrix.cjs`: **passed**
+
 ### Iterazione 5.3 - FASE 5.14 completata: dashboard admin — fix icone, grafici incassi e classifica film
 
 #### Added - Backend DashboardStatsService

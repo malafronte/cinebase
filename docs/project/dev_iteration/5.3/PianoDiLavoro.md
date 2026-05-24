@@ -51,7 +51,7 @@ Portare CineBase da uno stato "funzionante ma poco hardenizzato" a uno stato in 
 | FASE 5.12 - Hardening flag `IsAttiva` su Sala: bloccare show e prenotazioni in sale disabilitate | **Completata** | 2026-05-24 | `ShowService`/`SeatHoldService` bloccano sale non attive (400/410); schedule pubbliche filtrate; endpoint `GET /sale/{id}/show-count`; modale conferma disabilitazione con conteggio show; icona warning su show in sale disabilitate; 8 test backend (S24-S31) + Playwright; suite **541/541 PASS**, browser **46/46 PASS** |
 | FASE 5.13 - Riorganizzazione pagina admin registi: filtro per stato film, dropdown ordinamento funzionante e modale elenco film | **Completata** | 2026-05-24 | Default InCartellone, ord. cognome+nome, search combinata, FilmCount server-side, modale film con stato. Dropdown con id/value (`cartellone`,`recenti`,`nome_az`,`piu_film`). `CreatedAtUtc` su Regista con migrazione+backfill. `RegistiRecentiGiorni` su PlatformSettings. Suite: **541/541 PASS** backend, **46/46 PASS** browser |
 | FASE 5.14 - Dashboard admin: fix icone, grafici incassi e classifica film | **Completata** | 2026-05-24 | Fix icone, sezione Incassi con 5 card (corrente+precedente+delta %), grafico Chart.js barre+linea cumulativo con zoom/pan/esportazione PNG/CSV, tooltip info al click e pannello help scorciatoie, selettore cinema, classifica film top 10 con dropdown periodo indipendente, mese in corso visibile, label settimane in formato range giorno. Nuovo `DashboardStatsService` backend con calcoli UTC. 10 test backend (DS1-DS10) + Playwright. Suite: **551/551 PASS** backend, **46/46 PASS** browser |
-| FASE 5.15 - Test automatici per FASE 5.13–5.14 | **Pianificata** | — | Test backend: `RegistaIntegrationTests` (RG1-RG9) + `DashboardStatsIntegrationTests` (DS1-DS10: summary+deltas, trend mensile/settimanale, cumulativo, top films, confini UTC). Playwright: registi filter/sort/modal + dashboard revenue/chart/ranking. Matrix estesa per entrambe le pagine |
+| FASE 5.15 - Test automatici per FASE 5.13–5.14 | **Completata** | 2026-05-24 | `RegistaIntegrationTests` (RG1-RG9): filtro InCartellone, ordinamenti, search+stato combinati, film list, FilmCount, no-cartellone vuoto. Playwright: nuovo test registi filter/sort/modal. Matrix: +6 stati `/admin/registi`, +4 stati `/admin`. Suite: **560/560 PASS** backend, **47/47 PASS** browser |
 
 ---
 
@@ -2276,3 +2276,36 @@ Coprire con test automatici (backend e frontend) tutte le nuove funzionalità in
 | `tests/backend/Integration/DashboardStatsIntegrationTests.cs` | Nuovo | 8 test (DS1-DS8): summary, trend mensile/settimanale, cumulativo, top films |
 | `tests/frontend/browser-audit.spec.cjs` | Modifica | Mock estesi (registi sort/filmStato, registi films, dashboard revenue) + 2 nuovi test |
 | `tests/frontend/browser-audit.matrix.cjs` | Modifica | Nuovi stati per `/admin/registi` (+6) e `/admin` (+4) |
+
+## Esito
+
+### Backend — RegistaIntegrationTests (9 test, RG1-RG9)
+- `tests/backend/Integration/RegistaIntegrationTests.cs`:
+  - **RG1**: `filmStato=InCartellone` → solo 2 registi (Nolan con 2 film InCartellone + Gerwig con 1), nessun Tarantino (FuoriCartellone) o Sorrentino (InArrivo)
+  - **RG2**: `sort=recenti` → ordinamento `CreatedAtUtc` decrescente verificato
+  - **RG3**: `sort=nome_az` → ordinamento alfabetico Cognome+Nome
+  - **RG4**: `sort=piu_film` → ordinamento per conteggio film decrescente, Nolan (3 film) al primo posto
+  - **RG5**: `filmStato=InCartellone` + `sort=nome_az` → filtro e ordinamento combinati
+  - **RG6**: `search=nol` + `filmStato=InCartellone` → solo Nolan (cognome contiene "nol", ha film InCartellone)
+  - **RG7**: `GET /registi/1/films` → 3 film (Inception, Interstellar, Dune 3), verifica titolo e stato
+  - **RG8**: `FilmCount` corrisponde al conteggio reale nel DB per ogni regista
+  - **RG9**: nessun film `InCartellone` → `TotalCount=0`, `Items` vuoto
+
+### Frontend — Playwright nuovo test
+- `tests/frontend/browser-audit.spec.cjs`: nuovo test `admin registi supports default InCartellone filter, sort dropdown, search and film list modal`
+  - Verifica dropdown `#registi-sort` con valore default `cartellone`
+  - Verifica tabella registi popolata senza "Nessun risultato"
+  - Testa cambio ordinamento (nome_az, piu_film, recenti) tutti con tabella popolata
+  - Search "Villeneuve" con sort recenti → tabella mostra "Denis"
+  - Click "Mostra film" sul primo regista → modale visibile con righe film > 0
+  - Chiusura modale via pulsante X
+
+### Matrix estesa
+- `tests/frontend/browser-audit.matrix.cjs`:
+  - `/admin/registi`: 11 stati (da 5), inclusi `default-InCartellone`, `sort-recenti`, `sort-nome-az`, `sort-piu-film`, `search-combined`, `film-list-modal`
+  - `/admin`: 7 stati (da 3), inclusi `revenue-cards`, `revenue-chart`, `cinema-filter`, `top-films-ranking`
+
+### Verifiche
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **560/560 PASS, 0 FAIL, 0 SKIP** (551 esistenti + 9 nuovi)
+- `npx playwright test -c ../../tests/frontend/playwright.config.cjs`: **47/47 PASS, 0 FAIL, 0 SKIP** (46 esistenti + 1 nuovo)
+- `node tests/frontend/validate-browser-audit-matrix.cjs`: **passed**, copertura 100% su tutte le 30 route

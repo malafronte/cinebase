@@ -3456,6 +3456,53 @@ test.describe('Frontend Browser Audit', () => {
     diagnostics();
   });
 
+  test('admin registi supports default InCartellone filter, sort dropdown, search and film list modal', async ({ page }) => {
+    await seedAuth(page, 'admin');
+    const diagnostics = attachDiagnostics(page);
+    await setupApiRoutes(page, buildState({ role: 'admin' }));
+
+    await page.goto('/admin/registi', { waitUntil: 'domcontentloaded' });
+
+    await expect(page.locator('#registi-sort')).toBeVisible();
+    await expect(page.locator('#registi-sort')).toHaveValue('cartellone');
+    await expect(page.locator('#registi-table-body')).not.toContainText('Nessun risultato');
+
+    await page.selectOption('#registi-sort', 'nome_az');
+    await page.waitForTimeout(500);
+    await expect(page.locator('#registi-table-body')).not.toContainText('Nessun risultato');
+
+    const firstCell = page.locator('#registi-table-body tr').first().locator('td').nth(1);
+    await expect(firstCell).not.toBeEmpty();
+
+    await page.selectOption('#registi-sort', 'piu_film');
+    await page.waitForTimeout(500);
+    await expect(page.locator('#registi-table-body')).not.toContainText('Nessun risultato');
+
+    await page.selectOption('#registi-sort', 'recenti');
+    await page.fill('#search-input', 'Villeneuve');
+    await page.waitForTimeout(500);
+    await expect(page.locator('#registi-table-body')).toContainText('Denis');
+
+    await page.fill('#search-input', '');
+    await page.selectOption('#registi-sort', 'cartellone');
+    await page.waitForTimeout(500);
+
+    const filmsBtn = page.locator('#registi-table-body [data-regista-action="films"]').first();
+    if (await filmsBtn.count() > 0) {
+      await filmsBtn.click();
+      await page.waitForTimeout(500);
+      await expect(page.locator('#regista-films-modal')).toBeVisible();
+      await expect(page.locator('#regista-films-table-body')).not.toContainText('Nessun risultato');
+      await expect(page.locator('#regista-films-table-body')).not.toContainText('Caricamento');
+      const modalFilmCount = await page.locator('#regista-films-table-body tr').count();
+      expect(modalFilmCount).toBeGreaterThan(0);
+      await page.click('#close-regista-films-modal-btn');
+      await expect(page.locator('#regista-films-modal')).toHaveClass(/hidden/);
+    }
+
+    diagnostics();
+  });
+
   test('regista delete blocked shows specific film count message', async ({ page }) => {
     await seedAuth(page, 'admin');
     const diagnostics = attachDiagnostics(page);

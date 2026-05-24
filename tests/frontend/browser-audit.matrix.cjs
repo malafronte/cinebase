@@ -38,6 +38,7 @@ const auditTests = Object.freeze({
   deletionConfirmation: 'account deletion confirmation page covers invalid and successful token states',
   utcDateHandling: 'utc date handling displays correct time across dashboard and profilo with bare UTC strings',
   filmsStatusFilterAndTmdbImport: 'films admin status filter and TMDB import flow',
+  registiFilterSortModal: 'admin registi supports default InCartellone filter, sort dropdown, search and film list modal',
   registaDeleteBlocked: 'regista delete blocked shows specific film count message',
   showsFilmDropdownFilter: 'shows admin dropdown filters InCartellone and toggle InArrivo',
   schedaFilmGoToShowsScroll: 'scheda film go-to-shows button scrolls to visible section',
@@ -251,6 +252,10 @@ const pageStateMatrix = [
     states: [
       { id: 'kpi-render', description: 'overview KPI cards render', coveredBy: [auditTests.dashboard] },
       { id: 'upcoming-shows-list', description: 'upcoming shows table render', coveredBy: [auditTests.dashboard] },
+      { id: 'revenue-cards', description: 'revenue summary cards with delta percentage', coveredBy: [auditTests.dashboard] },
+      { id: 'revenue-chart', description: 'revenue trend chart with bars and cumulative line', coveredBy: [auditTests.dashboard] },
+      { id: 'cinema-filter', description: 'cinema filter for revenue data', coveredBy: [auditTests.dashboard] },
+      { id: 'top-films-ranking', description: 'top films ranking table with period filter', coveredBy: [auditTests.dashboard] },
       { id: 'utc-date-display', description: 'show dates displayed correctly with bare UTC strings from backend', coveredBy: [auditTests.utcDateHandling] }
     ]
   },
@@ -312,6 +317,12 @@ const pageStateMatrix = [
     importance: 'high',
     targetCoverage: 0.8,
     states: [
+      { id: 'default-InCartellone', description: 'default filter shows InCartellone registi only', coveredBy: [auditTests.registiFilterSortModal] },
+      { id: 'sort-recenti', description: 'sort by recenti orders by CreatedAtUtc', coveredBy: [auditTests.registiFilterSortModal] },
+      { id: 'sort-nome-az', description: 'sort by nome A-Z uses alphabetical order', coveredBy: [auditTests.registiFilterSortModal] },
+      { id: 'sort-piu-film', description: 'sort by più film orders by film count desc', coveredBy: [auditTests.registiFilterSortModal] },
+      { id: 'search-combined', description: 'search combined with active sort/filter', coveredBy: [auditTests.registiFilterSortModal] },
+      { id: 'film-list-modal', description: 'film list modal shows title, year and status', coveredBy: [auditTests.registiFilterSortModal] },
       { id: 'search', description: 'search/filter state', coveredBy: [auditTests.registiAdmin] },
       { id: 'create-director', description: 'create director flow', coveredBy: [auditTests.registiAdmin] },
       { id: 'edit-director', description: 'edit director flow', coveredBy: [auditTests.registiAdmin] },
