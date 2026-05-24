@@ -182,12 +182,14 @@
 
           <!-- Trend Chart -->
           <div class="px-6 py-4 border-t border-brand-outline-variant/10">
-            <div class="flex items-center justify-between mb-4">
+            <div class="flex flex-wrap items-center justify-between mb-4 gap-2">
               <div class="flex items-center gap-2">
                 <h3 class="text-sm font-semibold text-brand-on-surface">Andamento</h3>
-                <span class="relative group cursor-help">
-                  <i class="fa-solid fa-circle-info text-brand-on-surface-variant"></i>
-                  <span class="absolute bottom-full left-0 mb-1 w-48 p-2 bg-brand-on-surface text-brand-surface text-xs rounded-lg hidden group-hover:block z-10 whitespace-normal">
+                <span class="relative">
+                  <button id="chart-info-btn" type="button" class="text-brand-on-surface-variant hover:text-brand-on-surface" title="Info grafico" aria-label="Info grafico">
+                    <i class="fa-solid fa-circle-info"></i>
+                  </button>
+                  <span id="chart-info-tooltip" class="absolute bottom-full left-0 mb-1 w-48 p-2 bg-brand-on-surface text-brand-surface text-xs rounded-lg hidden z-10 whitespace-normal">
                     Barre blu = importo periodo, linea rossa = cumulativo. "(in corso)" = periodo non concluso.
                   </span>
                 </span>
@@ -212,7 +214,7 @@
               <canvas id="revenue-trend-chart"></canvas>
             </div>
             <p id="revenue-trend-empty" class="hidden text-center text-sm text-brand-on-surface-variant py-8">Nessun dato di incasso disponibile</p>
-            <p class="text-xs text-brand-on-surface-variant mt-2">Trascina per zoommare, tieni premuto Ctrl e trascina per spostarti.</p>
+            <p class="text-xs text-brand-on-surface-variant mt-2">Trascina per zoommare, tieni premuto Shift e trascina per spostarti.</p>
           </div>
 
           <!-- Top Films Ranking -->

@@ -336,7 +336,7 @@ function renderRevenueChart(trendData) {
           pan: {
             enabled: true,
             mode: 'x',
-            modifierKey: 'ctrl'
+            modifierKey: 'shift'
           },
           zoom: {
             drag: {
@@ -539,4 +539,16 @@ function bindRevenueListeners() {
   document.getElementById('chart-export-csv')?.addEventListener('click', () => {
     exportChartCsv();
   });
+
+  const infoBtn = document.getElementById('chart-info-btn');
+  const infoTooltip = document.getElementById('chart-info-tooltip');
+  if (infoBtn && infoTooltip) {
+    infoBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      infoTooltip.classList.toggle('hidden');
+    });
+    document.addEventListener('click', () => {
+      infoTooltip.classList.add('hidden');
+    });
+  }
 }
