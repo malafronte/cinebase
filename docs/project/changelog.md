@@ -2,6 +2,15 @@
 
 ## 2026-05-24
 
+### Iterazione 5.3 - Pianificazione FASE 5.13–5.15: registi, dashboard incassi e test
+
+#### Pianificazione completata
+- `docs/project/dev_iteration/5.3/PianoDiLavoro.md`: aggiunte 3 nuove fasi (5.13–5.15) con Scopo, Analisi, Attività, Criteri e File modificati:
+  - **FASE 5.13** — Riorganizzazione `/admin/registi`: filtro InCartellone come default, dropdown ordinamento funzionante (con `sort` backend), nuovo campo `CreatedAtUtc` su `Regista` con migrazione, parametro `RegistiRecentiGiorni` in `PlatformSettings`, modale popup elenco film, `FilmCount` server-side.
+  - **FASE 5.14** — Dashboard admin incassi: fix icone Registi/Proiezioni (`bg-brand-amber`/`bg-brand-purple` non validi), 6 card incasso (corrente+precedente con delta %), grafico Chart.js mensile/settimanale con cumulato, selettore cinema, classifica film top 10, nuovo `DashboardStatsService` backend con calcoli UTC.
+  - **FASE 5.15** — Test automatici: `RegistaIntegrationTests` (RG1-RG9) + `DashboardStatsIntegrationTests` (DS1-DS10) + 2 Playwright + matrix.
+- `docs/project/status.md`: tabella stato aggiornata con le 3 nuove fasi pianificate (5.13–5.15)
+
 ### Iterazione 5.3 - FASE 5.12 completata: hardening flag IsAttiva su Sala
 
 #### Added - Blocco operativo sale disabilitate

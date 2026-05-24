@@ -49,6 +49,9 @@ Portare CineBase da uno stato "funzionante ma poco hardenizzato" a uno stato in 
 | FASE 5.10 - Import film da TMDB con modale ricerca autocomplete | **Completata** | 2026-05-24 | `TmdbClient` spostato in FilmAPI; servizio `TmdbImportService` (search/preview/import); endpoint `GET /tmdb/search`, `GET /tmdb/movie/{id}`, `POST /tmdb/import/{id}`; modale frontend con debounce 300ms, risultati, preview e import one-click |
 | FASE 5.11 - Test automatici per FASE 5.6–5.10 | **Completata** | 2026-05-24 | 22 nuovi test backend (`FilmIntegrationTests` FI1-FI9, `TmdbIntegrationTests` TM1-TM7d, `ProgrammazioneIntegrationTests` PG23-PG24); `TmdbId` duplicate validation in `FilmService.CreateAsync` con 409 nei film CRUD; fake `ITmdbImportService` nel test factory; TMDB mock routes in Playwright con supporto `?stato=`; 4 nuovi test browser + 6 nuovi gruppi matrix; suite **533/533 PASS** |
 | FASE 5.12 - Hardening flag `IsAttiva` su Sala: bloccare show e prenotazioni in sale disabilitate | **Completata** | 2026-05-24 | `ShowService`/`SeatHoldService` bloccano sale non attive (400/410); schedule pubbliche filtrate; endpoint `GET /sale/{id}/show-count`; modale conferma disabilitazione con conteggio show; icona warning su show in sale disabilitate; 8 test backend (S24-S31) + Playwright; suite **541/541 PASS**, browser **46/46 PASS** |
+| FASE 5.13 - Riorganizzazione pagina admin registi: filtro In cartellone come default, dropdown ordinamento funzionante, modale elenco film per regista | **Pianificata** | — | Default mostra solo registi di film `InCartellone` (non tutti). Dropdown ordinamento con `value` che guida filtro/sort backend. Modale popup con elenco film (titolo, anno, stato) per regista. Backend: `GetPagedAsync` esteso con `sort` e `filmStato`; frontend: dropdown wiring, search bar riallineata, modale film list |
+| FASE 5.14 - Dashboard admin: fix icone, grafici incassi e classifica film | **Pianificata** | — | Fix icone Registi (`bg-brand-amber`→`bg-amber-600`) e Proiezioni Oggi (`bg-brand-purple`→`bg-purple-600`). Nuova sezione incassi con Chart.js: 6 card (corrente+precedente con delta %) + grafico barre andamento mensile/settimanale con cumulato + selettore cinema. Classifica film per incasso (settimana/mese/anno). Nuovo `DashboardStatsService` backend. 10 test backend + Playwright |
+| FASE 5.15 - Test automatici per FASE 5.13–5.14 | **Pianificata** | — | Test backend: `RegistaIntegrationTests` (RG1-RG9) + `DashboardStatsIntegrationTests` (DS1-DS10: summary+deltas, trend mensile/settimanale, cumulativo, top films, confini UTC). Playwright: registi filter/sort/modal + dashboard revenue/chart/ranking. Matrix estesa per entrambe le pagine |
 
 ---
 
@@ -777,6 +780,9 @@ La sequenza consigliata per ridurre rischio e rework è:
 18. FASE 5.10
 19. FASE 5.11
 20. FASE 5.12
+21. FASE 5.13
+22. FASE 5.14
+23. FASE 5.15
 
 Il motivo è semplice:
 
@@ -1741,6 +1747,165 @@ Il flag `Sala.IsAttiva` (bool, default `true`) viene controllato in soli due pun
 - `dotnet test tests/backend`: **541/541 PASS** (533 esistenti + 8 nuovi)
 - `npx playwright test`: **46/46 PASS** (45 esistenti + 1 nuovo)
 
+---
+
+## FASE 5.13 - Riorganizzazione pagina admin registi: filtro per stato film, dropdown ordinamento funzionante e modale elenco film
+
+## Scopo
+
+Rendere la pagina `/admin/registi` realmente utile in un contesto di produzione con centinaia di film e registi. Oggi la dropdown ordinamento ("Aggiunti di recente", "Nome A-Z", "Più film") è puramente decorativa (nessun id, nessun listener, nessun effetto) e la tabella mostra sempre TUTTI i registi di TUTTI i film, indipendentemente dal loro stato. Inoltre l'unica informazione visibile è il conteggio film, senza possibilità di vedere quali siano.
+
+## Analisi del problema
+
+### Stato attuale
+- **Dropdown HTML** (`registi.html:91-95`): `<select>` senza `id`, `<option>` senza `value` — irraggiungibile da JS
+- **Frontend JS** (`registi.js:88-116`): `loadRegisti()` chiama `API.getRegisti()` passando solo `page`, `pageSize`, `search` — nessun parametro di ordinamento o filtro
+- **API Client** (`api.js:285-293`): `getRegisti()` forwarda solo `page`, `pageSize`, `search`
+- **Backend Endpoint** (`RegistiEndpoints.cs:14-23`): `GET /registi` accetta solo `page`, `pageSize`, `search`
+- **Backend Service** (`RegistaService.cs:59`): `GetPagedAsync` hardcoda `.OrderBy(r => r.Id)` — nessun parametro `sort`
+- **Conteggio film**: calcolato client-side da `allFilms` senza possibilità di vedere la lista
+- **Endpoint esistente**: `GET /registi/{id}/films` esiste già in `RegistaService.GetFilmsByRegistaIdAsync` e restituisce `List<FilmDTO>` con `Titolo`, `DataProduzione`, `Stato` — già pronto per il modale
+
+### Design della dropdown
+La dropdown unica guida sia il **filtro** (quali registi mostrare) sia l'**ordinamento** (in che ordine):
+
+| Voce dropdown | `value` | Comportamento |
+|---|---|---|
+| **In cartellone** (default) | `cartellone` | Solo registi con almeno un film `Stato = InCartellone`. Ordinati per cognome+nome |
+| Aggiunti di recente | `recenti` | Registri creati negli ultimi N giorni (default 30). Ordinati per `CreatedAtUtc` decrescente |
+| Nome A-Z | `nome_az` | **Tutti** i registi. Ordinati per `Cognome` poi `Nome` |
+| Più film | `piu_film` | **Tutti** i registi. Ordinati per conteggio film decrescente |
+
+La barra di ricerca si combina sempre con il filtro e l'ordinamento attivi (es. "In cartellone" + search "Taran" = solo registi InCartellone con match testuale su nome/cognome/nazionalità).
+
+La scelta "In cartellone" come default + filtro (non come ordinamento globale) è intenzionale: in produzione l'amministratore vuole vedere subito i registi rilevanti, e solo se necessario passare alla vista completa.
+
+### Backend: filtro `filmStato`
+Il parametro `filmStato=InCartellone` filtra i registi alla fonte SQL:
+```sql
+WHERE EXISTS (SELECT 1 FROM Films f WHERE f.RegistaId = r.Id AND f.Stato = @filmStato)
+```
+Questo è efficiente perché:
+- Usa `EXISTS` (non `JOIN` + `DISTINCT`) — si ferma al primo match
+- L'indice su `Films.RegistaId` esiste già (FK)
+- `Stato` è un intero, quindi il filtro è un semplice `WHERE` sull'indice clustered
+
+### Backend: `CreatedAtUtc` su Regista e parametro configurabile
+- Nuovo campo `CreatedAtUtc` su `Regista` (DateTime, default `UtcNow`). Richiede migrazione EF:
+  - Colonna `CreatedAtUtc` (NOT NULL)
+  - Backfill: data odierna meno 90 giorni per i registi esistenti (data di creazione sconosciuta → assumiamo "vecchi")
+- Nuovo parametro `RegistiRecentiGiorni` su `PlatformSettings` (default 30). Richiede migrazione EF per la colonna
+- `RegistaService.CreateAsync` imposta `CreatedAtUtc = DateTime.UtcNow`
+- Il filtro "Aggiunti di recente" calcola `cutoff = UtcNow.AddDays(-giorni)` e aggiunge `.Where(r => r.CreatedAtUtc >= cutoff)`
+
+### Backend: ordinamento `piu_film`
+L'ordinamento per conteggio film richiede una subquery:
+```sql
+ORDER BY (SELECT COUNT(*) FROM Films f WHERE f.RegistaId = r.Id) DESC
+```
+Questa è la query più pesante, ma accettabile perché usata solo su richiesta esplicita (non default).
+
+## Attività
+
+### Backend — Modello e migrazione
+1. `Regista.cs`: aggiungere `CreatedAtUtc` (DateTime, default `UtcNow` al momento della creazione)
+2. `PlatformSettings.cs`: aggiungere `RegistiRecentiGiorni` (int, default 30)
+3. `FilmDbContext.cs`: configurare `RegistiRecentiGiorni` su `PlatformSettings`
+4. Migrazione EF: colonna `CreatedAtUtc` su `Registi` (NOT NULL, default `CURRENT_TIMESTAMP`) + SQL backfill per dati esistenti; colonna `RegistiRecentiGiorni` su `PlatformSettings` (default 30)
+5. `PlatformSettingsService.GetAsync()`: già auto-crea default → includerà `RegistiRecentiGiorni = 30`
+6. `DataSeeder.SeedPlatformSettingsAsync`: già valorizza i default → includerà `RegistiRecentiGiorni`
+6b. `FilmApiSeeder/Program.cs`: `UpsertFilmsAsync` e i metodi che creano/aggiornano `Regista` devono impostare `CreatedAtUtc = DateTime.UtcNow` (o una data fissa realistica per riproducibilità)
+6c. `FilmApiSeeder/README.md`: documentare che il seeder valorizza `CreatedAtUtc` sui registi
+
+### Backend — Servizio e endpoint
+7. `IRegistaService.GetPagedAsync`: aggiungere parametri `string? sort`, `string? filmStato`
+8. `RegistaService.GetPagedAsync`:
+   - Se `filmStato` non null, aggiungere `.Where(r => r.Films.Any(f => f.Stato == parsedStato))`
+   - Mappare `sort` a ordinamento EF:
+     - `null` o `""` → `.OrderBy(r => r.Cognome).ThenBy(r => r.Nome)` (default per In cartellone)
+     - `"recenti"` → `.OrderByDescending(r => r.Id)`
+     - `"nome_az"` → `.OrderBy(r => r.Cognome).ThenBy(r => r.Nome)`
+     - `"piu_film"` → `.OrderByDescending(r => r.Films.Count())`
+   - Mantenere la ricerca testuale (`search`) invariata: si applica a `Nome`, `Cognome`, `Nazionalita`
+3. `RegistaEndpoints.GET /registi`: aggiungere query params `sort`, `filmStato`
+4. `RegistaDTO`: aggiungere `FilmCount` come campo calcolato lato server (non più client-side)
+5. `RegistaService.MapToDTO`: popolare `FilmCount = r.Films.Count`
+
+### Frontend
+6. `registi.html`:
+   - Aggiungere `id="registi-sort"` al `<select>` dropdown
+   - Aggiungere `value` alle `<option>`: `cartellone`, `recenti`, `nome_az`, `piu_film`
+   - Rendere "In cartellone" il primo `<option>` con attributo `selected`
+   - Aggiungere modale `#regista-films-modal` per l'elenco film (stile simile a `#delete-modal`):
+     - Header con nome regista
+     - Tabella con colonne: Titolo, Anno, Stato (badge colorato)
+     - Pulsante "Chiudi"
+   - Aggiungere bottone "Mostra film" (`data-regista-action="films"`) nella colonna Azioni
+7. `registi.js`:
+   - `loadRegisti()`: leggere `#registi-sort.value`, passare `sort` e `filmStato` a `API.getRegisti()`
+   - Listener `change` su `#registi-sort` → ricarica tabella
+   - Se `sort === 'cartellone'`, inviare `filmStato: 'InCartellone'` e `sort: null` (default ordinamento backend)
+   - Altrimenti inviare `sort: value` e `filmStato: null`
+   - `renderRegisti()`: usare `regista.filmCount` dal DTO invece di calcolarlo da `allFilms`
+   - `setupRegistaFilmsModal()`: nuova funzione per gestire il modale elenco film
+     - Click su `[data-regista-action="films"]` → chiama `API.getRegistaFilms(registaId)`
+     - Popola tabella con titolo, anno (`dataProduzione`), stato (badge colorato)
+     - Mostra modale `#regista-films-modal`
+   - `setupStaticControls()`: registrare listener per `#close-regista-films-modal-btn` e `#cancel-regista-films-modal-btn`
+   - Rimuovere il calcolo client-side di `allFilmsByRegista` e `filmCount` (ora dal backend)
+8. `api.js`:
+   - `getRegisti()`: forwardare `sort` e `filmStato` come query params
+   - `getRegistaFilms(registaId)`: nuova funzione → `apiFetch('/registi/{registaId}/films')` (endpoint già esistente)
+
+### Test
+9. `RegistaServiceTests` o `RegistaIntegrationTests` (nuova classe):
+   - `RG1_GetPaged_WithFilmStatoInCartellone_ReturnsOnlyRelevantRegisti` — filtra per `filmStato=InCartellone`
+   - `RG2_GetPaged_WithSortRecenti_ReturnsMostRecentFirst` — ordinamento `Id` decrescente
+   - `RG3_GetPaged_WithSortNomeAZ_ReturnsAlphabetical` — ordinamento per cognome+nome
+   - `RG4_GetPaged_WithSortPiuFilm_ReturnsByFilmCount` — ordinamento per conteggio film
+   - `RG5_GetPaged_DefaultSort_ReturnsByCognomeNome` — default sorting
+   - `RG6_GetRegistaFilms_ReturnsFilmList` — `GET /registi/{id}/films`
+   - `RG7_SearchRegisti_WithFilmStatoFilter_Combined` — search + filtro stato combinati
+10. `browser-audit.spec.cjs`:
+    - Aggiornare mock `GET /registi` per supportare `sort` e `filmStato`
+    - Mock `GET /registi/{id}/films` (restituisce 3 film fake per regista id ≥ 1)
+    - Nuovo test: `registi admin supports InCartellone default filter, sort dropdown and film list modal`
+    - Verificare: default mostra solo registi InCartellone, cambio dropdown a "Nome A-Z" mostra tutti, click "Mostra film" apre modale con elenco
+11. `browser-audit.matrix.cjs`: aggiornare con nuovo test name e stati per `/admin/registi`
+
+## Criteri di accettazione
+
+- Al caricamento di `/admin/registi`, la tabella mostra solo registi di film `InCartellone`
+- Il dropdown ordinamento è funzionante: cambiando voce la tabella si aggiorna con l'ordinamento/filtro corretto
+- "Aggiunti di recente", "Nome A-Z", "Più film" mostrano TUTTI i registi (non solo InCartellone) con l'ordinamento corrispondente
+- La barra di ricerca funziona in combinazione con il filtro/ordinamento selezionato
+- Cliccando "Mostra film" su un regista si apre un modale con titolo, anno e stato di ogni film
+- Il conteggio film nella colonna "Film" proviene dal backend (`filmCount`), non è calcolato client-side
+- L'eliminazione di un regista con film associati è bloccata con messaggio esplicito (già implementato in FASE 5.9)
+- I test esistenti non hanno regressioni
+
+## File modificati
+
+| File | Tipo | Modifica |
+|------|------|----------|
+| `backend/FilmAPI/Model/Regista.cs` | Modifica | Nuovo campo `CreatedAtUtc` |
+| `backend/FilmAPI/Model/PlatformSettings.cs` | Modifica | Nuovo campo `RegistiRecentiGiorni` (default 30) |
+| `backend/FilmAPI/Data/FilmDbContext.cs` | Modifica | Configurazione `RegistiRecentiGiorni` |
+| `backend/FilmAPI/Migrations/*_AddRegistaCreatedAtUtcAndRecentiGiorni.cs` | Nuovo | Migration schema + backfill SQL |
+| `backend/FilmAPI/Data/DataSeeder.cs` | Modifica | `SeedPlatformSettingsAsync` include `RegistiRecentiGiorni` |
+| `backend/scripts/FilmApiSeeder/Program.cs` | Modifica | `UpsertFilmsAsync` valorizza `CreatedAtUtc` sui registi |
+| `backend/scripts/FilmApiSeeder/README.md` | Modifica | Documentazione `CreatedAtUtc` |
+| `backend/FilmAPI/Services/IRegistaService.cs` | Modifica | `GetPagedAsync` con `string? sort, string? filmStato` |
+| `backend/FilmAPI/Services/RegistaService.cs` | Modifica | Filtro `filmStato` via `EXISTS`, mappatura `sort`, `CreatedAtUtc` in `CreateAsync`, `MapToDTO` con `FilmCount` |
+| `backend/FilmAPI/Endpoints/RegistiEndpoints.cs` | Modifica | Query params `sort`, `filmStato` su `GET /registi` |
+| `backend/FilmAPI/DTO/RegistaDTO.cs` | Modifica | `RegistaDTO` con `FilmCount` |
+| `frontend/CineBase.Web/wwwroot/registi.html` | Modifica | id/value su dropdown, nuova option "In cartellone", modale elenco film, bottone "Mostra film" |
+| `frontend/CineBase.Web/wwwroot/js/pages/registi.js` | Modifica | Wiring dropdown, `filmStato`/`sort` in `loadRegisti`, modale film list, `filmCount` da DTO |
+| `frontend/CineBase.Web/wwwroot/js/api.js` | Modifica | `getRegisti` forwarda `sort`/`filmStato`, nuova `getRegistaFilms(id)` |
+| `tests/backend/Integration/RegistaIntegrationTests.cs` | Nuovo | 7 test (RG1-RG7) |
+| `tests/frontend/browser-audit.spec.cjs` | Modifica | Mock estesi + nuovo test |
+| `tests/frontend/browser-audit.matrix.cjs` | Modifica | Nuovi stati per `/admin/registi` |
+
 ## Riferimenti
 
 - `docs/project/dev_iteration/5.3/FASE0_ChiusuraRequisitiEThreatModel.md`
@@ -1753,3 +1918,230 @@ Il flag `Sala.IsAttiva` (bool, default `true`) viene controllato in soli due pun
 - `docs/project/dev_iteration/5.2/FASE7_DeployRecipeVercelCloudflare.md`
 - `docs/project/dev_iteration/5.2/GuidaOperativaDeployVercelCloudflare.md`
 - `docs/project/dev_iteration/5.2/FASE10_ConsuntivoFinaleEStandardApiFirst.md`
+
+---
+
+## FASE 5.14 - Dashboard admin: fix icone, grafici incassi e classifica film
+
+## Scopo
+
+Rendere la dashboard admin `/admin` uno strumento operativo reale, non solo una griglia di contatori. Oggi mancano completamente gli incassi (l'informazione più importante per un cinema). Inoltre due icone nelle card statistiche non sono visibili a causa di classi Tailwind non valide.
+
+## Analisi del problema
+
+### Bug icone dashboard
+- La card "Registi" usa `bg-brand-amber` ma `brand.amber` nella config Tailwind è l'oggetto `colors.amber` (palette 50-950), non un colore singolo. Senza uno shade (es. `bg-brand-amber-500`), il CSS generato è invalido → nessun background → icona `fa-user` bianca su sfondo bianco = invisibile
+- La card "Proiezioni Oggi" usa `bg-brand-purple` ma `brand-purple` non esiste affatto nella config Tailwind → classe inesistente → nessun background → icona `fa-clock` bianca su sfondo bianco = invisibile
+- Le altre card funzionano perché usano colori correttamente definiti (`bg-brand-gold`, `bg-brand-cyan`, `bg-brand-emerald`, `bg-brand-indigo-light`)
+
+### Mancanza incassi
+- Nessun endpoint backend aggrega i dati finanziari da `Ordini`
+- Il modello `Ordine` ha tutto il necessario: `TotaleLordo` (decimal), `PaidAtUtc` (DateTime?), `Stato` (enum, `Paid=1`), `CinemaId`, `FilmId`
+- La dashboard carica solo `getFilms()`, `getRegisti()`, `getCinemas()`, `getShows()` — nessun dato economico
+- Nessuna libreria di charting nel progetto
+
+### Definizioni temporali
+- **Settimana corrente**: da lunedì 00:00 a oggi (periodo parziale, live) — calcolato in UTC: `PaidAtUtc >= lunediUtc && PaidAtUtc <= nowUtc`
+- **Settimana scorsa**: da lunedì 00:00 a domenica 23:59 della settimana precedente (completa, per confronto)
+- **Mese corrente**: dal 1° del mese 00:00 a oggi (periodo parziale, live) — calcolato in UTC
+- **Mese scorso**: dal 1° al ultimo giorno del mese precedente (completo, per confronto)
+- **Anno corrente (YTD)**: dal 1° gennaio 00:00 a oggi
+- Per i trend: **mensile** = 1 barra per ogni mese completato dell'anno; **settimanale** = 1 barra per ogni settimana completata (lunedì-domenica)
+- **Delta %**: ogni card mostra la variazione percentuale vs periodo precedente (es. `↑ +12% vs sett. scorsa` / `↓ -5% vs mese scorso`)
+
+### Gestione date UTC
+- `Ordine.PaidAtUtc` è memorizzato in UTC. I confini dei periodi (lunedì, 1° del mese, ecc.) vanno calcolati in UTC:
+  - `weekStartUtc = todayUtc.StartOfWeek(DayOfWeek.Monday)`
+  - `monthStartUtc = new DateTime(todayUtc.Year, todayUtc.Month, 1, 0, 0, 0, DateTimeKind.Utc)`
+  - `yearStartUtc = new DateTime(todayUtc.Year, 1, 1, 0, 0, 0, DateTimeKind.Utc)`
+- Le query SQL usano `PaidAtUtc >= @startUtc AND PaidAtUtc < @endUtc` (intervallo semi-aperto standard)
+- I label del grafico (es. "Gen", "Feb") sono derivati dal mese UTC, non locale. Per l'Italia (UTC+1/+2) non ci sono differenze visibili, ma per correttezza semantica i confini restano UTC
+
+## Attività
+
+### Backend — Nuovo servizio incassi
+1. `backend/FilmAPI/Services/IDashboardStatsService.cs`: nuova interfaccia con:
+   - `GetRevenueSummaryAsync(int? cinemaId)` → `DashboardRevenueSummaryDTO`:
+     - `IncassoSettimanaCorrente`, `IncassoSettimanaScorsa`, `DeltaSettimanaPercent`
+     - `IncassoMeseCorrente`, `IncassoMeseScorso`, `DeltaMesePercent`
+     - `IncassoAnno`
+   - `GetRevenueTrendAsync(int? cinemaId, string granularity)` → `List<DashboardRevenueTrendPointDTO>` (solo periodi completi)
+   - `GetTopFilmsByRevenueAsync(int? cinemaId, string period)` → `List<DashboardTopFilmDTO>`
+2. `backend/FilmAPI/Services/DashboardStatsService.cs`: implementazione
+   - Query base: `_context.Ordini.Where(o => o.Stato == OrdineState.Paid)`
+   - `GetRevenueSummaryAsync`: 5 query scalari con `SUM(TotaleLordo)` filtrate per `PaidAtUtc` nei 5 periodi, calcolo delta %
+   - `GetRevenueTrendAsync`: aggrega per mese/settimana SOLO periodi completati. Ogni punto: `Label`, `Importo`, `Cumulativo`. La barra del periodo corrente incompleto NON viene mostrata (evita grafici fuorvianti con barre tronche)
+   - `GetTopFilmsByRevenueAsync`: invariato
+3. `backend/FilmAPI/DTO/DashboardStatsDTO.cs`: nuovi DTO
+   - `DashboardRevenueSummaryDTO`: `IncassoSettimanaCorrente`, `IncassoSettimanaScorsa`, `DeltaSettimanaPercent`, `IncassoMeseCorrente`, `IncassoMeseScorso`, `DeltaMesePercent`, `IncassoAnno`
+   - `DashboardRevenueTrendPointDTO`: `Label`, `Importo`, `Cumulativo`
+   - `DashboardTopFilmDTO`: `FilmId`, `Titolo`, `Incasso`
+4. `backend/FilmAPI/Endpoints/DashboardStatsEndpoints.cs`: nuovo gruppo `/admin/dashboard`
+   - `GET /admin/dashboard/revenue-summary?cinemaId=` → `DashboardRevenueSummaryDTO`
+   - `GET /admin/dashboard/revenue-trend?cinemaId=&granularity=mensile|settimanale` → `List<DashboardRevenueTrendPointDTO>`
+   - `GET /admin/dashboard/top-films?cinemaId=&period=settimana|mese|anno` → `List<DashboardTopFilmDTO>`
+   - Tutti richiedono `AdminOrPowerUser`
+5. `backend/FilmAPI/Program.cs`: registrare `IDashboardStatsService` + `MapDashboardStatsEndpoints()`
+
+### Backend — Fix icone
+6. Nessuna modifica backend richiesta (fix solo frontend)
+
+### Frontend — Fix icone dashboard
+7. `dashboard.html`:
+   - Card "Registi": `bg-brand-amber` → `bg-amber-600`
+   - Card "Proiezioni Oggi": `bg-brand-purple` → `bg-purple-600`
+
+### Frontend — Nuova sezione incassi
+8. `package.json`: aggiungere `chart.js` a devDependencies
+9. Eseguire `npm install` per installare Chart.js
+10. Copiare `chart.js` nella cartella vendor (estensione di `copy-static-assets.mjs` o copia manuale)
+11. `dashboard.html` sotto la griglia "Quick Links":
+    - Sezione "Incassi" con dropdown cinema (`#revenue-cinema-filter`, default "Tutti i cinema")
+    - Sei card riepilogo in 2 righe da 3 (`lg:grid-cols-3`):
+      - "Questa settimana" / "Settimana scorsa" / "Da inizio anno"
+      - Ogni card mostra: titolo, importo in EUR, **delta % vs periodo precedente** con freccia ↑/↓ e colore (verde se positivo, rosso se negativo, grigio se invariato). YTD non ha delta.
+    - Dropdown granularità trend (`#revenue-granularity`, "Mensile" / "Settimanale") — mostra solo periodi completati
+    - Dropdown granularità trend (`#revenue-granularity`, "Mensile" / "Settimanale")
+    - `<canvas id="revenue-trend-chart">` per il grafico a barre Chart.js
+    - Sezione "Classifica Film" con dropdown periodo (`#top-films-period`, "Settimana" / "Mese" / "Anno")
+    - Tabella classifica: Posizione, Titolo, Incasso (ordinata per incasso decrescente)
+12. `dashboard.js`:
+    - `loadRevenueData()`: chiama i 3 endpoint, popola card e grafico
+    - Inizializzazione Chart.js su `#revenue-trend-chart`: bar chart con barre blu, linea cumulativa rossa sull'asse Y destro
+    - Listener su `#revenue-cinema-filter` → ricarica tutti i dati
+    - Listener su `#revenue-granularity` → ricarica solo trend
+    - Listener su `#top-films-period` → ricarica solo classifica
+    - `renderTopFilms(films)`: popola tabella con posizione (1°, 2°, ...), titolo, incasso formattato
+    - Gestione stato vuoto: se nessun ordine paid, mostrare messaggio "Nessun incasso registrato"
+13. `api.js`:
+    - `getRevenueSummary(cinemaId?)` → `apiFetch('/admin/dashboard/revenue-summary?...')`
+    - `getRevenueTrend(cinemaId?, granularity)` → `apiFetch('/admin/dashboard/revenue-trend?...')`
+    - `getTopFilms(cinemaId?, period)` → `apiFetch('/admin/dashboard/top-films?...')`
+
+### Frontend — Chart.js setup
+14. `frontend/CineBase.Web/copy-static-assets.mjs`: aggiungere copia di `chart.js` da `node_modules/chart.js/dist/chart.umd.js` a `wwwroot/vendor/chartjs/chart.umd.js`
+15. `dashboard.html`: `<script src="/vendor/chartjs/chart.umd.js"></script>` prima di `dashboard.js`
+
+### Test
+16. `tests/backend/Integration/DashboardStatsIntegrationTests.cs` (nuova classe):
+    - `DS1_GetRevenueSummary_ReturnsZeroWhenNoPaidOrders` — nessun ordine paid → 0 per tutti i periodi
+    - `DS2_GetRevenueSummary_ReturnsCorrectTotals` — seed con ordini paid in periodi diversi → verifica somme corrette
+    - `DS3_GetRevenueSummary_WithCinemaFilter` — filtra per cinema
+    - `DS4_GetRevenueTrend_Mensile_ReturnsMonthlyAggregation` — granularità mensile
+    - `DS5_GetRevenueTrend_Settimanale_ReturnsWeeklyAggregation` — granularità settimanale
+    - `DS6_GetRevenueTrend_Cumulative_CalculatesRunningTotal` — verifica cumulato progressivo
+    - `DS7_GetTopFilms_ReturnsOrderedByRevenue` — top 10 per incasso decrescente
+    - `DS8_GetTopFilms_WithPeriodFilter` — filtro per periodo (settimana/mese/anno)
+17. `tests/frontend/browser-audit.spec.cjs`:
+    - Mock `GET /admin/dashboard/revenue-summary`, `/revenue-trend`, `/top-films`
+    - Nuovo test: `admin dashboard shows revenue stats, trend chart and top films ranking`
+    - Verificare: card incasso visibili, canvas chart presente, classifica film popolata, dropdown cinema funzionante
+18. `tests/frontend/browser-audit.matrix.cjs`: aggiornare con nuovo test name e stati per `/admin`
+
+## Criteri di accettazione
+
+- Le icone "Registi" e "Proiezioni Oggi" sono visibili sia in tema chiaro che scuro
+- La dashboard mostra sei card con incasso: settimana corrente, settimana scorsa, mese corrente, mese scorso, YTD (senza delta), con delta % e freccia ↑/↓
+- I delta sono calcolati correttamente: `(corrente - precedente) / precedente * 100`, con gestione del caso precedente = 0
+- Il grafico a barre mostra solo periodi completati (no barre tronche per il periodo in corso)
+- Tutti i calcoli temporali usano `PaidAtUtc` in UTC con confini `[startUtc, endUtc)` semi-aperti
+- Il grafico a barre mostra l'andamento mensile o settimanale con cumulato progressivo
+- Il dropdown cinema filtra tutti i dati (card, grafico, classifica) per il cinema selezionato
+- La classifica film mostra top 10 per periodo selezionato con posizione, titolo e incasso
+- Il cambio di periodo/granularità/cinema aggiorna i dati senza ricaricare la pagina
+- Se non ci sono ordini paid, viene mostrato un messaggio "Nessun incasso registrato"
+- I test esistenti non hanno regressioni
+
+## File modificati
+
+| File | Tipo | Modifica |
+|------|------|----------|
+| `backend/FilmAPI/Services/IDashboardStatsService.cs` | Nuovo | Interfaccia servizio statistiche dashboard |
+| `backend/FilmAPI/Services/DashboardStatsService.cs` | Nuovo | Aggregazione incassi da `Ordini` paid |
+| `backend/FilmAPI/DTO/DashboardStatsDTO.cs` | Nuovo | `DashboardRevenueSummaryDTO`, `DashboardRevenueTrendPointDTO`, `DashboardTopFilmDTO` |
+| `backend/FilmAPI/Endpoints/DashboardStatsEndpoints.cs` | Nuovo | `GET /admin/dashboard/revenue-summary`, `/revenue-trend`, `/top-films` |
+| `backend/FilmAPI/Program.cs` | Modifica | Registrazione `IDashboardStatsService` + endpoint |
+| `frontend/CineBase.Web/package.json` | Modifica | Aggiunta dipendenza `chart.js` |
+| `frontend/CineBase.Web/copy-static-assets.mjs` | Modifica | Copia `chart.umd.js` in vendor |
+| `frontend/CineBase.Web/wwwroot/dashboard.html` | Modifica | Fix icone card Registi/Proiezioni; nuova sezione incassi con dropdown, canvas, classifica |
+| `frontend/CineBase.Web/wwwroot/js/pages/dashboard.js` | Modifica | `loadRevenueData`, Chart.js init, listener dropdown, render classifica |
+| `frontend/CineBase.Web/wwwroot/js/api.js` | Modifica | `getRevenueSummary`, `getRevenueTrend`, `getTopFilms` |
+| `tests/backend/Integration/DashboardStatsIntegrationTests.cs` | Nuovo | 8 test (DS1-DS8) |
+| `tests/frontend/browser-audit.spec.cjs` | Modifica | Mock estesi + nuovo test |
+| `tests/frontend/browser-audit.matrix.cjs` | Modifica | Nuovi stati per `/admin` |
+
+---
+
+## FASE 5.15 - Test automatici per FASE 5.13–5.14
+
+## Scopo
+
+Coprire con test automatici (backend e frontend) tutte le nuove funzionalità introdotte nelle fasi 5.13 (riorganizzazione pagina registi) e 5.14 (dashboard incassi e classifica), garantendo che non ci siano regressioni e che i nuovi flussi (filtro InCartellone, ordinamento, modale film, incassi, grafico, classifica) siano verificati end-to-end.
+
+## Attività
+
+### Backend — RegistaIntegrationTests (nuova classe)
+1. `tests/backend/Integration/RegistaIntegrationTests.cs`:
+   - `RG1_GetPaged_Default_ReturnsOnlyInCartelloneRegisti` — default `filmStato=InCartellone`, verifica che tutti i registi restituiti abbiano almeno un film `InCartellone`
+   - `RG2_GetPaged_WithSortRecenti_ReturnsByCreatedAtUtcDesc` — `sort=recenti`, verifica ordinamento `CreatedAtUtc` decrescente, solo registi entro N giorni da `RegistiRecentiGiorni`
+   - `RG3_GetPaged_WithSortNomeAZ_ReturnsAlphabetical` — `sort=nome_az`, verifica ordinamento per `Cognome`+`Nome`, tutti i registi
+   - `RG4_GetPaged_WithSortPiuFilm_ReturnsByFilmCount` — `sort=piu_film`, verifica ordinamento per conteggio film decrescente
+   - `RG5_GetPaged_WithFilmStatoAndSort_Combined` — `filmStato=InArrivo` + `sort=nome_az`, verifica combinazione filtro+ordinamento
+   - `RG6_GetPaged_WithSearchAndFilmStato_Combined` — `search` + `filmStato=InCartellone`, verifica che search rispetti il filtro stato
+   - `RG7_GetRegistaFilms_ReturnsFilmList` — `GET /registi/{id}/films`, verifica `FilmDTO` con `Titolo`, `DataProduzione`, `Stato`
+   - `RG8_GetPaged_FilmCount_FromServer` — verifica che `FilmCount` nel DTO corrisponda al conteggio reale
+   - `RG9_GetPaged_NoRegistiInCartellone_ReturnsEmpty` — nessun film `InCartellone` → risultato vuoto
+
+### Backend — DashboardStatsIntegrationTests (nuova classe)
+2. `tests/backend/Integration/DashboardStatsIntegrationTests.cs`:
+   - `DS1_GetRevenueSummary_ReturnsZeroWhenNoPaidOrders` — nessun ordine paid → 0 per tutti i periodi, delta = 0
+   - `DS2_GetRevenueSummary_ReturnsCorrectTotals` — seed con ordini paid in periodi diversi → verifica somme e delta %
+   - `DS3_GetRevenueSummary_WithCinemaFilter` — filtra per `cinemaId`
+   - `DS4_GetRevenueSummary_DeltaCalculation` — verifica calcolo delta con precedente=0 e precedente>0
+   - `DS5_GetRevenueTrend_Mensile_ReturnsCompletedMonthsOnly` — solo mesi completati
+   - `DS6_GetRevenueTrend_Settimanale_ReturnsCompletedWeeksOnly` — solo settimane completate
+   - `DS7_GetRevenueTrend_Cumulative_CalculatesRunningTotal` — cumulato progressivo
+   - `DS8_GetTopFilms_ReturnsOrderedByRevenue` — top 10 ordinati
+   - `DS9_GetTopFilms_WithPeriodFilter` — filtro per periodo
+   - `DS10_AllCalculations_UseUtcBoundaries` — confini UTC verificati
+
+### Frontend — Playwright mock e test
+3. `browser-audit.spec.cjs` — aggiornamenti mock:
+   - `GET /registi`: supportare `sort`, `filmStato`, `search` con filtro e ordinamento lato mock
+   - `GET /registi/{id}/films`: restituire 3 film fake con `titolo`, `dataProduzione`, `stato`
+   - `GET /admin/dashboard/revenue-summary`: restituire `{ incassoSettimana, incassoMese, incassoAnno }`
+   - `GET /admin/dashboard/revenue-trend`: restituire array di `{ label, importo, cumulativo }`
+   - `GET /admin/dashboard/top-films`: restituire array di `{ filmId, titolo, incasso }`
+4. `browser-audit.spec.cjs` — nuovi test:
+   - `admin registi supports default InCartellone filter, sort dropdown, search and film list modal`:
+     - Carica `/admin/registi` → verifica dropdown "In cartellone" selezionato di default
+     - Verifica che la tabella mostri solo registi InCartellone
+     - Cambia dropdown a "Nome A-Z" → verifica che la tabella mostri tutti i registi
+     - Digita nella barra di ricerca → verifica filtro combinato con ordinamento attivo
+     - Clicca "Mostra film" su un regista → verifica modale con titolo, anno, stato
+   - `admin dashboard revenue shows charts, cinema filter and top films`:
+     - Carica `/admin` → verifica card incasso (settimana, mese, anno) visibili
+     - Verifica presenza canvas `#revenue-trend-chart`
+     - Verifica dropdown `#revenue-cinema-filter` e `#revenue-granularity`
+     - Cambia dropdown periodo classifica → verifica tabella top film aggiornata
+     - Verifica che le icone "Registi" e "Proiezioni Oggi" siano visibili
+5. `browser-audit.matrix.cjs`: aggiornare con nuovi test name e stati:
+   - `/admin/registi`: stati `default-InCartellone`, `sort-recenti`, `sort-nome-az`, `sort-piu-film`, `search-combined`, `film-list-modal`
+   - `/admin`: stati `revenue-cards`, `revenue-chart`, `cinema-filter`, `top-films-ranking`
+
+## Criteri di accettazione
+
+- Tutti i nuovi test backend passano: `RegistaIntegrationTests` (9 test) + `DashboardStatsIntegrationTests` (8 test)
+- I test esistenti non hanno regressioni
+- I mock Playwright supportano tutti i nuovi endpoint e query param
+- I test Playwright coprono: filtro default InCartellone, dropdown ordinamento, modale elenco film, search combinata, card incasso, grafico, selettore cinema, classifica film
+- La matrix è aggiornata con copertura per tutti i nuovi stati
+
+## File modificati
+
+| File | Tipo | Modifica |
+|------|------|----------|
+| `tests/backend/Integration/RegistaIntegrationTests.cs` | Nuovo | 9 test (RG1-RG9): filtro stato, ordinamenti, search, film list, FilmCount |
+| `tests/backend/Integration/DashboardStatsIntegrationTests.cs` | Nuovo | 8 test (DS1-DS8): summary, trend mensile/settimanale, cumulativo, top films |
+| `tests/frontend/browser-audit.spec.cjs` | Modifica | Mock estesi (registi sort/filmStato, registi films, dashboard revenue) + 2 nuovi test |
+| `tests/frontend/browser-audit.matrix.cjs` | Modifica | Nuovi stati per `/admin/registi` (+6) e `/admin` (+4) |
