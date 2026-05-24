@@ -24,17 +24,26 @@ public class RegistaService : IRegistaService
                 Id = r.Id,
                 Nome = r.Nome,
                 Cognome = r.Cognome,
-                Nazionalita = r.Nazionalita
+                Nazionalita = r.Nazionalita,
+                FilmCount = r.Films.Count
             })
             .ToListAsync();
     }
 
-    public async Task<RegistaPagedResultDTO> GetPagedAsync(int page, int pageSize, string? search)
+    public async Task<RegistaPagedResultDTO> GetPagedAsync(int page, int pageSize, string? search, string? sort, string? filmStato)
     {
         var normalizedPage = page < 1 ? 1 : page;
         var normalizedPageSize = pageSize < 1 ? 10 : pageSize;
 
         var query = _context.Registi.AsNoTracking().AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(filmStato))
+        {
+            if (Enum.TryParse<FilmStatus>(filmStato, ignoreCase: true, out var parsedStato))
+            {
+                query = query.Where(r => r.Films.Any(f => f.Stato == parsedStato));
+            }
+        }
 
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -55,8 +64,15 @@ public class RegistaService : IRegistaService
             normalizedPage = totalPages;
         }
 
+        query = sort switch
+        {
+            "recenti" => query.OrderByDescending(r => r.CreatedAtUtc),
+            "nome_az" => query.OrderBy(r => r.Cognome).ThenBy(r => r.Nome),
+            "piu_film" => query.OrderByDescending(r => r.Films.Count),
+            _ => query.OrderBy(r => r.Cognome).ThenBy(r => r.Nome)
+        };
+
         var items = await query
-            .OrderBy(r => r.Id)
             .Skip((normalizedPage - 1) * normalizedPageSize)
             .Take(normalizedPageSize)
             .Select(r => new RegistaDTO
@@ -64,7 +80,8 @@ public class RegistaService : IRegistaService
                 Id = r.Id,
                 Nome = r.Nome,
                 Cognome = r.Cognome,
-                Nazionalita = r.Nazionalita
+                Nazionalita = r.Nazionalita,
+                FilmCount = r.Films.Count
             })
             .ToListAsync();
 
@@ -80,7 +97,9 @@ public class RegistaService : IRegistaService
 
     public async Task<RegistaDTO?> GetByIdAsync(int id)
     {
-        var regista = await _context.Registi.FindAsync(id);
+        var regista = await _context.Registi
+            .Include(r => r.Films)
+            .FirstOrDefaultAsync(r => r.Id == id);
         if (regista is null) return null;
 
         return new RegistaDTO
@@ -88,7 +107,8 @@ public class RegistaService : IRegistaService
             Id = regista.Id,
             Nome = regista.Nome,
             Cognome = regista.Cognome,
-            Nazionalita = regista.Nazionalita
+            Nazionalita = regista.Nazionalita,
+            FilmCount = regista.Films.Count
         };
     }
 
@@ -105,7 +125,8 @@ public class RegistaService : IRegistaService
         {
             Nome = dto.Nome,
             Cognome = dto.Cognome,
-            Nazionalita = dto.Nazionalita
+            Nazionalita = dto.Nazionalita,
+            CreatedAtUtc = DateTime.UtcNow
         };
 
         _context.Registi.Add(regista);
@@ -116,7 +137,8 @@ public class RegistaService : IRegistaService
             Id = regista.Id,
             Nome = regista.Nome,
             Cognome = regista.Cognome,
-            Nazionalita = regista.Nazionalita
+            Nazionalita = regista.Nazionalita,
+            FilmCount = 0
         };
     }
 
@@ -143,7 +165,8 @@ public class RegistaService : IRegistaService
             Id = regista.Id,
             Nome = regista.Nome,
             Cognome = regista.Cognome,
-            Nazionalita = regista.Nazionalita
+            Nazionalita = regista.Nazionalita,
+            FilmCount = await _context.Films.CountAsync(f => f.RegistaId == regista.Id)
         };
     }
 
@@ -180,7 +203,8 @@ public class RegistaService : IRegistaService
             RegistaCognome = regista.Cognome,
             Durata = f.Durata,
             CopertinaPath = f.CopertinaPath ?? _defaultCoverPath,
-            FilmatoPath = f.FilmatoPath
+            FilmatoPath = f.FilmatoPath,
+            Stato = f.Stato.ToString()
         }).ToList();
     }
 }

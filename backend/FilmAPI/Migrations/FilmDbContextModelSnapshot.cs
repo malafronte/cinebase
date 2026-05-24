@@ -750,6 +750,9 @@ namespace FilmAPI.Migrations
                     b.Property<int>("DefaultBufferMinutes")
                         .HasColumnType("int");
 
+                    b.Property<int>("RegistiRecentiGiorni")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("UpdatedAtUtc")
                         .HasColumnType("datetime(6)");
 
@@ -815,6 +818,9 @@ namespace FilmAPI.Migrations
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("varchar(100)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime(6)");
 
                     b.Property<string>("Nazionalita")
                         .IsRequired()

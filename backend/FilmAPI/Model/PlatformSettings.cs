@@ -23,5 +23,7 @@ public class PlatformSettings
     [Column(TypeName = "decimal(5,2)")]
     public decimal AccessDiscountPercent { get; set; } = 20m;
 
+    public int RegistiRecentiGiorni { get; set; } = 30;
+
     public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;
 }

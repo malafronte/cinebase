@@ -18,6 +18,8 @@ public class Regista
     [Required]
     [MaxLength(100)]
     public string Nazionalita { get; set; } = string.Empty;
+
+    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
     
     public ICollection<Film> Films { get; set; } = new List<Film>();
 }

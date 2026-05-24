@@ -11,14 +11,14 @@ public static class RegistiEndpoints
     {
         var group = endpoints.MapGroup("/registi").RequireAuthorization("PowerUserOrAdmin");
 
-        group.MapGet("", async (int? page, int? pageSize, string? search, IRegistaService service) =>
+        group.MapGet("", async (int? page, int? pageSize, string? search, string? sort, string? filmStato, IRegistaService service) =>
         {
-            if (!page.HasValue && !pageSize.HasValue && string.IsNullOrWhiteSpace(search))
+            if (!page.HasValue && !pageSize.HasValue && string.IsNullOrWhiteSpace(search) && string.IsNullOrWhiteSpace(sort))
             {
                 return Results.Ok(await service.GetAllAsync());
             }
 
-            var result = await service.GetPagedAsync(page ?? 1, pageSize ?? 10, search);
+            var result = await service.GetPagedAsync(page ?? 1, pageSize ?? 10, search, sort, filmStato);
             return Results.Ok(result);
         });
 

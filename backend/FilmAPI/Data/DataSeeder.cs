@@ -135,6 +135,7 @@ public class DataSeeder
             DefaultBufferMinutes = 15,
             VipSurchargePercent = 20m,
             AccessDiscountPercent = 20m,
+            RegistiRecentiGiorni = 30,
             UpdatedAtUtc = DateTime.UtcNow
         };
 

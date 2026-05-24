@@ -88,10 +88,11 @@
           <input type="text" id="search-input" placeholder="Cerca registi..." class="ghost-input px-4 py-2 w-full">
           <i class="fa-solid fa-search absolute left-3 top-1/2 -translate-y-1/2 text-brand-on-surface-variant"></i>
         </div>
-        <select class="ghost-input px-4 py-2" title="Ordina registi">
-          <option>Aggiunti di recente</option>
-          <option>Nome A-Z</option>
-          <option>Piu film</option>
+        <select id="registi-sort" class="ghost-input px-4 py-2" title="Ordina registi">
+          <option value="cartellone" selected>In cartellone</option>
+          <option value="recenti">Aggiunti di recente</option>
+          <option value="nome_az">Nome A-Z</option>
+          <option value="piu_film">Più film</option>
         </select>
       </div>
     </div>
@@ -221,6 +222,47 @@
             <button type="button"
               class="px-4 py-2 bg-red-600 text-white rounded-lg text-sm font-medium hover:bg-red-700"
               id="confirm-delete-btn">Elimina</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Regista Films Modal -->
+  <div id="regista-films-modal" class="fixed inset-0 z-50 hidden">
+    <div class="fixed inset-0 bg-gray-500/75 modal-backdrop"></div>
+    <div class="fixed inset-0 z-10 overflow-y-auto">
+      <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+        <div
+          class="relative transform overflow-hidden rounded-xl bg-brand-surface-container-lowest text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl">
+          <div class="bg-brand-surface-container-lowest px-6 pt-6 pb-4">
+            <h3 class="text-lg font-bold text-brand-on-surface" id="regista-films-modal-title">Film del Regista</h3>
+            <button id="close-regista-films-modal-btn" type="button"
+              class="absolute top-4 right-4 text-brand-on-surface-variant hover:text-brand-on-surface"
+              title="Chiudi" aria-label="Chiudi modal">
+              <i class="fa-solid fa-xmark text-xl"></i>
+            </button>
+          </div>
+          <div class="bg-brand-surface-container-lowest px-6 pb-4">
+            <div class="overflow-x-auto">
+              <table class="min-w-full divide-y divide-brand-outline-variant/10">
+                <thead class="bg-brand-surface-container">
+                  <tr>
+                    <th class="px-4 py-2 text-left label-caps">Titolo</th>
+                    <th class="px-4 py-2 text-left label-caps">Anno</th>
+                    <th class="px-4 py-2 text-left label-caps">Stato</th>
+                  </tr>
+                </thead>
+                <tbody id="regista-films-table-body" class="bg-brand-surface divide-y divide-brand-outline-variant/10">
+                  <tr>
+                    <td colspan="3" class="px-4 py-4 text-center text-brand-on-surface-variant">Caricamento...</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="bg-brand-surface-container-low px-6 py-4 flex justify-end gap-3">
+            <button id="cancel-regista-films-modal-btn" type="button" class="btn-outline-brand px-4 py-2 rounded-lg text-sm font-medium">Chiudi</button>
           </div>
         </div>
       </div>

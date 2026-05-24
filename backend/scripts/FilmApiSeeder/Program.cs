@@ -367,7 +367,8 @@ internal static class Program
         {
             Nome = Truncate(nome, 100)!,
             Cognome = Truncate(cognome, 100)!,
-            Nazionalita = Truncate(ResolveNationality(person?.PlaceOfBirth), 100)!
+            Nazionalita = Truncate(ResolveNationality(person?.PlaceOfBirth), 100)!,
+            CreatedAtUtc = DateTime.UtcNow
         };
 
         dbContext.Registi.Add(regista);

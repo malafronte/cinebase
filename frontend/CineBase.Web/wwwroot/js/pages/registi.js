@@ -1,5 +1,4 @@
 // Registi Page JavaScript
-let allFilms = [];
 let currentPage = 1;
 const pageSize = 10;
 let totalPages = 1;
@@ -9,6 +8,7 @@ let currentSearch = '';
 document.addEventListener('DOMContentLoaded', async () => {
   bindStaticActions();
   bindSearch();
+  bindSort();
   setupFormSubmit();
   await loadRegisti();
 });
@@ -85,26 +85,39 @@ function createActionButton(action, registaId, className, title, iconClassName, 
   return button;
 }
 
+function getCurrentSort() {
+  const select = document.getElementById('registi-sort');
+  return select ? select.value : 'cartellone';
+}
+
 async function loadRegisti() {
   const tableBody = document.getElementById('registi-table-body');
   if (!tableBody) return;
 
   try {
-    const [registiResponse, filmsResponse] = await Promise.all([
-      API.getRegisti({
-        page: currentPage,
-        pageSize,
-        search: currentSearch || undefined
-      }),
-      API.getFilms()
-    ]);
+    const sort = getCurrentSort();
+    const params = {
+      page: currentPage,
+      pageSize
+    };
 
-    const paged = normalizePaged(registiResponse);
+    if (currentSearch) {
+      params.search = currentSearch;
+    }
+
+    if (sort === 'cartellone') {
+      params.filmStato = 'InCartellone';
+    } else {
+      params.sort = sort;
+    }
+
+    const registaResponse = await API.getRegisti(params);
+
+    const paged = normalizePaged(registaResponse);
     totalPages = paged.totalPages;
     totalRegistiCount = paged.totalCount;
     currentPage = paged.page;
 
-    allFilms = normalizeCollection(filmsResponse);
     renderRegisti(paged.items);
     updateStats(totalRegistiCount, paged.items);
     renderPagination(paged.items.length);
@@ -124,18 +137,10 @@ function renderRegisti(registi) {
     return;
   }
 
-  const filmCountByRegista = {};
-  allFilms.forEach(film => {
-    if (film.registaId || film.registaId === 0) {
-      const key = String(film.registaId);
-      filmCountByRegista[key] = (filmCountByRegista[key] || 0) + 1;
-    }
-  });
-
   const fragment = document.createDocumentFragment();
 
   registi.forEach(regista => {
-    const filmCount = filmCountByRegista[String(regista.id)] || 0;
+    const filmCount = regista.filmCount ?? 0;
     const fullName = `${regista.nome || ''} ${regista.cognome || ''}`.trim();
 
     const row = document.createElement('tr');
@@ -150,6 +155,17 @@ function renderRegisti(registi) {
 
     const actionsCell = document.createElement('td');
     actionsCell.className = 'px-6 py-4 whitespace-nowrap text-sm font-medium';
+
+    const filmsButton = createActionButton(
+      'films',
+      regista.id,
+      'inline-flex items-center justify-center rounded-lg p-2 text-brand-cyan hover:text-brand-cyan-dark hover:bg-brand-surface-container mr-1',
+      `Elenco film di ${fullName}`.trim(),
+      'fa-solid fa-film'
+    );
+    filmsButton.addEventListener('click', () => {
+      void showRegistaFilms(Number(regista.id), fullName);
+    });
 
     const editButton = createActionButton(
       'edit',
@@ -174,7 +190,7 @@ function renderRegisti(registi) {
       void deleteRegista(Number(regista.id), fullName);
     });
 
-    actionsCell.append(editButton, deleteButton);
+    actionsCell.append(filmsButton, editButton, deleteButton);
 
     row.append(
       createTextCell('px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant', regista.id),
@@ -199,8 +215,9 @@ function updateStats(totalCount, visibleItems) {
   const totalNationalitiesEl = document.getElementById('total-nationalities');
   if (totalNationalitiesEl) totalNationalitiesEl.textContent = String(nationalities.size);
 
+  const totalFilms = visibleItems.reduce((sum, r) => sum + (r.filmCount || 0), 0);
   const totalFilmsAssociatedEl = document.getElementById('total-films-associated');
-  if (totalFilmsAssociatedEl) totalFilmsAssociatedEl.textContent = String(allFilms.length);
+  if (totalFilmsAssociatedEl) totalFilmsAssociatedEl.textContent = String(totalFilms);
 }
 
 function bindSearch() {
@@ -209,6 +226,16 @@ function bindSearch() {
 
   searchInput.addEventListener('input', async (e) => {
     currentSearch = (e.target.value || '').trim();
+    currentPage = 1;
+    await loadRegisti();
+  });
+}
+
+function bindSort() {
+  const sortSelect = document.getElementById('registi-sort');
+  if (!sortSelect) return;
+
+  sortSelect.addEventListener('change', async () => {
     currentPage = 1;
     await loadRegisti();
   });
@@ -273,6 +300,8 @@ function bindStaticActions() {
   const closeButton = document.getElementById('close-regista-modal-btn');
   const cancelButton = document.getElementById('cancel-regista-modal-btn');
   const cancelDeleteButton = document.getElementById('cancel-delete-modal-btn');
+  const closeFilmsBtn = document.getElementById('close-regista-films-modal-btn');
+  const cancelFilmsBtn = document.getElementById('cancel-regista-films-modal-btn');
 
   if (openButton) {
     openButton.onclick = () => openModal('regista-modal', 'Aggiungi Regista');
@@ -293,6 +322,14 @@ function bindStaticActions() {
 
   if (cancelDeleteButton) {
     cancelDeleteButton.onclick = closeDeleteModal;
+  }
+
+  if (closeFilmsBtn) {
+    closeFilmsBtn.onclick = closeRegistaFilmsModal;
+  }
+
+  if (cancelFilmsBtn) {
+    cancelFilmsBtn.onclick = closeRegistaFilmsModal;
   }
 }
 
@@ -326,6 +363,72 @@ function openDeleteModal(itemName, callback) {
 
 function closeDeleteModal() {
   document.getElementById('delete-modal')?.classList.add('hidden');
+}
+
+function closeRegistaFilmsModal() {
+  document.getElementById('regista-films-modal')?.classList.add('hidden');
+}
+
+function createStatoBadge(stato) {
+  const badge = document.createElement('span');
+  badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium';
+  if (stato === 'InCartellone') {
+    badge.className += ' bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400';
+  } else if (stato === 'InArrivo') {
+    badge.className += ' bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400';
+  } else {
+    badge.className += ' bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-400';
+  }
+  badge.textContent = stato || '-';
+  return badge;
+}
+
+async function showRegistaFilms(registaId, fullName) {
+  const titleEl = document.getElementById('regista-films-modal-title');
+  const tableBody = document.getElementById('regista-films-table-body');
+  const modal = document.getElementById('regista-films-modal');
+
+  if (!titleEl || !tableBody || !modal) return;
+
+  titleEl.textContent = `Film di ${fullName}`;
+  tableBody.replaceChildren(createMessageRow(3, 'Caricamento...', 'text-brand-on-surface-variant'));
+  modal.classList.remove('hidden');
+
+  try {
+    const films = await API.getRegistaFilms(registaId);
+
+    if (!films.length) {
+      tableBody.replaceChildren(createMessageRow(3, 'Nessun film associato', 'text-brand-on-surface-variant'));
+      return;
+    }
+
+    const fragment = document.createDocumentFragment();
+
+    films.forEach(film => {
+      const row = document.createElement('tr');
+      row.className = 'row-hover';
+
+      const yearCell = createTextCell('px-4 py-2 whitespace-nowrap text-sm text-brand-on-surface-variant',
+        film.dataProduzione ? film.dataProduzione.substring(0, 4) : '-');
+
+      const statoCell = document.createElement('td');
+      statoCell.className = 'px-4 py-2 whitespace-nowrap';
+      statoCell.appendChild(createStatoBadge(film.stato));
+
+      row.append(
+        createTextCell('px-4 py-2 whitespace-nowrap text-sm text-brand-on-surface', film.titolo),
+        yearCell,
+        statoCell
+      );
+
+      fragment.appendChild(row);
+    });
+
+    tableBody.replaceChildren(fragment);
+  } catch (error) {
+    handleApiError(error);
+    tableBody.replaceChildren(createMessageRow(3, 'Errore nel caricamento dei film', 'text-brand-error'));
+  }
 }
 
 function setupFormSubmit() {

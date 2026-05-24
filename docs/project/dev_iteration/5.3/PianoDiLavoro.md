@@ -49,7 +49,7 @@ Portare CineBase da uno stato "funzionante ma poco hardenizzato" a uno stato in 
 | FASE 5.10 - Import film da TMDB con modale ricerca autocomplete | **Completata** | 2026-05-24 | `TmdbClient` spostato in FilmAPI; servizio `TmdbImportService` (search/preview/import); endpoint `GET /tmdb/search`, `GET /tmdb/movie/{id}`, `POST /tmdb/import/{id}`; modale frontend con debounce 300ms, risultati, preview e import one-click |
 | FASE 5.11 - Test automatici per FASE 5.6–5.10 | **Completata** | 2026-05-24 | 22 nuovi test backend (`FilmIntegrationTests` FI1-FI9, `TmdbIntegrationTests` TM1-TM7d, `ProgrammazioneIntegrationTests` PG23-PG24); `TmdbId` duplicate validation in `FilmService.CreateAsync` con 409 nei film CRUD; fake `ITmdbImportService` nel test factory; TMDB mock routes in Playwright con supporto `?stato=`; 4 nuovi test browser + 6 nuovi gruppi matrix; suite **533/533 PASS** |
 | FASE 5.12 - Hardening flag `IsAttiva` su Sala: bloccare show e prenotazioni in sale disabilitate | **Completata** | 2026-05-24 | `ShowService`/`SeatHoldService` bloccano sale non attive (400/410); schedule pubbliche filtrate; endpoint `GET /sale/{id}/show-count`; modale conferma disabilitazione con conteggio show; icona warning su show in sale disabilitate; 8 test backend (S24-S31) + Playwright; suite **541/541 PASS**, browser **46/46 PASS** |
-| FASE 5.13 - Riorganizzazione pagina admin registi: filtro In cartellone come default, dropdown ordinamento funzionante, modale elenco film per regista | **Pianificata** | — | Default mostra solo registi di film `InCartellone` (non tutti). Dropdown ordinamento con `value` che guida filtro/sort backend. Modale popup con elenco film (titolo, anno, stato) per regista. Backend: `GetPagedAsync` esteso con `sort` e `filmStato`; frontend: dropdown wiring, search bar riallineata, modale film list |
+| FASE 5.13 - Riorganizzazione pagina admin registi: filtro per stato film, dropdown ordinamento funzionante e modale elenco film | **Completata** | 2026-05-24 | Default InCartellone, ord. cognome+nome, search combinata, FilmCount server-side, modale film con stato. Dropdown con id/value (`cartellone`,`recenti`,`nome_az`,`piu_film`). `CreatedAtUtc` su Regista con migrazione+backfill. `RegistiRecentiGiorni` su PlatformSettings. Suite: **541/541 PASS** backend, **46/46 PASS** browser |
 | FASE 5.14 - Dashboard admin: fix icone, grafici incassi e classifica film | **Pianificata** | — | Fix icone Registi (`bg-brand-amber`→`bg-amber-600`) e Proiezioni Oggi (`bg-brand-purple`→`bg-purple-600`). Nuova sezione incassi con Chart.js: 6 card (corrente+precedente con delta %) + grafico barre andamento mensile/settimanale con cumulato + selettore cinema. Classifica film per incasso (settimana/mese/anno). Nuovo `DashboardStatsService` backend. 10 test backend + Playwright |
 | FASE 5.15 - Test automatici per FASE 5.13–5.14 | **Pianificata** | — | Test backend: `RegistaIntegrationTests` (RG1-RG9) + `DashboardStatsIntegrationTests` (DS1-DS10: summary+deltas, trend mensile/settimanale, cumulativo, top films, confini UTC). Playwright: registi filter/sort/modal + dashboard revenue/chart/ranking. Matrix estesa per entrambe le pagine |
 
@@ -1918,6 +1918,52 @@ Questa è la query più pesante, ma accettabile perché usata solo su richiesta 
 - `docs/project/dev_iteration/5.2/FASE7_DeployRecipeVercelCloudflare.md`
 - `docs/project/dev_iteration/5.2/GuidaOperativaDeployVercelCloudflare.md`
 - `docs/project/dev_iteration/5.2/FASE10_ConsuntivoFinaleEStandardApiFirst.md`
+
+## Esito
+
+### Backend — Modello e migrazione
+- `backend/FilmAPI/Model/Regista.cs`: nuovo campo `CreatedAtUtc` (DateTime, default `UtcNow`)
+- `backend/FilmAPI/Model/PlatformSettings.cs`: nuovo campo `RegistiRecentiGiorni` (int, default 30)
+- `backend/FilmAPI/Migrations/20260524085621_AddRegistaCreatedAtUtcAndRecentiGiorni.cs`: migration schema + SQL backfill: registi esistenti → `CreatedAtUtc = UtcNow - 90 giorni`; `PlatformSettings` esistenti → `RegistiRecentiGiorni = 30`
+
+### Backend — Servizio ed endpoint
+- `IRegistaService.GetPagedAsync`: nuovi parametri `string? sort, string? filmStato`
+- `RegistaService.GetPagedAsync`:
+  - `filmStato` non null → `.Where(r => r.Films.Any(f => f.Stato == parsedStato))` (filtro EXISTS)
+  - `sort` switch: `"recenti"` → `.OrderByDescending(r => r.CreatedAtUtc)`, `"nome_az"` → `.OrderBy(r => r.Cognome).ThenBy(r => r.Nome)`, `"piu_film"` → `.OrderByDescending(r => r.Films.Count)`, default → cognome+nome
+- `RegistaService.MapToDTO` / `GetAllAsync` / `GetPagedAsync` / `GetByIdAsync` / `CreateAsync` / `UpdateAsync`: tutti popolano `FilmCount`
+- `RegistaService.CreateAsync`: imposta `CreatedAtUtc = DateTime.UtcNow`
+- `RegistaService.GetFilmsByRegistaIdAsync`: include `Stato = f.Stato.ToString()` nel DTO
+- `RegistiEndpoints.GET /registi`: nuovi query params `sort`, `filmStato`
+
+### Backend — Seeder
+- `DataSeeder.SeedPlatformSettingsAsync`: include `RegistiRecentiGiorni = 30`
+- `FilmApiSeeder/Program.cs` (`GetOrCreateDirectorAsync`): `CreatedAtUtc = DateTime.UtcNow` sui nuovi registi
+- `FilmApiSeeder/README.md`: documentato `CreatedAtUtc`
+
+### Frontend
+- `registi.html`:
+  - Dropdown `#registi-sort` con `id` e `value` su ogni `<option>`: `cartellone` (selected), `recenti`, `nome_az`, `piu_film`
+  - Nuovo modale `#regista-films-modal` con tabella (Titolo, Anno, Stato) e pulsante Chiudi
+- `registi.js`:
+  - `getCurrentSort()` legge `#registi-sort.value`; listener `change` → ricarica
+  - Se `sort === 'cartellone'` → `filmStato = 'InCartellone'`, altrimenti `sort = value`
+  - `showRegistaFilms(id, fullName)`: chiama `API.getRegistaFilms(id)`, popola modale con badge stato colorato
+  - `renderRegisti`: usa `regista.filmCount` dal DTO (non più calcolato da `allFilms`)
+  - Rimossa variabile globale `allFilms`
+- `api.js`:
+  - `getRegisti`: forwarda `sort` e `filmStato` come query params
+  - `getRegistaFilms(id)`: nuova funzione → `apiFetch('/registi/{id}/films')`
+
+### Test mock Playwright
+- `filterRegisti`: gestisce `filmStato` (filtra solo registi con film dello stato richiesto) e `sort` (ordinamento e filmCount dinamico)
+- Rotta `GET /registi`: riconosce `sort`/`filmStato` come parametri di paginazione
+- Nuova rotta mock `GET /registi/{id}/films`: restituisce film associati con `stato`
+- Test `registi admin supports search, create, edit and delete flows`: aggiunto `selectOption('#registi-sort', 'nome_az')` dopo creazione per aggirare il filtro InCartellone (il nuovo regista non ha film)
+
+### Verifiche
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **541/541 PASS, 0 FAIL, 0 SKIP**
+- `npx playwright test -c ../../tests/frontend/playwright.config.cjs`: **46/46 PASS, 0 FAIL, 0 SKIP**
 
 ---
 

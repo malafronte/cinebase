@@ -714,7 +714,35 @@ function filterCinemas(state, searchParams) {
 
 function filterRegisti(state, searchParams) {
   const search = searchParams.get('search') || '';
-  return filterBySearch(state.registi, search, (regista) => [regista.nome, regista.cognome, regista.nazionalita].join(' '));
+  const filmStato = searchParams.get('filmStato');
+  const sort = searchParams.get('sort');
+
+  let items = state.registi.map((regista) => {
+    const filmCount = state.films.filter((f) => {
+      const registaIdMatch = Number(f.registaId) === Number(regista.id);
+      if (filmStato) {
+        return registaIdMatch && String(f.stato) === filmStato;
+      }
+      return registaIdMatch;
+    }).length;
+    return { ...regista, filmCount };
+  });
+
+  if (filmStato) {
+    items = items.filter((r) => r.filmCount > 0);
+  }
+
+  if (sort === 'recenti') {
+    items.sort((a, b) => new Date(Number(b.id)) - new Date(Number(a.id)));
+  } else if (sort === 'nome_az') {
+    items.sort((a, b) => (a.cognome + a.nome).localeCompare(b.cognome + b.nome));
+  } else if (sort === 'piu_film') {
+    items.sort((a, b) => b.filmCount - a.filmCount);
+  } else {
+    items.sort((a, b) => (a.cognome + a.nome).localeCompare(b.cognome + b.nome));
+  }
+
+  return filterBySearch(items, search, (regista) => [regista.nome, regista.cognome, regista.nazionalita].join(' '));
 }
 
 function buildProgrammazioneFilmItems(state, selectedCinemaId) {
@@ -1544,7 +1572,7 @@ async function setupApiRoutes(page, state) {
     }
 
     if (method === 'GET' && pathname === '/registi') {
-      if (searchParams.has('page') || searchParams.has('pageSize') || searchParams.has('search')) {
+      if (searchParams.has('page') || searchParams.has('pageSize') || searchParams.has('search') || searchParams.has('sort') || searchParams.has('filmStato')) {
         const pageNumber = Number(searchParams.get('page') || 1);
         const pageSize = Number(searchParams.get('pageSize') || 10);
         await fulfillJson(route, paginate(filterRegisti(state, searchParams), pageNumber, pageSize));
@@ -1585,6 +1613,27 @@ async function setupApiRoutes(page, state) {
       }
       state.registi = state.registi.filter((item) => Number(item.id) !== registaId);
       await fulfillEmpty(route);
+      return;
+    }
+
+    if (method === 'GET' && /^\/registi\/\d+\/films$/.test(pathname)) {
+      const registaId = Number(pathname.split('/')[2]);
+      const regista = state.registi.find((item) => Number(item.id) === registaId);
+      const films = state.films
+        .filter((f) => Number(f.registaId) === registaId)
+        .map((f) => ({
+          id: f.id,
+          titolo: f.titolo,
+          dataProduzione: f.dataProduzione,
+          registaId: f.registaId,
+          registaNome: regista ? regista.nome : '',
+          registaCognome: regista ? regista.cognome : '',
+          durata: f.durata,
+          copertinaPath: f.copertinaPath || '',
+          filmatoPath: f.filmatoPath,
+          stato: f.stato || 'InCartellone'
+        }));
+      await fulfillJson(route, films);
       return;
     }
 
@@ -2936,6 +2985,7 @@ test.describe('Frontend Browser Audit', () => {
     await page.fill('#regista-cognome', 'Browser');
     await page.fill('#regista-nazionalita', 'Italia');
     await page.click('button[form="regista-form"]');
+    await page.selectOption('#registi-sort', 'nome_az');
     await page.fill('#search-input', 'Ava');
     await expect(page.locator('#registi-table-body')).toContainText('Ava');
 

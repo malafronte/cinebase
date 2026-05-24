@@ -2,6 +2,32 @@
 
 ## 2026-05-24
 
+### Iterazione 5.3 - FASE 5.13 completata: riorganizzazione pagina admin registi
+
+#### Added - Backend model e migrazione
+- `backend/FilmAPI/Model/Regista.cs`: nuovo campo `CreatedAtUtc` (DateTime, default `UtcNow`)
+- `backend/FilmAPI/Model/PlatformSettings.cs`: nuovo campo `RegistiRecentiGiorni` (int, default 30)
+- `backend/FilmAPI/Migrations/*_AddRegistaCreatedAtUtcAndRecentiGiorni.cs`: migration schema + SQL backfill (CreatedAtUtc = -90 giorni per registi esistenti)
+
+#### Changed - Backend service e endpoint
+- `backend/FilmAPI/Services/RegistaService.cs`: `GetPagedAsync` accetta `sort` e `filmStato`; mapping `sort` a `OrderBy` (`recenti`→`CreatedAtUtc` desc, `nome_az`→`Cognome+Nome`, `piu_film`→`Films.Count` desc); `filmStato` filtra via `EXISTS` subquery; `FilmCount` calcolato in tutti i mapping DTO; `CreateAsync` imposta `CreatedAtUtc=UtcNow`; `GetFilmsByRegistaIdAsync` include `Stato` nel DTO
+- `backend/FilmAPI/Endpoints/RegistiEndpoints.cs`: query params `sort` e `filmStato` su `GET /registi`
+- `backend/FilmAPI/DTO/RegistaDTO.cs`: nuovo campo `FilmCount`
+- `backend/FilmAPI/Data/DataSeeder.cs`: `SeedPlatformSettingsAsync` include `RegistiRecentiGiorni = 30`
+- `backend/scripts/FilmApiSeeder/Program.cs`: `GetOrCreateDirectorAsync` valorizza `CreatedAtUtc = UtcNow` sui registi creati
+
+#### Changed - Frontend
+- `registi.html`: dropdown `#registi-sort` con id e `value` (`cartellone`/`recenti`/`nome_az`/`piu_film`); opzione "In cartellone" come default (selected); nuovo modale `#regista-films-modal` con tabella (Titolo, Anno, Stato)
+- `registi.js`: wiring dropdown `change` → `loadRegisti`; `getCurrentSort()`; se `cartellone` invia `filmStato=InCartellone` senza `sort`; altrimenti invia `sort=value` senza `filmStato`; search combinata con sort/filtro attivi; `filmCount` da DTO (non più calcolato client-side); `showRegistaFilms` per modale elenco film con badge stato colorato; rimossa dependency da `allFilms`
+- `api.js`: `getRegisti` forwarda `sort` e `filmStato`; `getRegistaFilms(id)` (nuovo, usa endpoint `/registi/{id}/films`)
+
+#### Changed - Test mock Playwright
+- `tests/frontend/browser-audit.spec.cjs`: `filterRegisti` gestisce `filmStato` (filtro film con stato specifico) e `sort` (ordinamento cognome+nome, recenti, piu_film); rotta `GET /registi` riconosce `sort`/`filmStato`; nuova rotta mock `GET /registi/{id}/films`; test registi admin aggiornato con `selectOption('#registi-sort', 'nome_az')` dopo creazione
+
+#### Verified
+- `dotnet test tests/backend`: **541/541 PASS, 0 FAIL, 0 SKIP**
+- `npx playwright test`: **46/46 PASS, 0 FAIL, 0 SKIP**
+
 ### Iterazione 5.3 - Pianificazione FASE 5.13–5.15: registi, dashboard incassi e test
 
 #### Pianificazione completata

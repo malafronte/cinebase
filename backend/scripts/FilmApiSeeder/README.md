@@ -120,6 +120,7 @@ Il numero esatto di film e show puo variare in base ai dati restituiti da TMDB e
 - `--reset-shows` e `--reset-all` sono mutuamente esclusivi.
 - Il seeder usa `backend/.env` come unica sorgente condivisa con `FilmAPI`, evitando duplicazione di configurazione.
 - Dopo `--reset-all --force`, i posti ricreati ricevono `SeatCategory` coerente con settore/accessibilità, così i prezzi per categoria posto restano immediatamente visibili anche su un DB locale ricostruito da zero.
+- I registi creati o aggiornati dal seeder ricevono `CreatedAtUtc = DateTime.UtcNow`, utilizzato dalla pagina `/admin/registi` per l'ordinamento "Aggiunti di recente".
 
 ## Note
 

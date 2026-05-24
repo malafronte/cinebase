@@ -288,6 +288,8 @@ const API = {
     if (params.page != null) query.set('page', String(params.page));
     if (params.pageSize != null) query.set('pageSize', String(params.pageSize));
     if (params.search) query.set('search', String(params.search));
+    if (params.sort) query.set('sort', String(params.sort));
+    if (params.filmStato) query.set('filmStato', String(params.filmStato));
 
     const queryString = query.toString();
     return apiFetch(`/registi${queryString ? `?${queryString}` : ''}`);
@@ -302,7 +304,7 @@ const API = {
     body: JSON.stringify(data) 
   }),
   deleteRegista: (id) => apiFetch(`/registi/${id}`, { method: 'DELETE' }),
-  getFilmsByRegista: (id) => apiFetch(`/registi/${id}/films`),
+  getRegistaFilms: (id) => apiFetch(`/registi/${id}/films`),
   
   // Film
   getFilms: (params = {}) => {
