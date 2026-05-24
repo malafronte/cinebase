@@ -53,7 +53,7 @@ Portare CineBase da uno stato "funzionante ma poco hardenizzato" a uno stato in 
 | FASE 5.14 - Dashboard admin: fix icone, grafici incassi e classifica film | **Completata** | 2026-05-24 | Fix icone, sezione Incassi con 5 card (corrente+precedente+delta %), grafico Chart.js barre+linea cumulativo con zoom/pan/esportazione PNG/CSV, tooltip info al click e pannello help scorciatoie, selettore cinema, classifica film top 10 con dropdown periodo indipendente, mese in corso visibile, label settimane in formato range giorno. Nuovo `DashboardStatsService` backend con calcoli UTC. 10 test backend (DS1-DS10) + Playwright. Suite: **551/551 PASS** backend, **46/46 PASS** browser |
 | FASE 5.15 - Test automatici per FASE 5.13–5.14 | **Completata** | 2026-05-24 | `RegistaIntegrationTests` (RG1-RG9): filtro InCartellone, ordinamenti, search+stato combinati, film list, FilmCount, no-cartellone vuoto. Playwright: nuovo test registi filter/sort/modal. Matrix: +6 stati `/admin/registi`, +4 stati `/admin`. Suite: **560/560 PASS** backend, **47/47 PASS** browser |
 | FASE 5.16 - Hardening transizione FuoriCartellone: bloccare show su film rimossi dal cartellone | **Completata** | 2026-05-24 | Blocco create/update/plan show per film FuoriCartellone (400), blocco seat map (410), endpoint `GET /films/{id}/show-count`, backend 409 con `codice: "SHOW_ATTIVI"` se show attivi senza `forceFuoriCartellone`, modale conferma frontend con conteggio show. 6 test backend (FI10-FI15) + Playwright. Suite: **566/566 PASS** backend, **47/47 PASS** browser |
-| FASE 5.17 - Fix UX: trama espandibile, favicon, paginazione account, search icon | **Pianificata** | — | 1) Scheda film: trama troncata con "Continua a leggere" / accordion espandibile. 2) Favicon personalizzato con icona ciak (sostituisce globo default). 3) Account: paginazione interna accordion ordini/biglietti quando >5 elementi, ordinati per più recenti. 4) Fix icona lente che copre il testo nelle search bar admin (`/admin/films`, `/admin/registi`, `/admin/cinema`). |
+| FASE 5.17 - Fix UX: trama espandibile, favicon, paginazione account, search icon | **Completata** | 2026-05-24 | 1) Scheda film: trama con toggle "Continua a leggere" / "Mostra meno" (collapsed: `line-clamp-4` + `textContent`; expanded: senza clamp). 2) Favicon SVG con icona ciak brand-gold, aggiunto a tutte le 28 shell HTML. 3) Paginazione ordini/biglietti già presente nell'accordion profilo (PROFILE_PAGE_SIZE=5). 4) Input search admin (`films.html`, `registi.html`, `cinemas.html`): `px-4` → `pl-10 pr-4` per evitare overlap icona lente. Suite: **566/566 PASS** backend, **47/47 PASS** browser, matrix **passed** |
 
 ---
 
@@ -2555,3 +2555,15 @@ Risolvere quattro problemi UX minori ma visibili che impattano la qualità perce
 | `frontend/CineBase.Web/wwwroot/films.html` | Modifica | `pl-10` su input search |
 | `frontend/CineBase.Web/wwwroot/registi.html` | Modifica | `pl-10` su input search |
 | `frontend/CineBase.Web/wwwroot/cinemas.html` | Modifica | `pl-10` su input search |
+
+## Esito
+
+- **Fix 1 — Trama espandibile**: `scheda-film.html:96-99` e `scheda-film.js:309-328`. La descrizione viene mostrata interamente in due elementi DOM: `#description-collapsed` con `line-clamp-4` e `#description-expanded` nascosto di default. Se il testo supera ~300 caratteri, compare un pulsante "Continua a leggere..." che alterna i due elementi cambiando etichetta in "Mostra meno". Uso di `textContent` su entrambi gli elementi, nessun `innerHTML`.
+- **Fix 2 — Favicon ciak**: `favicon.svg` creato in `wwwroot/` con clapperboard stilizzato in stile brand (gold `#f5a623` su sfondo dark). Link `<link rel="icon" href="/favicon.svg" type="image/svg+xml">` aggiunto a tutte le 28 shell HTML dopo `<head>`.
+- **Fix 3 — Paginazione account**: già implementata in FASE 5.3 (`profilo.html:172-179` e `198-206`, `profilo.js:574-594` e `650-669`). `PROFILE_PAGE_SIZE = 5`, navigazione con pulsanti Precedente/Successiva, ordinamento per data decrescente lato server. Nessuna modifica necessaria.
+- **Fix 4 — Search icon admin**: `px-4` → `pl-10 pr-4` sugli input di ricerca in `films.html:106`, `registi.html:88`, `cinemas.html:63`. L'icona lente con `absolute left-3` ora non si sovrappone più al testo.
+
+### Verifiche
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **566/566 PASS, 0 FAIL, 0 SKIP**
+- `npx playwright test -c ../../tests/frontend/playwright.config.cjs`: **47/47 PASS, 0 FAIL, 0 SKIP**
+- `node tests/frontend/validate-browser-audit-matrix.cjs`: **passed**

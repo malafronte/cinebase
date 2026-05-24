@@ -2,6 +2,28 @@
 
 ## 2026-05-24
 
+### Iterazione 5.3 - FASE 5.17 completata: fix UX trama espandibile, favicon, paginazione account, search icon admin
+
+#### Added - Trama espandibile nella scheda film
+- `scheda-film.html`: container descrizione con `#description-collapsed` (line-clamp-4) e `#description-expanded` (senza clamp), pulsante `#toggle-description`
+- `scheda-film.js`: toggle "Continua a leggere..." / "Mostra meno" per testi >300 caratteri, usando `textContent` (nessun `innerHTML`)
+
+#### Added - Favicon personalizzato
+- `wwwroot/favicon.svg`: icona ciak stilizzata in stile brand (gold `#f5a623` su sfondo dark)
+- 28 shell HTML: aggiunto `<link rel="icon" href="/favicon.svg" type="image/svg+xml">` in `<head>`
+
+#### Confirmed - Paginazione account già presente
+- `profilo.html`: `ordini-pagination` e `biglietti-pagination` con controlli Precedente/Successiva
+- `profilo.js`: `PROFILE_PAGE_SIZE=5`, `renderOrdini()` e `renderBiglietti()` già paginati per data decrescente
+
+#### Fixed - Icona lente admin
+- `films.html`, `registi.html`, `cinemas.html`: `px-4` → `pl-10 pr-4` sugli input di ricerca, per evitare sovrapposizione con l'icona `fa-magnifying-glass` `absolute left-3`
+
+#### Verified
+- `dotnet test tests/backend`: **566/566 PASS, 0 FAIL, 0 SKIP**
+- `npx playwright test`: **47/47 PASS, 0 FAIL, 0 SKIP**
+- `node tests/frontend/validate-browser-audit-matrix.cjs`: **passed**
+
 ### Iterazione 5.3 - FASE 5.16 completata: hardening transizione FuoriCartellone
 
 #### Added - Blocco operativo film fuori cartellone

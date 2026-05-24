@@ -308,9 +308,28 @@ function renderFilm() {
   // Description
   const description = document.getElementById('film-description');
   if (description && filmData.descrizioneLunga) {
+    const text = filmData.descrizioneLunga;
     description.classList.remove('hidden');
-    const p = description.querySelector('p.line-clamp-4');
-    if (p) p.textContent = filmData.descrizioneLunga;
+    const collapsed = document.getElementById('description-collapsed');
+    const expanded = document.getElementById('description-expanded');
+    const toggle = document.getElementById('toggle-description');
+    if (collapsed) collapsed.textContent = text;
+    if (expanded) expanded.textContent = text;
+    if (toggle && text.length > 300) {
+      toggle.classList.remove('hidden');
+      setElementHandler(toggle, 'click', () => {
+        const isExpanded = !expanded.classList.contains('hidden');
+        if (isExpanded) {
+          collapsed.classList.remove('hidden');
+          expanded.classList.add('hidden');
+          toggle.textContent = 'Continua a leggere...';
+        } else {
+          collapsed.classList.add('hidden');
+          expanded.classList.remove('hidden');
+          toggle.textContent = 'Mostra meno';
+        }
+      });
+    }
   }
 
   renderTrailer();

@@ -2,6 +2,7 @@
 <html lang="it-IT">
 
 <head>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Scheda film | Trama, orari e spettacoli | CineBase</title>
@@ -95,7 +96,9 @@
             <!-- Description -->
             <div id="film-description" class="hidden">
               <p class="text-sm text-brand-on-surface-variant mb-1">Trama</p>
-              <p class="text-brand-on-surface text-sm leading-relaxed line-clamp-4"></p>
+              <p id="description-collapsed" class="text-brand-on-surface text-sm leading-relaxed line-clamp-4"></p>
+              <p id="description-expanded" class="hidden text-brand-on-surface text-sm leading-relaxed"></p>
+              <button id="toggle-description" type="button" class="hidden text-brand-gold hover:text-brand-gold-light text-sm mt-1 underline cursor-pointer">Continua a leggere...</button>
             </div>
 
             <!-- Trailer -->
