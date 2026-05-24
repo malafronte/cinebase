@@ -53,6 +53,7 @@ Portare CineBase da uno stato "funzionante ma poco hardenizzato" a uno stato in 
 | FASE 5.14 - Dashboard admin: fix icone, grafici incassi e classifica film | **Completata** | 2026-05-24 | Fix icone, sezione Incassi con 5 card (corrente+precedente+delta %), grafico Chart.js barre+linea cumulativo con zoom/pan/esportazione PNG/CSV, tooltip info al click e pannello help scorciatoie, selettore cinema, classifica film top 10 con dropdown periodo indipendente, mese in corso visibile, label settimane in formato range giorno. Nuovo `DashboardStatsService` backend con calcoli UTC. 10 test backend (DS1-DS10) + Playwright. Suite: **551/551 PASS** backend, **46/46 PASS** browser |
 | FASE 5.15 - Test automatici per FASE 5.13–5.14 | **Completata** | 2026-05-24 | `RegistaIntegrationTests` (RG1-RG9): filtro InCartellone, ordinamenti, search+stato combinati, film list, FilmCount, no-cartellone vuoto. Playwright: nuovo test registi filter/sort/modal. Matrix: +6 stati `/admin/registi`, +4 stati `/admin`. Suite: **560/560 PASS** backend, **47/47 PASS** browser |
 | FASE 5.16 - Hardening transizione FuoriCartellone: bloccare show su film rimossi dal cartellone | **Completata** | 2026-05-24 | Blocco create/update/plan show per film FuoriCartellone (400), blocco seat map (410), endpoint `GET /films/{id}/show-count`, backend 409 con `codice: "SHOW_ATTIVI"` se show attivi senza `forceFuoriCartellone`, modale conferma frontend con conteggio show. 6 test backend (FI10-FI15) + Playwright. Suite: **566/566 PASS** backend, **47/47 PASS** browser |
+| FASE 5.17 - Fix UX: trama espandibile, favicon, paginazione account, search icon | **Pianificata** | — | 1) Scheda film: trama troncata con "Continua a leggere" / accordion espandibile. 2) Favicon personalizzato con icona ciak (sostituisce globo default). 3) Account: paginazione interna accordion ordini/biglietti quando >5 elementi, ordinati per più recenti. 4) Fix icona lente che copre il testo nelle search bar admin (`/admin/films`, `/admin/registi`, `/admin/cinema`). |
 
 ---
 
@@ -2474,3 +2475,83 @@ Lo stato `FilmStatus.FuoriCartellone` viene controllato in un solo punto:
 ### Verifiche
 - `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **566/566 PASS, 0 FAIL, 0 SKIP** (560 esistenti + 6 nuovi)
 - `npx playwright test -c ../../tests/frontend/playwright.config.cjs`: **47/47 PASS, 0 FAIL, 0 SKIP**
+
+---
+
+## FASE 5.17 - Fix UX: trama espandibile, favicon, paginazione account, search icon
+
+## Scopo
+
+Risolvere quattro problemi UX minori ma visibili che impattano la qualità percepita dell'applicazione:
+1. Nella scheda dettaglio film, la trama (`DescrizioneLunga`) viene troncata senza possibilità di leggere il testo completo
+2. Il favicon del sito è il globo di default del browser invece di un'icona personalizzata
+3. Nella pagina profilo (`/account`), gli accordion ordini e biglietti mostrano tutti gli elementi senza paginazione, diventando ingestibili con molti dati
+4. Nelle barre di ricerca admin, l'icona della lente di ingrandimento si sovrappone alle prime lettere del testo digitato
+
+## Analisi
+
+### 1. Trama espandibile nella scheda film
+- Attualmente `scheda-film.js` esegue il render di `film.descrizioneLunga` in un elemento HTML, ma il testo viene troncato lato frontend a un numero fisso di caratteri
+- La scheda film (`scheda-film.html`) non ha un meccanismo di espansione
+- Soluzione: mostrare le prime ~300 parole/caratteri con un pulsante "Continua a leggere..." che espande il resto del testo tramite toggle CSS; usare `textContent` + `classList.toggle`, senza `innerHTML`
+
+### 2. Favicon personalizzato
+- La navbar mostra un'icona ciak (`fa-solid fa-clapperboard`) accanto al testo "CineBase"
+- Soluzione: creare un file `favicon.svg` con l'icona ciak in stile brand; posizionarlo in `wwwroot/` e referenziarlo da tutte le shell HTML con `<link rel="icon">`
+
+### 3. Paginazione interna accordion account
+- `profilo.js` renderizza ordini e biglietti in liste senza paginazione
+- Con più di 5 elementi la sezione diventa molto lunga
+- Soluzione: paginare con blocchi da 5, mostrando i più recenti in cima; aggiungere controlli "Precedenti" / "Successivi" dentro l'accordion
+
+### 4. Fix icona lente nelle search bar admin
+- Le pagine `/admin/films`, `/admin/registi`, `/admin/cinema` hanno input con icona lente assoluta `left-0`
+- L'icona copre le prime lettere del testo digitato
+- Soluzione: cambiare `pl-4` in `pl-10` sull'input per lasciare spazio all'icona
+
+## Attività
+
+### Fix 1 — Trama espandibile
+1. `scheda-film.html`: modificare il container della descrizione per supportare due stati (collapsed/expanded)
+2. `scheda-film.js`: nel render della descrizione:
+   - Se `descrizioneLunga.length > ~300 caratteri`: mostrare solo i primi ~300 + "..." + pulsante "Continua a leggere"
+   - Click sul pulsante → espande il testo completo + pulsante diventa "Mostra meno"
+   - Usare `textContent` e `classList.toggle` per mostrare/nascondere
+
+### Fix 2 — Favicon
+3. `wwwroot/favicon.svg`: creare icona SVG con simbolo ciak (stile `fa-clapperboard`, colore brand gold)
+4. `wwwroot/favicon.ico`: generare ICO dall'SVG
+5. Tutte le shell HTML: aggiungere `<link rel="icon" href="/favicon.ico">` nell'`<head>`
+
+### Fix 3 — Paginazione accordion account
+6. `profilo.js`: modificare `renderOrders()` e `renderTickets()`:
+   - Ordinare per data decrescente (più recenti in cima)
+   - Se `items.length > 5`: mostrare primi 5 + controlli paginazione
+   - Navigation state: `ordersPage`, `ticketsPage`
+7. `profilo.html`: aggiungere spazio per controlli paginazione
+
+### Fix 4 — Search icon admin
+8. `films.html`, `registi.html`, `cinemas.html`: cambiare `px-4` in `pl-10 pr-4` sull'input di ricerca
+
+## Criteri di accettazione
+
+- Scheda film: trame lunghe mostrano "Continua a leggere..." e si espandono al click
+- Favicon del sito è l'icona ciak, non il globo di default
+- `/account#orders-section` e `/account#tickets-section`: max 5 elementi per pagina, navigabili, ordinati per più recenti
+- Search bar admin (`/admin/films`, `/admin/registi`, `/admin/cinema`): nessuna sovrapposizione icona/testo
+- Nessuna regressione nei test esistenti
+
+## File modificati
+
+| File | Tipo | Modifica |
+|------|------|----------|
+| `frontend/CineBase.Web/wwwroot/scheda-film.html` | Modifica | Container descrizione con supporto collapsed/expanded |
+| `frontend/CineBase.Web/wwwroot/js/pages/scheda-film.js` | Modifica | Render descrizione con toggle "Continua a leggere" / "Mostra meno" |
+| `frontend/CineBase.Web/wwwroot/favicon.svg` | Nuovo | Icona ciak SVG (colore brand-gold, stile clapperboard) |
+| `frontend/CineBase.Web/wwwroot/favicon.ico` | Nuovo | Favicon generato da SVG |
+| Varie shell HTML | Modifica | `<link rel="icon" href="/favicon.ico">` |
+| `frontend/CineBase.Web/wwwroot/js/pages/profilo.js` | Modifica | Paginazione interna ordini/biglietti (>5), ordinamento recenti |
+| `frontend/CineBase.Web/wwwroot/profilo.html` | Modifica | Spazio per controlli paginazione |
+| `frontend/CineBase.Web/wwwroot/films.html` | Modifica | `pl-10` su input search |
+| `frontend/CineBase.Web/wwwroot/registi.html` | Modifica | `pl-10` su input search |
+| `frontend/CineBase.Web/wwwroot/cinemas.html` | Modifica | `pl-10` su input search |
