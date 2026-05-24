@@ -243,6 +243,7 @@ async function apiFetch(endpoint, options = {}) {
     const contentType = response.headers.get('content-type') || '';
     let message = 'Errore di rete';
     let errors;
+    let errorBody = {};
 
     if (contentType.includes('application/json')) {
       const errorJson = await response.json().catch(() => null);
@@ -252,6 +253,7 @@ async function apiFetch(endpoint, options = {}) {
         } else {
           message = errorJson.error || errorJson.message || errorJson.title || message;
           errors = errorJson.errors;
+          errorBody = errorJson;
         }
       }
     } else {
@@ -261,7 +263,7 @@ async function apiFetch(endpoint, options = {}) {
       }
     }
 
-    throw { status: response.status, message, errors, body: errorJson || {} };
+    throw { status: response.status, message, errors, body: errorBody };
   }
 
   if (response.status === 204) return null;
