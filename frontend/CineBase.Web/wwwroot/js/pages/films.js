@@ -23,6 +23,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   setupCoverFilePreview();
   setupCoverUrlSync();
   setupCoverRemoveButton();
+  setupTmdbImport();
   await loadFilms();
 });
 
@@ -799,6 +800,246 @@ async function deleteFilm(id, title) {
       return false;
     }
   });
+}
+
+function setupTmdbImport() {
+  const modal = document.getElementById('tmdb-import-modal');
+  const openBtn = document.getElementById('open-tmdb-import-modal-btn');
+  const closeBtn = document.getElementById('close-tmdb-import-modal-btn');
+  const cancelBtn = document.getElementById('cancel-tmdb-import-btn');
+  const searchInput = document.getElementById('tmdb-search-input');
+  const searchSpinner = document.getElementById('tmdb-search-spinner');
+  const resultsContainer = document.getElementById('tmdb-search-results');
+  const previewContainer = document.getElementById('tmdb-preview');
+  const previewPoster = document.getElementById('tmdb-preview-poster');
+  const previewTitle = document.getElementById('tmdb-preview-title');
+  const previewMeta = document.getElementById('tmdb-preview-meta');
+  const previewPlot = document.getElementById('tmdb-preview-plot');
+  const previewGenres = document.getElementById('tmdb-preview-genres');
+  const errorContainer = document.getElementById('tmdb-error');
+  const importBtn = document.getElementById('import-tmdb-btn');
+
+  let selectedTmdbId = null;
+  let searchDebounce = null;
+
+  function openModal() {
+    modal.classList.remove('hidden');
+    searchInput.value = '';
+    resultsContainer.classList.add('hidden');
+    while (resultsContainer.firstChild) {
+      resultsContainer.removeChild(resultsContainer.firstChild);
+    }
+    previewContainer.classList.add('hidden');
+    errorContainer.classList.add('hidden');
+    importBtn.disabled = true;
+    selectedTmdbId = null;
+    searchInput.focus();
+  }
+
+  function closeModal() {
+    modal.classList.add('hidden');
+  }
+
+  openBtn.addEventListener('click', openModal);
+  closeBtn.addEventListener('click', closeModal);
+  cancelBtn.addEventListener('click', closeModal);
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) closeModal();
+  });
+
+  searchInput.addEventListener('input', () => {
+    const query = searchInput.value.trim();
+    if (query.length < 2) {
+      resultsContainer.classList.add('hidden');
+      previewContainer.classList.add('hidden');
+      importBtn.disabled = true;
+      selectedTmdbId = null;
+      return;
+    }
+
+    if (searchDebounce) clearTimeout(searchDebounce);
+
+    searchDebounce = setTimeout(async () => {
+      searchSpinner.classList.remove('hidden');
+      resultsContainer.classList.add('hidden');
+      errorContainer.classList.add('hidden');
+
+      try {
+        const results = await API.searchTmdb(query);
+        renderResults(results);
+      } catch (error) {
+        showError(error);
+      } finally {
+        searchSpinner.classList.add('hidden');
+      }
+    }, 300);
+  });
+
+  function renderResults(results) {
+    while (resultsContainer.firstChild) {
+      resultsContainer.removeChild(resultsContainer.firstChild);
+    }
+    if (!results || results.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'p-4 text-sm text-brand-on-surface-variant text-center';
+      empty.textContent = 'Nessun risultato trovato.';
+      resultsContainer.appendChild(empty);
+      resultsContainer.classList.remove('hidden');
+      return;
+    }
+
+    results.forEach((result) => {
+      const item = document.createElement('div');
+      item.className = 'flex items-center gap-3 p-3 hover:bg-brand-surface-container-low cursor-pointer transition-colors';
+
+      const poster = document.createElement('div');
+      poster.className = 'w-10 h-14 flex-shrink-0 rounded overflow-hidden bg-brand-surface-container-low';
+      if (result.posterUrl) {
+        const img = document.createElement('img');
+        img.src = result.posterUrl;
+        img.alt = result.titolo;
+        img.className = 'w-full h-full object-cover';
+        poster.appendChild(img);
+      } else {
+        const placeholder = document.createElement('div');
+        placeholder.className = 'w-full h-full flex items-center justify-center text-brand-on-surface-variant';
+        const icon = document.createElement('i');
+        icon.className = 'fa-solid fa-image text-xs';
+        placeholder.appendChild(icon);
+        poster.appendChild(placeholder);
+      }
+
+      const info = document.createElement('div');
+      info.className = 'flex-1 min-w-0';
+
+      const titleDiv = document.createElement('div');
+      titleDiv.className = 'text-sm font-medium text-brand-on-surface truncate';
+      titleDiv.textContent = result.titolo;
+
+      const yearDiv = document.createElement('div');
+      yearDiv.className = 'text-xs text-brand-on-surface-variant';
+      yearDiv.textContent = result.anno ? String(result.anno) : '—';
+
+      info.appendChild(titleDiv);
+      info.appendChild(yearDiv);
+
+      item.appendChild(poster);
+      item.appendChild(info);
+
+      item.addEventListener('click', () => selectResult(result));
+      resultsContainer.appendChild(item);
+    });
+
+    resultsContainer.classList.remove('hidden');
+  }
+
+  async function selectResult(result) {
+    selectedTmdbId = result.tmdbId;
+    importBtn.disabled = false;
+    errorContainer.classList.add('hidden');
+
+    previewTitle.textContent = result.titolo;
+    previewMeta.textContent = result.anno ? String(result.anno) : '';
+    previewPlot.textContent = result.overviewBrief || '';
+    previewGenres.textContent = '';
+
+    const posterContainer = document.getElementById('tmdb-preview-poster');
+    while (posterContainer.firstChild) {
+      posterContainer.removeChild(posterContainer.firstChild);
+    }
+
+    const posterWrapper = document.createElement('div');
+    posterWrapper.className = 'aspect-[2/3] rounded bg-brand-surface-container-low overflow-hidden';
+    posterContainer.appendChild(posterWrapper);
+
+    if (result.posterUrl) {
+      const img = document.createElement('img');
+      img.src = result.posterUrl;
+      img.alt = result.titolo;
+      img.className = 'w-full h-full object-cover';
+      posterWrapper.appendChild(img);
+    } else {
+      const placeholder = document.createElement('div');
+      placeholder.className = 'w-full h-full flex items-center justify-center text-brand-on-surface-variant text-sm';
+      const icon = document.createElement('i');
+      icon.className = 'fa-solid fa-image text-2xl';
+      placeholder.appendChild(icon);
+      posterWrapper.appendChild(placeholder);
+    }
+
+    previewContainer.classList.remove('hidden');
+
+    try {
+      const preview = await API.getTmdbMovie(selectedTmdbId);
+      if (preview) {
+        if (preview.regista) {
+          previewMeta.textContent = (preview.anno || '') + ' — ' + preview.regista;
+        }
+        if (preview.trama) {
+          previewPlot.textContent = preview.trama.length > 300 ? preview.trama.slice(0, 300) + '…' : preview.trama;
+        }
+        if (preview.cast) {
+          previewPlot.textContent = (previewPlot.textContent ? previewPlot.textContent + '\n\n' : '') + 'Cast: ' + preview.cast;
+        }
+        if (preview.genereNomi && preview.genereNomi.length > 0) {
+          previewGenres.textContent = 'Generi: ' + preview.genereNomi.join(', ');
+        }
+        if (preview.durata) {
+          previewMeta.textContent = previewMeta.textContent + ' — ' + preview.durata + ' min';
+        }
+      }
+    } catch (error) {
+      // preview is optional; keep basic info from search
+    }
+  }
+
+  importBtn.addEventListener('click', async () => {
+    if (!selectedTmdbId) return;
+
+    importBtn.disabled = true;
+    const loadingIcon = document.createElement('i');
+    loadingIcon.className = 'fa-solid fa-spinner fa-spin mr-2';
+    const loadingText = document.createTextNode('Importando...');
+    while (importBtn.firstChild) {
+      importBtn.removeChild(importBtn.firstChild);
+    }
+    importBtn.appendChild(loadingIcon);
+    importBtn.appendChild(loadingText);
+    errorContainer.classList.add('hidden');
+
+    try {
+      await API.importTmdb(selectedTmdbId);
+      showToast('Film importato con successo!');
+      closeModal();
+      await loadFilms();
+    } catch (error) {
+      showError(error);
+      importBtn.disabled = false;
+      while (importBtn.firstChild) {
+        importBtn.removeChild(importBtn.firstChild);
+      }
+      const restoreIcon = document.createElement('i');
+      restoreIcon.className = 'fa-solid fa-clapperboard mr-2';
+      const restoreText = document.createTextNode('Importa');
+      importBtn.appendChild(restoreIcon);
+      importBtn.appendChild(restoreText);
+    }
+  });
+
+  function showError(error) {
+    let message = 'Errore di connessione.';
+    if (error?.message) {
+      message = error.message;
+    }
+    if (error?.status === 503) {
+      message = 'Servizio TMDB non configurato. Impostare TMDB_BEARER_TOKEN.';
+    }
+    if (error?.status === 409) {
+      message = error.message || 'Film già presente nel database.';
+    }
+    errorContainer.textContent = message;
+    errorContainer.classList.remove('hidden');
+  }
 }
 
 window.goToPage = goToPage;

@@ -2,9 +2,11 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json.Serialization;
 
-namespace FilmApiSeeder;
+namespace FilmAPI.Services;
 
-internal sealed class TmdbClient
+public sealed record MovieTarget(string Title, int? Year = null, params string[] Aliases);
+
+public sealed class TmdbClient
 {
     private readonly HttpClient _httpClient;
     private readonly Dictionary<int, TmdbPersonDetails> _personCache = new();
@@ -16,6 +18,16 @@ internal sealed class TmdbClient
         _httpClient.BaseAddress = new Uri("https://api.themoviedb.org/3/");
         _httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", bearerToken);
         _httpClient.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+    }
+
+    public async Task<IReadOnlyList<TmdbMovieSearchResult>> SearchMoviesAsync(string query, CancellationToken cancellationToken)
+    {
+        var encoded = Uri.EscapeDataString(query);
+        var response = await _httpClient.GetFromJsonAsync<TmdbPagedMovieResponse>(
+            $"search/movie?language=it-IT&include_adult=false&query={encoded}",
+            cancellationToken);
+
+        return (response?.Results ?? []).Take(10).ToList();
     }
 
     public async Task<TmdbMovieDetails?> SearchMovieWithDetailsAsync(MovieTarget target, CancellationToken cancellationToken)
@@ -215,13 +227,13 @@ internal sealed class TmdbClient
     }
 }
 
-internal sealed class TmdbConfigurationResponse
+public sealed class TmdbConfigurationResponse
 {
     [JsonPropertyName("images")]
     public TmdbImagesConfiguration? Images { get; set; }
 }
 
-internal sealed class TmdbImagesConfiguration
+public sealed class TmdbImagesConfiguration
 {
     [JsonPropertyName("secure_base_url")]
     public string? SecureBaseUrl { get; set; }
@@ -230,13 +242,13 @@ internal sealed class TmdbImagesConfiguration
     public List<string>? PosterSizes { get; set; }
 }
 
-internal sealed class TmdbPagedMovieResponse
+public sealed class TmdbPagedMovieResponse
 {
     [JsonPropertyName("results")]
     public List<TmdbMovieSearchResult> Results { get; set; } = [];
 }
 
-internal sealed class TmdbMovieSearchResult
+public sealed class TmdbMovieSearchResult
 {
     [JsonPropertyName("id")]
     public int Id { get; set; }
@@ -250,11 +262,17 @@ internal sealed class TmdbMovieSearchResult
     [JsonPropertyName("release_date")]
     public string? ReleaseDate { get; set; }
 
+    [JsonPropertyName("overview")]
+    public string? Overview { get; set; }
+
+    [JsonPropertyName("poster_path")]
+    public string? PosterPath { get; set; }
+
     [JsonIgnore]
     public int? ReleaseYear => DateOnly.TryParse(ReleaseDate, out var date) ? date.Year : null;
 }
 
-internal sealed class TmdbMovieDetails
+public sealed class TmdbMovieDetails
 {
     [JsonPropertyName("id")]
     public int Id { get; set; }
@@ -299,13 +317,13 @@ internal sealed class TmdbMovieDetails
     public DateOnly? ReleaseDate => DateOnly.TryParse(ReleaseDateRaw, out var date) ? date : null;
 }
 
-internal sealed class TmdbVideos
+public sealed class TmdbVideos
 {
     [JsonPropertyName("results")]
     public List<TmdbVideo> Results { get; set; } = [];
 }
 
-internal sealed class TmdbVideo
+public sealed class TmdbVideo
 {
     [JsonPropertyName("key")]
     public string Key { get; set; } = string.Empty;
@@ -326,7 +344,7 @@ internal sealed class TmdbVideo
     public DateTimeOffset? PublishedAt { get; set; }
 }
 
-internal sealed class TmdbGenre
+public sealed class TmdbGenre
 {
     [JsonPropertyName("id")]
     public int Id { get; set; }
@@ -335,7 +353,7 @@ internal sealed class TmdbGenre
     public string Name { get; set; } = string.Empty;
 }
 
-internal sealed class TmdbCredits
+public sealed class TmdbCredits
 {
     [JsonPropertyName("cast")]
     public List<TmdbCastMember> Cast { get; set; } = [];
@@ -344,7 +362,7 @@ internal sealed class TmdbCredits
     public List<TmdbCrewMember> Crew { get; set; } = [];
 }
 
-internal sealed class TmdbCastMember
+public sealed class TmdbCastMember
 {
     [JsonPropertyName("name")]
     public string Name { get; set; } = string.Empty;
@@ -353,7 +371,7 @@ internal sealed class TmdbCastMember
     public int Order { get; set; }
 }
 
-internal sealed class TmdbCrewMember
+public sealed class TmdbCrewMember
 {
     [JsonPropertyName("id")]
     public int Id { get; set; }
@@ -368,7 +386,7 @@ internal sealed class TmdbCrewMember
     public string Department { get; set; } = string.Empty;
 }
 
-internal sealed class TmdbPersonDetails
+public sealed class TmdbPersonDetails
 {
     [JsonPropertyName("id")]
     public int Id { get; set; }

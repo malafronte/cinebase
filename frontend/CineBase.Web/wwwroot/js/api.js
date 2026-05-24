@@ -336,6 +336,11 @@ deleteFilm: (id) => apiFetch(`/films/${id}`, { method: 'DELETE' }),
     });
   },
 
+  // TMDB Import
+  searchTmdb: (query) => apiFetch(`/tmdb/search?query=${encodeURIComponent(query)}`),
+  getTmdbMovie: (tmdbId) => apiFetch(`/tmdb/movie/${tmdbId}`),
+  importTmdb: (tmdbId) => apiFetch(`/tmdb/import/${tmdbId}`, { method: 'POST' }),
+
     // Cinema
   getCinemas: (params = {}) => {
     const query = new URLSearchParams();

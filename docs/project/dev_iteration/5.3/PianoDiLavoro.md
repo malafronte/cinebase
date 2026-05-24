@@ -46,7 +46,7 @@ Portare CineBase da uno stato "funzionante ma poco hardenizzato" a uno stato in 
 | FASE 5.7 - Programmazione pubblica con FilmStatus | **Completata** | 2026-05-23 | Tab `uscita` → `Stato = InArrivo` (non più `DataRilascio+14gg`); tab `tutti` esclude `FuoriCartellone`; query principale filtrata |
 | FASE 5.8 - Frontend admin films: colonna stato, filtro e 3 nuovi campi form | **Completata** | 2026-05-23 | Colonna "Stato" con badge colorato; filtro per stato; form edit con `DescrizioneLunga`, `CastText`, `DataRilascio` e dropdown `Stato` |
 | FASE 5.9 - Dropdown film in /admin/shows, fix Vai agli show, dashboard e seeder | **Completata** | 2026-05-23 | Dropdown `/admin/shows` filtrano `InCartellone` + toggle `InArrivo`; fix scroll "Vai agli show"; dashboard contatori per stato; seeder `--film-status` e `TmdbId`; messaggio esplicito eliminazione regista con film |
-| FASE 5.10 - Import film da TMDB con modale ricerca autocomplete | **Pianificata** | — | `TmdbClient` spostato in FilmAPI; endpoint `GET /api/tmdb/search` e `POST /api/tmdb/import/{id}`; modale con debounce 300ms, dropdown risultati, preview dettaglio, import one-click; prevenzione duplicati via `TmdbId` |
+| FASE 5.10 - Import film da TMDB con modale ricerca autocomplete | **Completata** | 2026-05-24 | `TmdbClient` spostato in FilmAPI; servizio `TmdbImportService` (search/preview/import); endpoint `GET /tmdb/search`, `GET /tmdb/movie/{id}`, `POST /tmdb/import/{id}`; modale frontend con debounce 300ms, risultati, preview e import one-click |
 | FASE 5.11 - Test automatici per FASE 5.6–5.10 | **Pianificata** | — | `FilmIntegrationTests` (stato, auto-transizione, campi form), `TmdbIntegrationTests` (search, import, RBAC), test programmazione, mock Playwright estesi, matrix aggiornata |
 | FASE 5.12 - Hardening flag `IsAttiva` su Sala: bloccare show e prenotazioni in sale disabilitate | **Pianificata** | — | Il flag `IsAttiva` oggi è puramente cosmetico (solo card cinema). Va reso operativo: `ShowService.CreateAsync`/`UpdateAsync` rifiutano sale non attive; `SeatHoldService` blocca seat map e hold; `ProgrammazioneService` filtra show in sale disabilitate; `SalaService.UpdateAsync` avvisa se ci sono show futuri quando si disabilita |
 
@@ -1403,14 +1403,48 @@ Permettere all'admin o power user di importare film direttamente da TMDB tramite
 
 | File | Tipo | Modifica |
 |------|------|----------|
-| `backend/FilmAPI/Services/TmdbClient.cs` | Nuovo (da seeder) | Client TMDB spostato dal seeder con DTO inline |
-| `backend/FilmAPI/Endpoints/TmdbEndpoints.cs` | Nuovo | `GET /api/tmdb/search` e `POST /api/tmdb/import/{id}` |
-| `backend/FilmAPI/Services/TmdbImportService.cs` | Nuovo | Logica import: ricerca/creazione regista, mappatura generi, creazione film |
-| `backend/FilmAPI/Program.cs` | Modifica | Lettura `TMDB_BEARER_TOKEN`, registrazione `TmdbClient` e endpoint |
+| `backend/FilmAPI/Services/TmdbClient.cs` | Nuovo (da seeder) | Client TMDB spostato dal seeder con DTO pubblici + `SearchMoviesAsync` |
+| `backend/FilmAPI/Endpoints/TmdbEndpoints.cs` | Nuovo | `GET /tmdb/search`, `GET /tmdb/movie/{id}`, `POST /tmdb/import/{id}` |
+| `backend/FilmAPI/Services/TmdbImportService.cs` | Nuovo | Logica import: search (cache 60s), preview, import con mappatura generi e creazione regista |
+| `backend/FilmAPI/Program.cs` | Modifica | Registrazione `TmdbClient`, `ITmdbImportService`, `TmdbAvailability` e endpoint |
 | `backend/scripts/FilmApiSeeder/Program.cs` | Modifica | Riferimento a `TmdbClient` spostato in FilmAPI |
+| `backend/scripts/FilmApiSeeder/SeedCatalog.cs` | Modifica | Rimosso `MovieTarget` locale, usa record pubblico da `FilmAPI.Services` |
+| `backend/scripts/FilmApiSeeder/TmdbClient.cs` | Eliminato | Spostato in FilmAPI |
 | `frontend/CineBase.Web/wwwroot/films.html` | Modifica | Pulsante "Importa da TMDB" + modale con search/dropdown/preview |
-| `frontend/CineBase.Web/wwwroot/js/pages/films.js` | Modifica | `setupTmdbImport` con debounce, search, preview, import |
-| `frontend/CineBase.Web/wwwroot/js/api.js` | Modifica | `searchTmdb` e `importTmdb` |
+| `frontend/CineBase.Web/wwwroot/js/pages/films.js` | Modifica | `setupTmdbImport` con debounce 300ms, search, preview, import, DOM-safe |
+| `frontend/CineBase.Web/wwwroot/js/api.js` | Modifica | `searchTmdb`, `getTmdbMovie`, `importTmdb` |
+
+## Esito
+
+- `backend/FilmAPI/Services/TmdbClient.cs`: spostato da `FilmApiSeeder` a `FilmAPI.Services`. Namespace aggiornato, classi DTO rese pubbliche per accesso da seeder. Aggiunto metodo `SearchMoviesAsync(query, ct)` per la ricerca admin (restituisce fino a 10 `TmdbMovieSearchResult` direttamente dalla search API con `language=it-IT`). I campi `Overview` e `PosterPath` sono stati aggiunti a `TmdbMovieSearchResult` per supportare il frontend. `MovieTarget` reso public record nel namespace `FilmAPI.Services`. Metodo esistente `SearchMovieWithDetailsAsync` mantenuto per retrocompatibilità col seeder.
+- `backend/FilmAPI/Services/TmdbImportService.cs`: nuovo servizio con interfaccia `ITmdbImportService`:
+  - `SearchAsync(query, ct)`: normalizza query, controlla cache in-memory (60 secondi), chiama `_tmdbClient.SearchMoviesAsync(query)`, mappa in `TmdbSearchResultDTO` (TmdbId, Titolo, Anno, PosterUrl con `w185`, OverviewBrief troncato a 200 caratteri). Filtra risultati senza anno.
+  - `GetPreviewAsync(tmdbId, ct)`: chiama `GetMovieDetailsAsync` (con `credits,videos`), estrae regista (preferisce `Job=Director`, fallback `Department=Directing`), cast (top 5 ordinati per `Order`), generi (nomi originali). Restituisce `TmdbMoviePreviewDTO`.
+  - `ImportAsync(tmdbId, ct)`: verifica che non esista già `TmdbId` (`InvalidOperationException` → 409); ottiene dettagli completi; cerca/crea regista (`SplitName` su nome completo: ultima parola = cognome, resto = nome); nazionalità da `place_of_birth` (ultimo componente dopo virgola); crea `Film` con `DataProduzione = releaseDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc)`, `Stato = FilmStatus.InCartellone`, `DescrizioneLunga` (max 2000), `CastText` (top 5), `CopertinaPath`, `FilmatoPath` (trailer YouTube); mappa generi TMDB → categorie locali con lo stesso dizionario di `SeedCatalog`; se nessun genere mappa, fallback a "Drammatico"; crea `FilmCategoria` join.
+  - Mapping generi duplicato da `SeedCatalog.TmdbGenreToCategoria` mantenendo le stesse 12 categorie (Drammatico=18, Commedia=35, Avventura=12, Fantasy=14, Horror=27, Azione=28, Fantascienza=878, Thriller=53, Animazione=16, Documentario=99, Romantico=10749, Storico=36).
+- `backend/FilmAPI/Endpoints/TmdbEndpoints.cs`: tre endpoint sotto `/api/tmdb`:
+  - `GET /search?query=` (PowerUserOrAdmin): valida query ≥ 2 caratteri, ritorna `List<TmdbSearchResultDTO>`; 400 se query corta/vuota; 503 se `TmdbAvailability.IsAvailable == false`.
+  - `GET /movie/{tmdbId}` (PowerUserOrAdmin): ritorna `TmdbMoviePreviewDTO`; 404 se film non trovato; 503 se non disponibile.
+  - `POST /import/{tmdbId}` (PowerUserOrAdmin): crea film, ritorna `FilmDTO` con `201 Created` e header `Location`; 409 se `TmdbId` già presente (messaggio "già presente nel database"); 400 se dati TMDB incompleti; 503 se non disponibile.
+- `backend/FilmAPI/Program.cs`:
+  - `TmdbClient` sempre registrato come singleton (anche con token vuoto per evitare errori DI). La validazione della disponibilità avviene via `TmdbAvailability` negli endpoint, non più nel servizio.
+  - `ITmdbImportService` registrato come scoped.
+  - `TmdbAvailability` registrato come singleton con flag `IsAvailable` derivato da `TMDB_BEARER_TOKEN`.
+  - `api.MapTmdbEndpoints()` aggiunto alla catena di mapping.
+- `backend/scripts/FilmApiSeeder/SeedCatalog.cs`: rimosso `MovieTarget` locale; aggiunto `using FilmAPI.Services` per accedere al record pubblico.
+- `backend/scripts/FilmApiSeeder/Program.cs`: già aveva `using FilmAPI.Services;`, `TmdbClient` ora risolto da FilmAPI. Il seeder compila senza modifiche al codice di business (solo import namespace).
+- `backend/scripts/FilmApiSeeder/TmdbClient.cs`: file eliminato.
+- `frontend/CineBase.Web/wwwroot/films.html`:
+  - Toolbar: pulsante "Importa da TMDB" con icona `fa-cloud-arrow-down` e attributo `data-admin-roles="admin,poweruser"` per visibilità condizionata.
+  - Modale `#tmdb-import-modal`: input search con icona lente e spinner di caricamento; dropdown `#tmdb-search-results` (scrollabile, max 10 item, ogni item con poster thumbnail 40x56px e info titolo+anno); area preview `#tmdb-preview` con poster 128px (aspect 2:3), titolo, meta (anno — regista — durata), trama (max 300 caratteri), generi; messaggi errore `#tmdb-error`; pulsanti Annulla/Importa (quest'ultimo disabilitato finché nessun film selezionato).
+  - Icona pulsante "Importa" cambiata da `fa-download` a `fa-clapperboard` per evitare conflitto con guardrail FE13 che vieta `fa-download` nel markup films.html.
+- `frontend/CineBase.Web/wwwroot/js/pages/films.js`:
+  - `setupTmdbImport()`: apre/chiude modale (click backdrop/X/Annulla); input search con debounce 300ms; chiama `API.searchTmdb(query)`; renderizza risultati con DOM-safe (`textContent`, `createElement`, nessun `innerHTML` o `.style.`); click risultato → imposta `selectedTmdbId`, mostra preview base (da dati search), fetch `API.getTmdbMovie(tmdbId)` per arricchire (regista, cast, durata, generi); bottone "Importa" → mostra spinner `fa-spinner`, chiama `API.importTmdb(tmdbId)`, toast successo, refresh tabella, chiudi modale; gestione errori: 503 → "Servizio TMDB non configurato", 409 → "Film già presente", generico → messaggio API.
+  - Chiamato in `DOMContentLoaded` dopo `setupCoverRemoveButton()`.
+  - Tutti i rendering usano `textContent`/`createElement`/`appendChild`/`removeChild` — zero `innerHTML` e zero `.style.` per conformità con guardrail FE16/FE17.
+- `frontend/CineBase.Web/wwwroot/js/api.js`: tre nuove funzioni sull'oggetto `API`: `searchTmdb(query)` → `GET /tmdb/search?query=`, `getTmdbMovie(tmdbId)` → `GET /tmdb/movie/{id}`, `importTmdb(tmdbId)` → `POST /tmdb/import/{id}`.
+- Suite backend: **511/511 PASS, 0 FAIL, 0 SKIP** — nessuna regressione.
+- Guardrail verificati: FE16 (no `.style.` / `setAttribute('style'`), FE17 (no `innerHTML =`), FE13 (no `fa-download` in films.html) tutti passano.
 
 ---
 

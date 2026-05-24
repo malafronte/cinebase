@@ -1,6 +1,30 @@
 # Changelog Progetto
 
-## 2026-05-23
+## 2026-05-24
+
+### Iterazione 5.3 - FASE 5.10 completata: Import film da TMDB con modale ricerca autocomplete
+
+#### Added - Backend import TMDB
+- `backend/FilmAPI/Services/TmdbClient.cs`: spostato da `FilmApiSeeder` a `FilmAPI.Services` con DTO pubblici; aggiunto `SearchMoviesAsync(query)` per la ricerca admin (restituisce fino a 10 risultati); `MovieTarget` reso record pubblico
+- `backend/FilmAPI/Services/TmdbImportService.cs`: servizio con `SearchAsync(query)` (cache 60s), `GetPreviewAsync(tmdbId)` (dettagli completi) e `ImportAsync(tmdbId)` (crea film con regista, categorie mappate, metadati)
+- `backend/FilmAPI/Endpoints/TmdbEndpoints.cs`: `GET /api/tmdb/search?query=` (AdminOrPowerUser, min 2 caratteri), `GET /api/tmdb/movie/{tmdbId}` (preview dettaglio), `POST /api/tmdb/import/{tmdbId}` (crea film, 409 se duplicato, 400 se dati incompleti)
+- Mappatura generi TMDB→categorie duplicata da `SeedCatalog` mantenendo coerenza
+- Gestione regista: split nome/cognome, lookup o creazione con nazionalità da `place_of_birth`
+- `TmdbAvailability`: record singleton - se `TMDB_BEARER_TOKEN` mancante, endpoint restituiscono `503`
+- Sempre registrato `TmdbClient` in DI (anche con token vuoto per evitare errori DI); token mancante gestito via `TmdbAvailability` negli endpoint
+
+#### Changed - Seeder riallineato
+- `backend/scripts/FilmApiSeeder/Program.cs`: usa `TmdbClient` da `FilmAPI.Services` (già aveva `using FilmAPI.Services`)
+- `backend/scripts/FilmApiSeeder/SeedCatalog.cs`: rimosso `MovieTarget` locale, usa il record pubblico da `FilmAPI.Services`
+- `backend/scripts/FilmApiSeeder/TmdbClient.cs`: eliminato (spostato in FilmAPI)
+
+#### Added - Frontend modale import TMDB
+- `frontend/CineBase.Web/wwwroot/films.html`: pulsante "Importa da TMDB" accanto a "Aggiungi Film"; modale con input search, dropdown risultati (max 10, poster thumbnail + titolo + anno), area preview (poster grande, titolo, regista, trama, cast, generi, durata), pulsanti Annulla/Importa
+- `frontend/CineBase.Web/wwwroot/js/pages/films.js`: `setupTmdbImport()` con debounce 300ms su input search, render risultati DOM-safe, click risultato → preview dettaglio (fetch `GET /tmdb/movie/{id}`), import one-click con loading state e gestione errori (503/409/generico)
+- `frontend/CineBase.Web/wwwroot/js/api.js`: `searchTmdb(query)`, `getTmdbMovie(tmdbId)`, `importTmdb(tmdbId)`
+
+#### Verified
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **511/511 PASS, 0 FAIL, 0 SKIP** (nessuna regressione, tutti i guardrail FE16/FE17/FE13 passano)
 
 ### Iterazione 5.3 - FASE 5.9 completata: dropdown film /admin/shows, dashboard e regista delete
 

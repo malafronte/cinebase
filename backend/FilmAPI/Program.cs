@@ -99,6 +99,12 @@ builder.Services.AddScoped<IAccountDeletionService, AccountDeletionService>();
 builder.Services.AddScoped<ICinemaAccessService, CinemaAccessService>();
 builder.Services.AddScoped<IShowCancellationService, ShowCancellationService>();
 builder.Services.AddScoped<IPlatformSettingsService, PlatformSettingsService>();
+
+var tmdbToken = Environment.GetEnvironmentVariable("TMDB_BEARER_TOKEN");
+var tmdbAvailable = !string.IsNullOrWhiteSpace(tmdbToken);
+builder.Services.AddSingleton(_ => new TmdbClient(new HttpClient(), tmdbToken ?? string.Empty));
+builder.Services.AddScoped<ITmdbImportService, TmdbImportService>();
+builder.Services.AddSingleton(new TmdbAvailability(tmdbAvailable));
 builder.Services.AddScoped<IExternalAuthProvider, GoogleExternalAuthProvider>();
 builder.Services.AddScoped<IExternalAuthProvider, MicrosoftExternalAuthProvider>();
 builder.Services.AddHttpClient<GoogleExternalAuthProvider>();
@@ -250,6 +256,7 @@ api.MapCreditoEndpoints();
 api.MapValidazioneBigliettiEndpoints();
 api.MapShowCancellationEndpoints();
 api.MapAdminSettingsEndpoints();
+api.MapTmdbEndpoints();
 
 // Frontend runtime config — under /api namespace
 api.MapGet("/config/frontend", (FrontendRuntimeConfig config) => Results.Ok(new

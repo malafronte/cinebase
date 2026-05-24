@@ -1,8 +1,7 @@
 using FilmAPI.Model;
+using FilmAPI.Services;
 
 namespace FilmApiSeeder;
-
-internal sealed record MovieTarget(string Title, int? Year = null, params string[] Aliases);
 
 internal sealed record CinemaSeed(
     string CodiceLocale,

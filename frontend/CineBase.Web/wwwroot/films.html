@@ -35,6 +35,10 @@
           class="btn-gold text-white px-4 py-2 rounded-lg text-sm font-medium">
           <i class="fa-solid fa-plus mr-2"></i>Aggiungi Film
         </button>
+        <button id="open-tmdb-import-modal-btn" type="button"
+          class="btn-outline-brand px-4 py-2 rounded-lg text-sm font-medium" data-admin-roles="admin,poweruser">
+          <i class="fa-solid fa-cloud-arrow-down mr-2"></i>Importa da TMDB
+        </button>
       </div>
     </div>
 
@@ -307,6 +311,61 @@
               id="confirm-delete-btn">Elimina</button>
           </div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TMDB Import Modal -->
+  <div id="tmdb-import-modal" class="modal hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
+    <div class="bg-brand-surface-container-high rounded-xl shadow-xl max-w-2xl w-full p-6 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-lg font-semibold text-brand-on-surface">
+          <i class="fa-solid fa-cloud-arrow-down mr-2 text-brand-accent-gold"></i>Importa Film da TMDB
+        </h2>
+        <button id="close-tmdb-import-modal-btn" type="button" class="text-brand-on-surface-variant hover:text-brand-on-surface">
+          <i class="fa-solid fa-times text-xl"></i>
+        </button>
+      </div>
+
+      <div class="relative mb-4">
+        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+          <i class="fa-solid fa-search text-brand-on-surface-variant"></i>
+        </div>
+        <input id="tmdb-search-input" type="search" placeholder="Cerca film su TMDB..."
+          class="w-full pl-10 pr-4 py-2.5 bg-brand-surface-container-low text-brand-on-surface border border-brand-outline rounded-lg focus:ring-2 focus:ring-brand-accent-gold focus:border-transparent text-sm"
+          autocomplete="off">
+        <div id="tmdb-search-spinner" class="absolute inset-y-0 right-0 pr-3 flex items-center hidden">
+          <i class="fa-solid fa-spinner fa-spin text-brand-on-surface-variant"></i>
+        </div>
+      </div>
+
+      <div id="tmdb-search-results" class="hidden border border-brand-outline rounded-lg divide-y divide-brand-outline max-h-72 overflow-y-auto mb-4">
+      </div>
+
+      <div id="tmdb-preview" class="hidden border border-brand-outline rounded-lg p-4 mb-4">
+        <div class="flex gap-4">
+          <div id="tmdb-preview-poster" class="w-32 flex-shrink-0">
+            <div class="aspect-[2/3] rounded bg-brand-surface-container-low flex items-center justify-center text-brand-on-surface-variant text-sm">
+              <i class="fa-solid fa-image text-2xl"></i>
+            </div>
+          </div>
+          <div class="flex-1 min-w-0">
+            <h3 id="tmdb-preview-title" class="text-base font-semibold text-brand-on-surface"></h3>
+            <p id="tmdb-preview-meta" class="text-sm text-brand-on-surface-variant mt-1"></p>
+            <p id="tmdb-preview-plot" class="text-sm text-brand-on-surface mt-2 line-clamp-4"></p>
+            <p id="tmdb-preview-genres" class="text-sm text-brand-on-surface-variant mt-2"></p>
+          </div>
+        </div>
+      </div>
+
+      <div id="tmdb-error" class="hidden p-3 rounded-lg bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300 text-sm mb-4"></div>
+
+      <div class="flex justify-end gap-3">
+        <button id="cancel-tmdb-import-btn" type="button" class="btn-outline-brand px-4 py-2 rounded-lg text-sm font-medium">Annulla</button>
+        <button id="import-tmdb-btn" type="button" disabled
+          class="btn-gold text-white px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed">
+          <i class="fa-solid fa-clapperboard mr-2"></i>Importa
+        </button>
       </div>
     </div>
   </div>
