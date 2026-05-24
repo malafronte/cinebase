@@ -391,14 +391,14 @@ async function showRegistaFilms(registaId, fullName) {
   if (!titleEl || !tableBody || !modal) return;
 
   titleEl.textContent = `Film di ${fullName}`;
-  tableBody.replaceChildren(createMessageRow(3, 'Caricamento...', 'text-brand-on-surface-variant'));
+  tableBody.replaceChildren(createMessageRow(4, 'Caricamento...', 'text-brand-on-surface-variant'));
   modal.classList.remove('hidden');
 
   try {
     const films = await API.getRegistaFilms(registaId);
 
     if (!films.length) {
-      tableBody.replaceChildren(createMessageRow(3, 'Nessun film associato', 'text-brand-on-surface-variant'));
+      tableBody.replaceChildren(createMessageRow(4, 'Nessun film associato', 'text-brand-on-surface-variant'));
       return;
     }
 
@@ -416,6 +416,7 @@ async function showRegistaFilms(registaId, fullName) {
       statoCell.appendChild(createStatoBadge(film.stato));
 
       row.append(
+        createTextCell('px-4 py-2 whitespace-nowrap text-sm text-brand-on-surface-variant', film.id),
         createTextCell('px-4 py-2 whitespace-nowrap text-sm text-brand-on-surface', film.titolo),
         yearCell,
         statoCell
