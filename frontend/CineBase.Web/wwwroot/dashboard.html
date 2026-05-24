@@ -185,22 +185,34 @@
             <div class="flex items-center justify-between mb-4">
               <div class="flex items-center gap-2">
                 <h3 class="text-sm font-semibold text-brand-on-surface">Andamento</h3>
-                <span class="relative group">
-                  <i class="fa-solid fa-circle-info text-brand-on-surface-variant cursor-help"></i>
-                  <span class="absolute bottom-full left-0 mb-1 w-56 p-2 bg-brand-on-surface text-brand-surface text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-10">
-                    Mostra l'incasso per periodo. Le barre blu sono l'importo del periodo, la linea rossa è il totale cumulativo. "(in corso)" indica un periodo non ancora concluso.
+                <span class="relative group cursor-help">
+                  <i class="fa-solid fa-circle-info text-brand-on-surface-variant"></i>
+                  <span class="absolute bottom-full left-0 mb-1 w-48 p-2 bg-brand-on-surface text-brand-surface text-xs rounded-lg hidden group-hover:block z-10 whitespace-normal">
+                    Barre blu = importo periodo, linea rossa = cumulativo. "(in corso)" = periodo non concluso.
                   </span>
                 </span>
               </div>
-              <select id="revenue-granularity" class="ghost-input px-3 py-1.5 text-sm rounded-lg">
-                <option value="mensile">Mensile</option>
-                <option value="settimanale">Settimanale</option>
-              </select>
+              <div class="flex items-center gap-2">
+                <select id="revenue-granularity" class="ghost-input px-3 py-1.5 text-sm rounded-lg">
+                  <option value="mensile">Mensile</option>
+                  <option value="settimanale">Settimanale</option>
+                </select>
+                <button id="chart-zoom-reset" type="button" class="btn-ghost text-xs px-2 py-1" title="Resetta zoom">
+                  <i class="fa-solid fa-arrows-to-circle"></i>
+                </button>
+                <button id="chart-export-png" type="button" class="btn-ghost text-xs px-2 py-1" title="Esporta come immagine">
+                  <i class="fa-solid fa-image"></i>
+                </button>
+                <button id="chart-export-csv" type="button" class="btn-ghost text-xs px-2 py-1" title="Esporta come CSV">
+                  <i class="fa-solid fa-file-csv"></i>
+                </button>
+              </div>
             </div>
             <div class="revenue-chart-container relative w-full">
               <canvas id="revenue-trend-chart"></canvas>
             </div>
             <p id="revenue-trend-empty" class="hidden text-center text-sm text-brand-on-surface-variant py-8">Nessun dato di incasso disponibile</p>
+            <p class="text-xs text-brand-on-surface-variant mt-2">Trascina per zoommare, tieni premuto Ctrl e trascina per spostarti.</p>
           </div>
 
           <!-- Top Films Ranking -->
@@ -273,7 +285,9 @@
   <script src="/js/api.js"></script>
   <script src="/js/auth.js"></script>
   <script src="/js/admin-shell.js"></script>
+  <script src="/vendor/chartjs/hammer.min.js"></script>
   <script src="/vendor/chartjs/chart.umd.js"></script>
+  <script src="/vendor/chartjs/chartjs-plugin-zoom.min.js"></script>
   <script src="/js/pages/dashboard.js"></script>
 </body>
 

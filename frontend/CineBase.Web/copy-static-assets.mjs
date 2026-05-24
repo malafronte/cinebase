@@ -35,10 +35,11 @@ async function copyFontAwesome() {
 }
 
 async function copyChartJs() {
-  const source = path.join(nodeModulesDirectory, 'chart.js', 'dist', 'chart.umd.js');
   const targetDirectory = path.join(vendorDirectory, 'chartjs');
   await mkdir(targetDirectory, { recursive: true });
-  await cp(source, path.join(targetDirectory, 'chart.umd.js'));
+  await cp(path.join(nodeModulesDirectory, 'chart.js', 'dist', 'chart.umd.js'), path.join(targetDirectory, 'chart.umd.js'));
+  await cp(path.join(nodeModulesDirectory, 'chartjs-plugin-zoom', 'dist', 'chartjs-plugin-zoom.min.js'), path.join(targetDirectory, 'chartjs-plugin-zoom.min.js'));
+  await cp(path.join(nodeModulesDirectory, 'hammerjs', 'hammer.min.js'), path.join(targetDirectory, 'hammer.min.js'));
 }
 
 await mkdir(vendorDirectory, { recursive: true });

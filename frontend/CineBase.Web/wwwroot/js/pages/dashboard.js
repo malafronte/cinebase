@@ -263,6 +263,7 @@ function renderDelta(elId, current, previous) {
 }
 
 let revenueChart = null;
+let currentTrendData = null;
 
 function renderRevenueChart(trendData) {
   const chartWrap = document.getElementById('revenue-trend-chart');
@@ -277,11 +278,13 @@ function renderRevenueChart(trendData) {
   if (!trendData || !trendData.length) {
     chartWrap.parentElement.classList.add('hidden');
     emptyEl.classList.remove('hidden');
+    currentTrendData = null;
     return;
   }
 
   chartWrap.parentElement.classList.remove('hidden');
   emptyEl.classList.add('hidden');
+  currentTrendData = trendData;
 
   const labels = trendData.map((p) => p.label);
   const importi = trendData.map((p) => p.importo);
@@ -328,6 +331,29 @@ function renderRevenueChart(trendData) {
             usePointStyle: true,
             boxWidth: 8
           }
+        },
+        zoom: {
+          pan: {
+            enabled: true,
+            mode: 'x',
+            modifierKey: 'ctrl'
+          },
+          zoom: {
+            drag: {
+              enabled: true,
+              backgroundColor: 'rgba(100, 100, 100, 0.15)',
+              borderColor: 'rgba(100, 100, 100, 0.4)',
+              borderWidth: 1
+            },
+            wheel: {
+              enabled: true,
+              modifierKey: 'ctrl'
+            },
+            pinch: {
+              enabled: true
+            },
+            mode: 'xy'
+          }
         }
       },
       scales: {
@@ -352,6 +378,46 @@ function renderRevenueChart(trendData) {
       }
     }
   });
+}
+
+function resetChartZoom() {
+  if (revenueChart) {
+    revenueChart.resetZoom();
+  }
+}
+
+function exportChartPng() {
+  if (!revenueChart) return;
+  const link = document.createElement('a');
+  link.download = 'incassi-cinebase.png';
+  link.href = revenueChart.toBase64Image('image/png', 1);
+  link.click();
+}
+
+function exportChartCsv() {
+  if (!currentTrendData || !currentTrendData.length) return;
+
+  const granularity = document.getElementById('revenue-granularity')?.value === 'settimanale' ? 'Settimana' : 'Mese';
+  const cinemaEl = document.getElementById('revenue-cinema-filter');
+  const cinemaName = cinemaEl?.selectedOptions?.[0]?.textContent || 'Tutti i cinema';
+  const now = new Date().toLocaleDateString('it-IT');
+
+  let csv = `# Incassi CineBase - ${cinemaName}\n`;
+  csv += `# Esportato il ${now}\n`;
+  csv += `# Granularita: ${granularity}\n`;
+  csv += `# Colonna "Importo" = incasso del periodo, "Cumulativo" = somma progressiva\n`;
+  csv += `\n${granularity};Importo (EUR);Cumulativo (EUR)\n`;
+
+  currentTrendData.forEach(function (point) {
+    csv += `${point.label};${point.importo.toFixed(2)};${point.cumulativo.toFixed(2)}\n`;
+  });
+
+  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' });
+  const link = document.createElement('a');
+  link.download = 'incassi-cinebase.csv';
+  link.href = URL.createObjectURL(blob);
+  link.click();
+  URL.revokeObjectURL(link.href);
 }
 
 function renderTopFilms(films) {
@@ -463,5 +529,14 @@ function bindRevenueListeners() {
   });
   document.getElementById('top-films-period')?.addEventListener('change', () => {
     loadTopFilms();
+  });
+  document.getElementById('chart-zoom-reset')?.addEventListener('click', () => {
+    resetChartZoom();
+  });
+  document.getElementById('chart-export-png')?.addEventListener('click', () => {
+    exportChartPng();
+  });
+  document.getElementById('chart-export-csv')?.addEventListener('click', () => {
+    exportChartCsv();
   });
 }
