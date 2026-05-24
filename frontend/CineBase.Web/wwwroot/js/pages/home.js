@@ -223,7 +223,7 @@ function updateFeaturedDisplay(activeIndex) {
   const sideEntries = featuredEntries.filter((_, idx) => idx !== activeIndex);
 
   const sideContainer = document.createElement('div');
-  sideContainer.className = 'lg:col-span-1 flex flex-col gap-4 lg:gap-[18px] h-full';
+  sideContainer.className = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 w-full';
 
   sideEntries.forEach((entry) => {
     const originalIndex = featuredEntries.indexOf(entry);
@@ -248,21 +248,28 @@ function renderHeroCard(film, score) {
   const isLoggedIn = typeof Auth !== 'undefined' && Auth?.isLoggedIn?.() || false;
 
   const card = document.createElement('div');
-  card.className = 'card-elevated overflow-hidden group transition-all lg:col-span-2 relative w-full max-w-full h-[118vw] min-h-[420px] max-h-[780px] lg:h-[930px] lg:max-h-none rounded-xl animate-fade-in';
+  card.className = 'card-elevated overflow-hidden group transition-all relative w-full max-w-full rounded-xl animate-fade-in featured-hero-card';
 
   const background = document.createElement('div');
   background.className = 'absolute inset-0 bg-slate-950';
 
+  // Blurred fill — eliminates black letterbox bars on wide screens
+  const bgFill = document.createElement('img');
+  bgFill.src = imageUrl;
+  bgFill.alt = '';
+  bgFill.setAttribute('aria-hidden', 'true');
+  bgFill.className = 'absolute inset-0 w-full h-full object-cover object-top blur-2xl opacity-40 animate-cinematic-pan';
+
   const image = document.createElement('img');
   image.src = imageUrl;
   image.alt = title;
-  image.className = 'w-full h-full object-contain sm:object-cover object-top group-hover:scale-105 transition-transform duration-700 ease-out opacity-90';
+  image.className = 'relative w-full h-full object-contain object-top group-hover:scale-105 transition-transform duration-700 ease-out';
 
   const topGradient = document.createElement('div');
   topGradient.className = 'absolute inset-0 bg-gradient-to-t from-gray-950 via-gray-950/30 to-transparent lg:via-transparent lg:bg-gradient-to-r lg:from-gray-950 lg:to-transparent opacity-50';
   const bottomGradient = document.createElement('div');
   bottomGradient.className = 'absolute inset-0 bg-gradient-to-t from-gray-950/50 via-gray-950/20 to-transparent opacity-40';
-  background.append(image, topGradient, bottomGradient);
+  background.append(bgFill, image, topGradient, bottomGradient);
 
   const badgesRow = document.createElement('div');
   badgesRow.className = 'absolute top-4 left-4 right-4 flex items-center justify-between z-10';
@@ -319,7 +326,7 @@ function renderCompactCard(film, score, originalIndex) {
   const imageUrl = sanitizeUrl(getCoverImage(film.copertinaPath), '/assets/images/defaults/cover-default.jpg');
 
   const card = document.createElement('div');
-  card.className = 'card-elevated flex overflow-hidden group transition-all hover:ring-2 hover:ring-brand-gold/70 cursor-pointer animate-fade-in bg-brand-surface h-[180px] sm:h-[198px] lg:h-[213px]';
+  card.className = 'card-elevated flex overflow-hidden group transition-all hover:ring-2 hover:ring-brand-gold/70 cursor-pointer animate-fade-in bg-brand-surface featured-side-card';
   card.dataset.featuredIndex = String(originalIndex);
   card.setAttribute('role', 'button');
   card.setAttribute('tabindex', '0');

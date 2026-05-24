@@ -2,6 +2,11 @@
 
 ## 2026-05-24
 
+### Iterazione 5.3 - Fix layout: griglia film in evidenza index.html in singola colonna
+
+#### Changed - Home page layout featured grid
+- `frontend/CineBase.Web/wwwroot/index.html`: `#featured-grid` da `grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-4` a `flex flex-col gap-6` per un layout verticale uniforme su tutti i breakpoint
+
 ### Iterazione 5.3 - FASE 5.18 completata: migrazione .NET 9 → .NET 10 (Percorso A)
 
 #### Changed - TFM `net10.0` su 4 progetti senza upgrade package
