@@ -148,6 +148,16 @@ public class FilmService : IFilmService
             throw new ArgumentException("Regista non trovato");
         }
 
+        if (dto.TmdbId.HasValue)
+        {
+            var existing = await _context.Films.FirstOrDefaultAsync(f => f.TmdbId == dto.TmdbId.Value);
+            if (existing is not null)
+            {
+                throw new InvalidOperationException(
+                    $"Film già presente nel database (\"{existing.Titolo}\", ID {existing.Id}).");
+            }
+        }
+
         ValidateFilmatoPath(dto.FilmatoPath);
 
         var film = new Film

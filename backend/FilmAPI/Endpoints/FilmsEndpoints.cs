@@ -38,6 +38,10 @@ public static class FilmsEndpoints
                 var result = await service.CreateAsync(dto);
                 return Results.Created(EndpointRouteLocation.BuildCreatedLocation(context, $"/films/{result.Id}"), result);
             }
+            catch (InvalidOperationException ex) when (ex.Message.Contains("già presente", StringComparison.OrdinalIgnoreCase))
+            {
+                return Results.Conflict(ex.Message);
+            }
             catch (ArgumentException ex)
             {
                 return Results.BadRequest(ex.Message);

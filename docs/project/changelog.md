@@ -2,6 +2,27 @@
 
 ## 2026-05-24
 
+### Iterazione 5.3 - FASE 5.11 completata: test automatici per FASE 5.6–5.10
+
+#### Added - Nuovi test backend (22 test)
+- `tests/backend/Integration/FilmIntegrationTests.cs`: 9 test (FI1-FI9) — filtro stato, create/update con `Stato`, default `InArrivo`, auto-transizione `InArrivo→InCartellone`, duplicate `TmdbId` → 409
+- `tests/backend/Integration/TmdbIntegrationTests.cs`: 11 test (TM1-TM7d) — search con risultati, validazione query, import con metadati, duplicate 409, RBAC (401/403/201), preview dettaglio
+- `tests/backend/Integration/ProgrammazioneIntegrationTests.cs`: 2 nuovi test (PG23-PG24) — `tab=uscita` solo `InUscita`, `tab=tutti` esclude `FuoriCartellone`
+
+#### Changed - Validazione TmdbId in CRUD film
+- `backend/FilmAPI/Services/FilmService.cs`: `CreateAsync` ora controlla `TmdbId` duplicato con `FirstOrDefaultAsync` → throw `InvalidOperationException`
+- `backend/FilmAPI/Endpoints/FilmsEndpoints.cs`: `POST /films` catch `InvalidOperationException` con `when` filter "già presente" → `Results.Conflict(409)`
+
+#### Changed - Test factory per mock TMDB
+- `tests/backend/Integration/CustomWebApplicationFactory.cs`: aggiunta `FakeTmdbImportService` (implementa `ITmdbImportService` con dati fake per 3 film); `CanonicalApiPathPrefixHandler` include `/tmdb`; `TMDB_BEARER_TOKEN` mockato
+
+#### Added - Playwright test estesi
+- `tests/frontend/browser-audit.spec.cjs`: mock `stato`/`tmdbId` nei film; `GET /films?stato=` support; rotte TMDB mock (search, movie preview, import); 4 nuovi test browser
+- `tests/frontend/browser-audit.matrix.cjs`: 6 nuovi gruppi di stati (status filter, form fields, TMDB import, regista delete blocked, film dropdown, scheda film scroll)
+
+#### Verified
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **533/533 PASS, 0 FAIL, 0 SKIP** (22 nuovi, 0 regressioni)
+
 ### Iterazione 5.3 - FASE 5.10 completata: Import film da TMDB con modale ricerca autocomplete
 
 #### Added - Backend import TMDB

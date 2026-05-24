@@ -48,6 +48,7 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
         Environment.SetEnvironmentVariable("GOOGLE_OAUTH_CLIENT_SECRET", "fake-google-client-secret");
         Environment.SetEnvironmentVariable("MICROSOFT_OAUTH_CLIENT_ID", "fake-ms-client-id");
         Environment.SetEnvironmentVariable("MICROSOFT_OAUTH_CLIENT_SECRET", "fake-ms-client-secret");
+        Environment.SetEnvironmentVariable("TMDB_BEARER_TOKEN", "fake-tmdb-test-token");
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -66,6 +67,7 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
             services.RemoveAll<IExternalAuthProvider>();
             services.RemoveAll<GoogleExternalAuthProvider>();
             services.RemoveAll<MicrosoftExternalAuthProvider>();
+            services.RemoveAll<ITmdbImportService>();
 
             services.AddDbContext<FilmDbContext>(options =>
             options.UseSqlite(_connection));
@@ -74,6 +76,7 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
             services.AddSingleton<IAccountEmailService>(_accountEmailService);
             services.AddSingleton<IExternalAuthProvider>(_googleExternalAuth);
             services.AddSingleton<IExternalAuthProvider>(_microsoftExternalAuth);
+            services.AddScoped<ITmdbImportService>(sp => new FakeTmdbImportService(sp));
 
             services.RemoveAll<IConfigureOptions<AuthenticationOptions>>();
 
@@ -225,7 +228,8 @@ internal sealed class CanonicalApiPathPrefixHandler : DelegatingHandler
         "/credito",
         "/show-cancellations",
         "/media/covers",
-        "/config/frontend"
+        "/config/frontend",
+        "/tmdb"
     ];
 
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -851,5 +855,153 @@ public sealed class FakeExternalAuthProvider : IExternalAuthProvider
         ThrowOnExchange = false;
         ThrowMessage = "Provider error";
         ExchangeCallCount = 0;
+    }
+}
+
+public sealed class FakeTmdbImportService : ITmdbImportService
+{
+    private static readonly List<TmdbSearchResultDTO> FakeSearchResults =
+    [
+        new TmdbSearchResultDTO(550, "Fight Club", 1999, "https://image.tmdb.org/t/p/w185/pB8BM7pdSp6B6Ih7QZ4DrQ3PmJK.jpg", "Un uomo disilluso incontra Tyler Durden e fonda un club di combattimento segreto."),
+        new TmdbSearchResultDTO(680, "Pulp Fiction", 1994, "https://image.tmdb.org/t/p/w185/d5iIlFn5s0ImszYzBPb8JPIfbXD.jpg", "Le vite di due gangster, un pugile e altri personaggi si intrecciano in quattro storie di violenza e redenzione."),
+        new TmdbSearchResultDTO(155, "Il Cavaliere Oscuro", 2008, "https://image.tmdb.org/t/p/w185/qJ2tW6WMUDux911BytZP6L2sLYD.jpg", "Batman affronta il Joker, un genio criminale che getta Gotham nel caos più totale.")
+    ];
+
+    private static readonly Dictionary<int, (string Titolo, string TitoloOriginale, int Anno, string Regista, string Trama, string Cast, List<string> Generi, string PosterUrl, int Durata, (string Nome, string Cognome, string Nazionalita) RegistaInfo)> FakeMovies = new()
+    {
+        [550] = ("Fight Club",
+                 "Fight Club",
+                 1999,
+                 "David Fincher",
+                 "Un impiegato insonne e un venditore di sapone carismatico fondano un club di combattimento clandestino che diventa molto più di quanto previsto.",
+                 "Brad Pitt, Edward Norton, Helena Bonham Carter, Meat Loaf, Jared Leto",
+                 ["Drammatico", "Thriller"],
+                 "https://image.tmdb.org/t/p/w500/pB8BM7pdSp6B6Ih7QZ4DrQ3PmJK.jpg",
+                 139,
+                 ("David", "Fincher", "US")),
+        [680] = ("Pulp Fiction",
+                 "Pulp Fiction",
+                 1994,
+                 "Quentin Tarantino",
+                 "Le vite di due gangster, un pugile e altri personaggi si intrecciano in quattro storie di violenza e redenzione.",
+                 "John Travolta, Samuel L. Jackson, Uma Thurman, Bruce Willis, Tim Roth",
+                 ["Drammatico", "Thriller", "Commedia"],
+                 "https://image.tmdb.org/t/p/w500/d5iIlFn5s0ImszYzBPb8JPIfbXD.jpg",
+                 154,
+                 ("Quentin", "Tarantino", "US"))
+    };
+
+    private readonly IServiceProvider _serviceProvider;
+
+    public FakeTmdbImportService(IServiceProvider serviceProvider)
+    {
+        _serviceProvider = serviceProvider;
+    }
+
+    public Task<IReadOnlyList<TmdbSearchResultDTO>> SearchAsync(string query, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(query) || query.Trim().Length < 2)
+            throw new ArgumentException("La ricerca richiede almeno 2 caratteri.");
+
+        return Task.FromResult<IReadOnlyList<TmdbSearchResultDTO>>(FakeSearchResults);
+    }
+
+    public Task<TmdbMoviePreviewDTO> GetPreviewAsync(int tmdbId, CancellationToken ct)
+    {
+        if (!FakeMovies.TryGetValue(tmdbId, out var data))
+            throw new ArgumentException($"Film TMDB #{tmdbId} non trovato.");
+
+        return Task.FromResult(new TmdbMoviePreviewDTO(
+            tmdbId,
+            data.Titolo,
+            !string.Equals(data.TitoloOriginale, data.Titolo, StringComparison.OrdinalIgnoreCase) ? data.TitoloOriginale : null,
+            data.Anno,
+            data.Regista,
+            data.Trama,
+            data.Cast,
+            data.Generi,
+            data.PosterUrl,
+            data.Durata
+        ));
+    }
+
+    public async Task<FilmDTO> ImportAsync(int tmdbId, CancellationToken ct)
+    {
+        using var scope = _serviceProvider.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<FilmDbContext>();
+
+        var existing = await db.Films.FirstOrDefaultAsync(f => f.TmdbId == tmdbId, ct);
+        if (existing is not null)
+            throw new InvalidOperationException($"Film già presente nel database (\"{existing.Titolo}\", ID {existing.Id}).");
+
+        if (!FakeMovies.TryGetValue(tmdbId, out var data))
+            throw new ArgumentException($"Film TMDB #{tmdbId} non trovato.");
+
+        var regista = await db.Registi.FirstOrDefaultAsync(
+            r => r.Nome == data.RegistaInfo.Nome && r.Cognome == data.RegistaInfo.Cognome, ct);
+
+        if (regista is null)
+        {
+            regista = new Regista
+            {
+                Nome = data.RegistaInfo.Nome,
+                Cognome = data.RegistaInfo.Cognome,
+                Nazionalita = data.RegistaInfo.Nazionalita
+            };
+            db.Registi.Add(regista);
+            await db.SaveChangesAsync(ct);
+        }
+
+        var film = new Film
+        {
+            Titolo = data.Titolo,
+            DataProduzione = new DateTime(data.Anno, 10, 1, 0, 0, 0, DateTimeKind.Utc),
+            DataRilascio = new DateOnly(data.Anno, 10, 15),
+            Durata = data.Durata,
+            DescrizioneLunga = data.Trama,
+            CastText = data.Cast,
+            CopertinaPath = data.PosterUrl,
+            RegistaId = regista.Id,
+            TmdbId = tmdbId,
+            Stato = FilmStatus.InCartellone
+        };
+        db.Films.Add(film);
+        await db.SaveChangesAsync(ct);
+
+        var categoryNames = new HashSet<string>(data.Generi, StringComparer.OrdinalIgnoreCase);
+        var categories = await db.Categorie
+            .Where(c => categoryNames.Contains(c.Nome))
+            .ToListAsync(ct);
+
+        foreach (var cat in categories)
+        {
+            db.Set<FilmCategoria>().Add(new FilmCategoria
+            {
+                FilmId = film.Id,
+                CategoriaId = cat.Id
+            });
+        }
+
+        if (categories.Count > 0)
+            await db.SaveChangesAsync(ct);
+
+        return new FilmDTO
+        {
+            Id = film.Id,
+            Titolo = film.Titolo,
+            DataProduzione = film.DataProduzione,
+            RegistaId = film.RegistaId,
+            RegistaNome = regista.Nome,
+            RegistaCognome = regista.Cognome,
+            Durata = film.Durata,
+            CopertinaPath = film.CopertinaPath,
+            FilmatoPath = film.FilmatoPath,
+            DescrizioneLunga = film.DescrizioneLunga,
+            CastText = film.CastText,
+            DataRilascio = film.DataRilascio,
+            Stato = film.Stato.ToString(),
+            TmdbId = film.TmdbId,
+            Categorie = categories.Select(c => new CategoriaDTO { Id = c.Id, Nome = c.Nome }).ToList()
+        };
     }
 }

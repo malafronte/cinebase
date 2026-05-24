@@ -390,6 +390,42 @@ public class ProgrammazioneIntegrationTests : IClassFixture<CustomWebApplication
         });
     }
 
+    [Fact]
+    public async Task PG23_GetFilms_TabUscita_ReturnsOnlyInArrivo()
+    {
+        await _factory.ResetDatabaseAsync(SeedMixedStatusFilmsAsync);
+
+        var client = _factory.CreateAnonymousClient();
+        var response = await client.GetAsync("/programmazione/films?tab=uscita");
+
+        response.EnsureSuccessStatusCode();
+        var payload = await response.Content.ReadFromJsonAsync<ProgrammazioneFilmPagedResultDTO>();
+        Assert.NotNull(payload);
+        Assert.All(payload.Items, item =>
+        {
+            Assert.True(item.InUscita);
+        });
+        Assert.Contains(payload.Items, i => i.Titolo == "Film In Arrivo Prossimo");
+        Assert.DoesNotContain(payload.Items, i => i.Titolo == "Film In Cartellone Attivo");
+        Assert.DoesNotContain(payload.Items, i => i.Titolo == "Film Fuori Cartellone");
+    }
+
+    [Fact]
+    public async Task PG24_GetFilms_TabTutti_ExcludesFuoriCartellone()
+    {
+        await _factory.ResetDatabaseAsync(SeedMixedStatusFilmsAsync);
+
+        var client = _factory.CreateAnonymousClient();
+        var response = await client.GetAsync("/programmazione/films?tab=tutti");
+
+        response.EnsureSuccessStatusCode();
+        var payload = await response.Content.ReadFromJsonAsync<ProgrammazioneFilmPagedResultDTO>();
+        Assert.NotNull(payload);
+        Assert.Contains(payload.Items, i => i.Titolo == "Film In Arrivo Prossimo");
+        Assert.Contains(payload.Items, i => i.Titolo == "Film In Cartellone Attivo");
+        Assert.DoesNotContain(payload.Items, i => i.Titolo == "Film Fuori Cartellone");
+    }
+
     private int SeedDataCategoriaId { get; set; }
 
     private async Task SeedFilmsAndShowsAsync(FilmAPI.Data.FilmDbContext db)
@@ -805,6 +841,72 @@ public class ProgrammazioneIntegrationTests : IClassFixture<CustomWebApplication
             new ShowSeatPrice { ShowId = show.Id, SeatCategory = SeatCategory.Galleria, PrezzoBase = 10m },
             new ShowSeatPrice { ShowId = show.Id, SeatCategory = SeatCategory.Vip, PrezzoBase = 12m },
             new ShowSeatPrice { ShowId = show.Id, SeatCategory = SeatCategory.Access, PrezzoBase = 8m });
+        await db.SaveChangesAsync();
+    }
+
+    private static async Task SeedMixedStatusFilmsAsync(FilmAPI.Data.FilmDbContext db)
+    {
+        var regista = new Regista { Nome = "Martin", Cognome = "Scorsese", Nazionalita = "US" };
+        db.Registi.Add(regista);
+        await db.SaveChangesAsync();
+
+        var cinema = new Cinema { Nome = "Cinema Programma", Indirizzo = "Corso Test 1", Citta = "Milano" };
+        db.Cinemas.Add(cinema);
+        await db.SaveChangesAsync();
+
+        var sala = new Sala { CinemaId = cinema.Id, Nome = "Sala A", NumeroProgressivo = 1, IsAttiva = true };
+        db.Sale.Add(sala);
+        await db.SaveChangesAsync();
+
+        var filmInCartellone = new Film
+        {
+            Titolo = "Film In Cartellone Attivo",
+            DataProduzione = new DateTime(2026, 1, 15),
+            DataRilascio = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-30)),
+            RegistaId = regista.Id,
+            Durata = 120,
+            CopertinaPath = "/media/default.jpg",
+            Stato = FilmStatus.InCartellone
+        };
+        db.Films.Add(filmInCartellone);
+        await db.SaveChangesAsync();
+
+        var show = new Show
+        {
+            CinemaId = cinema.Id,
+            SalaId = sala.Id,
+            FilmId = filmInCartellone.Id,
+            StartAtUtc = DateTime.UtcNow.AddHours(4),
+            DurataMinutiSnapshot = 120,
+            PrezzoBase = 10m,
+            SupplementoSala = 0m
+        };
+        db.Shows.Add(show);
+        await db.SaveChangesAsync();
+
+        var filmInArrivo = new Film
+        {
+            Titolo = "Film In Arrivo Prossimo",
+            DataProduzione = new DateTime(2026, 8, 1),
+            DataRilascio = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(14)),
+            RegistaId = regista.Id,
+            Durata = 130,
+            CopertinaPath = "/media/default.jpg",
+            Stato = FilmStatus.InArrivo
+        };
+        db.Films.Add(filmInArrivo);
+
+        var filmFuoriCartellone = new Film
+        {
+            Titolo = "Film Fuori Cartellone",
+            DataProduzione = new DateTime(2025, 1, 1),
+            DataRilascio = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-200)),
+            RegistaId = regista.Id,
+            Durata = 90,
+            CopertinaPath = "/media/default.jpg",
+            Stato = FilmStatus.FuoriCartellone
+        };
+        db.Films.Add(filmFuoriCartellone);
         await db.SaveChangesAsync();
     }
 }

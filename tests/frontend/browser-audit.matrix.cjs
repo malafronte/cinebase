@@ -36,7 +36,11 @@ const auditTests = Object.freeze({
   socialLoginComplete: 'social login completion covers missing code, legal acceptance and redirect',
   legalPages: 'legal pages render shared layout and injected content',
   deletionConfirmation: 'account deletion confirmation page covers invalid and successful token states',
-  utcDateHandling: 'utc date handling displays correct time across dashboard and profilo with bare UTC strings'
+  utcDateHandling: 'utc date handling displays correct time across dashboard and profilo with bare UTC strings',
+  filmsStatusFilterAndTmdbImport: 'films admin status filter and TMDB import flow',
+  registaDeleteBlocked: 'regista delete blocked shows specific film count message',
+  showsFilmDropdownFilter: 'shows admin dropdown filters InCartellone and toggle InArrivo',
+  schedaFilmGoToShowsScroll: 'scheda film go-to-shows button scrolls to visible section'
 });
 
 const pageStateMatrix = [
@@ -75,7 +79,9 @@ const pageStateMatrix = [
       { id: 'admin-delete-flow', description: 'delete confirmation and table refresh', coveredBy: [auditTests.showsAdmin] },
       { id: 'staff-authorized-scope', description: 'cinema staff scoped filters and allowed actions', coveredBy: [auditTests.showsCinemaStaff] },
       { id: 'staff-create-modal', description: 'cinema staff modal opens with restricted cinema options', coveredBy: [auditTests.showsCinemaStaff] },
-      { id: 'admin-planner-modal', description: 'planner modal open, grid render, slot selection and batch submit', coveredBy: [auditTests.showsAdminPlanner] }
+      { id: 'admin-planner-modal', description: 'planner modal open, grid render, slot selection and batch submit', coveredBy: [auditTests.showsAdminPlanner] },
+      { id: 'film-dropdown-InCartellone', description: 'film dropdown shows InCartellone films', coveredBy: [auditTests.showsFilmDropdownFilter] },
+      { id: 'film-dropdown-toggle-InArrivo', description: 'toggle includes InArrivo films in dropdown', coveredBy: [auditTests.showsFilmDropdownFilter] }
     ]
   },
   {
@@ -168,7 +174,8 @@ const pageStateMatrix = [
       { id: 'trailer-open-close', description: 'trailer player open and close', coveredBy: [auditTests.schedaFilm] },
       { id: 'cinema-modal-selection', description: 'cinema selection modal flow', coveredBy: [auditTests.schedaFilm] },
       { id: 'shows-render', description: 'show list render after cinema selection', coveredBy: [auditTests.schedaFilm] },
-      { id: 'anonymous-booking-redirect', description: 'redirect to login when clicking a show anonymously', coveredBy: [auditTests.schedaFilm] }
+      { id: 'anonymous-booking-redirect', description: 'redirect to login when clicking a show anonymously', coveredBy: [auditTests.schedaFilm] },
+      { id: 'go-to-shows-scroll', description: 'go-to-shows button scrolls to visible section', coveredBy: [auditTests.schedaFilmGoToShowsScroll] }
     ]
   },
   {
@@ -259,7 +266,11 @@ const pageStateMatrix = [
       { id: 'create-film', description: 'create film flow', coveredBy: [auditTests.filmsAdmin] },
       { id: 'edit-film', description: 'edit film flow', coveredBy: [auditTests.filmsAdmin] },
       { id: 'delete-film', description: 'delete film flow', coveredBy: [auditTests.filmsAdmin] },
-      { id: 'cover-preview', description: 'cover preview panel with URL input, file preview and remove', coveredBy: [auditTests.filmsAdminCoverPreview] }
+      { id: 'cover-preview', description: 'cover preview panel with URL input, file preview and remove', coveredBy: [auditTests.filmsAdminCoverPreview] },
+      { id: 'status-filter-InArrivo', description: 'filter by InArrivo status', coveredBy: [auditTests.filmsStatusFilterAndTmdbImport] },
+      { id: 'status-filter-InCartellone', description: 'filter by InCartellone status', coveredBy: [auditTests.filmsStatusFilterAndTmdbImport] },
+      { id: 'form-new-fields', description: 'descrizione lunga, cast text, data rilascio, stato in edit form', coveredBy: [auditTests.filmsStatusFilterAndTmdbImport] },
+      { id: 'tmdb-import-flow', description: 'TMDB import modal search, preview and import', coveredBy: [auditTests.filmsStatusFilterAndTmdbImport] }
     ]
   },
   {
@@ -303,7 +314,8 @@ const pageStateMatrix = [
       { id: 'search', description: 'search/filter state', coveredBy: [auditTests.registiAdmin] },
       { id: 'create-director', description: 'create director flow', coveredBy: [auditTests.registiAdmin] },
       { id: 'edit-director', description: 'edit director flow', coveredBy: [auditTests.registiAdmin] },
-      { id: 'delete-director', description: 'delete director flow', coveredBy: [auditTests.registiAdmin] }
+      { id: 'delete-director', description: 'delete director flow', coveredBy: [auditTests.registiAdmin] },
+      { id: 'delete-blocked', description: 'delete blocked with film count message', coveredBy: [auditTests.registaDeleteBlocked] }
     ]
   },
   {

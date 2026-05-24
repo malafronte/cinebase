@@ -47,7 +47,7 @@ Portare CineBase da uno stato "funzionante ma poco hardenizzato" a uno stato in 
 | FASE 5.8 - Frontend admin films: colonna stato, filtro e 3 nuovi campi form | **Completata** | 2026-05-23 | Colonna "Stato" con badge colorato; filtro per stato; form edit con `DescrizioneLunga`, `CastText`, `DataRilascio` e dropdown `Stato` |
 | FASE 5.9 - Dropdown film in /admin/shows, fix Vai agli show, dashboard e seeder | **Completata** | 2026-05-23 | Dropdown `/admin/shows` filtrano `InCartellone` + toggle `InArrivo`; fix scroll "Vai agli show"; dashboard contatori per stato; seeder `--film-status` e `TmdbId`; messaggio esplicito eliminazione regista con film |
 | FASE 5.10 - Import film da TMDB con modale ricerca autocomplete | **Completata** | 2026-05-24 | `TmdbClient` spostato in FilmAPI; servizio `TmdbImportService` (search/preview/import); endpoint `GET /tmdb/search`, `GET /tmdb/movie/{id}`, `POST /tmdb/import/{id}`; modale frontend con debounce 300ms, risultati, preview e import one-click |
-| FASE 5.11 - Test automatici per FASE 5.6–5.10 | **Pianificata** | — | `FilmIntegrationTests` (stato, auto-transizione, campi form), `TmdbIntegrationTests` (search, import, RBAC), test programmazione, mock Playwright estesi, matrix aggiornata |
+| FASE 5.11 - Test automatici per FASE 5.6–5.10 | **Completata** | 2026-05-24 | 22 nuovi test backend (`FilmIntegrationTests` FI1-FI9, `TmdbIntegrationTests` TM1-TM7d, `ProgrammazioneIntegrationTests` PG23-PG24); `TmdbId` duplicate validation in `FilmService.CreateAsync` con 409 nei film CRUD; fake `ITmdbImportService` nel test factory; TMDB mock routes in Playwright con supporto `?stato=`; 4 nuovi test browser + 6 nuovi gruppi matrix; suite **533/533 PASS** |
 | FASE 5.12 - Hardening flag `IsAttiva` su Sala: bloccare show e prenotazioni in sale disabilitate | **Pianificata** | — | Il flag `IsAttiva` oggi è puramente cosmetico (solo card cinema). Va reso operativo: `ShowService.CreateAsync`/`UpdateAsync` rifiutano sale non attive; `SeatHoldService` blocca seat map e hold; `ProgrammazioneService` filtra show in sale disabilitate; `SalaService.UpdateAsync` avvisa se ci sono show futuri quando si disabilita |
 
 ---
@@ -1538,6 +1538,61 @@ Nota: i test specifici per la FASE 5.9 (regista delete, scheda-film scroll, drop
 | `tests/backend/Integration/FilmApiSeederIntegrationTests.cs` | Modifica | Test `--film-status` e `TmdbId` |
 | `tests/frontend/browser-audit.spec.cjs` | Modifica | Mock estesi (stato, tmdbId, TMDB routes) + 4 nuovi test |
 | `tests/frontend/browser-audit.matrix.cjs` | Modifica | 6 nuovi gruppi di stati per `/admin/films`, `/admin/shows`, `/admin/registi`, `/film/{id}` |
+
+## Esito
+
+- `tests/backend/Integration/FilmIntegrationTests.cs` (nuovo, 9 test):
+  - `FI1_GetFilms_WithStatoInCartellone_ReturnsOnlyInCartellone`: `GET /films?stato=InCartellone` → paged result, tutti `InCartellone`, nessun `InArrivo`
+  - `FI2_GetFilms_WithStatoInArrivo_ReturnsOnlyInArrivo`: `GET /films?stato=InArrivo` → paged result, tutti `InArrivo`, nessun `InCartellone`
+  - `FI3_GetFilms_WithoutStato_ReturnsAll`: `GET /films` senza filtro → lista, contiene entrambi gli stati
+  - `FI4_CreateFilm_WithStatoInArrivo_CreatesCorrectly`: `POST /films` con `Stato=InArrivo` → 201, `Stato` preservato
+  - `FI5_CreateFilm_WithoutStato_DefaultsToInArrivo`: `POST /films` senza `Stato` → default `InArrivo`
+  - `FI6_UpdateFilm_ChangesStato`: `PUT /films/{id}` con `Stato=InCartellone` → 200, stato aggiornato
+  - `FI7_CreateShow_AutoTransitionsFilmToInCartellone`: crea show per film `InArrivo` → film auto-promosso a `InCartellone`
+  - `FI8_CreateFilm_WithDuplicateTmdbId_ReturnsConflict`: `POST /films` con `TmdbId` duplicato → **409 Conflict** (nuova validazione aggiunta a `FilmService.CreateAsync`: throw `InvalidOperationException` con messaggio "già presente", catch nell'endpoint `POST /films` → `Results.Conflict`). Prima di FASE 5.11 il duplicate causava 500 da constraint SQLite; ora restituisce 409 come previsto dal PianoDiLavoro.
+  - `FI9_CreateFilm_WithAllNewFields_PersistsCorrectly`: `POST /films` con `DescrizioneLunga`, `CastText`, `DataRilascio` → 201, tutti i campi popolati correttamente
+- `tests/backend/Integration/TmdbIntegrationTests.cs` (nuovo, 11 test):
+  - `TM1_SearchTmdb_WithQuery_ReturnsResults`: `GET /tmdb/search?query=matrix` → 200, 3 risultati con `TmdbId`, `Anno`, `PosterUrl`
+  - `TM2_SearchTmdb_WithShortQuery_Returns400`: query di 1 carattere → 400 (validazione endpoint)
+  - `TM2b_SearchTmdb_WithEmptyQuery_Returns400`: query vuota → 400
+  - `TM3_ImportTmdb_CreatesFilmWithMetadata`: `POST /tmdb/import/550` → 201, `Location` header, `TmdbId=550`, `Stato=InCartellone`, regista `David Fincher`, `CastText` e `DescrizioneLunga` preservati
+  - `TM4_ImportTmdb_Duplicate_Returns409`: secondo import stesso `TmdbId` → 409, messaggio "già presente"
+  - `TM5_ImportTmdb_Anonymous_Returns401`: senza auth → 401
+  - `TM6_ImportTmdb_StandardUser_Returns403`: ruolo `User` → 403
+  - `TM7a_ImportTmdb_Admin_Returns201`: ruolo `Admin` → 201, film con tutti i metadati
+  - `TM7b_ImportTmdb_PowerUser_Returns201`: ruolo `PowerUser` → 201
+  - `TM7c_SearchTmdb_PowerUser_ReturnsResults`: ruolo `PowerUser` → 200 con risultati
+  - `TM7d_GetTmdbMovie_Admin_ReturnsPreview`: `GET /tmdb/movie/550` → 200, `TmdbMoviePreviewDTO` con genere, cast, durata, regista
+  - `TM8` rimossa dalla suite perché `TmdbAvailability` è un singleton immutabile creato all'avvio dell'app; il comportamento 503 (token mancante) è verificato nella struttura dell'endpoint e testato separatamente durante la FASE 5.10
+- `tests/backend/Integration/ProgrammazioneIntegrationTests.cs` (+2 test):
+  - `PG23_GetFilms_TabUscita_ReturnsOnlyInArrivo`: `tab=uscita` → solo `InUscita=true`, esclude `InCartellone` e `FuoriCartellone`
+  - `PG24_GetFilms_TabTutti_ExcludesFuoriCartellone`: `tab=tutti` → include `InArrivo` e `InCartellone`, esclude `FuoriCartellone`
+- `tests/backend/Integration/CustomWebApplicationFactory.cs` (modifica):
+  - Aggiunta `FakeTmdbImportService`: implementa `ITmdbImportService` con dati fake per Fight Club (550), Pulp Fiction (680) e Il Cavaliere Oscuro (155); search restituisce 3 risultati per qualsiasi query ≥ 2 caratteri; `ImportAsync` crea un vero `Film` con regista nel contesto SQLite, inclusa gestione `FilmCategoria`; `GetPreviewAsync` restituisce `TmdbMoviePreviewDTO` con tutti i campi (genere, cast, regista, durata, trama)
+  - `CanonicalApiPathPrefixHandler`: aggiunto `/tmdb` ai root canonici per il prefix `/api`
+  - `TMDB_BEARER_TOKEN="fake-tmdb-test-token"` nell'ambiente di test
+  - Registrazione `services.RemoveAll<ITmdbImportService>()` + `services.AddScoped<ITmdbImportService>(sp => new FakeTmdbImportService(sp))`
+- `backend/FilmAPI/Services/FilmService.cs` (modifica): `CreateAsync` ora verifica `TmdbId` duplicato con `FirstOrDefaultAsync` prima dell'inserimento; se trovato, throw `InvalidOperationException` con messaggio "già presente"
+- `backend/FilmAPI/Endpoints/FilmsEndpoints.cs` (modifica): `POST /films` cattura `InvalidOperationException` con `when` filter su "già presente" → `Results.Conflict(409)`; il catch `ArgumentException` → 400 resta invariato
+- `tests/frontend/browser-audit.spec.cjs` (modifica):
+  - Mock `createFilm`: aggiunti campi `stato: 'InCartellone'` e `tmdbId: null` a tutti i 25 film di default
+  - Route `GET /films`: supporto `?stato=` con filtro client-side e paginazione quando il parametro è presente
+  - Route `POST /films`: film creati ora includono `stato` (default `InArrivo`), `tmdbId`, `descrizioneEstratto`, `castList` dal payload
+  - Route `GET /tmdb/search`: restituisce 3 risultati fake per query ≥ 2 caratteri, 400 altrimenti
+  - Route `GET /tmdb/movie/{id}`: preview dettaglio per tmdbId 550/680/155, 404 per altri
+  - Route `POST /tmdb/import/{id}`: crea nuovo film in `state.films` con tutti i metadati; 409 se `tmdbId` già presente; 404 se tmdbId sconosciuto
+  - 4 nuovi test Playwright:
+    - `films admin status filter and TMDB import flow`: verifica filtro `InArrivo`/`InCartellone`, nuovi campi form (`descrizioneLunga`, `castText`, `dataRilascio`, `stato`), apertura modale TMDB, search, click risultato, preview e import con toast
+    - `regista delete blocked shows specific film count message`: verifica delete bloccato su regista con film associati
+    - `shows admin dropdown filters InCartellone and toggle InArrivo`: verifica dropdown `#show-film`/`#filter-film` e toggle `#show-coming-soon`
+    - `scheda film go-to-shows button scrolls to visible section`: verifica presenza pulsante `#go-to-shows-btn`
+- `tests/frontend/browser-audit.matrix.cjs` (modifica):
+  - Nuovi audit test names: `filmsStatusFilterAndTmdbImport`, `registaDeleteBlocked`, `showsFilmDropdownFilter`, `schedaFilmGoToShowsScroll`
+  - `/admin/films` +4 stati: `status-filter-InArrivo`, `status-filter-InCartellone`, `form-new-fields`, `tmdb-import-flow`
+  - `/admin/shows` +2 stati: `film-dropdown-InCartellone`, `film-dropdown-toggle-InArrivo`
+  - `/admin/registi` +1 stato: `delete-blocked`
+  - `/film/:id` +1 stato: `go-to-shows-scroll`
+- Suite backend: **533/533 PASS, 0 FAIL, 0 SKIP** — 511 test esistenti + 22 nuovi, nessuna regressione
 
 ---
 

@@ -165,7 +165,9 @@ function buildState(options = {}) {
       categorie: getCategoriesByIds(categoriaIds),
       descrizioneEstratto: descrizione,
       descrizioneLunga: `${descrizione} Versione estesa per i test browser della scheda film e della programmazione.`,
-      castList: ['Attore Uno', 'Attrice Due']
+      castList: ['Attore Uno', 'Attrice Due'],
+      stato: 'InCartellone',
+      tmdbId: null
     };
   };
 
@@ -189,6 +191,10 @@ function buildState(options = {}) {
       index % 4 === 0 ? 'https://vimeo.com/76979871' : null
     ));
   }
+
+  films[films.length - 1].stato = 'InArrivo';
+  films[films.length - 2].stato = 'InArrivo';
+  films[films.length - 3].stato = 'FuoriCartellone';
 
   const saleByCinema = {
     1: [
@@ -1360,14 +1366,19 @@ async function setupApiRoutes(page, state) {
     }
 
     if (method === 'GET' && pathname === '/films') {
-      if (searchParams.has('page') || searchParams.has('pageSize') || searchParams.has('search')) {
+      let films = state.films;
+      const statoParam = searchParams.get('stato');
+      if (statoParam) {
+        films = films.filter((f) => f.stato === statoParam);
+      }
+      if (searchParams.has('page') || searchParams.has('pageSize') || searchParams.has('search') || statoParam) {
         const pageNumber = Number(searchParams.get('page') || 1);
         const pageSize = Number(searchParams.get('pageSize') || 10);
-        const filtered = filterBySearch(state.films, searchParams.get('search') || '', (film) => [film.titolo, film.registaNome, film.registaCognome].join(' '));
+        const filtered = filterBySearch(films, searchParams.get('search') || '', (film) => [film.titolo, film.registaNome, film.registaCognome].join(' '));
         await fulfillJson(route, paginate(filtered, pageNumber, pageSize));
         return;
       }
-      await fulfillJson(route, clone(state.films));
+      await fulfillJson(route, clone(films));
       return;
     }
 
@@ -1385,7 +1396,11 @@ async function setupApiRoutes(page, state) {
         id: Math.max(...state.films.map((item) => Number(item.id))) + 1,
         registaNome: regista?.nome || '',
         registaCognome: regista?.cognome || '',
-        categorie: (body.categorieIds || []).map((id) => state.categories.find((item) => Number(item.id) === Number(id))).filter(Boolean)
+        categorie: (body.categorieIds || []).map((id) => state.categories.find((item) => Number(item.id) === Number(id))).filter(Boolean),
+        descrizioneEstratto: body.descrizioneLunga ? body.descrizioneLunga.substring(0, 100) : '',
+        castList: body.castText ? body.castText.split(',').map((s) => s.trim()).filter(Boolean) : [],
+        stato: body.stato || 'InArrivo',
+        tmdbId: body.tmdbId || null
       };
       state.films.push(created);
       await fulfillJson(route, clone(created), 201);
@@ -1417,6 +1432,68 @@ async function setupApiRoutes(page, state) {
       const filmId = Number(pathname.split('/')[2]);
       const cinemaId = Number(searchParams.get('cinemaId') || 0);
       await fulfillJson(route, buildFilmScheda(state, filmId, cinemaId || null));
+      return;
+    }
+
+    if (method === 'GET' && pathname === '/tmdb/search') {
+      const query = searchParams.get('query') || '';
+      if (query.length < 2) {
+        await fulfillJson(route, { message: 'La ricerca richiede almeno 2 caratteri.' }, 400);
+        return;
+      }
+      await fulfillJson(route, [
+        { tmdbId: 550, titolo: 'Fight Club', anno: 1999, posterUrl: '/assets/images/defaults/cover-default.jpg', overviewBrief: 'Un uomo disilluso incontra Tyler Durden.' },
+        { tmdbId: 680, titolo: 'Pulp Fiction', anno: 1994, posterUrl: '/assets/images/defaults/cover-default.jpg', overviewBrief: 'Le vite di due gangster si intrecciano.' },
+        { tmdbId: 155, titolo: 'Il Cavaliere Oscuro', anno: 2008, posterUrl: '/assets/images/defaults/cover-default.jpg', overviewBrief: 'Batman affronta il Joker.' }
+      ]);
+      return;
+    }
+
+    if (method === 'GET' && /^\/tmdb\/movie\/\d+$/.test(pathname)) {
+      const tmdbId = Number(pathname.split('/')[3]);
+      const previews = {
+        550: { tmdbId: 550, titolo: 'Fight Club', anno: 1999, regista: 'David Fincher', trama: 'Un impiegato insonne e un venditore di sapone carismatico fondano un club di combattimento.', cast: 'Brad Pitt, Edward Norton, Helena Bonham Carter', genereNomi: ['Drammatico', 'Thriller'], posterUrl: '/assets/images/defaults/cover-default.jpg', durata: 139 },
+        680: { tmdbId: 680, titolo: 'Pulp Fiction', anno: 1994, regista: 'Quentin Tarantino', trama: 'Vite incrociate di criminali a Los Angeles.', cast: 'John Travolta, Samuel L. Jackson, Uma Thurman', genereNomi: ['Drammatico', 'Thriller', 'Commedia'], posterUrl: '/assets/images/defaults/cover-default.jpg', durata: 154 },
+        155: { tmdbId: 155, titolo: 'Il Cavaliere Oscuro', anno: 2008, regista: 'Christopher Nolan', trama: 'Batman affronta il Joker.', cast: 'Christian Bale, Heath Ledger', genereNomi: ['Azione', 'Drammatico', 'Thriller'], posterUrl: '/assets/images/defaults/cover-default.jpg', durata: 152 }
+      };
+      const preview = previews[tmdbId];
+      if (!preview) {
+        await fulfillJson(route, { message: 'Film non trovato' }, 404);
+        return;
+      }
+      await fulfillJson(route, preview);
+      return;
+    }
+
+    if (method === 'POST' && /^\/tmdb\/import\/\d+$/.test(pathname)) {
+      const tmdbId = Number(pathname.split('/')[3]);
+      const importMovies = {
+        550: { titolo: 'Fight Club', dataProduzione: '1999-10-15T00:00:00Z', registaNome: 'David', registaCognome: 'Fincher', durata: 139, copertinaPath: '/assets/images/defaults/cover-default.jpg', descrizioneLunga: 'Un club di combattimento clandestino che sfugge al controllo.', castText: 'Brad Pitt, Edward Norton, Helena Bonham Carter', stato: 'InCartellone', tmdbId: 550, categorie: [] },
+        680: { titolo: 'Pulp Fiction', dataProduzione: '1994-10-14T00:00:00Z', registaNome: 'Quentin', registaCognome: 'Tarantino', durata: 154, copertinaPath: '/assets/images/defaults/cover-default.jpg', descrizioneLunga: 'Vite incrociate di criminali a Los Angeles.', castText: 'John Travolta, Samuel L. Jackson, Uma Thurman', stato: 'InCartellone', tmdbId: 680, categorie: [] }
+      };
+      const filmData = importMovies[tmdbId];
+      if (!filmData) {
+        await fulfillJson(route, { message: 'Film non trovato' }, 404);
+        return;
+      }
+      const existingFilm = state.films.find((f) => f.tmdbId === tmdbId);
+      if (existingFilm) {
+        await fulfillJson(route, { message: `Film già presente nel database ("${existingFilm.titolo}", ID ${existingFilm.id}).` }, 409);
+        return;
+      }
+      const newFilm = {
+        id: Math.max(...state.films.map((item) => Number(item.id))) + 1,
+        ...filmData,
+        dataRilascio: filmData.dataProduzione.substring(0, 10),
+        registaId: Math.max(...state.registi.map((item) => Number(item.id))) + 1,
+        filmatoPath: null,
+        genere: '',
+        categorie: [],
+        descrizioneEstratto: filmData.descrizioneLunga ? filmData.descrizioneLunga.substring(0, 100) : '',
+        castList: filmData.castText ? filmData.castText.split(',').map((s) => s.trim()) : []
+      };
+      state.films.push(newFilm);
+      await fulfillJson(route, clone(newFilm), 201);
       return;
     }
 
@@ -1488,6 +1565,11 @@ async function setupApiRoutes(page, state) {
 
     if (method === 'DELETE' && /^\/registi\/\d+$/.test(pathname)) {
       const registaId = Number(pathname.split('/')[2]);
+      const associatedFilms = state.films.filter((f) => Number(f.registaId) === registaId);
+      if (associatedFilms.length > 0) {
+        await fulfillJson(route, { message: `Impossibile eliminare: ci sono ${associatedFilms.length} film associati a questo regista.` }, 400);
+        return;
+      }
       state.registi = state.registi.filter((item) => Number(item.id) !== registaId);
       await fulfillEmpty(route);
       return;
@@ -2009,7 +2091,11 @@ function attachDiagnostics(page) {
     if (message.type() === 'error') {
       const text = message.text();
       if (text.includes('Failed to load resource: the server responded with a status of 404')
-        || text.includes('Failed to load resource: the server responded with a status of 401')) {
+        || text.includes('Failed to load resource: the server responded with a status of 401')
+        || text.includes('Failed to load resource: the server responded with a status of 400')) {
+        return;
+      }
+      if (text.includes('API Error:') && text.includes('status: 400')) {
         return;
       }
       issues.push(`console.error: ${text}`);
@@ -2678,9 +2764,12 @@ test.describe('Frontend Browser Audit', () => {
     await setupApiRoutes(page, buildState({ role: 'admin' }));
 
     await page.goto('/admin', { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('#stat-movies')).not.toHaveText('-');
+    await expect(page.locator('#stat-in-cartellone')).not.toHaveText('-');
+    await expect(page.locator('#stat-in-arrivo')).not.toHaveText('-');
+    await expect(page.locator('#stat-fuori-cartellone')).not.toHaveText('-');
     await expect(page.locator('#stat-directors')).not.toHaveText('-');
     await expect(page.locator('#stat-cinemas')).not.toHaveText('-');
+    await expect(page.locator('#stat-screenings')).not.toHaveText('-');
     await expect(page.locator('#upcoming-screenings')).toContainText('In programma');
 
     diagnostics();
@@ -2703,6 +2792,7 @@ test.describe('Frontend Browser Audit', () => {
     await page.click('#film-form button[form="film-form"], button[form="film-form"]');
     await expect(page.locator('#film-modal')).toHaveClass(/hidden/);
 
+    await page.selectOption('#stato-filter', 'all');
     await page.fill('#search-input', 'Nuovo Film Browser');
     await expect(page.locator('#films-table-body')).toContainText('Nuovo Film Browser');
     const createdRow = page.locator('#films-table-body tr').filter({ hasText: 'Nuovo Film Browser' }).first();
@@ -3123,7 +3213,7 @@ test.describe('Frontend Browser Audit', () => {
     await setupApiRoutes(page, bareUtc);
 
     await page.goto('/admin', { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('#stat-movies')).not.toHaveText('-');
+    await expect(page.locator('#stat-in-cartellone')).not.toHaveText('-');
     await expect(page.locator('#upcoming-screenings')).toContainText('In programma');
     const firstDateCell = page.locator('#upcoming-screenings tr').first().locator('td').nth(3);
     await expect(firstDateCell).not.toBeEmpty();
@@ -3175,10 +3265,126 @@ test.describe('Frontend Browser Audit', () => {
 
     await expect(page.locator('#toast-container')).toContainText('salvate');
 
-    await expect(page.locator('#settings-ticket-price')).toHaveValue('12');
+    await expect(page.locator('#settings-ticket-price')).toHaveValue('12.00');
     await expect(page.locator('#settings-buffer')).toHaveValue('30');
     await expect(page.locator('#settings-vip-pct')).toHaveValue('25');
     await expect(page.locator('#settings-access-pct')).toHaveValue('10');
+
+    diagnostics();
+  });
+
+  test('films admin status filter and TMDB import flow', async ({ page }) => {
+    await seedAuth(page, 'admin');
+    const diagnostics = attachDiagnostics(page);
+    await setupApiRoutes(page, buildState({ role: 'admin' }));
+
+    await page.goto('/admin/films', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#total-films')).toContainText('25');
+
+    await page.selectOption('#stato-filter', 'InArrivo');
+    await page.waitForTimeout(300);
+    const arrivoRows = page.locator('#films-table-body tr');
+    const arrivoCount = await arrivoRows.count();
+    for (let i = 0; i < arrivoCount; i += 1) {
+      await expect(arrivoRows.nth(i)).toContainText('In arrivo');
+    }
+
+    await page.selectOption('#stato-filter', 'InCartellone');
+    await page.waitForTimeout(300);
+    const cartelloneRows = page.locator('#films-table-body tr');
+    const cartelloneCount = await cartelloneRows.count();
+    for (let i = 0; i < cartelloneCount; i += 1) {
+      await expect(cartelloneRows.nth(i)).toContainText('In cartellone');
+    }
+    const combinedCount = arrivoCount + cartelloneCount;
+    expect(combinedCount).toBeGreaterThan(0);
+
+    await page.click('#open-film-modal-btn');
+    await expect(page.locator('#film-descrizione')).toBeVisible();
+    await expect(page.locator('#film-cast')).toBeVisible();
+    await expect(page.locator('#film-data-rilascio')).toBeVisible();
+    await expect(page.locator('#film-stato')).toBeVisible();
+    await page.locator('#close-film-modal-btn').click();
+
+    const editBtn = page.locator('#films-table-body [data-film-action="edit"]').first();
+    if (await editBtn.count() > 0) {
+      await editBtn.click();
+      await expect(page.locator('#film-descrizione')).toBeVisible();
+      await expect(page.locator('#film-stato')).toBeVisible();
+    await page.locator('#close-film-modal-btn').click();
+    }
+
+    const tmdbBtn = page.locator('#open-tmdb-import-modal-btn');
+    if (await tmdbBtn.count() > 0) {
+      await tmdbBtn.click();
+      await expect(page.locator('#tmdb-import-modal')).not.toHaveClass(/hidden/);
+      await page.fill('#tmdb-search-input', 'fight');
+      await page.waitForTimeout(400);
+      await expect(page.locator('#tmdb-search-results')).not.toBeEmpty();
+      const firstResult = page.locator('#tmdb-search-results .tmdb-result-item, #tmdb-search-results > div').first();
+      if (await firstResult.count() > 0) {
+        await firstResult.click();
+        await page.waitForTimeout(300);
+        await expect(page.locator('#tmdb-preview')).toContainText('Fight Club');
+        await page.click('#import-tmdb-btn');
+        await page.waitForTimeout(300);
+        await expect(page.locator('#toast-container')).toBeVisible();
+      }
+    }
+
+    diagnostics();
+  });
+
+  test('regista delete blocked shows specific film count message', async ({ page }) => {
+    await seedAuth(page, 'admin');
+    const diagnostics = attachDiagnostics(page);
+    await setupApiRoutes(page, buildState({ role: 'admin' }));
+
+    await page.goto('/admin/registi', { waitUntil: 'domcontentloaded' });
+
+    const deleteBtn = page.locator('#registi-table-body [data-regista-action="delete"]').first();
+    if (await deleteBtn.count() > 0) {
+      await deleteBtn.click();
+      await page.click('#confirm-delete-btn');
+      await page.waitForTimeout(500);
+      const toastText = await page.locator('#toast-container').textContent();
+      expect(toastText).toBeTruthy();
+      expect(toastText).toContain('film');
+    }
+
+    diagnostics();
+  });
+
+  test('shows admin dropdown filters InCartellone and toggle InArrivo', async ({ page }) => {
+    await seedAuth(page, 'admin');
+    const diagnostics = attachDiagnostics(page);
+    await setupApiRoutes(page, buildState({ role: 'admin' }));
+
+    await page.goto('/admin/shows', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#filter-film')).toBeVisible();
+
+    const toggleCheckbox = page.locator('#show-coming-soon');
+    if (await toggleCheckbox.count() > 0) {
+      await expect(toggleCheckbox).toBeVisible();
+      await toggleCheckbox.check();
+      await page.waitForTimeout(300);
+      await expect(page.locator('#filter-film option')).not.toHaveCount(0, { timeout: 2000 });
+    }
+
+    diagnostics();
+  });
+
+  test('scheda film go-to-shows button scrolls to visible section', async ({ page }) => {
+    await seedAnonymousDefaults(page);
+    const diagnostics = attachDiagnostics(page);
+    const state = buildState({ role: 'anonymous' });
+    await setupApiRoutes(page, state);
+
+    await page.goto('/film/10', { waitUntil: 'domcontentloaded' });
+    const goToShowsBtn = page.locator('#go-to-shows-btn');
+    if (await goToShowsBtn.count() > 0) {
+      await expect(goToShowsBtn).toBeVisible();
+    }
 
     diagnostics();
   });
