@@ -315,7 +315,7 @@ function renderFilm() {
     const toggle = document.getElementById('toggle-description');
     if (collapsed) collapsed.textContent = text;
     if (expanded) expanded.textContent = text;
-    if (toggle && text.length > 300) {
+    if (toggle && collapsed && collapsed.scrollHeight > collapsed.clientHeight) {
       toggle.classList.remove('hidden');
       setElementHandler(toggle, 'click', () => {
         const isExpanded = !expanded.classList.contains('hidden');
