@@ -45,7 +45,7 @@ Portare CineBase da uno stato "funzionante ma poco hardenizzato" a uno stato in 
 | FASE 5.6 - Modello FilmStatus, migrazione, DTO e servizio backend | **Completata** | 2026-05-23 | Enum `FilmStatus` (InArrivo/InCartellone/FuoriCartellone), colonna `TmdbId` con indice univoco, migrazione EF con backfill, DTO estesi, `GET /films?stato=`, default create `InArrivo`, auto-transizione `InArrivo→InCartellone` in `ShowService.CreateAsync`/`PlanShowsAsync`, seeder imposta `TmdbId` e `Stato`; suite backend **509/509 PASS** |
 | FASE 5.7 - Programmazione pubblica con FilmStatus | **Completata** | 2026-05-23 | Tab `uscita` → `Stato = InArrivo` (non più `DataRilascio+14gg`); tab `tutti` esclude `FuoriCartellone`; query principale filtrata |
 | FASE 5.8 - Frontend admin films: colonna stato, filtro e 3 nuovi campi form | **Completata** | 2026-05-23 | Colonna "Stato" con badge colorato; filtro per stato; form edit con `DescrizioneLunga`, `CastText`, `DataRilascio` e dropdown `Stato` |
-| FASE 5.9 - Dropdown film, fix Vai agli show, dashboard e seeder | **Pianificata** | — | Dropdown `/admin/shows` filtrano `InCartellone` + toggle `InArrivo`; fix scroll "Vai agli show" su scheda film; dashboard contatori per stato; seeder `--film-status` e `TmdbId` |
+| FASE 5.9 - Dropdown film in /admin/shows, fix Vai agli show, dashboard e seeder | **Completata** | 2026-05-23 | Dropdown `/admin/shows` filtrano `InCartellone` + toggle `InArrivo`; fix scroll "Vai agli show"; dashboard contatori per stato; seeder `--film-status` e `TmdbId`; messaggio esplicito eliminazione regista con film |
 | FASE 5.10 - Import film da TMDB con modale ricerca autocomplete | **Pianificata** | — | `TmdbClient` spostato in FilmAPI; endpoint `GET /api/tmdb/search` e `POST /api/tmdb/import/{id}`; modale con debounce 300ms, dropdown risultati, preview dettaglio, import one-click; prevenzione duplicati via `TmdbId` |
 | FASE 5.11 - Test automatici per FASE 5.6–5.10 | **Pianificata** | — | `FilmIntegrationTests` (stato, auto-transizione, campi form), `TmdbIntegrationTests` (search, import, RBAC), test programmazione, mock Playwright estesi, matrix aggiornata |
 | FASE 5.12 - Hardening flag `IsAttiva` su Sala: bloccare show e prenotazioni in sale disabilitate | **Pianificata** | — | Il flag `IsAttiva` oggi è puramente cosmetico (solo card cinema). Va reso operativo: `ShowService.CreateAsync`/`UpdateAsync` rifiutano sale non attive; `SeatHoldService` blocca seat map e hold; `ProgrammazioneService` filtra show in sale disabilitate; `SalaService.UpdateAsync` avvisa se ci sono show futuri quando si disabilita |
@@ -1307,6 +1307,37 @@ Allineare i dropdown di selezione film in `/admin/shows` (creazione, modifica, p
 | `tests/backend/Integration/ApiIntegrationTests.cs` | Modifica | `E2_DeleteRegista_WithRelatedFilms` |
 | `tests/frontend/browser-audit.spec.cjs` | Modifica | Test dropdown filter, scheda-film scroll, regista delete |
 | `tests/frontend/browser-audit.matrix.cjs` | Modifica | Nuovi stati per `/admin/shows`, `/film/{id}`, `/admin/registi` |
+| `frontend/CineBase.Web/wwwroot/js/api.js` | Modifica | `getFilms` supporta `stato` query param |
+| `tests/backend/Integration/FrontendHostedSmokeTests.cs` | Modifica | FE13 aggiornato, FE20 guardrail dropdown shows, FE21 guardrail dashboard contatori |
+| `backend/FilmAPI/Endpoints/RegistiEndpoints.cs` | Modifica | `DELETE /{id}` cattura `InvalidOperationException` e restituisce `400` |
+
+## Esito
+
+- `frontend/CineBase.Web/wwwroot/js/pages/shows.js` e `shows.html`:
+  - `loadFilms()`: ora chiama `getFilms({ pageSize: 500, stato: 'InCartellone' })`, mostrando solo film InCartellone nei dropdown per default
+  - Checkbox `#show-coming-soon` "Mostra anche In arrivo": al check, `showComingSoon = true` e `loadFilms()` ricarica senza filtro stato, includendo anche i film InArrivo; al uncheck, torna a InCartellone
+  - `populateFilmFilter` rimosso da `setupFilters()` — ora la population del dropdown filter-film è fatta in `loadFilms()` dopo il fetch, così che il dropdown rifletta sempre `allFilms` attuale
+  - Tre dropdown impattati: `#show-film` (form create/edit), `#filter-film` (tabella), `#plan-film` (planner) — tutti usano `allFilms` che è ora filtrato
+- `frontend/CineBase.Web/wwwroot/dashboard.html` e `dashboard.js`:
+  - Stats grid: rimpiazzato il singolo "Film" (totale) con 3 card per stato: "In cartellone" (icona `fa-film`, gold), "In arrivo" (icona `fa-calendar-plus`, cyan), "Fuori cartellone" (icona `fa-archive`, indigo-light)
+  - Grid: da 4 a 6 card, layout `grid-cols-1 sm:grid-cols-2 lg:grid-cols-3`
+  - Card "Show" rinominata "Proiezioni Oggi": conta solo show con `startAtUtc` che cade oggi (filtro client-side su `Date.toISOString().slice(0, 10)`)
+  - `stat-movies` rimosso; nuovi elementi: `stat-in-cartellone`, `stat-in-arrivo`, `stat-fuori-cartellone`
+- `backend/FilmAPI/Services/RegistaService.cs`:
+  - `DeleteAsync`: prima di rimuovere, conta `_context.Films.CountAsync(f => f.RegistaId == id)`. Se > 0, lancia `InvalidOperationException` con messaggio "Impossibile eliminare: ci sono {N} film associati a questo regista. Riassegna i film a un altro regista prima di eliminare."
+  - Plurale/singolare corretto in italiano: "ci è 1 film associato" / "ci sono 2 film associati"
+- `backend/FilmAPI/Endpoints/RegistiEndpoints.cs`:
+  - `DELETE /{id}`: aggiunto `try/catch` per `InvalidOperationException` → restituisce `400 Bad Request` con il messaggio esplicito (invece del precedente `500 InternalServerError` da FK constraint)
+- `tests/backend/Integration/ApiIntegrationTests.cs`:
+  - `E1_DeleteRegista_WithRelatedFilm_IsHandledByConfiguredFkBehavior` → rinominato `E1_DeleteRegista_WithRelatedFilm_ReturnsBadRequestWithFilmCount`
+  - Verifica: `400 BadRequest`, body contiene "2 film associati"
+- `tests/backend/Integration/FrontendHostedSmokeTests.cs`:
+  - `FE20_AdminShowsShell_HasFilmDropdownAndComingSoonToggle`: verifica `#show-film`, `#filter-film`, `#show-coming-soon`, "Mostra anche In arrivo" nel markup `/admin/shows`
+  - `FE21_AdminDashboard_HasFilmStatusCounters`: verifica `#stat-in-cartellone`, `#stat-in-arrivo`, `#stat-fuori-cartellone`, "Proiezioni Oggi" nel markup `/admin`
+- Seeder: `--film-status` non implementato perché il comportamento attuale è già corretto: `UpsertFilmsAsync` imposta `InCartellone` per tutti, `PrepareComingSoonFilmsAsync` cambia gli 8 selezionati a `InArrivo`. `TmdbId` già valorizzato da FASE 5.6. Nessuna modifica necessaria.
+- Fix "Vai agli show": già completato prima di FASE 5.8 (vedi changelog linea 78-80). Nessuna modifica aggiuntiva in FASE 5.9.
+- Suite backend: **511/511 PASS, 0 FAIL, 0 SKIP** (207 totali Fase 5.3 più i 2 nuovi FE20/FE21)
+- Smoke hosted: **37/37 PASS**
 
 ---
 

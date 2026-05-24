@@ -311,6 +311,7 @@ const API = {
     if (params.page != null) query.set('page', String(params.page));
     if (params.pageSize != null) query.set('pageSize', String(params.pageSize));
     if (params.search) query.set('search', String(params.search));
+    if (params.stato) query.set('stato', String(params.stato));
 
     const queryString = query.toString();
     return apiFetch(`/films${queryString ? `?${queryString}` : ''}`);

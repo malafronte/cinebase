@@ -621,6 +621,36 @@ public class FrontendHostedSmokeTests : IClassFixture<FrontendWebApplicationFact
         }
     }
 
+    [Fact]
+    public async Task FE20_AdminShowsShell_HasFilmDropdownAndComingSoonToggle()
+    {
+        var client = _factory.CreateClient();
+
+        var response = await client.GetAsync("/admin/shows");
+        response.EnsureSuccessStatusCode();
+        var html = await response.Content.ReadAsStringAsync();
+
+        Assert.Contains("id=\"show-film\"", html);
+        Assert.Contains("id=\"filter-film\"", html);
+        Assert.Contains("id=\"show-coming-soon\"", html);
+        Assert.Contains("Mostra anche In arrivo", html);
+    }
+
+    [Fact]
+    public async Task FE21_AdminDashboard_HasFilmStatusCounters()
+    {
+        var client = _factory.CreateClient();
+
+        var response = await client.GetAsync("/admin");
+        response.EnsureSuccessStatusCode();
+        var html = await response.Content.ReadAsStringAsync();
+
+        Assert.Contains("id=\"stat-in-cartellone\"", html);
+        Assert.Contains("id=\"stat-in-arrivo\"", html);
+        Assert.Contains("id=\"stat-fuori-cartellone\"", html);
+        Assert.Contains("Proiezioni Oggi", html);
+    }
+
     private static async Task RunNodeProcessAsync(string workingDirectory, string scriptPath, params string[] arguments)
     {
         using var process = new Process();

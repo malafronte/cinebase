@@ -149,6 +149,11 @@ public class RegistaService : IRegistaService
 
     public async Task<bool> DeleteAsync(int id)
     {
+        var filmCount = await _context.Films.CountAsync(f => f.RegistaId == id);
+        if (filmCount > 0)
+            throw new InvalidOperationException(
+                $"Impossibile eliminare: ci {(filmCount == 1 ? "è" : "sono")} {filmCount} film associat{(filmCount == 1 ? "o" : "i")} a questo regista. Riassegna i film a un altro regista prima di eliminare.");
+
         var regista = await _context.Registi.FindAsync(id);
         if (regista is null) return false;
 

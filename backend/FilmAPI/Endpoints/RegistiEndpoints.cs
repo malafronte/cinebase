@@ -56,8 +56,15 @@ public static class RegistiEndpoints
 
         group.MapDelete("/{id}", async (int id, IRegistaService service) =>
         {
-            var result = await service.DeleteAsync(id);
-            return result ? Results.NoContent() : Results.NotFound();
+            try
+            {
+                var result = await service.DeleteAsync(id);
+                return result ? Results.NoContent() : Results.NotFound();
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.BadRequest(ex.Message);
+            }
         });
 
         group.MapGet("/{id}/films", async (int id, IRegistaService service) =>

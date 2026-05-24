@@ -9,6 +9,7 @@ let totalShowsCount = 0;
 let editingShowId = null;
 let currentRole = '';
 let seatPriceEditState = null;
+let showComingSoon = false;
 
 const TIPO_SALA_LABELS = { 0: '2D', 1: '3D', 2: 'ISENSE', 3: 'XL' };
 const SEAT_PRICE_FIELDS = [
@@ -260,11 +261,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   await Promise.all([loadCinemas(), loadFilms(), loadPlanSettings()]);
   populateFilterCinemas();
   populateShowCinemaSelect();
-  populateShowFilmSelect();
   setupFilters();
   setupShowForm();
   setupCascadingCinema();
   setupPlanModal();
+  document.getElementById('show-coming-soon')?.addEventListener('change', async (e) => {
+    showComingSoon = e.target.checked;
+    await loadFilms();
+  });
   await loadShows();
 });
 
@@ -322,7 +326,17 @@ async function loadCinemas() {
 }
 
 async function loadFilms() {
-  try { allFilms = normalizeCollection(await API.getFilms()); } catch (e) { console.error('Error loading films:', e); }
+  const params = { pageSize: 500 };
+  if (!showComingSoon) params.stato = 'InCartellone';
+  try { allFilms = normalizeCollection(await API.getFilms(params)); } catch (e) { console.error('Error loading films:', e); }
+  populateShowFilmSelect();
+  populatePlanFilmSelect();
+  const filterFilm = document.getElementById('filter-film');
+  if (filterFilm) {
+    const options = [createOption('', 'Tutti i film')];
+    allFilms.forEach((film) => { options.push(createOption(film.id, film.titolo)); });
+    setSelectOptions(filterFilm, options);
+  }
 }
 
 function populateFilterCinemas() {
@@ -439,16 +453,6 @@ function setupFilters() {
   const filterFilm = document.getElementById('filter-film');
   const filterDateFrom = document.getElementById('filter-date-from');
   const filterDateTo = document.getElementById('filter-date-to');
-
-  const populateFilmFilter = () => {
-    if (!filterFilm) return;
-    const options = [createOption('', 'Tutti i film')];
-    allFilms.forEach((film) => {
-      options.push(createOption(film.id, film.titolo));
-    });
-    setSelectOptions(filterFilm, options);
-  };
-  populateFilmFilter();
 
   if (filterDateFrom && !filterDateFrom.value) {
     const today = new Date();

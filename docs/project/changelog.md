@@ -2,6 +2,31 @@
 
 ## 2026-05-23
 
+### Iterazione 5.3 - FASE 5.9 completata: dropdown film /admin/shows, dashboard e regista delete
+
+#### Added - Dropdown film filtrano InCartellone + toggle InArrivo
+- `frontend/CineBase.Web/wwwroot/js/api.js`: `getFilms` supporta `stato` query param
+- `frontend/CineBase.Web/wwwroot/js/pages/shows.js`: `loadFilms()` chiama `getFilms({ pageSize: 500, stato: 'InCartellone' })` di default; checkbox `#show-coming-soon` ricarica senza filtro per includere `InArrivo`; `populateFilmFilter` rimosso da `setupFilters()` (ora gestito in `loadFilms()`)
+- `frontend/CineBase.Web/wwwroot/shows.html`: aggiunto checkbox `#show-coming-soon` "Mostra anche In arrivo" sotto il dropdown `filter-film`
+
+#### Changed - Dashboard admin con contatori per stato
+- `frontend/CineBase.Web/wwwroot/dashboard.html`: rimpiazzato singolo "Film" con 3 card (`In cartellone`, `In arrivo`, `Fuori cartellone`); card "Show" → "Proiezioni Oggi" (conta show odierni non totali); grid `lg:grid-cols-3` (6 card)
+- `frontend/CineBase.Web/wwwroot/js/pages/dashboard.js`: calcola contatori `InCartellone`/`InArrivo`/`FuoriCartellone` dai film; `stat-screenings` ora conta show con data odierna
+
+#### Fixed - Regista delete con messaggio esplicito
+- `backend/FilmAPI/Services/RegistaService.cs`: `DeleteAsync` ora conta i film associati prima della rimozione; se > 0, lancia `InvalidOperationException` con "Impossibile eliminare: ci sono {N} film associati..."
+- `backend/FilmAPI/Endpoints/RegistiEndpoints.cs`: `DELETE /{id}` cattura `InvalidOperationException` e restituisce `400 Bad Request`
+- `tests/backend/Integration/ApiIntegrationTests.cs`: `E1` aggiornato: verifica `400 BadRequest` con "2 film associati" (non più `500 InternalServerError`)
+
+#### Added - Test automatici
+- `tests/backend/Integration/FrontendHostedSmokeTests.cs`:
+  - `FE20_AdminShowsShell_HasFilmDropdownAndComingSoonToggle`: verifica presenza di `#show-film`, `#filter-film`, `#show-coming-soon` e label
+  - `FE21_AdminDashboard_HasFilmStatusCounters`: verifica `#stat-in-cartellone`, `#stat-in-arrivo`, `#stat-fuori-cartellone` e "Proiezioni Oggi"
+
+#### Verified
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **511/511 PASS, 0 FAIL, 0 SKIP**
+- `dotnet test --filter "FrontendHostedSmokeTests"`: **37/37 PASS**
+
 ### Iterazione 5.3 - FASE 5.8 completata: frontend admin films con colonna stato, filtro e nuovi campi form
 
 #### Added - Colonna Stato con badge colorato, filtro stato, 3 nuovi campi form

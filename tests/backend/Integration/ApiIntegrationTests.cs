@@ -502,20 +502,19 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     }
 
     [Fact]
-    public async Task E1_DeleteRegista_WithRelatedFilm_IsHandledByConfiguredFkBehavior()
+    public async Task E1_DeleteRegista_WithRelatedFilm_ReturnsBadRequestWithFilmCount()
     {
         await _factory.ResetDatabaseAsync();
         var client = _factory.CreatePowerUserClient();
         var regista = await CreateRegistaAsync(client, "Regista", "Relazione", "IT");
-        _ = await CreateFilmAsync(client, regista.Id, "Film Collegato");
+        _ = await CreateFilmAsync(client, regista.Id, "Film Collegato Uno");
+        _ = await CreateFilmAsync(client, regista.Id, "Film Collegato Due");
 
         var deleteResponse = await client.DeleteAsync($"/registi/{regista.Id}");
-        var filmsResponse = await client.GetAsync("/films/");
-        var films = await filmsResponse.Content.ReadFromJsonAsync<List<FilmDTO>>();
+        var body = await deleteResponse.Content.ReadAsStringAsync();
 
-        Assert.Equal(HttpStatusCode.InternalServerError, deleteResponse.StatusCode);
-        Assert.NotNull(films);
-        Assert.Single(films);
+        Assert.Equal(HttpStatusCode.BadRequest, deleteResponse.StatusCode);
+        Assert.Contains("2 film associati", body);
     }
 
     [Fact]

@@ -31,10 +31,31 @@ document.addEventListener('DOMContentLoaded', async () => {
     cachedDashboardFilms = films;
     cachedDashboardCinemas = cinemas;
 
-    document.getElementById('stat-movies').textContent = String(films.length);
+    let inCartellone = 0;
+    let inArrivo = 0;
+    let fuoriCartellone = 0;
+    films.forEach((film) => {
+      const stato = String(film?.stato || '');
+      if (stato === 'InArrivo') inArrivo++;
+      else if (stato === 'FuoriCartellone') fuoriCartellone++;
+      else inCartellone++;
+    });
+
+    document.getElementById('stat-in-cartellone').textContent = String(inCartellone);
+    document.getElementById('stat-in-arrivo').textContent = String(inArrivo);
+    document.getElementById('stat-fuori-cartellone').textContent = String(fuoriCartellone);
     document.getElementById('stat-directors').textContent = String(registi.length);
     document.getElementById('stat-cinemas').textContent = String(cinemas.length);
-    document.getElementById('stat-screenings').textContent = String(shows.length);
+
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const todayShows = shows.filter((show) => {
+      const start = show?.startAtUtc;
+      if (!start) return false;
+      try {
+        return new Date(start).toISOString().slice(0, 10) === todayStr;
+      } catch { return false; }
+    });
+    document.getElementById('stat-screenings').textContent = String(todayShows.length);
 
     renderUpcomingDashboardShows(shows);
   } catch (error) {
