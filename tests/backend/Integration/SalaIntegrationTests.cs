@@ -344,6 +344,133 @@ public class SalaIntegrationTests : IClassFixture<CustomWebApplicationFactory>
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
     }
 
+    [Fact]
+    public async Task S24_GetShowCount_ReturnsCounts()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedCinemaSalaAndFutureShowAsync(db));
+        var client = _factory.CreateAdminClient();
+
+        var response = await client.GetAsync("/sale/1/show-count");
+
+        response.EnsureSuccessStatusCode();
+        var payload = await response.Content.ReadFromJsonAsync<SalaShowCountDTO>();
+        Assert.NotNull(payload);
+        Assert.True(payload.ShowFuturi >= 1);
+        Assert.True(payload.ShowTotali >= 1);
+    }
+
+    [Fact]
+    public async Task S25_GetShowCount_SalaNotFound_ReturnsBadRequest()
+    {
+        await _factory.ResetDatabaseAsync();
+        var client = _factory.CreateAdminClient();
+
+        var response = await client.GetAsync("/sale/999/show-count");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task S26_CreateShow_InDisattivataSala_ReturnsBadRequest()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedCinemaDisattivataSalaAsync(db));
+        var client = _factory.CreateAdminClient();
+
+        var dto = new ShowCreateDTO
+        {
+            FilmId = 1,
+            CinemaId = 1,
+            SalaId = 1,
+            StartAtUtc = DateTime.UtcNow.AddDays(1),
+            DurataMinutiSnapshot = 120,
+            PrezzoBase = 10
+        };
+
+        var response = await client.PostAsJsonAsync("/shows", dto);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.Contains("sala non è attiva", body);
+    }
+
+    [Fact]
+    public async Task S27_GetSeatMap_ForShowInDisattivataSala_Returns410()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedShowInDisattivataSalaAsync(db));
+        var client = _factory.CreateUserClient();
+
+        var response = await client.GetAsync("/checkout/shows/1/seat-map");
+
+        Assert.Equal(HttpStatusCode.Gone, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.Contains("non è più attiva", body);
+    }
+
+    [Fact]
+    public async Task S28_CreateHold_ForShowInDisattivataSala_ReturnsBadRequest()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedShowInDisattivataSalaAsync(db));
+        var client = _factory.CreateUserClient();
+
+        var dto = new SeatHoldRequestDTO
+        {
+            ShowId = 1,
+            SalaPostoIds = new List<int> { 1 }
+        };
+
+        var response = await client.PostAsJsonAsync("/checkout/holds", dto);
+
+        Assert.Equal(HttpStatusCode.Gone, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.Contains("non è più attiva", body);
+    }
+
+    [Fact]
+    public async Task S29_UpdateSala_DisabilitaConShowFuturi_Accepted()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedCinemaSalaAndFutureShowAsync(db));
+        var client = _factory.CreateAdminClient();
+
+        var dto = new SalaUpdateDTO { TipoSala = TipoSala.DueD, Supplemento = 0, IsAttiva = false };
+
+        var response = await client.PutAsJsonAsync("/sale/1", dto);
+
+        response.EnsureSuccessStatusCode();
+        var payload = await response.Content.ReadFromJsonAsync<SalaDTO>();
+        Assert.NotNull(payload);
+        Assert.False(payload.IsAttiva);
+    }
+
+    [Fact]
+    public async Task S30_UpdateSala_Riattiva_Accepted()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedDisattivataSalaAsync(db));
+        var client = _factory.CreateAdminClient();
+
+        var dto = new SalaUpdateDTO { TipoSala = TipoSala.DueD, Supplemento = 0, IsAttiva = true };
+
+        var response = await client.PutAsJsonAsync("/sale/1", dto);
+
+        response.EnsureSuccessStatusCode();
+        var payload = await response.Content.ReadFromJsonAsync<SalaDTO>();
+        Assert.NotNull(payload);
+        Assert.True(payload.IsAttiva);
+    }
+
+    [Fact]
+    public async Task S31_GetFilmScheda_FiltersDisabledSalaShows()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedFilmWithShowInDisattivataSalaAsync(db));
+        var client = _factory.CreateAnonymousClient();
+
+        var response = await client.GetAsync("/films/1/scheda");
+
+        response.EnsureSuccessStatusCode();
+        var payload = await response.Content.ReadFromJsonAsync<FilmSchedaDTO>();
+        Assert.NotNull(payload);
+        Assert.Empty(payload.ShowCalendar);
+    }
+
     private static async Task SeedCinemaAsync(FilmAPI.Data.FilmDbContext db)
     {
         var cinema = new Cinema { Nome = "Cinema Test", Citta = "Roma", Indirizzo = "Via Test 1" };
@@ -590,5 +717,98 @@ public class SalaIntegrationTests : IClassFixture<CustomWebApplicationFactory>
         };
         db.Biglietti.Add(biglietto);
         await db.SaveChangesAsync();
+    }
+
+    private static async Task SeedCinemaDisattivataSalaAsync(FilmAPI.Data.FilmDbContext db)
+    {
+        var cinema = new Cinema { Nome = "Cinema Test", Citta = "Roma", Indirizzo = "Via Test 1" };
+        db.Cinemas.Add(cinema);
+        await db.SaveChangesAsync();
+
+        var sala = new Sala
+        {
+            CinemaId = 1,
+            NumeroProgressivo = 1,
+            TipoSala = TipoSala.DueD,
+            Nome = "Sala 1",
+            Supplemento = 0,
+            IsAttiva = false
+        };
+        db.Sale.Add(sala);
+        await db.SaveChangesAsync();
+
+        var regista = new Regista { Nome = "Test", Cognome = "Regista" };
+        db.Registi.Add(regista);
+        await db.SaveChangesAsync();
+
+        var film = new Film { Titolo = "Film Test", Durata = 120, RegistaId = 1, DataProduzione = new DateTime(2024, 1, 1) };
+        db.Films.Add(film);
+        await db.SaveChangesAsync();
+    }
+
+    private static async Task SeedDisattivataSalaAsync(FilmAPI.Data.FilmDbContext db)
+    {
+        var cinema = new Cinema { Nome = "Cinema Test", Citta = "Roma", Indirizzo = "Via Test 1" };
+        db.Cinemas.Add(cinema);
+        await db.SaveChangesAsync();
+
+        var sala = new Sala
+        {
+            CinemaId = 1,
+            NumeroProgressivo = 1,
+            TipoSala = TipoSala.DueD,
+            Nome = "Sala 1",
+            Supplemento = 0,
+            IsAttiva = false
+        };
+        db.Sale.Add(sala);
+        await db.SaveChangesAsync();
+    }
+
+    private static async Task SeedShowInDisattivataSalaAsync(FilmAPI.Data.FilmDbContext db)
+    {
+        await SeedCinemaDisattivataSalaAsync(db);
+
+        db.SalaPosti.Add(new SalaPosto { SalaId = 1, Settore = "PLATEA", Fila = 1, Numero = 1 });
+        await db.SaveChangesAsync();
+
+        var show = new Show
+        {
+            CinemaId = 1,
+            SalaId = 1,
+            FilmId = 1,
+            StartAtUtc = DateTime.UtcNow.AddDays(7),
+            DurataMinutiSnapshot = 120,
+            PrezzoBase = 10,
+            SupplementoSala = 0
+        };
+        db.Shows.Add(show);
+        await db.SaveChangesAsync();
+
+        var user = new User
+        {
+            Email = "seat@test.com",
+            NormalizedEmail = "SEAT@TEST.COM",
+            PasswordHash = "hash",
+            Nome = "Test",
+            Cognome = "User",
+            Ruolo = UserRole.User,
+            DataRegistrazione = DateTime.UtcNow,
+            CreditoResiduo = 0
+        };
+        db.Users.Add(user);
+        await db.SaveChangesAsync();
+    }
+
+    private static async Task SeedFilmWithShowInDisattivataSalaAsync(FilmAPI.Data.FilmDbContext db)
+    {
+        await SeedShowInDisattivataSalaAsync(db);
+
+        var film = await db.Films.FindAsync(1);
+        if (film is not null)
+        {
+            film.Stato = FilmStatus.InCartellone;
+            await db.SaveChangesAsync();
+        }
     }
 }

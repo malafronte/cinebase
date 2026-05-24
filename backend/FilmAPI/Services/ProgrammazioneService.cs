@@ -260,7 +260,7 @@ public class ProgrammazioneService : IProgrammazioneService
         var shows = await _context.Shows
             .Include(s => s.Sala)
             .Include(s => s.SeatPrices)
-            .Where(s => s.State != ShowState.Cancelled && s.FilmId == filmId && s.StartAtUtc >= nowUtc)
+            .Where(s => s.State != ShowState.Cancelled && s.FilmId == filmId && s.StartAtUtc >= nowUtc && s.Sala!.IsAttiva)
             .OrderBy(s => s.StartAtUtc)
             .ThenBy(s => s.Sala!.TipoSala)
             .ToListAsync();
@@ -344,7 +344,7 @@ public class ProgrammazioneService : IProgrammazioneService
         var shows = await _context.Shows
             .Include(s => s.Film)
             .Include(s => s.Sala)
-            .Where(s => s.State != ShowState.Cancelled && s.CinemaId == cinemaId && s.StartAtUtc >= dayStartUtc && s.StartAtUtc < dayEndUtc)
+            .Where(s => s.State != ShowState.Cancelled && s.CinemaId == cinemaId && s.StartAtUtc >= dayStartUtc && s.StartAtUtc < dayEndUtc && s.Sala!.IsAttiva)
             .OrderBy(s => s.StartAtUtc)
             .ToListAsync();
 

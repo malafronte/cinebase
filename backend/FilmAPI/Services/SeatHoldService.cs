@@ -40,6 +40,9 @@ public class SeatHoldService : ISeatHoldService
         if (show.State == ShowState.Cancelled)
             throw new InvalidOperationException("Lo spettacolo è stato annullato. Non è possibile visualizzare o prenotare posti.");
 
+        if (!show.Sala.IsAttiva)
+            throw new InvalidOperationException("La sala di questo show non è più attiva.");
+
         var posti = await _db.SalaPosti
             .Where(p => p.SalaId == show.SalaId && p.IsAttivo)
             .ToListAsync();
@@ -159,6 +162,9 @@ public class SeatHoldService : ISeatHoldService
 
         if (show.State == ShowState.Cancelled)
             throw new InvalidOperationException("Lo spettacolo è stato annullato. Non è possibile prenotare posti.");
+
+        if (!show.Sala.IsAttiva)
+            throw new InvalidOperationException("La sala di questo show non è più attiva.");
 
         var existingUserHolds = await _db.ShowPostiStato
             .Where(sps => sps.ShowId == showId

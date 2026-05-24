@@ -596,6 +596,7 @@ deleteFilm: (id) => apiFetch(`/films/${id}`, { method: 'DELETE' }),
     method: 'PUT',
     body: JSON.stringify(data)
   }),
+  getSalaShowCount: (salaId) => apiFetch(`/sale/${salaId}/show-count`),
 
   // Shows (admin)
   getShows: (params = {}) => {

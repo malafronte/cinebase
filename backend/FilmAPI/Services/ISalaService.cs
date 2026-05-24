@@ -11,4 +11,5 @@ public interface ISalaService
     Task<bool> DeleteAsync(int id);
     Task<List<SalaPostoDTO>> GetPostiAsync(int salaId);
     Task<List<SalaPostoDTO>> SavePostiAsync(int salaId, SalaLayoutSaveDTO dto);
+    Task<SalaShowCountDTO> GetShowCountAsync(int salaId);
 }

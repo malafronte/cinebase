@@ -198,11 +198,11 @@ function buildState(options = {}) {
 
   const saleByCinema = {
     1: [
-      { id: 101, numeroProgressivo: 1, tipoSala: 0, posti: Array.from({ length: 120 }, (_, index) => ({ id: index + 1 })) },
-      { id: 102, numeroProgressivo: 2, tipoSala: 1, posti: Array.from({ length: 90 }, (_, index) => ({ id: index + 201 })) }
+      { id: 101, numeroProgressivo: 1, tipoSala: 0, nome: 'Sala 1', supplemento: 0, isAttiva: true, cinemaId: 1, posti: Array.from({ length: 120 }, (_, index) => ({ id: index + 1 })) },
+      { id: 102, numeroProgressivo: 2, tipoSala: 1, nome: 'Sala 2', supplemento: 2, isAttiva: true, cinemaId: 1, posti: Array.from({ length: 90 }, (_, index) => ({ id: index + 201 })) }
     ],
     2: [
-      { id: 201, numeroProgressivo: 1, tipoSala: 0, posti: Array.from({ length: 110 }, (_, index) => ({ id: index + 401 })) }
+      { id: 201, numeroProgressivo: 1, tipoSala: 0, nome: 'Sala 1', supplemento: 0, isAttiva: true, cinemaId: 2, posti: Array.from({ length: 110 }, (_, index) => ({ id: index + 401 })) }
     ]
   };
 
@@ -233,6 +233,7 @@ function buildState(options = {}) {
       salaId,
       salaNome: `Sala ${sala.numeroProgressivo}`,
       salaTipo: sala.tipoSala,
+      salaIsAttiva: sala.isAttiva !== false,
       startAtUtc: iso(index, 18 + (index % 3), 30),
       prezzoBase,
       durataMinutiSnapshot: 125 + index,
@@ -1362,6 +1363,18 @@ async function setupApiRoutes(page, state) {
 
     if (method === 'PUT' && /^\/sale\/\d+\/posti$/.test(pathname)) {
       await fulfillJson(route, { success: true });
+      return;
+    }
+
+    if (method === 'GET' && /^\/sale\/\d+\/show-count$/.test(pathname)) {
+      const salaId = Number(pathname.split('/')[2]);
+      const sala = Object.values(state.saleByCinema).flat().find((item) => Number(item.id) === salaId);
+      if (!sala) { await fulfillEmpty(route, 400); return; }
+      const allShows = state.shows || [];
+      const now = new Date();
+      const showFuturi = allShows.filter((s) => Number(s.salaId) === salaId && new Date(s.startAtUtc) > now).length;
+      const showTotali = allShows.filter((s) => Number(s.salaId) === salaId).length;
+      await fulfillJson(route, { showFuturi, showTotali, hasBiglietti: false });
       return;
     }
 
@@ -3385,6 +3398,26 @@ test.describe('Frontend Browser Audit', () => {
     if (await goToShowsBtn.count() > 0) {
       await expect(goToShowsBtn).toBeVisible();
     }
+
+    diagnostics();
+  });
+
+  test('sale admin disable shows confirmation modal and warning icon on shows', async ({ page }) => {
+    await seedAuth(page, 'admin');
+    const diagnostics = attachDiagnostics(page);
+    const state = buildState({ role: 'admin' });
+    await setupApiRoutes(page, state);
+
+    state.saleByCinema[1].forEach((s) => { s.isAttiva = false; });
+
+    await page.goto('/admin/sale', { waitUntil: 'domcontentloaded' });
+    await page.selectOption('#cinema-filter-select', '1');
+    await expect(page.locator('#sale-table-body')).toContainText('Non attiva');
+
+    const editBtn = page.locator('[data-sala-action="edit"]').first();
+    await editBtn.click();
+    await expect(page.locator('#sala-modal')).toBeVisible();
+    await expect(page.locator('#sala-attiva')).not.toBeChecked();
 
     diagnostics();
   });

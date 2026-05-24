@@ -156,6 +156,9 @@ public class ShowService : IShowService
         if (sala.CinemaId != dto.CinemaId)
             throw new ArgumentException("La sala non appartiene al cinema specificato.");
 
+        if (!sala.IsAttiva)
+            throw new InvalidOperationException("Impossibile creare show: la sala non è attiva.");
+
         var durata = dto.DurataMinutiSnapshot ?? film.Durata;
         if (durata <= 0)
             throw new ArgumentException("Durata non valida. Specificare DurataMinutiSnapshot o assicurarsi che il film abbia una durata configurata.");
@@ -226,6 +229,9 @@ public class ShowService : IShowService
 
         if (sala.CinemaId != newCinemaId)
             throw new ArgumentException("La sala non appartiene al cinema specificato.");
+
+        if (dto.SalaId.HasValue && !sala.IsAttiva)
+            throw new InvalidOperationException("Impossibile spostare lo show: la sala non è attiva.");
 
         var endAtUtc = newStartAtUtc.AddMinutes(newDurata);
 
@@ -426,6 +432,7 @@ public class ShowService : IShowService
             CinemaNome = show.Cinema?.Nome,
             SalaNome = show.Sala?.Nome,
             SalaTipo = show.Sala?.TipoSala,
+            SalaIsAttiva = show.Sala?.IsAttiva ?? true,
             State = show.State.ToString(),
             CancelledAtUtc = show.CancelledAtUtc,
             CancellationReason = show.CancellationReason,
@@ -623,6 +630,16 @@ public class ShowService : IShowService
                 {
                     Entry = entry,
                     Reason = $"Sala {entry.SalaId} non trovata o non appartiene al cinema specificato."
+                });
+                continue;
+            }
+
+            if (!sala.IsAttiva)
+            {
+                result.Conflicts.Add(new BatchShowConflictDTO
+                {
+                    Entry = entry,
+                    Reason = $"Impossibile pianificare show nella sala {sala.Id} ({sala.Nome}): la sala non è attiva."
                 });
                 continue;
             }

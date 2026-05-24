@@ -2,6 +2,46 @@
 
 ## 2026-05-24
 
+### Iterazione 5.3 - FASE 5.12 completata: hardening flag IsAttiva su Sala
+
+#### Added - Blocco operativo sale disabilitate
+- `backend/FilmAPI/Services/ShowService.cs`: controlli `sala.IsAttiva` in `CreateAsync` (→400), `UpdateAsync` (quando cambia SalaId →400), `PlanShowsAsync` (conflitto batch)
+- `backend/FilmAPI/Services/SeatHoldService.cs`: controlli `sala.IsAttiva` in `GetSeatMapAsync` e `CreateHoldAsync` (→410 Gone)
+- `backend/FilmAPI/Services/ProgrammazioneService.cs`: filtri `sala.IsAttiva` in `GetFilmSchedaAsync` e `GetCinemaScheduleAsync`
+- `backend/FilmAPI/Services/SalaService.cs`: `GetShowCountAsync` (conteggio show futuri/totali/biglietti); warning log in `UpdateAsync`
+
+#### Added - Nuovo endpoint e DTO
+- `backend/FilmAPI/Endpoints/SaleEndpoints.cs`: `GET /sale/{salaId}/show-count` (AdminOrPowerUser)
+- `backend/FilmAPI/DTO/SalaDTO.cs`: nuovo `SalaShowCountDTO` con `ShowFuturi`, `ShowTotali`, `HasBiglietti`
+- `backend/FilmAPI/DTO/ShowDTO.cs`: nuovo campo `SalaIsAttiva`
+
+#### Changed - Mapping HTTP errori
+- `CheckoutEndpoints.cs`: "non è più attiva" → 410 Gone (seat map e hold)
+- `ShowsEndpoints.cs`: "sala non è attiva" → 400 BadRequest (create/update)
+
+#### Added - Frontend disabilitazione sale
+- `frontend/CineBase.Web/wwwroot/sale.html`: modale `#disable-confirm-modal` con conteggio show e descrizione conseguenze
+- `frontend/CineBase.Web/wwwroot/js/pages/sale.js`: `submitSalaForm`, `showDisableConfirmationModal`, `closeDisableConfirmModal`, badge stato
+- `frontend/CineBase.Web/wwwroot/js/pages/shows.js`: `createSalaNameCell` con icona warning amber su show in sale disabilitate
+- `frontend/CineBase.Web/wwwroot/js/api.js`: `getSalaShowCount(salaId)`
+
+#### Added - Test automatici
+- `tests/backend/Integration/SalaIntegrationTests.cs`: 8 nuovi test (S24-S31):
+  - S24: show-count conteggio
+  - S25: show-count sala inesistente → 400
+  - S26: create show in sala disabilitata → 400
+  - S27: seat map show in sala disabilitata → 410
+  - S28: create hold show in sala disabilitata → 410
+  - S29: disabilita sala con show futuri → OK
+  - S30: riattiva sala → OK
+  - S31: scheda film filtra show in sale disabilitate
+- `tests/frontend/browser-audit.spec.cjs`: mock estesi (`salaIsAttiva`, show-count route) + nuovo test sala disable
+- `tests/frontend/browser-audit.matrix.cjs`: nuovo test name + stato
+
+#### Verified
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **541/541 PASS, 0 FAIL, 0 SKIP** (8 nuovi)
+- `npx playwright test -c ../../tests/frontend/playwright.config.cjs`: **46/46 PASS, 0 FAIL, 0 SKIP** (1 nuovo)
+
 ### Iterazione 5.3 - FASE 5.11 completata: test automatici per FASE 5.6–5.10
 
 #### Added - Nuovi test backend (22 test)

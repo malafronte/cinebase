@@ -571,6 +571,7 @@ function createShowRow(show) {
   const cinemaNome = show.cinemaNome || resolveName(show.cinemaId, allCinemas, 'nome');
   const salaNome = show.salaNome || `Sala (ID ${show.salaId})`;
   const tipoLabel = TIPO_SALA_LABELS[show.salaTipo] || '-';
+  const salaIsDisabled = show.salaIsAttiva === false;
   const startDate = show.startAtUtc ? formatDate(show.startAtUtc) : '-';
   const startTime = show.startAtUtc ? formatTime(show.startAtUtc) : '-';
   const isCancelled = show.state === 'Cancelled';
@@ -584,7 +585,7 @@ function createShowRow(show) {
     createTextCell('px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant', show.id),
     createShowTitleCell(filmTitle, isCancelled, cancellationId, manualReviewCount, refundIssueCount),
     createTextCell('px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface', cinemaNome),
-    createTextCell('px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface', salaNome),
+    createSalaNameCell(salaNome, salaIsDisabled),
     createTextCell('px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant', tipoLabel),
     createTextCell('px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant', `${startDate} ${startTime}`),
     formatPriceRange(show.prezzoMinimo, show.prezzoMassimo),
@@ -592,6 +593,20 @@ function createShowRow(show) {
   );
 
   return row;
+}
+
+function createSalaNameCell(salaNome, isDisabled) {
+  const cell = createElement('td', 'px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface');
+  cell.appendChild(document.createTextNode(salaNome));
+  if (isDisabled) {
+    const warnIcon = createElement('span', 'ml-1', '');
+    warnIcon.setAttribute('title', 'Sala non attiva');
+    const icon = document.createElement('i');
+    icon.className = 'fa-solid fa-triangle-exclamation text-amber-500 text-xs';
+    warnIcon.appendChild(icon);
+    cell.appendChild(warnIcon);
+  }
+  return cell;
 }
 
 function createShowTitleCell(filmTitle, isCancelled, cancellationId, manualReviewCount, refundIssueCount) {

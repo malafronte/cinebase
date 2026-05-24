@@ -35,6 +35,19 @@ public static class SaleEndpoints
 
         var salaGroup = endpoints.MapGroup("/sale");
 
+        salaGroup.MapGet("/{salaId}/show-count", async (int salaId, ISalaService service) =>
+        {
+            try
+            {
+                var result = await service.GetShowCountAsync(salaId);
+                return Results.Ok(result);
+            }
+            catch (ArgumentException ex)
+            {
+                return Results.BadRequest(ex.Message);
+            }
+        }).RequireAuthorization("PowerUserOrAdmin");
+
         salaGroup.MapGet("/{salaId}", async (int salaId, ISalaService service) =>
         {
             var result = await service.GetByIdAsync(salaId);

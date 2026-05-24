@@ -1,6 +1,6 @@
 # Stato Progetto
 
-Data aggiornamento: 2026-05-23
+Data aggiornamento: 2026-05-24
 
 ## Branch di lavoro
 - `dev_iteration_5` (iterazione 5 - autenticazione e identità)
@@ -82,7 +82,7 @@ Riferimenti architetturali 5.2 che restano autorevoli:
 | FASE 5.9 - Dropdown film, fix Vai agli show, dashboard, seeder e regista delete | **Completata** | 2026-05-23 | Dropdown `/admin/shows` filtrano `InCartellone` + toggle `InArrivo`; fix scroll "Vai agli show"; dashboard contatori per stato; seeder `--film-status` e `TmdbId`; messaggio esplicito eliminazione regista con film |
 | FASE 5.10 - Import film da TMDB con modale ricerca autocomplete | **Completata** | 2026-05-24 | `TmdbClient` spostato in FilmAPI; servizio `TmdbImportService` (search/preview/import); endpoint `GET /tmdb/search`, `GET /tmdb/movie/{id}`, `POST /tmdb/import/{id}`; modale frontend con debounce 300ms, risultati, preview e import one-click |
 | FASE 5.11 - Test automatici per FASE 5.6–5.10 | **Completata** | 2026-05-24 | 22 nuovi test backend (`FilmIntegrationTests` FI1-FI9, `TmdbIntegrationTests` TM1-TM7d, `ProgrammazioneIntegrationTests` PG23-PG24); `TmdbId` duplicate validation in `FilmService.CreateAsync` con 409 nei film CRUD; fake `ITmdbImportService` nel test factory; TMDB mock routes in Playwright con supporto `?stato=`; 4 nuovi test browser + 6 nuovi gruppi matrix; suite **533/533 PASS** |
-| FASE 5.12 - Hardening flag `IsAttiva` su Sala: bloccare show e prenotazioni in sale disabilitate | **Pianificata** | — | `ShowService`/`SeatHoldService` bloccano sale non attive; schedule pubbliche filtrate; modale conferma disabilitazione con conteggio show futuri; riattivazione immediata; icona warning su show in sale disabilitate; 6 test backend + Playwright |
+| FASE 5.12 - Hardening flag `IsAttiva` su Sala: bloccare show e prenotazioni in sale disabilitate | **Completata** | 2026-05-24 | `ShowService`/`SeatHoldService` bloccano sale non attive (400/410); schedule pubbliche filtrate (`sala.IsAttiva`); endpoint `GET /sale/{id}/show-count`; modale conferma disabilitazione con conteggio show futuri; riattivazione immediata; icona warning su show in sale disabilitate; colonna stato in tabella sale; 8 nuovi test backend (S24-S31) + 1 test Playwright; suite **541/541 PASS**, browser **46/46 PASS** |
 
 ## Completato in sessione 2026-05-23 (FASE 5.2 - Batch planner show multi-sala)
 

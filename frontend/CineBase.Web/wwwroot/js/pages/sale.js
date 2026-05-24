@@ -98,6 +98,7 @@ function setupStaticControls() {
 
 function closeSalaModal() {
   document.getElementById('sala-modal')?.classList.add('hidden');
+  closeDisableConfirmModal();
 }
 
 function closeSeatEditor() {
@@ -250,6 +251,66 @@ function renderSale(sale) {
   tableBody.replaceChildren(fragment);
 }
 
+async function submitSalaForm(editingId, cinemaId, data) {
+  try {
+    if (editingId) {
+      await API.updateSala(editingId, {
+        tipoSala: data.tipoSala,
+        nome: data.nome,
+        supplemento: data.supplemento,
+        isAttiva: data.isAttiva
+      });
+      showToast('Sala aggiornata con successo');
+    } else {
+      await API.createSala(cinemaId, data);
+      showToast('Sala creata con successo');
+    }
+    closeSalaModal();
+    await loadSale();
+  } catch (error) {
+    handleApiError(error);
+  }
+}
+
+function showDisableConfirmationModal(salaId, count, form) {
+  return new Promise((resolve) => {
+    const messageEl = document.getElementById('disable-confirm-message');
+    if (messageEl) {
+      messageEl.textContent = `Ci sono ${count.showFuturi} show futuri programmati in questa sala. Disabilitandola:
+- Non potrai più creare nuovi show in questa sala
+- Le prenotazioni per gli show esistenti saranno bloccate (seat map non accessibile)
+- La sala e i suoi show scompariranno dalle schedule pubbliche
+- I biglietti già emessi restano validi
+- Potrai riattivare la sala in qualsiasi momento e tutto tornerà come prima.`;
+    }
+
+    document.getElementById('disable-confirm-modal')?.classList.remove('hidden');
+
+    setElementHandler(document.getElementById('confirm-disable-btn'), 'click', async () => {
+      closeDisableConfirmModal();
+      resolve(true);
+      await submitSalaForm(editingSalaId, editingSalaCinemaId, {
+        cinemaId: editingSalaCinemaId,
+        numeroProgressivo: Number(form.numeroProgressivo.value),
+        tipoSala: Number(form.tipoSala.value),
+        nome: form.nome.value || null,
+        supplemento: Number(form.supplemento.value) || 0,
+        isAttiva: form.isAttiva.checked
+      });
+    });
+
+    setElementHandler(document.getElementById('cancel-disable-btn'), 'click', () => {
+      closeDisableConfirmModal();
+      form.isAttiva.checked = true;
+      resolve(false);
+    });
+  });
+}
+
+function closeDisableConfirmModal() {
+  document.getElementById('disable-confirm-modal')?.classList.add('hidden');
+}
+
 function openCreateSalaModal() {
   if (!selectedCinemaId) return;
   const form = document.getElementById('sala-form');
@@ -297,24 +358,22 @@ function setupSalaForm() {
       isAttiva: form.isAttiva.checked
     };
 
-    try {
-      if (editingSalaId) {
-        await API.updateSala(editingSalaId, {
-          tipoSala: data.tipoSala,
-          nome: data.nome,
-          supplemento: data.supplemento,
-          isAttiva: data.isAttiva
-        });
-        showToast('Sala aggiornata con successo');
-      } else {
-        await API.createSala(editingSalaCinemaId, data);
-        showToast('Sala creata con successo');
+    const wasActive = editingSalaId
+      ? (allSale.find(s => s.id === editingSalaId)?.isAttiva !== false)
+      : false;
+
+    if (editingSalaId && wasActive && !data.isAttiva) {
+      try {
+        const count = await API.getSalaShowCount(editingSalaId);
+        if (count && count.showFuturi > 0) {
+          await showDisableConfirmationModal(editingSalaId, count, form);
+          return;
+        }
+      } catch {
       }
-      closeSalaModal();
-      await loadSale();
-    } catch (error) {
-      handleApiError(error);
     }
+
+    await submitSalaForm(editingSalaId, editingSalaCinemaId, data);
   });
 }
 

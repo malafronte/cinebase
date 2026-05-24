@@ -8,10 +8,12 @@ namespace FilmAPI.Services;
 public class SalaService : ISalaService
 {
     private readonly FilmDbContext _context;
+    private readonly ILogger<SalaService>? _logger;
 
-    public SalaService(FilmDbContext context)
+    public SalaService(FilmDbContext context, ILogger<SalaService>? logger = null)
     {
         _context = context;
+        _logger = logger;
     }
 
     public async Task<List<SalaDTO>> GetByCinemaAsync(int cinemaId)
@@ -73,6 +75,8 @@ public class SalaService : ISalaService
         var sala = await _context.Sale.FindAsync(id);
         if (sala is null) return null;
 
+        var wasActive = sala.IsAttiva;
+
         sala.TipoSala = dto.TipoSala;
         sala.Supplemento = dto.Supplemento;
         sala.IsAttiva = dto.IsAttiva;
@@ -80,6 +84,14 @@ public class SalaService : ISalaService
         if (!string.IsNullOrWhiteSpace(dto.Nome))
         {
             sala.Nome = dto.Nome.Trim();
+        }
+
+        if (wasActive && !sala.IsAttiva)
+        {
+            var futureShows = await _context.Shows
+                .CountAsync(s => s.SalaId == id && s.StartAtUtc > DateTime.UtcNow && s.State == ShowState.Scheduled);
+            if (futureShows > 0)
+                _logger?.LogWarning("Sala {SalaId} ({SalaNome}) disabilitata con {FutureShowCount} show futuri programmati.", id, sala.Nome, futureShows);
         }
 
         await _context.SaveChangesAsync();
@@ -111,6 +123,29 @@ public class SalaService : ISalaService
         _context.Sale.Remove(sala);
         await _context.SaveChangesAsync();
         return true;
+    }
+
+    public async Task<SalaShowCountDTO> GetShowCountAsync(int salaId)
+    {
+        var salaExists = await _context.Sale.AnyAsync(s => s.Id == salaId);
+        if (!salaExists)
+            throw new ArgumentException($"Sala con ID {salaId} non trovata.");
+
+        var now = DateTime.UtcNow;
+        var showFuturi = await _context.Shows
+            .CountAsync(s => s.SalaId == salaId && s.StartAtUtc > now && s.State == ShowState.Scheduled);
+        var showTotali = await _context.Shows
+            .CountAsync(s => s.SalaId == salaId);
+        var hasBiglietti = await _context.Biglietti
+            .AnyAsync(b => b.SalaPostoId > 0 &&
+                           _context.SalaPosti.Any(sp => sp.Id == b.SalaPostoId && sp.SalaId == salaId));
+
+        return new SalaShowCountDTO
+        {
+            ShowFuturi = showFuturi,
+            ShowTotali = showTotali,
+            HasBiglietti = hasBiglietti
+        };
     }
 
     public async Task<List<SalaPostoDTO>> GetPostiAsync(int salaId)

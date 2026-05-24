@@ -40,7 +40,8 @@ const auditTests = Object.freeze({
   filmsStatusFilterAndTmdbImport: 'films admin status filter and TMDB import flow',
   registaDeleteBlocked: 'regista delete blocked shows specific film count message',
   showsFilmDropdownFilter: 'shows admin dropdown filters InCartellone and toggle InArrivo',
-  schedaFilmGoToShowsScroll: 'scheda film go-to-shows button scrolls to visible section'
+  schedaFilmGoToShowsScroll: 'scheda film go-to-shows button scrolls to visible section',
+  salaDisableConfirmation: 'sale admin disable shows confirmation modal and warning icon on shows'
 });
 
 const pageStateMatrix = [
@@ -330,7 +331,8 @@ const pageStateMatrix = [
       { id: 'cinema-selection-load', description: 'load sale table after cinema selection', coveredBy: [auditTests.saleAdmin] },
       { id: 'create-sala', description: 'create sala flow', coveredBy: [auditTests.saleAdmin] },
       { id: 'seat-editor-save', description: 'seat editor generate and save flow', coveredBy: [auditTests.saleAdmin] },
-      { id: 'delete-sala', description: 'delete sala flow', coveredBy: [auditTests.saleAdmin] }
+      { id: 'delete-sala', description: 'delete sala flow', coveredBy: [auditTests.saleAdmin] },
+      { id: 'disabled-sala-badge', description: 'disabled sala shows Non attiva badge and unchecked checkbox', coveredBy: [auditTests.salaDisableConfirmation] }
     ]
   },
   {

@@ -50,3 +50,10 @@ public class SalaLayoutSaveDTO
 {
     public List<SalaPostoDTO> Posti { get; set; } = new();
 }
+
+public class SalaShowCountDTO
+{
+    public int ShowFuturi { get; set; }
+    public int ShowTotali { get; set; }
+    public bool HasBiglietti { get; set; }
+}

@@ -80,6 +80,10 @@ public static class ShowsEndpoints
             {
                 return Results.BadRequest(ex.Message);
             }
+            catch (InvalidOperationException ex) when (ex.Message.Contains("sala non è attiva"))
+            {
+                return Results.BadRequest(ex.Message);
+            }
             catch (InvalidOperationException ex)
             {
                 return Results.Conflict(ex.Message);
@@ -141,6 +145,10 @@ public static class ShowsEndpoints
                 return result is null ? Results.NotFound() : Results.Ok(result);
             }
             catch (ArgumentException ex)
+            {
+                return Results.BadRequest(ex.Message);
+            }
+            catch (InvalidOperationException ex) when (ex.Message.Contains("sala non è attiva"))
             {
                 return Results.BadRequest(ex.Message);
             }

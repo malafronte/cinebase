@@ -48,7 +48,7 @@ Portare CineBase da uno stato "funzionante ma poco hardenizzato" a uno stato in 
 | FASE 5.9 - Dropdown film in /admin/shows, fix Vai agli show, dashboard e seeder | **Completata** | 2026-05-23 | Dropdown `/admin/shows` filtrano `InCartellone` + toggle `InArrivo`; fix scroll "Vai agli show"; dashboard contatori per stato; seeder `--film-status` e `TmdbId`; messaggio esplicito eliminazione regista con film |
 | FASE 5.10 - Import film da TMDB con modale ricerca autocomplete | **Completata** | 2026-05-24 | `TmdbClient` spostato in FilmAPI; servizio `TmdbImportService` (search/preview/import); endpoint `GET /tmdb/search`, `GET /tmdb/movie/{id}`, `POST /tmdb/import/{id}`; modale frontend con debounce 300ms, risultati, preview e import one-click |
 | FASE 5.11 - Test automatici per FASE 5.6–5.10 | **Completata** | 2026-05-24 | 22 nuovi test backend (`FilmIntegrationTests` FI1-FI9, `TmdbIntegrationTests` TM1-TM7d, `ProgrammazioneIntegrationTests` PG23-PG24); `TmdbId` duplicate validation in `FilmService.CreateAsync` con 409 nei film CRUD; fake `ITmdbImportService` nel test factory; TMDB mock routes in Playwright con supporto `?stato=`; 4 nuovi test browser + 6 nuovi gruppi matrix; suite **533/533 PASS** |
-| FASE 5.12 - Hardening flag `IsAttiva` su Sala: bloccare show e prenotazioni in sale disabilitate | **Pianificata** | — | Il flag `IsAttiva` oggi è puramente cosmetico (solo card cinema). Va reso operativo: `ShowService.CreateAsync`/`UpdateAsync` rifiutano sale non attive; `SeatHoldService` blocca seat map e hold; `ProgrammazioneService` filtra show in sale disabilitate; `SalaService.UpdateAsync` avvisa se ci sono show futuri quando si disabilita |
+| FASE 5.12 - Hardening flag `IsAttiva` su Sala: bloccare show e prenotazioni in sale disabilitate | **Completata** | 2026-05-24 | `ShowService`/`SeatHoldService` bloccano sale non attive (400/410); schedule pubbliche filtrate; endpoint `GET /sale/{id}/show-count`; modale conferma disabilitazione con conteggio show; icona warning su show in sale disabilitate; 8 test backend (S24-S31) + Playwright; suite **541/541 PASS**, browser **46/46 PASS** |
 
 ---
 
@@ -1696,7 +1696,50 @@ Il flag `Sala.IsAttiva` (bool, default `true`) viene controllato in soli due pun
 | `frontend/CineBase.Web/wwwroot/js/pages/shows.js` | Modifica | Icona warning per show in sale disabilitate |
 | `frontend/CineBase.Web/wwwroot/js/api.js` | Modifica | `getSalaShowCount(salaId)` |
 | `tests/backend/Integration/SalaIntegrationTests.cs` | Modifica | Nuovi test: delete bloccato, create bloccato, seat map bloccato, schedule filtrato |
-| `tests/frontend/browser-audit.spec.cjs` | Modifica | Mock e test disabilitazione + eliminazione sala |
+| `tests/frontend/browser-audit.spec.cjs` | Modifica | Mock `isAttiva` su sale, `salaIsAttiva` su show, show-count route, nuovo test disable |
+
+## Esito
+
+### Backend
+- `ShowService.cs`: controlli `sala.IsAttiva` in `CreateAsync` (→400), `UpdateAsync` (quando cambia SalaId →400), `PlanShowsAsync` (conflitto nel batch planner)
+- `SeatHoldService.cs`: controlli `sala.IsAttiva` in `GetSeatMapAsync` e `CreateHoldAsync` (→410 Gone)
+- `ProgrammazioneService.cs`: filtri `sala.IsAttiva` in `GetFilmSchedaAsync` e `GetCinemaScheduleAsync`
+- `SalaService.cs`: `GetShowCountAsync` (conteggio show futuri/totali/biglietti); logger in costruttore; warning quando si disabilita con show futuri
+- `ISalaService.cs`: nuovo metodo `GetShowCountAsync`
+- `ShowDTO.cs`: nuovo campo `SalaIsAttiva` (popolato da `MapToDTO`)
+- `SalaDTO.cs`: nuovo DTO `SalaShowCountDTO`
+
+### Endpoint
+- `SaleEndpoints.cs`: nuovo `GET /sale/{salaId}/show-count` (AdminOrPowerUser)
+- `CheckoutEndpoints.cs`: `InvalidOperationException` con "non è più attiva" → 410 Gone (seat map e hold)
+- `ShowsEndpoints.cs`: `InvalidOperationException` con "sala non è attiva" → 400 (create/update)
+
+### Frontend
+- `sale.js` + `sale.html`: modale `#disable-confirm-modal` con conteggio show futuri e descrizione conseguenze; `submitSalaForm` separato dalla logica di conferma; badge stato "Attiva"/"Non attiva"
+- `shows.js`: nuova `createSalaNameCell()` con icona `fa-triangle-exclamation` amber su show in sale disabilitate
+- `api.js`: `getSalaShowCount(salaId)`
+
+### Playwright mock
+- `saleByCinema`: aggiunti `cinemaId`, `nome`, `supplemento`, `isAttiva` agli oggetti sala
+- `show-count` route: conteggio show futuri da `state.shows`
+- `salaIsAttiva` popolato nei DTO show da `sala.isAttiva`
+
+### Test
+- `SalaIntegrationTests.cs` — 8 nuovi test:
+  - `S24_GetShowCount_ReturnsCounts` – conteggio show futuri/totali
+  - `S25_GetShowCount_SalaNotFound_ReturnsBadRequest` – 400 per sala inesistente
+  - `S26_CreateShow_InDisattivataSala_ReturnsBadRequest` – 400 "sala non è attiva"
+  - `S27_GetSeatMap_ForShowInDisattivataSala_Returns410` – 410 Gone "non è più attiva"
+  - `S28_CreateHold_ForShowInDisattivataSala_ReturnsBadRequest` – 400 (mappato a 410 Gone via endpoint)
+  - `S29_UpdateSala_DisabilitaConShowFuturi_Accepted` – operazione accettata
+  - `S30_UpdateSala_Riattiva_Accepted` – riattivazione immediata
+  - `S31_GetFilmScheda_FiltersDisabledSalaShows` – schedule pubblica senza show in sala disabilitata
+- `browser-audit.spec.cjs`: nuovo test `sale admin disable shows confirmation modal and warning icon on shows`
+- `browser-audit.matrix.cjs`: nuovo audit test name + stato `disabled-sala-badge`
+
+### Verifiche
+- `dotnet test tests/backend`: **541/541 PASS** (533 esistenti + 8 nuovi)
+- `npx playwright test`: **46/46 PASS** (45 esistenti + 1 nuovo)
 
 ## Riferimenti
 
