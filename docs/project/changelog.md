@@ -2,10 +2,21 @@
 
 ## 2026-05-24
 
-### Iterazione 5.3 - Fix layout: griglia film in evidenza index.html in singola colonna
+### Iterazione 5.3 - FASE 5.19 completata: algoritmo featured films e layout index.html
 
-#### Changed - Home page layout featured grid
-- `frontend/CineBase.Web/wwwroot/index.html`: `#featured-grid` da `grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-4` a `flex flex-col gap-6` per un layout verticale uniforme su tutti i breakpoint
+#### Changed - Algoritmo selezione film in evidenza
+- `home.js` `loadFeaturedFilms`: 3 chiamate API parallele (InCartellone + InArrivo + shows) invece di 2 generiche; `getShows` ora include `dateFrom: todayIso` con `pageSize: 300`
+- `home.js` `buildFeaturedSelection(inCartellone, inArrivo, shows)`: nuova implementazione che separa i film per stato e compone fino a 3 InCartellone + fino a 2 InArrivo nella selezione finale, con riempimento incrociato se una categoria è vuota. Score calcolato sugli show entro 7 giorni
+- `home.js` `renderHeroCard` e `renderCompactCard`: badge basati su `film.stato` invece dello score → "In Evidenza" per InCartellone, "In Arrivo" per InArrivo
+
+#### Changed - Layout index.html e nuovi stili CSS
+- `index.html`: `#featured-grid` da `grid lg:grid-cols-3` a `flex flex-col`; card compatte in `grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4`
+- `styles.css`: nuove classi `.featured-hero-card` (responsive heights), `.featured-side-card` (responsive heights), `.animate-cinematic-pan` (keyframe scala 1.25), blur fill background su hero
+
+#### Added - Hero cinematico con blur fill
+- `home.js`: riempimento blur dello sfondo per la hero card (`blur-2xl opacity-40 animate-cinematic-pan`) per eliminare barre nere su immagini non 16:9
+
+#### Verified
 
 ### Iterazione 5.3 - FASE 5.18 completata: migrazione .NET 9 → .NET 10 (Percorso A)
 

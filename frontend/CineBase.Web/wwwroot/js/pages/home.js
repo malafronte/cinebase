@@ -26,28 +26,24 @@ async function loadFeaturedFilms() {
   if (!featuredGrid) return;
 
   try {
-    const [filmsResponse, showsResponse] = await Promise.all([
-      API.getFilms({ page: 1, pageSize: 100 }),
-      API.getShows({ page: 1, pageSize: 100 })
+    const todayIso = new Date().toISOString();
+    const [filmsCartelloneRes, filmsArrivoRes, showsResponse] = await Promise.all([
+      API.getFilms({ page: 1, pageSize: 100, stato: 'InCartellone' }),
+      API.getFilms({ page: 1, pageSize: 20, stato: 'InArrivo' }),
+      API.getShows({ page: 1, pageSize: 300, dateFrom: todayIso })
     ]);
 
-    const films = Array.isArray(filmsResponse)
-      ? filmsResponse
-      : Array.isArray(filmsResponse?.items)
-        ? filmsResponse.items
-        : Array.isArray(filmsResponse?.$values)
-          ? filmsResponse.$values
-          : [];
+    const unpack = (res) =>
+      Array.isArray(res) ? res
+        : Array.isArray(res?.items) ? res.items
+        : Array.isArray(res?.$values) ? res.$values
+        : [];
 
-    const shows = Array.isArray(showsResponse)
-      ? showsResponse
-      : Array.isArray(showsResponse?.items)
-        ? showsResponse.items
-        : Array.isArray(showsResponse?.$values)
-          ? showsResponse.$values
-          : [];
+    const inCartellone = unpack(filmsCartelloneRes);
+    const inArrivo = unpack(filmsArrivoRes);
+    const shows = unpack(showsResponse);
 
-    const featured = buildFeaturedSelection(films, shows);
+    const featured = buildFeaturedSelection(inCartellone, inArrivo, shows);
     initFeaturedFilms(featured);
   } catch (error) {
     handleApiError(error);
@@ -55,7 +51,7 @@ async function loadFeaturedFilms() {
   }
 }
 
-function buildFeaturedSelection(films, shows) {
+function buildFeaturedSelection(inCartellone, inArrivo, shows) {
   const next7Days = new Date();
   next7Days.setDate(next7Days.getDate() + 7);
 
@@ -70,21 +66,37 @@ function buildFeaturedSelection(films, shows) {
     countByFilm.set(filmId, (countByFilm.get(filmId) || 0) + 1);
   });
 
-  const filmsWithScore = films
+  const scoredCartellone = inCartellone
     .map((film) => ({
       film,
       score: countByFilm.get(Number(film.id)) || 0,
       releaseDate: parseUtcDateTime(film.dataProduzione) || new Date(0)
     }))
     .sort((a, b) => {
-      // Priorita' ai film in programmazione rispetto a quelli non programmati
       if (b.score !== a.score) return b.score - a.score;
-      // Parita' di programmazione: piu' recenti
       return b.releaseDate - a.releaseDate;
     });
 
-  // Prendi i top 5 per riempire il grid (1 hero + 4 compatti)
-  return filmsWithScore.slice(0, 5);
+  const scoredArrivo = inArrivo
+    .map((film) => ({
+      film,
+      score: 0,
+      releaseDate: parseUtcDateTime(film.dataProduzione) || new Date(0)
+    }))
+    .sort((a, b) => b.releaseDate - a.releaseDate);
+
+  const selection = [];
+  selection.push(...scoredCartellone.slice(0, 3));
+  selection.push(...scoredArrivo.slice(0, 2));
+
+  if (selection.length < 5) {
+    selection.push(...scoredCartellone.slice(3, 3 + (5 - selection.length)));
+  }
+  if (selection.length < 5) {
+    selection.push(...scoredArrivo.slice(2, 2 + (5 - selection.length)));
+  }
+
+  return selection.slice(0, 5);
 }
 
 function getCoverImage(copertinaPath) {
@@ -236,8 +248,8 @@ function updateFeaturedDisplay(activeIndex) {
 }
 
 function renderHeroCard(film, score) {
-  const badge = score > 0 ? "Top della Settimana" : "Nuovo Arrivo";
-  const subBadge = score > 0 ? `${score} spettacoli` : "";
+  const badge = film.stato === 'InArrivo' ? 'In Arrivo' : (score > 0 ? 'Top della Settimana' : 'In Evidenza');
+  const subBadge = score > 0 ? `${score} spettacoli` : '';
   const programmazionePath = window.Routes?.getPath?.(window.Routes.NAMES.PROGRAMMAZIONE) || "/programmazione";
   const categorie = film.categorie || [];
   const title = film?.titolo || 'Film';
@@ -320,7 +332,7 @@ function renderHeroCard(film, score) {
 }
 
 function renderCompactCard(film, score, originalIndex) {
-  const badge = score > 0 ? "In Programmazione" : "Novità";
+  const badge = film.stato === 'InArrivo' ? 'In Arrivo' : 'In Evidenza';
   const title = film?.titolo || 'Film';
   const director = getDirectorName(film);
   const imageUrl = sanitizeUrl(getCoverImage(film.copertinaPath), '/assets/images/defaults/cover-default.jpg');

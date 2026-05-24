@@ -2625,3 +2625,62 @@ Migrare tutti i progetti CineBase da .NET 9 a .NET 10 senza toccare i package Nu
 | `tests/backend/Integration/CustomWebApplicationFactory.cs` | Modifica | `WebApplicationFactory<Program>` → `<FilmDbContext>` (fix CS0433) |
 | `backend/FilmAPI/Services/SeatHoldService.cs` | Modifica | `!` → null check espliciti (fix CS8602 ×4) |
 | `docs/project/dev_iteration/5.3/MigrazioneDotNet9To10.md` | Nuovo | Documento strategia migrazione |
+
+---
+
+## FASE 5.19 - Algoritmo selezione film in evidenza e fix layout home page
+
+### Scopo
+
+Migliorare il layout della home page e l'algoritmo di selezione dei film in evidenza perché mostri un mix bilanciato di film in programmazione (`InCartellone`) e film in uscita (`InArrivo`), invece di privilegiare i soli film senza show come accadeva prima.
+
+### Problemi originali
+
+1. **Layout `index.html`**: la griglia `#featured-grid` usava `grid lg:grid-cols-3`, creando un layout a 3 colonne su desktop che forzava le card compatte in una disposizione non ottimale con la hero card.
+2. **`getShows` senza `dateFrom`**: chiamare `getShows({ page: 1, pageSize: 100 })` restituiva i 100 show più vecchi (ordinati per `StartAtUtc` nel DB), quindi il filtro "prossimi 7 giorni" in `buildFeaturedSelection` trovava pochissimi show, annullando quasi tutti gli score.
+3. **Algoritmo cieco allo stato**: `buildFeaturedSelection` non distingueva tra `InArrivo` e `InCartellone` e ordinava tutti per data di rilascio quando lo score era 0, causando la prevalenza dei soli film senza show tra i 5 selezionati.
+
+### Attività
+
+#### Layout home page
+- `index.html`: `#featured-grid` da `grid lg:grid-cols-3 gap-6 lg:gap-4` a `flex flex-col gap-6`
+- `styles.css`: nuove classi `.featured-hero-card` (responsive: `h-[121vw]`, `min-h-[420px]`, `lg:h-[720px]`) e `.featured-side-card` (responsive: `h-[140px]` → `lg:h-[154px]`)
+- `home.js`: renderHeroCard ora include un riempimento blur dello sfondo (`animate-cinematic-pan`) per eliminare le barre laterali nere quando l'immagine non riempie l'area
+- `index.html`: `home.js` usa `grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4` per le card compatte sotto la hero
+
+#### Algoritmo `loadFeaturedFilms()`
+- Sostituite le 2 chiamate API con 3 chiamate parallele:
+  - `getFilms({ stato: 'InCartellone', pageSize: 100 })` — film attualmente in programmazione
+  - `getFilms({ stato: 'InArrivo', pageSize: 20 })` — film in uscita
+  - `getShows({ dateFrom: todayISO, pageSize: 300 })` — solo show da oggi in poi (non più show passati)
+- Aggiunto helper `unpack(response)` condiviso per 3 tipi di risposta
+
+#### Algoritmo `buildFeaturedSelection(inCartellone, inArrivo, shows)`
+- Separa i film per stato: `inCartellone` con score da show count, `inArrivo` ordinati per data di rilascio
+- Composizione finale: fino a 3 InCartellone + fino a 2 InArrivo, con riempimento incrociato se una categoria è vuota
+- Score calcolato solo sugli show con `startAtUtc` entro i prossimi 7 giorni
+
+#### Badge stato film
+- Hero card: se `film.stato === 'InArrivo'` → "In Arrivo", altrimenti "Top della Settimana" + conteggio spettacoli se score > 0, "In Evidenza" se score = 0
+- Card compatte: `film.stato === 'InArrivo'` → "In Arrivo", altrimenti "In Evidenza" (invece di "Novità" generico)
+
+### Criteri di accettazione
+
+- La pagina home mostra un mix bilanciato di film `InCartellone` e `InArrivo`
+- La hero card mostra il film con più show nei prossimi 7 giorni
+- Le card compatte accanto alla hero alternano badge "In Evidenza" (InCartellone) e "In Arrivo" (InArrivo)
+- Il layout a colonna singola verticale rende le card ben distanziate su ogni breakpoint
+
+### Esito
+
+- `frontend/CineBase.Web/wwwroot/index.html`: `#featured-grid` da grid 3-colonne a `flex flex-col`
+- `frontend/CineBase.Web/wwwroot/css/styles.css`: classi `featured-hero-card`, `animate-cinematic-pan`, `featured-side-card` con responsive heights
+- `frontend/CineBase.Web/wwwroot/js/pages/home.js`: refactoring `loadFeaturedFilms` (3 API calls), `buildFeaturedSelection` (mix InCartellone/InArrivo), `renderHeroCard` (blur fill cinematico + badge per stato), `renderCompactCard` (badge stato invece di basato su score)
+
+### File modificati
+
+| File | Modifica |
+| --- | --- |
+| `frontend/CineBase.Web/wwwroot/index.html` | Layout `#featured-grid` a colonna singola |
+| `frontend/CineBase.Web/wwwroot/css/styles.css` | Nuove classi hero/side-card, animazione cinematic-pan |
+| `frontend/CineBase.Web/wwwroot/js/pages/home.js` | Algoritmo selezione + badge stato film |

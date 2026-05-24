@@ -89,7 +89,23 @@ Riferimenti architetturali 5.2 che restano autorevoli:
 | FASE 5.16 - Hardening transizione FuoriCartellone: bloccare show su film rimossi dal cartellone | **Completata** | 2026-05-24 | ShowService/SeatHoldService bloccano create/update/plan/seatmap per film FuoriCartellone (400/410). FilmService.UpdateAsync restituisce 409 con `SHOW_ATTIVI` se show futuri senza `forceFuoriCartellone`. Nuovo `GET /films/{id}/show-count`. Frontend: modale conferma con conteggio show e re-invio con force. 6 test backend (FI10-FI15). Suite **566/566 PASS** backend, **47/47 PASS** browser |
 | FASE 5.17 - Fix UX: trama espandibile, favicon, paginazione account, search icon | **Completata** | 2026-05-24 | Trama scheda film con toggle "Continua a leggere" / "Mostra meno". Favicon SVG ciak brand-gold su 28 shell HTML. Paginazione ordini/biglietti già presente in profilo (PROFILE_PAGE_SIZE=5). Input search admin: `pl-10` per evitare overlap icona lente. Suite: **566/566 PASS** backend, **47/47 PASS** browser |
 | FASE 5.18 - Migrazione .NET 9 → .NET 10 (Percorso A) | **Completata** | 2026-05-24 | Cambio TFM `net10.0` su 4 progetti senza upgrade package (Pomelo 9.0.0 bloccato su EF Core 9.x). Fix CS0433: `WebApplicationFactory<FilmDbContext>`. Warning CS8602 → null check espliciti. Build: 0 Warning, 0 Error. Documento: [MigrazioneDotNet9To10.md](MigrazioneDotNet9To10.md) |
-| FASE 5.19 - Fix layout home: featured grid in colonna singola | **Completata** | 2026-05-24 | `index.html` `#featured-grid`: `grid lg:grid-cols-3` → `flex flex-col` per layout verticale uniforme su tutti i breakpoint |
+| FASE 5.19 - Algoritmo featured films e fix layout index.html | **Completata** | 2026-05-24 | `home.js` algoritmo rifatto: 3 API calls parallele (InCartellone + InArrivo + shows con `dateFrom`), `buildFeaturedSelection` distingue per stato (fino a 3 InCartellone + 2 InArrivo), badge "In Evidenza"/"In Arrivo" su stato film. `index.html` layout `flex flex-col`, `styles.css` nuove classi hero/side-card responsive + blur fill cinematico |
+
+## Completato in sessione 2026-05-24 (FASE 5.19 - Algoritmo selezione film in evidenza e layout home page)
+
+### Algoritmo featured selection
+- `frontend/CineBase.Web/wwwroot/js/pages/home.js` `loadFeaturedFilms()`: 3 chiamate API in parallelo — `getFilms({ stato: 'InCartellone' })`, `getFilms({ stato: 'InArrivo' })`, `getShows({ dateFrom: todayISO, pageSize: 300 })`; aggiunto helper condiviso `unpack(response)`
+- `home.js` `buildFeaturedSelection(inCartellone, inArrivo, shows)`: separazione per stato film (InCartellone con score da show count entro 7 giorni, InArrivo per data di rilascio), composizione mista (fino a 3 InCartellone + 2 InArrivo) con riempimento incrociato
+- `home.js` `renderHeroCard` e `renderCompactCard`: badge derivati da `film.stato` ("In Evidenza" / "In Arrivo" / "Top della Settimana") invece della vecchia logica basata su score
+
+### Layout index.html e stili CSS
+- `frontend/CineBase.Web/wwwroot/index.html`: `#featured-grid` da `grid lg:grid-cols-3` a `flex flex-col gap-6`; card compatte su `grid sm:grid-cols-2 lg:grid-cols-4`
+- `frontend/CineBase.Web/wwwroot/css/styles.css`: nuove classi `.featured-hero-card` (responsive: `h-[121vw]`, `min-h-[420px]`, `lg:h-[720px]`), `.featured-side-card` (responsive: `h-[140px]` → `lg:h-[154px]`), `.animate-cinematic-pan` (keyframe `scale(1.25)` con `translate`)
+- `home.js` `renderHeroCard`: aggiunto `<img>` blur fill (`blur-2xl opacity-40 animate-cinematic-pan`) per eliminare barre nere laterali su immagini non 16:9
+
+### Documentazione
+- `docs/project/dev_iteration/5.3/PianoDiLavoro.md`: aggiunta FASE 5.19 con Scopo, Problemi originali, Attività, Esito e File modificati
+- `docs/project/changelog.md`: voce 2026-05-24 FASE 5.19 con dettagli algoritmo, layout, CSS
 
 ## Completato in sessione 2026-05-23 (FASE 5.2 - Batch planner show multi-sala)
 
