@@ -551,4 +551,18 @@ function bindRevenueListeners() {
       infoTooltip.classList.add('hidden');
     });
   }
+
+  const helpBtn = document.getElementById('chart-help-btn');
+  const helpPanel = document.getElementById('chart-help-panel');
+  if (helpBtn && helpPanel) {
+    helpBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      helpPanel.classList.toggle('hidden');
+    });
+    document.addEventListener('click', (e) => {
+      if (!helpPanel.contains(e.target) && e.target !== helpBtn) {
+        helpPanel.classList.add('hidden');
+      }
+    });
+  }
 }

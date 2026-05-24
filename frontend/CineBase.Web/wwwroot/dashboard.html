@@ -208,7 +208,20 @@
                 <button id="chart-export-csv" type="button" class="btn-ghost text-xs px-2 py-1" title="Esporta come CSV">
                   <i class="fa-solid fa-file-csv"></i>
                 </button>
+                <button id="chart-help-btn" type="button" class="btn-ghost text-xs px-2 py-1" title="Scorciatoie e controlli">
+                  <i class="fa-solid fa-keyboard"></i>
+                </button>
               </div>
+            </div>
+            <div id="chart-help-panel" class="hidden mb-3 p-3 bg-brand-surface-container rounded-lg text-xs text-brand-on-surface space-y-1">
+              <p class="font-semibold text-sm mb-2">Scorciatoie e controlli</p>
+              <p><span class="inline-block w-6 text-center mr-2"><i class="fa-solid fa-up-right-and-down-left-from-center"></i></span> Trascina sul grafico per zoommare</p>
+              <p><span class="inline-block w-6 text-center mr-2"><i class="fa-solid fa-hand"></i></span> <kbd class="px-1 py-0.5 bg-brand-surface-container-lowest rounded border border-brand-outline-variant/20 text-xs">Shift</kbd> + trascina per spostarti</p>
+              <p><span class="inline-block w-6 text-center mr-2"><i class="fa-solid fa-rotate"></i></span> Rotellina mouse + <kbd class="px-1 py-0.5 bg-brand-surface-container-lowest rounded border border-brand-outline-variant/20 text-xs">Shift</kbd> per zoommare avanti/indietro</p>
+              <p><span class="inline-block w-6 text-center mr-2"><i class="fa-solid fa-arrows-to-circle"></i></span> Bottone <i class="fa-solid fa-arrows-to-circle"></i> per resettare lo zoom</p>
+              <p><span class="inline-block w-6 text-center mr-2"><i class="fa-solid fa-image"></i></span> Bottone <i class="fa-solid fa-image"></i> per esportare come PNG</p>
+              <p><span class="inline-block w-6 text-center mr-2"><i class="fa-solid fa-file-csv"></i></span> Bottone <i class="fa-solid fa-file-csv"></i> per esportare come CSV</p>
+              <p class="text-brand-on-surface-variant pt-1">Su mobile usa pinch-to-zoom e trascina con due dita per spostarti.</p>
             </div>
             <div class="revenue-chart-container relative w-full">
               <canvas id="revenue-trend-chart"></canvas>
