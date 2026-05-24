@@ -20,7 +20,7 @@ using Microsoft.Extensions.Options;
 
 namespace FilmAPI.Tests.Integration;
 
-public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyncLifetime
+public sealed class CustomWebApplicationFactory : WebApplicationFactory<FilmDbContext>, IAsyncLifetime
 {
     private readonly SqliteConnection _connection = new("DataSource=:memory:");
     private readonly FakeStripePaymentGateway _stripeGateway = new();

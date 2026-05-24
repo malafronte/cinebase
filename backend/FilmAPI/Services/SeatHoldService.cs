@@ -40,8 +40,14 @@ public class SeatHoldService : ISeatHoldService
         if (show.State == ShowState.Cancelled)
             throw new InvalidOperationException("Lo spettacolo è stato annullato. Non è possibile visualizzare o prenotare posti.");
 
+        if (show.Sala == null)
+            throw new InvalidOperationException("Dati sala non caricati per questo show.");
+
         if (!show.Sala.IsAttiva)
             throw new InvalidOperationException("La sala di questo show non è più attiva.");
+
+        if (show.Film == null)
+            throw new InvalidOperationException("Dati film non caricati per questo show.");
 
         if (show.Film.Stato == FilmStatus.FuoriCartellone)
             throw new InvalidOperationException("Questo film non è più in cartellone.");
@@ -167,8 +173,14 @@ public class SeatHoldService : ISeatHoldService
         if (show.State == ShowState.Cancelled)
             throw new InvalidOperationException("Lo spettacolo è stato annullato. Non è possibile prenotare posti.");
 
+        if (show.Sala == null)
+            throw new InvalidOperationException("Dati sala non caricati per questo show.");
+
         if (!show.Sala.IsAttiva)
             throw new InvalidOperationException("La sala di questo show non è più attiva.");
+
+        if (show.Film == null)
+            throw new InvalidOperationException("Dati film non caricati per questo show.");
 
         if (show.Film.Stato == FilmStatus.FuoriCartellone)
             throw new InvalidOperationException("Questo film non è più in cartellone.");

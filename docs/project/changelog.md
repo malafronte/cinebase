@@ -2,6 +2,25 @@
 
 ## 2026-05-24
 
+### Iterazione 5.3 - FASE 5.18 completata: migrazione .NET 9 → .NET 10 (Percorso A)
+
+#### Changed - TFM `net10.0` su 4 progetti senza upgrade package
+- `backend/FilmAPI/FilmAPI.csproj`, `backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj`, `frontend/CineBase.Web/CineBase.Web.csproj`, `tests/backend/FilmAPI.Tests.csproj`: `net9.0` → `net10.0`
+- Pomelo 9.0.0 + EF Core 9.0.11 conservati: compatibili con runtime .NET 10 per forward compatibility
+
+#### Fixed - CS0433 `Program` ambiguo
+- `tests/backend/Integration/CustomWebApplicationFactory.cs`: `WebApplicationFactory<Program>` → `WebApplicationFactory<FilmDbContext>` per risolvere l'ambiguità tra `Program` di CineBase.Web e FilmAPI
+
+#### Fixed - Warning CS8602 con null check espliciti
+- `backend/FilmAPI/Services/SeatHoldService.cs`: `show.Sala!.IsAttiva` / `show.Film!.Stato` → null check con `InvalidOperationException` descrittiva (approccio preferibile al `!`)
+
+#### Added - Documento strategia migrazione
+- `docs/project/dev_iteration/5.3/MigrazioneDotNet9To10.md`: dettaglio Percorso A, problematica CS0433, gestione warning, strategia futura per Percorso B (Pomelo 10)
+
+#### Verified
+- `dotnet build --verbosity minimal`: **0 Warning, 0 Error**
+- `dotnet test tests/backend`: **566/566 PASS** su runtime `net10.0`
+
 ### Iterazione 5.3 - FASE 5.17 completata: fix UX trama espandibile, favicon, paginazione account, search icon admin
 
 #### Added - Trama espandibile nella scheda film
