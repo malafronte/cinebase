@@ -261,7 +261,7 @@ async function apiFetch(endpoint, options = {}) {
       }
     }
 
-    throw { status: response.status, message, errors };
+    throw { status: response.status, message, errors, body: errorJson || {} };
   }
 
   if (response.status === 204) return null;
