@@ -183,7 +183,15 @@
           <!-- Trend Chart -->
           <div class="px-6 py-4 border-t border-brand-outline-variant/10">
             <div class="flex items-center justify-between mb-4">
-              <h3 class="text-sm font-semibold text-brand-on-surface">Andamento</h3>
+              <div class="flex items-center gap-2">
+                <h3 class="text-sm font-semibold text-brand-on-surface">Andamento</h3>
+                <span class="relative group">
+                  <i class="fa-solid fa-circle-info text-brand-on-surface-variant cursor-help"></i>
+                  <span class="absolute bottom-full left-0 mb-1 w-56 p-2 bg-brand-on-surface text-brand-surface text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-10">
+                    Mostra l'incasso per periodo. Le barre blu sono l'importo del periodo, la linea rossa è il totale cumulativo. "(in corso)" indica un periodo non ancora concluso.
+                  </span>
+                </span>
+              </div>
               <select id="revenue-granularity" class="ghost-input px-3 py-1.5 text-sm rounded-lg">
                 <option value="mensile">Mensile</option>
                 <option value="settimanale">Settimanale</option>

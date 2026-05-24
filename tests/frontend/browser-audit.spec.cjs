@@ -548,10 +548,11 @@ function buildState(options = {}) {
       incassoAnno: 18500.00
     },
     revenueTrend: [
-      { label: 'Jan', importo: 3200, cumulativo: 3200 },
-      { label: 'Feb', importo: 2800, cumulativo: 6000 },
-      { label: 'Mar', importo: 3500, cumulativo: 9500 },
-      { label: 'Apr', importo: 4200, cumulativo: 13700 }
+      { label: 'gen', importo: 3200, cumulativo: 3200 },
+      { label: 'feb', importo: 2800, cumulativo: 6000 },
+      { label: 'mar', importo: 3500, cumulativo: 9500 },
+      { label: 'apr', importo: 4200, cumulativo: 13700 },
+      { label: 'mag (in corso)', importo: 2200, cumulativo: 15900 }
     ],
     topFilms: [
       { filmId: 1, titolo: 'Il Padrino', incasso: 4500 },

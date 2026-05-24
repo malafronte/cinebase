@@ -176,13 +176,14 @@ public class DashboardStatsIntegrationTests : IClassFixture<CustomWebApplication
         var currentMonth = nowUtc.Month;
         var monthMap = new Dictionary<string, int>
         {
-            ["Jan"] = 1, ["Feb"] = 2, ["Mar"] = 3, ["Apr"] = 4, ["May"] = 5, ["Jun"] = 6,
-            ["Jul"] = 7, ["Aug"] = 8, ["Sep"] = 9, ["Oct"] = 10, ["Nov"] = 11, ["Dec"] = 12
+            ["gen"] = 1, ["feb"] = 2, ["mar"] = 3, ["apr"] = 4, ["mag"] = 5, ["giu"] = 6,
+            ["lug"] = 7, ["ago"] = 8, ["set"] = 9, ["ott"] = 10, ["nov"] = 11, ["dic"] = 12
         };
         foreach (var point in trend)
         {
-            if (monthMap.TryGetValue(point.Label, out var month))
-                Assert.True(month < currentMonth, $"Month {month} ({point.Label}) should be completed (< {currentMonth})");
+            var label = point.Label.Split(' ')[0];
+            if (monthMap.TryGetValue(label, out var month))
+                Assert.True(month <= currentMonth, $"Month {month} ({point.Label}) should be <= current ({currentMonth})");
         }
     }
 
@@ -211,7 +212,7 @@ public class DashboardStatsIntegrationTests : IClassFixture<CustomWebApplication
         Assert.NotNull(trend);
         Assert.All(trend, point =>
         {
-            Assert.Matches(@"^W\d{2}/\d{2}$", point.Label);
+            Assert.Matches(@"^\d+", point.Label);
             Assert.True(point.Importo >= 0);
             Assert.True(point.Cumulativo >= point.Importo);
         });

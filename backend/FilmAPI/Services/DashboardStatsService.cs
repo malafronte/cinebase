@@ -95,20 +95,20 @@ public class DashboardStatsService : IDashboardStatsService
 
     private async Task<List<DashboardRevenueTrendPointDTO>> GetMonthlyTrendAsync(IQueryable<Ordine> query, DateTime nowUtc)
     {
-        var yearStart = new DateTime(nowUtc.Year, 1, 1, 0, 0, 0, DateTimeKind.Utc);
-        var months = Enumerable.Range(1, nowUtc.Month - 1)
-            .Select(m => (
-                Start: new DateTime(nowUtc.Year, m, 1, 0, 0, 0, DateTimeKind.Utc),
-                End: new DateTime(nowUtc.Year, m, DateTime.DaysInMonth(nowUtc.Year, m), 23, 59, 59, DateTimeKind.Utc),
-                Label: new DateTime(nowUtc.Year, m, 1).ToString("MMM", System.Globalization.CultureInfo.InvariantCulture)
-            ))
-            .ToList();
-
+        var itCulture = System.Globalization.CultureInfo.GetCultureInfo("it-IT");
         decimal cumulativo = 0;
         var result = new List<DashboardRevenueTrendPointDTO>();
 
-        foreach (var (start, end, label) in months)
+        for (int m = 1; m <= nowUtc.Month; m++)
         {
+            var start = new DateTime(nowUtc.Year, m, 1, 0, 0, 0, DateTimeKind.Utc);
+            var end = m == nowUtc.Month
+                ? nowUtc
+                : new DateTime(nowUtc.Year, m, DateTime.DaysInMonth(nowUtc.Year, m), 23, 59, 59, DateTimeKind.Utc);
+
+            var monthName = itCulture.DateTimeFormat.GetAbbreviatedMonthName(m);
+            var label = m == nowUtc.Month ? $"{monthName} (in corso)" : monthName;
+
             var importo = await query
                 .Where(o => o.PaidAtUtc >= start && o.PaidAtUtc <= end)
                 .SumAsync(o => (decimal?)o.TotaleLordo) ?? 0m;
@@ -124,27 +124,48 @@ public class DashboardStatsService : IDashboardStatsService
     {
         var result = new List<DashboardRevenueTrendPointDTO>();
         var currentWeekStart = CurrentWeekStart(nowUtc);
+        var itCulture = System.Globalization.CultureInfo.GetCultureInfo("it-IT");
         decimal cumulativo = 0;
 
         var weekStart = new DateTime(nowUtc.Year, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         while (weekStart.DayOfWeek != DayOfWeek.Monday)
             weekStart = weekStart.AddDays(1);
 
-        while (weekStart < currentWeekStart)
+        while (weekStart <= nowUtc)
         {
-            var weekEnd = weekStart.AddDays(6).Date.AddHours(23).AddMinutes(59).AddSeconds(59);
-            if (weekEnd.Kind == DateTimeKind.Unspecified)
-                weekEnd = DateTime.SpecifyKind(weekEnd, DateTimeKind.Utc);
+            var isCurrentWeek = weekStart == currentWeekStart;
+            var weekEndDate = weekStart.AddDays(6);
+            var endForQuery = isCurrentWeek ? nowUtc : weekEndDate.Date.AddHours(23).AddMinutes(59).AddSeconds(59);
+            if (endForQuery.Kind == DateTimeKind.Unspecified)
+                endForQuery = DateTime.SpecifyKind(endForQuery, DateTimeKind.Utc);
 
             var importo = await query
-                .Where(o => o.PaidAtUtc >= weekStart && o.PaidAtUtc <= weekEnd)
+                .Where(o => o.PaidAtUtc >= weekStart && o.PaidAtUtc <= endForQuery)
                 .SumAsync(o => (decimal?)o.TotaleLordo) ?? 0m;
 
-            var label = $"W{weekStart:dd/MM}";
+            var startDay = weekStart.Day;
+            var endDay = isCurrentWeek ? nowUtc.Day : weekEndDate.Day;
+            var startMonthAbbr = itCulture.DateTimeFormat.GetAbbreviatedMonthName(weekStart.Month);
+
+            string label;
+            if (weekStart.Month != weekEndDate.Month && !isCurrentWeek)
+            {
+                var endMonthAbbr = itCulture.DateTimeFormat.GetAbbreviatedMonthName(weekEndDate.Month);
+                label = $"{startDay} {startMonthAbbr} - {endDay} {endMonthAbbr}";
+            }
+            else if (isCurrentWeek)
+            {
+                label = $"{startDay}-{endDay} {startMonthAbbr} (in corso)";
+            }
+            else
+            {
+                label = $"{startDay}-{endDay} {startMonthAbbr}";
+            }
 
             cumulativo = Math.Round(cumulativo + importo, 2);
             result.Add(new DashboardRevenueTrendPointDTO(label, Math.Round(importo, 2), cumulativo));
 
+            if (isCurrentWeek) break;
             weekStart = weekStart.AddDays(7);
         }
 
