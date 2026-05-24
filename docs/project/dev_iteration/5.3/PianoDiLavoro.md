@@ -52,6 +52,7 @@ Portare CineBase da uno stato "funzionante ma poco hardenizzato" a uno stato in 
 | FASE 5.13 - Riorganizzazione pagina admin registi: filtro per stato film, dropdown ordinamento funzionante e modale elenco film | **Completata** | 2026-05-24 | Default InCartellone, ord. cognome+nome, search combinata, FilmCount server-side, modale film con stato. Dropdown con id/value (`cartellone`,`recenti`,`nome_az`,`piu_film`). `CreatedAtUtc` su Regista con migrazione+backfill. `RegistiRecentiGiorni` su PlatformSettings. Suite: **541/541 PASS** backend, **46/46 PASS** browser |
 | FASE 5.14 - Dashboard admin: fix icone, grafici incassi e classifica film | **Completata** | 2026-05-24 | Fix icone, sezione Incassi con 5 card (corrente+precedente+delta %), grafico Chart.js barre+linea cumulativo con zoom/pan/esportazione PNG/CSV, tooltip info al click e pannello help scorciatoie, selettore cinema, classifica film top 10 con dropdown periodo indipendente, mese in corso visibile, label settimane in formato range giorno. Nuovo `DashboardStatsService` backend con calcoli UTC. 10 test backend (DS1-DS10) + Playwright. Suite: **551/551 PASS** backend, **46/46 PASS** browser |
 | FASE 5.15 - Test automatici per FASE 5.13–5.14 | **Completata** | 2026-05-24 | `RegistaIntegrationTests` (RG1-RG9): filtro InCartellone, ordinamenti, search+stato combinati, film list, FilmCount, no-cartellone vuoto. Playwright: nuovo test registi filter/sort/modal. Matrix: +6 stati `/admin/registi`, +4 stati `/admin`. Suite: **560/560 PASS** backend, **47/47 PASS** browser |
+| FASE 5.16 - Hardening transizione FuoriCartellone: bloccare show su film rimossi dal cartellone | **Pianificata** | — | Bloccare creazione/modifica show per film `FuoriCartellone` (ShowService), bloccare seat map (SeatHoldService → 410), endpoint `GET /films/{id}/show-count`, warning backend quando admin mette FuoriCartellone con show futuri, modale conferma frontend con conteggio show. ~12 task + 6 test pianificati |
 
 ---
 
@@ -2309,3 +2310,119 @@ Coprire con test automatici (backend e frontend) tutte le nuove funzionalità in
 - `dotnet test tests/backend/FilmAPI.Tests.csproj --verbosity minimal`: **560/560 PASS, 0 FAIL, 0 SKIP** (551 esistenti + 9 nuovi)
 - `npx playwright test -c ../../tests/frontend/playwright.config.cjs`: **47/47 PASS, 0 FAIL, 0 SKIP** (46 esistenti + 1 nuovo)
 - `node tests/frontend/validate-browser-audit-matrix.cjs`: **passed**, copertura 100% su tutte le 30 route
+
+---
+
+## FASE 5.16 - Hardening transizione FuoriCartellone: bloccare show su film rimossi dal cartellone
+
+## Scopo
+
+Rendere la transizione a `FuoriCartellone` realmente operativa con le stesse difese già applicate a `Sala.IsAttiva` in FASE 5.12. Oggi un admin può mettere un film `FuoriCartellone` senza alcun avviso, anche se ha decine di show futuri programmati, e può continuare a creare show su quel film. La programmazione pubblica già lo nasconde (FASE 5.7), ma i nuovi show e l'accesso diretto via seat map restano possibili.
+
+## Analisi del problema
+
+Lo stato `FilmStatus.FuoriCartellone` viene controllato in un solo punto:
+- `ProgrammazioneService` (FASE 5.7): le query pubbliche filtrano `f.Stato != FilmStatus.FuoriCartellone`
+
+**Non viene controllato in:**
+- `FilmService.UpdateAsync` — nessun avviso quando il film passa a `FuoriCartellone` con show futuri
+- `ShowService.CreateAsync` — puoi creare show su un film `FuoriCartellone`
+- `ShowService.UpdateAsync` — nessun controllo
+- `ShowService.PlanShowsAsync` — nessun controllo nel batch planner
+- `SeatHoldService.GetSeatMapAsync` — la seat map si carica normalmente, anche se il film è fuori cartellone
+- `SeatHoldService.CreateHoldAsync` — puoi prenotare posti
+- Nessun endpoint di conteggio show per film (esiste `GET /sale/{id}/show-count` ma non l'equivalente per film)
+
+**Analogia con FASE 5.12 (Sala.IsAttiva):**
+| Layer | FASE 5.12 | FASE 5.16 |
+|---|---|---|
+| ShowService.CreateAsync | Blocca `!sala.IsAttiva` → 400 | Bloccare `film.Stato == FuoriCartellone` → 400 |
+| ShowService.UpdateAsync | Blocca cambio sala disabilitata | Bloccare se film è FuoriCartellone |
+| ShowService.PlanShowsAsync | Blocca sale non attive | Bloccare film FuoriCartellone |
+| SeatHoldService | 410 Gone | 410 Gone |
+| Endpoint conteggio | `GET /sale/{id}/show-count` | `GET /films/{id}/show-count` |
+| Warning backend | Log in SalaService.UpdateAsync | Log in FilmService.UpdateAsync |
+| Modale frontend | sale.js con conteggio show | films.js con conteggio show |
+
+## Attività
+
+### Backend — Blocco operativo
+1. `ShowService.CreateAsync`: dopo il caricamento del film, aggiungere controllo `if (film.Stato == FilmStatus.FuoriCartellone) throw new InvalidOperationException("Impossibile creare show: il film non è più in cartellone.")`
+2. `ShowService.UpdateAsync`: aggiungere controllo `if (film.Stato == FilmStatus.FuoriCartellone) throw new InvalidOperationException("Impossibile modificare show: il film non è più in cartellone.")` — per paranoia: se il film è già FuoriCartellone, bloccare modifiche
+3. `ShowService.PlanShowsAsync`: per ogni film nel batch, verificare `film.Stato != FilmStatus.FuoriCartellone`; se trovato, segnalare conflitto nel `BatchShowPlanResultDTO`
+4. `SeatHoldService.GetSeatMapAsync`: dopo il caricamento del film via show, aggiungere controllo `if (film.Stato == FilmStatus.FuoriCartellone) throw new InvalidOperationException("Questo film non è più in cartellone.")` → mappato a `410 Gone` dall'endpoint
+5. `SeatHoldService.CreateHoldAsync`: stesso controllo (anche se irraggiungibile se già bloccata la seat map, per difesa in profondità)
+
+### Backend — Endpoint di conteggio show per film
+6. `FilmService`: nuovo metodo `GetShowCountAsync(int filmId)` che conta:
+   - `ShowFuturi` (StartAtUtc > now, State != Cancelled)
+   - `ShowTotali` (tutti gli show non cancellati)
+   - `HasBiglietti` (esistono Ordine paid per show di questo film)
+7. `IFilmService`: aggiungere `GetShowCountAsync`
+8. `FilmsEndpoints`: nuovo `GET /films/{filmId}/show-count` (PowerUserOrAdmin) che restituisce `FilmShowCountDTO`
+
+### Backend — Warning in transizione a FuoriCartellone
+9. `FilmService.UpdateAsync`: quando `dto.Stato == "FuoriCartellone"` e il film non era già FuoriCartellone:
+   - Contare gli show futuri via `_context.Shows.CountAsync(s => s.FilmId == id && s.StartAtUtc > DateTime.UtcNow && s.State != ShowState.Cancelled)`
+   - Se `showFuturi > 0`: loggare warning `"Film {FilmId} ({Titolo}) messo FuoriCartellone con {N} show futuri ancora programmati."`
+   - **NON bloccare l'operazione** — l'admin potrebbe dover rimuovere il film per motivi urgenti
+   - **NON auto-cancellare show** — l'admin deve decidere esplicitamente
+   - La transizione è permessa, ma i nuovi show saranno bloccati (punti 1-3 sopra)
+
+### Frontend
+10. `films.js`: nuova funzione `showFuoriCartelloneConfirmModal(filmId, showCount)` — quando l'admin seleziona "Fuori cartellone" nel dropdown stato:
+    - Se `showCount.showFuturi == 0`: nessun messaggio, cambio immediato
+    - Se `showCount.showFuturi > 0`: modale di conferma con messaggio esplicito:
+      > "Questo film ha **X show futuri** programmati. Mettendolo fuori cartellone:
+      > - **Non potrai più creare nuovi show** per questo film
+      > - Le prenotazioni per gli show esistenti saranno **bloccate** (seat map non accessibile)
+      > - Il film e i suoi show **scompariranno** dalle schedule pubbliche
+      > - I biglietti già emessi restano **validi**
+      > - Potrai **rimetterlo in cartellone** in qualsiasi momento e creare nuovi show.
+      > Vuoi procedere?"
+    - L'endpoint `GET /films/{id}/show-count` viene chiamato in background all'apertura del modale edit o al cambio del dropdown stato
+    - Pulsanti: "Annulla" / "Metti fuori cartellone"
+    - Se l'utente annulla, il dropdown stato torna al valore precedente
+11. `films.js`: `editFilm()` chiama `API.getFilmShowCount(id)` quando il modale si apre, salvando il conteggio; aggiunge listener `change` sul dropdown `#film-stato` che attiva il check quando si seleziona `FuoriCartellone`
+12. `films.js`: `setupFormSubmit()` — se lo stato selezionato è `FuoriCartellone` e la conferma non è stata ancora data (flag), blocca il submit e mostra la modale
+13. `films.html`: aggiungere modale `#fuori-cartellone-confirm-modal` con messaggio dinamico e pulsanti Annulla/Conferma
+
+### Test
+14. `FilmIntegrationTests.cs`: nuovi test per verificare:
+    - `FI10_UpdateToFuoriCartellone_WithFutureShows_LogsWarning` — loggato ma permesso
+    - `FI11_CreateShowOnFuoriCartelloneFilm_Returns400` — `ShowService.CreateAsync` bloccato
+    - `FI12_GetSeatMapForFuoriCartelloneFilm_Returns410` — seat map bloccata
+    - `FI13_GetShowCountForFilm_ReturnsCorrectCounts` — conteggio show
+    - `FI14_PlanShowsOnFuoriCartelloneFilm_ReturnsConflict` — batch planner bloccato
+    - `FI15_UpdateShowOnFuoriCartelloneFilm_Returns400` — modifica show bloccata
+15. `browser-audit.spec.cjs`: estendere mock `state.films` con `showCount`; rotta `GET /films/{id}/show-count`; nuovo test `films admin warns when setting FuoriCartellone with future shows` — verifica modale conferma con conteggio show
+
+## Criteri di accettazione
+
+- Non è possibile creare show per un film `FuoriCartellone` (`400 BadRequest`)
+- Non è possibile modificare show di un film `FuoriCartellone` (`400`)
+- Il batch planner rifiuta film `FuoriCartellone` con conflitto esplicito
+- La seat map di uno show per film `FuoriCartellone` restituisce `410 Gone`
+- Mettere un film `FuoriCartellone` con show futuri è permesso ma logga un warning backend
+- Il frontend mostra un modale di conferma con conteggio show futuri e descrizione delle conseguenze
+- Se l'admin annulla la modale, il dropdown stato torna al valore precedente e il form NON viene inviato
+- Rimettere un film `InCartellone` è immediato: nessun messaggio, gli show tornano visibili (non serve azione backend perché gli show non sono mai stati cancellati — basta che il film torni `InCartellone`)
+- I test esistenti non hanno regressioni
+- Il nuovo endpoint `GET /films/{id}/show-count` è protetto da `PowerUserOrAdmin`
+
+## File modificati
+
+| File | Tipo | Modifica |
+|------|------|----------|
+| `backend/FilmAPI/Services/ShowService.cs` | Modifica | Controllo `film.Stato == FuoriCartellone` in `CreateAsync`, `UpdateAsync`, `PlanShowsAsync` |
+| `backend/FilmAPI/Services/SeatHoldService.cs` | Modifica | Controllo `film.Stato == FuoriCartellone` in `GetSeatMapAsync` (→410 Gone), `CreateHoldAsync` |
+| `backend/FilmAPI/Services/FilmService.cs` | Modifica | `GetShowCountAsync`; warning log in `UpdateAsync` quando stato → FuoriCartellone |
+| `backend/FilmAPI/Services/IFilmService.cs` | Modifica | Nuovo metodo `GetShowCountAsync` |
+| `backend/FilmAPI/Endpoints/FilmsEndpoints.cs` | Modifica | Nuovo `GET /films/{id}/show-count`; mappatura 410 Gone da `SeatHoldService` |
+| `backend/FilmAPI/DTO/FilmDTO.cs` | Modifica | Nuovo DTO `FilmShowCountDTO` con `ShowFuturi`, `ShowTotali`, `HasBiglietti` |
+| `frontend/CineBase.Web/wwwroot/js/pages/films.js` | Modifica | Listener `change` su dropdown stato; modale conferma FuoriCartellone; chiamata API `getFilmShowCount` |
+| `frontend/CineBase.Web/wwwroot/films.html` | Modifica | Nuova modale `#fuori-cartellone-confirm-modal` con messaggio dinamico |
+| `frontend/CineBase.Web/wwwroot/js/api.js` | Modifica | `getFilmShowCount(filmId)` |
+| `tests/backend/Integration/FilmIntegrationTests.cs` | Modifica | 6 nuovi test (FI10-FI15) |
+| `tests/frontend/browser-audit.spec.cjs` | Modifica | Mock `GET /films/{id}/show-count`; nuovo test conferma FuoriCartellone |
+| `tests/frontend/browser-audit.matrix.cjs` | Modifica | Nuovi stati per `/admin/films` |
