@@ -313,7 +313,7 @@ dotnet test tests/FilmAPI.Tests.csproj --filter "FullyQualifiedName~Integration"
 
 # Tutti i test
 dotnet test tests/FilmAPI.Tests.csproj
-dotnet test claude-code-test.sln
+dotnet test CineBase.slnx
 ```
 
 Criterio accettazione:
@@ -343,4 +343,4 @@ Criterio accettazione:
 4. **Naming**: usa convenzione `MethodName_Scenario_ExpectedResult` per unit, e ID specifica (`R1_...`, `F3_...`) per integration
 5. Mantieni `Program.cs` con `public partial class Program;` e gestione `DB_USE_AUTODETECT`/`DB_SERVER_VERSION`
 6. Crea `CustomWebApplicationFactory` con `ResetDatabaseAsync` per isolamento test
-7. Verifica con `dotnet test tests/FilmAPI.Tests.csproj` e `dotnet test claude-code-test.sln`" 
+7. Verifica con `dotnet test tests/FilmAPI.Tests.csproj` e `dotnet test CineBase.slnx`" 

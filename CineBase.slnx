@@ -1,0 +1,20 @@
+<Solution>
+  <Configurations>
+    <Platform Name="Any CPU" />
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Folder Name="/backend/">
+    <Project Path="backend/FilmAPI/FilmAPI.csproj" />
+  </Folder>
+  <Folder Name="/backend/scripts/">
+    <Project Path="backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj" />
+  </Folder>
+  <Folder Name="/frontend/">
+    <Project Path="frontend/CineBase.Web/CineBase.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/" />
+  <Folder Name="/tests/backend/">
+    <Project Path="tests/backend/FilmAPI.Tests.csproj" />
+  </Folder>
+</Solution>

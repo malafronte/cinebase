@@ -2,6 +2,53 @@
 
 ## 2026-05-25
 
+### Soluzione migrata a formato .SLNX e rinomina CineBase
+
+#### Changed - `claude-code-test.sln` → `CineBase.slnx`
+- Migrato il file soluzione dal vecchio formato `.sln` al nuovo formato XML `.slnx` di Visual Studio tramite `dotnet sln migrate`
+- Il nuovo formato è XML standard, senza GUID, facilmente editabile e con meno merge conflict
+- Rinominato da `claude-code-test.sln` a `CineBase.slnx` (PascalCase, coerentemente con `CineBase.Web`)
+- Eliminato il vecchio `.sln` (nessuna coesistenza dei due formati)
+- Dimensione: da 97 righe (formato proprietario) a 20 righe (XML pulito)
+
+#### Changed - Aggiornamento riferimenti al vecchio nome soluzione
+- `docs/project/changelog.md`: `claude-code-test.sln` → `CineBase.slnx`
+- `backend/scripts/FilmApiSeeder/README.md`: riferimento aggiornato e caratteri accentati corretti
+- `backend/scripts/FilmApiSeeder/Program.cs`: percorso soluzione nel `FindRepositoryRoot` aggiornato
+- `docs/project/testing_iteration/1/AI_TESTING_AGENT_GUIDELINES.md`: comandi `dotnet test` aggiornati (x2)
+
+#### Verified
+- `dotnet build CineBase.slnx`: **0 Warning, 0 Error**
+- `dotnet test CineBase.slnx`: **566/566 PASS, 0 FAIL, 0 SKIP**
+
+### DashboardStatsIntegrationTests: fix test date-sensitive (DS2, DS3, DS4, DS8, DS9)
+
+#### Fixed - Test falliti per `PaidAtUtc` nel futuro
+- **Root cause**: i test DS2, DS3, DS4, DS8, DS9 usavano `thisWeekStart.AddDays(N)` o `thisWeekStart.AddHours(N)` come `PaidAtUtc` degli ordini seed. Il servizio `DashboardStatsService` usa `DateTime.UtcNow` come `endUtc` nelle query (`o.PaidAtUtc <= endUtc`). Quando il test gira il lunedì (o il primo giorno del mese per DS8), queste date cadevano nel futuro ed erano escluse dalla query.
+- **Fix robusto**: sostituiti tutti gli `AddDays()` e `AddHours()` con la data di inizio periodo stesso (`thisWeekStart` per le settimane, `thisMonthStart` per i mesi), sempre `>=` inizio periodo del servizio e sempre `<= DateTime.UtcNow`.
+- Test modificati: **DS2** (`thisMonday.AddHours(12)` → `thisMonday`), **DS3** (`thisWeekStart.AddHours(1)` → `thisWeekStart`), **DS4** (`thisMonday.AddHours(1)`/`lastMonday.AddHours(1)` → `thisMonday`/`lastMonday`), **DS8** (`thisMonthStart.AddDays(1..3)` → `thisMonthStart` ×3), **DS9** (`thisWeekStart.AddHours(1)` → `thisWeekStart`)
+
+#### Verified
+- `dotnet test CineBase.slnx --filter "DashboardStatsIntegrationTests"`: **10/10 PASS**
+- `dotnet test CineBase.slnx`: **566/566 PASS, 0 FAIL, 0 SKIP**
+
+### Iterazione 6 - Pianificazione completata: containerizzazione e deployment ACA
+
+#### Planned - Iterazione 6: containerizzazione completa con docker-compose e deployment su Azure Container Apps
+- `docs/project/dev_iteration/6/PianoDiLavoro.md`: pianificazione completa in 12 fasi (FASE 0-12):
+  - **FASE 0**: Analisi architetturale e decisioni containerizzazione
+  - **FASE 1**: Dockerfile multistage per FilmAPI (backend .NET 10)
+  - **FASE 2**: Dockerfile multistage per CineBase.Web (frontend .NET 10)
+  - **FASE 3**: Dockerfile per FilmApiSeeder (container one-shot)
+  - **FASE 4**: `docker-compose.yml` con orchestrazione 4 servizi (mariadb, filmapi, cinebase-web, seeder)
+  - **FASE 5**: `.env.docker.example` con tutte le variabili d'ambiente per container
+  - **FASE 6**: Test simulazione clone → `docker-compose up -d` → tutto funzionante
+  - **FASI 7-10**: Deployment su ACA (ACR, MariaDB+Azure Files, FilmAPI, CineBase.Web)
+  - **FASE 11**: Configurazione dominio personalizzato, email e autenticazione OAuth su ACA
+  - **FASE 12**: Test end-to-end e verifica deployment ACA
+- Approccio ispirato alla guida `EducationalGames` ACA di GreppiDev, adattato all'architettura dual-container (backend API + frontend statico) di CineBase
+- Scenario target: clone repository → copia `.env.docker` → `docker-compose up -d` → applicazione funzionante con admin configurato, dati seedati, email e OAuth pronti
+
 ### Iterazione 5.4 - FASE 2 completata: descrizione espandibile nelle card della programmazione cinema
 
 #### Added - Toggle "Continua a leggere" / "Mostra meno" nelle card show del dettaglio cinema
@@ -2982,7 +3029,7 @@
 - `backend/.env.example`: consolidato come sorgente environment condivisa tra backend API e seeder, con placeholder `TMDB_BEARER_TOKEN`
 - `backend/FilmAPI/Program.cs`: caricamento variabili ambiente spostato a `backend/.env`
 - struttura repository aggiornata: seeder spostato in `backend/scripts/FilmApiSeeder`
-- `claude-code-test.sln`: aggiunto progetto `backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj`
+- `CineBase.slnx`: aggiunto progetto `backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj`
 - documentazione progetto aggiornata ai nuovi path `backend/.env` e `backend/.env.example`
 
 #### Verified

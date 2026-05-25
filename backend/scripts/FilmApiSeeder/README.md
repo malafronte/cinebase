@@ -128,4 +128,4 @@ Il numero esatto di film e show puo variare in base ai dati restituiti da TMDB e
 - `--reset-shows` e `--reset-all` sono mutuamente esclusivi.
 - Senza `TMDB_BEARER_TOKEN` il seed non parte.
 - La run standard non elimina show esistenti gia protetti da ticketing o ordini; se ti serve riallineare completamente il palinsesto locale alla nuova logica, preferisci `--reset-shows --force`.
-- Il progetto e presente anche nella solution `claude-code-test.sln`, quindi puo essere eseguito direttamente da Visual Studio.
+- Il progetto è presente anche nella solution `CineBase.slnx`, quindi può essere eseguito direttamente da Visual Studio.

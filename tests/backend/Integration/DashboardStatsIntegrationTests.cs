@@ -70,7 +70,7 @@ public class DashboardStatsIntegrationTests : IClassFixture<CustomWebApplication
             var thisMonthStart = new DateTime(nowUtc.Year, nowUtc.Month, 1, 0, 0, 0, DateTimeKind.Utc);
             var prevMonthMid = thisMonthStart.AddMonths(-1).AddDays(10);
 
-            db.Ordini.Add(new Ordine { Id = 1, CodiceOrdine = "DS2-1", UserId = 1, ShowId = 1, CinemaId = 1, SalaId = 1, FilmId = 1, HoldToken = "h1", NumeroBiglietti = 2, TotaleLordo = 100m, ImportoCredito = 0, ImportoCarta = 100m, Stato = OrdineState.Paid, CreatedAtUtc = nowUtc, PaidAtUtc = thisMonday.AddHours(12) });
+            db.Ordini.Add(new Ordine { Id = 1, CodiceOrdine = "DS2-1", UserId = 1, ShowId = 1, CinemaId = 1, SalaId = 1, FilmId = 1, HoldToken = "h1", NumeroBiglietti = 2, TotaleLordo = 100m, ImportoCredito = 0, ImportoCarta = 100m, Stato = OrdineState.Paid, CreatedAtUtc = nowUtc, PaidAtUtc = thisMonday });
             db.Ordini.Add(new Ordine { Id = 2, CodiceOrdine = "DS2-2", UserId = 1, ShowId = 1, CinemaId = 1, SalaId = 1, FilmId = 1, HoldToken = "h2", NumeroBiglietti = 1, TotaleLordo = 50m, ImportoCredito = 0, ImportoCarta = 50m, Stato = OrdineState.Paid, CreatedAtUtc = nowUtc, PaidAtUtc = lastMonday.AddHours(12) });
             db.Ordini.Add(new Ordine { Id = 3, CodiceOrdine = "DS2-3", UserId = 1, ShowId = 1, CinemaId = 1, SalaId = 1, FilmId = 1, HoldToken = "h3", NumeroBiglietti = 1, TotaleLordo = 200m, ImportoCredito = 0, ImportoCarta = 200m, Stato = OrdineState.Paid, CreatedAtUtc = nowUtc, PaidAtUtc = prevMonthMid });
 
@@ -98,7 +98,7 @@ public class DashboardStatsIntegrationTests : IClassFixture<CustomWebApplication
         {
             await SeedBaseAsync(db);
 
-            db.Ordini.Add(new Ordine { Id = 1, CodiceOrdine = "DS3-1", UserId = 1, ShowId = 1, CinemaId = 1, SalaId = 1, FilmId = 1, HoldToken = "h1", NumeroBiglietti = 1, TotaleLordo = 100m, ImportoCredito = 0, ImportoCarta = 100m, Stato = OrdineState.Paid, CreatedAtUtc = nowUtc, PaidAtUtc = thisWeekStart.AddDays(1) });
+            db.Ordini.Add(new Ordine { Id = 1, CodiceOrdine = "DS3-1", UserId = 1, ShowId = 1, CinemaId = 1, SalaId = 1, FilmId = 1, HoldToken = "h1", NumeroBiglietti = 1, TotaleLordo = 100m, ImportoCredito = 0, ImportoCarta = 100m, Stato = OrdineState.Paid, CreatedAtUtc = nowUtc, PaidAtUtc = thisWeekStart });
             db.Ordini.Add(new Ordine { Id = 2, CodiceOrdine = "DS3-2", UserId = 1, ShowId = 4, CinemaId = 2, SalaId = 2, FilmId = 1, HoldToken = "h2", NumeroBiglietti = 1, TotaleLordo = 200m, ImportoCredito = 0, ImportoCarta = 200m, Stato = OrdineState.Paid, CreatedAtUtc = nowUtc, PaidAtUtc = thisWeekStart.AddDays(1) });
 
             await db.SaveChangesAsync();
@@ -126,8 +126,8 @@ public class DashboardStatsIntegrationTests : IClassFixture<CustomWebApplication
         {
             await SeedBaseAsync(db);
 
-            var curr = thisMonday.AddDays(1).AddHours(12);
-            var prev = lastMonday.AddDays(2).AddHours(12);
+            var curr = thisMonday;
+            var prev = lastMonday;
             db.Ordini.Add(new Ordine { Id = 1, CodiceOrdine = "DS4-1", UserId = 1, ShowId = 1, CinemaId = 1, SalaId = 1, FilmId = 1, HoldToken = "h1", NumeroBiglietti = 2, TotaleLordo = 200m, ImportoCredito = 0, ImportoCarta = 200m, Stato = OrdineState.Paid, CreatedAtUtc = curr, PaidAtUtc = curr });
             db.Ordini.Add(new Ordine { Id = 2, CodiceOrdine = "DS4-2", UserId = 1, ShowId = 1, CinemaId = 1, SalaId = 1, FilmId = 1, HoldToken = "h2", NumeroBiglietti = 1, TotaleLordo = 100m, ImportoCredito = 0, ImportoCarta = 100m, Stato = OrdineState.Paid, CreatedAtUtc = prev, PaidAtUtc = prev });
 
@@ -262,9 +262,9 @@ public class DashboardStatsIntegrationTests : IClassFixture<CustomWebApplication
             await SeedBaseAsync(db);
 
             db.Ordini.AddRange(
-                new Ordine { Id = 1, CodiceOrdine = "DS8-1", UserId = 1, ShowId = 1, CinemaId = 1, SalaId = 1, FilmId = 1, HoldToken = "h1", NumeroBiglietti = 2, TotaleLordo = 200m, ImportoCredito = 0, ImportoCarta = 200m, Stato = OrdineState.Paid, CreatedAtUtc = nowUtc, PaidAtUtc = thisMonthStart.AddDays(1) },
-                new Ordine { Id = 2, CodiceOrdine = "DS8-2", UserId = 1, ShowId = 2, CinemaId = 1, SalaId = 1, FilmId = 2, HoldToken = "h2", NumeroBiglietti = 1, TotaleLordo = 500m, ImportoCredito = 0, ImportoCarta = 500m, Stato = OrdineState.Paid, CreatedAtUtc = nowUtc, PaidAtUtc = thisMonthStart.AddDays(2) },
-                new Ordine { Id = 3, CodiceOrdine = "DS8-3", UserId = 1, ShowId = 3, CinemaId = 1, SalaId = 1, FilmId = 3, HoldToken = "h3", NumeroBiglietti = 1, TotaleLordo = 350m, ImportoCredito = 0, ImportoCarta = 350m, Stato = OrdineState.Paid, CreatedAtUtc = nowUtc, PaidAtUtc = thisMonthStart.AddDays(3) }
+                new Ordine { Id = 1, CodiceOrdine = "DS8-1", UserId = 1, ShowId = 1, CinemaId = 1, SalaId = 1, FilmId = 1, HoldToken = "h1", NumeroBiglietti = 2, TotaleLordo = 200m, ImportoCredito = 0, ImportoCarta = 200m, Stato = OrdineState.Paid, CreatedAtUtc = nowUtc, PaidAtUtc = thisMonthStart },
+                new Ordine { Id = 2, CodiceOrdine = "DS8-2", UserId = 1, ShowId = 2, CinemaId = 1, SalaId = 1, FilmId = 2, HoldToken = "h2", NumeroBiglietti = 1, TotaleLordo = 500m, ImportoCredito = 0, ImportoCarta = 500m, Stato = OrdineState.Paid, CreatedAtUtc = nowUtc, PaidAtUtc = thisMonthStart },
+                new Ordine { Id = 3, CodiceOrdine = "DS8-3", UserId = 1, ShowId = 3, CinemaId = 1, SalaId = 1, FilmId = 3, HoldToken = "h3", NumeroBiglietti = 1, TotaleLordo = 350m, ImportoCredito = 0, ImportoCarta = 350m, Stato = OrdineState.Paid, CreatedAtUtc = nowUtc, PaidAtUtc = thisMonthStart }
             );
 
             await db.SaveChangesAsync();
@@ -293,7 +293,7 @@ public class DashboardStatsIntegrationTests : IClassFixture<CustomWebApplication
         {
             await SeedBaseAsync(db);
 
-            db.Ordini.Add(new Ordine { Id = 1, CodiceOrdine = "DS9-1", UserId = 1, ShowId = 1, CinemaId = 1, SalaId = 1, FilmId = 1, HoldToken = "h1", NumeroBiglietti = 1, TotaleLordo = 300m, ImportoCredito = 0, ImportoCarta = 300m, Stato = OrdineState.Paid, CreatedAtUtc = nowUtc, PaidAtUtc = thisWeekStart.AddDays(1).AddHours(12) });
+            db.Ordini.Add(new Ordine { Id = 1, CodiceOrdine = "DS9-1", UserId = 1, ShowId = 1, CinemaId = 1, SalaId = 1, FilmId = 1, HoldToken = "h1", NumeroBiglietti = 1, TotaleLordo = 300m, ImportoCredito = 0, ImportoCarta = 300m, Stato = OrdineState.Paid, CreatedAtUtc = nowUtc, PaidAtUtc = thisWeekStart });
 
             var prevMonthDate = new DateTime(nowUtc.Year, nowUtc.Month, 1).AddMonths(-1).AddDays(10);
             db.Ordini.Add(new Ordine { Id = 2, CodiceOrdine = "DS9-2", UserId = 1, ShowId = 1, CinemaId = 1, SalaId = 1, FilmId = 1, HoldToken = "h2", NumeroBiglietti = 1, TotaleLordo = 100m, ImportoCredito = 0, ImportoCarta = 100m, Stato = OrdineState.Paid, CreatedAtUtc = prevMonthDate, PaidAtUtc = prevMonthDate });

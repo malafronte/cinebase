@@ -926,7 +926,7 @@ internal static class Program
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory is not null)
         {
-            var solutionPath = Path.Combine(directory.FullName, "claude-code-test.sln");
+            var solutionPath = Path.Combine(directory.FullName, "CineBase.slnx");
             if (File.Exists(solutionPath))
             {
                 return directory.FullName;

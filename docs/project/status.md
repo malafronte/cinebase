@@ -3,13 +3,15 @@
 Data aggiornamento: 2026-05-25
 
 ## Branch di lavoro
-- `dev_iteration_5_4` (iterazione 5.4 - ottimizzazione performance frontend)
+- `main` (corrente — migrazione .sln → .slnx, rinomina CineBase, fix test DashboardStats)
+- `dev_iteration_5_4` (iterazione 5.4 - ottimizzazione performance frontend, mergiato su main)
 - `dev_iteration_5` (iterazione 5 - autenticazione e identità)
 - `dev_iteration_5_1` (iterazione 5.1 - MPA SEO-friendly, clean URLs, `/api` namespace)
 - `dev_iteration_5_2` (iterazione 5.2 - riallineamento API-first, cleanup compat layer e strategia static-first)
 
 ## Pianificazione successiva
 
+- **Iterazione 6** pianificata in `docs/project/dev_iteration/6/PianoDiLavoro.md` (12 fasi: containerizzazione docker-compose + deployment ACA)
 - Iterazione 5.3 pianificata in `docs/project/dev_iteration/5.3/PianoDiLavoro.md`
 - Chiusura requisiti e threat model 5.3 in `docs/project/dev_iteration/5.3/FASE0_ChiusuraRequisitiEThreatModel.md`
 - Chiusura FASE 1 5.3 in `docs/project/dev_iteration/5.3/FASE1_RiduzioneSuperficieXssERimozionePatternDomPericolosi.md`
@@ -58,6 +60,24 @@ Riferimenti architetturali 5.2 che restano autorevoli:
 
 - Iterazione 5.4 pianificata in `docs/project/dev_iteration/5.4/PianoDiLavoro.md`
 - FASE 1 5.4: caricamento non bloccante pagina `/cinema`
+
+## Stato Iterazione 6 — Containerizzazione e deployment ACA
+
+| Fase | Stato | Data | Note |
+| --- | --- | --- | --- |
+| FASE 0 - Analisi architetturale e decisioni containerizzazione | **Pianificata** | — | Deliverable: analisi multi-stage, porte, volumi, healthcheck, strategia seeder |
+| FASE 1 - Dockerfile FilmAPI (backend multistage) | **Pianificata** | — | Backend .NET 10 con MariaDB, JWT, CORS, Stripe, OAuth, SMTP |
+| FASE 2 - Dockerfile CineBase.Web (frontend multistage) | **Pianificata** | — | Frontend .NET 10 con static files, clean URLs, security headers |
+| FASE 3 - Dockerfile FilmApiSeeder (one-shot) | **Pianificata** | — | Seeder console app per popolare database con TMDB |
+| FASE 4 - docker-compose.yml e orchestrazione locale | **Pianificata** | — | Orchestrazione 4 servizi con volumi, reti, healthcheck |
+| FASE 5 - .env.docker e configurazione ambiente containerizzato | **Pianificata** | — | Template .env.docker.example, gestione segreti, DotNetEnv compatibilità |
+| FASE 6 - Test e verifica docker-compose (clone simulato) | **Pianificata** | — | Simulazione clone da zero, verifica funzionamento completo |
+| FASE 7 - Preparazione ACA: ACR e push immagini | **Pianificata** | — | Azure Container Registry, build e push immagini Docker |
+| FASE 8 - Deployment ACA: MariaDB e Azure Files | **Pianificata** | — | ACA environment, Azure Files per persistenza DB |
+| FASE 9 - Deployment ACA: FilmAPI backend | **Pianificata** | — | Backend con ingress esterno, segreti, Data Protection condivisa |
+| FASE 10 - Deployment ACA: CineBase.Web frontend | **Pianificata** | — | Frontend con ingress esterno, API_BASE_URL configurabile |
+| FASE 11 - Configurazione dominio, email e autenticazione su ACA | **Pianificata** | — | Dominio personalizzato, certificato gestito, OAuth redirect URI, SMTP |
+| FASE 12 - Test e verifica deployment ACA | **Pianificata** | — | Test end-to-end dell'applicazione completa su ACA |
 
 ## Stato Iterazione 5.4
 
