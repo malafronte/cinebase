@@ -2,6 +2,18 @@
 
 ## 2026-05-25
 
+### Iterazione 5.4 - FASE 2 completata: descrizione espandibile nelle card della programmazione cinema
+
+#### Added - Toggle "Continua a leggere" / "Mostra meno" nelle card show del dettaglio cinema
+- `frontend/CineBase.Web/wwwroot/js/pages/my-cinemas.js` (`renderSchedule`): ogni card film nella programmazione cinema ha ora due paragrafi descrizione (uno collapsed con `line-clamp-2`, uno expanded nascosto) e un pulsante toggle. Dopo il render, viene rilevato l'overflow (`scrollHeight > clientHeight`) e il pulsante "Continua a leggere..." viene mostrato solo se il testo eccede le 2 righe.
+- Il pattern è lo stesso già adottato in `scheda-film.js` (FASE 5.17 della 5.3) per la trama della scheda film.
+
+#### Changed - Backend invia la descrizione completa senza troncamento
+- `backend/FilmAPI/Services/ProgrammazioneService.cs`: rimosso il troncamento a 200 caratteri di `DescrizioneEstratto` (prima `Substring(0, 200) + "..."`). Ora il backend invia la `DescrizioneLunga` completa, delegando al frontend il troncamento visivo via CSS `line-clamp-2` e il toggle JS.
+
+#### Root cause
+- Il backend troncava `DescrizioneLunga` a 200 caratteri prima di inviarla come `descrizioneEstratto`, rendendo il testo sempre troppo corto per attivare il toggle "Continua a leggere" nel frontend. Il toggle funziona ma non appariva mai perché il testo non superava mai le 2 righe.
+
 ### Iterazione 5.4 - FASE 1 completata: caricamento non bloccante pagina /cinema
 
 #### Fixed - Geolocalizzazione non blocca più il caricamento della lista cinema

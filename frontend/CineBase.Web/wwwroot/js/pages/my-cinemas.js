@@ -616,10 +616,22 @@ function renderSchedule() {
     content.appendChild(title);
 
     if (descrizione) {
-      const description = document.createElement('p');
-      description.className = 'text-sm text-brand-on-surface-variant line-clamp-2 mb-3';
-      description.textContent = descrizione;
-      content.appendChild(description);
+      const collapsed = document.createElement('p');
+      collapsed.className = 'text-sm text-brand-on-surface-variant line-clamp-2 mb-1 film-desc-collapsed';
+      collapsed.textContent = descrizione;
+
+      const expanded = document.createElement('p');
+      expanded.className = 'hidden text-sm text-brand-on-surface-variant mb-1 film-desc-expanded';
+      expanded.textContent = descrizione;
+
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'hidden text-brand-gold hover:text-brand-gold-light text-xs underline cursor-pointer film-desc-toggle mb-2';
+      toggle.textContent = 'Continua a leggere...';
+
+      content.appendChild(collapsed);
+      content.appendChild(expanded);
+      content.appendChild(toggle);
     }
 
       content.appendChild(showsContent);
@@ -628,6 +640,27 @@ function renderSchedule() {
   });
 
   container.replaceChildren(fragment);
+
+  container.querySelectorAll('.film-desc-toggle').forEach(toggle => {
+    const parent = toggle.parentElement;
+    const collapsed = parent.querySelector('.film-desc-collapsed');
+    const expanded = parent.querySelector('.film-desc-expanded');
+    if (!collapsed || !expanded) return;
+    if (collapsed.scrollHeight > collapsed.clientHeight) {
+      toggle.classList.remove('hidden');
+      toggle.addEventListener('click', () => {
+        if (expanded.classList.contains('hidden')) {
+          collapsed.classList.add('hidden');
+          expanded.classList.remove('hidden');
+          toggle.textContent = 'Mostra meno';
+        } else {
+          collapsed.classList.remove('hidden');
+          expanded.classList.add('hidden');
+          toggle.textContent = 'Continua a leggere...';
+        }
+      });
+    }
+  });
 
   container.querySelectorAll('.show-time-btn').forEach(btn => {
     btn.addEventListener('click', () => {

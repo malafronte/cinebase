@@ -361,9 +361,7 @@ public class ProgrammazioneService : IProgrammazioneService
             var filmShows = shows.Where(s => s.FilmId == film.Id).ToList();
             var descriptionExtract = string.IsNullOrWhiteSpace(film.DescrizioneLunga)
                 ? null
-                : film.DescrizioneLunga.Length > 200
-                    ? film.DescrizioneLunga.Substring(0, 200) + "..."
-                    : film.DescrizioneLunga;
+                : film.DescrizioneLunga;
 
             var filmDto = new CinemaScheduleFilmDTO
             {

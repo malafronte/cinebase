@@ -64,6 +64,7 @@ Riferimenti architetturali 5.2 che restano autorevoli:
 | Fase | Stato | Data | Note |
 | --- | --- | --- | --- |
 | FASE 1 - Caricamento non bloccante pagina /cinema | **Completata** | 2026-05-25 | `restoreUserLocationFromPreference()` e `loadCinemaList()` ora in parallelo; i cinema appaiono subito, l'ordinamento per distanza arriva dopo se la geolocalizzazione è disponibile |
+| FASE 2 - Descrizione espandibile card programmazione cinema | **Completata** | 2026-05-25 | Toggle "Continua a leggere" / "Mostra meno" nelle card show del dettaglio cinema; backend invia descrizione completa senza troncamento a 200 caratteri |
 
 ## Stato Iterazione 5.3
 
