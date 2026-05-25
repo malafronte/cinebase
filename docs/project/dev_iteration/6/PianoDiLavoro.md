@@ -1,657 +1,744 @@
 # Piano di Lavoro - Iterazione 6
 
-Autore: OpenCode
+Autore: OpenCode con ChatGPT-5.4 xHigh
 
 ## Obiettivo
 
-Containerizzare completamente l'applicazione CineBase (backend FilmAPI, frontend CineBase.Web, seeder FilmApiSeeder) e orchestrare i servizi tramite docker-compose secondo best practices. Successivamente, effettuare il deployment dell'applicazione containerizzata su Azure Container Apps (ACA) con persistenza dati, segreti gestiti e dominio personalizzato.
+Portare CineBase a uno stato in cui:
+
+- esista una topologia locale completamente containerizzata, avviabile in modo riproducibile tramite `docker compose up -d`, senza dipendere dal database locale già presente sulla macchina dello sviluppatore;
+- backend `FilmAPI`, frontend `CineBase.Web` e `FilmApiSeeder` siano eseguibili come container con Dockerfile multistage e configurazione coerente con le best practices operative;
+- il bootstrap locale produca un'app utilizzabile con database inizializzato, account admin creato, dati seedati e servizi accessori di sviluppo pronti;
+- l'applicazione containerizzata sia distribuibile su Azure Container Apps (ACA) con artefatti, configurazione e verifiche adattate all'architettura reale di CineBase;
+- il piano operativo sia abbastanza dettagliato da guidare sia l'implementazione sia la validazione finale, senza lasciare ambiguità sui file da toccare, sui criteri di accettazione e sui test da sviluppare.
 
 ## Decisioni Guida della 6
 
-- Il database MariaDB è già containerizzato nel setup locale; l'obiettivo è portare anche backend, frontend e seeder in container con Dockerfile multistage;
-- docker-compose deve simulare uno scenario realistico: un utente clona il repository, esegue `docker-compose up -d` e tutto deve funzionare con account admin configurato, servizi e-mail pronti, autenticazione con provider esterni configurata, dati del seeder già inseriti, senza dipendere dall'istanza locale di MariaDB;
-- il database parte vuoto e viene popolato dal seeder; non si monta il volume dati dell'istanza locale esistente;
-- i Dockerfile devono essere multistage (build + runtime) per minimizzare la dimensione delle immagini;
-- il deployment ACA segue un approccio analogo a quello documentato per `EducationalGames`, adattato all'architettura dual-container (backend API + frontend statico) di CineBase;
-- il backend FilmAPI funge da API server e media server; il frontend CineBase.Web serve i file statici e le pagine HTML con clean URLs;
-- i segreti (JWT, SMTP, OAuth, Stripe, TMDB) vanno gestiti tramite variabili d'ambiente in docker-compose e come segreti ACA in produzione;
-- per ACA, si sfrutta Azure Files per la persistenza dei dati MariaDB e per la condivisione delle Data Protection Keys di ASP.NET Core tra repliche.
+- il target locale della 6 è un setup `clone-and-run` realmente riproducibile: il compose base non deve appoggiarsi a bind mount del database locale esistente né a porte host già occupate dal MariaDB di sviluppo;
+- il compose base includerà `mariadb`, `filmapi`, `cinebase-web`, `seeder` e un servizio SMTP locale di sviluppo come `mailpit`, così i flussi email sono verificabili senza dipendere subito da un relay esterno;
+- il database del compose partirà da volume Docker named pulito; l'utente deve poter distruggere e ricreare tutto con `docker compose down -v` e `docker compose up -d` ottenendo sempre uno stato coerente;
+- il backend deve diventare self-bootstrapping: prima applica le migrazioni EF Core, poi esegue il `DataSeeder` idempotente, e solo dopo deve risultare `ready`;
+- il `FilmApiSeeder` non deve dipendere dalla presenza della root Git o del file `backend/.env` dentro il container; deve funzionare con sole variabili d'ambiente e deve supportare una modalità snapshot/offline per soddisfare il requisito di bootstrap realistico da clone repository;
+- il frontend non deve più dipendere da un `runtime-config.js` statico hardcoded su `localhost`; la configurazione runtime deve essere generata dal server ASP.NET in base alle env var del container;
+- nei container il database server version deve essere esplicito e `DB_USE_AUTODETECT` deve essere disabilitato di default, per evitare dipendenze premature dal DB durante il bootstrap dell'applicazione;
+- la persistenza locale deve coprire almeno i dati MariaDB e gli upload media modificabili a runtime; la persistenza ACA deve coprire almeno MariaDB e media caricati;
+- l'autenticazione esterna reale con Google e Microsoft, così come Stripe e SMTP reale, non può essere materializzata dal solo repository senza segreti di terze parti: il piano deve quindi distinguere tra bootstrap locale zero-crash e validazione end-to-end con credenziali reali;
+- per ACA si segue l'approccio della guida `EducationalGames`, ma adattandolo a CineBase: due container app pubbliche separate (`FilmAPI` e `CineBase.Web`), database containerizzato interno, seeder come job, storage persistente Azure Files, manifest e script di deploy versionati;
+- per il pull da ACR su ACA si preferisce Managed Identity con ruolo `AcrPull`; l'uso dell'admin user di ACR va mantenuto solo come fallback documentato, non come percorso primario;
+- `Data Protection` condivisa e `session affinity` non vanno introdotte per imitazione della guida di riferimento: vanno abilitate solo se la FASE 0 conferma un bisogno concreto nel modello auth attuale di CineBase.
+
+## Sintesi di Consolidamento delle Proposte
+
+- `proposal1` porta una buona copertura end-to-end del percorso locale + ACA, con fasi chiare su Dockerfile, compose, `.env.docker.example` e verifiche operative.
+- `proposal2` è utile per l'impostazione `12-factor`, per l'attenzione a segreti, utente non-root, storage esterno e robustezza cloud.
+- `proposal3` è la base migliore per il piano definitivo perché è la più allineata al codice reale: riconosce `runtime-config.js`, il seeder come progetto separato, i media upload, l'architettura `direct-backend`, il job ACA e la struttura test.
+- il piano definitivo aggiunge correzioni che nelle tre proposte mancavano o erano solo accennate: root `.dockerignore` condiviso, disattivazione di `ServerVersion.AutoDetect` nei container, migrazioni prima del `DataSeeder`, compatibilità del seeder senza repository root, SMTP locale senza autenticazione obbligatoria, niente porta host MariaDB nel compose base, seed snapshot/offline per il clone-and-run, distinzione esplicita tra integrazioni locali simulate e integrazioni cloud con credenziali reali.
 
 ## Stato Avanzamento Fasi
 
 | Fase | Stato | Note |
 | --- | --- | --- |
-| FASE 0 - Analisi architetturale e decisioni containerizzazione | **Da avviare** | Deliverable: documento di analisi con decisioni su multi-stage, porte, volumi, variabili d'ambiente, wait-for-it e strategia seeder |
-| FASE 1 - Dockerfile FilmAPI (backend multistage) | **Da avviare** | Backend .NET 10 con MariaDB, JWT, CORS, Stripe, OAuth, SMTP |
-| FASE 2 - Dockerfile CineBase.Web (frontend multistage) | **Da avviare** | Frontend .NET 10 con static files, clean URLs, security headers |
-| FASE 3 - Dockerfile FilmApiSeeder (one-shot) | **Da avviare** | Seeder console app per popolare il database con TMDB |
-| FASE 4 - docker-compose.yml e orchestrazione locale | **Da avviare** | Orchestrazione 4 servizi: mariadb, filmapi, cinebase-web, seeder |
-| FASE 5 - .env.docker e configurazione ambiente containerizzato | **Da avviare** | File .env.docker con tutte le variabili, gestione segreti, override per container |
-| FASE 6 - Test e verifica docker-compose (clone simulato) | **Da avviare** | Simulazione clone da zero e verifica funzionamento completo |
-| FASE 7 - Preparazione ACA: ACR e push immagini | **Da avviare** | Azure Container Registry, build e push immagini |
-| FASE 8 - Deployment ACA: MariaDB e Azure Files | **Da avviare** | ACA environment, Azure Files per persistenza DB |
-| FASE 9 - Deployment ACA: FilmAPI backend | **Da avviare** | Backend con ingress esterno, segreti, variabili d'ambiente |
-| FASE 10 - Deployment ACA: CineBase.Web frontend | **Da avviare** | Frontend con ingress esterno, variabili d'ambiente per backend URL |
-| FASE 11 - Configurazione dominio, email e autenticazione su ACA | **Da avviare** | Dominio personalizzato, certificato gestito, redirect URI OAuth, SMTP |
-| FASE 12 - Test e verifica deployment ACA | **Da avviare** | Test end-to-end dell'applicazione su ACA |
+| FASE 0 - Analisi architetturale e chiusura decisioni | **Da avviare** | Deliverable: `docs/project/dev_iteration/6/FASE0_AnalisiArchitetturaleEChiusuraDecisioni.md`; chiusura su bootstrap DB, seed offline, `runtime-config.js`, email locale, storage e topologia ACA |
+| FASE 1 - Dockerfile FilmAPI | **Da avviare** | Immagine backend multistage, runtime non-root, healthcheck, build context root, `.dockerignore` condiviso |
+| FASE 2 - Dockerfile CineBase.Web | **Da avviare** | Immagine frontend multistage con build asset npm e host ASP.NET runtime-config aware |
+| FASE 3 - Dockerfile FilmApiSeeder | **Da avviare** | Container one-shot, compatibile con env vars pure, snapshot seed e retry connessione DB |
+| FASE 4 - docker-compose.yml e orchestrazione locale completa | **Da avviare** | Stack locale `mariadb + filmapi + cinebase-web + seeder + mailpit`, senza dipendenze dal DB host |
+| FASE 5 - `.env.docker.example` e normalizzazione configurazione | **Da avviare** | Baseline locale committata e realmente eseguibile; override locale opzionale non tracciato |
+| FASE 6 - Adattamento codice per ambiente containerizzato | **Da avviare** | Migrazioni automatiche, health endpoints, runtime config dinamico, SMTP locale, seeder offline/env-safe |
+| FASE 7 - Test docker-compose e simulazione clone | **Da avviare** | Smoke automatici e report di bootstrap locale completo |
+| FASE 8 - Infrastruttura Azure di base | **Da avviare** | Resource group, ACR, Managed Identity, Log Analytics, ACA Environment, Storage Account, Azure Files |
+| FASE 9 - MariaDB su ACA | **Da avviare** | Container app interna con storage persistente, utente applicativo dedicato e validazione persistenza |
+| FASE 10 - FilmAPI e seeder su ACA | **Da avviare** | Backend pubblico, job seeder, secret mapping, media share, probe e bootstrap verificabile |
+| FASE 11 - Frontend su ACA | **Da avviare** | Frontend pubblico con `runtime-config.js` coerente con backend ACA e header verificabili |
+| FASE 12 - Dominio, email, OAuth e Stripe su ACA | **Da avviare** | Dominio personalizzato, certificati, SMTP reale, redirect OAuth, webhook Stripe |
+| FASE 13 - Test e verifica finale ACA | **Da avviare** | Test E2E, resilienza, persistenza, osservabilità e checklist finale |
 
 ---
 
-## FASE 0 - Analisi architetturale e decisioni containerizzazione
+## FASE 0 - Analisi architetturale e chiusura decisioni
 
-### Scopo
+## Scopo
 
-Fissare le decisioni architetturali prima di scrivere i Dockerfile, garantendo coerenza con l'architettura esistente e con le best practices Docker per .NET.
+Fissare tutte le decisioni architetturali prima di implementare Dockerfile, compose e deployment cloud, usando il codice reale come sorgente di verità e chiudendo esplicitamente i punti che nelle proposte risultavano troppo generici o ancora ambigui.
 
-### Contesto
+## Attività
 
-L'applicazione CineBase ha un'architettura dual-container:
-- **FilmAPI** (porta 5000): backend .NET 10 Minimal API che serve endpoint REST sotto `/api`, file statici (media), webhook Stripe e callback OAuth esterni. Si connette a MariaDB. Configurazione via variabili d'ambiente (DotNetEnv).
-- **CineBase.Web** (porta 5001): frontend .NET 10 che serve HTML/JS/CSS statici con clean URLs e security header (CSP, CORS via backend).
-- **FilmApiSeeder**: console app .NET 10 che popola il database con dati TMDB (film, cinema, sale, show, categorie).
-- **MariaDB**: database relazionale (versione 10.11+), già containerizzato in sviluppo.
+- censire il comportamento attuale del backend in `backend/FilmAPI/Program.cs`, con particolare attenzione a caricamento `.env`, costruzione della connection string, uso di `ServerVersion.AutoDetect`, assenza di `MigrateAsync()` all'avvio e invocazione diretta del `DataSeeder`;
+- censire il comportamento attuale del seeder in `backend/scripts/FilmApiSeeder/Program.cs`, verificando la dipendenza dalla root del repository, il fallback su `backend/.env`, l'uso di TMDB come prerequisito forte e il fatto che oggi il seeder applica le migrazioni ma non è container-safe per il bootstrap da publish output;
+- censire il comportamento del frontend in `frontend/CineBase.Web/Program.cs` e `wwwroot/js/runtime-config.js`, fissando come scelta architetturale definitiva la generazione runtime del file JS da env var invece della mutazione via shell script all'avvio;
+- confermare che il compose locale base includa anche un SMTP catcher (`mailpit`) per rendere verificabili registrazione, reset password e notifiche email senza credenziali esterne;
+- chiudere la strategia di seed locale: snapshot seed committato nel repository come baseline clone-and-run, TMDB live come modalità opzionale per refresh o arricchimento dati quando il token è disponibile;
+- chiudere la politica delle porte: backend e frontend su `8080` internamente ai container, pubblicati localmente rispettivamente su `5000` e `5001`; MariaDB non esposto di default sull'host nel compose base per evitare conflitti con setup locali già esistenti;
+- chiudere la politica di persistenza: volume named Docker per MariaDB e per `wwwroot/media/covers`; su ACA Azure Files per dati DB e media upload; eventuale share Data Protection solo se l'analisi conferma un uso reale nella soluzione attuale;
+- chiudere la strategia di segreti e configurazione: baseline locale committata in `.env.docker.example` con valori di sviluppo sicuri solo per demo locale, override non tracciato in `.env.docker`, segreti ACA separati per ambiente cloud;
+- chiudere la topologia ACA adattata a CineBase: `mariadb` interno, `filmapi` esterno, `cinebase-web` esterno, `filmapi-seeder` come job manuale o on-demand; ACR con tag immutabili, Log Analytics, file share, identità gestite e manifest YAML versionati;
+- documentare i limiti non aggirabili: OAuth Google/Microsoft reale e Stripe reale richiedono credenziali esterne; il compose base deve quindi restare pienamente avviabile senza queste integrazioni, mentre i relativi test completi vanno collocati nelle fasi cloud o nelle verifiche locali con override dedicati.
 
-Il browser chiama CineBase.Web per le pagine e FilmAPI direttamente per le API (CORS con credenziali, architettura `direct-backend`).
-
-### Attività
-
-1. Definire le immagini base per build e runtime (.NET SDK 10.0 e ASP.NET 10.0);
-2. Decidere la struttura delle porte esposte nei container (backend: 5000, frontend: 5001, mariadb: 3306);
-3. Stabilire la strategia di healthcheck per ogni servizio nel docker-compose;
-4. Decidere la strategia di attesa avvio: `depends_on` con `condition: service_healthy` per il seeder, che deve partire solo dopo che FilmAPI ha applicato le migrazioni e il DataSeeder ha creato l'account admin;
-5. Decidere come gestire il file `.env` nel container: le variabili d'ambiente verranno passate via `environment` o `env_file` in docker-compose, e FilmAPI dovrà leggerle senza dipendere dal filesystem `.env` (il codice cerca già `.env` in tre percorsi ma in container useremo env vars dirette);
-6. Decidere il volume per i dati MariaDB: volume Docker named (`mariadb-data`) non bind-mount, per simulare uno scenario pulito;
-7. Decidere la strategia di seeding: il seeder (FilmApiSeeder) viene eseguito come container one-shot dopo che FilmAPI è healthy;
-8. Decidere la gestione delle immagini media (copertine film, default): servite da FilmAPI via `/media`, le immagini devono essere incluse nell'immagine Docker del backend;
-9. Confermare che il `DataSeeder` in `FilmAPI.Program.cs` crea già l'account admin al bootstrap (basta garantire le variabili d'ambiente `ADMIN_SEED_EMAIL` e `ADMIN_SEED_PASSWORD`);
-10. Verificare la compatibilità del seeder con il backend containerizzato (il seeder chiama l'API per creare i dati? O usa direttamente il DbContext?).
-
-### Criteri di accettazione
-
-- Esiste un documento di analisi che elenca tutte le decisioni architetturali con motivazioni;
-- Le porte, i volumi, gli healthcheck e la strategia di attesa sono documentati;
-- Il ruolo di ogni container nel docker-compose è chiaro;
-- La strategia di gestione dei segreti è definita per entrambi gli ambienti (locale e ACA).
-
-### File coinvolti
+## File da creare/modificare
 
 | File | Modifica |
 | --- | --- |
-| `docs/project/dev_iteration/6/FASE0_AnalisiArchitetturaleContainerizzazione.md` | Nuovo deliverable di analisi |
+| `docs/project/dev_iteration/6/FASE0_AnalisiArchitetturaleEChiusuraDecisioni.md` | **Nuovo** - documento di analisi e decisioni finali |
+
+## Criteri di accettazione
+
+- esiste un documento che fotografa lo stato reale del codice prima della containerizzazione, senza assumere comportamenti non presenti;
+- è documentata la differenza tra bootstrap locale zero-config, bootstrap locale con override e verifiche cloud con credenziali reali;
+- sono chiuse senza ambiguità le decisioni su storage, porte, `runtime-config.js`, seed snapshot, email locale, naming dei servizi e topologia ACA;
+- è esplicitato se `Data Protection` e `session affinity` siano davvero necessari in CineBase o se vadano rimossi dal perimetro della 6 come complessità non giustificata.
+
+## Test strutturati
+
+| ID | Test | Risultato atteso |
+| --- | --- | --- |
+| F0-1 | Analisi `backend/FilmAPI/Program.cs` | Documentato che oggi manca `Database.MigrateAsync()` prima di `DataSeeder.SeedAsync()` |
+| F0-2 | Analisi `backend/scripts/FilmApiSeeder/Program.cs` | Documentato che oggi il seeder dipende da repository root e `backend/.env` |
+| F0-3 | Analisi `frontend/CineBase.Web/wwwroot/js/runtime-config.js` | Documentato che oggi gli URL sono hardcoded su `localhost` |
+| F0-4 | Revisione configurazione email | Documentato che l'implementazione attuale richiede auth SMTP e `StartTls`, quindi non è pronta per `mailpit` |
+| F0-5 | Revisione strategia seed locale | Approvata una modalità snapshot/offline per soddisfare il requisito clone-and-run |
+| F0-6 | Revisione topologia ACA | Definite risorse, volumi, ingress e politica segreti coerenti con CineBase |
 
 ---
 
-## FASE 1 - Dockerfile FilmAPI (backend multistage)
+## FASE 1 - Dockerfile FilmAPI
 
-### Scopo
+## Scopo
 
-Creare un Dockerfile multistage per il backend FilmAPI che produca un'immagine ottimizzata, sicura e pronta per l'esecuzione in container.
+Produrre un'immagine backend multistage, piccola, ripetibile e pronta per l'orchestrazione locale e cloud, eliminando dipendenze accidentali dal filesystem di sviluppo e dal toolchain SDK in runtime.
 
-### Attività
+## Attività
 
-1. Creare `backend/FilmAPI/Dockerfile` con build stage (SDK .NET 10.0) e runtime stage (ASP.NET 10.0);
-2. Build stage:
-   - Copiare `backend/FilmAPI/FilmAPI.csproj` ed eseguire `dotnet restore`;
-   - Copiare tutto il codice sorgente ed eseguire `dotnet publish -c Release -o /app/publish`;
-3. Runtime stage:
-   - Usare `mcr.microsoft.com/dotnet/aspnet:10.0` come base;
-   - Copiare i file pubblicati da `/app/publish`;
-   - Copiare la directory `backend/FilmAPI/wwwroot` (media statici come cover-default.jpg, QR template, ecc.);
-   - Esporre la porta 5000 (o 8080 per convenzione container);
-   - Configurare `ASPNETCORE_URLS=http://+:5000` (o `http://+:8080`);
-   - Impostare `ASPNETCORE_ENVIRONMENT=Production` come default (override via docker-compose per Development);
-   - Aggiungere `HEALTHCHECK` su `/api` o un endpoint dedicato;
-4. Assicurarsi che il codice non cerchi di caricare `.env` da filesystem quando eseguito in container (fallback sicuro su env vars di sistema);
-   - Verificare il comportamento di `DotNetEnv` nel Program.cs: se non trova i file `.env` nei percorsi configurati, deve comunque avviarsi usando le env vars del sistema operativo;
-5. Aggiungere `.dockerignore` in `backend/` per escludere `bin`, `obj`, `.env` (che contiene segreti reali), `node_modules`, ecc.;
-6. Testare la build dell'immagine e l'avvio del container isolato (connesso a MariaDB locale);
-7. Assicurarsi che le migrazioni EF vengano applicate automaticamente all'avvio (verificare che `DataSeeder.SeedAsync` esegua `Database.MigrateAsync()` o equivalente);
-8. Verificare che il backend risponda correttamente su `http://localhost:5000/api/` con Swagger (o almeno un health endpoint).
+- creare `backend/FilmAPI/Dockerfile` con build context uguale alla root del repository, così da poter riusare correttamente solution, project reference e `.dockerignore` condiviso;
+- aggiungere un root `.dockerignore` che escluda `**/bin`, `**/obj`, `frontend/CineBase.Web/node_modules`, `.git`, `.vs`, `.vscode`, `TestResults`, `.env`, `.env.docker` e altri artefatti non necessari ai build Docker;
+- strutturare il Dockerfile in almeno due stage: restore/publish con `mcr.microsoft.com/dotnet/sdk:10.0` e runtime con `mcr.microsoft.com/dotnet/aspnet:10.0`;
+- ottimizzare il caching della build copiando prima solution e `.csproj`, poi il resto dei sorgenti, e usare `dotnet publish -c Release -o /app/publish -p:UseAppHost=false`;
+- configurare il runtime per ascoltare su `http://+:8080`, girare con utente non-root e includere soltanto i file pubblicati necessari all'app;
+- predisporre un healthcheck Docker che usi un endpoint backend dedicato, lasciando alla FASE 6 l'aggiunta del probe applicativo effettivo;
+- verificare che l'immagine contenga `wwwroot` e gli asset media statici che il backend deve poter servire anche in container;
+- evitare di introdurre segreti o file `.env` dentro l'immagine.
 
-### Criteri di accettazione
-
-- `docker build -t cinebase-filmapi:latest -f backend/FilmAPI/Dockerfile .` completa con successo;
-- Il container si avvia, si connette a MariaDB, applica le migrazioni e risponde alle richieste API;
-- La dimensione dell'immagine runtime è sensibilmente inferiore a quella di build (multistage efficace);
-- Non ci sono segreti hardcodati nell'immagine;
-- L'HEALTHCHECK risponde correttamente.
-
-### File da creare/modificare
+## File da creare/modificare
 
 | File | Modifica |
 | --- | --- |
-| `backend/FilmAPI/Dockerfile` | **Nuovo** — Dockerfile multistage per il backend |
-| `backend/.dockerignore` | **Nuovo** — esclude bin, obj, .env, node_modules, .git |
-| `backend/FilmAPI/Program.cs` | Eventuale modifica per fallback env vars senza `.env` file (se necessario) |
+| `backend/FilmAPI/Dockerfile` | **Nuovo** - Dockerfile multistage del backend |
+| `.dockerignore` | **Nuovo** - `.dockerignore` condiviso per tutti i build context root-based |
+
+## Criteri di accettazione
+
+- `docker build -f backend/FilmAPI/Dockerfile .` completa con successo dalla root repository;
+- l'immagine finale non contiene SDK, sorgenti inutili o file di configurazione sensibili;
+- il container backend espone la porta `8080` e può essere orchestrato da compose/ACA senza patch manuali post-build;
+- il root `.dockerignore` è coerente con tutti i Dockerfile della soluzione e non lascia entrare materiale inutile nel context.
+
+## Test strutturati
+
+| ID | Test | Risultato atteso |
+| --- | --- | --- |
+| F1-1 | `docker build -t cinebase-filmapi -f backend/FilmAPI/Dockerfile .` | Build completata senza errori |
+| F1-2 | `docker image inspect cinebase-filmapi` | Entry point, porta `8080` e env runtime coerenti |
+| F1-3 | Avvio container backend con env minime | Il processo parte senza cercare file `.env` interni all'immagine |
+| F1-4 | Verifica contenuto immagine | Nessun file `.env`, `.git`, `node_modules`, `bin`, `obj` presenti |
+| F1-5 | Verifica utente runtime | Il processo non gira come root |
 
 ---
 
-## FASE 2 - Dockerfile CineBase.Web (frontend multistage)
+## FASE 2 - Dockerfile CineBase.Web
 
-### Scopo
+## Scopo
 
-Creare un Dockerfile multistage per il frontend CineBase.Web che serva i file statici con clean URLs e security headers.
+Produrre un'immagine frontend multistage che costruisca asset npm/Tailwind in modo ripetibile e serva il sito statico ASP.NET con clean URLs, security headers e configurazione runtime non hardcodata.
 
-### Attività
+## Attività
 
-1. Creare `frontend/CineBase.Web/Dockerfile` con build stage e runtime stage;
-2. Build stage:
-   - Copiare `frontend/CineBase.Web/CineBase.Web.csproj` ed eseguire `dotnet restore`;
-   - Copiare tutto il codice ed eseguire `dotnet publish -c Release -o /app/publish`;
-   - Verificare che `npm run build:assets` sia stato eseguito (Tailwind, Font Awesome, Inter) — se `wwwroot/css/tailwind.css`, `wwwroot/vendor/` ecc. sono già committati, non serve npm nel Dockerfile;
-3. Runtime stage:
-   - Usare `mcr.microsoft.com/dotnet/aspnet:10.0` come base;
-   - Copiare i file pubblicati e `wwwroot/` completa;
-   - Esporre la porta 5001 (o 8080);
-   - Configurare `ASPNETCORE_URLS=http://+:5001`;
-   - Configurare `ASPNETCORE_ENVIRONMENT=Production`;
-   - Aggiungere `HEALTHCHECK`;
-4. Il frontend JS chiama il backend tramite `API_BASE_URL` (definito in `api.js` o `runtime-config.js`). In container, l'URL del backend deve essere configurabile. Verificare come il frontend determina l'URL del backend:
-   - Il file `runtime-config.js` viene servito dal backend a `/api/config/frontend`;
-   - La configurazione API base URL va gestita via variabili d'ambiente o URL relativo;
-5. Aggiungere `.dockerignore` in `frontend/`;
-6. Testare la build e l'avvio del container.
+- creare `frontend/CineBase.Web/Dockerfile` con tre momenti logici: build asset npm, publish .NET, runtime finale ASP.NET;
+- eseguire `npm ci` e `npm run build:assets` dentro la build Docker, così l'immagine non dipende dagli asset già presenti localmente né da `node_modules` host;
+- pubblicare il progetto con `dotnet publish` in release, riusando il root `.dockerignore` introdotto nella FASE 1;
+- configurare il runtime su porta `8080`, utente non-root, nessun toolchain SDK, healthcheck HTTP semplice e solo i file necessari alla host app;
+- tenere il Dockerfile indipendente da script shell di mutazione file runtime: la decisione finale è demandare la generazione di `runtime-config.js` a `Program.cs` nella FASE 6;
+- verificare che l'immagine finale serva correttamente le pagine HTML, gli asset CSS self-hosted e i file vendor già introdotti nelle iterazioni precedenti.
 
-### Criteri di accettazione
-
-- `docker build -t cinebase-web:latest -f frontend/CineBase.Web/Dockerfile .` completa con successo;
-- Il container serve correttamente le pagine HTML con clean URLs e security headers;
-- L'immagine finale ha dimensione ridotta;
-- Il frontend può raggiungere il backend via rete Docker (in docker-compose userà il service name `filmapi`).
-
-### File da creare/modificare
+## File da creare/modificare
 
 | File | Modifica |
 | --- | --- |
-| `frontend/CineBase.Web/Dockerfile` | **Nuovo** — Dockerfile multistage per il frontend |
-| `frontend/.dockerignore` | **Nuovo** — esclude bin, obj, node_modules |
-| `frontend/CineBase.Web/wwwroot/js/api.js` | Eventuale modifica per supportare API_BASE_URL configurabile via env |
+| `frontend/CineBase.Web/Dockerfile` | **Nuovo** - Dockerfile multistage del frontend |
+
+## Criteri di accettazione
+
+- `docker build -f frontend/CineBase.Web/Dockerfile .` completa con successo;
+- l'immagine finale non contiene `node_modules` né toolchain SDK;
+- l'app serve correttamente `/`, `/programmazione`, `/accedi` e le altre clean URLs sul runtime containerizzato;
+- gli asset build-time (`tailwind.css`, font, Font Awesome, bundle JS) sono presenti e risolti senza dipendere dal filesystem host.
+
+## Test strutturati
+
+| ID | Test | Risultato atteso |
+| --- | --- | --- |
+| F2-1 | `docker build -t cinebase-web -f frontend/CineBase.Web/Dockerfile .` | Build completata |
+| F2-2 | `docker run -p 8081:8080 cinebase-web` + `GET /` | Home servita con status `200` |
+| F2-3 | `GET /programmazione` sul container frontend | Clean URL funzionante |
+| F2-4 | `GET /css/tailwind.css` e vendor self-hosted | Nessun `404`, nessun riferimento a CDN rimossi |
+| F2-5 | `GET /js/runtime-config.js` dopo FASE 6 | Configurazione runtime servita dal container e non hardcoded |
 
 ---
 
-## FASE 3 - Dockerfile FilmApiSeeder (one-shot)
+## FASE 3 - Dockerfile FilmApiSeeder
 
-### Scopo
+## Scopo
 
-Creare un Dockerfile per il seeder FilmApiSeeder, progettato come container one-shot che si avvia, popola il database e termina.
+Produrre un container one-shot per `FilmApiSeeder`, eseguibile sia in locale sia come ACA Job, capace di lavorare con sole env var e con una modalità offline/snapshot compatibile con il requisito clone-and-run.
 
-### Attività
+## Attività
 
-1. Creare `backend/scripts/FilmApiSeeder/Dockerfile` (o un unico Dockerfile nella root degli script);
-2. Poiché il seeder ha una dipendenza di progetto su FilmAPI (che include Entity Framework, DbContext, servizi), il Dockerfile deve:
-   - Avere accesso al sorgente di FilmAPI durante la build;
-   - Pubblicare il seeder insieme alle sue dipendenze;
-3. Struttura Dockerfile:
-   - Build stage: SDK .NET, copiare `backend/FilmAPI/` e `backend/scripts/FilmApiSeeder/`, eseguire `dotnet publish` per il progetto seeder;
-   - Runtime stage: usare SDK .NET (non solo runtime) perché il seeder usa Entity Framework per interrogare/modificare il DB;
-   - Esporre nessuna porta (container one-shot);
-   - Configurare le env vars per la connessione DB e il token TMDB;
-   - L'entrypoint deve accettare parametri (es. `--force --reset-all` opzionale in sviluppo);
-4. Verificare che il seeder funzioni correttamente quando eseguito dopo l'avvio di FilmAPI;
-5. Assicurarsi che il seeder aspetti che il database sia accessibile (può usare `depends_on` con healthcheck o un wrapper script di retry).
+- creare `backend/scripts/FilmApiSeeder/Dockerfile` con build context root, perché il progetto ha `ProjectReference` verso `backend/FilmAPI`;
+- costruire e pubblicare il seeder in release, copiando anche eventuali asset snapshot/dati seed necessari al bootstrap offline;
+- mantenere il runtime leggero, usando il runtime ASP.NET se sufficiente alle migrazioni EF e alla logica applicativa;
+- predisporre l'entrypoint per accettare argomenti come `--reset-shows`, `--reset-all` e `--force`, mantenendo il container riusabile anche oltre il primo bootstrap;
+- allineare il container alla futura logica FASE 6: retry di connessione DB, funzionamento senza `.env`, fallback snapshot se TMDB non è configurato, log espliciti sulla sorgente dati usata;
+- assicurarsi che il Dockerfile includa gli eventuali file dati committati per il seed snapshot/offline.
 
-### Criteri di accettazione
-
-- `docker build -t cinebase-seeder:latest -f backend/scripts/FilmApiSeeder/Dockerfile .` completa con successo;
-- Il container esegue il seeding e termina con exit code 0;
-- I dati (film, cinema, sale, show, categorie, registi) sono presenti nel database dopo l'esecuzione;
-- L'account admin creato dal DataSeeder di FilmAPI è ancora presente e funzionante dopo il seeding.
-
-### File da creare/modificare
+## File da creare/modificare
 
 | File | Modifica |
 | --- | --- |
-| `backend/scripts/FilmApiSeeder/Dockerfile` | **Nuovo** — Dockerfile per il seeder |
+| `backend/scripts/FilmApiSeeder/Dockerfile` | **Nuovo** - Dockerfile multistage del seeder |
+| `backend/scripts/FilmApiSeeder/data/catalog-snapshot.json` | **Nuovo** - dataset snapshot baseline per bootstrap locale |
+
+## Criteri di accettazione
+
+- `docker build -f backend/scripts/FilmApiSeeder/Dockerfile .` completa con successo;
+- il container seeder può essere eseguito con sole env var, senza dipendere dal repository root o da `backend/.env`;
+- il seeder supporta almeno due modalità: snapshot/offline e live TMDB;
+- in caso di prerequisiti mancanti, il seeder termina con messaggio chiaro e codice di uscita coerente.
+
+## Test strutturati
+
+| ID | Test | Risultato atteso |
+| --- | --- | --- |
+| F3-1 | `docker build -t cinebase-seeder -f backend/scripts/FilmApiSeeder/Dockerfile .` | Build completata |
+| F3-2 | Esecuzione seeder con `SEED_SOURCE_MODE=snapshot` e senza TMDB token | Exit code `0`, dati seedati |
+| F3-3 | Esecuzione seeder con TMDB token valido | Exit code `0`, seed live riuscito |
+| F3-4 | Esecuzione seeder senza snapshot né TMDB token | Exit code `1`, errore esplicito |
+| F3-5 | Doppia esecuzione seeder sullo stesso DB | Nessuna duplicazione incoerente dei dati |
 
 ---
 
-## FASE 4 - docker-compose.yml e orchestrazione locale
+## FASE 4 - docker-compose.yml e orchestrazione locale completa
 
-### Scopo
+## Scopo
 
-Creare il file `docker-compose.yml` che orchestra tutti i servizi: MariaDB, FilmAPI, CineBase.Web e FilmApiSeeder, con l'obiettivo che un semplice `docker-compose up -d` avvii tutto e produca un'applicazione completamente funzionante.
+Definire lo stack locale completo di CineBase in modo che il bootstrap standard sia riproducibile, idempotente e realmente utile a uno sviluppatore che parte da clone pulito del repository.
 
-### Attività
+## Attività
 
-1. Creare `docker-compose.yml` nella root del repository;
-2. Definire i servizi:
-   - **mariadb**: immagine `mariadb:11.4`, volume `mariadb-data:/var/lib/mysql`, env vars `MYSQL_ROOT_PASSWORD`, `MYSQL_DATABASE`, healthcheck su `mysqladmin ping`, porta `3306` esposta solo internamente (o mappata per sviluppo);
-   - **filmapi**: build da `backend/FilmAPI/Dockerfile`, dipende da `mariadb` con `condition: service_healthy`, env vars per connessione DB e tutti i segreti, porta `5000` mappata, healthcheck su `/api` o endpoint dedicato;
-   - **cinebase-web**: build da `frontend/CineBase.Web/Dockerfile`, dipende da `filmapi` con `condition: service_started`, env vars per URL backend, porta `5001` mappata;
-   - **seeder**: build da `backend/scripts/FilmApiSeeder/Dockerfile`, dipende da `filmapi` con `condition: service_healthy`, env vars per connessione DB e TMDB token, `restart: "no"` (one-shot);
-3. Configurare i volumi:
-   - `mariadb-data`: volume named per i dati del database;
-   - (opzionale) `media-data`: per i file media caricati, se il backend scrive su filesystem;
-4. Configurare la rete:
-   - Rete bridge `cinebase-net` per la comunicazione tra container;
-   - I container si raggiungono tramite service name (es. `mariadb`, `filmapi`);
-5. Gestire l'ordine di avvio:
-   - `mariadb` → healthy;
-   - `filmapi` → avviato dopo mariadb (migrazioni + DataSeeder);
-   - `cinebase-web` → avviato dopo filmapi;
-   - `seeder` → avviato dopo filmapi healthy (popola dati);
-6. Configurare le env vars per ogni servizio (usando `env_file` o `environment` con riferimento a `.env.docker`);
-7. Aggiungere profili docker-compose opzionali:
-   - Profilo `dev` con bind-mount dei sorgenti per hot reload;
-   - Profilo `prod` per simulare l'ambiente di produzione;
-8. Documentare i comandi principali:
-   - `docker-compose up -d`: avvio completo;
-   - `docker-compose down -v`: rimozione completa inclusi volumi;
-   - `docker-compose build --no-cache`: rebuild pulito.
+- creare `docker-compose.yml` nella root repository con i servizi `mariadb`, `filmapi`, `cinebase-web`, `seeder` e `mailpit`;
+- configurare `mariadb` con volume named dedicato, utente applicativo separato da `root`, healthcheck MySQL e nessuna esposizione host della porta `3306` nel compose base;
+- configurare `filmapi` con build dal Dockerfile della FASE 1, dipendenza da `mariadb` healthy, porte `5000:8080`, env coerenti con compose, volume per `wwwroot/media/covers` e healthcheck verso il probe readiness del backend;
+- configurare `cinebase-web` con build dal Dockerfile della FASE 2, porta `5001:8080`, dipendenza da backend avviato, env `API_BASE_URL` e `MEDIA_BASE_URL` rivolte agli endpoint browser-visible locali;
+- configurare `seeder` come one-shot con `restart: "no"`, dipendente da backend ready, modalità snapshot di default, possibilità di rilancio manuale con `docker compose run --rm seeder ...`;
+- definire la strategia di configurazione compose in modo che `.env.docker.example` sia sufficiente al bootstrap base e che un eventuale `.env.docker` resti un override opzionale documentato, senza diventare un prerequisito obbligatorio per l'avvio;
+- configurare `mailpit` con porta SMTP locale interna verso il backend e UI pubblica, così da poter verificare dal browser le email generate dal sistema;
+- definire i volumi named minimi `mariadb-data` e `media-uploads`; introdurre altri volumi solo se realmente necessari dopo la FASE 0;
+- documentare i comandi base: bootstrap, teardown, reset volumi, rilancio seeder, verifica log, ispezione stato servizi;
+- evitare qualsiasi dipendenza dal MariaDB locale host o da file DB preesistenti.
 
-### Criteri di accettazione
-
-- `docker-compose up -d` dalla root del repository avvia tutti i servizi;
-- Dopo l'avvio (incluso il completamento del seeder):
-  - Il frontend è raggiungibile su `http://localhost:5001`;
-  - L'API backend è raggiungibile su `http://localhost:5000/api/`;
-  - La pagina `/cinema` mostra i cinema caricati dal seeder;
-  - La pagina `/programmazione` mostra i film in programmazione;
-  - Il login con `admin@cinebase.it` / `Admin123!` funziona;
-  - I servizi email sono configurati e funzionanti;
-  - L'autenticazione Google e Microsoft sono configurabili via env vars;
-- `docker-compose down -v` rimuove tutto, inclusi i dati DB;
-- Un successivo `docker-compose up -d` ricrea tutto da zero (idempotente).
-
-### File da creare/modificare
+## File da creare/modificare
 
 | File | Modifica |
 | --- | --- |
-| `docker-compose.yml` | **Nuovo** — file di orchestrazione Docker Compose |
-| `docker-compose.override.yml` | **Nuovo** (opzionale) — override per sviluppo locale |
+| `docker-compose.yml` | **Nuovo** - orchestrazione locale completa |
+
+## Criteri di accettazione
+
+- `docker compose up -d --build` dalla root avvia l'intero stack locale senza richiedere MariaDB host;
+- `docker compose ps` mostra `mariadb` healthy, `filmapi` healthy/ready, `cinebase-web` running, `seeder` completato con exit `0`, `mailpit` running;
+- la home pubblica, la programmazione, l'area login e l'admin risultano raggiungibili dopo il completamento del seeder;
+- `docker compose down -v` rimuove lo stato persistente e un successivo `up` ricrea tutto coerentemente;
+- il compose base non entra in conflitto con la porta `3306` già occupata da setup locali preesistenti.
+
+## Test strutturati
+
+| ID | Test | Risultato atteso |
+| --- | --- | --- |
+| F4-1 | `docker compose up -d --build` | Stack avviato senza errori |
+| F4-2 | `docker compose ps` | Stato coerente dei 5 servizi |
+| F4-3 | `GET http://localhost:5000/api/health/ready` | `200 OK` dopo bootstrap backend |
+| F4-4 | `GET http://localhost:5001/` | Home raggiungibile |
+| F4-5 | `GET http://localhost:5001/programmazione` | Pagina raggiungibile con dati seedati |
+| F4-6 | Login admin su `http://localhost:5001/accedi` | Accesso consentito con credenziali seedate |
+| F4-7 | `GET http://localhost:8025/` | UI Mailpit raggiungibile |
+| F4-8 | `docker compose down -v && docker compose up -d --build` | Ricreazione completa e idempotente |
+| F4-9 | `docker compose restart filmapi` | Dati DB e media persistono |
 
 ---
 
-## FASE 5 - .env.docker e configurazione ambiente containerizzato
+## FASE 5 - `.env.docker.example` e normalizzazione configurazione
 
-### Scopo
+## Scopo
 
-Creare un file `.env.docker` con tutte le variabili d'ambiente necessarie per l'esecuzione containerizzata, separato dal `.env` locale, e assicurarsi che il backend legga correttamente le variabili d'ambiente senza dipendere dal filesystem.
+Definire una baseline locale realmente eseguibile e committata, distinguendo in modo netto tra valori di sviluppo sicuri per il bootstrap locale e override sensibili o reali non tracciati.
 
-### Contesto
+## Attività
 
-Il backend FilmAPI usa `DotNetEnv` per caricare un file `.env` dal filesystem. In produzione containerizzata, le variabili d'ambiente vengono iniettate dal runtime Docker e non esiste un file `.env`. Il codice attuale cerca `.env` in tre percorsi, ma in container questi file non esisteranno e le variabili devono provenire dall'ambiente di sistema.
+- creare `.env.docker.example` nella root con valori di sviluppo coerenti con il compose base e sufficienti al bootstrap locale senza passaggi manuali obbligatori;
+- distinguere le variabili in gruppi chiari: database, bootstrap admin, JWT locale, URL/CORS, seed, email locale, provider esterni opzionali, Stripe opzionale, parametri applicativi, flag ACA non usati localmente;
+- introdurre valori locali coerenti con il compose base, ad esempio `DB_HOST=mariadb`, `DB_PORT=3306`, `DB_USE_AUTODETECT=false`, `DB_SERVER_VERSION` esplicito, `FRONTEND_PUBLIC_BASE_URL=http://localhost:5001`, `SMTP_HOST=mailpit`, `SMTP_PORT=1025`, `SMTP_REQUIRE_AUTH=false`, `SEED_SOURCE_MODE=snapshot`;
+- mantenere `.env.docker` come override locale non tracciato, usato solo attraverso la strategia di override documentata per compose, per chi vuole SMTP reale, OAuth reale, Stripe test mode reale o TMDB live;
+- aggiungere `.env.docker` a `.gitignore` e allineare `backend/.env.example` alle nuove variabili condivise introdotte per containerizzazione ed email locale;
+- documentare nella stessa intestazione del file quali variabili sono realmente necessarie al bootstrap base e quali attivano integrazioni opzionali.
 
-### Attività
-
-1. Creare `.env.docker` nella root del repository con tutte le variabili d'ambiente necessarie, usando valori placeholder per i segreti reali;
-2. Le variabili da definire includono:
-   - **Database**: `DB_HOST=mariadb`, `DB_PORT=3306`, `DB_NAME=film-api-db`, `DB_USER=root`, `DB_PASSWORD`, `DB_USE_AUTODETECT`, `DB_SERVER_VERSION`;
-   - **JWT**: `JWT_SECRET`, `JWT_ISSUER`, `JWT_AUDIENCE`, `JWT_ACCESS_TOKEN_EXPIRY_MINUTES`, `JWT_REFRESH_TOKEN_EXPIRY_DAYS`;
-   - **Admin seed**: `ADMIN_SEED_EMAIL`, `ADMIN_SEED_PASSWORD`;
-   - **SMTP**: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, `SMTP_FROM_NAME`;
-   - **Stripe**: `STRIPE_SECRET_API_KEY`, `STRIPE_PUBLISHABLE_API_KEY`, `STRIPE_WEBHOOK_SECRET`;
-   - **Google OAuth**: `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_REDIRECT_URI`;
-   - **Microsoft OAuth**: `MICROSOFT_OAUTH_CLIENT_ID`, `MICROSOFT_OAUTH_CLIENT_SECRET`, `MICROSOFT_OAUTH_REDIRECT_URI`, `MICROSOFT_AUTHORITY`;
-   - **TMDB**: `TMDB_BEARER_TOKEN`;
-   - **URLs**: `FRONTEND_PUBLIC_BASE_URL`, `CORS_ALLOWED_ORIGINS`, `TICKET_VALIDATION_BASE_URL`;
-   - **Ticketing**: `DEFAULT_TICKET_PRICE`, `HOLD_TTL_MINUTES`, `MAX_SEATS_PER_ORDER`;
-   - **Rate limiting e TTL**: varie variabili di rate limit e token TTL;
-   - **Legal**: `PRIVACY_POLICY_VERSION`, `TERMS_CONDITIONS_VERSION`, `COOKIE_POLICY_VERSION`;
-3. Verificare che il `Program.cs` di FilmAPI gestisca il caso in cui `DotNetEnv.Load()` non trovi alcun file `.env`: deve proseguire usando le variabili d'ambiente di sistema (quelle iniettate da Docker). Se necessario, modificare il codice per rendere il caricamento `.env` opzionale;
-4. Modificare `docker-compose.yml` per referenziare `.env.docker` con `env_file`;
-5. Aggiungere `.env.docker` a `.gitignore` (contiene placeholder, ma meglio evitare commit accidentali con valori reali)? In realtà va committato come template, ma con valori placeholder. Creare un `.env.docker.example` con placeholder e istruzioni;
-6. Documentare nel README o in un file di istruzioni come copiare `.env.docker.example` in `.env.docker` e popolare i valori reali.
-
-### Criteri di accettazione
-
-- `.env.docker.example` esiste con tutte le variabili e placeholder descrittivi;
-- `docker-compose up -d` usa `.env.docker` e i servizi partono correttamente;
-- Il backend non crasha se il file `.env` non esiste nel filesystem del container;
-- I segreti non sono hardcodati nei Dockerfile o nel docker-compose.
-
-### File da creare/modificare
+## File da creare/modificare
 
 | File | Modifica |
 | --- | --- |
-| `.env.docker.example` | **Nuovo** — template variabili d'ambiente per Docker |
-| `docker-compose.yml` | Modifica per usare `env_file: .env.docker` |
-| `.gitignore` | Aggiungere `.env.docker` (il file reale va creato localmente) |
-| `backend/FilmAPI/Program.cs` | Eventuale modifica per rendere `.env` file opzionale |
+| `.env.docker.example` | **Nuovo** - baseline locale committata e realmente eseguibile |
+| `.gitignore` | **Modifica** - ignorare `.env.docker` |
+| `backend/.env.example` | **Modifica** - allineamento variabili condivise (`DB_USE_AUTODETECT`, SMTP locale opzionale, seed mode) |
+
+## Criteri di accettazione
+
+- la baseline in `.env.docker.example` consente il bootstrap locale senza dover prima copiare o compilare segreti reali di terze parti;
+- i valori sensibili reali restano confinati in `.env.docker` o nei secret ACA, mai committati;
+- il file distingue chiaramente cosa è obbligatorio per il core stack e cosa abilita integrazioni opzionali;
+- backend e seeder condividono una nomenclatura di env var coerente e non divergente.
+
+## Test strutturati
+
+| ID | Test | Risultato atteso |
+| --- | --- | --- |
+| F5-1 | Bootstrap con la sola `.env.docker.example` | Stack locale funzionante |
+| F5-2 | Override con `.env.docker` contenente TMDB token | Seeder usa modalità live senza rompere il compose |
+| F5-3 | Override con SMTP reale | Email instradate verso relay esterno configurato |
+| F5-4 | Assenza di `.env.docker` | Nessun errore, compose usa la baseline committata |
+| F5-5 | Revisione `.gitignore` | `.env.docker` non tracciato dal repository |
 
 ---
 
-## FASE 6 - Test e verifica docker-compose (clone simulato)
+## FASE 6 - Adattamento codice per ambiente containerizzato
 
-### Scopo
+## Scopo
 
-Simulare lo scenario di un nuovo sviluppatore che clona il repository e avvia l'applicazione con docker-compose, verificando che tutto funzioni correttamente.
+Rendere backend, frontend e seeder realmente compatibili con container, compose e ACA, correggendo i punti in cui il codice attuale presuppone un'esecuzione locale non containerizzata.
 
-### Attività
+## Attività
 
-1. Clonare il repository in una directory temporanea (o usare `git clean -fdx` per pulire i file non tracciati);
-2. Copiare `.env.docker.example` in `.env.docker` e inserire valori di test validi:
-   - Password JWT generata casualmente;
-   - Password admin;
-   - Token TMDB valido;
-   - Credenziali SMTP di test (es. Maildev o Papercut per test locale);
-   - Credenziali OAuth di test (o placeholder che non bloccano l'avvio);
-   - Chiavi Stripe di test;
-3. Eseguire `docker-compose up -d`;
-4. Attendere il completamento di tutti i container (incluso il seeder);
-5. Verificare:
-   - **Frontend**: `http://localhost:5001` mostra la home page con i film in evidenza;
-   - **Programmazione**: `http://localhost:5001/programmazione` mostra i film del seeder;
-   - **Cinema**: `http://localhost:5001/cinema` mostra i cinema con indirizzi;
-   - **Scheda film**: `http://localhost:5001/film/{id}` mostra i dettagli;
-   - **Login admin**: login con `admin@cinebase.it` / `Admin123!` funziona (se il seeder non sovrascrive l'admin);
-   - **Admin panel**: `/admin` accessibile dopo login;
-   - **API**: `http://localhost:5000/api/films` restituisce JSON con i film;
-   - **Database**: i dati sono persistenti dopo `docker-compose restart`;
-6. Testare `docker-compose down -v` e verificare che i dati vengano rimossi;
-7. Rieseguire `docker-compose up -d` e verificare che tutto venga ricreato correttamente (idempotenza);
-8. Documentare eventuali problemi e soluzioni.
+- modificare `backend/FilmAPI/Program.cs` perché il caricamento di `.env` sia opzionale: se nessun file esiste, il backend deve usare semplicemente le env var già presenti, senza chiamare `Env.Load()` senza argomento;
+- introdurre nel bootstrap del backend una sequenza robusta `MigrateAsync()` -> `DataSeeder.SeedAsync()` -> disponibilità del probe readiness, così un DB vuoto non faccia fallire l'app al primo avvio containerizzato;
+- aggiungere endpoint di health chiari in backend, almeno `GET /api/health/live` e `GET /api/health/ready`, con readiness legata alla raggiungibilità del DB e al completamento del bootstrap minimo;
+- introdurre un retry limitato e loggato nel bootstrap backend per gestire piccole latenze di disponibilità del DB in compose e soprattutto in ACA;
+- modificare il seeder in `backend/scripts/FilmApiSeeder/Program.cs` perché non dipenda più da `FindRepositoryRoot()` o da `backend/.env` come prerequisiti di esecuzione; la lettura di file env deve essere best-effort e mai bloccante nel container;
+- introdurre nel seeder una modalità snapshot/offline con dataset committato e una modalità live TMDB opzionale, selezionabile da env o argomento;
+- introdurre nel seeder retry di connessione DB prima di applicare migrazioni o iniziare il seed;
+- modificare `frontend/CineBase.Web/Program.cs` per servire `/js/runtime-config.js` dinamicamente sulla base di `API_BASE_URL`, `MEDIA_BASE_URL` e `DEPLOYMENT_MODE`, con header cache controllato e senza shell script esterni;
+- aggiungere nel frontend un endpoint leggero come `/healthz` per il probe dei container;
+- estendere `EmailService` per supportare SMTP locale senza autenticazione obbligatoria e con `SecureSocketOptions` configurabile via env, mantenendo il comportamento sicuro predefinito per gli ambienti reali;
+- verificare che i provider OAuth già esistenti continuino a risultare opzionali: il bootstrap deve funzionare senza credenziali, mentre l'endpoint `/api/auth/external/providers` deve esporre solo i provider effettivamente configurati;
+- riallineare o aggiungere test automatici backend/frontend coerenti con il nuovo comportamento.
 
-### Criteri di accettazione
-
-- Il flusso "clone → copia .env → docker-compose up" funziona senza errori;
-- Tutte le pagine principali sono raggiungibili e mostrano dati reali;
-- Login admin funziona;
-- Il database è persistente tra restart dei container;
-- `docker-compose down -v` rimuove tutto e un successivo `up` ricrea correttamente.
-
-### File coinvolti
+## File da creare/modificare
 
 | File | Modifica |
 | --- | --- |
-| `docs/project/dev_iteration/6/FASE6_ReportTestDockerCompose.md` | **Nuovo** — report dei test di verifica |
+| `backend/FilmAPI/Program.cs` | **Modifica** - bootstrap env-safe, migrazioni automatiche, health endpoints, retry startup |
+| `backend/FilmAPI/FilmAPI.csproj` | **Modifica** - eventuali pacchetti per healthcheck DB se necessari |
+| `backend/FilmAPI/Services/EmailService.cs` | **Modifica** - supporto SMTP locale senza auth obbligatoria e socket options configurabili |
+| `backend/scripts/FilmApiSeeder/Program.cs` | **Modifica** - env-safe, snapshot mode, retry DB, eliminazione dipendenza dalla root repository |
+| `backend/scripts/FilmApiSeeder/README.md` | **Modifica** - documentazione nuove modalità snapshot/live |
+| `frontend/CineBase.Web/Program.cs` | **Modifica** - endpoint dinamico `runtime-config.js` e `/healthz` |
+| `tests/backend/Integration/FilmApiSeederIntegrationTests.cs` | **Modifica** - copertura snapshot mode, fallback env, idempotenza |
+| `tests/backend/Integration/FrontendHostedSmokeTests.cs` | **Modifica** - copertura `runtime-config.js` dinamico e health endpoint frontend |
+| `tests/backend/Integration/ContainerBootstrapIntegrationTests.cs` | **Nuovo** - test bootstrap DB, migrazioni e readiness backend |
+| `tests/backend/Unit/EmailServiceTests.cs` | **Nuovo** - test configurazione SMTP locale/no-auth e SMTP reale |
+
+## Criteri di accettazione
+
+- il backend può partire su DB vuoto containerizzato senza crashare per mancanza di schema;
+- il backend non richiede file `.env` all'interno del container per funzionare;
+- il seeder funziona da publish output containerizzato senza conoscere la root del repository;
+- il frontend espone un `runtime-config.js` coerente con l'ambiente in cui gira;
+- l'invio email locale verso `mailpit` funziona senza account SMTP reale;
+- i provider OAuth non configurati non bloccano il bootstrap e non vengono esposti come disponibili.
+
+## Test strutturati
+
+| ID | Test | Risultato atteso |
+| --- | --- | --- |
+| F6-1 | Avvio backend su DB vuoto con `DB_USE_AUTODETECT=false` | Migrazioni applicate, admin seedato, readiness `200` |
+| F6-2 | Avvio backend senza file `.env` nel container | Nessuna eccezione `DotNetEnv`, uso delle env var di sistema |
+| F6-3 | `GET /js/runtime-config.js` con env override frontend | JS restituito con `apiBaseUrl` e `mediaBaseUrl` corretti |
+| F6-4 | Esecuzione seeder da container published | Nessun errore legato a repository root o `.env` |
+| F6-5 | Email di test verso `mailpit` con `SMTP_REQUIRE_AUTH=false` | Invio riuscito senza autenticazione SMTP |
+| F6-6 | `GET /api/auth/external/providers` senza credenziali OAuth | Lista vuota o solo provider realmente configurati |
+| F6-7 | Suite `dotnet test tests/backend/FilmAPI.Tests.csproj` | Nessuna regressione introdotta dal bootstrap container-aware |
 
 ---
 
-## FASE 7 - Preparazione ACA: Azure Container Registry e push immagini
+## FASE 7 - Test docker-compose e simulazione clone
 
-### Scopo
+## Scopo
 
-Creare un Azure Container Registry (ACR) e pushare le immagini Docker di CineBase (backend, frontend), preparando il terreno per il deployment su Azure Container Apps.
+Verificare end-to-end il percorso che interessa davvero l'iterazione 6: partenza da repository clonato, bootstrap completo dello stack containerizzato, corretto seed dei dati e corretto comportamento dei flussi base dell'app.
 
-### Attività
+## Attività
 
-1. Creare un resource group Azure per tutti i servizi ACA (es. `cinebase-aca-rg`);
-2. Creare un Azure Container Registry (SKU Basic) nella region desiderata (es. `italynorth` o `westeurope`);
-3. Abilitare l'admin user su ACR (o configurare l'identità gestita per ACA);
-4. Effettuare il login ad ACR dalla macchina locale;
-5. Buildare e taggare le immagini per ACR:
-   - `docker build -t cinebase-filmapi:latest -f backend/FilmAPI/Dockerfile .`
-   - `docker tag cinebase-filmapi:latest $ACR_LOGIN_SERVER/cinebase-filmapi:latest`
-   - `docker push $ACR_LOGIN_SERVER/cinebase-filmapi:latest`
-   - Stessa procedura per `cinebase-web`;
-6. Il seeder non serve su ACA (verrà eseguito una tantum o i dati saranno importati diversamente). Valutare se eseguire il seeder come container job su ACA o se popolare il DB in altro modo;
-7. Documentare i comandi `az` necessari nel deliverable di deployment.
+- eseguire un bootstrap pulito con rimozione volumi/artefatti del compose e rilancio completo dello stack dalla root repository;
+- verificare che il backend risulti `ready` solo dopo migrazioni e `DataSeeder`, e che il seeder parta solo dopo il readiness del backend;
+- verificare che il seed snapshot/offline popoli l'app con dataset realistico sufficiente per home, programmazione, cinema, schede film e area admin;
+- verificare login admin, navigazione pubblica, lista cinema, schede film, dashboard admin e disponibilità dei dati principali;
+- verificare almeno un flusso email locale, ad esempio registrazione o reset password, confermando l'arrivo del messaggio in `mailpit`;
+- verificare che i provider esterni risultino nascosti o disabilitati in modo coerente quando le credenziali non sono configurate;
+- verificare la persistenza di DB e media upload tra restart dei container;
+- verificare la distruzione e ricreazione completa dello stack con `down -v`;
+- documentare risultati, tempi di bootstrap, problemi incontrati e fix necessari in un report dedicato.
 
-### Criteri di accettazione
-
-- ACR creato e raggiungibile;
-- Entrambe le immagini (backend e frontend) sono presenti in ACR;
-- Le immagini sono taggate correttamente;
-- ACA può pullare le immagini da ACR (identity o credenziali configurate).
-
-### File da creare/modificare
+## File da creare/modificare
 
 | File | Modifica |
 | --- | --- |
-| `docs/project/dev_iteration/6/FASE7_GuidaDeploymentACA.md` | **Nuovo** — guida step-by-step al deployment ACA (parte 1: ACR) |
+| `docs/project/dev_iteration/6/FASE7_ReportTestDockerCompose.md` | **Nuovo** - report dei test end-to-end locali |
+| `tests/frontend/docker-compose.smoke.spec.cjs` | **Nuovo** - smoke browser contro stack compose |
+| `scripts/docker/compose-smoke.ps1` | **Nuovo** - script PowerShell di smoke e raccolta evidenze |
+
+## Criteri di accettazione
+
+- lo scenario `clone repository -> docker compose up -d --build` produce un'app usabile senza DB locale preesistente;
+- l'account admin seedato funziona e l'interfaccia pubblica mostra dati reali del seed;
+- almeno un flusso email è verificabile tramite `mailpit`;
+- il seeder è idempotente e il reset completo dello stack produce di nuovo uno stato coerente;
+- il report documenta in modo ripetibile i risultati della simulazione clone-and-run.
+
+## Test strutturati
+
+| ID | Test | Risultato atteso |
+| --- | --- | --- |
+| F7-1 | `docker compose down -v && docker compose up -d --build` | Stack ricreato da zero correttamente |
+| F7-2 | `GET http://localhost:5001/` | Home con film seedati |
+| F7-3 | `GET http://localhost:5000/api/films` | JSON non vuoto coerente col seed |
+| F7-4 | Login `admin@cinebase.it` / password seedata | Accesso riuscito all'area admin |
+| F7-5 | Registrazione o reset password | Email presente in Mailpit |
+| F7-6 | Upload copertina film + restart backend | File ancora disponibile dopo restart |
+| F7-7 | `docker compose run --rm seeder -- --reset-shows --force` | Reseed programmato senza incoerenze |
+| F7-8 | Verifica UI login con OAuth non configurato | Nessun provider mostrato come disponibile se non configurato |
 
 ---
 
-## FASE 8 - Deployment ACA: MariaDB e Azure Files
+## FASE 8 - Infrastruttura Azure di base
 
-### Scopo
+## Scopo
 
-Distribuire MariaDB su Azure Container Apps con persistenza dati tramite Azure Files, seguendo l'approccio della guida EducationalGames.
+Preparare tutte le risorse Azure necessarie a ospitare CineBase su ACA in modo coerente con la sua architettura reale, evitando scorciatoie pensate per un solo progetto ASP.NET monolitico.
 
-### Attività
+## Attività
 
-1. Creare un Log Analytics Workspace per l'ambiente ACA;
-2. Creare l'ambiente Azure Container Apps (ACA Environment);
-3. Creare un Azure Storage Account e una condivisione Azure Files per i dati MariaDB:
-   - Nome condivisione: `mariadb-data`;
-   - Quota: 5 GB (iniziale, scalabile);
-   - Protocollo: SMB;
-4. Creare l'app container per MariaDB:
-   - Immagine: `mariadb:11.4` (da Docker Hub, non da ACR);
-   - Segreto: `mariadb-root-password`;
-   - Volume: montare Azure Files su `/var/lib/mysql`;
-   - Ingress: interno (porta 3306), accessibile solo dalle altre app container nell'ambiente;
-   - CPU/memoria: 0.5 CPU, 1 Gi (adeguabile);
-   - `min-replicas: 1` (per demo va bene anche 0, ma per produzione meglio 1);
-   - `max-replicas: 1`;
-5. Configurare le variabili d'ambiente per MariaDB:
-   - `MYSQL_ROOT_PASSWORD=secretref:mariadb-root-password`;
-   - `MYSQL_DATABASE=film-api-db`;
-6. Verificare che MariaDB sia raggiungibile e i dati persistano tra restart.
+- creare un resource group dedicato all'ambiente ACA di CineBase;
+- creare un Azure Container Registry e definire la politica di tagging immagini con tag immutabili, preferibilmente `git-sha` o `versione + sha` invece del solo `latest`;
+- creare Log Analytics Workspace e ACA Environment;
+- creare uno Storage Account con Azure File Shares almeno per `mariadb-data` e `media-uploads`; creare una share per Data Protection solo se la FASE 0 ha confermato che serve davvero;
+- configurare le associazioni storage a livello ACA Environment;
+- predisporre Managed Identity e ruolo `AcrPull` per le container app che dovranno scaricare immagini da ACR;
+- buildare e pushare su ACR le immagini di backend, frontend e seeder;
+- versionare script e manifest sotto una cartella dedicata, così il deployment non resti documentazione verbale ma diventi eseguibile e revisionabile.
 
-### Criteri di accettazione
-
-- MariaDB è in esecuzione su ACA;
-- Il database `film-api-db` è creato;
-- I dati persistono dopo il restart del container;
-- La connessione è raggiungibile solo internamente all'ambiente ACA.
-
-### File da creare/modificare
+## File da creare/modificare
 
 | File | Modifica |
 | --- | --- |
-| `docs/project/dev_iteration/6/FASE7_GuidaDeploymentACA.md` | Aggiornamento — parte 2: MariaDB e Azure Files |
+| `azure/aca/README.md` | **Nuovo** - overview deployment ACA CineBase |
+| `azure/aca/00-variables.example.ps1` | **Nuovo** - variabili base di provisioning |
+| `azure/aca/01-provision-infra.ps1` | **Nuovo** - provisioning RG, ACR, Log Analytics, ACA Environment, Storage |
+| `docs/project/dev_iteration/6/GuidaDeploymentACA.md` | **Nuovo** - guida operativa adattata a CineBase |
+
+## Criteri di accettazione
+
+- tutte le risorse Azure di base esistono e sono documentate con naming, region e dipendenze chiare;
+- le immagini CineBase sono presenti in ACR con tag riproducibili;
+- le file share necessarie a DB e media sono create e associate all'ambiente ACA;
+- il pull da ACR via Managed Identity è il percorso principale documentato e verificato.
+
+## Test strutturati
+
+| ID | Test | Risultato atteso |
+| --- | --- | --- |
+| F8-1 | Esecuzione script `01-provision-infra.ps1` su subscription pulita | Risorse create senza errori |
+| F8-2 | `az acr repository list` | Repository immagini CineBase presenti |
+| F8-3 | Verifica file share Azure | Share `mariadb-data` e `media-uploads` presenti |
+| F8-4 | Verifica role assignment `AcrPull` | Identity ACA autorizzata al pull immagini |
+| F8-5 | Verifica documentazione `GuidaDeploymentACA.md` | Comandi, prerequisiti e output attesi documentati |
 
 ---
 
-## FASE 9 - Deployment ACA: FilmAPI backend
+## FASE 9 - MariaDB su ACA
 
-### Scopo
+## Scopo
 
-Distribuire il backend FilmAPI su Azure Container Apps con ingress esterno, segreti gestiti e connessione a MariaDB.
+Distribuire MariaDB come container app interna e persistente, esplicitando che questa scelta è coerente con il perimetro didattico/architetturale della 6 ma non sostituisce la raccomandazione generale verso un database gestito in scenari enterprise.
 
-### Attività
+## Attività
 
-1. Preparare la configurazione dell'app container per FilmAPI:
-   - Immagine: da ACR (`$ACR_LOGIN_SERVER/cinebase-filmapi:latest`);
-   - Ingress: esterno su porta 5000 (o 8080);
-   - CPU/memoria: 0.5 CPU, 1 Gi;
-   - `min-replicas: 1`, `max-replicas: 3`;
-2. Configurare i segreti ACA:
-   - `mariadb-root-password`, `jwt-secret`, `smtp-password`;
-   - `auth-google-clientid`, `auth-google-clientsecret`;
-   - `auth-microsoft-clientid`, `auth-microsoft-clientsecret`;
-   - `stripe-secret-api-key`, `stripe-webhook-secret`;
-   - `azure-storage-account-key`;
-3. Configurare le variabili d'ambiente:
-   - `ASPNETCORE_ENVIRONMENT=Production`;
-   - `DB_HOST=mariadb-server`, `DB_PORT=3306`, `DB_NAME=film-api-db`, `DB_USER=root`, `DB_PASSWORD=secretref:mariadb-root-password`;
-   - Vari JWT, SMTP, Stripe, OAuth, TMDB come `secretref:*` o valori diretti;
-   - `FRONTEND_PUBLIC_BASE_URL=https://$WEBAPP_FQDN` (il dominio del frontend);
-   - `CORS_ALLOWED_ORIGINS=https://$WEBAPP_FQDN`;
-   - `DEFAULT_COVER_IMAGE_PATH=/media/defaults/cover-default.jpg`;
-4. Configurare la condivisione Azure Files per le Data Protection Keys:
-   - Nome condivisione: `dataprotection-keys`;
-   - Quota: 1 GB;
-   - Montata su `/mnt/dataprotectionkeys`;
-5. Modificare `Program.cs` di FilmAPI per supportare Data Protection Keys condivise via Azure Files (se non già presente):
-   - Aggiungere `builder.Services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo("/mnt/dataprotectionkeys"))` quando `DATA_PROTECTION_KEYS_PATH` è impostato;
-6. Abilitare l'affinità di sessione (`--enable-session-affinity`) per supportare il refresh cookie JWT;
-7. Verificare che il backend risponda su HTTPS all'URL ACA e che le API siano funzionanti;
-8. Verificare che il `DataSeeder` venga eseguito al primo avvio (crea admin, platform settings) e che sia idempotente (non duplichi dati a ogni restart).
+- creare il manifest YAML della container app MariaDB con ingress interno TCP, singola replica e storage persistente montato su `/var/lib/mysql`;
+- configurare sia la password `root` sia un utente applicativo dedicato per CineBase, da usare in backend e seeder al posto di `root`;
+- configurare env e secret per `MYSQL_ROOT_PASSWORD`, `MYSQL_DATABASE`, `MYSQL_USER`, `MYSQL_PASSWORD`;
+- aggiungere probe appropriati per startup, readiness e liveness, preferendo TCP/DB health compatibili con ACA;
+- validare che il DB sia raggiungibile dal mesh interno ACA ma non esposto pubblicamente;
+- documentare esplicitamente i limiti della soluzione `MariaDB + Azure Files + ACA`, inclusa la natura single-replica e le implicazioni prestazionali rispetto a un DB PaaS.
 
-### Criteri di accettazione
-
-- FilmAPI è raggiungibile su HTTPS all'URL ACA;
-- `/api/films` restituisce dati JSON (vuoti prima del seeding);
-- L'account admin è configurato e funzionante;
-- Il backend si connette a MariaDB su ACA;
-- CORS funziona con il dominio del frontend;
-- Le Data Protection Keys sono persistenti su Azure Files;
-- Lo scaling a più repliche non rompe l'autenticazione.
-
-### File da creare/modificare
+## File da creare/modificare
 
 | File | Modifica |
 | --- | --- |
-| `backend/FilmAPI/Program.cs` | Aggiungere supporto Data Protection Keys path |
-| `docs/project/dev_iteration/6/FASE7_GuidaDeploymentACA.md` | Aggiornamento — parte 3: FilmAPI backend |
+| `azure/aca/10-mariadb.containerapp.yaml` | **Nuovo** - manifest MariaDB ACA |
+| `docs/project/dev_iteration/6/GuidaDeploymentACA.md` | **Modifica** - sezione MariaDB su ACA |
+
+## Criteri di accettazione
+
+- MariaDB è in esecuzione come container app interna con storage persistente montato correttamente;
+- backend e seeder possono collegarsi usando l'utente applicativo dedicato;
+- i dati persistono tra restart/revision restart della container app;
+- il database non è esposto su internet.
+
+## Test strutturati
+
+| ID | Test | Risultato atteso |
+| --- | --- | --- |
+| F9-1 | Deploy manifest MariaDB | Container app creata e running |
+| F9-2 | Connessione dal backend/seeder verso host interno MariaDB | Connessione riuscita |
+| F9-3 | Restart controllato della container app DB | Dati ancora presenti |
+| F9-4 | Verifica ingress | Solo internal, nessun endpoint pubblico |
+| F9-5 | Verifica utente applicativo | Backend non usa `root` per accesso ordinario |
 
 ---
 
-## FASE 10 - Deployment ACA: CineBase.Web frontend
+## FASE 10 - FilmAPI e seeder su ACA
 
-### Scopo
+## Scopo
 
-Distribuire il frontend CineBase.Web su Azure Container Apps con ingress esterno e connessione al backend.
+Distribuire il backend pubblico di CineBase e il job di seeding in cloud, mantenendo separati bootstrap minimo dell'applicazione e popolamento esteso del catalogo.
 
-### Attività
+## Attività
 
-1. Preparare la configurazione dell'app container per CineBase.Web:
-   - Immagine: da ACR (`$ACR_LOGIN_SERVER/cinebase-web:latest`);
-   - Ingress: esterno su porta 5001 (o 8080);
-   - CPU/memoria: 0.25 CPU, 0.5 Gi (il frontend è leggero, serve solo file statici);
-   - `min-replicas: 1`, `max-replicas: 3`;
-2. Configurare le variabili d'ambiente:
-   - `ASPNETCORE_ENVIRONMENT=Production`;
-   - `ASPNETCORE_URLS=http://+:5001`;
-   - (Se necessario) `BACKEND_API_BASE_URL=https://$BACKEND_FQDN` per configurare l'URL del backend nel frontend;
-3. Verificare che il frontend JS punti correttamente al backend ACA:
-   - In sviluppo locale, il frontend chiama `localhost:5000/api/...`;
-   - Su ACA, il frontend deve chiamare l'URL pubblico del backend FilmAPI;
-   - La strategia: usare una variabile d'ambiente `API_BASE_URL` o un file `runtime-config.js` generato dinamicamente;
-   - Alternativa: se frontend e backend sono sullo stesso dominio (reverse proxy), usare URL relativi;
-   - Per CineBase, l'architettura `direct-backend` prevede che il frontend chiami direttamente il backend via CORS. Su ACA, il frontend deve conoscere l'URL del backend. Valutare le opzioni:
-     - Opzione A: variabile d'ambiente iniettata nel `runtime-config.js` dal backend al momento del serving;
-     - Opzione B: variabile d'ambiente iniettata nel frontend all'avvio del container;
-     - Opzione C: URL relativo se si usa un reverse proxy (es. Front Door o Application Gateway);
-4. Se si sceglie l'Opzione A, documentare come il backend genera il `runtime-config.js` con l'URL corretto;
-5. Se si sceglie l'Opzione B, modificare l'entrypoint del frontend per scrivere un `runtime-config.js` con l'URL del backend;
-6. Verificare che il frontend sia raggiungibile su HTTPS e che le pagine vengano servite correttamente;
-7. Verificare che le chiamate API dal browser al backend funzionino (CORS configurato correttamente).
+- creare il manifest YAML di `filmapi` con ingress esterno HTTP/HTTPS, probe di startup/readiness/liveness, env vars, secret mapping, mount del volume `media-uploads` e accesso al DB interno ACA;
+- configurare `FRONTEND_PUBLIC_BASE_URL`, `CORS_ALLOWED_ORIGINS`, parametri JWT, email, OAuth, Stripe e tutte le altre variabili applicative lato backend;
+- applicare la stessa logica di bootstrap locale: il backend deve poter migrare il DB e creare admin/settings anche in cloud senza dipendere dal job seeder;
+- creare il manifest del job ACA `filmapi-seeder`, parametrizzato per snapshot o live mode, con riuso delle stesse env del backend per DB e seed;
+- eseguire il job seeder e verificarne completamento, log e idempotenza;
+- verificare che l'endpoint provider esterni continui a mostrare solo le integrazioni configurate realmente nell'ambiente cloud.
 
-### Criteri di accettazione
-
-- CineBase.Web è raggiungibile su HTTPS all'URL ACA;
-- La home page mostra i film in evidenza (dati dal backend);
-- Le pagine di programmazione, cinema, scheda film funzionano;
-- Login funziona (token JWT in memoria, refresh cookie HttpOnly);
-- I security headers (CSP, X-Frame-Options, ecc.) sono presenti;
-- Il frontend scala a più repliche senza perdita di funzionalità.
-
-### File da creare/modificare
+## File da creare/modificare
 
 | File | Modifica |
 | --- | --- |
-| `frontend/CineBase.Web/Program.cs` | Eventuale modifica per generare `runtime-config.js` con API_BASE_URL |
-| `frontend/CineBase.Web/wwwroot/js/api.js` | Eventuale modifica per leggere API_BASE_URL da `runtime-config.js` |
-| `docs/project/dev_iteration/6/FASE7_GuidaDeploymentACA.md` | Aggiornamento — parte 4: CineBase.Web frontend |
+| `azure/aca/20-filmapi.containerapp.yaml` | **Nuovo** - manifest backend ACA |
+| `azure/aca/30-filmapi-seeder.job.yaml` | **Nuovo** - manifest job ACA del seeder |
+| `docs/project/dev_iteration/6/GuidaDeploymentACA.md` | **Modifica** - sezione backend + seeder |
+
+## Criteri di accettazione
+
+- `FilmAPI` è raggiungibile via HTTPS sull'FQDN ACA e risponde ai probe di health;
+- il backend si connette al DB interno, applica bootstrap minimo e resta operativo anche prima del seed esteso;
+- il job seeder termina con stato `Succeeded` e popola il catalogo previsto;
+- il backend pubblica API, auth locale e provider list coerenti con la configurazione effettiva del cloud.
+
+## Test strutturati
+
+| ID | Test | Risultato atteso |
+| --- | --- | --- |
+| F10-1 | Deploy manifest backend | Container app pubblica disponibile |
+| F10-2 | `GET https://<filmapi-fqdn>/api/health/ready` | `200 OK` |
+| F10-3 | Login admin seedato | Autenticazione locale funzionante |
+| F10-4 | Esecuzione ACA Job seeder | Stato `Succeeded` |
+| F10-5 | `GET /api/films` dopo il job | Catalogo popolato |
+| F10-6 | `GET /api/auth/external/providers` | Solo provider realmente configurati |
 
 ---
 
-## FASE 11 - Configurazione dominio, email e autenticazione su ACA
+## FASE 11 - Frontend su ACA
 
-### Scopo
+## Scopo
 
-Configurare il dominio personalizzato (se disponibile), i certificati TLS/SSL, l'invio email tramite SMTP e l'autenticazione con provider esterni (Google, Microsoft) per l'ambiente ACA.
+Distribuire il frontend pubblico di CineBase su ACA in modo che le pagine HTML, gli asset statici e il `runtime-config.js` siano coerenti con il backend cloud e con la topologia `direct-backend`.
 
-### Attività
+## Attività
 
-1. **Dominio personalizzato e certificati**:
-   - Acquisire o configurare un dominio personalizzato (es. `cinebase.example.com`);
-   - Configurare i record DNS (CNAME e TXT di validazione) presso il provider DNS;
-   - Aggiungere il dominio personalizzato all'app container frontend in ACA;
-   - Scegliere l'opzione "Certificato gestito da Container Apps" per HTTPS automatico con rinnovo;
-   - Verificare che il dominio funzioni con HTTPS;
-2. **Aggiornare gli URI di redirect OAuth**:
-   - **Google Cloud Console**: aggiungere `https://<dominio-backend>/auth/external/google/callback` agli URI di reindirizzamento autorizzati;
-   - **Microsoft Entra ID**: aggiornare gli URI di reindirizzamento per includere `https://<dominio-backend>/auth/external/microsoft/callback`;
-3. **Configurazione email SMTP**:
-   - Verificare che le variabili d'ambiente SMTP siano correttamente impostate nei segreti ACA;
-   - Se si usa Gmail SMTP, assicurarsi di usare una "Password per le app";
-   - Testare l'invio email (registrazione, reset password, biglietti);
-4. **Configurazione Stripe webhook**:
-   - Aggiornare l'endpoint webhook in Stripe Dashboard per puntare a `https://<dominio-backend>/pagamento/webhook`;
-   - Aggiornare il `STRIPE_WEBHOOK_SECRET` con il segreto del nuovo endpoint;
-5. **Altre configurazioni**:
-   - Verificare che `FRONTEND_PUBLIC_BASE_URL` punti al dominio corretto;
-   - Verificare che `CORS_ALLOWED_ORIGINS` includa il dominio del frontend;
-   - Configurare eventuali regole di scalabilità automatica (scale rules) basate su CPU/memoria/richieste HTTP.
+- creare il manifest YAML di `cinebase-web` con ingress esterno, probe HTTP, env `API_BASE_URL`, `MEDIA_BASE_URL`, `DEPLOYMENT_MODE` e pull immagini da ACR via identity;
+- verificare che `runtime-config.js` generato a runtime punti agli endpoint pubblici corretti del backend cloud;
+- verificare che le clean URLs e gli header di sicurezza del frontend rimangano coerenti in ambiente ACA;
+- verificare che il browser possa chiamare direttamente il backend senza errori CORS nella topologia scelta;
+- documentare le variabili specifiche del frontend ACA e il loro legame con la FQDN pubblica del backend.
 
-### Criteri di accettazione
-
-- Il dominio personalizzato funziona con HTTPS (certificato valido);
-- Il login con Google reindirizza correttamente al dominio ACA e completa l'autenticazione;
-- Il login con Microsoft funziona analogamente;
-- Le email vengono inviate e ricevute (registrazione, notifiche);
-- I webhook Stripe vengono ricevuti correttamente;
-- L'applicazione è completamente funzionante sul dominio di produzione.
-
-### File da creare/modificare
+## File da creare/modificare
 
 | File | Modifica |
 | --- | --- |
-| `docs/project/dev_iteration/6/FASE7_GuidaDeploymentACA.md` | Aggiornamento — parte 5: dominio, email, OAuth |
+| `azure/aca/40-cinebase-web.containerapp.yaml` | **Nuovo** - manifest frontend ACA |
+| `docs/project/dev_iteration/6/GuidaDeploymentACA.md` | **Modifica** - sezione frontend ACA |
+
+## Criteri di accettazione
+
+- il frontend è raggiungibile via HTTPS sull'FQDN ACA;
+- le pagine pubbliche principali caricano dati dal backend cloud senza errori CORS;
+- `runtime-config.js` riflette correttamente gli URL pubblici di API e media;
+- i security headers principali restano presenti anche in cloud.
+
+## Test strutturati
+
+| ID | Test | Risultato atteso |
+| --- | --- | --- |
+| F11-1 | Deploy manifest frontend | Container app pubblica disponibile |
+| F11-2 | `GET https://<frontend-fqdn>/` | Home raggiungibile |
+| F11-3 | `GET https://<frontend-fqdn>/js/runtime-config.js` | URL backend/media corretti |
+| F11-4 | Navigazione `/programmazione` e `/cinema` | Dati letti correttamente dal backend |
+| F11-5 | Verifica header frontend | CSP, `X-Frame-Options`, `nosniff`, `Referrer-Policy` presenti |
 
 ---
 
-## FASE 12 - Test e verifica deployment ACA
+## FASE 12 - Dominio, email, OAuth e Stripe su ACA
 
-### Scopo
+## Scopo
 
-Eseguire test end-to-end sull'applicazione distribuita su ACA per verificare il corretto funzionamento di tutte le funzionalità critiche.
+Chiudere le integrazioni esterne reali che non possono far parte del bootstrap locale zero-config, portando l'istanza ACA a un livello di completamento funzionale quasi-produzione.
 
-### Attività
+## Attività
 
-1. **Test funzionali**:
-   - Navigare tutte le pagine pubbliche (home, programmazione, cinema, scheda film);
-   - Registrare un nuovo utente e verificare l'email di verifica;
-   - Effettuare il login con credenziali locali;
-   - Effettuare il login con Google;
-   - Effettuare il login con Microsoft;
-   - Prenotare un posto e completare un acquisto (test Stripe in modalità test);
-   - Verificare la ricezione dei biglietti via email;
-   - Validare un biglietto;
-   - Accedere all'area admin e verificare le CRUD principali;
-2. **Test di carico e scalabilità**:
-   - Verificare che lo scaling automatico funzioni (simulare carico);
-   - Verificare che la sessione auth persista tra repliche (session affinity + Data Protection Keys condivise);
-3. **Test di resilienza**:
-   - Riavviare il backend e verificare che il frontend gestisca il disservizio temporaneo;
-   - Riavviare MariaDB e verificare che il backend si riconnetta;
-   - Verificare che i dati persistano dopo restart dei container;
-4. **Monitoraggio**:
-   - Controllare i log in Log Analytics;
-   - Verificare le metriche di CPU, memoria e richieste;
-   - Configurare eventuali alert;
-5. Documentare i risultati in un report di test.
+- configurare dominio personalizzato e certificati gestiti ACA per frontend e backend, preferibilmente con topologia esplicita tipo `app.<dominio>` e `api.<dominio>`;
+- riallineare tutte le env cloud che dipendono dai domini finali: `FRONTEND_PUBLIC_BASE_URL`, `CORS_ALLOWED_ORIGINS`, redirect URL OAuth, eventuali callback email e validazione biglietti;
+- configurare SMTP reale nei secret ACA e verificare invio email con provider effettivo compatibile con ACA;
+- aggiornare Google Cloud Console e Microsoft Entra ID con i redirect URI reali del backend ACA;
+- configurare Stripe webhook verso il backend ACA, aggiornando secret e verificando il flusso in test mode;
+- documentare i passaggi manuali che non possono essere automatizzati interamente dal codice repository, come creazione delle credenziali provider e setup DNS.
 
-### Criteri di accettazione
-
-- Tutti i flussi utente principali funzionano su ACA;
-- L'autenticazione multi-provider funziona;
-- Gli acquisti e i pagamenti funzionano con Stripe;
-- Le email vengono inviate e ricevute;
-- Il sistema è resiliente ai restart dei container;
-- I log sono accessibili e significativi;
-- La scalabilità automatica funziona senza rompere le sessioni.
-
-### File da creare/modificare
+## File da creare/modificare
 
 | File | Modifica |
 | --- | --- |
-| `docs/project/dev_iteration/6/FASE12_ReportTestACA.md` | **Nuovo** — report dei test end-to-end su ACA |
+| `docs/project/dev_iteration/6/GuidaDeploymentACA.md` | **Modifica** - dominio, SMTP reale, OAuth, Stripe |
+| `azure/aca/50-post-deploy-checklist.md` | **Nuovo** - checklist operativa manuale post-deploy |
+
+## Criteri di accettazione
+
+- dominio personalizzato e certificati HTTPS risultano correttamente configurati;
+- email reali vengono inviate e ricevute dal backend ACA;
+- login Google e Microsoft funzionano con i redirect finali;
+- Stripe webhook raggiunge il backend ACA e il test mode è validato.
+
+## Test strutturati
+
+| ID | Test | Risultato atteso |
+| --- | --- | --- |
+| F12-1 | Verifica DNS e HTTPS dominio frontend/backend | Dominio valido con certificato attivo |
+| F12-2 | Registrazione o reset password su ACA | Email reale ricevuta |
+| F12-3 | Login Google | Redirect e callback completati |
+| F12-4 | Login Microsoft | Redirect e callback completati |
+| F12-5 | Checkout Stripe test mode + webhook | Evento ricevuto e flusso applicativo completato |
 
 ---
 
-## Riepilogo file da creare/modificare
+## FASE 13 - Test e verifica finale ACA
+
+## Scopo
+
+Consolidare il deployment su Azure Container Apps con una batteria di verifiche funzionali, di resilienza e di osservabilità che dimostri che l'architettura containerizzata è davvero pronta all'uso.
+
+## Attività
+
+- eseguire test funzionali sulle pagine pubbliche, login admin, registrazione utente, programmazione, cinema, schede film, dashboard admin e principali CRUD backoffice;
+- verificare i flussi email reali, i provider OAuth configurati, i pagamenti Stripe test mode e le eventuali funzionalità amministrative che dipendono da notifiche o callback;
+- verificare la persistenza di DB e media uploads attraverso restart delle revision/container app;
+- eseguire test di resilienza: restart backend, restart DB, nuova esecuzione job seeder, verifica riconnessioni e comportamento frontend;
+- verificare osservabilità e troubleshooting: Log Analytics, log stream, metriche CPU/RAM, revision history e diagnosi dei probe;
+- documentare risultati, evidenze, gap residui e decisioni di rilascio finale.
+
+## File da creare/modificare
+
+| File | Modifica |
+| --- | --- |
+| `docs/project/dev_iteration/6/FASE13_ReportTestACA.md` | **Nuovo** - report finale test ACA |
+| `tests/frontend/aca.smoke.spec.cjs` | **Nuovo** - smoke browser parametrico su URL ACA |
+| `azure/aca/99-smoke.ps1` | **Nuovo** - smoke script operativo per ACA |
+
+## Criteri di accettazione
+
+- i flussi utente e admin principali funzionano sull'istanza ACA pubblica;
+- il sistema resiste a restart controllati dei componenti senza perdere dati persistenti;
+- i log e le metriche permettono diagnosi operative concrete;
+- il report finale rende espliciti i punti verificati, quelli condizionati da segreti esterni e gli eventuali limiti ancora aperti.
+
+## Test strutturati
+
+| ID | Test | Risultato atteso |
+| --- | --- | --- |
+| F13-1 | Home pubblica su ACA | Dati visibili, asset corretti |
+| F13-2 | Login admin su ACA | Accesso area admin riuscito |
+| F13-3 | Registrazione utente + email reale | Flusso completato |
+| F13-4 | Programmazione e scheda film | Dati corretti dal seed cloud |
+| F13-5 | Restart backend | Frontend recupera dopo il disservizio temporaneo |
+| F13-6 | Restart MariaDB | Persistenza confermata, backend riconnesso |
+| F13-7 | Riesecuzione seeder job | Nessuna corruzione o duplicazione incoerente |
+| F13-8 | Verifica Log Analytics e log stream | Evidenze operative disponibili |
+
+---
+
+## Riepilogo completo file da creare/modificare
 
 | File | Fase | Tipo |
 | --- | --- | --- |
-| `docs/project/dev_iteration/6/FASE0_AnalisiArchitetturaleContainerizzazione.md` | 0 | Nuovo |
+| `docs/project/dev_iteration/6/FASE0_AnalisiArchitetturaleEChiusuraDecisioni.md` | 0 | Nuovo |
+| `.dockerignore` | 1 | Nuovo |
 | `backend/FilmAPI/Dockerfile` | 1 | Nuovo |
-| `backend/.dockerignore` | 1 | Nuovo |
-| `backend/FilmAPI/Program.cs` | 1, 5, 9 | Modifica |
 | `frontend/CineBase.Web/Dockerfile` | 2 | Nuovo |
-| `frontend/.dockerignore` | 2 | Nuovo |
-| `frontend/CineBase.Web/wwwroot/js/api.js` | 2, 10 | Modifica |
 | `backend/scripts/FilmApiSeeder/Dockerfile` | 3 | Nuovo |
+| `backend/scripts/FilmApiSeeder/data/catalog-snapshot.json` | 3, 6 | Nuovo |
 | `docker-compose.yml` | 4 | Nuovo |
-| `docker-compose.override.yml` | 4 | Nuovo (opzionale) |
 | `.env.docker.example` | 5 | Nuovo |
 | `.gitignore` | 5 | Modifica |
-| `docs/project/dev_iteration/6/FASE6_ReportTestDockerCompose.md` | 6 | Nuovo |
-| `docs/project/dev_iteration/6/FASE7_GuidaDeploymentACA.md` | 7-11 | Nuovo |
-| `docs/project/dev_iteration/6/FASE12_ReportTestACA.md` | 12 | Nuovo |
-| `frontend/CineBase.Web/Program.cs` | 10 | Modifica |
+| `backend/.env.example` | 5 | Modifica |
+| `backend/FilmAPI/Program.cs` | 6 | Modifica |
+| `backend/FilmAPI/FilmAPI.csproj` | 6 | Modifica |
+| `backend/FilmAPI/Services/EmailService.cs` | 6 | Modifica |
+| `backend/scripts/FilmApiSeeder/Program.cs` | 6 | Modifica |
+| `backend/scripts/FilmApiSeeder/README.md` | 6 | Modifica |
+| `frontend/CineBase.Web/Program.cs` | 6 | Modifica |
+| `tests/backend/Integration/FilmApiSeederIntegrationTests.cs` | 6 | Modifica |
+| `tests/backend/Integration/FrontendHostedSmokeTests.cs` | 6 | Modifica |
+| `tests/backend/Integration/ContainerBootstrapIntegrationTests.cs` | 6 | Nuovo |
+| `tests/backend/Unit/EmailServiceTests.cs` | 6 | Nuovo |
+| `docs/project/dev_iteration/6/FASE7_ReportTestDockerCompose.md` | 7 | Nuovo |
+| `tests/frontend/docker-compose.smoke.spec.cjs` | 7 | Nuovo |
+| `scripts/docker/compose-smoke.ps1` | 7 | Nuovo |
+| `azure/aca/README.md` | 8 | Nuovo |
+| `azure/aca/00-variables.example.ps1` | 8 | Nuovo |
+| `azure/aca/01-provision-infra.ps1` | 8 | Nuovo |
+| `docs/project/dev_iteration/6/GuidaDeploymentACA.md` | 8-12 | Nuovo/Modifica progressiva |
+| `azure/aca/10-mariadb.containerapp.yaml` | 9 | Nuovo |
+| `azure/aca/20-filmapi.containerapp.yaml` | 10 | Nuovo |
+| `azure/aca/30-filmapi-seeder.job.yaml` | 10 | Nuovo |
+| `azure/aca/40-cinebase-web.containerapp.yaml` | 11 | Nuovo |
+| `azure/aca/50-post-deploy-checklist.md` | 12 | Nuovo |
+| `docs/project/dev_iteration/6/FASE13_ReportTestACA.md` | 13 | Nuovo |
+| `tests/frontend/aca.smoke.spec.cjs` | 13 | Nuovo |
+| `azure/aca/99-smoke.ps1` | 13 | Nuovo |
+
+---
+
+## Dipendenze tra fasi
+
+```mermaid
+graph TD
+    F0[FASE 0 - Analisi architetturale] --> F1[FASE 1 - Dockerfile FilmAPI]
+    F0 --> F2[FASE 2 - Dockerfile CineBase.Web]
+    F0 --> F3[FASE 3 - Dockerfile FilmApiSeeder]
+    F0 --> F5[FASE 5 - .env.docker.example]
+    F0 --> F6[FASE 6 - Adattamento codice]
+    F1 --> F4[FASE 4 - docker-compose.yml]
+    F2 --> F4
+    F3 --> F4
+    F5 --> F4
+    F6 --> F4
+    F4 --> F7[FASE 7 - Test docker-compose]
+    F7 --> F8[FASE 8 - Infrastruttura Azure]
+    F8 --> F9[FASE 9 - MariaDB su ACA]
+    F9 --> F10[FASE 10 - FilmAPI + seeder su ACA]
+    F10 --> F11[FASE 11 - Frontend su ACA]
+    F11 --> F12[FASE 12 - Dominio, email, OAuth]
+    F12 --> F13[FASE 13 - Test ACA]
+```

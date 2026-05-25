@@ -32,22 +32,26 @@
 - `dotnet test CineBase.slnx --filter "DashboardStatsIntegrationTests"`: **10/10 PASS**
 - `dotnet test CineBase.slnx`: **566/566 PASS, 0 FAIL, 0 SKIP**
 
-### Iterazione 6 - Pianificazione completata: containerizzazione e deployment ACA
+### Iterazione 6 - Piano di lavoro definitivo: containerizzazione e deployment ACA
 
-#### Planned - Iterazione 6: containerizzazione completa con docker-compose e deployment su Azure Container Apps
-- `docs/project/dev_iteration/6/PianoDiLavoro.md`: pianificazione completa in 12 fasi (FASE 0-12):
-  - **FASE 0**: Analisi architetturale e decisioni containerizzazione
-  - **FASE 1**: Dockerfile multistage per FilmAPI (backend .NET 10)
-  - **FASE 2**: Dockerfile multistage per CineBase.Web (frontend .NET 10)
-  - **FASE 3**: Dockerfile per FilmApiSeeder (container one-shot)
-  - **FASE 4**: `docker-compose.yml` con orchestrazione 4 servizi (mariadb, filmapi, cinebase-web, seeder)
-  - **FASE 5**: `.env.docker.example` con tutte le variabili d'ambiente per container
-  - **FASE 6**: Test simulazione clone → `docker-compose up -d` → tutto funzionante
-  - **FASI 7-10**: Deployment su ACA (ACR, MariaDB+Azure Files, FilmAPI, CineBase.Web)
-  - **FASE 11**: Configurazione dominio personalizzato, email e autenticazione OAuth su ACA
-  - **FASE 12**: Test end-to-end e verifica deployment ACA
-- Approccio ispirato alla guida `EducationalGames` ACA di GreppiDev, adattato all'architettura dual-container (backend API + frontend statico) di CineBase
-- Scenario target: clone repository → copia `.env.docker` → `docker-compose up -d` → applicazione funzionante con admin configurato, dati seedati, email e OAuth pronti
+#### Planned - Iterazione 6 definitiva: 13 fasi consolidate da revisione di 3 proposte e analisi del codice reale
+- `docs/project/dev_iteration/6/PianoDiLavoro.md`: piano definitivo (743 righe) con valutazione delle tre proposte, 14 fasi, 90+ test strutturati, 36 file da creare/modificare e grafo Mermaid delle dipendenze:
+  - **FASE 0**: Analisi architetturale e chiusura decisioni (censimento codice reale: mancanza `MigrateAsync` prima del `DataSeeder`, seeder dipendente da repository root, `runtime-config.js` hardcoded, `EmailService` incompatibile con SMTP locale)
+  - **FASE 1**: Dockerfile multistage FilmAPI con root `.dockerignore` condiviso, `DB_USE_AUTODETECT=false` nei container
+  - **FASE 2**: Dockerfile multistage CineBase.Web con build npm/Tailwind nel Dockerfile
+  - **FASE 3**: Dockerfile FilmApiSeeder one-shot con dataset snapshot base per bootstrap offline
+  - **FASE 4**: `docker-compose.yml` con 5 servizi (mariadb, filmapi, cinebase-web, seeder, mailpit), MariaDB non esposto su host, seed snapshot di default
+  - **FASE 5**: `.env.docker.example` con baseline sviluppo committata e realmente eseguibile, `.env.docker` non tracciato come override
+  - **FASE 6**: Adattamento codice — bootstrap DB auto-migrante, health endpoint, `runtime-config.js` dinamico, `EmailService` con SMTP locale no-auth, seeder env-safe con snapshot mode
+  - **FASE 7**: Test docker-compose e simulazione clone-and-run con smoke automatici
+  - **FASE 8**: Infrastruttura Azure (RG, ACR, Managed Identity, ACA Environment, Storage, Azure Files, manifest YAML versionati)
+  - **FASE 9**: MariaDB su ACA con utente applicativo dedicato e storage persistente
+  - **FASE 10**: FilmAPI e seeder su ACA con bootstrap auto-migrante e job di seeding
+  - **FASE 11**: Frontend su ACA con `runtime-config.js` coerente col backend cloud
+  - **FASE 12**: Dominio, email, OAuth e Stripe reali su ACA
+  - **FASE 13**: Test e verifica finale ACA
+- **Migliorie rispetto alle proposte**: root `.dockerignore` condiviso (non per-cartella), `DB_USE_AUTODETECT=false` nei container, migrazioni prima del `DataSeeder`, compatibilità seeder senza repository root, SMTP locale senza auth via `mailpit`, seed snapshot/offline per clone-and-run, niente porta host `3306` nel compose base, ACR pull via Managed Identity, manifest ACA versionati, distinzione esplicita tra bootstrap locale zero-config e integrazioni cloud con credenziali reali
+- **Delivery**: piano valutato su 3 proposte AI, consolidato con il meglio di ciascuna e corretto sui punti in cui il codice reale divergeva dalle assunzioni delle proposte
 
 ### Iterazione 5.4 - FASE 2 completata: descrizione espandibile nelle card della programmazione cinema
 
