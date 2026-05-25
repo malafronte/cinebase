@@ -92,8 +92,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (cinemaId) {
     await loadCinemaDetail();
   } else {
-    await restoreUserLocationFromPreference();
+    const geoPromise = restoreUserLocationFromPreference();
     await loadCinemaList();
+    const geoRestored = await geoPromise;
+    if (geoRestored) {
+      await loadCinemaList();
+    }
   }
 
   showLocationButton();

@@ -1,5 +1,16 @@
 # Changelog Progetto
 
+## 2026-05-25
+
+### Iterazione 5.4 - FASE 1 completata: caricamento non bloccante pagina /cinema
+
+#### Fixed - Geolocalizzazione non blocca più il caricamento della lista cinema
+- `frontend/CineBase.Web/wwwroot/js/pages/my-cinemas.js` (righe 92-101): `restoreUserLocationFromPreference()` e `loadCinemaList()` ora partono in parallelo invece che in sequenza nel listener `DOMContentLoaded`. La lista cinema viene mostrata subito dopo la risposta API, senza attendere `navigator.permissions.query()` e `navigator.geolocation.getCurrentPosition()`.
+- Se la geolocalizzazione è disponibile (permesso `granted`), la lista viene ricaricata con i parametri `lat`/`lng` per mostrare le distanze. Il flusso manuale "Usa la mia posizione" / "Disattiva" resta invariato.
+
+#### Root cause
+- `navigator.permissions.query({ name: 'geolocation' })` impiega 1-3 secondi; `navigator.geolocation.getCurrentPosition()` ha un timeout di 10 secondi. Eseguite in sequenza prima di `loadCinemaList()`, bloccavano il render della pagina per 5+ secondi anche quando l'utente non aveva mai attivato l'ordinamento per distanza.
+
 ## 2026-05-24
 
 ### Iterazione 5.3 - FASE 5.19 completata: algoritmo featured films e layout index.html

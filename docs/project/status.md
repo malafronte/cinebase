@@ -1,8 +1,9 @@
 # Stato Progetto
 
-Data aggiornamento: 2026-05-24
+Data aggiornamento: 2026-05-25
 
 ## Branch di lavoro
+- `dev_iteration_5_4` (iterazione 5.4 - ottimizzazione performance frontend)
 - `dev_iteration_5` (iterazione 5 - autenticazione e identità)
 - `dev_iteration_5_1` (iterazione 5.1 - MPA SEO-friendly, clean URLs, `/api` namespace)
 - `dev_iteration_5_2` (iterazione 5.2 - riallineamento API-first, cleanup compat layer e strategia static-first)
@@ -52,6 +53,17 @@ Riferimenti architetturali 5.2 che restano autorevoli:
 - Tutorial di confronto architetturale: `docs/tutorials/TUTORIAL_CONFRONTO_ARCHITETTURA_CINEBASE_API_FIRST_VS_SPA_REACT.md`
 - Direzione fissata: target API-first, rimozione completa del compat layer legacy, frontend static-first, backend canonical-only e strategia SEO edge-compatible con `robots.txt`/`sitemap.xml` generati in pipeline, prerender build-time per i detail pubblici e preview deploy `noindex`
 - Nota di continuità documentale: le raccomandazioni hosted/proxy raccolte nei documenti 5.1 restano la fotografia corretta dello stato a fine 5.1, ma risultano ora superate come target di progetto dalla pianificazione 5.2
+
+## Pianificazione successiva
+
+- Iterazione 5.4 pianificata in `docs/project/dev_iteration/5.4/PianoDiLavoro.md`
+- FASE 1 5.4: caricamento non bloccante pagina `/cinema`
+
+## Stato Iterazione 5.4
+
+| Fase | Stato | Data | Note |
+| --- | --- | --- | --- |
+| FASE 1 - Caricamento non bloccante pagina /cinema | **Completata** | 2026-05-25 | `restoreUserLocationFromPreference()` e `loadCinemaList()` ora in parallelo; i cinema appaiono subito, l'ordinamento per distanza arriva dopo se la geolocalizzazione è disponibile |
 
 ## Stato Iterazione 5.3
 
