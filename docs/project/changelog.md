@@ -2,6 +2,28 @@
 
 ## 2026-05-28
 
+### Iterazione 6 - FASE 1 completata: Dockerfile FilmAPI
+
+#### Added - Dockerfile backend multistage root-based
+- `backend/FilmAPI/Dockerfile`: nuovo Dockerfile multistage con stage `restore`/`publish` su `mcr.microsoft.com/dotnet/sdk:10.0` e runtime finale `mcr.microsoft.com/dotnet/aspnet:10.0`.
+- Il build usa context dalla root repository, copia prima `CineBase.slnx` e `backend/FilmAPI/FilmAPI.csproj` per massimizzare il caching del restore, poi pubblica con `dotnet publish -c Release -o /app/publish -p:UseAppHost=false --no-restore`.
+- Il runtime container espone `8080`, imposta `ASPNETCORE_URLS=http://+:8080`, crea `/app/wwwroot/media/covers`, assegna ownership a `APP_UID` e gira come utente non-root (`User 1654` nell'immagine finale).
+
+#### Added - Root `.dockerignore` condiviso
+- `.dockerignore`: nuovo file root-level comune ai build Docker futuri della soluzione. Esclude `.git`, `.vs`, `.vscode`, `**/bin`, `**/obj`, `**/node_modules`, `**/TestResults`, `**/test-results`, file `.env*`, oltre a `docs/` e `tests/`, così il build context resta leggero e senza materiale sensibile o non necessario.
+
+#### Added - Endpoint liveness minimale per Docker
+- `backend/FilmAPI/Program.cs`: aggiunto `GET /api/health/live` anonimo, usato esclusivamente dal `HEALTHCHECK` Docker della FASE 1. La readiness legata a DB/migrazioni resta esplicitamente demandata alla FASE 6.
+
+#### Verified
+- `docker build -t cinebase-filmapi -f backend/FilmAPI/Dockerfile .`: **OK**.
+- `docker image inspect cinebase-filmapi`: entrypoint `dotnet FilmAPI.dll`, porta `8080/tcp`, `User="1654"`, `HEALTHCHECK` su `http://127.0.0.1:8080/api/health/live`.
+- Verifica immagine runtime: assenti `.env`, `.git`, `node_modules`, `bin`, `obj`; `wwwroot/media/covers` presente nel publish output.
+- `docker run --rm --entrypoint dotnet cinebase-filmapi --list-sdks`: output vuoto, quindi nessun SDK presente nell'immagine finale.
+
+#### Clarified - Limite residuo fuori perimetro FASE 1
+- L'avvio completo del container richiede ancora un DB raggiungibile e le env JWT obbligatorie, perché `MigrateAsync()`, retry startup e readiness DB-backed appartengono alla FASE 6. La FASE 1 chiude il packaging dell'immagine, non ancora il bootstrap container-aware dell'applicazione.
+
 ### Iterazione 6 - FASE 0 completata: analisi architetturale e chiusura decisioni
 
 #### Added - Deliverable FASE 0

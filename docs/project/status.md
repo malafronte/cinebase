@@ -68,7 +68,7 @@ Riferimenti architetturali 5.2 che restano autorevoli:
 | Fase | Stato | Data | Note |
 | --- | --- | --- | --- |
 | FASE 0 - Analisi architetturale e chiusura decisioni | **Completata** | 2026-05-28 | Deliverable `FASE0_AnalisiArchitetturaleEChiusuraDecisioni.md`; chiusi bootstrap `MigrateAsync()` -> `SeedAsync()` -> readiness, seeder `snapshot/live` env-only, `runtime-config.js` dinamico, email locale `mailpit`, persistenza DB/media e topologia ACA; `Data Protection` e `session affinity` escluse |
-| FASE 1 - Dockerfile FilmAPI (backend multistage) | **Pianificata** | — | Multistage .NET 10, root `.dockerignore` condiviso, runtime non-root, porta 8080 |
+| FASE 1 - Dockerfile FilmAPI (backend multistage) | **Completata** | 2026-05-28 | Creati `backend/FilmAPI/Dockerfile` e root `.dockerignore`; build root-based verificata con runtime `aspnet:10.0` non-root (`User 1654`), porta `8080` e `HEALTHCHECK` su `/api/health/live`; bootstrap DB/readiness completo rinviato alla FASE 6 |
 | FASE 2 - Dockerfile CineBase.Web (frontend multistage) | **Pianificata** | — | Multistage con build npm/Tailwind, clean URLs, `runtime-config.js` demandato a Program.cs |
 | FASE 3 - Dockerfile FilmApiSeeder (one-shot snapshot/live) | **Pianificata** | — | Container one-shot, dataset snapshot committato, modalità live TMDB opzionale |
 | FASE 4 - docker-compose.yml (5 servizi) | **Pianificata** | — | mariadb + filmapi + cinebase-web + seeder + mailpit; MariaDB non esposto su host, seed snapshot default |

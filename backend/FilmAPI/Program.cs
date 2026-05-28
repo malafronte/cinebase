@@ -241,6 +241,8 @@ if (app.Environment.IsDevelopment())
 // === FASE 2: canonical API namespace /api ===
 var api = app.MapGroup("/api");
 
+api.MapGet("/health/live", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
+
 api.MapRegistiEndpoints();
 api.MapFilmsEndpoints();
 api.MapCinemasEndpoints();

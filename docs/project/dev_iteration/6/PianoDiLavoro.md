@@ -39,7 +39,7 @@ Portare CineBase a uno stato in cui:
 | Fase | Stato | Note |
 | --- | --- | --- |
 | FASE 0 - Analisi architetturale e chiusura decisioni | **Completata** | Deliverable: `docs/project/dev_iteration/6/FASE0_AnalisiArchitetturaleEChiusuraDecisioni.md`; chiusi bootstrap `MigrateAsync()` -> `SeedAsync()` -> readiness, seeder `snapshot/live` env-only, `runtime-config.js` dinamico, email locale `mailpit`, persistenza DB/media e topologia ACA; `Data Protection` e `session affinity` escluse dal perimetro |
-| FASE 1 - Dockerfile FilmAPI | **Da avviare** | Immagine backend multistage, runtime non-root, healthcheck, build context root, `.dockerignore` condiviso |
+| FASE 1 - Dockerfile FilmAPI | **Completata** | Creati `backend/FilmAPI/Dockerfile` e root `.dockerignore`; build Docker root-based verificata, runtime non-root su `8080` con `HEALTHCHECK` su `/api/health/live`; bootstrap DB/readiness completo resta in FASE 6 |
 | FASE 2 - Dockerfile CineBase.Web | **Da avviare** | Immagine frontend multistage con build asset npm e host ASP.NET runtime-config aware |
 | FASE 3 - Dockerfile FilmApiSeeder | **Da avviare** | Container one-shot, compatibile con env vars pure, snapshot seed e retry connessione DB |
 | FASE 4 - docker-compose.yml e orchestrazione locale completa | **Da avviare** | Stack locale `mariadb + filmapi + cinebase-web + seeder + mailpit`, senza dipendenze dal DB host |
@@ -151,6 +151,15 @@ Produrre un'immagine backend multistage, piccola, ripetibile e pronta per l'orch
 | F1-3 | Avvio container backend con env minime | Il processo parte senza cercare file `.env` interni all'immagine |
 | F1-4 | Verifica contenuto immagine | Nessun file `.env`, `.git`, `node_modules`, `bin`, `obj` presenti |
 | F1-5 | Verifica utente runtime | Il processo non gira come root |
+
+## Esito
+
+- Creati `backend/FilmAPI/Dockerfile` e root `.dockerignore` come baseline condivisa per i build Docker root-based della soluzione.
+- Il Dockerfile usa `mcr.microsoft.com/dotnet/sdk:10.0` per `restore` e `publish`, copia prima `CineBase.slnx` e `backend/FilmAPI/FilmAPI.csproj` per ottimizzare il caching, poi pubblica `FilmAPI` in `Release` con `UseAppHost=false`.
+- L'immagine finale usa `mcr.microsoft.com/dotnet/aspnet:10.0`, espone `8080`, imposta `ASPNETCORE_URLS=http://+:8080`, installa `curl` per il probe Docker, mantiene `wwwroot/media/covers` nel publish output e gira come utente non-root (`APP_UID`, verificato come `User 1654`).
+- In `backend/FilmAPI/Program.cs` è stato aggiunto l'endpoint anonimo `GET /api/health/live`, sufficiente al `HEALTHCHECK` della FASE 1 senza anticipare ancora la readiness DB-backed della FASE 6.
+- Verifiche eseguite: `docker build -t cinebase-filmapi -f backend/FilmAPI/Dockerfile .` riuscita; `docker image inspect` coerente con entrypoint/porta/utente/healthcheck; assenza nell'immagine finale di `.env`, `.git`, `node_modules`, `bin`, `obj`; `dotnet --list-sdks` vuoto nell'immagine runtime finale.
+- Limite residuo esplicito: il bootstrap completo dell'app containerizzata resta dipendente dal comportamento attuale di `Program.cs` (`DataSeeder` immediato, nessun `MigrateAsync()`, nessun retry readiness DB) e verrà chiuso nella FASE 6.
 
 ---
 
