@@ -14,6 +14,8 @@ Data aggiornamento: 2026-05-28
 - **Iterazione 6** pianificata in `docs/project/dev_iteration/6/PianoDiLavoro.md` (13 fasi: containerizzazione e deployment ACA; piano definitivo consolidato da 3 proposte con verifica sul codice reale)
 - Chiusura FASE 0 6 in `docs/project/dev_iteration/6/FASE0_AnalisiArchitetturaleEChiusuraDecisioni.md`
 - Tutorial auth multi-container, refresh cookie e antiforgery con diagrammi Mermaid compatibili con anteprima in `docs/project/dev_iteration/6/TutorialAuthMultiContainerCookieRefreshEAntiforgery.md`
+- Tutorial passo passo del Dockerfile backend FASE 1 in `docs/project/dev_iteration/6/TutorialDockerfileFilmAPI_PassoPasso.md`
+- Tutorial passo passo del Dockerfile frontend FASE 2 in `docs/project/dev_iteration/6/TutorialDockerfileCineBaseWeb_PassoPasso.md`
 - Iterazione 5.3 pianificata in `docs/project/dev_iteration/5.3/PianoDiLavoro.md`
 - Chiusura requisiti e threat model 5.3 in `docs/project/dev_iteration/5.3/FASE0_ChiusuraRequisitiEThreatModel.md`
 - Chiusura FASE 1 5.3 in `docs/project/dev_iteration/5.3/FASE1_RiduzioneSuperficieXssERimozionePatternDomPericolosi.md`
@@ -69,7 +71,7 @@ Riferimenti architetturali 5.2 che restano autorevoli:
 | --- | --- | --- | --- |
 | FASE 0 - Analisi architetturale e chiusura decisioni | **Completata** | 2026-05-28 | Deliverable `FASE0_AnalisiArchitetturaleEChiusuraDecisioni.md`; chiusi bootstrap `MigrateAsync()` -> `SeedAsync()` -> readiness, seeder `snapshot/live` env-only, `runtime-config.js` dinamico, email locale `mailpit`, persistenza DB/media e topologia ACA; `Data Protection` e `session affinity` escluse |
 | FASE 1 - Dockerfile FilmAPI (backend multistage) | **Completata** | 2026-05-28 | Creati `backend/FilmAPI/Dockerfile` e root `.dockerignore`; build root-based verificata con runtime `aspnet:10.0` non-root (`User 1654`), porta `8080` e `HEALTHCHECK` su `/api/health/live`; bootstrap DB/readiness completo rinviato alla FASE 6 |
-| FASE 2 - Dockerfile CineBase.Web (frontend multistage) | **Pianificata** | — | Multistage con build npm/Tailwind, clean URLs, `runtime-config.js` demandato a Program.cs |
+| FASE 2 - Dockerfile CineBase.Web (frontend multistage) | **Completata** | 2026-05-28 | Creato `frontend/CineBase.Web/Dockerfile`; build root-based verificata con stage asset npm/Tailwind, runtime `aspnet:10.0` non-root (`User 1654`), porta `8080` e `HEALTHCHECK` HTTP su `/`; clean URLs e asset self-hosted verificati, `runtime-config.js` dinamico rinviato alla FASE 6 |
 | FASE 3 - Dockerfile FilmApiSeeder (one-shot snapshot/live) | **Pianificata** | — | Container one-shot, dataset snapshot committato, modalità live TMDB opzionale |
 | FASE 4 - docker-compose.yml (5 servizi) | **Pianificata** | — | mariadb + filmapi + cinebase-web + seeder + mailpit; MariaDB non esposto su host, seed snapshot default |
 | FASE 5 - `.env.docker.example` e normalizzazione configurazione | **Pianificata** | — | Baseline committata eseguibile, `.env.docker` non tracciato, `DB_USE_AUTODETECT=false` |

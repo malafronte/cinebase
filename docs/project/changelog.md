@@ -2,6 +2,36 @@
 
 ## 2026-05-28
 
+### Iterazione 6 - Documentazione di supporto: tutorial passo passo sui Dockerfile di FASE 1 e FASE 2
+
+#### Added - Nuovi tutorial dedicati ai Dockerfile containerizzati
+- `docs/project/dev_iteration/6/TutorialDockerfileFilmAPI_PassoPasso.md`: nuova guida che spiega blocco per blocco il Dockerfile di `backend/FilmAPI`, includendo motivazioni su multistage build, caching del restore, runtime non-root, `HEALTHCHECK`, `APP_UID`, root `.dockerignore` e limiti residui rinviati alla FASE 6.
+- `docs/project/dev_iteration/6/TutorialDockerfileCineBaseWeb_PassoPasso.md`: nuova guida che spiega blocco per blocco il Dockerfile di `frontend/CineBase.Web`, includendo stage `assets` Node, `npm ci`, build Tailwind/vendor, integrazione degli asset nel publish .NET, cleanup del runtime finale, healthcheck HTTP e limiti residui su `runtime-config.js` e `/healthz`.
+
+#### Clarified - Obiettivo dei due tutorial
+- I due documenti non introducono nuove scelte architetturali: servono come spiegazione didattica passo passo dei Dockerfile reali implementati nelle FASI 1 e 2, per rendere più chiaro il flusso `restore -> publish -> runtime` del backend e il flusso `assets -> restore -> publish -> runtime` del frontend.
+
+### Iterazione 6 - FASE 2 completata: Dockerfile CineBase.Web
+
+#### Added - Dockerfile frontend multistage root-based
+- `frontend/CineBase.Web/Dockerfile`: nuovo Dockerfile multistage con stage `assets` su `node:20-bookworm-slim`, `restore`/`publish` su `mcr.microsoft.com/dotnet/sdk:10.0` e runtime finale `mcr.microsoft.com/dotnet/aspnet:10.0`.
+- Il build usa context dalla root repository, copia prima `CineBase.slnx`, `CineBase.Web.csproj`, `package.json` e `package-lock.json` per massimizzare il caching, poi esegue `npm ci`, `npm run build:assets` e `dotnet publish -c Release -o /app/publish -p:UseAppHost=false --no-restore`.
+- Lo stage asset imposta `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1`, così le dipendenze frontend vengono installate senza trascinare browser Playwright nella build Docker.
+
+#### Added - Runtime frontend pulito e non-root
+- L'immagine finale espone `8080`, imposta `ASPNETCORE_URLS=http://+:8080`, installa `curl` per il probe Docker e gira come utente non-root (`User 1654`).
+- Dopo il publish, il Dockerfile rimuove dal runtime i file build-time non necessari (`package.json`, `package-lock.json`, `copy-static-assets.mjs`, `tailwind.config.cjs`, `tailwind.input.css`), lasciando solo l'host ASP.NET e gli asset statici serviti dall'app.
+
+#### Verified
+- `docker build -t cinebase-web -f frontend/CineBase.Web/Dockerfile .`: **OK**.
+- `docker image inspect cinebase-web`: entrypoint `dotnet CineBase.Web.dll`, porta `8080/tcp`, `User="1654"`, `HEALTHCHECK` su `http://127.0.0.1:8080/`.
+- Verifica immagine runtime: assenti `node_modules`, `.git`, sorgenti `.cs`, `.csproj`, manifest npm e script/config di build frontend.
+- `docker run --rm --entrypoint dotnet cinebase-web --list-sdks`: output vuoto, quindi nessun SDK presente nell'immagine finale.
+- Smoke runtime containerizzato su `8081`: `GET /`, `GET /programmazione`, `GET /accedi`, `GET /css/tailwind.css`, `GET /vendor/fontawesome/css/all.min.css`, `GET /vendor/inter/inter.css` e `GET /vendor/chartjs/chart.umd.js` tutti **200 OK**; header CSP presenti sulla home.
+
+#### Clarified - Limite residuo fuori perimetro FASE 2
+- Il frontend containerizzato serve già clean URLs e asset self-hosted, ma `wwwroot/js/runtime-config.js` resta ancora statico/hardcoded su `localhost` fino alla FASE 6, dove verrà generato dinamicamente da `Program.cs`; per lo stesso motivo il probe Docker usa temporaneamente `/` invece di un futuro endpoint dedicato `/healthz`.
+
 ### Iterazione 6 - FASE 1 completata: Dockerfile FilmAPI
 
 #### Added - Dockerfile backend multistage root-based

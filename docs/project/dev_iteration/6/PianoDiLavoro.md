@@ -40,7 +40,7 @@ Portare CineBase a uno stato in cui:
 | --- | --- | --- |
 | FASE 0 - Analisi architetturale e chiusura decisioni | **Completata** | Deliverable: `docs/project/dev_iteration/6/FASE0_AnalisiArchitetturaleEChiusuraDecisioni.md`; chiusi bootstrap `MigrateAsync()` -> `SeedAsync()` -> readiness, seeder `snapshot/live` env-only, `runtime-config.js` dinamico, email locale `mailpit`, persistenza DB/media e topologia ACA; `Data Protection` e `session affinity` escluse dal perimetro |
 | FASE 1 - Dockerfile FilmAPI | **Completata** | Creati `backend/FilmAPI/Dockerfile` e root `.dockerignore`; build Docker root-based verificata, runtime non-root su `8080` con `HEALTHCHECK` su `/api/health/live`; bootstrap DB/readiness completo resta in FASE 6 |
-| FASE 2 - Dockerfile CineBase.Web | **Da avviare** | Immagine frontend multistage con build asset npm e host ASP.NET runtime-config aware |
+| FASE 2 - Dockerfile CineBase.Web | **Completata** | Creato `frontend/CineBase.Web/Dockerfile`; build Docker root-based verificata con stage asset npm/Tailwind, runtime non-root su `8080` e `HEALTHCHECK` HTTP su `/`; clean URLs e asset self-hosted verificati, `runtime-config.js` dinamico resta in FASE 6 |
 | FASE 3 - Dockerfile FilmApiSeeder | **Da avviare** | Container one-shot, compatibile con env vars pure, snapshot seed e retry connessione DB |
 | FASE 4 - docker-compose.yml e orchestrazione locale completa | **Da avviare** | Stack locale `mariadb + filmapi + cinebase-web + seeder + mailpit`, senza dipendenze dal DB host |
 | FASE 5 - `.env.docker.example` e normalizzazione configurazione | **Da avviare** | Baseline locale committata e realmente eseguibile; override locale opzionale non tracciato |
@@ -134,6 +134,7 @@ Produrre un'immagine backend multistage, piccola, ripetibile e pronta per l'orch
 | --- | --- |
 | `backend/FilmAPI/Dockerfile` | **Nuovo** - Dockerfile multistage del backend |
 | `.dockerignore` | **Nuovo** - `.dockerignore` condiviso per tutti i build context root-based |
+| `docs/project/dev_iteration/6/TutorialDockerfileFilmAPI_PassoPasso.md` | **Nuovo** - tutorial didattico passo passo del Dockerfile backend |
 
 ## Criteri di accettazione
 
@@ -160,6 +161,7 @@ Produrre un'immagine backend multistage, piccola, ripetibile e pronta per l'orch
 - In `backend/FilmAPI/Program.cs` è stato aggiunto l'endpoint anonimo `GET /api/health/live`, sufficiente al `HEALTHCHECK` della FASE 1 senza anticipare ancora la readiness DB-backed della FASE 6.
 - Verifiche eseguite: `docker build -t cinebase-filmapi -f backend/FilmAPI/Dockerfile .` riuscita; `docker image inspect` coerente con entrypoint/porta/utente/healthcheck; assenza nell'immagine finale di `.env`, `.git`, `node_modules`, `bin`, `obj`; `dotnet --list-sdks` vuoto nell'immagine runtime finale.
 - Limite residuo esplicito: il bootstrap completo dell'app containerizzata resta dipendente dal comportamento attuale di `Program.cs` (`DataSeeder` immediato, nessun `MigrateAsync()`, nessun retry readiness DB) e verrà chiuso nella FASE 6.
+- Documentazione di supporto: aggiunto `docs/project/dev_iteration/6/TutorialDockerfileFilmAPI_PassoPasso.md`, che spiega il Dockerfile backend riga per riga, inclusi caching, multistage build, `APP_UID`, `HEALTHCHECK` e relazione con il root `.dockerignore`.
 
 ---
 
@@ -183,6 +185,7 @@ Produrre un'immagine frontend multistage che costruisca asset npm/Tailwind in mo
 | File | Modifica |
 | --- | --- |
 | `frontend/CineBase.Web/Dockerfile` | **Nuovo** - Dockerfile multistage del frontend |
+| `docs/project/dev_iteration/6/TutorialDockerfileCineBaseWeb_PassoPasso.md` | **Nuovo** - tutorial didattico passo passo del Dockerfile frontend |
 
 ## Criteri di accettazione
 
@@ -200,6 +203,17 @@ Produrre un'immagine frontend multistage che costruisca asset npm/Tailwind in mo
 | F2-3 | `GET /programmazione` sul container frontend | Clean URL funzionante |
 | F2-4 | `GET /css/tailwind.css` e vendor self-hosted | Nessun `404`, nessun riferimento a CDN rimossi |
 | F2-5 | `GET /js/runtime-config.js` dopo FASE 6 | Configurazione runtime servita dal container e non hardcoded |
+
+## Esito
+
+- Creato `frontend/CineBase.Web/Dockerfile` come immagine multistage root-based con stage `assets` su `node:20-bookworm-slim`, `restore`/`publish` su `mcr.microsoft.com/dotnet/sdk:10.0` e runtime finale `mcr.microsoft.com/dotnet/aspnet:10.0`.
+- Lo stage asset esegue `npm ci` e `npm run build:assets` dentro Docker, con `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1`, generando `wwwroot/css/tailwind.css` e `wwwroot/vendor/*` senza dipendere da `node_modules` o asset già presenti sull'host.
+- L'immagine finale espone `8080`, imposta `ASPNETCORE_URLS=http://+:8080`, installa `curl` per il probe Docker e gira come utente non-root (`APP_UID`, verificato come `User 1654`).
+- Dopo il publish vengono rimossi dal runtime i file di build frontend non necessari (`package.json`, `package-lock.json`, `copy-static-assets.mjs`, `tailwind.config.cjs`, `tailwind.input.css`), lasciando solo l'host ASP.NET e gli asset statici necessari.
+- Verifiche eseguite: `docker build -t cinebase-web -f frontend/CineBase.Web/Dockerfile .` riuscita; `docker image inspect` coerente con entrypoint/porta/utente/healthcheck; assenza nell'immagine finale di `node_modules`, `.git`, sorgenti `.cs`, `.csproj` e manifest npm; `dotnet --list-sdks` vuoto nell'immagine runtime finale.
+- Smoke runtime eseguito con container pubblicato su `8081`: `GET /`, `GET /programmazione`, `GET /accedi`, `GET /css/tailwind.css`, `GET /vendor/fontawesome/css/all.min.css`, `GET /vendor/inter/inter.css` e `GET /vendor/chartjs/chart.umd.js` tutti `200 OK`; CSP presente sulla home.
+- Limite residuo esplicito: il frontend è già containerizzato e serve correttamente clean URLs e asset self-hosted, ma `wwwroot/js/runtime-config.js` resta ancora hardcoded su `localhost` e l'endpoint dedicato `/healthz` non esiste ancora; entrambi verranno chiusi nella FASE 6.
+- Documentazione di supporto: aggiunto `docs/project/dev_iteration/6/TutorialDockerfileCineBaseWeb_PassoPasso.md`, che spiega il Dockerfile frontend passo passo, inclusi stage `assets`, `npm ci`, build Tailwind/vendor, cleanup del runtime finale e motivazioni del probe HTTP temporaneo su `/`.
 
 ---
 
@@ -705,7 +719,9 @@ Consolidare il deployment su Azure Container Apps con una batteria di verifiche 
 | `docs/project/dev_iteration/6/FASE0_AnalisiArchitetturaleEChiusuraDecisioni.md` | 0 | Nuovo |
 | `.dockerignore` | 1 | Nuovo |
 | `backend/FilmAPI/Dockerfile` | 1 | Nuovo |
+| `docs/project/dev_iteration/6/TutorialDockerfileFilmAPI_PassoPasso.md` | 1 | Nuovo |
 | `frontend/CineBase.Web/Dockerfile` | 2 | Nuovo |
+| `docs/project/dev_iteration/6/TutorialDockerfileCineBaseWeb_PassoPasso.md` | 2 | Nuovo |
 | `backend/scripts/FilmApiSeeder/Dockerfile` | 3 | Nuovo |
 | `backend/scripts/FilmApiSeeder/data/catalog-snapshot.json` | 3, 6 | Nuovo |
 | `docker-compose.yml` | 4 | Nuovo |
