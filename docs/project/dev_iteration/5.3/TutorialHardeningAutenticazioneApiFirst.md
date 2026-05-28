@@ -1,7 +1,7 @@
 # Tutorial: Hardening dell'Autenticazione Web in CineBase - Iterazione 5.3
 
 Autore: OpenCode  
-Data: 2026-05-20
+Data: 2026-05-20, aggiornato 2026-05-28
 
 ## Indice
 
@@ -765,6 +765,19 @@ sequenceDiagram
     FE-->>U: Redirect a /accedi o /
 ```
 
+## 7.6 Nota su multi-container, `Data Protection`, session affinity e antiforgery
+
+L'approfondimento dedicato e aggiornato su questi temi è stato estratto in:
+
+- `docs/project/dev_iteration/6/TutorialAuthMultiContainerCookieRefreshEAntiforgery.md`
+
+Quel documento spiega in dettaglio:
+
+- perché il modello auth attuale non richiede `Data Protection` condivisa;
+- perché non richiede `session affinity`;
+- come funzionano login, chiamata API, refresh e logout in uno scenario con 2 repliche backend;
+- perché oggi CineBase non usa una pipeline antiforgery globale e quando avrebbe senso introdurla.
+
 ---
 
 ## 8. Topologie di deploy: produzione e preview
@@ -851,6 +864,18 @@ Le difese più naturali sono:
 - [`cookie HttpOnly`](#gl-httponly-cookie);
 - controllo `Origin` o `Referer` sugli endpoint sensibili;
 - scope del cookie limitato al minimo utile.
+
+### 9.2.1 Nota su antiforgery
+
+Il dettaglio completo su bearer token, refresh cookie, `Origin/Referer`, `Data Protection` e motivi per cui CineBase oggi non usa una pipeline antiforgery globale è stato estratto in:
+
+- `docs/project/dev_iteration/6/TutorialAuthMultiContainerCookieRefreshEAntiforgery.md`
+
+In questo tutorial 5.3 basta ricordare che:
+
+- le API business protette usano bearer token esplicito;
+- `refresh` e `logout` sono gli endpoint auth più sensibili al CSRF classico;
+- la mitigazione corrente è la combinazione di `SameSite=Strict`, cookie host-only con `Path=/api/auth` e guard `Origin/Referer`.
 
 ## 9.3 Leak di segreti e token
 
@@ -987,6 +1012,7 @@ Questo è il percorso più coerente con la 5.2 e il più equilibrato tra:
 
 - `docs/project/dev_iteration/5.3/AuditSicurezzaAutenticazioneEHardening.md`
 - `docs/project/dev_iteration/5.3/PianoDiLavoro.md`
+- `docs/project/dev_iteration/6/TutorialAuthMultiContainerCookieRefreshEAntiforgery.md`
 - `docs/tutorials/TUTORIAL_AUTENTICAZIONE_WEB.md`
 - `docs/project/dev_iteration/5.2/DecisioneArchitetturale.md`
 - `docs/project/dev_iteration/5.2/FASE5_CorsFirstClassESeparazioneConfig.md`

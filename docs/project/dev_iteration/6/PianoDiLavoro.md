@@ -38,7 +38,7 @@ Portare CineBase a uno stato in cui:
 
 | Fase | Stato | Note |
 | --- | --- | --- |
-| FASE 0 - Analisi architetturale e chiusura decisioni | **Da avviare** | Deliverable: `docs/project/dev_iteration/6/FASE0_AnalisiArchitetturaleEChiusuraDecisioni.md`; chiusura su bootstrap DB, seed offline, `runtime-config.js`, email locale, storage e topologia ACA |
+| FASE 0 - Analisi architetturale e chiusura decisioni | **Completata** | Deliverable: `docs/project/dev_iteration/6/FASE0_AnalisiArchitetturaleEChiusuraDecisioni.md`; chiusi bootstrap `MigrateAsync()` -> `SeedAsync()` -> readiness, seeder `snapshot/live` env-only, `runtime-config.js` dinamico, email locale `mailpit`, persistenza DB/media e topologia ACA; `Data Protection` e `session affinity` escluse dal perimetro |
 | FASE 1 - Dockerfile FilmAPI | **Da avviare** | Immagine backend multistage, runtime non-root, healthcheck, build context root, `.dockerignore` condiviso |
 | FASE 2 - Dockerfile CineBase.Web | **Da avviare** | Immagine frontend multistage con build asset npm e host ASP.NET runtime-config aware |
 | FASE 3 - Dockerfile FilmApiSeeder | **Da avviare** | Container one-shot, compatibile con env vars pure, snapshot seed e retry connessione DB |
@@ -79,6 +79,7 @@ Fissare tutte le decisioni architetturali prima di implementare Dockerfile, comp
 | File | Modifica |
 | --- | --- |
 | `docs/project/dev_iteration/6/FASE0_AnalisiArchitetturaleEChiusuraDecisioni.md` | **Nuovo** - documento di analisi e decisioni finali |
+| `docs/project/dev_iteration/6/TutorialAuthMultiContainerCookieRefreshEAntiforgery.md` | **Nuovo** - tutorial di supporto su auth multi-container, refresh cookie e antiforgery |
 
 ## Criteri di accettazione
 
@@ -97,6 +98,16 @@ Fissare tutte le decisioni architetturali prima di implementare Dockerfile, comp
 | F0-4 | Revisione configurazione email | Documentato che l'implementazione attuale richiede auth SMTP e `StartTls`, quindi non è pronta per `mailpit` |
 | F0-5 | Revisione strategia seed locale | Approvata una modalità snapshot/offline per soddisfare il requisito clone-and-run |
 | F0-6 | Revisione topologia ACA | Definite risorse, volumi, ingress e politica segreti coerenti con CineBase |
+
+## Esito
+
+- Deliverable della fase: `docs/project/dev_iteration/6/FASE0_AnalisiArchitetturaleEChiusuraDecisioni.md`
+- Backend: chiusa la decisione di bootstrap `Database.MigrateAsync()` -> `DataSeeder.SeedAsync()` -> readiness con retry e `DB_USE_AUTODETECT=false` nei container.
+- Seeder: chiusa la strategia `snapshot` default + `live` TMDB opzionale, senza dipendere da repository root o `backend/.env`.
+- Frontend: `runtime-config.js` verrà generato dinamicamente da `Program.cs`; `GET /api/config/frontend` resta separato per Stripe e versioni legali.
+- Email locale: `mailpit` confermato con SMTP senza autenticazione obbligatoria e socket options configurabili via env, da applicare sia a `EmailService` sia ad `AccountEmailService`.
+- Persistenza e topologia: volumi solo per MariaDB e media upload; `Data Protection` e `session affinity` esclusi dal perimetro perché non richiesti dal modello auth attuale.
+- Documentazione di supporto: estratto il tutorial `TutorialAuthMultiContainerCookieRefreshEAntiforgery.md`, con diagrammi Mermaid compatibilizzati per l'anteprima Markdown.
 
 ---
 

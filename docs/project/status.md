@@ -1,6 +1,6 @@
 # Stato Progetto
 
-Data aggiornamento: 2026-05-25
+Data aggiornamento: 2026-05-28
 
 ## Branch di lavoro
 - `main` (corrente — migrazione .sln → .slnx, rinomina CineBase, fix test DashboardStats)
@@ -12,6 +12,8 @@ Data aggiornamento: 2026-05-25
 ## Pianificazione successiva
 
 - **Iterazione 6** pianificata in `docs/project/dev_iteration/6/PianoDiLavoro.md` (13 fasi: containerizzazione e deployment ACA; piano definitivo consolidato da 3 proposte con verifica sul codice reale)
+- Chiusura FASE 0 6 in `docs/project/dev_iteration/6/FASE0_AnalisiArchitetturaleEChiusuraDecisioni.md`
+- Tutorial auth multi-container, refresh cookie e antiforgery con diagrammi Mermaid compatibili con anteprima in `docs/project/dev_iteration/6/TutorialAuthMultiContainerCookieRefreshEAntiforgery.md`
 - Iterazione 5.3 pianificata in `docs/project/dev_iteration/5.3/PianoDiLavoro.md`
 - Chiusura requisiti e threat model 5.3 in `docs/project/dev_iteration/5.3/FASE0_ChiusuraRequisitiEThreatModel.md`
 - Chiusura FASE 1 5.3 in `docs/project/dev_iteration/5.3/FASE1_RiduzioneSuperficieXssERimozionePatternDomPericolosi.md`
@@ -65,7 +67,7 @@ Riferimenti architetturali 5.2 che restano autorevoli:
 
 | Fase | Stato | Data | Note |
 | --- | --- | --- | --- |
-| FASE 0 - Analisi architetturale e chiusura decisioni | **Pianificata** | — | Censimento codice reale (mancanza MigrateAsync, seeder dipende da repo root, runtime-config.js hardcoded, EmailService non compatibile con mailpit) |
+| FASE 0 - Analisi architetturale e chiusura decisioni | **Completata** | 2026-05-28 | Deliverable `FASE0_AnalisiArchitetturaleEChiusuraDecisioni.md`; chiusi bootstrap `MigrateAsync()` -> `SeedAsync()` -> readiness, seeder `snapshot/live` env-only, `runtime-config.js` dinamico, email locale `mailpit`, persistenza DB/media e topologia ACA; `Data Protection` e `session affinity` escluse |
 | FASE 1 - Dockerfile FilmAPI (backend multistage) | **Pianificata** | — | Multistage .NET 10, root `.dockerignore` condiviso, runtime non-root, porta 8080 |
 | FASE 2 - Dockerfile CineBase.Web (frontend multistage) | **Pianificata** | — | Multistage con build npm/Tailwind, clean URLs, `runtime-config.js` demandato a Program.cs |
 | FASE 3 - Dockerfile FilmApiSeeder (one-shot snapshot/live) | **Pianificata** | — | Container one-shot, dataset snapshot committato, modalità live TMDB opzionale |

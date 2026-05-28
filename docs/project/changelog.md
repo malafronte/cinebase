@@ -1,5 +1,52 @@
 # Changelog Progetto
 
+## 2026-05-28
+
+### Iterazione 6 - FASE 0 completata: analisi architetturale e chiusura decisioni
+
+#### Added - Deliverable FASE 0
+- `docs/project/dev_iteration/6/FASE0_AnalisiArchitetturaleEChiusuraDecisioni.md`: analisi del codice reale e decisioni chiuse su bootstrap backend, seeder snapshot/live, `runtime-config.js` dinamico, email locale, persistenza e topologia ACA.
+
+#### Confirmed - Stato reale del codice
+- `backend/FilmAPI/Program.cs`: il backend avvia `DataSeeder` senza `Database.MigrateAsync()` e usa `ServerVersion.AutoDetect()` di default.
+- `backend/scripts/FilmApiSeeder/Program.cs`: il seeder dipende da `FindRepositoryRoot()` + `backend/.env` e richiede `TMDB_BEARER_TOKEN`.
+- `frontend/CineBase.Web/wwwroot/js/runtime-config.js`: gli URL runtime sono hardcoded su `http://localhost:5000`.
+- `backend/FilmAPI/Services/EmailService.cs` e `AccountEmailService.cs`: entrambe le implementazioni richiedono auth SMTP e `SecureSocketOptions.StartTls`.
+- La soluzione non usa `AddDataProtection`, sessione server-side o session affinity come parte del modello auth attuale.
+
+#### Decided - Linea architetturale della 6
+- Backend container-aware: bootstrap `Database.MigrateAsync()` -> `DataSeeder.SeedAsync()` -> readiness con retry limitato e `DB_USE_AUTODETECT=false` nei container.
+- Seeder con `SEED_SOURCE_MODE=snapshot` come default clone-and-run e modalità `live` TMDB opzionale, senza dipendere da repository root o file `.env` interni all'immagine.
+- `runtime-config.js` generato da `frontend/CineBase.Web/Program.cs`, mentre `GET /api/config/frontend` resta separato per Stripe e versioni legali.
+- Baseline locale con `mailpit`, `SMTP_REQUIRE_AUTH=false`, `SMTP_SECURE_SOCKET_OPTIONS=None` e niente account SMTP reale richiesto per il bootstrap.
+- Persistenza locale su `mariadb-data` e `media-uploads`; su ACA Azure Files per DB e media, senza share `Data Protection` perché non necessaria oggi.
+- Topologia ACA confermata: MariaDB interno, `filmapi` e `cinebase-web` pubblici, `filmapi-seeder` come job, pull ACR via Managed Identity.
+
+#### Documented - Limiti e follow-up
+- OAuth reale, Stripe reale e SMTP reale restano fuori dal bootstrap locale zero-config e passano da override o secret cloud.
+- Emersa una divergenza secondaria sul fallback cover backend `/media/defaults/cover-default.jpg`, da riallineare nelle fasi container-aware successive.
+
+### Iterazione 6 - Tutorial dedicato: auth multi-container, refresh cookie e antiforgery
+
+#### Added - Nuovo tutorial dedicato dell'iterazione 6
+- `docs/project/dev_iteration/6/TutorialAuthMultiContainerCookieRefreshEAntiforgery.md`: nuovo documento autonomo che spiega il modello auth attuale di CineBase in scenario multi-container, il ruolo reale del refresh cookie `HttpOnly`, e i motivi per cui oggi non servono `Data Protection` condivisa né `session affinity`.
+
+#### Added - Flussi request-by-request con diagrammi Mermaid
+- Il nuovo tutorial contiene diagrammi e sequenze operative per:
+  - login su replica A con `Set-Cookie` verso l'host pubblico backend;
+  - chiamata API protetta servita da replica B con validazione JWT sullo stesso `JWT_SECRET`;
+  - refresh cookie-based servito da replica diversa con lookup hash sul DB condiviso;
+  - logout con revoca server-side e fallimento del refresh successivo su qualunque replica.
+
+#### Changed - Tutorial 5.3 snellito e riallineato
+- `docs/project/dev_iteration/5.3/TutorialHardeningAutenticazioneApiFirst.md`: rimosso l'approfondimento lungo su multi-container e antiforgery, sostituito con un rimando sintetico al nuovo tutorial dedicato dell'iterazione 6.
+
+#### Clarified - Perché CineBase oggi non usa antiforgery globale
+- Documentato nel nuovo tutorial che le API business protette usano bearer token esplicito, mentre gli endpoint davvero cookie-based (`refresh`, `logout`) sono mitigati con `SameSite=Strict`, cookie host-only con `Path=/api/auth`, `Origin/Referer` allowlist e uso limitato di `credentials: include`.
+
+#### Fixed - Compatibilità Mermaid nell'anteprima Markdown
+- `docs/project/dev_iteration/6/TutorialAuthMultiContainerCookieRefreshEAntiforgery.md`: blocchi Mermaid riscritti con sintassi più conservativa per l'anteprima Markdown (`\n` rimossi dai label, `Note right of` sulle note singole, testi freccia semplificati) e render verificato con Mermaid CLI su tutti e 6 i diagrammi.
+
 ## 2026-05-25
 
 ### Soluzione migrata a formato .SLNX e rinomina CineBase
