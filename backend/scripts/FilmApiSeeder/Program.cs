@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using FilmAPI.Data;
 using FilmAPI.Model;
 using FilmAPI.Services;
@@ -33,15 +34,24 @@ internal static class Program
                     "Le operazioni di reset richiedono conferma esplicita. Riesegui con --force insieme a --reset-shows oppure --reset-all.");
             }
 
-            var repoRoot = FindRepositoryRoot();
-            LoadEnvFiles(repoRoot);
+            LoadEnvFiles();
 
+            var sourceMode = ResolveSeedSourceMode();
             var tmdbBearerToken = Environment.GetEnvironmentVariable("TMDB_BEARER_TOKEN");
-            if (string.IsNullOrWhiteSpace(tmdbBearerToken))
+            if (sourceMode == SeedSourceMode.Live && string.IsNullOrWhiteSpace(tmdbBearerToken))
             {
                 throw new InvalidOperationException(
-                    "Variabile ambiente TMDB_BEARER_TOKEN non valorizzata. Inserisci il bearer token in backend/.env o nelle variabili di ambiente.");
+                    "SEED_SOURCE_MODE=live richiede TMDB_BEARER_TOKEN. Per il bootstrap offline usa SEED_SOURCE_MODE=snapshot.");
             }
+
+            Console.WriteLine(sourceMode == SeedSourceMode.Snapshot
+                ? "Sorgente seed: snapshot offline."
+                : "Sorgente seed: live TMDB.");
+
+            using var httpClient = new HttpClient();
+            var tmdb = sourceMode == SeedSourceMode.Live
+                ? new TmdbClient(httpClient, tmdbBearerToken!)
+                : null;
 
             await using var dbContext = CreateDbContext();
             await dbContext.Database.MigrateAsync(cancellationToken);
@@ -57,21 +67,21 @@ internal static class Program
                 await ResetShowsAsync(dbContext, cancellationToken);
             }
 
-            using var httpClient = new HttpClient();
-            var tmdb = new TmdbClient(httpClient, tmdbBearerToken);
-
             Console.WriteLine("Seeding categorie...");
             var categorieByName = await EnsureCategoriesAsync(dbContext, cancellationToken);
 
-            Console.WriteLine("Recupero catalogo film da TMDB...");
-            var movieDetails = await LoadMovieDetailsAsync(tmdb, cancellationToken);
-            if (movieDetails.Count < MinimumMovies)
+            Console.WriteLine(sourceMode == SeedSourceMode.Snapshot
+                ? "Caricamento catalogo film da snapshot..."
+                : "Recupero catalogo film da TMDB...");
+            var movieDefinitions = await LoadMovieDefinitionsAsync(sourceMode, tmdb, cancellationToken);
+            if (movieDefinitions.Count < MinimumMovies)
             {
-                throw new InvalidOperationException($"TMDB ha restituito solo {movieDetails.Count} film validi; ne servono almeno {MinimumMovies}.");
+                var sourceLabel = sourceMode == SeedSourceMode.Snapshot ? "Lo snapshot" : "TMDB";
+                throw new InvalidOperationException($"{sourceLabel} ha restituito solo {movieDefinitions.Count} film validi; ne servono almeno {MinimumMovies}.");
             }
 
             Console.WriteLine("Aggiornamento film e registi...");
-            var seededFilms = await UpsertFilmsAsync(dbContext, tmdb, movieDetails, categorieByName, cancellationToken);
+            var seededFilms = await UpsertFilmsAsync(dbContext, tmdb, movieDefinitions, categorieByName, cancellationToken);
             seededFilms = await PrepareComingSoonFilmsAsync(dbContext, seededFilms, cancellationToken);
             await dbContext.SaveChangesAsync(cancellationToken);
 
@@ -132,6 +142,167 @@ internal static class Program
 
         await dbContext.SaveChangesAsync(cancellationToken);
         return existing.ToDictionary(c => c.Nome, StringComparer.OrdinalIgnoreCase);
+    }
+
+    private static async Task<List<SeedMovieDefinition>> LoadMovieDefinitionsAsync(
+        SeedSourceMode sourceMode,
+        TmdbClient? tmdb,
+        CancellationToken cancellationToken)
+    {
+        return sourceMode switch
+        {
+            SeedSourceMode.Snapshot => await LoadSnapshotMovieDefinitionsAsync(cancellationToken),
+            SeedSourceMode.Live => await LoadLiveMovieDefinitionsAsync(
+                tmdb ?? throw new InvalidOperationException("TmdbClient non inizializzato per la modalità live."),
+                cancellationToken),
+            _ => throw new InvalidOperationException($"Modalità seed non supportata: {sourceMode}.")
+        };
+    }
+
+    private static async Task<List<SeedMovieDefinition>> LoadLiveMovieDefinitionsAsync(
+        TmdbClient tmdb,
+        CancellationToken cancellationToken)
+    {
+        var movieDetails = await LoadMovieDetailsAsync(tmdb, cancellationToken);
+
+        return movieDetails
+            .Select(details =>
+            {
+                var directorCredit = GetDirectorCredit(details);
+                return new SeedMovieDefinition(
+                    details,
+                    ResolveCategoryNames(details),
+                    directorCredit.Name,
+                    null);
+            })
+            .ToList();
+    }
+
+    private static async Task<List<SeedMovieDefinition>> LoadSnapshotMovieDefinitionsAsync(CancellationToken cancellationToken)
+    {
+        var snapshotPath = ResolveSnapshotPath();
+        if (!File.Exists(snapshotPath))
+        {
+            throw new InvalidOperationException(
+                $"File snapshot non trovato: {snapshotPath}. Imposta SEED_SNAPSHOT_FILE oppure includi data/catalog-snapshot.json nel publish.");
+        }
+
+        await using var stream = File.OpenRead(snapshotPath);
+        var snapshot = await JsonSerializer.DeserializeAsync<CatalogSnapshot>(
+            stream,
+            new JsonSerializerOptions(JsonSerializerDefaults.Web),
+            cancellationToken: cancellationToken);
+
+        if (snapshot?.Movies is null || snapshot.Movies.Count == 0)
+        {
+            throw new InvalidOperationException($"Il file snapshot {snapshotPath} non contiene film utilizzabili.");
+        }
+
+        return snapshot.Movies
+            .Select(BuildSnapshotMovieDefinition)
+            .ToList();
+    }
+
+    private static SeedMovieDefinition BuildSnapshotMovieDefinition(CatalogSnapshotMovie movie)
+    {
+        if (movie.TmdbId <= 0)
+        {
+            throw new InvalidOperationException("Il catalogo snapshot contiene un film con tmdbId non valido.");
+        }
+
+        if (string.IsNullOrWhiteSpace(movie.Title))
+        {
+            throw new InvalidOperationException("Il catalogo snapshot contiene un film senza titolo.");
+        }
+
+        if (movie.Runtime <= 0)
+        {
+            throw new InvalidOperationException($"Il film snapshot '{movie.Title}' ha una durata non valida.");
+        }
+
+        if (string.IsNullOrWhiteSpace(movie.ReleaseDate) || !DateOnly.TryParse(movie.ReleaseDate, out _))
+        {
+            throw new InvalidOperationException($"Il film snapshot '{movie.Title}' ha una releaseDate non valida.");
+        }
+
+        var directorName = string.IsNullOrWhiteSpace(movie.DirectorName)
+            ? "Regista Sconosciuto"
+            : movie.DirectorName.Trim();
+
+        var details = new TmdbMovieDetails
+        {
+            Id = movie.TmdbId,
+            Title = movie.Title.Trim(),
+            OriginalTitle = string.IsNullOrWhiteSpace(movie.OriginalTitle)
+                ? movie.Title.Trim()
+                : movie.OriginalTitle.Trim(),
+            Overview = Truncate(movie.Overview, 2000),
+            Runtime = movie.Runtime,
+            ReleaseDateRaw = movie.ReleaseDate,
+            Credits = new TmdbCredits
+            {
+                Cast = (movie.Cast ?? [])
+                    .Where(name => !string.IsNullOrWhiteSpace(name))
+                    .Take(8)
+                    .Select((name, order) => new TmdbCastMember
+                    {
+                        Name = name.Trim(),
+                        Order = order
+                    })
+                    .ToList(),
+                Crew =
+                [
+                    new TmdbCrewMember
+                    {
+                        Id = movie.DirectorTmdbId ?? movie.TmdbId,
+                        Name = directorName,
+                        Job = "Director",
+                        Department = "Directing"
+                    }
+                ]
+            }
+        };
+
+        details.PosterFullUrl = string.IsNullOrWhiteSpace(movie.PosterFullUrl)
+            ? null
+            : movie.PosterFullUrl.Trim();
+        details.TrailerUrl = string.IsNullOrWhiteSpace(movie.TrailerUrl)
+            ? null
+            : movie.TrailerUrl.Trim();
+
+        var categoryNames = (movie.Categories ?? [])
+            .Where(name => !string.IsNullOrWhiteSpace(name))
+            .Select(name => name.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (categoryNames.Count == 0)
+        {
+            categoryNames.Add("Drammatico");
+        }
+
+        return new SeedMovieDefinition(
+            details,
+            categoryNames,
+            directorName,
+            string.IsNullOrWhiteSpace(movie.DirectorNationality) ? null : movie.DirectorNationality.Trim());
+    }
+
+    private static string ResolveSnapshotPath()
+    {
+        var candidates = new[]
+        {
+            Environment.GetEnvironmentVariable("SEED_SNAPSHOT_FILE"),
+            Path.Combine(AppContext.BaseDirectory, "data", "catalog-snapshot.json"),
+            Path.Combine(Directory.GetCurrentDirectory(), "data", "catalog-snapshot.json"),
+            Path.Combine(Directory.GetCurrentDirectory(), "backend", "scripts", "FilmApiSeeder", "data", "catalog-snapshot.json")
+        }
+        .Where(path => !string.IsNullOrWhiteSpace(path))
+        .Select(path => Path.GetFullPath(path!))
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .ToList();
+
+        return candidates.FirstOrDefault(File.Exists) ?? candidates.First();
     }
 
     private static async Task<List<TmdbMovieDetails>> LoadMovieDetailsAsync(TmdbClient tmdb, CancellationToken cancellationToken)
@@ -209,8 +380,8 @@ internal static class Program
 
     private static async Task<List<SeededFilm>> UpsertFilmsAsync(
         FilmDbContext dbContext,
-        TmdbClient tmdb,
-        IReadOnlyList<TmdbMovieDetails> movieDetails,
+        TmdbClient? tmdb,
+        IReadOnlyList<SeedMovieDefinition> movieDefinitions,
         IReadOnlyDictionary<string, Categoria> categorieByName,
         CancellationToken cancellationToken)
     {
@@ -221,13 +392,19 @@ internal static class Program
 
         var seededFilms = new List<SeededFilm>();
 
-        foreach (var details in movieDetails)
+        foreach (var movieDefinition in movieDefinitions)
         {
-            var directorCredit = details.Credits!.Crew
-                .FirstOrDefault(c => string.Equals(c.Job, "Director", StringComparison.OrdinalIgnoreCase))
-                ?? details.Credits.Crew.First(c => string.Equals(c.Department, "Directing", StringComparison.OrdinalIgnoreCase));
+            var details = movieDefinition.Details;
+            var directorCredit = GetDirectorCredit(details);
 
-            var director = await GetOrCreateDirectorAsync(dbContext, tmdb, registi, directorCredit, cancellationToken);
+            var director = await GetOrCreateDirectorAsync(
+                dbContext,
+                tmdb,
+                registi,
+                directorCredit,
+                movieDefinition.DirectorName,
+                movieDefinition.DirectorNationality,
+                cancellationToken);
             var film = FindExistingFilm(films, details);
             if (film is null)
             {
@@ -243,7 +420,7 @@ internal static class Program
             film.DataRilascio = releaseDate;
             film.Durata = details.Runtime!.Value;
             film.DescrizioneLunga = Truncate(details.Overview, 2000);
-            film.CastText = BuildCastText(details.Credits.Cast);
+            film.CastText = BuildCastText(details.Credits?.Cast ?? []);
             film.CopertinaPath = details.PosterFullUrl;
             film.FilmatoPath = details.TrailerUrl;
             film.TmdbId = details.Id;
@@ -251,11 +428,7 @@ internal static class Program
 
             await dbContext.SaveChangesAsync(cancellationToken);
 
-            var categoriaNames = details.Genres
-                .Select(g => SeedCatalog.TmdbGenreToCategoria.TryGetValue(g.Id, out var categoriaName) ? categoriaName : null)
-                .Where(name => !string.IsNullOrWhiteSpace(name))
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToList();
+            var categoriaNames = movieDefinition.CategoryNames.ToList();
 
             if (categoriaNames.Count == 0)
             {
@@ -281,6 +454,22 @@ internal static class Program
 
         await dbContext.SaveChangesAsync(cancellationToken);
         return seededFilms;
+    }
+
+    private static List<string> ResolveCategoryNames(TmdbMovieDetails details)
+    {
+        var categoryNames = details.Genres
+            .Select(g => SeedCatalog.TmdbGenreToCategoria.TryGetValue(g.Id, out var categoriaName) ? categoriaName : null)
+            .OfType<string>()
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (categoryNames.Count == 0)
+        {
+            categoryNames.Add("Drammatico");
+        }
+
+        return categoryNames;
     }
 
     private static async Task<List<SeededFilm>> PrepareComingSoonFilmsAsync(
@@ -349,25 +538,37 @@ internal static class Program
 
     private static async Task<Regista> GetOrCreateDirectorAsync(
         FilmDbContext dbContext,
-        TmdbClient tmdb,
+        TmdbClient? tmdb,
         List<Regista> registi,
         TmdbCrewMember directorCredit,
+        string directorName,
+        string? directorNationality,
         CancellationToken cancellationToken)
     {
-        var normalizedName = NormalizeKey(directorCredit.Name);
+        var effectiveDirectorName = string.IsNullOrWhiteSpace(directorName)
+            ? directorCredit.Name
+            : directorName.Trim();
+
+        var normalizedName = NormalizeKey(effectiveDirectorName);
         var existing = registi.FirstOrDefault(r => NormalizeKey($"{r.Nome} {r.Cognome}") == normalizedName);
         if (existing is not null)
         {
             return existing;
         }
 
-        var person = await tmdb.GetPersonDetailsAsync(directorCredit.Id, cancellationToken);
-        var (nome, cognome) = SplitName(person?.Name ?? directorCredit.Name);
+        var person = tmdb is null || !string.IsNullOrWhiteSpace(directorNationality)
+            ? null
+            : await tmdb.GetPersonDetailsAsync(directorCredit.Id, cancellationToken);
+        var (nome, cognome) = SplitName(person?.Name ?? effectiveDirectorName);
         var regista = new Regista
         {
             Nome = Truncate(nome, 100)!,
             Cognome = Truncate(cognome, 100)!,
-            Nazionalita = Truncate(ResolveNationality(person?.PlaceOfBirth), 100)!,
+            Nazionalita = Truncate(
+                !string.IsNullOrWhiteSpace(directorNationality)
+                    ? directorNationality.Trim()
+                    : ResolveNationality(person?.PlaceOfBirth),
+                100)!,
             CreatedAtUtc = DateTime.UtcNow
         };
 
@@ -375,6 +576,20 @@ internal static class Program
         registi.Add(regista);
         await dbContext.SaveChangesAsync(cancellationToken);
         return regista;
+    }
+
+    private static TmdbCrewMember GetDirectorCredit(TmdbMovieDetails details)
+    {
+        if (details.Credits?.Crew is null || details.Credits.Crew.Count == 0)
+        {
+            throw new InvalidOperationException($"Il film '{details.Title}' non ha un regista valido nella sorgente seed.");
+        }
+
+        return details.Credits.Crew.FirstOrDefault(c =>
+                   string.Equals(c.Job, "Director", StringComparison.OrdinalIgnoreCase))
+               ?? details.Credits.Crew.FirstOrDefault(c =>
+                   string.Equals(c.Department, "Directing", StringComparison.OrdinalIgnoreCase))
+               ?? throw new InvalidOperationException($"Il film '{details.Title}' non ha un regista valido nella sorgente seed.");
     }
 
     private static Film? FindExistingFilm(List<Film> films, TmdbMovieDetails details)
@@ -921,29 +1136,19 @@ internal static class Program
         return TimeZoneInfo.Local;
     }
 
-    private static string FindRepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null)
-        {
-            var solutionPath = Path.Combine(directory.FullName, "CineBase.slnx");
-            if (File.Exists(solutionPath))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("Repository root non trovata.");
-    }
-
-    private static void LoadEnvFiles(string repoRoot)
+    private static void LoadEnvFiles()
     {
         var envFiles = new[]
         {
-            Path.Combine(repoRoot, "backend", ".env")
-        };
+            Environment.GetEnvironmentVariable("SEED_ENV_FILE"),
+            Path.Combine(Directory.GetCurrentDirectory(), "backend", ".env"),
+            Path.Combine(Directory.GetCurrentDirectory(), ".env"),
+            Path.Combine(Directory.GetCurrentDirectory(), "..", "..", ".env"),
+            Path.Combine(AppContext.BaseDirectory, ".env")
+        }
+        .Where(path => !string.IsNullOrWhiteSpace(path))
+        .Select(path => Path.GetFullPath(path!))
+        .Distinct(StringComparer.OrdinalIgnoreCase);
 
         foreach (var envFile in envFiles.Where(File.Exists))
         {
@@ -971,6 +1176,23 @@ internal static class Program
                 Environment.SetEnvironmentVariable(key, value);
             }
         }
+    }
+
+    private static SeedSourceMode ResolveSeedSourceMode()
+    {
+        var rawMode = Environment.GetEnvironmentVariable("SEED_SOURCE_MODE");
+        if (string.IsNullOrWhiteSpace(rawMode))
+        {
+            return SeedSourceMode.Snapshot;
+        }
+
+        return rawMode.Trim().ToLowerInvariant() switch
+        {
+            "snapshot" => SeedSourceMode.Snapshot,
+            "live" => SeedSourceMode.Live,
+            _ => throw new InvalidOperationException(
+                $"Valore non supportato per SEED_SOURCE_MODE: '{rawMode}'. Usa 'snapshot' oppure 'live'.")
+        };
     }
 
     private static SeederOptions ParseOptions(string[] args)
@@ -1016,12 +1238,50 @@ internal static class Program
         Console.WriteLine("  --reset-all    Elimina anche film, registi, cinema, sale e posti seedati, poi rigenera tutto.");
         Console.WriteLine("  --force        Conferma esplicita richiesta per usare le modalità di reset.");
         Console.WriteLine("  --help         Mostra questo help.");
+        Console.WriteLine("Variabili ambiente:");
+        Console.WriteLine("  SEED_SOURCE_MODE   snapshot (default) oppure live.");
+        Console.WriteLine("  SEED_SNAPSHOT_FILE Percorso opzionale del catalogo snapshot JSON.");
     }
+
+    private sealed record SeedMovieDefinition(
+        TmdbMovieDetails Details,
+        IReadOnlyList<string> CategoryNames,
+        string DirectorName,
+        string? DirectorNationality);
 
     private sealed record SeededFilm(Film Film, IReadOnlyList<string> Categorie, bool IsComingSoonOnly = false);
     private sealed record SalaSeed(int NumeroProgressivo, TipoSala TipoSala, string Nome, decimal Supplemento);
     private sealed record SeatSeed(string Settore, int Fila, int Numero, int PosX, int PosY, bool IsWheelchair);
     private sealed record LayoutProfile(int TotalRows, int SideSeats, int CenterSeats, int SideRearSeats, int VipSeats);
+
+    private sealed class CatalogSnapshot
+    {
+        public List<CatalogSnapshotMovie> Movies { get; set; } = [];
+    }
+
+    private sealed class CatalogSnapshotMovie
+    {
+        public int TmdbId { get; set; }
+        public string Title { get; set; } = string.Empty;
+        public string? OriginalTitle { get; set; }
+        public string ReleaseDate { get; set; } = string.Empty;
+        public int Runtime { get; set; }
+        public List<string> Categories { get; set; } = [];
+        public string DirectorName { get; set; } = string.Empty;
+        public int? DirectorTmdbId { get; set; }
+        public string? DirectorNationality { get; set; }
+        public List<string> Cast { get; set; } = [];
+        public string? Overview { get; set; }
+        public string? PosterFullUrl { get; set; }
+        public string? TrailerUrl { get; set; }
+    }
+
+    private enum SeedSourceMode
+    {
+        Snapshot,
+        Live
+    }
+
     private sealed class SeederOptions
     {
         public bool ResetShows { get; set; }

@@ -3,12 +3,80 @@ using FilmAPI.Model;
 using FilmAPI.Services;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using System.Collections;
 using System.Reflection;
 
 namespace FilmAPI.Tests.Integration;
 
 public class FilmApiSeederIntegrationTests
 {
+    [Fact]
+    public void ResolveSeedSourceMode_DefaultsToSnapshot_WhenEnvIsMissing()
+    {
+        var previous = Environment.GetEnvironmentVariable("SEED_SOURCE_MODE");
+
+        try
+        {
+            Environment.SetEnvironmentVariable("SEED_SOURCE_MODE", null);
+
+            var programType = Assembly.Load("FilmApiSeeder")
+                .GetType("FilmApiSeeder.Program", throwOnError: true);
+
+            var resolveSeedSourceMode = programType!
+                .GetMethod("ResolveSeedSourceMode", BindingFlags.NonPublic | BindingFlags.Static);
+
+            resolveSeedSourceMode.Should().NotBeNull();
+
+            var result = resolveSeedSourceMode!.Invoke(null, null);
+            result.Should().NotBeNull();
+            result!.ToString().Should().Be("Snapshot");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("SEED_SOURCE_MODE", previous);
+        }
+    }
+
+    [Fact]
+    public async Task LoadSnapshotMovieDefinitionsAsync_ReadsCommittedSnapshotCatalog()
+    {
+        var previous = Environment.GetEnvironmentVariable("SEED_SNAPSHOT_FILE");
+        var snapshotPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../backend/scripts/FilmApiSeeder/data/catalog-snapshot.json"));
+
+        try
+        {
+            Environment.SetEnvironmentVariable("SEED_SNAPSHOT_FILE", snapshotPath);
+
+            var programType = Assembly.Load("FilmApiSeeder")
+                .GetType("FilmApiSeeder.Program", throwOnError: true);
+
+            var loadSnapshotMovieDefinitionsAsync = programType!
+                .GetMethod("LoadSnapshotMovieDefinitionsAsync", BindingFlags.NonPublic | BindingFlags.Static);
+
+            loadSnapshotMovieDefinitionsAsync.Should().NotBeNull();
+
+            var task = (Task)loadSnapshotMovieDefinitionsAsync!.Invoke(null, [CancellationToken.None])!;
+            await task;
+
+            var result = (IEnumerable)task.GetType().GetProperty("Result")!.GetValue(task)!;
+            var items = result.Cast<object>().ToList();
+
+            items.Should().HaveCount(50);
+
+            var firstItem = items[0];
+            var details = firstItem.GetType().GetProperty("Details")!.GetValue(firstItem)!;
+            var title = details.GetType().GetProperty("Title")!.GetValue(details) as string;
+            var directorName = firstItem.GetType().GetProperty("DirectorName")!.GetValue(firstItem) as string;
+
+            title.Should().Be("Oppenheimer");
+            directorName.Should().Be("Regista Snapshot 1");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("SEED_SNAPSHOT_FILE", previous);
+        }
+    }
+
     [Fact]
     public async Task SeederStyleTouchedShows_RefreshesSeatPricesFromUpdatedBasePrice()
     {

@@ -11,4 +11,11 @@
     <ProjectReference Include="..\..\FilmAPI\FilmAPI.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Include="data\catalog-snapshot.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+  </ItemGroup>
+
 </Project>

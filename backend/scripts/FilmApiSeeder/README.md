@@ -1,47 +1,72 @@
 # FilmApiSeeder
 
-`FilmApiSeeder` e un progetto console standalone pensato per inizializzare rapidamente un ambiente locale di `CineBase` con dati realistici e credibili, senza dover inserire manualmente film, cinema, sale e programmazione.
-
-Lo scopo del progetto e duplice:
-
-- popolare il database con un catalogo film molto piu ricco rispetto al seed demo minimale del backend
-- creare una base dati utile per sviluppo, demo e verifica end-to-end del frontend ticketing multisala
-
-In particolare il seeder:
-
-- film reali recuperati da TMDB
-- aggiorna o crea registi reali associati ai film
-- assegna categorie coerenti ai film in base ai genre TMDB
-- valorizza le copertine film con URL reali TMDB
-- valorizza i trailer film con URL esterni TMDB quando disponibili
-- crea 20 cinema distribuiti sul territorio italiano
-- crea sale multi-tipologia (`2D`, `3D`, `XL`, `ISENSE`)
-- genera piantine posti persistite in `SalaPosti`, con coordinate, settori e posti wheelchair
-- genera show realistici sulle prossime 4 settimane
-- riserva una quota di film come `in uscita`, con data rilascio futura e senza show associati
+`FilmApiSeeder` è un progetto console standalone pensato per inizializzare rapidamente un ambiente locale di `CineBase` con dati realistici e credibili, senza dover inserire manualmente film, cinema, sale e programmazione.
 
 Il progetto riusa i model e `FilmDbContext` di `FilmAPI`, quindi scrive dati coerenti con lo schema reale dell'applicazione e con gli endpoint usati dal frontend.
 
-## Quando usarlo
+## Cosa fa
 
-Usa `FilmApiSeeder` quando vuoi:
+- popola il database con un catalogo film molto più ricco rispetto al seed demo minimale del backend;
+- crea o aggiorna registi, categorie, cinema, sale e posti;
+- genera show realistici sulle prossime 4 settimane;
+- riserva una quota di film come `InArrivo`, con data di rilascio futura e senza show associati;
+- supporta due sorgenti dati per il catalogo film: `snapshot` offline e `live` via TMDB.
 
-- inizializzare un database locale vuoto o quasi vuoto
-- rigenerare la programmazione show partendo dai film gia presenti
-- avere dati realistici per provare catalogo film, scheda film, programmazione, cinema, sale e seat map
-- fare demo interne o verifiche manuali dei flussi di ticketing
+## Modalità supportate
 
-Non e pensato come seed di produzione e non sostituisce una pipeline editoriale reale.
+### `SEED_SOURCE_MODE=snapshot`
+
+- è la modalità predefinita;
+- non richiede `TMDB_BEARER_TOKEN`;
+- legge il dataset committato in `backend/scripts/FilmApiSeeder/data/catalog-snapshot.json`;
+- è la modalità pensata per il bootstrap containerizzato `clone-and-run`.
+
+### `SEED_SOURCE_MODE=live`
+
+- usa TMDB per recuperare catalogo, registi, trailer e poster;
+- richiede `TMDB_BEARER_TOKEN` valorizzato;
+- è utile come refresh opzionale o arricchimento dati fuori dal bootstrap base.
 
 ## Configurazione
 
-1. Copia `backend/.env.example` in `backend/.env`.
-2. Valorizza almeno `TMDB_BEARER_TOKEN`.
-3. Se necessario, adatta i parametri `DB_*` del file `backend/.env` al database usato da `FilmAPI`.
+Il seeder prova a leggere un file `.env` solo in modo best-effort. Se non trova alcun file, usa semplicemente le variabili d'ambiente già presenti nel processo.
 
-Esempio:
+Percorsi `.env` provati automaticamente:
+
+- `SEED_ENV_FILE`, se valorizzata;
+- `backend/.env` dalla directory corrente;
+- `.env` dalla directory corrente;
+- `../../.env` dalla directory corrente;
+- `.env` accanto al publish output.
+
+Variabili rilevanti:
+
+- `SEED_SOURCE_MODE`: `snapshot` oppure `live`; default `snapshot`.
+- `SEED_SNAPSHOT_FILE`: percorso opzionale del file JSON snapshot.
+- `TMDB_BEARER_TOKEN`: obbligatoria solo con `SEED_SOURCE_MODE=live`.
+- `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`: connessione DB.
+- `DB_USE_AUTODETECT`: default codice `true`, ma nei container è pensato per stare a `false`.
+- `DB_SERVER_VERSION`: usata quando `DB_USE_AUTODETECT=false`.
+- `DEFAULT_TICKET_PRICE`: prezzo base fallback per gli show generati.
+
+Esempio locale snapshot:
 
 ```env
+SEED_SOURCE_MODE=snapshot
+DB_HOST=localhost
+DB_PORT=3306
+DB_NAME=film-api-db
+DB_USER=root
+DB_PASSWORD=root
+DB_USE_AUTODETECT=true
+DB_SERVER_VERSION=10.11.0-mariadb
+DEFAULT_TICKET_PRICE=8.50
+```
+
+Esempio locale live TMDB:
+
+```env
+SEED_SOURCE_MODE=live
 TMDB_BEARER_TOKEN=<tmdb_bearer_token>
 DB_HOST=localhost
 DB_PORT=3306
@@ -53,21 +78,19 @@ DB_SERVER_VERSION=10.11.0-mariadb
 DEFAULT_TICKET_PRICE=8.50
 ```
 
-Variabili rilevanti per il seeder:
-
-- `TMDB_BEARER_TOKEN`: obbligatoria, usata per interrogare le API di The Movie Database
-- `DB_*`: usate per connettersi allo stesso database del backend
-- `DEFAULT_TICKET_PRICE`: prezzo base di fallback per gli show generati
-
 ## Esecuzione
 
-Seed standard senza reset:
+Seed standard offline snapshot:
 
 ```bash
 dotnet run --project backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj
 ```
 
-Questo aggiorna metadati film, trailer TMDB, film `in uscita` e aggiunge o riallinea gli show sulle prossime 4 settimane senza svuotare la programmazione esistente.
+Seed live TMDB:
+
+```bash
+SEED_SOURCE_MODE=live dotnet run --project backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj
+```
 
 Reset della sola programmazione e rigenerazione show:
 
@@ -75,15 +98,11 @@ Reset della sola programmazione e rigenerazione show:
 dotnet run --project backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj -- --reset-shows --force
 ```
 
-Questa e la modalita consigliata quando vuoi un palinsesto pulito e interamente rigenerato con le regole correnti del seeder. E particolarmente utile dopo cambi di logica scheduler, numero giorni seedati o criteri `in uscita`.
-
 Reset completo del seed e rigenerazione totale:
 
 ```bash
 dotnet run --project backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj -- --reset-all --force
 ```
-
-Questa modalità azzera anche i riferimenti utente che impedirebbero la rimozione dei cinema seedati (`UserCinemaAssignments` e `CinemaPreferitoId`), così il catalogo locale può essere ricreato davvero da zero anche dopo prove con staff operativo o cinema preferito salvato.
 
 Help:
 
@@ -102,30 +121,27 @@ dotnet run --project backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj -- --hel
 
 Output tipico di una run completa:
 
-- almeno 50 film reali da TMDB
-- copertine film reali
-- decine di registi distinti associati ai film
-- 20 cinema italiani
-- decine di sale distribuite tra le tipologie supportate
-- migliaia di posti in `SalaPosti`
-- trailer esterni per una parte del catalogo
-- programmazione show sui prossimi 28 giorni
-- un sottoinsieme di film `in uscita` senza show, visibile nel tab dedicato
+- almeno 50 film nel catalogo seedato;
+- decine di registi distinti associati ai film;
+- 20 cinema italiani;
+- decine di sale distribuite tra le tipologie supportate;
+- migliaia di posti in `SalaPosti`;
+- programmazione show sui prossimi 28 giorni;
+- un sottoinsieme di film `InArrivo` senza show, visibile nel tab dedicato.
 
-Il numero esatto di film e show puo variare in base ai dati restituiti da TMDB e allo stato iniziale del database.
+Con `live` il catalogo è arricchito da TMDB. Con `snapshot` il catalogo usa invece il dataset offline committato nel repository.
 
 ## Sicurezza operativa
 
-- Le modalità di reset richiedono `--force` per evitare cancellazioni accidentali.
-- `--reset-shows` e `--reset-all` sono mutuamente esclusivi.
-- Il seeder usa `backend/.env` come unica sorgente condivisa con `FilmAPI`, evitando duplicazione di configurazione.
-- Dopo `--reset-all --force`, i posti ricreati ricevono `SeatCategory` coerente con settore/accessibilità, così i prezzi per categoria posto restano immediatamente visibili anche su un DB locale ricostruito da zero.
-- I registi creati o aggiornati dal seeder ricevono `CreatedAtUtc = DateTime.UtcNow`, utilizzato dalla pagina `/admin/registi` per l'ordinamento "Aggiunti di recente".
+- le modalità di reset richiedono `--force` per evitare cancellazioni accidentali;
+- `--reset-shows` e `--reset-all` sono mutuamente esclusivi;
+- dopo `--reset-all --force`, i posti ricreati ricevono `SeatCategory` coerente con settore/accessibilità, così i prezzi per categoria posto restano immediatamente visibili anche su un DB locale ricostruito da zero;
+- i registi creati o aggiornati dal seeder ricevono `CreatedAtUtc = DateTime.UtcNow`, usato dalla pagina `/admin/registi` per l'ordinamento “Aggiunti di recente”.
 
 ## Note
 
-- Il seeder legge `backend/.env` come sorgente condivisa con `FilmAPI`.
-- `--reset-shows` e `--reset-all` sono mutuamente esclusivi.
-- Senza `TMDB_BEARER_TOKEN` il seed non parte.
-- La run standard non elimina show esistenti gia protetti da ticketing o ordini; se ti serve riallineare completamente il palinsesto locale alla nuova logica, preferisci `--reset-shows --force`.
-- Il progetto è presente anche nella solution `CineBase.slnx`, quindi può essere eseguito direttamente da Visual Studio.
+- il bootstrap base non richiede più obbligatoriamente `backend/.env` né `TMDB_BEARER_TOKEN`;
+- la modalità `snapshot` è quella prevista per il container one-shot della FASE 3 dell'iterazione 6;
+- la modalità `live` resta disponibile ma richiede credenziali TMDB reali;
+- la run standard non elimina show esistenti già protetti da ticketing o ordini; se ti serve riallineare completamente il palinsesto locale alla nuova logica, preferisci `--reset-shows --force`;
+- il progetto è presente anche nella solution `CineBase.slnx`, quindi può essere eseguito direttamente da Visual Studio.

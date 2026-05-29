@@ -2,6 +2,40 @@
 
 ## 2026-05-28
 
+### Iterazione 6 - FASE 3 completata: Dockerfile FilmApiSeeder e snapshot offline
+
+#### Added - Tutorial passo passo del Dockerfile seeder
+- `docs/project/dev_iteration/6/TutorialDockerfileFilmApiSeeder_PassoPasso.md`: nuova guida che spiega blocco per blocco il Dockerfile di `backend/scripts/FilmApiSeeder`, includendo motivazioni su build root-based, `ProjectReference` verso `FilmAPI`, publish del dataset snapshot, runtime non-root, variabili di default `SEED_SOURCE_MODE=snapshot` e uso del container come job one-shot.
+
+#### Added - Dockerfile seeder one-shot root-based
+- `backend/scripts/FilmApiSeeder/Dockerfile`: nuovo Dockerfile multistage con `restore`/`publish` su `mcr.microsoft.com/dotnet/sdk:10.0` e runtime finale su `mcr.microsoft.com/dotnet/aspnet:10.0`, entrypoint `dotnet FilmApiSeeder.dll`, utente non-root (`User 1654`) e variabili di default container-safe `DB_USE_AUTODETECT=false`, `DB_SERVER_VERSION=10.11.0-mariadb`, `SEED_SOURCE_MODE=snapshot` e `SEED_SNAPSHOT_FILE=/app/data/catalog-snapshot.json`.
+
+#### Added - Dataset snapshot baseline per bootstrap offline
+- `backend/scripts/FilmApiSeeder/data/catalog-snapshot.json`: nuovo catalogo snapshot committato con 50 film baseline, sufficiente al bootstrap locale `clone-and-run` senza chiamate a TMDB.
+- `backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj`: il dataset snapshot viene ora copiato sia nell'output locale sia nel publish output, così il comportamento resta coerente tra `dotnet run`, `dotnet publish` e container runtime.
+
+#### Changed - Seeder supporta ora modalità `snapshot` e `live`
+- `backend/scripts/FilmApiSeeder/Program.cs`: rimosse la dipendenza obbligatoria da `FindRepositoryRoot()` e da `backend/.env`; il caricamento di `.env` è ora best-effort, mentre `SEED_SOURCE_MODE` controlla la sorgente dati (`snapshot` default, `live` con `TMDB_BEARER_TOKEN`).
+- In modalità `snapshot`, il seeder carica il catalogo dal JSON committato e crea comunque film, registi, categorie, cinema, sale, posti e show con la stessa logica esistente di scheduling.
+- In modalità `live`, il seeder continua a usare TMDB per film e registi, ma fallisce con messaggio esplicito solo se `SEED_SOURCE_MODE=live` e `TMDB_BEARER_TOKEN` manca.
+- `backend/scripts/FilmApiSeeder/README.md`: documentazione riallineata alle due modalità `snapshot/live`, alle nuove variabili `SEED_SOURCE_MODE` e `SEED_SNAPSHOT_FILE`, e al fatto che `.env` non è più un prerequisito hard per il bootstrap base.
+
+#### Added - Guardrail automatici sul nuovo comportamento snapshot
+- `tests/backend/Integration/FilmApiSeederIntegrationTests.cs`: aggiunti test che verificano il default `SEED_SOURCE_MODE=snapshot` e il caricamento del catalogo snapshot committato.
+
+#### Verified
+- `dotnet build backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj --verbosity minimal`: **OK**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~FilmApiSeederIntegrationTests" --verbosity minimal`: **5/5 PASS**.
+- `docker build -t cinebase-seeder -f backend/scripts/FilmApiSeeder/Dockerfile .`: **OK**.
+- `docker image inspect cinebase-seeder`: entrypoint `dotnet FilmApiSeeder.dll`, `User="1654"`, env container-safe coerenti con il seed snapshot.
+- `docker run --rm --entrypoint dotnet cinebase-seeder --list-sdks`: output vuoto, quindi nessun SDK presente nell'immagine finale.
+- `docker run --rm --entrypoint sh cinebase-seeder -lc "test -f /app/data/catalog-snapshot.json && ls -1 /app/data"`: snapshot presente nell'immagine runtime.
+- Smoke reale con MariaDB temporaneo: doppia esecuzione snapshot riuscita con conteggi invariati `Films=50`, `Cinemas=20`, `Shows=7968`, `ShowSeatPrices=31872`, quindi seed snapshot idempotente sullo stesso DB.
+- `docker run --rm -e SEED_SOURCE_MODE=live cinebase-seeder`: fallimento esplicito con messaggio chiaro su `TMDB_BEARER_TOKEN` mancante.
+
+#### Clarified - Limite residuo fuori perimetro FASE 3
+- Il seeder containerizzato è ora realmente utilizzabile in modalità snapshot/live senza root repository e senza `.env` obbligatorio, ma il retry esplicito di connessione DB previsto dal piano resta demandato alla FASE 6 insieme agli altri adattamenti container-aware del bootstrap applicativo.
+
 ### Iterazione 6 - Documentazione di supporto: tutorial passo passo sui Dockerfile di FASE 1 e FASE 2
 
 #### Added - Nuovi tutorial dedicati ai Dockerfile containerizzati

@@ -41,7 +41,7 @@ Portare CineBase a uno stato in cui:
 | FASE 0 - Analisi architetturale e chiusura decisioni | **Completata** | Deliverable: `docs/project/dev_iteration/6/FASE0_AnalisiArchitetturaleEChiusuraDecisioni.md`; chiusi bootstrap `MigrateAsync()` -> `SeedAsync()` -> readiness, seeder `snapshot/live` env-only, `runtime-config.js` dinamico, email locale `mailpit`, persistenza DB/media e topologia ACA; `Data Protection` e `session affinity` escluse dal perimetro |
 | FASE 1 - Dockerfile FilmAPI | **Completata** | Creati `backend/FilmAPI/Dockerfile` e root `.dockerignore`; build Docker root-based verificata, runtime non-root su `8080` con `HEALTHCHECK` su `/api/health/live`; bootstrap DB/readiness completo resta in FASE 6 |
 | FASE 2 - Dockerfile CineBase.Web | **Completata** | Creato `frontend/CineBase.Web/Dockerfile`; build Docker root-based verificata con stage asset npm/Tailwind, runtime non-root su `8080` e `HEALTHCHECK` HTTP su `/`; clean URLs e asset self-hosted verificati, `runtime-config.js` dinamico resta in FASE 6 |
-| FASE 3 - Dockerfile FilmApiSeeder | **Da avviare** | Container one-shot, compatibile con env vars pure, snapshot seed e retry connessione DB |
+| FASE 3 - Dockerfile FilmApiSeeder | **Completata** | Creati `backend/scripts/FilmApiSeeder/Dockerfile` e `backend/scripts/FilmApiSeeder/data/catalog-snapshot.json`; il seeder supporta ora `SEED_SOURCE_MODE=snapshot` (default offline) e `live` con `TMDB_BEARER_TOKEN`, senza dipendere più da repository root o `backend/.env` per il bootstrap containerizzato; retry DB esplicito rinviato alla FASE 6 |
 | FASE 4 - docker-compose.yml e orchestrazione locale completa | **Da avviare** | Stack locale `mariadb + filmapi + cinebase-web + seeder + mailpit`, senza dipendenze dal DB host |
 | FASE 5 - `.env.docker.example` e normalizzazione configurazione | **Da avviare** | Baseline locale committata e realmente eseguibile; override locale opzionale non tracciato |
 | FASE 6 - Adattamento codice per ambiente containerizzato | **Da avviare** | Migrazioni automatiche, health endpoints, runtime config dinamico, SMTP locale, seeder offline/env-safe |
@@ -238,6 +238,7 @@ Produrre un container one-shot per `FilmApiSeeder`, eseguibile sia in locale sia
 | --- | --- |
 | `backend/scripts/FilmApiSeeder/Dockerfile` | **Nuovo** - Dockerfile multistage del seeder |
 | `backend/scripts/FilmApiSeeder/data/catalog-snapshot.json` | **Nuovo** - dataset snapshot baseline per bootstrap locale |
+| `docs/project/dev_iteration/6/TutorialDockerfileFilmApiSeeder_PassoPasso.md` | **Nuovo** - tutorial didattico passo passo del Dockerfile seeder |
 
 ## Criteri di accettazione
 
@@ -255,6 +256,19 @@ Produrre un container one-shot per `FilmApiSeeder`, eseguibile sia in locale sia
 | F3-3 | Esecuzione seeder con TMDB token valido | Exit code `0`, seed live riuscito |
 | F3-4 | Esecuzione seeder senza snapshot né TMDB token | Exit code `1`, errore esplicito |
 | F3-5 | Doppia esecuzione seeder sullo stesso DB | Nessuna duplicazione incoerente dei dati |
+
+## Esito
+
+- Creati `backend/scripts/FilmApiSeeder/Dockerfile` e `backend/scripts/FilmApiSeeder/data/catalog-snapshot.json` come baseline della containerizzazione one-shot del seeder.
+- Il Dockerfile usa build root-based con `mcr.microsoft.com/dotnet/sdk:10.0` per `restore` e `publish`, runtime finale `mcr.microsoft.com/dotnet/aspnet:10.0`, entrypoint `dotnet FilmApiSeeder.dll` e utente non-root (`APP_UID`, verificato come `User 1654`).
+- Il runtime container imposta di default `DB_USE_AUTODETECT=false`, `DB_SERVER_VERSION=10.11.0-mariadb`, `SEED_SOURCE_MODE=snapshot` e `SEED_SNAPSHOT_FILE=/app/data/catalog-snapshot.json`, così l'immagine è pronta per il bootstrap locale offline senza dipendere da TMDB o da file `.env` interni.
+- `backend/scripts/FilmApiSeeder/Program.cs` è stato riallineato al perimetro della FASE 3: il caricamento di `.env` è ora best-effort, il repository root non è più un prerequisito e la sorgente dati è selezionabile con `SEED_SOURCE_MODE=snapshot|live`.
+- In modalità `snapshot`, il seeder legge il dataset JSON committato, costruisce film/registi/categorie/cinema/sale/posti/show con la logica esistente e completa il seed senza `TMDB_BEARER_TOKEN`; in modalità `live`, il seeder continua a usare TMDB e fallisce con messaggio esplicito solo se il token richiesto manca davvero.
+- `backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj` copia il dataset snapshot sia nell'output locale sia nel publish output, così il comportamento resta coerente tra `dotnet run`, `dotnet publish` e runtime containerizzato.
+- `backend/scripts/FilmApiSeeder/README.md` è stato aggiornato per documentare le due modalità `snapshot/live`, le nuove env `SEED_SOURCE_MODE` e `SEED_SNAPSHOT_FILE`, e il fatto che `.env` non è più obbligatorio per il bootstrap base.
+- Documentazione di supporto: aggiunto `docs/project/dev_iteration/6/TutorialDockerfileFilmApiSeeder_PassoPasso.md`, che spiega il Dockerfile del seeder passo passo, inclusi build root-based, `ProjectReference` verso `FilmAPI`, publish del dataset snapshot, variabili default `snapshot` e uso come container one-shot.
+- Verifiche eseguite: `dotnet build backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj` riuscita; `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~FilmApiSeederIntegrationTests"` con **5/5 PASS**; `docker build -t cinebase-seeder -f backend/scripts/FilmApiSeeder/Dockerfile .` riuscita; `docker image inspect` coerente con entrypoint/utente/env; `dotnet --list-sdks` vuoto nell'immagine runtime; snapshot presente nell'immagine finale; smoke reale con MariaDB temporaneo riuscito due volte con conteggi invariati (`Films=50`, `Cinemas=20`, `Shows=7968`, `ShowSeatPrices=31872`), quindi seed snapshot idempotente sullo stesso DB; esecuzione `SEED_SOURCE_MODE=live` senza token fallita con messaggio esplicito coerente.
+- Limite residuo esplicito: il retry dedicato di connessione DB previsto dal piano resta ancora fuori dal perimetro di questa fase e verrà chiuso nella FASE 6 insieme agli altri adattamenti container-aware del bootstrap.
 
 ---
 
@@ -724,6 +738,7 @@ Consolidare il deployment su Azure Container Apps con una batteria di verifiche 
 | `docs/project/dev_iteration/6/TutorialDockerfileCineBaseWeb_PassoPasso.md` | 2 | Nuovo |
 | `backend/scripts/FilmApiSeeder/Dockerfile` | 3 | Nuovo |
 | `backend/scripts/FilmApiSeeder/data/catalog-snapshot.json` | 3, 6 | Nuovo |
+| `docs/project/dev_iteration/6/TutorialDockerfileFilmApiSeeder_PassoPasso.md` | 3 | Nuovo |
 | `docker-compose.yml` | 4 | Nuovo |
 | `.env.docker.example` | 5 | Nuovo |
 | `.gitignore` | 5 | Modifica |
