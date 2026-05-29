@@ -244,8 +244,8 @@ Il pattern `${VAR:-default}` significa:
 Questo è utile in FASE 4 perché:
 
 - la baseline è subito avviabile;
-- la futura `.env.docker.example` della FASE 5 sarà una formalizzazione della stessa configurazione;
-- un override reale potrà essere introdotto dopo senza riscrivere il compose.
+- dalla FASE 5 la `.env.docker.example` formalizza la stessa configurazione e `.env.docker` resta un override locale opzionale passato esplicitamente con `--env-file`;
+- un override reale potrà essere introdotto dopo senza riscrivere il compose né creare divergenze tra interpolazione Compose e env runtime dei servizi.
 
 ---
 

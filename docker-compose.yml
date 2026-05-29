@@ -2,6 +2,8 @@
 # il seeder inizializza schema e catalogo prima dell'avvio di FilmAPI su volume DB pulito.
 # Mailpit è già orchestrato nella topologia locale, ma l'invio SMTP end-to-end resta limitato
 # dal codice attuale che richiede auth + STARTTLS lato backend.
+# Dalla FASE 5 la baseline env è formalizzata in `.env.docker.example`; `.env.docker` resta
+# un override locale opzionale da passare esplicitamente a Compose con `--env-file`.
 
 services:
   mariadb:
@@ -33,16 +35,16 @@ services:
       mariadb:
         condition: service_healthy
     environment:
-      DB_HOST: mariadb
-      DB_PORT: "3306"
+      DB_HOST: ${DB_HOST:-mariadb}
+      DB_PORT: "${DB_PORT:-3306}"
       DB_NAME: ${DB_NAME:-film-api-db}
       DB_USER: ${DB_USER:-cinebase}
       DB_PASSWORD: ${DB_PASSWORD:-cinebase}
-      DB_USE_AUTODETECT: "false"
+      DB_USE_AUTODETECT: "${DB_USE_AUTODETECT:-false}"
       DB_SERVER_VERSION: ${DB_SERVER_VERSION:-10.11.0-mariadb}
       DEFAULT_TICKET_PRICE: ${DEFAULT_TICKET_PRICE:-8.50}
       SEED_SOURCE_MODE: ${SEED_SOURCE_MODE:-snapshot}
-      SEED_SNAPSHOT_FILE: /app/data/catalog-snapshot.json
+      SEED_SNAPSHOT_FILE: ${SEED_SNAPSHOT_FILE:-/app/data/catalog-snapshot.json}
       TMDB_BEARER_TOKEN: ${TMDB_BEARER_TOKEN:-}
     restart: "no"
 
@@ -60,12 +62,12 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_URLS: http://+:8080
-      DB_HOST: mariadb
-      DB_PORT: "3306"
+      DB_HOST: ${DB_HOST:-mariadb}
+      DB_PORT: "${DB_PORT:-3306}"
       DB_NAME: ${DB_NAME:-film-api-db}
       DB_USER: ${DB_USER:-cinebase}
       DB_PASSWORD: ${DB_PASSWORD:-cinebase}
-      DB_USE_AUTODETECT: "false"
+      DB_USE_AUTODETECT: "${DB_USE_AUTODETECT:-false}"
       DB_SERVER_VERSION: ${DB_SERVER_VERSION:-10.11.0-mariadb}
       JWT_SECRET: ${JWT_SECRET:-CineBaseDockerLocalJwtSecret_2026_Minimum32Bytes!}
       JWT_ISSUER: ${JWT_ISSUER:-CineBaseAPI}

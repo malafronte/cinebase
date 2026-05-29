@@ -2,6 +2,23 @@
 
 ## 2026-05-29
 
+### Iterazione 6 - FASE 5 completata: `.env.docker.example` e normalizzazione configurazione
+
+#### Added - Baseline Docker committata e realmente eseguibile
+- `.env.docker.example`: nuovo file root-level con la baseline locale di sviluppo per Docker Compose, organizzata per sezioni (`compose`, database, JWT, URL/CORS, seed, email locale, OAuth opzionale, Stripe opzionale) e con valori sicuri per il bootstrap clone-and-run senza credenziali reali di terze parti.
+- Le integrazioni opzionali (`TMDB`, OAuth, Stripe) restano disabilitate di default usando valori vuoti invece di placeholder non eseguibili, così `docker compose --env-file .env.docker.example ...` resta realmente utilizzabile.
+
+#### Changed - Compose riallineato al nuovo contratto env della FASE 5
+- `docker-compose.yml`: mantenuta la baseline self-contained con `${VAR:-default}` ma chiarita la strategia di override della FASE 5: `.env.docker.example` e l'eventuale `.env.docker` vengono passati esplicitamente a Compose con `--env-file`, evitando divergenze tra variabili interpolate dal file Compose e variabili runtime dei singoli servizi.
+- Le env che in FASE 4 erano ancora hardcoded nel compose (`DB_HOST`, `DB_PORT`, `DB_USE_AUTODETECT`, `SEED_SNAPSHOT_FILE`) sono state riallineate a `${VAR:-default}`, rendendo esplicito che il file baseline della FASE 5 è la sorgente di verità documentale dei valori locali standard.
+
+#### Changed - Contratto environment backend/seeder chiarito
+- `.gitignore`: `.env.docker` resta ignorato come override locale non tracciato, mentre `.env.docker.example` viene esplicitamente riammesso al tracking Git.
+- `backend/.env.example`: chiarito che il file resta la baseline host-based fuori Docker, mentre lo stack compose usa `.env.docker.example`; aggiunti `SEED_SOURCE_MODE=snapshot`, note su `SEED_SNAPSHOT_FILE`/`SEED_ENV_FILE`, e indicazioni esplicite su `DB_USE_AUTODETECT=false` e baseline `mailpit` nel percorso containerizzato.
+
+#### Clarified - Limiti residui ancora fuori perimetro FASE 5
+- La FASE 5 normalizza e rende eseguibile il contratto env, ma non anticipa gli adattamenti applicativi della FASE 6: `runtime-config.js` frontend resta statico/hardcoded e il backend non usa ancora davvero `SMTP_REQUIRE_AUTH=false` / `SMTP_SECURE_SOCKET_OPTIONS=None` per il flusso email locale verso `mailpit`.
+
 ### Iterazione 6 - Documentazione di supporto: tutorial passo passo del docker compose locale
 
 #### Added - Nuovo tutorial dedicato alla FASE 4

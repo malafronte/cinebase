@@ -43,7 +43,7 @@ Portare CineBase a uno stato in cui:
 | FASE 2 - Dockerfile CineBase.Web | **Completata** | Creato `frontend/CineBase.Web/Dockerfile`; build Docker root-based verificata con stage asset npm/Tailwind, runtime non-root su `8080` e `HEALTHCHECK` HTTP su `/`; clean URLs e asset self-hosted verificati, `runtime-config.js` dinamico resta in FASE 6 |
 | FASE 3 - Dockerfile FilmApiSeeder | **Completata** | Creati `backend/scripts/FilmApiSeeder/Dockerfile` e `backend/scripts/FilmApiSeeder/data/catalog-snapshot.json`; il seeder supporta ora `SEED_SOURCE_MODE=snapshot` (default offline) e `live` con `TMDB_BEARER_TOKEN`, senza dipendere più da repository root o `backend/.env` per il bootstrap containerizzato; retry DB esplicito rinviato alla FASE 6 |
 | FASE 4 - docker-compose.yml e orchestrazione locale completa | **Completata** | Creato `docker-compose.yml` root-level con stack locale `mariadb + mailpit + seeder + filmapi + cinebase-web`, volumi named `mariadb-data` e `media-uploads`, porte pubbliche `5000`, `5001`, `8025` e nessuna dipendenza dal DB host; ordine reale attuale adattato al codice pre-FASE 6: `mariadb` healthy -> `seeder` one-shot -> `filmapi` -> `cinebase-web`. Tutorial dedicato: `docs/project/dev_iteration/6/TutorialDockerComposeCineBase_PassoPasso.md` |
-| FASE 5 - `.env.docker.example` e normalizzazione configurazione | **Da avviare** | Baseline locale committata e realmente eseguibile; override locale opzionale non tracciato |
+| FASE 5 - `.env.docker.example` e normalizzazione configurazione | **Completata** | Creati `.env.docker.example` root-level e aggiornamenti a `.gitignore`/`backend/.env.example`; `docker-compose.yml` riallineato con le env residue normalizzate a `${VAR:-default}` e con strategia di override esplicita via `--env-file`; supporto SMTP locale no-auth e `runtime-config.js` dinamico restano demandati alla FASE 6 |
 | FASE 6 - Adattamento codice per ambiente containerizzato | **Da avviare** | Migrazioni automatiche, health endpoints, runtime config dinamico, SMTP locale, seeder offline/env-safe |
 | FASE 7 - Test docker-compose e simulazione clone | **Da avviare** | Smoke automatici e report di bootstrap locale completo |
 | FASE 8 - Infrastruttura Azure di base | **Da avviare** | Resource group, ACR, Managed Identity, Log Analytics, ACA Environment, Storage Account, Azure Files |
@@ -346,6 +346,7 @@ Definire una baseline locale realmente eseguibile e committata, distinguendo in 
 - introdurre valori locali coerenti con il compose base, ad esempio `DB_HOST=mariadb`, `DB_PORT=3306`, `DB_USE_AUTODETECT=false`, `DB_SERVER_VERSION` esplicito, `FRONTEND_PUBLIC_BASE_URL=http://localhost:5001`, `SMTP_HOST=mailpit`, `SMTP_PORT=1025`, `SMTP_REQUIRE_AUTH=false`, `SEED_SOURCE_MODE=snapshot`;
 - mantenere `.env.docker` come override locale non tracciato, usato solo attraverso la strategia di override documentata per compose, per chi vuole SMTP reale, OAuth reale, Stripe test mode reale o TMDB live;
 - aggiungere `.env.docker` a `.gitignore` e allineare `backend/.env.example` alle nuove variabili condivise introdotte per containerizzazione ed email locale;
+- riallineare `docker-compose.yml` e la strategia d'uso di Compose in modo che `.env.docker.example` sia la baseline formale e `.env.docker` resti un override esplicito via `--env-file`, senza diventare un prerequisito obbligatorio;
 - documentare nella stessa intestazione del file quali variabili sono realmente necessarie al bootstrap base e quali attivano integrazioni opzionali.
 
 ## File da creare/modificare
@@ -355,6 +356,7 @@ Definire una baseline locale realmente eseguibile e committata, distinguendo in 
 | `.env.docker.example` | **Nuovo** - baseline locale committata e realmente eseguibile |
 | `.gitignore` | **Modifica** - ignorare `.env.docker` |
 | `backend/.env.example` | **Modifica** - allineamento variabili condivise (`DB_USE_AUTODETECT`, SMTP locale opzionale, seed mode) |
+| `docker-compose.yml` | **Modifica** - normalizzazione env `${VAR:-default}` e strategia di override esplicita via `--env-file` |
 
 ## Criteri di accettazione
 
@@ -372,6 +374,15 @@ Definire una baseline locale realmente eseguibile e committata, distinguendo in 
 | F5-3 | Override con SMTP reale | Email instradate verso relay esterno configurato |
 | F5-4 | Assenza di `.env.docker` | Nessun errore, compose usa la baseline committata |
 | F5-5 | Revisione `.gitignore` | `.env.docker` non tracciato dal repository |
+
+## Esito
+
+- Creato `.env.docker.example` nella root repository come baseline Docker committata e realmente eseguibile, con valori locali safe-by-default per `mariadb`, `filmapi`, `seeder` e `cinebase-web`, più sezioni dedicate a JWT, URL/CORS, seed, email locale, OAuth opzionale e Stripe opzionale.
+- Le integrazioni opzionali che non devono attivarsi nel bootstrap clone-and-run (`TMDB`, OAuth, Stripe) sono state lasciate vuote nel file baseline invece di usare placeholder non eseguibili, così il file può essere passato direttamente a Compose senza falsi positivi di configurazione.
+- `.gitignore` ora ignora esplicitamente `.env.docker` ma riammette `.env.docker.example`, evitando che la wildcard `.env.*` nasconda accidentalmente il nuovo file baseline.
+- `docker-compose.yml` è stato riallineato alla FASE 5 mantenendo la baseline self-contained con `${VAR:-default}` e chiarendo che l'override locale completo passa esplicitamente da `docker compose --env-file .env.docker.example --env-file .env.docker ...`, così le variabili interpolate dal file Compose e quelle propagate ai servizi restano coerenti.
+- `backend/.env.example` resta la baseline host-based fuori Docker, ma ora documenta esplicitamente la differenza rispetto alla configurazione containerizzata, include `SEED_SOURCE_MODE=snapshot` e le note necessarie su `DB_USE_AUTODETECT=false` nei container e sul baseline locale `mailpit`.
+- Limiti residui espliciti: il frontend continua a usare `runtime-config.js` statico e il backend non applica ancora `SMTP_REQUIRE_AUTH=false` / `SMTP_SECURE_SOCKET_OPTIONS=None`; la chiusura di questi due punti resta correttamente demandata alla FASE 6.
 
 ---
 
