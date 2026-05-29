@@ -41,7 +41,7 @@ public class ExternalAuthService : IExternalAuthService
     {
         var list = new List<ExternalProviderDTO>();
 
-        if (IsGoogleConfigured())
+        if (_googleProvider.IsConfigured)
         {
                 list.Add(new ExternalProviderDTO
                 {
@@ -51,7 +51,7 @@ public class ExternalAuthService : IExternalAuthService
                 });
         }
 
-        if (IsMicrosoftConfigured())
+        if (_microsoftProvider.IsConfigured)
         {
                 list.Add(new ExternalProviderDTO
                 {
@@ -415,12 +415,19 @@ public class ExternalAuthService : IExternalAuthService
 
     private IExternalAuthProvider ResolveProvider(ExternalLoginProvider provider)
     {
-        return provider switch
+        var resolvedProvider = provider switch
         {
             ExternalLoginProvider.Google => _googleProvider,
             ExternalLoginProvider.Microsoft => _microsoftProvider,
             _ => throw new ArgumentException($"Provider non supportato: {provider}")
         };
+
+        if (!resolvedProvider.IsConfigured)
+        {
+            throw new InvalidOperationException($"Provider OAuth non configurato: {provider}.");
+        }
+
+        return resolvedProvider;
     }
 
     private static string GenerateRandomString(int byteCount)
@@ -446,18 +453,6 @@ public class ExternalAuthService : IExternalAuthService
     {
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes(input));
         return Convert.ToHexStringLower(hash);
-    }
-
-    private static bool IsGoogleConfigured()
-    {
-        var clientId = Environment.GetEnvironmentVariable("GOOGLE_OAUTH_CLIENT_ID");
-        return !string.IsNullOrWhiteSpace(clientId) && clientId != "<google_client_id>";
-    }
-
-    private static bool IsMicrosoftConfigured()
-    {
-        var clientId = Environment.GetEnvironmentVariable("MICROSOFT_OAUTH_CLIENT_ID");
-        return !string.IsNullOrWhiteSpace(clientId) && clientId != "<microsoft_client_id>";
     }
 
     private static UserInfoDTO MapUserInfo(User user)

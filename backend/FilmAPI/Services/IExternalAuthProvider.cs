@@ -12,6 +12,7 @@ public record ExternalUserInfo(
 public interface IExternalAuthProvider
 {
     ExternalLoginProvider Provider { get; }
+    bool IsConfigured { get; }
     string BuildAuthorizationUrl(string state, string codeChallenge, string nonce);
     Task<ExternalUserInfo> ExchangeCodeAsync(string code, string codeVerifier, string expectedNonce);
 }

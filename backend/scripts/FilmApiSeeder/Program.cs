@@ -53,8 +53,7 @@ internal static class Program
                 ? new TmdbClient(httpClient, tmdbBearerToken!)
                 : null;
 
-            await using var dbContext = CreateDbContext();
-            await dbContext.Database.MigrateAsync(cancellationToken);
+            await using var dbContext = await CreateDbContextWithRetryAsync(cancellationToken);
 
             if (options.ResetAll)
             {
@@ -113,16 +112,39 @@ internal static class Program
         var dbServerVersion = Environment.GetEnvironmentVariable("DB_SERVER_VERSION") ?? "10.11.0-mariadb";
 
         var connectionString = $"Server={dbHost};Port={dbPort};Database={dbName};User Id={dbUser};Password={dbPassword};";
-        var serverVersion = dbUseAutoDetect
-            ? ServerVersion.AutoDetect(connectionString)
-            : ServerVersion.Parse(dbServerVersion);
-
         var options = new DbContextOptionsBuilder<FilmDbContext>()
-            .UseMySql(connectionString, serverVersion)
+            .UseMySql(connectionString, dbUseAutoDetect
+                ? ServerVersion.AutoDetect(connectionString)
+                : ServerVersion.Parse(dbServerVersion))
             .EnableDetailedErrors()
             .Options;
 
         return new FilmDbContext(options);
+    }
+
+    private static async Task<FilmDbContext> CreateDbContextWithRetryAsync(CancellationToken cancellationToken)
+    {
+        var maxRetries = ParsePositiveInt(Environment.GetEnvironmentVariable("DB_STARTUP_MAX_RETRIES"), 10);
+        var retryDelay = TimeSpan.FromSeconds(ParsePositiveInt(Environment.GetEnvironmentVariable("DB_STARTUP_RETRY_DELAY_SECONDS"), 3));
+
+        for (var attempt = 1; attempt <= maxRetries; attempt++)
+        {
+            try
+            {
+                var dbContext = CreateDbContext();
+                await dbContext.Database.MigrateAsync(cancellationToken);
+                return dbContext;
+            }
+            catch (Exception ex) when (attempt < maxRetries)
+            {
+                Console.WriteLine($"Connessione DB non ancora pronta (tentativo {attempt}/{maxRetries}): {ex.Message}");
+                await Task.Delay(retryDelay, cancellationToken);
+            }
+        }
+
+        var finalContext = CreateDbContext();
+        await finalContext.Database.MigrateAsync(cancellationToken);
+        return finalContext;
     }
 
     private static async Task<Dictionary<string, Categoria>> EnsureCategoriesAsync(FilmDbContext dbContext, CancellationToken cancellationToken)
@@ -1241,6 +1263,15 @@ internal static class Program
         Console.WriteLine("Variabili ambiente:");
         Console.WriteLine("  SEED_SOURCE_MODE   snapshot (default) oppure live.");
         Console.WriteLine("  SEED_SNAPSHOT_FILE Percorso opzionale del catalogo snapshot JSON.");
+        Console.WriteLine("  DB_STARTUP_MAX_RETRIES Tentativi massimi di connessione/migrazione DB (default 10).");
+        Console.WriteLine("  DB_STARTUP_RETRY_DELAY_SECONDS Attesa tra i tentativi DB (default 3 secondi).");
+    }
+
+    private static int ParsePositiveInt(string? rawValue, int fallback)
+    {
+        return int.TryParse(rawValue, out var parsed) && parsed > 0
+            ? parsed
+            : fallback;
     }
 
     private sealed record SeedMovieDefinition(

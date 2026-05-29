@@ -39,12 +39,12 @@ Portare CineBase a uno stato in cui:
 | Fase | Stato | Note |
 | --- | --- | --- |
 | FASE 0 - Analisi architetturale e chiusura decisioni | **Completata** | Deliverable: `docs/project/dev_iteration/6/FASE0_AnalisiArchitetturaleEChiusuraDecisioni.md`; chiusi bootstrap `MigrateAsync()` -> `SeedAsync()` -> readiness, seeder `snapshot/live` env-only, `runtime-config.js` dinamico, email locale `mailpit`, persistenza DB/media e topologia ACA; `Data Protection` e `session affinity` escluse dal perimetro |
-| FASE 1 - Dockerfile FilmAPI | **Completata** | Creati `backend/FilmAPI/Dockerfile` e root `.dockerignore`; build Docker root-based verificata, runtime non-root su `8080` con `HEALTHCHECK` su `/api/health/live`; bootstrap DB/readiness completo resta in FASE 6 |
-| FASE 2 - Dockerfile CineBase.Web | **Completata** | Creato `frontend/CineBase.Web/Dockerfile`; build Docker root-based verificata con stage asset npm/Tailwind, runtime non-root su `8080` e `HEALTHCHECK` HTTP su `/`; clean URLs e asset self-hosted verificati, `runtime-config.js` dinamico resta in FASE 6 |
-| FASE 3 - Dockerfile FilmApiSeeder | **Completata** | Creati `backend/scripts/FilmApiSeeder/Dockerfile` e `backend/scripts/FilmApiSeeder/data/catalog-snapshot.json`; il seeder supporta ora `SEED_SOURCE_MODE=snapshot` (default offline) e `live` con `TMDB_BEARER_TOKEN`, senza dipendere più da repository root o `backend/.env` per il bootstrap containerizzato; retry DB esplicito rinviato alla FASE 6 |
-| FASE 4 - docker-compose.yml e orchestrazione locale completa | **Completata** | Creato `docker-compose.yml` root-level con stack locale `mariadb + mailpit + seeder + filmapi + cinebase-web`, volumi named `mariadb-data` e `media-uploads`, porte pubbliche `5000`, `5001`, `8025` e nessuna dipendenza dal DB host; ordine reale attuale adattato al codice pre-FASE 6: `mariadb` healthy -> `seeder` one-shot -> `filmapi` -> `cinebase-web`. Tutorial dedicato: `docs/project/dev_iteration/6/TutorialDockerComposeCineBase_PassoPasso.md` |
-| FASE 5 - `.env.docker.example` e normalizzazione configurazione | **Completata** | Creati `.env.docker.example` root-level e aggiornamenti a `.gitignore`/`backend/.env.example`; `docker-compose.yml` riallineato con le env residue normalizzate a `${VAR:-default}` e con strategia di override esplicita via `--env-file`; supporto SMTP locale no-auth e `runtime-config.js` dinamico restano demandati alla FASE 6 |
-| FASE 6 - Adattamento codice per ambiente containerizzato | **Da avviare** | Migrazioni automatiche, health endpoints, runtime config dinamico, SMTP locale, seeder offline/env-safe |
+| FASE 1 - Dockerfile FilmAPI | **Completata** | Creati `backend/FilmAPI/Dockerfile` e root `.dockerignore`; build Docker root-based verificata, runtime non-root su `8080`. Il probe iniziale su `/api/health/live` è stato riallineato in FASE 6 alla readiness reale `/api/health/ready` |
+| FASE 2 - Dockerfile CineBase.Web | **Completata** | Creato `frontend/CineBase.Web/Dockerfile`; build Docker root-based verificata con stage asset npm/Tailwind e runtime non-root su `8080`. Il probe iniziale su `/` è stato riallineato in FASE 6 a `/healthz` con `runtime-config.js` dinamico |
+| FASE 3 - Dockerfile FilmApiSeeder | **Completata** | Creati `backend/scripts/FilmApiSeeder/Dockerfile` e `backend/scripts/FilmApiSeeder/data/catalog-snapshot.json`; il seeder supporta `SEED_SOURCE_MODE=snapshot` (default offline) e `live` con `TMDB_BEARER_TOKEN`, senza dipendere più da repository root o `backend/.env` per il bootstrap containerizzato; il retry DB esplicito è stato chiuso in FASE 6 |
+| FASE 4 - docker-compose.yml e orchestrazione locale completa | **Completata** | Creato `docker-compose.yml` root-level con stack locale `mariadb + mailpit + seeder + filmapi + cinebase-web`, volumi named `mariadb-data` e `media-uploads`, porte pubbliche `5000`, `5001`, `8025` e nessuna dipendenza dal DB host. L'ordine operativo corrente, verificato dopo FASE 6, è `mariadb` healthy -> `filmapi` healthy -> `seeder` one-shot -> `cinebase-web` |
+| FASE 5 - `.env.docker.example` e normalizzazione configurazione | **Completata** | Creati `.env.docker.example` root-level e aggiornamenti a `.gitignore`/`backend/.env.example`; `docker-compose.yml` riallineato con le env residue normalizzate a `${VAR:-default}` e con strategia di override esplicita via `--env-file`; le env SMTP locale no-auth, retry DB e runtime frontend sono ora consumate realmente dal codice introdotto in FASE 6 |
+| FASE 6 - Adattamento codice per ambiente containerizzato | **Completata** | Backend container-aware con bootstrap `MigrateAsync()` -> `DataSeeder.SeedAsync()` e `/api/health/ready`; frontend con `runtime-config.js` dinamico e `/healthz`; SMTP locale `mailpit` no-auth/plaintext; provider OAuth esposti solo se configurati; seeder con retry DB. Verifiche eseguite: `dotnet build` **OK**, `dotnet test tests/backend/FilmAPI.Tests.csproj --no-restore` **577/577 PASS**, `docker compose --env-file .env.docker.example config` **OK**, `docker compose --env-file .env.docker.example up -d --build` **OK**, smoke runtime/email **OK** |
 | FASE 7 - Test docker-compose e simulazione clone | **Da avviare** | Smoke automatici e report di bootstrap locale completo |
 | FASE 8 - Infrastruttura Azure di base | **Da avviare** | Resource group, ACR, Managed Identity, Log Analytics, ACA Environment, Storage Account, Azure Files |
 | FASE 9 - MariaDB su ACA | **Da avviare** | Container app interna con storage persistente, utente applicativo dedicato e validazione persistenza |
@@ -412,21 +412,36 @@ Rendere backend, frontend e seeder realmente compatibili con container, compose 
 | File | Modifica |
 | --- | --- |
 | `backend/FilmAPI/Program.cs` | **Modifica** - bootstrap env-safe, migrazioni automatiche, health endpoints, retry startup |
-| `backend/FilmAPI/FilmAPI.csproj` | **Modifica** - eventuali pacchetti per healthcheck DB se necessari |
+| `backend/FilmAPI/Data/DataSeeder.cs` | **Modifica** - skip del seed dev quando il backend gira in container |
+| `backend/FilmAPI/Services/SmtpDeliverySettings.cs` | **Nuovo** - parsing centralizzato `SMTP_*`, auth opzionale e socket options configurabili |
 | `backend/FilmAPI/Services/EmailService.cs` | **Modifica** - supporto SMTP locale senza auth obbligatoria e socket options configurabili |
+| `backend/FilmAPI/Services/AccountEmailService.cs` | **Modifica** - supporto SMTP locale senza auth obbligatoria e socket options configurabili |
+| `backend/FilmAPI/Services/IExternalAuthProvider.cs` | **Modifica** - nuovo flag `IsConfigured` |
+| `backend/FilmAPI/Services/GoogleExternalAuthProvider.cs` | **Modifica** - provider esposto solo se realmente configurato |
+| `backend/FilmAPI/Services/MicrosoftExternalAuthProvider.cs` | **Modifica** - provider esposto solo se realmente configurato |
+| `backend/FilmAPI/Services/ExternalAuthService.cs` | **Modifica** - lista provider filtrata su configurazione reale |
 | `backend/scripts/FilmApiSeeder/Program.cs` | **Modifica** - env-safe, snapshot mode, retry DB, eliminazione dipendenza dalla root repository |
 | `backend/scripts/FilmApiSeeder/README.md` | **Modifica** - documentazione nuove modalità snapshot/live |
 | `frontend/CineBase.Web/Program.cs` | **Modifica** - endpoint dinamico `runtime-config.js` e `/healthz` |
+| `backend/FilmAPI/Dockerfile` | **Modifica** - healthcheck su `/api/health/ready` |
+| `frontend/CineBase.Web/Dockerfile` | **Modifica** - healthcheck su `/healthz` |
+| `docker-compose.yml` | **Modifica** - nuova orchestrazione `filmapi` -> `seeder` -> `cinebase-web` e propagate env SMTP/retry |
+| `.env.docker.example` | **Modifica** - note FASE 6 e env retry DB |
+| `backend/.env.example` | **Modifica** - note host/container e env retry DB |
+| `tests/backend/Integration/CustomWebApplicationFactory.cs` | **Modifica** - harness allineato al bootstrap container-aware e a `IsConfigured` |
 | `tests/backend/Integration/FilmApiSeederIntegrationTests.cs` | **Modifica** - copertura snapshot mode, fallback env, idempotenza |
 | `tests/backend/Integration/FrontendHostedSmokeTests.cs` | **Modifica** - copertura `runtime-config.js` dinamico e health endpoint frontend |
 | `tests/backend/Integration/ContainerBootstrapIntegrationTests.cs` | **Nuovo** - test bootstrap DB, migrazioni e readiness backend |
-| `tests/backend/Unit/EmailServiceTests.cs` | **Nuovo** - test configurazione SMTP locale/no-auth e SMTP reale |
+| `tests/backend/Integration/ExternalAuthIntegrationTests.cs` | **Modifica** - provider list coerente con configurazione reale |
+| `tests/backend/Unit/SmtpDeliverySettingsTests.cs` | **Nuovo** - test configurazione SMTP locale/no-auth e fallback sicuri |
+| `docs/project/dev_iteration/6/TutorialFASE6_ModificheCodiceEOpzioniDockerCompose.md` | **Nuovo** - tutorial complementare su modifiche codice FASE 6 e modalità operative `docker compose` |
 
 ## Criteri di accettazione
 
 - il backend può partire su DB vuoto containerizzato senza crashare per mancanza di schema;
 - il backend non richiede file `.env` all'interno del container per funzionare;
 - il seeder funziona da publish output containerizzato senza conoscere la root del repository;
+- il frontend espone `/healthz` per il probe dei container;
 - il frontend espone un `runtime-config.js` coerente con l'ambiente in cui gira;
 - l'invio email locale verso `mailpit` funziona senza account SMTP reale;
 - i provider OAuth non configurati non bloccano il bootstrap e non vengono esposti come disponibili.
@@ -442,6 +457,20 @@ Rendere backend, frontend e seeder realmente compatibili con container, compose 
 | F6-5 | Email di test verso `mailpit` con `SMTP_REQUIRE_AUTH=false` | Invio riuscito senza autenticazione SMTP |
 | F6-6 | `GET /api/auth/external/providers` senza credenziali OAuth | Lista vuota o solo provider realmente configurati |
 | F6-7 | Suite `dotnet test tests/backend/FilmAPI.Tests.csproj` | Nessuna regressione introdotta dal bootstrap container-aware |
+
+## Esito
+
+- `backend/FilmAPI/Program.cs` carica `.env` solo se trova un file reale, introduce `BackendStartupOptions` e `BackendBootstrapState`, esegue bootstrap con retry `MigrateAsync()` -> `DataSeeder.SeedAsync()` e marca il servizio `ready` solo dopo completamento.
+- `GET /api/health/ready` è stato aggiunto come probe reale del backend; il fallback `EnsureCreatedAsync()` viene usato solo nel caso SQLite dei test.
+- `backend/FilmAPI/Data/DataSeeder.cs` salta `SeedDevDataAsync()` quando `DOTNET_RUNNING_IN_CONTAINER=true`, così il job `seeder` mantiene il controllo del catalogo snapshot/live nello stack compose.
+- `frontend/CineBase.Web/Program.cs` serve ora `/js/runtime-config.js` dinamicamente da `API_BASE_URL`, `MEDIA_BASE_URL` e `DEPLOYMENT_MODE`, con `Cache-Control: public, max-age=0, must-revalidate`, e aggiunge `GET /healthz`.
+- `backend/FilmAPI/Services/SmtpDeliverySettings.cs`, `EmailService.cs` e `AccountEmailService.cs` permettono il flusso SMTP locale verso `mailpit` senza auth obbligatoria e con `SecureSocketOptions=None`, mantenendo default sicuri per gli ambienti reali.
+- `IExternalAuthProvider`, `GoogleExternalAuthProvider`, `MicrosoftExternalAuthProvider` ed `ExternalAuthService` espongono ora solo provider realmente configurati; nella baseline Docker senza credenziali OAuth la lista provider risulta correttamente vuota.
+- `backend/scripts/FilmApiSeeder/Program.cs` introduce retry di connessione/migrazione DB con `DB_STARTUP_MAX_RETRIES` e `DB_STARTUP_RETRY_DELAY_SECONDS`; `README.md` documenta le nuove env.
+- `backend/FilmAPI/Dockerfile`, `frontend/CineBase.Web/Dockerfile`, `docker-compose.yml`, `.env.docker.example` e `backend/.env.example` sono stati riallineati al comportamento reale FASE 6: readiness backend, `/healthz`, env SMTP locale no-auth e retry DB.
+- La suite test è stata estesa con `ContainerBootstrapIntegrationTests`, nuove coperture su `runtime-config.js`, `/healthz`, provider OAuth e retry DB del seeder, più `SmtpDeliverySettingsTests`; `CustomWebApplicationFactory` è stato disaccoppiato dal bootstrap reale tramite `APP_SKIP_STARTUP_BOOTSTRAP=true`.
+- Verifiche eseguite sulla fase: `dotnet build` **OK**; `dotnet test tests/backend/FilmAPI.Tests.csproj --no-restore` **577/577 PASS**; `docker compose --env-file .env.docker.example config` **OK**; `docker compose --env-file .env.docker.example up -d --build` **OK**; smoke `GET /api/health/ready`, `GET /healthz`, `GET /js/runtime-config.js`, `GET /api/auth/external/providers`, `GET /api/films` e registrazione con email catturata da `mailpit` **OK**.
+- Documentazione di supporto: aggiunto `docs/project/dev_iteration/6/TutorialFASE6_ModificheCodiceEOpzioniDockerCompose.md`, complementare al walkthrough del `docker-compose.yml`, con focus su modifiche codice FASE 6, distinzione tra `.env.docker.example` e `.env.docker`, e comandi `docker compose` realmente verificati.
 
 ---
 
@@ -767,15 +796,29 @@ Consolidare il deployment su Azure Container Apps con una batteria di verifiche 
 | `.gitignore` | 5 | Modifica |
 | `backend/.env.example` | 5 | Modifica |
 | `backend/FilmAPI/Program.cs` | 6 | Modifica |
-| `backend/FilmAPI/FilmAPI.csproj` | 6 | Modifica |
+| `backend/FilmAPI/Data/DataSeeder.cs` | 6 | Modifica |
+| `docs/project/dev_iteration/6/TutorialFASE6_ModificheCodiceEOpzioniDockerCompose.md` | 6 | Nuovo |
+| `backend/FilmAPI/Services/SmtpDeliverySettings.cs` | 6 | Nuovo |
 | `backend/FilmAPI/Services/EmailService.cs` | 6 | Modifica |
+| `backend/FilmAPI/Services/AccountEmailService.cs` | 6 | Modifica |
+| `backend/FilmAPI/Services/IExternalAuthProvider.cs` | 6 | Modifica |
+| `backend/FilmAPI/Services/GoogleExternalAuthProvider.cs` | 6 | Modifica |
+| `backend/FilmAPI/Services/MicrosoftExternalAuthProvider.cs` | 6 | Modifica |
+| `backend/FilmAPI/Services/ExternalAuthService.cs` | 6 | Modifica |
+| `backend/FilmAPI/Dockerfile` | 6 | Modifica |
 | `backend/scripts/FilmApiSeeder/Program.cs` | 6 | Modifica |
 | `backend/scripts/FilmApiSeeder/README.md` | 6 | Modifica |
 | `frontend/CineBase.Web/Program.cs` | 6 | Modifica |
+| `frontend/CineBase.Web/Dockerfile` | 6 | Modifica |
+| `docker-compose.yml` | 6 | Modifica |
+| `.env.docker.example` | 6 | Modifica |
+| `backend/.env.example` | 6 | Modifica |
+| `tests/backend/Integration/CustomWebApplicationFactory.cs` | 6 | Modifica |
 | `tests/backend/Integration/FilmApiSeederIntegrationTests.cs` | 6 | Modifica |
 | `tests/backend/Integration/FrontendHostedSmokeTests.cs` | 6 | Modifica |
 | `tests/backend/Integration/ContainerBootstrapIntegrationTests.cs` | 6 | Nuovo |
-| `tests/backend/Unit/EmailServiceTests.cs` | 6 | Nuovo |
+| `tests/backend/Integration/ExternalAuthIntegrationTests.cs` | 6 | Modifica |
+| `tests/backend/Unit/SmtpDeliverySettingsTests.cs` | 6 | Nuovo |
 | `docs/project/dev_iteration/6/FASE7_ReportTestDockerCompose.md` | 7 | Nuovo |
 | `tests/frontend/docker-compose.smoke.spec.cjs` | 7 | Nuovo |
 | `scripts/docker/compose-smoke.ps1` | 7 | Nuovo |

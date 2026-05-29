@@ -47,6 +47,8 @@ Variabili rilevanti:
 - `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`: connessione DB.
 - `DB_USE_AUTODETECT`: default codice `true`, ma nei container è pensato per stare a `false`.
 - `DB_SERVER_VERSION`: usata quando `DB_USE_AUTODETECT=false`.
+- `DB_STARTUP_MAX_RETRIES`: tentativi massimi di connessione/migrazione DB; default `10`.
+- `DB_STARTUP_RETRY_DELAY_SECONDS`: attesa tra i tentativi DB; default `3` secondi.
 - `DEFAULT_TICKET_PRICE`: prezzo base fallback per gli show generati.
 
 Esempio locale snapshot:
@@ -61,6 +63,8 @@ DB_PASSWORD=root
 DB_USE_AUTODETECT=true
 DB_SERVER_VERSION=10.11.0-mariadb
 DEFAULT_TICKET_PRICE=8.50
+DB_STARTUP_MAX_RETRIES=10
+DB_STARTUP_RETRY_DELAY_SECONDS=3
 ```
 
 Esempio locale live TMDB:
@@ -76,6 +80,8 @@ DB_PASSWORD=root
 DB_USE_AUTODETECT=true
 DB_SERVER_VERSION=10.11.0-mariadb
 DEFAULT_TICKET_PRICE=8.50
+DB_STARTUP_MAX_RETRIES=10
+DB_STARTUP_RETRY_DELAY_SECONDS=3
 ```
 
 ## Esecuzione
@@ -143,5 +149,6 @@ Con `live` il catalogo è arricchito da TMDB. Con `snapshot` il catalogo usa inv
 - il bootstrap base non richiede più obbligatoriamente `backend/.env` né `TMDB_BEARER_TOKEN`;
 - la modalità `snapshot` è quella prevista per il container one-shot della FASE 3 dell'iterazione 6;
 - la modalità `live` resta disponibile ma richiede credenziali TMDB reali;
+- prima di iniziare il seed il processo ritenta `MigrateAsync()` per gestire latenze di disponibilità del DB in compose/ACA;
 - la run standard non elimina show esistenti già protetti da ticketing o ordini; se ti serve riallineare completamente il palinsesto locale alla nuova logica, preferisci `--reset-shows --force`;
 - il progetto è presente anche nella solution `CineBase.slnx`, quindi può essere eseguito direttamente da Visual Studio.

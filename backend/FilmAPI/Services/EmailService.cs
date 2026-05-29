@@ -12,22 +12,12 @@ namespace FilmAPI.Services;
 public class EmailService : IEmailService
 {
     private readonly ILogger<EmailService> _logger;
-    private readonly string? _smtpHost;
-    private readonly int _smtpPort;
-    private readonly string? _smtpUser;
-    private readonly string? _smtpPassword;
-    private readonly string? _fromEmail;
-    private readonly string? _fromName;
+    private readonly SmtpDeliverySettings _smtpSettings;
 
     public EmailService(ILogger<EmailService> logger)
     {
         _logger = logger;
-        _smtpHost = ReadSetting("SMTP_HOST");
-        _smtpPort = int.TryParse(Environment.GetEnvironmentVariable("SMTP_PORT"), out var port) ? port : 587;
-        _smtpUser = ReadSetting("SMTP_USER");
-        _smtpPassword = ReadSetting("SMTP_PASSWORD");
-        _fromEmail = ReadSetting("SMTP_FROM_EMAIL");
-        _fromName = ReadSetting("SMTP_FROM_NAME") ?? "CineBase";
+        _smtpSettings = SmtpDeliverySettings.LoadFromEnvironment();
     }
 
     public async Task<EmailSendResult> SendOrderTicketsAsync(OrdineTicketDocumentDTO orderDocument, byte[] pdfBytes, string fileName, CancellationToken cancellationToken = default)
@@ -52,13 +42,8 @@ public class EmailService : IEmailService
 
         try
         {
-            var smtpHost = _smtpHost!;
-            var smtpUser = _smtpUser!;
-            var smtpPassword = _smtpPassword!;
-            var fromEmail = _fromEmail!;
-
             var message = new MimeMessage();
-            message.From.Add(new MailboxAddress(_fromName, fromEmail));
+            message.From.Add(new MailboxAddress(_smtpSettings.FromName, _smtpSettings.FromEmail!));
             message.To.Add(MailboxAddress.Parse(orderDocument.RecipientEmail));
             message.Subject = $"CineBase - Biglietti ordine {orderDocument.CodiceOrdine}";
 
@@ -72,8 +57,7 @@ public class EmailService : IEmailService
             message.Body = bodyBuilder.ToMessageBody();
 
             using var client = new SmtpClient();
-            await client.ConnectAsync(smtpHost, _smtpPort, SecureSocketOptions.StartTls, cancellationToken);
-            await client.AuthenticateAsync(smtpUser, smtpPassword, cancellationToken);
+            await _smtpSettings.ConnectAsync(client, cancellationToken);
             await client.SendAsync(message, cancellationToken);
             await client.DisconnectAsync(true, cancellationToken);
 
@@ -96,10 +80,7 @@ public class EmailService : IEmailService
 
     private bool HasCompleteConfiguration()
     {
-        return !string.IsNullOrWhiteSpace(_smtpHost)
-            && !string.IsNullOrWhiteSpace(_smtpUser)
-            && !string.IsNullOrWhiteSpace(_smtpPassword)
-            && !string.IsNullOrWhiteSpace(_fromEmail);
+        return _smtpSettings.HasCompleteConfiguration();
     }
 
     public async Task<EmailSendResult> SendShowCancellationAsync(ShowCancellationEmailDTO emailDto, CancellationToken cancellationToken = default)
@@ -124,13 +105,8 @@ public class EmailService : IEmailService
 
         try
         {
-            var smtpHost = _smtpHost!;
-            var smtpUser = _smtpUser!;
-            var smtpPassword = _smtpPassword!;
-            var fromEmail = _fromEmail!;
-
             var message = new MimeMessage();
-            message.From.Add(new MailboxAddress(_fromName, fromEmail));
+            message.From.Add(new MailboxAddress(_smtpSettings.FromName, _smtpSettings.FromEmail!));
             message.To.Add(MailboxAddress.Parse(emailDto.RecipientEmail));
 
             var subject = string.IsNullOrWhiteSpace(emailDto.CustomSubject)
@@ -147,8 +123,7 @@ public class EmailService : IEmailService
             message.Body = bodyBuilder.ToMessageBody();
 
             using var client = new SmtpClient();
-            await client.ConnectAsync(smtpHost, _smtpPort, SecureSocketOptions.StartTls, cancellationToken);
-            await client.AuthenticateAsync(smtpUser, smtpPassword, cancellationToken);
+            await _smtpSettings.ConnectAsync(client, cancellationToken);
             await client.SendAsync(message, cancellationToken);
             await client.DisconnectAsync(true, cancellationToken);
 
@@ -325,21 +300,6 @@ Importo rimborso totale: {FormatAmount(dto.ImportoTotale)} EUR
   </body>
 </html>
 """;
-    }
-
-    private static string? ReadSetting(string name)
-    {
-        var value = Environment.GetEnvironmentVariable(name);
-        if (string.IsNullOrWhiteSpace(value))
-            return null;
-
-        var trimmed = value.Trim();
-        return IsPlaceholder(trimmed) ? null : trimmed;
-    }
-
-    private static bool IsPlaceholder(string value)
-    {
-        return value.StartsWith('<') && value.EndsWith('>');
     }
 
     private static string FormatAmount(decimal amount)

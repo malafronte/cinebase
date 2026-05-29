@@ -149,6 +149,11 @@ public class DataSeeder
         if (!env.Equals("Development", StringComparison.OrdinalIgnoreCase))
             return;
 
+        var runningInContainer = (Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER") ?? "false")
+            .Equals("true", StringComparison.OrdinalIgnoreCase);
+        if (runningInContainer)
+            return;
+
         await SeedDevCinemasAsync();
         await SeedDevRegistiAsync();
         await SeedDevFilmsAsync();

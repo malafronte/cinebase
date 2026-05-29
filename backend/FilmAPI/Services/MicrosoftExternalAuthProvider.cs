@@ -21,6 +21,7 @@ public class MicrosoftExternalAuthProvider : IExternalAuthProvider
     private const string CommonAuthority = "common";
 
     public ExternalLoginProvider Provider => ExternalLoginProvider.Microsoft;
+    public bool IsConfigured => HasConfiguredValue(_clientId) && HasConfiguredValue(_clientSecret);
 
     public MicrosoftExternalAuthProvider(HttpClient httpClient)
     {
@@ -35,6 +36,9 @@ public class MicrosoftExternalAuthProvider : IExternalAuthProvider
 
     public string BuildAuthorizationUrl(string state, string codeChallenge, string nonce)
     {
+        if (!IsConfigured)
+            throw new InvalidOperationException("Microsoft OAuth non configurato. Verifica MICROSOFT_OAUTH_CLIENT_ID e MICROSOFT_OAUTH_CLIENT_SECRET.");
+
         var url = $"https://login.microsoftonline.com/{_authority}/oauth2/v2.0/authorize" +
                   $"?client_id={Uri.EscapeDataString(_clientId)}" +
                   $"&response_type=code" +
@@ -52,7 +56,7 @@ public class MicrosoftExternalAuthProvider : IExternalAuthProvider
 
     public async Task<ExternalUserInfo> ExchangeCodeAsync(string code, string codeVerifier, string expectedNonce)
     {
-        if (string.IsNullOrWhiteSpace(_clientId) || string.IsNullOrWhiteSpace(_clientSecret))
+        if (!IsConfigured)
             throw new InvalidOperationException("Microsoft OAuth non configurato. Verifica MICROSOFT_OAUTH_CLIENT_ID e MICROSOFT_OAUTH_CLIENT_SECRET.");
 
         var tokenResponse = await ExchangeAuthorizationCodeAsync(code, codeVerifier);
@@ -205,6 +209,12 @@ public class MicrosoftExternalAuthProvider : IExternalAuthProvider
         }
         catch { }
         return body;
+    }
+
+    private static bool HasConfiguredValue(string? value)
+    {
+        return !string.IsNullOrWhiteSpace(value)
+            && !(value.StartsWith('<') && value.EndsWith('>'));
     }
 
     private class TokenResponse

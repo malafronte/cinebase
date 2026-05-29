@@ -1,9 +1,18 @@
+using System.Text;
+using System.Text.RegularExpressions;
+
 var builder = WebApplication.CreateBuilder(args);
 
 var app = builder.Build();
 var webRootPath = app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot");
 var runtimeConfigPath = "/js/runtime-config.js";
 var runtimeConfigCacheControl = "public, max-age=0, must-revalidate";
+var runtimeConfigTemplatePath = Path.Combine(webRootPath, "js", "runtime-config.js");
+var runtimeConfigScript = BuildRuntimeConfigScript(
+    File.ReadAllText(runtimeConfigTemplatePath),
+    builder.Configuration["API_BASE_URL"],
+    builder.Configuration["MEDIA_BASE_URL"],
+    builder.Configuration["DEPLOYMENT_MODE"]);
 var enforcedContentSecurityPolicy = string.Join("; ", new[]
 {
     "default-src 'self'",
@@ -62,6 +71,12 @@ app.Use(async (context, next) =>
 {
     ApplySecurityHeaders(context);
 
+    if (string.Equals(context.Request.Path.Value, runtimeConfigPath, StringComparison.OrdinalIgnoreCase))
+    {
+        await WriteRuntimeConfigAsync(context, runtimeConfigScript);
+        return;
+    }
+
     if (removedLegacyPagePaths.Contains(context.Request.Path.Value ?? string.Empty))
     {
         context.Response.StatusCode = StatusCodes.Status404NotFound;
@@ -74,6 +89,7 @@ app.Use(async (context, next) =>
 app.UseStaticFiles();
 
 app.MapGet("/favicon.ico", () => Results.NoContent());
+app.MapGet("/healthz", () => Results.Ok(new { status = "ok" }));
 
 MapPages(
     new PageRoute("/", "index.html"),
@@ -139,6 +155,81 @@ void ApplySecurityHeaders(HttpContext context)
     {
         headers["Cache-Control"] = runtimeConfigCacheControl;
     }
+}
+
+async Task WriteRuntimeConfigAsync(HttpContext context, string script)
+{
+    context.Response.ContentType = "application/javascript; charset=utf-8";
+    context.Response.ContentLength = Encoding.UTF8.GetByteCount(script);
+
+    if (HttpMethods.IsHead(context.Request.Method))
+    {
+        return;
+    }
+
+    await context.Response.WriteAsync(script);
+}
+
+static string BuildRuntimeConfigScript(string template, string? rawApiBaseUrl, string? rawMediaBaseUrl, string? rawDeploymentMode)
+{
+    var deploymentMode = NormalizeDeploymentMode(rawDeploymentMode);
+    var apiBaseUrl = NormalizeBaseUrl(rawApiBaseUrl, deploymentMode == "edge-rewrite" ? "/api" : "http://localhost:5000/api");
+    var mediaBaseUrl = NormalizeBaseUrl(rawMediaBaseUrl, deploymentMode == "edge-rewrite" ? "/media" : "http://localhost:5000/media");
+    var defaultDirectApiBaseUrl = IsAbsoluteUrl(apiBaseUrl) ? apiBaseUrl : "http://localhost:5000/api";
+    var defaultDirectMediaBaseUrl = IsAbsoluteUrl(mediaBaseUrl) ? mediaBaseUrl : "http://localhost:5000/media";
+
+    var output = ReplaceOrThrow(template, @"^\s*apiBaseUrl:\s*'.*',\s*$", $"  apiBaseUrl: '{EscapeJsString(apiBaseUrl)}',", "apiBaseUrl");
+    output = ReplaceOrThrow(output, @"^\s*mediaBaseUrl:\s*'.*',\s*$", $"  mediaBaseUrl: '{EscapeJsString(mediaBaseUrl)}',", "mediaBaseUrl");
+    output = ReplaceOrThrow(output, @"^\s*deploymentMode:\s*'.*'\s*$", $"  deploymentMode: '{EscapeJsString(deploymentMode)}'", "deploymentMode");
+    output = ReplaceOrThrow(output, @"^\s*var DEFAULT_DIRECT_API_BASE_URL = '.*';\s*$", $"  var DEFAULT_DIRECT_API_BASE_URL = '{EscapeJsString(defaultDirectApiBaseUrl)}';", "defaultDirectApiBaseUrl");
+    output = ReplaceOrThrow(output, @"^\s*var DEFAULT_DIRECT_MEDIA_BASE_URL = '.*';\s*$", $"  var DEFAULT_DIRECT_MEDIA_BASE_URL = '{EscapeJsString(defaultDirectMediaBaseUrl)}';", "defaultDirectMediaBaseUrl");
+
+    return output;
+}
+
+static string ReplaceOrThrow(string source, string pattern, string replacement, string label)
+{
+    var regex = new Regex(pattern, RegexOptions.Multiline | RegexOptions.CultureInvariant);
+    if (!regex.IsMatch(source))
+    {
+        throw new InvalidOperationException($"Impossibile generare runtime-config.js: placeholder '{label}' non trovato.");
+    }
+
+    return regex.Replace(source, replacement, 1);
+}
+
+static string NormalizeDeploymentMode(string? value)
+{
+    return string.Equals(value?.Trim(), "edge-rewrite", StringComparison.OrdinalIgnoreCase)
+        ? "edge-rewrite"
+        : "direct-backend";
+}
+
+static string NormalizeBaseUrl(string? value, string fallback)
+{
+    var resolved = string.IsNullOrWhiteSpace(value) ? fallback : value.Trim();
+    if (resolved.Length > 1 && resolved.EndsWith('/'))
+    {
+        resolved = resolved[..^1];
+    }
+
+    if (!IsAbsoluteUrl(resolved) && !resolved.StartsWith('/'))
+    {
+        resolved = "/" + resolved;
+    }
+
+    return resolved;
+}
+
+static bool IsAbsoluteUrl(string value)
+{
+    return value.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+        || value.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+}
+
+static string EscapeJsString(string value)
+{
+    return value.Replace("\\", "\\\\").Replace("'", "\\'");
 }
 
 readonly record struct PageRoute(string Route, string FileName);

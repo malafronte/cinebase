@@ -23,6 +23,7 @@ public class GoogleExternalAuthProvider : IExternalAuthProvider
     private static readonly string[] ValidIssuers = { "https://accounts.google.com", "accounts.google.com" };
 
     public ExternalLoginProvider Provider => ExternalLoginProvider.Google;
+    public bool IsConfigured => HasConfiguredValue(_clientId) && HasConfiguredValue(_clientSecret);
 
     public GoogleExternalAuthProvider(HttpClient httpClient)
     {
@@ -36,6 +37,9 @@ public class GoogleExternalAuthProvider : IExternalAuthProvider
 
     public string BuildAuthorizationUrl(string state, string codeChallenge, string nonce)
     {
+        if (!IsConfigured)
+            throw new InvalidOperationException("Google OAuth non configurato. Verifica GOOGLE_OAUTH_CLIENT_ID e GOOGLE_OAUTH_CLIENT_SECRET.");
+
         var url = $"{Authority}/o/oauth2/v2/auth" +
                   $"?client_id={Uri.EscapeDataString(_clientId)}" +
                   $"&response_type=code" +
@@ -53,7 +57,7 @@ public class GoogleExternalAuthProvider : IExternalAuthProvider
 
     public async Task<ExternalUserInfo> ExchangeCodeAsync(string code, string codeVerifier, string expectedNonce)
     {
-        if (string.IsNullOrWhiteSpace(_clientId) || string.IsNullOrWhiteSpace(_clientSecret))
+        if (!IsConfigured)
             throw new InvalidOperationException("Google OAuth non configurato. Verifica GOOGLE_OAUTH_CLIENT_ID e GOOGLE_OAUTH_CLIENT_SECRET.");
 
         var tokenResponse = await ExchangeAuthorizationCodeAsync(code, codeVerifier);
@@ -167,6 +171,12 @@ public class GoogleExternalAuthProvider : IExternalAuthProvider
         }
         catch { }
         return body;
+    }
+
+    private static bool HasConfiguredValue(string? value)
+    {
+        return !string.IsNullOrWhiteSpace(value)
+            && !(value.StartsWith('<') && value.EndsWith('>'));
     }
 
     private class TokenResponse

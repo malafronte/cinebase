@@ -10,21 +10,12 @@ namespace FilmAPI.Services;
 public class AccountEmailService : IAccountEmailService
 {
     private readonly ILogger<AccountEmailService> _logger;
-    private readonly string? _smtpHost;
-    private readonly int _smtpPort;
-    private readonly string? _smtpUser;
-    private readonly string? _smtpPassword;
-    private readonly string? _fromEmail;
-    private readonly string? _fromName;
+    private readonly SmtpDeliverySettings _smtpSettings;
+
     public AccountEmailService(ILogger<AccountEmailService> logger)
     {
         _logger = logger;
-        _smtpHost = ReadSetting("SMTP_HOST");
-        _smtpPort = int.TryParse(Environment.GetEnvironmentVariable("SMTP_PORT"), out var port) ? port : 587;
-        _smtpUser = ReadSetting("SMTP_USER");
-        _smtpPassword = ReadSetting("SMTP_PASSWORD");
-        _fromEmail = ReadSetting("SMTP_FROM_EMAIL");
-        _fromName = ReadSetting("SMTP_FROM_NAME") ?? "CineBase";
+        _smtpSettings = SmtpDeliverySettings.LoadFromEnvironment();
     }
 
     public Task<EmailSendResult> SendEmailVerificationAsync(string toEmail, string toName, string verificationUrl, CancellationToken cancellationToken = default)
@@ -162,7 +153,7 @@ Se non hai richiesto questa email, ignorala.
         try
         {
             var message = new MimeMessage();
-            message.From.Add(new MailboxAddress(_fromName, _fromEmail!));
+            message.From.Add(new MailboxAddress(_smtpSettings.FromName, _smtpSettings.FromEmail!));
             message.To.Add(new MailboxAddress(toName, toEmail));
             message.Subject = subject;
 
@@ -213,7 +204,7 @@ Se non hai richiesto questa email, ignorala.
         try
         {
             var message = new MimeMessage();
-            message.From.Add(new MailboxAddress(_fromName, _fromEmail!));
+            message.From.Add(new MailboxAddress(_smtpSettings.FromName, _smtpSettings.FromEmail!));
             message.To.Add(new MailboxAddress(toName, toEmail));
             message.Subject = subject;
 
@@ -236,7 +227,7 @@ Se non hai richiesto questa email, ignorala.
     private MimeMessage BuildInfoMessage(string toEmail, string toName, string subject, string title, string bodyHtml)
     {
         var message = new MimeMessage();
-        message.From.Add(new MailboxAddress(_fromName, _fromEmail!));
+        message.From.Add(new MailboxAddress(_smtpSettings.FromName, _smtpSettings.FromEmail!));
         message.To.Add(new MailboxAddress(toName, toEmail));
         message.Subject = subject;
 
@@ -267,8 +258,7 @@ Se non hai richiesto questa email, ignorala.
         try
         {
             using var client = new SmtpClient();
-            await client.ConnectAsync(_smtpHost!, _smtpPort, SecureSocketOptions.StartTls, cancellationToken);
-            await client.AuthenticateAsync(_smtpUser!, _smtpPassword!, cancellationToken);
+            await _smtpSettings.ConnectAsync(client, cancellationToken);
             await client.SendAsync(message, cancellationToken);
             await client.DisconnectAsync(true, cancellationToken);
 
@@ -291,24 +281,6 @@ Se non hai richiesto questa email, ignorala.
 
     private bool HasCompleteConfiguration()
     {
-        return !string.IsNullOrWhiteSpace(_smtpHost)
-            && !string.IsNullOrWhiteSpace(_smtpUser)
-            && !string.IsNullOrWhiteSpace(_smtpPassword)
-            && !string.IsNullOrWhiteSpace(_fromEmail);
-    }
-
-    private static string? ReadSetting(string name)
-    {
-        var value = Environment.GetEnvironmentVariable(name);
-        if (string.IsNullOrWhiteSpace(value))
-            return null;
-
-        var trimmed = value.Trim();
-        return IsPlaceholder(trimmed) ? null : trimmed;
-    }
-
-    private static bool IsPlaceholder(string value)
-    {
-        return value.StartsWith('<') && value.EndsWith('>');
+        return _smtpSettings.HasCompleteConfiguration();
     }
 }

@@ -31,6 +31,7 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<FilmDbCo
 
     public CustomWebApplicationFactory()
     {
+        Environment.SetEnvironmentVariable("APP_SKIP_STARTUP_BOOTSTRAP", "true");
         Environment.SetEnvironmentVariable("DB_USE_AUTODETECT", "false");
         Environment.SetEnvironmentVariable("DB_SERVER_VERSION", "10.11.0-mariadb");
         Environment.SetEnvironmentVariable("LOGIN_RATE_LIMIT_PERMITS", "10000");
@@ -799,6 +800,7 @@ public sealed class FakeExternalAuthProvider : IExternalAuthProvider
     private readonly ExternalLoginProvider _provider;
 
     public ExternalLoginProvider Provider => _provider;
+    public bool IsConfigured { get; set; } = true;
 
     public string? LastRedirectPath { get; private set; }
     public string? LastState { get; private set; }
@@ -820,6 +822,9 @@ public sealed class FakeExternalAuthProvider : IExternalAuthProvider
 
     public string BuildAuthorizationUrl(string state, string codeChallenge, string nonce)
     {
+        if (!IsConfigured)
+            throw new InvalidOperationException($"Provider {_provider} non configurato.");
+
         LastState = state;
         LastCodeChallenge = codeChallenge;
         LastNonce = nonce;
@@ -828,6 +833,9 @@ public sealed class FakeExternalAuthProvider : IExternalAuthProvider
 
     public Task<ExternalUserInfo> ExchangeCodeAsync(string code, string codeVerifier, string expectedNonce)
     {
+        if (!IsConfigured)
+            throw new InvalidOperationException($"Provider {_provider} non configurato.");
+
         ExchangeCallCount++;
         LastCode = code;
         LastCodeVerifier = codeVerifier;
@@ -852,6 +860,7 @@ public sealed class FakeExternalAuthProvider : IExternalAuthProvider
         LastCodeVerifier = null;
         LastExpectedNonce = null;
         UserInfoToReturn = null;
+        IsConfigured = true;
         ThrowOnExchange = false;
         ThrowMessage = "Provider error";
         ExchangeCallCount = 0;

@@ -1,7 +1,7 @@
 # Tutorial Docker Compose CineBase - FASE 4 passo passo
 
 Data: 2026-05-29
-Stato: documento di supporto alla **FASE 4 - docker-compose.yml e orchestrazione locale completa**
+Stato: documento di supporto al compose locale di CineBase, aggiornato dopo la **FASE 6**
 
 ---
 
@@ -11,9 +11,9 @@ Spiegare in modo operativo e blocco per blocco il `docker-compose.yml` locale di
 
 - perché lo stack usa 5 servizi distinti;
 - perché MariaDB non viene esposto sull'host;
-- perché il bootstrap reale attuale parte da `seeder` prima di `filmapi`;
-- come funzionano volumi, porte, healthcheck e variabili di default;
-- quali limiti restano ancora esplicitamente rinviati alla FASE 6.
+- perché l'ordine corrente è `mariadb` -> `filmapi` -> `seeder` -> `cinebase-web`;
+- come funzionano volumi, porte, healthcheck, `runtime-config.js` dinamico e variabili di default;
+- cosa è stato realmente verificato dopo la FASE 6 e cosa resta invece demandato alla FASE 7.
 
 ---
 
@@ -24,21 +24,23 @@ Spiegare in modo operativo e blocco per blocco il `docker-compose.yml` locale di
 - `frontend/CineBase.Web/Dockerfile`
 - `backend/scripts/FilmApiSeeder/Dockerfile`
 - `backend/FilmAPI/Program.cs`
+- `docker-compose.yml`
+- `.env.docker.example`
 - `frontend/CineBase.Web/wwwroot/js/runtime-config.js`
 - `backend/FilmAPI/Services/EmailService.cs`
 - `backend/FilmAPI/Services/AccountEmailService.cs`
 
-Il compose non vive da solo: orchestri i tre container applicativi già creati nelle FASI 1-3, ma il suo ordine di bootstrap dipende anche dai limiti reali ancora presenti nel codice applicativo.
+Il compose non vive da solo: orchestri i tre container applicativi già creati nelle FASI 1-3, ma il suo ordine di bootstrap dipende ora anche dal contratto introdotto in FASE 6 tra readiness backend, job `seeder` e bootstrap del frontend.
 
 ---
 
 ## 3. `docker-compose.yml` completo
 
 ```yaml
-# FASE 4 baseline locale: finché la FASE 6 non introduce bootstrap auto-migrante nel backend,
-# il seeder inizializza schema e catalogo prima dell'avvio di FilmAPI su volume DB pulito.
-# Mailpit è già orchestrato nella topologia locale, ma l'invio SMTP end-to-end resta limitato
-# dal codice attuale che richiede auth + STARTTLS lato backend.
+# FASE 6: il backend è ora self-bootstrapping (`MigrateAsync()` + `DataSeeder`) e diventa
+# healthy solo quando il probe `/api/health/ready` conferma DB raggiungibile e bootstrap completato.
+# Il seeder snapshot/live parte quindi dopo la readiness del backend e il frontend dopo il completamento
+# del job one-shot, mantenendo lo stack realmente clone-and-run anche su volume DB pulito.
 
 services:
   mariadb:
@@ -69,17 +71,21 @@ services:
     depends_on:
       mariadb:
         condition: service_healthy
+      filmapi:
+        condition: service_healthy
     environment:
-      DB_HOST: mariadb
-      DB_PORT: "3306"
+      DB_HOST: ${DB_HOST:-mariadb}
+      DB_PORT: "${DB_PORT:-3306}"
       DB_NAME: ${DB_NAME:-film-api-db}
       DB_USER: ${DB_USER:-cinebase}
       DB_PASSWORD: ${DB_PASSWORD:-cinebase}
-      DB_USE_AUTODETECT: "false"
+      DB_USE_AUTODETECT: "${DB_USE_AUTODETECT:-false}"
       DB_SERVER_VERSION: ${DB_SERVER_VERSION:-10.11.0-mariadb}
+      DB_STARTUP_MAX_RETRIES: "${DB_STARTUP_MAX_RETRIES:-10}"
+      DB_STARTUP_RETRY_DELAY_SECONDS: "${DB_STARTUP_RETRY_DELAY_SECONDS:-3}"
       DEFAULT_TICKET_PRICE: ${DEFAULT_TICKET_PRICE:-8.50}
       SEED_SOURCE_MODE: ${SEED_SOURCE_MODE:-snapshot}
-      SEED_SNAPSHOT_FILE: /app/data/catalog-snapshot.json
+      SEED_SNAPSHOT_FILE: ${SEED_SNAPSHOT_FILE:-/app/data/catalog-snapshot.json}
       TMDB_BEARER_TOKEN: ${TMDB_BEARER_TOKEN:-}
     restart: "no"
 
@@ -90,20 +96,20 @@ services:
     depends_on:
       mariadb:
         condition: service_healthy
-      seeder:
-        condition: service_completed_successfully
       mailpit:
         condition: service_started
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_URLS: http://+:8080
-      DB_HOST: mariadb
-      DB_PORT: "3306"
+      DB_HOST: ${DB_HOST:-mariadb}
+      DB_PORT: "${DB_PORT:-3306}"
       DB_NAME: ${DB_NAME:-film-api-db}
       DB_USER: ${DB_USER:-cinebase}
       DB_PASSWORD: ${DB_PASSWORD:-cinebase}
-      DB_USE_AUTODETECT: "false"
+      DB_USE_AUTODETECT: "${DB_USE_AUTODETECT:-false}"
       DB_SERVER_VERSION: ${DB_SERVER_VERSION:-10.11.0-mariadb}
+      DB_STARTUP_MAX_RETRIES: "${DB_STARTUP_MAX_RETRIES:-10}"
+      DB_STARTUP_RETRY_DELAY_SECONDS: "${DB_STARTUP_RETRY_DELAY_SECONDS:-3}"
       JWT_SECRET: ${JWT_SECRET:-CineBaseDockerLocalJwtSecret_2026_Minimum32Bytes!}
       JWT_ISSUER: ${JWT_ISSUER:-CineBaseAPI}
       JWT_AUDIENCE: ${JWT_AUDIENCE:-CineBaseWeb}
@@ -121,6 +127,8 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD:-mailpit}
       SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-noreply@cinebase.local}
       SMTP_FROM_NAME: ${SMTP_FROM_NAME:-CineBase}
+      SMTP_REQUIRE_AUTH: ${SMTP_REQUIRE_AUTH:-false}
+      SMTP_SECURE_SOCKET_OPTIONS: ${SMTP_SECURE_SOCKET_OPTIONS:-None}
       TMDB_BEARER_TOKEN: ${TMDB_BEARER_TOKEN:-}
     ports:
       - "${FILMAPI_PUBLIC_PORT:-5000}:8080"
@@ -134,6 +142,8 @@ services:
     depends_on:
       filmapi:
         condition: service_healthy
+      seeder:
+        condition: service_completed_successfully
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_URLS: http://+:8080
@@ -156,39 +166,37 @@ Il file orchestra 5 servizi:
 
 1. `mariadb`: database locale containerizzato e persistente.
 2. `mailpit`: catcher SMTP/UI browser per email di sviluppo.
-3. `seeder`: job one-shot che crea schema e catalogo snapshot.
-4. `filmapi`: backend pubblico locale su `http://localhost:5000`.
-5. `cinebase-web`: frontend pubblico locale su `http://localhost:5001`.
+3. `filmapi`: backend pubblico locale su `http://localhost:5000`, auto-migrante e con readiness reale.
+4. `seeder`: job one-shot che popola il catalogo snapshot/live dopo la readiness del backend.
+5. `cinebase-web`: frontend pubblico locale su `http://localhost:5001`, con `runtime-config.js` generato dinamicamente.
 
 In più definisce 2 volumi named:
 
 - `mariadb-data`
 - `media-uploads`
 
-Il punto chiave della FASE 4 non è solo “accendere 5 container”, ma farli partire nell'ordine giusto rispetto al codice reale oggi esistente.
+Il punto chiave del compose aggiornato non è solo “accendere 5 container”, ma farli partire nell'ordine giusto rispetto al codice reale oggi verificato dopo la FASE 6.
 
 ---
 
-## 5. Perché il bootstrap reale parte da `seeder`
+## 5. Perché il bootstrap reale parte ora da `filmapi`
 
-Nel piano ideale della iterazione 6 il backend dovrebbe fare:
+Dopo la FASE 6 il backend fa davvero:
 
 1. `Database.MigrateAsync()`
 2. `DataSeeder.SeedAsync()`
 3. readiness `200`
 
-Ma oggi `backend/FilmAPI/Program.cs` non fa ancora `MigrateAsync()` all'avvio.
+Questo significa che su un DB vuoto il primo servizio applicativo utile da accendere è proprio `filmapi`, non più il `seeder`.
 
-Questo significa che su un DB vuoto il backend non può ancora essere il primo servizio applicativo utile da accendere.
-
-Per questo il compose reale della FASE 4 usa invece quest'ordine:
+Per questo il compose reale corrente usa quest'ordine:
 
 1. `mariadb` diventa healthy
-2. `seeder` applica migrazioni e popola il catalogo snapshot
-3. `filmapi` parte contro un DB già inizializzato
-4. `cinebase-web` parte dopo l'healthcheck `live` del backend
+2. `filmapi` applica migrazioni + seed minimo (`DataSeeder`) e diventa healthy solo quando `/api/health/ready` risponde `200`
+3. `seeder` parte dopo la readiness del backend e popola il catalogo snapshot/live
+4. `cinebase-web` parte dopo il backend healthy e dopo il completamento del job one-shot
 
-Questa non è una deviazione nascosta dal piano: è l'adattamento esplicito al codice pre-FASE 6.
+Questa non è una deviazione dal piano: è l'implementazione effettiva della strategia chiusa in FASE 0 e verificata in FASE 6.
 
 ---
 
@@ -197,11 +205,11 @@ Questa non è una deviazione nascosta dal piano: è l'adattamento esplicito al c
 ### 6.1 Commento iniziale del file
 
 ```yaml
-# FASE 4 baseline locale: finché la FASE 6 non introduce bootstrap auto-migrante nel backend,
-# il seeder inizializza schema e catalogo prima dell'avvio di FilmAPI su volume DB pulito.
+# FASE 6: il backend è ora self-bootstrapping (`MigrateAsync()` + `DataSeeder`) e diventa
+# healthy solo quando il probe `/api/health/ready` conferma DB raggiungibile e bootstrap completato.
 ```
 
-Il commento in testa non è decorativo: documenta subito la decisione architetturale più importante del file.
+Il commento in testa non è decorativo: documenta subito la decisione architetturale più importante del file dopo la FASE 6.
 
 Serve a evitare che in futuro qualcuno interpreti l'ordine dei servizi come una scelta arbitraria.
 
@@ -330,11 +338,16 @@ Il `context: .` parte dalla root repository, in coerenza con il fatto che il pro
     depends_on:
       mariadb:
         condition: service_healthy
+      filmapi:
+        condition: service_healthy
 ```
 
-Il seeder parte solo dopo che il DB è davvero pronto.
+Il seeder parte solo dopo che:
 
-Questo è importante perché il seeder applica le migrazioni all'inizio della sua esecuzione e un DB ancora non pronto renderebbe fragile il bootstrap.
+- il DB è davvero pronto;
+- il backend ha completato migrazioni e seed minimo ed è `ready`.
+
+Questo evita che il job catalogo lavori contro uno schema non ancora stabilizzato.
 
 ---
 
@@ -356,6 +369,7 @@ Punti chiave:
 
 - `DB_HOST=mariadb`: il seeder parla al servizio DB interno, non a `localhost`;
 - `DB_USE_AUTODETECT=false`: niente autodetect prematuro del server DB dentro il container;
+- `DB_STARTUP_MAX_RETRIES` e `DB_STARTUP_RETRY_DELAY_SECONDS`: gestiscono latenze iniziali del DB anche per il job one-shot;
 - `SEED_SOURCE_MODE=snapshot`: default clone-and-run offline;
 - `SEED_SNAPSHOT_FILE=/app/data/catalog-snapshot.json`: punta al file committato e incluso nell'immagine runtime.
 
@@ -418,14 +432,13 @@ Questa è la parte più importante del file.
 Il backend aspetta:
 
 - DB healthy;
-- seeder completato con successo;
 - mailpit almeno avviato.
 
-Perché non parte prima del seeder?
+Perché può partire prima del seeder?
 
-- perché oggi non sa ancora bootstrapparsi da solo su schema vuoto;
-- perché l'endpoint disponibile è solo `/api/health/live`, non una vera readiness DB-backed;
-- perché il compose FASE 4 deve funzionare sul codice reale attuale, non su quello atteso dopo la FASE 6.
+- perché ora sa bootstrapparsi da solo su schema vuoto;
+- perché l'healthcheck Docker usa `/api/health/ready`, non più la sola liveness;
+- perché il `seeder` deve lavorare dopo che il backend ha già creato schema, admin, categorie e impostazioni minime.
 
 ---
 
@@ -446,10 +459,16 @@ Le più importanti sono:
 
 - `ASPNETCORE_ENVIRONMENT=Development`: necessario anche per il comportamento cookie locale su HTTP;
 - `DB_*`: connessione al DB interno Compose;
+- `DB_STARTUP_MAX_RETRIES` e `DB_STARTUP_RETRY_DELAY_SECONDS`: bootstrap backend robusto contro latenze DB;
 - `JWT_SECRET`: obbligatoria per il fail-fast introdotto nelle iterazioni precedenti;
 - `FRONTEND_PUBLIC_BASE_URL` e `CORS_ALLOWED_ORIGINS`: allineano i link generati dal backend e il CORS verso il frontend locale.
 
-Le env SMTP puntano già a `mailpit`, ma qui c'è un limite importante: il backend oggi richiede ancora auth SMTP + `StartTls`, quindi il wiring compose è pronto ma il flusso email completo resta materia della FASE 6.
+Le env SMTP puntano a `mailpit` e, dopo la FASE 6, sono realmente consumate dal backend con:
+
+- `SMTP_REQUIRE_AUTH=false`;
+- `SMTP_SECURE_SOCKET_OPTIONS=None`.
+
+Questo rende verificabili registrazione e reset password senza account SMTP reale.
 
 ---
 
@@ -497,9 +516,12 @@ Il frontend usa il Dockerfile della FASE 2 e resta un servizio separato dal back
         condition: service_healthy
 ```
 
-Il frontend aspetta che `filmapi` sia healthy.
+Il frontend aspetta che:
 
-Qui `healthy` significa che il probe Docker del backend su `/api/health/live` sta rispondendo, non che esista già una readiness completa con DB verificato. Anche questo aspetto verrà raffinato in FASE 6.
+- `filmapi` sia healthy;
+- `seeder` abbia completato con successo il popolamento catalogo.
+
+Qui `healthy` significa che il probe Docker del backend su `/api/health/ready` sta rispondendo, quindi DB raggiungibile e bootstrap minimo completato.
 
 ---
 
@@ -512,14 +534,14 @@ Qui `healthy` significa che il probe Docker del backend su `/api/health/live` st
       DEPLOYMENT_MODE: ${DEPLOYMENT_MODE:-direct-backend}
 ```
 
-Questo blocco prepara il terreno alla FASE 6, ma oggi non viene ancora letto dinamicamente da `Program.cs`.
+Questo blocco non è più solo preparatorio: dopo la FASE 6 viene letto davvero da `frontend/CineBase.Web/Program.cs` per generare `/js/runtime-config.js` a runtime.
 
 In pratica:
 
-- il compose espone già i nomi/env giusti per il futuro;
-- il frontend attuale continua però a usare `wwwroot/js/runtime-config.js` statico, già hardcoded su `localhost:5000`.
+- il compose espone i nomi/env giusti;
+- il frontend genera il JS runtime con `apiBaseUrl`, `mediaBaseUrl` e `deploymentMode` coerenti con l'ambiente corrente.
 
-Quindi queste env non sono inutili, ma oggi hanno soprattutto valore di coerenza documentale e di stabilizzazione del naming futuro.
+Queste env hanno quindi effetto reale sia nello stack locale sia in futuri deploy ACA.
 
 ---
 
@@ -582,7 +604,7 @@ filmapi
 
 seeder
   -> usa mariadb sulla rete Compose interna
-  -> inizializza schema + catalogo prima del backend
+  -> popola il catalogo snapshot/live dopo la readiness del backend
 ```
 
 L'assenza di `3306` pubblicata sull'host è voluta: riduce conflitti con setup locali già esistenti e forza lo stack a usare davvero il DB containerizzato.
@@ -629,67 +651,56 @@ docker compose down -v
 
 ---
 
-## 9. Verifiche pratiche eseguite in FASE 4
+## 9. Verifiche pratiche eseguite sul compose aggiornato dopo FASE 6
 
 Sul compose reale sono state verificate queste condizioni:
 
-- `docker compose config` valido;
-- `docker compose up -d --build` riuscito;
-- `docker compose ps --all` con `mariadb` healthy, `filmapi` healthy, `cinebase-web` healthy/running, `mailpit` running e `seeder` `Exited (0)`;
-- `GET http://localhost:5000/api/health/live` -> `200 OK`;
-- `GET http://localhost:5001/` -> `200 OK`;
-- `GET http://localhost:5001/programmazione` -> `200 OK`;
-- `GET http://localhost:8025/` -> `200 OK`;
-- `GET http://localhost:5000/api/films?pageSize=1` -> catalogo non vuoto con `totalCount=50`;
-- login admin `admin@cinebase.it` / `Admin123!` riuscito;
-- `docker compose restart filmapi` con dati ancora presenti;
-- `docker compose down -v && docker compose up -d --build` riuscito con ricreazione coerente.
+- `docker compose --env-file .env.docker.example config` valido;
+- `docker compose --env-file .env.docker.example up -d --build` riuscito;
+- `docker compose ps` con `mariadb` healthy, `filmapi` healthy, `cinebase-web` healthy/running e `mailpit` healthy; il `seeder` completa correttamente durante il bootstrap dello stack;
+- `GET http://localhost:5000/api/health/ready` -> `200 OK`;
+- `GET http://localhost:5001/healthz` -> `200 OK`;
+- `GET http://localhost:5001/js/runtime-config.js` -> JS dinamico con `apiBaseUrl`, `mediaBaseUrl` e `deploymentMode` coerenti col compose;
+- `GET http://localhost:5000/api/auth/external/providers` -> lista vuota con OAuth non configurato nella baseline Docker;
+- `GET http://localhost:5000/api/films` -> catalogo snapshot non vuoto;
+- registrazione utente contro lo stack compose -> email di verifica catturata nella UI/API di `mailpit`.
 
 ---
 
-## 10. Limiti residui della FASE 4
+## 10. Limiti residui dopo la FASE 6
 
-Il compose creato è realmente usabile, ma non chiude ancora alcuni punti esplicitamente rinviati alla FASE 6:
+Il compose aggiornato è realmente usabile e chiude i punti principali della FASE 6. I residui più naturali sono ora quelli della FASE 7:
 
-1. `filmapi` non esegue ancora `MigrateAsync()` all'avvio.
-2. Non esiste ancora `/api/health/ready`.
-3. Il frontend non genera ancora `runtime-config.js` dinamicamente da env.
-4. `EmailService` e `AccountEmailService` richiedono ancora auth SMTP + `StartTls`, quindi `mailpit` è già nella topologia ma non è ancora il percorso email end-to-end completo.
+1. manca ancora un report/script dedicato di smoke `clone-and-run` versionato come deliverable formale della FASE 7;
+2. la persistenza upload/media va ancora coperta con una verifica esplicita e documentata di restart/reset stack;
+3. gli smoke browser parametrizzati contro compose restano attività successive.
 
-Questi limiti non invalidano la FASE 4: spiegano perché l'orchestrazione reale usa `seeder` prima del backend e perché la parte email resta solo cablata, non ancora pienamente sfruttabile.
+Questi limiti non invalidano il compose corrente: delimitano semplicemente il passaggio tra adattamento applicativo chiuso in FASE 6 e report/smoke formali della FASE 7.
 
 ---
 
-## 11. Perché questo tutorial è utile anche dopo la FASE 6
+## 11. Perché questo tutorial resta utile dopo la FASE 6
 
-Quando la FASE 6 introdurrà:
-
-- bootstrap backend auto-migrante;
-- readiness DB-backed;
-- `runtime-config.js` dinamico;
-- SMTP locale no-auth;
-
-probabilmente cambierà l'ordine di bootstrap e alcune env diventeranno davvero attive lato frontend.
-
-Ma questo tutorial resterà utile perché documenta la fotografia reale della FASE 4:
+Questo tutorial resta utile perché documenta la fotografia reale del compose locale dopo il riallineamento FASE 6:
 
 - cosa fa già oggi il compose;
-- cosa è stato volutamente preparato ma non ancora sfruttato;
-- perché alcune scelte che sembrano “strane” sono in realtà conseguenza diretta del codice applicativo attuale.
+- perché l'ordine `filmapi` -> `seeder` -> `cinebase-web` è coerente con il bootstrap applicativo reale;
+- quali verifiche sono già state eseguite e quali restano ai deliverable della FASE 7.
 
 ---
 
 ## 12. Riassunto finale
 
-La FASE 4 ha introdotto un `docker-compose.yml` root-level che rende CineBase avviabile in locale con stack completo e riproducibile, senza dipendere dal MariaDB host.
+Il `docker-compose.yml` root-level di CineBase è ora allineato al bootstrap container-aware introdotto in FASE 6 e rende lo stack locale avviabile in modo riproducibile senza dipendere dal MariaDB host.
 
 Le scelte più importanti del file sono:
 
 - `mariadb` isolato e non esposto sull'host;
 - `seeder` one-shot snapshot-first;
-- `filmapi` che parte solo dopo il completamento del seeder;
+- `filmapi` self-bootstrapping con readiness reale su `/api/health/ready`;
+- `seeder` che parte solo dopo la readiness del backend;
 - `cinebase-web` separato e pubblicato su `5001`;
 - volumi `mariadb-data` e `media-uploads`;
-- `mailpit` già incluso nella topologia locale.
+- `mailpit` incluso e realmente usabile per i flussi email locali.
 
-Il compose è quindi già utile per il requisito `clone-and-run`, ma documenta anche con trasparenza i limiti residui che verranno chiusi nella FASE 6.
+Il compose è quindi già utile per il requisito `clone-and-run` locale; i passi successivi non sono più adattamenti applicativi di base, ma il consolidamento di smoke/report formali previsto dalla FASE 7.

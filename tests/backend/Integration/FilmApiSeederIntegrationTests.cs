@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using FilmAPI.Data;
 using FilmAPI.Model;
 using FilmAPI.Services;
@@ -282,5 +283,63 @@ public class FilmApiSeederIntegrationTests
         (await db.SalaPosti.CountAsync()).Should().Be(0);
         (await db.Films.CountAsync()).Should().Be(0);
         (await db.Registi.CountAsync()).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task SeederProcess_RetriesDatabaseConnectionBeforeFailing()
+    {
+        var repoRoot = TestRepoPaths.GetRepoRoot();
+        using var process = new Process();
+        process.StartInfo = new ProcessStartInfo
+        {
+            FileName = "dotnet",
+            WorkingDirectory = repoRoot,
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+
+        process.StartInfo.ArgumentList.Add("run");
+        process.StartInfo.ArgumentList.Add("--no-build");
+        process.StartInfo.ArgumentList.Add("--project");
+        process.StartInfo.ArgumentList.Add(Path.Combine("backend", "scripts", "FilmApiSeeder", "FilmApiSeeder.csproj"));
+
+        process.StartInfo.Environment["DB_HOST"] = "127.0.0.1";
+        process.StartInfo.Environment["DB_PORT"] = "9";
+        process.StartInfo.Environment["DB_NAME"] = "cinebase-test";
+        process.StartInfo.Environment["DB_USER"] = "root";
+        process.StartInfo.Environment["DB_PASSWORD"] = "root";
+        process.StartInfo.Environment["DB_USE_AUTODETECT"] = "false";
+        process.StartInfo.Environment["DB_SERVER_VERSION"] = "10.11.0-mariadb";
+        process.StartInfo.Environment["DB_STARTUP_MAX_RETRIES"] = "2";
+        process.StartInfo.Environment["DB_STARTUP_RETRY_DELAY_SECONDS"] = "1";
+        process.StartInfo.Environment["SEED_SOURCE_MODE"] = "snapshot";
+
+        process.Start();
+
+        var stdoutTask = process.StandardOutput.ReadToEndAsync();
+        var stderrTask = process.StandardError.ReadToEndAsync();
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+
+        try
+        {
+            await process.WaitForExitAsync(timeout.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            if (!process.HasExited)
+            {
+                process.Kill(entireProcessTree: true);
+            }
+
+            throw new TimeoutException("Il processo FilmApiSeeder non è terminato entro il timeout previsto.");
+        }
+
+        var stdout = await stdoutTask;
+        var stderr = await stderrTask;
+
+        process.ExitCode.Should().Be(1, $"stdout:{Environment.NewLine}{stdout}{Environment.NewLine}stderr:{Environment.NewLine}{stderr}");
+        stdout.Should().Contain("Connessione DB non ancora pronta (tentativo 1/2)");
     }
 }

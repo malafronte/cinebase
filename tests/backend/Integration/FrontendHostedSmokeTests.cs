@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Configuration;
 
 namespace FilmAPI.Tests.Integration;
 
@@ -651,6 +652,63 @@ public class FrontendHostedSmokeTests : IClassFixture<FrontendWebApplicationFact
         Assert.Contains("Proiezioni Oggi", html);
     }
 
+    [Fact]
+    public async Task FE22_Healthz_ReturnsOk()
+    {
+        var client = _factory.CreateClient();
+
+        var response = await client.GetAsync("/healthz");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("application/json; charset=utf-8", response.Content.Headers.ContentType?.ToString());
+        var payload = await response.Content.ReadAsStringAsync();
+        Assert.Contains("\"status\":\"ok\"", payload, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task FE23_RuntimeConfig_UsesConfiguredDirectBackendValues()
+    {
+        using var factory = new ConfiguredFrontendWebApplicationFactory(new Dictionary<string, string?>
+        {
+            ["API_BASE_URL"] = "https://backend.example.com/api/",
+            ["MEDIA_BASE_URL"] = "https://cdn.example.com/media/",
+            ["DEPLOYMENT_MODE"] = "direct-backend"
+        });
+
+        var client = factory.CreateClient();
+        var response = await client.GetAsync("/js/runtime-config.js");
+        response.EnsureSuccessStatusCode();
+        var runtimeConfig = await response.Content.ReadAsStringAsync();
+
+        Assert.Contains("apiBaseUrl: 'https://backend.example.com/api'", runtimeConfig);
+        Assert.Contains("mediaBaseUrl: 'https://cdn.example.com/media'", runtimeConfig);
+        Assert.Contains("deploymentMode: 'direct-backend'", runtimeConfig);
+        Assert.Contains("var DEFAULT_DIRECT_API_BASE_URL = 'https://backend.example.com/api';", runtimeConfig);
+        Assert.Contains("var DEFAULT_DIRECT_MEDIA_BASE_URL = 'https://cdn.example.com/media';", runtimeConfig);
+    }
+
+    [Fact]
+    public async Task FE24_RuntimeConfig_UsesConfiguredEdgeRewriteValues()
+    {
+        using var factory = new ConfiguredFrontendWebApplicationFactory(new Dictionary<string, string?>
+        {
+            ["API_BASE_URL"] = "/api/",
+            ["MEDIA_BASE_URL"] = "media/",
+            ["DEPLOYMENT_MODE"] = "edge-rewrite"
+        });
+
+        var client = factory.CreateClient();
+        var response = await client.GetAsync("/js/runtime-config.js");
+        response.EnsureSuccessStatusCode();
+        var runtimeConfig = await response.Content.ReadAsStringAsync();
+
+        Assert.Contains("apiBaseUrl: '/api'", runtimeConfig);
+        Assert.Contains("mediaBaseUrl: '/media'", runtimeConfig);
+        Assert.Contains("deploymentMode: 'edge-rewrite'", runtimeConfig);
+        Assert.Contains("var DEFAULT_DIRECT_API_BASE_URL = 'http://localhost:5000/api';", runtimeConfig);
+        Assert.Contains("var DEFAULT_DIRECT_MEDIA_BASE_URL = 'http://localhost:5000/media';", runtimeConfig);
+    }
+
     private static async Task RunNodeProcessAsync(string workingDirectory, string scriptPath, params string[] arguments)
     {
         using var process = new Process();
@@ -1026,5 +1084,26 @@ public sealed class FrontendWebApplicationFactory : WebApplicationFactory<CineBa
     private static string GetFrontendProjectPath()
     {
         return TestRepoPaths.GetFrontendProjectPath();
+    }
+}
+
+public sealed class ConfiguredFrontendWebApplicationFactory : WebApplicationFactory<CineBase.Web.FrontendAssemblyMarker>
+{
+    private readonly IReadOnlyDictionary<string, string?> _settings;
+
+    public ConfiguredFrontendWebApplicationFactory(IReadOnlyDictionary<string, string?> settings)
+    {
+        _settings = settings;
+    }
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseEnvironment(Environments.Development);
+        builder.UseContentRoot(TestRepoPaths.GetFrontendProjectPath());
+        builder.UseWebRoot("wwwroot");
+        builder.ConfigureAppConfiguration((_, config) =>
+        {
+            config.AddInMemoryCollection(_settings);
+        });
     }
 }

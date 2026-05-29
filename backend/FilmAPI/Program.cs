@@ -8,6 +8,7 @@ using System.Threading.RateLimiting;
 using FilmAPI.Data;
 using FilmAPI.Endpoints;
 using FilmAPI.Services;
+using Microsoft.Extensions.Configuration;
 
 QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
 
@@ -23,15 +24,14 @@ if (!string.IsNullOrWhiteSpace(backendEnvPath))
 {
     Env.Load(backendEnvPath);
 }
-else
-{
-    Env.Load();
-}
 
 var builder = WebApplication.CreateBuilder(args);
+var startupOptions = BackendStartupOptions.Load(builder.Configuration);
 var jwtSettings = JwtAuthSettings.LoadFromEnvironment();
 
 builder.Services.AddSingleton(jwtSettings);
+builder.Services.AddSingleton(startupOptions);
+builder.Services.AddSingleton(new BackendBootstrapState(startupOptions.SkipStartupBootstrap));
 
 builder.Services.AddSingleton(new FrontendRuntimeConfig(
     Environment.GetEnvironmentVariable("STRIPE_PUBLISHABLE_API_KEY")
@@ -60,7 +60,11 @@ var serverVersion = dbUseAutoDetect
 
 builder.Services.AddDbContext<FilmDbContext>(dbContextOptions =>
 {
-    dbContextOptions.UseMySql(connectionString, serverVersion);
+    var resolvedServerVersion = dbUseAutoDetect
+        ? ServerVersion.AutoDetect(connectionString)
+        : serverVersion;
+
+    dbContextOptions.UseMySql(connectionString, resolvedServerVersion);
 
     if (builder.Environment.IsDevelopment())
     {
@@ -242,6 +246,27 @@ if (app.Environment.IsDevelopment())
 var api = app.MapGroup("/api");
 
 api.MapGet("/health/live", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
+api.MapGet("/health/ready", async (BackendBootstrapState bootstrapState, FilmDbContext dbContext, CancellationToken cancellationToken) =>
+{
+    if (!bootstrapState.IsReady)
+    {
+        return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    }
+
+    try
+    {
+        if (!await dbContext.Database.CanConnectAsync(cancellationToken))
+        {
+            return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+        }
+
+        return Results.Ok(new { status = "ok" });
+    }
+    catch
+    {
+        return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    }
+}).AllowAnonymous();
 
 api.MapRegistiEndpoints();
 api.MapFilmsEndpoints();
@@ -281,13 +306,90 @@ app.MapExternalAuthCallbackEndpoints();
 // Stripe webhook — always at root (external callback, not an API endpoint)
 app.MapPagamentoEndpoints();
 
-using (var scope = app.Services.CreateScope())
-{
-    var seeder = new DataSeeder(scope.ServiceProvider.GetRequiredService<FilmDbContext>());
-    await seeder.SeedAsync();
-}
+var bootstrapLogger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("FilmAPI.StartupBootstrap");
+var bootstrapState = app.Services.GetRequiredService<BackendBootstrapState>();
+
+await BootstrapDatabaseAsync(app.Services, startupOptions, bootstrapState, bootstrapLogger, CancellationToken.None);
 
 app.Run();
+
+static async Task BootstrapDatabaseAsync(
+    IServiceProvider services,
+    BackendStartupOptions startupOptions,
+    BackendBootstrapState bootstrapState,
+    ILogger logger,
+    CancellationToken cancellationToken)
+{
+    if (startupOptions.SkipStartupBootstrap)
+    {
+        logger.LogInformation("Bootstrap backend saltato da APP_SKIP_STARTUP_BOOTSTRAP.");
+        bootstrapState.MarkReady();
+        return;
+    }
+
+    for (var attempt = 1; attempt <= startupOptions.MaxRetries; attempt++)
+    {
+        try
+        {
+            using var scope = services.CreateScope();
+            var dbContext = scope.ServiceProvider.GetRequiredService<FilmDbContext>();
+
+            if (IsSqliteProvider(dbContext))
+            {
+                await dbContext.Database.EnsureCreatedAsync(cancellationToken);
+            }
+            else
+            {
+                await dbContext.Database.MigrateAsync(cancellationToken);
+            }
+
+            var seeder = new DataSeeder(dbContext);
+            await seeder.SeedAsync();
+
+            bootstrapState.MarkReady();
+            logger.LogInformation("Bootstrap backend completato: migrazioni e seed iniziale eseguiti.");
+            return;
+        }
+        catch (Exception ex) when (attempt < startupOptions.MaxRetries)
+        {
+            logger.LogWarning(
+                ex,
+                "Bootstrap backend fallito al tentativo {Attempt}/{MaxRetries}. Nuovo tentativo tra {DelaySeconds} secondi.",
+                attempt,
+                startupOptions.MaxRetries,
+                startupOptions.RetryDelay.TotalSeconds);
+
+            await Task.Delay(startupOptions.RetryDelay, cancellationToken);
+        }
+    }
+
+    using (var scope = services.CreateScope())
+    {
+        var dbContext = scope.ServiceProvider.GetRequiredService<FilmDbContext>();
+
+        if (IsSqliteProvider(dbContext))
+        {
+            await dbContext.Database.EnsureCreatedAsync(cancellationToken);
+        }
+        else
+        {
+            await dbContext.Database.MigrateAsync(cancellationToken);
+        }
+
+        var seeder = new DataSeeder(dbContext);
+        await seeder.SeedAsync();
+    }
+
+    bootstrapState.MarkReady();
+}
+
+static bool IsSqliteProvider(FilmDbContext dbContext)
+{
+    return string.Equals(
+        dbContext.Database.ProviderName,
+        "Microsoft.EntityFrameworkCore.Sqlite",
+        StringComparison.OrdinalIgnoreCase);
+}
 
 public partial class Program;
 
@@ -298,3 +400,51 @@ public sealed record FrontendRuntimeConfig(
     string CookiePolicyVersion,
     bool LegalDpoEnabled
 );
+
+internal sealed class BackendBootstrapState
+{
+    private int _isReady;
+
+    public BackendBootstrapState(bool initiallyReady)
+    {
+        if (initiallyReady)
+        {
+            _isReady = 1;
+        }
+    }
+
+    public bool IsReady => System.Threading.Volatile.Read(ref _isReady) == 1;
+
+    public void MarkReady()
+    {
+        System.Threading.Interlocked.Exchange(ref _isReady, 1);
+    }
+}
+
+internal sealed record BackendStartupOptions(int MaxRetries, TimeSpan RetryDelay, bool SkipStartupBootstrap)
+{
+    public static BackendStartupOptions Load(IConfiguration configuration)
+    {
+        return new BackendStartupOptions(
+            ParsePositiveInt(configuration["DB_STARTUP_MAX_RETRIES"], 10),
+            TimeSpan.FromSeconds(ParsePositiveInt(configuration["DB_STARTUP_RETRY_DELAY_SECONDS"], 3)),
+            ParseBoolean(configuration["APP_SKIP_STARTUP_BOOTSTRAP"], defaultValue: false));
+    }
+
+    private static int ParsePositiveInt(string? rawValue, int fallback)
+    {
+        return int.TryParse(rawValue, out var parsed) && parsed > 0
+            ? parsed
+            : fallback;
+    }
+
+    private static bool ParseBoolean(string? rawValue, bool defaultValue)
+    {
+        if (string.IsNullOrWhiteSpace(rawValue))
+        {
+            return defaultValue;
+        }
+
+        return rawValue.Trim().Equals("true", StringComparison.OrdinalIgnoreCase);
+    }
+}

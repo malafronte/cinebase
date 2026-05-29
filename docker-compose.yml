@@ -1,9 +1,7 @@
-# FASE 4 baseline locale: finché la FASE 6 non introduce bootstrap auto-migrante nel backend,
-# il seeder inizializza schema e catalogo prima dell'avvio di FilmAPI su volume DB pulito.
-# Mailpit è già orchestrato nella topologia locale, ma l'invio SMTP end-to-end resta limitato
-# dal codice attuale che richiede auth + STARTTLS lato backend.
-# Dalla FASE 5 la baseline env è formalizzata in `.env.docker.example`; `.env.docker` resta
-# un override locale opzionale da passare esplicitamente a Compose con `--env-file`.
+# FASE 6: il backend è ora self-bootstrapping (`MigrateAsync()` + `DataSeeder`) e diventa
+# healthy solo quando il probe `/api/health/ready` conferma DB raggiungibile e bootstrap completato.
+# Il seeder snapshot/live parte quindi dopo la readiness del backend e il frontend dopo il completamento
+# del job one-shot, mantenendo lo stack realmente clone-and-run anche su volume DB pulito.
 
 services:
   mariadb:
@@ -34,6 +32,8 @@ services:
     depends_on:
       mariadb:
         condition: service_healthy
+      filmapi:
+        condition: service_healthy
     environment:
       DB_HOST: ${DB_HOST:-mariadb}
       DB_PORT: "${DB_PORT:-3306}"
@@ -42,6 +42,8 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:-cinebase}
       DB_USE_AUTODETECT: "${DB_USE_AUTODETECT:-false}"
       DB_SERVER_VERSION: ${DB_SERVER_VERSION:-10.11.0-mariadb}
+      DB_STARTUP_MAX_RETRIES: "${DB_STARTUP_MAX_RETRIES:-10}"
+      DB_STARTUP_RETRY_DELAY_SECONDS: "${DB_STARTUP_RETRY_DELAY_SECONDS:-3}"
       DEFAULT_TICKET_PRICE: ${DEFAULT_TICKET_PRICE:-8.50}
       SEED_SOURCE_MODE: ${SEED_SOURCE_MODE:-snapshot}
       SEED_SNAPSHOT_FILE: ${SEED_SNAPSHOT_FILE:-/app/data/catalog-snapshot.json}
@@ -55,8 +57,6 @@ services:
     depends_on:
       mariadb:
         condition: service_healthy
-      seeder:
-        condition: service_completed_successfully
       mailpit:
         condition: service_started
     environment:
@@ -69,6 +69,8 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:-cinebase}
       DB_USE_AUTODETECT: "${DB_USE_AUTODETECT:-false}"
       DB_SERVER_VERSION: ${DB_SERVER_VERSION:-10.11.0-mariadb}
+      DB_STARTUP_MAX_RETRIES: "${DB_STARTUP_MAX_RETRIES:-10}"
+      DB_STARTUP_RETRY_DELAY_SECONDS: "${DB_STARTUP_RETRY_DELAY_SECONDS:-3}"
       JWT_SECRET: ${JWT_SECRET:-CineBaseDockerLocalJwtSecret_2026_Minimum32Bytes!}
       JWT_ISSUER: ${JWT_ISSUER:-CineBaseAPI}
       JWT_AUDIENCE: ${JWT_AUDIENCE:-CineBaseWeb}
@@ -86,6 +88,8 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD:-mailpit}
       SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-noreply@cinebase.local}
       SMTP_FROM_NAME: ${SMTP_FROM_NAME:-CineBase}
+      SMTP_REQUIRE_AUTH: ${SMTP_REQUIRE_AUTH:-false}
+      SMTP_SECURE_SOCKET_OPTIONS: ${SMTP_SECURE_SOCKET_OPTIONS:-None}
       TMDB_BEARER_TOKEN: ${TMDB_BEARER_TOKEN:-}
     ports:
       - "${FILMAPI_PUBLIC_PORT:-5000}:8080"
@@ -99,6 +103,8 @@ services:
     depends_on:
       filmapi:
         condition: service_healthy
+      seeder:
+        condition: service_completed_successfully
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_URLS: http://+:8080

@@ -521,6 +521,25 @@ public class ExternalAuthIntegrationTests : IClassFixture<CustomWebApplicationFa
         Assert.Contains("error=", redirectUrl);
     }
 
+    [Fact]
+    public async Task EX24_Providers_ExcludeProvidersThatAreNotConfigured()
+    {
+        await _factory.ResetDatabaseAsync();
+
+        _factory.GoogleExternalAuth.IsConfigured = false;
+        _factory.MicrosoftExternalAuth.IsConfigured = true;
+
+        var client = _factory.CreateAnonymousClient();
+        var response = await client.GetAsync("/auth/external/providers");
+        response.EnsureSuccessStatusCode();
+
+        var providers = await response.Content.ReadFromJsonAsync<List<ExternalProviderDTO>>();
+        Assert.NotNull(providers);
+        Assert.Single(providers);
+        Assert.Equal("Microsoft", providers[0].Provider);
+        Assert.DoesNotContain(providers, provider => provider.Provider == "Google");
+    }
+
     private static async Task<string?> StartExternalLogin(HttpClient noRedirectClient, string url)
     {
         var requestUrl = url.StartsWith("/api/", StringComparison.OrdinalIgnoreCase)
