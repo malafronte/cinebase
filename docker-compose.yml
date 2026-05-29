@@ -1,0 +1,111 @@
+# FASE 4 baseline locale: finché la FASE 6 non introduce bootstrap auto-migrante nel backend,
+# il seeder inizializza schema e catalogo prima dell'avvio di FilmAPI su volume DB pulito.
+# Mailpit è già orchestrato nella topologia locale, ma l'invio SMTP end-to-end resta limitato
+# dal codice attuale che richiede auth + STARTTLS lato backend.
+
+services:
+  mariadb:
+    image: mariadb:10.11
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      MYSQL_DATABASE: ${DB_NAME:-film-api-db}
+      MYSQL_USER: ${DB_USER:-cinebase}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-cinebase}
+    volumes:
+      - mariadb-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mariadb-admin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 25s
+
+  mailpit:
+    image: axllent/mailpit
+    ports:
+      - "${MAILPIT_UI_PORT:-8025}:8025"
+
+  seeder:
+    build:
+      context: .
+      dockerfile: backend/scripts/FilmApiSeeder/Dockerfile
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    environment:
+      DB_HOST: mariadb
+      DB_PORT: "3306"
+      DB_NAME: ${DB_NAME:-film-api-db}
+      DB_USER: ${DB_USER:-cinebase}
+      DB_PASSWORD: ${DB_PASSWORD:-cinebase}
+      DB_USE_AUTODETECT: "false"
+      DB_SERVER_VERSION: ${DB_SERVER_VERSION:-10.11.0-mariadb}
+      DEFAULT_TICKET_PRICE: ${DEFAULT_TICKET_PRICE:-8.50}
+      SEED_SOURCE_MODE: ${SEED_SOURCE_MODE:-snapshot}
+      SEED_SNAPSHOT_FILE: /app/data/catalog-snapshot.json
+      TMDB_BEARER_TOKEN: ${TMDB_BEARER_TOKEN:-}
+    restart: "no"
+
+  filmapi:
+    build:
+      context: .
+      dockerfile: backend/FilmAPI/Dockerfile
+    depends_on:
+      mariadb:
+        condition: service_healthy
+      seeder:
+        condition: service_completed_successfully
+      mailpit:
+        condition: service_started
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      DB_HOST: mariadb
+      DB_PORT: "3306"
+      DB_NAME: ${DB_NAME:-film-api-db}
+      DB_USER: ${DB_USER:-cinebase}
+      DB_PASSWORD: ${DB_PASSWORD:-cinebase}
+      DB_USE_AUTODETECT: "false"
+      DB_SERVER_VERSION: ${DB_SERVER_VERSION:-10.11.0-mariadb}
+      JWT_SECRET: ${JWT_SECRET:-CineBaseDockerLocalJwtSecret_2026_Minimum32Bytes!}
+      JWT_ISSUER: ${JWT_ISSUER:-CineBaseAPI}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-CineBaseWeb}
+      ADMIN_SEED_EMAIL: ${ADMIN_SEED_EMAIL:-admin@cinebase.it}
+      ADMIN_SEED_PASSWORD: ${ADMIN_SEED_PASSWORD:-Admin123!}
+      DEFAULT_TICKET_PRICE: ${DEFAULT_TICKET_PRICE:-8.50}
+      DEFAULT_COVER_IMAGE_PATH: ${DEFAULT_COVER_IMAGE_PATH:-/media/defaults/cover-default.jpg}
+      FRONTEND_PUBLIC_BASE_URL: ${FRONTEND_PUBLIC_BASE_URL:-http://localhost:5001}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5001,http://127.0.0.1:5001}
+      TICKET_VALIDATION_BASE_URL: ${TICKET_VALIDATION_BASE_URL:-/admin/biglietti/validazione}
+      LOCAL_EMAIL_VERIFICATION_ENFORCED_SINCE_UTC: ${LOCAL_EMAIL_VERIFICATION_ENFORCED_SINCE_UTC:-2026-05-19T00:00:00Z}
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_USER: ${SMTP_USER:-mailpit}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-mailpit}
+      SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-noreply@cinebase.local}
+      SMTP_FROM_NAME: ${SMTP_FROM_NAME:-CineBase}
+      TMDB_BEARER_TOKEN: ${TMDB_BEARER_TOKEN:-}
+    ports:
+      - "${FILMAPI_PUBLIC_PORT:-5000}:8080"
+    volumes:
+      - media-uploads:/app/wwwroot/media/covers
+
+  cinebase-web:
+    build:
+      context: .
+      dockerfile: frontend/CineBase.Web/Dockerfile
+    depends_on:
+      filmapi:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      API_BASE_URL: ${API_BASE_URL:-http://localhost:5000/api}
+      MEDIA_BASE_URL: ${MEDIA_BASE_URL:-http://localhost:5000/media}
+      DEPLOYMENT_MODE: ${DEPLOYMENT_MODE:-direct-backend}
+    ports:
+      - "${CINEBASE_WEB_PUBLIC_PORT:-5001}:8080"
+
+volumes:
+  mariadb-data:
+  media-uploads:

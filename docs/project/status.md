@@ -1,6 +1,6 @@
 # Stato Progetto
 
-Data aggiornamento: 2026-05-28
+Data aggiornamento: 2026-05-29
 
 ## Branch di lavoro
 - `main` (corrente — migrazione .sln → .slnx, rinomina CineBase, fix test DashboardStats)
@@ -17,6 +17,7 @@ Data aggiornamento: 2026-05-28
 - Tutorial passo passo del Dockerfile backend FASE 1 in `docs/project/dev_iteration/6/TutorialDockerfileFilmAPI_PassoPasso.md`
 - Tutorial passo passo del Dockerfile frontend FASE 2 in `docs/project/dev_iteration/6/TutorialDockerfileCineBaseWeb_PassoPasso.md`
 - Tutorial passo passo del Dockerfile seeder FASE 3 in `docs/project/dev_iteration/6/TutorialDockerfileFilmApiSeeder_PassoPasso.md`
+- Tutorial passo passo del `docker-compose.yml` FASE 4 in `docs/project/dev_iteration/6/TutorialDockerComposeCineBase_PassoPasso.md`
 - Iterazione 5.3 pianificata in `docs/project/dev_iteration/5.3/PianoDiLavoro.md`
 - Chiusura requisiti e threat model 5.3 in `docs/project/dev_iteration/5.3/FASE0_ChiusuraRequisitiEThreatModel.md`
 - Chiusura FASE 1 5.3 in `docs/project/dev_iteration/5.3/FASE1_RiduzioneSuperficieXssERimozionePatternDomPericolosi.md`
@@ -74,7 +75,7 @@ Riferimenti architetturali 5.2 che restano autorevoli:
 | FASE 1 - Dockerfile FilmAPI (backend multistage) | **Completata** | 2026-05-28 | Creati `backend/FilmAPI/Dockerfile` e root `.dockerignore`; build root-based verificata con runtime `aspnet:10.0` non-root (`User 1654`), porta `8080` e `HEALTHCHECK` su `/api/health/live`; bootstrap DB/readiness completo rinviato alla FASE 6 |
 | FASE 2 - Dockerfile CineBase.Web (frontend multistage) | **Completata** | 2026-05-28 | Creato `frontend/CineBase.Web/Dockerfile`; build root-based verificata con stage asset npm/Tailwind, runtime `aspnet:10.0` non-root (`User 1654`), porta `8080` e `HEALTHCHECK` HTTP su `/`; clean URLs e asset self-hosted verificati, `runtime-config.js` dinamico rinviato alla FASE 6 |
 | FASE 3 - Dockerfile FilmApiSeeder (one-shot snapshot/live) | **Completata** | 2026-05-29 | Creati `backend/scripts/FilmApiSeeder/Dockerfile` e `backend/scripts/FilmApiSeeder/data/catalog-snapshot.json`; il seeder supporta ora `SEED_SOURCE_MODE=snapshot` (default, offline) e `live` con `TMDB_BEARER_TOKEN`, non dipende più da repository root o `backend/.env` per il bootstrap containerizzato; build Docker e smoke snapshot su MariaDB temporaneo verificati, retry DB esplicito rinviato alla FASE 6 |
-| FASE 4 - docker-compose.yml (5 servizi) | **Pianificata** | — | mariadb + filmapi + cinebase-web + seeder + mailpit; MariaDB non esposto su host, seed snapshot default |
+| FASE 4 - docker-compose.yml (5 servizi) | **Completata** | 2026-05-29 | Creato `docker-compose.yml` root-level con `mariadb`, `mailpit`, `seeder`, `filmapi` e `cinebase-web`; volumi named `mariadb-data` e `media-uploads`, porte pubbliche `5000`, `5001`, `8025`, MariaDB non esposto su host e seed `snapshot` default. Orchestrazione reale attuale: `mariadb` healthy -> `seeder` one-shot -> `filmapi` -> `cinebase-web`, perché bootstrap auto-migrante/readiness DB-backed e SMTP locale no-auth restano demandati alla FASE 6. Tutorial dedicato: `docs/project/dev_iteration/6/TutorialDockerComposeCineBase_PassoPasso.md` |
 | FASE 5 - `.env.docker.example` e normalizzazione configurazione | **Pianificata** | — | Baseline committata eseguibile, `.env.docker` non tracciato, `DB_USE_AUTODETECT=false` |
 | FASE 6 - Adattamento codice per container | **Pianificata** | — | Migrazioni automatiche, health endpoint, runtime-config dinamico, seeder env-safe, EmailService no-auth locale |
 | FASE 7 - Test docker-compose e simulazione clone | **Pianificata** | — | Smoke automatici, report bootstrap clone-and-run |

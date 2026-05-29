@@ -1,5 +1,49 @@
 # Changelog Progetto
 
+## 2026-05-29
+
+### Iterazione 6 - Documentazione di supporto: tutorial passo passo del docker compose locale
+
+#### Added - Nuovo tutorial dedicato alla FASE 4
+- `docs/project/dev_iteration/6/TutorialDockerComposeCineBase_PassoPasso.md`: nuova guida che spiega blocco per blocco il `docker-compose.yml` root-level di CineBase, includendo motivazioni su ordine reale di bootstrap `mariadb -> seeder -> filmapi -> cinebase-web`, volumi `mariadb-data` e `media-uploads`, porte pubbliche `5000/5001/8025`, servizio `mailpit`, env inline con fallback `${VAR:-default}` e limiti residui esplicitamente rinviati alla FASE 6.
+
+#### Clarified - Obiettivo del tutorial compose
+- Il nuovo documento non introduce nuove scelte architetturali rispetto alla FASE 4: serve come spiegazione didattica passo passo del compose reale già implementato, mettendo in evidenza perché oggi il `seeder` precede il backend e perché il wiring SMTP verso `mailpit` è già presente ma l'invio email completo resta ancora dipendente dalla FASE 6.
+
+### Iterazione 6 - FASE 4 completata: docker-compose locale completo
+
+#### Added - Orchestrazione locale root-level a 5 servizi
+- `docker-compose.yml`: nuovo stack locale completo con `mariadb`, `mailpit`, `backend/scripts/FilmApiSeeder`, `backend/FilmAPI` e `frontend/CineBase.Web`, avviabile dalla root repository con `docker compose up -d --build` senza esporre MariaDB sull'host.
+- Lo stack definisce i due volumi named minimi approvati in FASE 0, `mariadb-data` e `media-uploads`, così il database containerizzato e gli upload cover del backend persistono ai restart ordinari dei servizi.
+
+#### Added - Baseline env inline già eseguibile senza `.env.docker`
+- `docker-compose.yml`: include default runtime sicuri per il bootstrap locale attuale tramite substitution `${VAR:-default}`, compresi `DB_HOST=mariadb`, `DB_PORT=3306`, `DB_USE_AUTODETECT=false`, `DB_SERVER_VERSION=10.11.0-mariadb`, `FRONTEND_PUBLIC_BASE_URL=http://localhost:5001`, `CORS_ALLOWED_ORIGINS=http://localhost:5001,http://127.0.0.1:5001`, `JWT_SECRET` locale di sviluppo e `SEED_SOURCE_MODE=snapshot`.
+- Questo consente di introdurre la futura `.env.docker.example` della FASE 5 come consolidamento/documentazione della stessa baseline, senza rendere il file un prerequisito obbligatorio già in FASE 4.
+
+#### Changed - Ordine di orchestrazione adattato al codice reale pre-FASE 6
+- Con il codice attuale `FilmAPI` non applica ancora `Database.MigrateAsync()` all'avvio e non espone un vero probe `/api/health/ready`; per questo il compose avvia prima `mariadb`, poi il servizio one-shot `seeder`, e solo dopo `filmapi` e `cinebase-web`.
+- `filmapi` dipende quindi da `seeder` con `condition: service_completed_successfully`, mentre `cinebase-web` dipende dall'healthcheck già presente del backend (`/api/health/live`).
+- Il risultato è compatibile con il requisito clone-and-run già oggi, senza anticipare gli adattamenti applicativi della FASE 6.
+
+#### Added - Mailpit nella topologia locale di sviluppo
+- `docker-compose.yml`: aggiunto `mailpit` con UI pubblicata su `http://localhost:8025`, mentre la porta SMTP resta interna al network Compose e non viene esposta sull'host.
+
+#### Verified
+- `docker compose config`: **OK**.
+- `docker compose up -d --build`: **OK**.
+- `docker compose ps --all`: `mariadb` healthy, `filmapi` healthy, `cinebase-web` healthy/running, `mailpit` healthy, `seeder` `Exited (0)`.
+- `GET http://localhost:5000/api/health/live`: **200 OK**.
+- `GET http://localhost:5001/`: **200 OK**.
+- `GET http://localhost:5001/programmazione`: **200 OK**.
+- `GET http://localhost:5000/api/films?pageSize=1`: catalogo non vuoto con `totalCount=50`.
+- Login admin `admin@cinebase.it` / `Admin123!`: **OK**.
+- `docker compose restart filmapi`: dati DB ancora presenti.
+- `docker compose down -v && docker compose up -d --build`: ricreazione completa **OK**.
+
+#### Clarified - Limiti residui ancora fuori perimetro FASE 4
+- Le env SMTP nel compose sono già cablate verso `mailpit`, ma l'invio email end-to-end non è ancora realmente operativo perché il backend oggi richiede autenticazione SMTP e `SecureSocketOptions.StartTls`; il supporto SMTP locale no-auth/plaintext resta quindi esplicitamente demandato alla FASE 6.
+- Allo stesso modo il frontend continua a usare il `runtime-config.js` statico/hardcoded su `localhost` e il backend continua a usare il probe `live` invece di una readiness DB-backed: entrambi i punti erano già documentati come lavoro della FASE 6.
+
 ## 2026-05-28
 
 ### Iterazione 6 - FASE 3 completata: Dockerfile FilmApiSeeder e snapshot offline

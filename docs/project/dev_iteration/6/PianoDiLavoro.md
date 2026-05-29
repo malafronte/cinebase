@@ -42,7 +42,7 @@ Portare CineBase a uno stato in cui:
 | FASE 1 - Dockerfile FilmAPI | **Completata** | Creati `backend/FilmAPI/Dockerfile` e root `.dockerignore`; build Docker root-based verificata, runtime non-root su `8080` con `HEALTHCHECK` su `/api/health/live`; bootstrap DB/readiness completo resta in FASE 6 |
 | FASE 2 - Dockerfile CineBase.Web | **Completata** | Creato `frontend/CineBase.Web/Dockerfile`; build Docker root-based verificata con stage asset npm/Tailwind, runtime non-root su `8080` e `HEALTHCHECK` HTTP su `/`; clean URLs e asset self-hosted verificati, `runtime-config.js` dinamico resta in FASE 6 |
 | FASE 3 - Dockerfile FilmApiSeeder | **Completata** | Creati `backend/scripts/FilmApiSeeder/Dockerfile` e `backend/scripts/FilmApiSeeder/data/catalog-snapshot.json`; il seeder supporta ora `SEED_SOURCE_MODE=snapshot` (default offline) e `live` con `TMDB_BEARER_TOKEN`, senza dipendere più da repository root o `backend/.env` per il bootstrap containerizzato; retry DB esplicito rinviato alla FASE 6 |
-| FASE 4 - docker-compose.yml e orchestrazione locale completa | **Da avviare** | Stack locale `mariadb + filmapi + cinebase-web + seeder + mailpit`, senza dipendenze dal DB host |
+| FASE 4 - docker-compose.yml e orchestrazione locale completa | **Completata** | Creato `docker-compose.yml` root-level con stack locale `mariadb + mailpit + seeder + filmapi + cinebase-web`, volumi named `mariadb-data` e `media-uploads`, porte pubbliche `5000`, `5001`, `8025` e nessuna dipendenza dal DB host; ordine reale attuale adattato al codice pre-FASE 6: `mariadb` healthy -> `seeder` one-shot -> `filmapi` -> `cinebase-web`. Tutorial dedicato: `docs/project/dev_iteration/6/TutorialDockerComposeCineBase_PassoPasso.md` |
 | FASE 5 - `.env.docker.example` e normalizzazione configurazione | **Da avviare** | Baseline locale committata e realmente eseguibile; override locale opzionale non tracciato |
 | FASE 6 - Adattamento codice per ambiente containerizzato | **Da avviare** | Migrazioni automatiche, health endpoints, runtime config dinamico, SMTP locale, seeder offline/env-safe |
 | FASE 7 - Test docker-compose e simulazione clone | **Da avviare** | Smoke automatici e report di bootstrap locale completo |
@@ -282,9 +282,9 @@ Definire lo stack locale completo di CineBase in modo che il bootstrap standard 
 
 - creare `docker-compose.yml` nella root repository con i servizi `mariadb`, `filmapi`, `cinebase-web`, `seeder` e `mailpit`;
 - configurare `mariadb` con volume named dedicato, utente applicativo separato da `root`, healthcheck MySQL e nessuna esposizione host della porta `3306` nel compose base;
-- configurare `filmapi` con build dal Dockerfile della FASE 1, dipendenza da `mariadb` healthy, porte `5000:8080`, env coerenti con compose, volume per `wwwroot/media/covers` e healthcheck verso il probe readiness del backend;
+- configurare `filmapi` con build dal Dockerfile della FASE 1, dipendenza da `mariadb` healthy e dal completamento del `seeder`, porte `5000:8080`, env coerenti con compose, volume per `wwwroot/media/covers` e healthcheck verso il probe `live` già disponibile nel backend;
 - configurare `cinebase-web` con build dal Dockerfile della FASE 2, porta `5001:8080`, dipendenza da backend avviato, env `API_BASE_URL` e `MEDIA_BASE_URL` rivolte agli endpoint browser-visible locali;
-- configurare `seeder` come one-shot con `restart: "no"`, dipendente da backend ready, modalità snapshot di default, possibilità di rilancio manuale con `docker compose run --rm seeder ...`;
+- configurare `seeder` come one-shot con `restart: "no"`, dipendente da `mariadb` healthy, modalità snapshot di default e possibilità di rilancio manuale con `docker compose run --rm seeder ...`; con il codice attuale il seeder deve precedere l'avvio del backend su volume DB vuoto, perché il bootstrap auto-migrante del backend verrà introdotto in FASE 6;
 - definire la strategia di configurazione compose in modo che `.env.docker.example` sia sufficiente al bootstrap base e che un eventuale `.env.docker` resti un override opzionale documentato, senza diventare un prerequisito obbligatorio per l'avvio;
 - configurare `mailpit` con porta SMTP locale interna verso il backend e UI pubblica, così da poter verificare dal browser le email generate dal sistema;
 - definire i volumi named minimi `mariadb-data` e `media-uploads`; introdurre altri volumi solo se realmente necessari dopo la FASE 0;
@@ -296,11 +296,12 @@ Definire lo stack locale completo di CineBase in modo che il bootstrap standard 
 | File | Modifica |
 | --- | --- |
 | `docker-compose.yml` | **Nuovo** - orchestrazione locale completa |
+| `docs/project/dev_iteration/6/TutorialDockerComposeCineBase_PassoPasso.md` | **Nuovo** - tutorial didattico passo passo del compose locale |
 
 ## Criteri di accettazione
 
 - `docker compose up -d --build` dalla root avvia l'intero stack locale senza richiedere MariaDB host;
-- `docker compose ps` mostra `mariadb` healthy, `filmapi` healthy/ready, `cinebase-web` running, `seeder` completato con exit `0`, `mailpit` running;
+- `docker compose ps` mostra `mariadb` healthy, `filmapi` healthy, `cinebase-web` running, `seeder` completato con exit `0`, `mailpit` running;
 - la home pubblica, la programmazione, l'area login e l'admin risultano raggiungibili dopo il completamento del seeder;
 - `docker compose down -v` rimuove lo stato persistente e un successivo `up` ricrea tutto coerentemente;
 - il compose base non entra in conflitto con la porta `3306` già occupata da setup locali preesistenti.
@@ -311,13 +312,24 @@ Definire lo stack locale completo di CineBase in modo che il bootstrap standard 
 | --- | --- | --- |
 | F4-1 | `docker compose up -d --build` | Stack avviato senza errori |
 | F4-2 | `docker compose ps` | Stato coerente dei 5 servizi |
-| F4-3 | `GET http://localhost:5000/api/health/ready` | `200 OK` dopo bootstrap backend |
+| F4-3 | `GET http://localhost:5000/api/health/live` | `200 OK` dopo l'avvio del backend nello stack compose |
 | F4-4 | `GET http://localhost:5001/` | Home raggiungibile |
 | F4-5 | `GET http://localhost:5001/programmazione` | Pagina raggiungibile con dati seedati |
 | F4-6 | Login admin su `http://localhost:5001/accedi` | Accesso consentito con credenziali seedate |
 | F4-7 | `GET http://localhost:8025/` | UI Mailpit raggiungibile |
 | F4-8 | `docker compose down -v && docker compose up -d --build` | Ricreazione completa e idempotente |
 | F4-9 | `docker compose restart filmapi` | Dati DB e media persistono |
+
+## Esito
+
+- Creato `docker-compose.yml` nella root repository come baseline locale completa dell'iterazione 6, con i cinque servizi previsti: `mariadb`, `mailpit`, `seeder`, `filmapi` e `cinebase-web`.
+- Il compose non espone `3306` sull'host, usa il volume named `mariadb-data` per `/var/lib/mysql` e il volume named `media-uploads` per `/app/wwwroot/media/covers` nel backend.
+- `seeder` gira come servizio one-shot con `restart: "no"`, usa `SEED_SOURCE_MODE=snapshot` di default e punta al DB interno `mariadb`; il rilancio manuale resta possibile con `docker compose run --rm seeder -- --reset-shows --force` o argomenti analoghi.
+- L'ordine di bootstrap è stato adattato al codice reale oggi disponibile: il backend non può ancora inizializzare da solo uno schema vuoto, quindi lo stack parte come `mariadb` healthy -> `seeder` completato -> `filmapi` healthy -> `cinebase-web` running.
+- `filmapi` pubblica `http://localhost:5000`, `cinebase-web` pubblica `http://localhost:5001` e `mailpit` espone la sola UI su `http://localhost:8025`; il runtime frontend continua a usare il `runtime-config.js` statico su `localhost`, coerente con il perimetro pre-FASE 6.
+- La baseline env è già eseguibile senza `.env.docker`, grazie ai default inline nel compose (`DB_USE_AUTODETECT=false`, `DB_SERVER_VERSION=10.11.0-mariadb`, `FRONTEND_PUBLIC_BASE_URL=http://localhost:5001`, `JWT_SECRET` locale di sviluppo, `SEED_SOURCE_MODE=snapshot`), mentre la formalizzazione in `.env.docker.example` resta demandata alla FASE 5.
+- Limiti residui espliciti: l'endpoint `/api/health/ready`, il bootstrap backend con `MigrateAsync()`, il `runtime-config.js` dinamico e il supporto SMTP locale `mailpit` senza auth/STARTTLS restano fuori da questa fase e verranno chiusi in FASE 6.
+- Documentazione di supporto: aggiunto `docs/project/dev_iteration/6/TutorialDockerComposeCineBase_PassoPasso.md`, che spiega il compose passo passo, inclusi `depends_on`, fallback `${VAR:-default}`, scelta dei volumi, servizio `mailpit`, ruolo del `seeder` e motivazioni dell'ordine reale di bootstrap.
 
 ---
 
