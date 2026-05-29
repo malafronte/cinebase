@@ -20,6 +20,7 @@ Spiegare in modo operativo e blocco per blocco il `docker-compose.yml` locale di
 ## 2. File coinvolti
 
 - `docker-compose.yml`
+- `docker-compose.no-seeder.yml`
 - `backend/FilmAPI/Dockerfile`
 - `frontend/CineBase.Web/Dockerfile`
 - `backend/scripts/FilmApiSeeder/Dockerfile`
@@ -619,6 +620,14 @@ Bootstrap completo:
 docker compose up -d --build
 ```
 
+Bootstrap minimale opzionale senza job `seeder`:
+
+```bash
+docker compose -f "docker-compose.yml" -f "docker-compose.no-seeder.yml" --env-file ".env.docker.example" up -d --build
+```
+
+Questa modalità è utile per debug bootstrap/auth/email/OAuth ed empty states. Su volume DB pulito il backend resta `ready`, ma `/api/films` può risultare vuoto perché il catalogo snapshot/live non viene popolato.
+
 Stato servizi:
 
 ```bash
@@ -664,6 +673,7 @@ Sul compose reale sono state verificate queste condizioni:
 - `GET http://localhost:5000/api/auth/external/providers` -> lista vuota con OAuth non configurato nella baseline Docker;
 - `GET http://localhost:5000/api/films` -> catalogo snapshot non vuoto;
 - registrazione utente contro lo stack compose -> email di verifica catturata nella UI/API di `mailpit`.
+- variante opzionale `docker-compose.no-seeder.yml` verificata con `docker compose -f docker-compose.yml -f docker-compose.no-seeder.yml --env-file .env.docker.example config` e con uno stack isolato: `GET /api/health/ready` -> `200 OK`, `GET /healthz` -> `200 OK`, `GET /api/films` -> `[]` su DB pulito.
 
 ---
 

@@ -426,6 +426,7 @@ Rendere backend, frontend e seeder realmente compatibili con container, compose 
 | `backend/FilmAPI/Dockerfile` | **Modifica** - healthcheck su `/api/health/ready` |
 | `frontend/CineBase.Web/Dockerfile` | **Modifica** - healthcheck su `/healthz` |
 | `docker-compose.yml` | **Modifica** - nuova orchestrazione `filmapi` -> `seeder` -> `cinebase-web` e propagate env SMTP/retry |
+| `docker-compose.no-seeder.yml` | **Nuovo** - override opzionale per stack minimale senza job `seeder` |
 | `.env.docker.example` | **Modifica** - note FASE 6 e env retry DB |
 | `backend/.env.example` | **Modifica** - note host/container e env retry DB |
 | `tests/backend/Integration/CustomWebApplicationFactory.cs` | **Modifica** - harness allineato al bootstrap container-aware e a `IsConfigured` |
@@ -468,9 +469,11 @@ Rendere backend, frontend e seeder realmente compatibili con container, compose 
 - `IExternalAuthProvider`, `GoogleExternalAuthProvider`, `MicrosoftExternalAuthProvider` ed `ExternalAuthService` espongono ora solo provider realmente configurati; nella baseline Docker senza credenziali OAuth la lista provider risulta correttamente vuota.
 - `backend/scripts/FilmApiSeeder/Program.cs` introduce retry di connessione/migrazione DB con `DB_STARTUP_MAX_RETRIES` e `DB_STARTUP_RETRY_DELAY_SECONDS`; `README.md` documenta le nuove env.
 - `backend/FilmAPI/Dockerfile`, `frontend/CineBase.Web/Dockerfile`, `docker-compose.yml`, `.env.docker.example` e `backend/.env.example` sono stati riallineati al comportamento reale FASE 6: readiness backend, `/healthz`, env SMTP locale no-auth e retry DB.
+- `docker-compose.no-seeder.yml` aggiunge una modalità opzionale minimale senza job `seeder`: utile per debug bootstrap/auth/email/OAuth ed empty states, senza cambiare il percorso standard clone-and-run con catalogo snapshot.
 - La suite test è stata estesa con `ContainerBootstrapIntegrationTests`, nuove coperture su `runtime-config.js`, `/healthz`, provider OAuth e retry DB del seeder, più `SmtpDeliverySettingsTests`; `CustomWebApplicationFactory` è stato disaccoppiato dal bootstrap reale tramite `APP_SKIP_STARTUP_BOOTSTRAP=true`.
 - Verifiche eseguite sulla fase: `dotnet build` **OK**; `dotnet test tests/backend/FilmAPI.Tests.csproj --no-restore` **577/577 PASS**; `docker compose --env-file .env.docker.example config` **OK**; `docker compose --env-file .env.docker.example up -d --build` **OK**; smoke `GET /api/health/ready`, `GET /healthz`, `GET /js/runtime-config.js`, `GET /api/auth/external/providers`, `GET /api/films` e registrazione con email catturata da `mailpit` **OK**.
-- Documentazione di supporto: aggiunto `docs/project/dev_iteration/6/TutorialFASE6_ModificheCodiceEOpzioniDockerCompose.md`, complementare al walkthrough del `docker-compose.yml`, con focus su modifiche codice FASE 6, distinzione tra `.env.docker.example` e `.env.docker`, e comandi `docker compose` realmente verificati.
+- Verifica aggiuntiva della modalità opzionale no-seeder: `docker compose -f docker-compose.yml -f docker-compose.no-seeder.yml --env-file .env.docker.example config` **OK**; stack isolato con backend `ready`, frontend `/healthz` `200 OK` e `GET /api/films` -> `[]` su DB pulito.
+- Documentazione di supporto: aggiunto `docs/project/dev_iteration/6/TutorialFASE6_ModificheCodiceEOpzioniDockerCompose.md`, complementare al walkthrough del `docker-compose.yml`, con focus su modifiche codice FASE 6, distinzione tra `.env.docker.example` e `.env.docker`, modalità opzionale no-seeder e comandi `docker compose` realmente verificati.
 
 ---
 
@@ -806,6 +809,7 @@ Consolidare il deployment su Azure Container Apps con una batteria di verifiche 
 | `backend/FilmAPI/Services/MicrosoftExternalAuthProvider.cs` | 6 | Modifica |
 | `backend/FilmAPI/Services/ExternalAuthService.cs` | 6 | Modifica |
 | `backend/FilmAPI/Dockerfile` | 6 | Modifica |
+| `docker-compose.no-seeder.yml` | 6 | Nuovo |
 | `backend/scripts/FilmApiSeeder/Program.cs` | 6 | Modifica |
 | `backend/scripts/FilmApiSeeder/README.md` | 6 | Modifica |
 | `frontend/CineBase.Web/Program.cs` | 6 | Modifica |

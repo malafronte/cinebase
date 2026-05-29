@@ -321,14 +321,17 @@ Prima di guardare la tabella, il punto più importante è questo:
 
 - non esistono comandi `docker compose` diversi “per OAuth” o “per email reale”;
 - il meccanismo Compose resta lo stesso;
-- quello che cambia è quali env passi ai servizi: sola baseline `.env.docker.example`, oppure baseline + override `.env.docker`.
+- quello che cambia è quali env passi ai servizi: sola baseline `.env.docker.example`, oppure baseline + override `.env.docker`;
+- l'unica eccezione pratica aggiunta qui è la modalità opzionale senza `seeder`, che usa anche il file override `docker-compose.no-seeder.yml`.
 
 | Scenario | OAuth | Email | File env consigliati | Comando |
 | --- | --- | --- | --- | --- |
 | Baseline locale standard | No | No, usa `mailpit` | `.env.docker.example` | `docker compose --env-file ".env.docker.example" up -d --build` |
+| Modalità minimale no-seeder | No di default, ma combinabile con override | No, usa `mailpit` di default | `.env.docker.example` + `docker-compose.no-seeder.yml` | `docker compose -f "docker-compose.yml" -f "docker-compose.no-seeder.yml" --env-file ".env.docker.example" up -d --build` |
 | Solo email reale | No | Sì | `.env.docker.example` + `.env.docker` | `docker compose --env-file ".env.docker.example" --env-file ".env.docker" up -d --build` |
 | Solo OAuth | Sì | No, usa `mailpit` | `.env.docker.example` + `.env.docker` | `docker compose --env-file ".env.docker.example" --env-file ".env.docker" up -d --build` |
 | OAuth + email reale | Sì | Sì | `.env.docker.example` + `.env.docker` | `docker compose --env-file ".env.docker.example" --env-file ".env.docker" up -d --build` |
+| No-seeder + OAuth + email reale + TMDB admin import | Sì | Sì | `.env.docker.example` + `.env.docker` + `docker-compose.no-seeder.yml` | `docker compose -f "docker-compose.yml" -f "docker-compose.no-seeder.yml" --env-file ".env.docker.example" --env-file ".env.docker" up -d --build` |
 
 Tradotto in modo semplice:
 
@@ -353,6 +356,93 @@ Cosa ottieni:
 - nessuna necessità di creare `.env.docker`.
 
 Questo è il percorso da preferire per bootstrap, demo locali, smoke e troubleshooting iniziale.
+
+### Variante opzionale: stack minimale senza `seeder`
+
+Comando base:
+
+```bash
+docker compose -f "docker-compose.yml" -f "docker-compose.no-seeder.yml" --env-file ".env.docker.example" up -d --build
+```
+
+Questa modalità usa l'override `docker-compose.no-seeder.yml` e cambia solo due cose:
+
+- il servizio `seeder` non viene incluso nello stack standard di avvio;
+- `cinebase-web` non richiede più il completamento del job one-shot come dipendenza obbligatoria.
+
+Cosa ottieni:
+
+- `mariadb`, `mailpit`, `filmapi` e `cinebase-web` partono comunque;
+- il backend continua a fare bootstrap minimo (`MigrateAsync()` + `DataSeeder` minimo);
+- `GET /api/health/ready` e `GET /healthz` restano verdi;
+- su database pulito `GET /api/films` può restituire `[]`, perché il catalogo snapshot/live non viene popolato.
+
+Quando usarla:
+
+- debug bootstrap del backend;
+- test auth locale, OAuth ed email;
+- verifica empty states del frontend;
+- avvio rapido minimo senza catalogo realistico.
+
+Quando non usarla:
+
+- demo clone-and-run standard;
+- verifica home/programmazione con catalogo già popolato;
+- smoke che richiedono film, cinema e show snapshot.
+
+Se vuoi combinarla con OAuth e/o email reale, il pattern resta lo stesso ma aggiungi anche `.env.docker`:
+
+```bash
+docker compose -f "docker-compose.yml" -f "docker-compose.no-seeder.yml" --env-file ".env.docker.example" --env-file ".env.docker" up -d --build
+```
+
+Se in un secondo momento vuoi popolare il catalogo, puoi rilanciare il job `seeder` con i comandi standard già documentati.
+
+### Variante opzionale completa: no-seeder + OAuth + email reale + TMDB admin import
+
+Questo scenario ha senso quando vuoi:
+
+- evitare il popolamento automatico snapshot/live del job `seeder`;
+- usare login OAuth reale;
+- usare un relay SMTP reale;
+- importare film da TMDB dall'interno dell'app come admin/power user.
+
+Comando:
+
+```bash
+docker compose -f "docker-compose.yml" -f "docker-compose.no-seeder.yml" --env-file ".env.docker.example" --env-file ".env.docker" up -d --build
+```
+
+In questo caso `.env.docker` deve contenere almeno:
+
+```dotenv
+GOOGLE_OAUTH_CLIENT_ID=...
+GOOGLE_OAUTH_CLIENT_SECRET=...
+# oppure le variabili Microsoft equivalenti
+
+SMTP_HOST=...
+SMTP_PORT=587
+SMTP_USER=...
+SMTP_PASSWORD=...
+SMTP_FROM_EMAIL=...
+SMTP_FROM_NAME=CineBase
+SMTP_REQUIRE_AUTH=true
+SMTP_SECURE_SOCKET_OPTIONS=StartTls
+
+TMDB_BEARER_TOKEN=...
+```
+
+Cosa ottieni:
+
+- il job `seeder` non popola automaticamente il catalogo snapshot/live;
+- i provider OAuth vengono esposti solo se realmente configurati;
+- le email vengono inviate tramite il provider SMTP reale configurato;
+- gli endpoint admin TMDB del backend sono disponibili se `TMDB_BEARER_TOKEN` è presente;
+- un admin o power user può cercare e importare film da TMDB dall'interno dell'app.
+
+Punto importante: qui TMDB serve all'import manuale dall'app, non al seed iniziale del catalogo. Quindi su DB pulito puoi partire con `/api/films` vuoto e costruire il catalogo dall'interfaccia admin invece di usare il job `seeder`.
+
+Questo scenario è utile soprattutto per testare il backoffice e le integrazioni reali senza mischiare il bootstrap minimo con il popolamento automatico snapshot.
 
 ## 6.3 Avvio rapido con soli fallback inline
 

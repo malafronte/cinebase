@@ -2,6 +2,22 @@
 
 ## 2026-05-29
 
+### Iterazione 6 - Modalità opzionale Docker Compose senza `seeder`
+
+#### Added - Override compose minimale per bootstrap senza catalogo snapshot/live
+- `docker-compose.no-seeder.yml`: nuovo file override che rende il `seeder` non attivo di default e rende non obbligatoria la dipendenza del frontend dal completamento del job one-shot.
+
+#### Clarified - Quando ha senso usarla
+- La modalità no-seeder è pensata per debug bootstrap del backend, test auth/OAuth/email ed empty states, non per sostituire il percorso standard clone-and-run con catalogo snapshot popolato.
+
+#### Clarified - Scenario completo supportato senza job `seeder`
+- Nel tutorial FASE 6 è ora documentato anche il caso `docker-compose.no-seeder.yml` + `.env.docker` con OAuth reale, email reale e `TMDB_BEARER_TOKEN`, pensato per partire senza catalogo snapshot/live ma usare il backoffice admin per cercare e importare film da TMDB dall'interno dell'app.
+
+#### Verified
+- `docker compose -f docker-compose.yml -f docker-compose.no-seeder.yml --env-file .env.docker.example config`: **OK**.
+- `docker compose -f docker-compose.yml -f docker-compose.no-seeder.yml --env-file .env.docker.example config --services`: stack risolto senza il servizio `seeder`.
+- Smoke su stack isolato: `GET /api/health/ready` **200 OK**, `GET /healthz` **200 OK**, `GET /api/films` -> `[]` su DB pulito.
+
 ### Iterazione 6 - Documentazione di supporto: tutorial su modifiche codice FASE 6 e modalità operative `docker compose`
 
 #### Added - Nuovo tutorial complementare al walkthrough del compose
@@ -16,7 +32,7 @@
 
 #### Clarified - Baseline standard vs override locali
 - Il tutorial chiarisce esplicitamente lo scenario standard verificato della FASE 6: niente OAuth, niente email reale, email instradate a `mailpit`, provider list vuota e nessuna necessità di creare `.env.docker`.
-- Sono stati aggiunti anche gli scenari pratici con override locali per: solo email reale, solo OAuth, OAuth + email reale, oltre alla relazione tra `.env.docker.example`, `.env.docker`, `backend/.env.example`, `backend/.env` e al ruolo distinto di `/api/health/live` rispetto a `/api/health/ready`.
+- Sono stati aggiunti anche gli scenari pratici con override locali per: solo email reale, solo OAuth, OAuth + email reale, la modalità opzionale senza `seeder`, oltre alla relazione tra `.env.docker.example`, `.env.docker`, `backend/.env.example`, `backend/.env` e al ruolo distinto di `/api/health/live` rispetto a `/api/health/ready`.
 
 ### Iterazione 6 - FASE 6 completata: bootstrap container-aware, readiness reale, `runtime-config.js` dinamico e SMTP locale
 

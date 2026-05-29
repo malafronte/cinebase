@@ -1,0 +1,22 @@
+# Modalità opzionale senza job `seeder`.
+# Uso:
+#   docker compose -f docker-compose.yml -f docker-compose.no-seeder.yml --env-file .env.docker.example up -d --build
+#
+# Obiettivo:
+# - lasciare attivo il bootstrap minimo del backend (`MigrateAsync()` + `DataSeeder` minimo);
+# - evitare il popolamento snapshot/live del catalogo;
+# - permettere l'avvio del frontend anche senza il completamento del job one-shot.
+#
+# Nota: questa modalità è utile per debug bootstrap, auth/OAuth/email ed empty states.
+# Non sostituisce il percorso standard clone-and-run con catalogo seedato.
+
+services:
+  seeder:
+    profiles:
+      - with-seeder
+
+  cinebase-web:
+    depends_on:
+      seeder:
+        condition: service_completed_successfully
+        required: false
