@@ -267,6 +267,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     .then(() => {
       cinemasLoaded = true;
       renderCinemaHeader();
+
+      const modal = document.getElementById('cinema-modal');
+      if (modal && !modal.classList.contains('hidden')) {
+        renderCinemaList(modalSearchTerm);
+      }
     });
 
   await Promise.all([

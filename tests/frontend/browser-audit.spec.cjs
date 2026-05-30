@@ -5,6 +5,11 @@ const { test, expect } = require(require.resolve('playwright/test', {
 
 const API_ORIGIN = 'http://localhost:5000';
 const API_BASE_URL = `${API_ORIGIN}/api`;
+const FRONTEND_ORIGIN = process.env.CINEBASE_PLAYWRIGHT_BASE_URL || 'http://localhost:5101';
+
+function escapeRegExp(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
 
 function encodeBase64Url(value) {
   return Buffer.from(typeof value === 'string' ? value : JSON.stringify(value))
@@ -438,6 +443,20 @@ function buildState(options = {}) {
   return {
     role,
     authSession,
+    externalProviders: includeExternalProviders
+      ? [
+          {
+            provider: 'Google',
+            displayName: 'Google',
+            authorizationUrl: `${API_BASE_URL}/auth/external/google/start`
+          },
+          {
+            provider: 'Microsoft',
+            displayName: 'Microsoft',
+            authorizationUrl: `${API_BASE_URL}/auth/external/microsoft/start`
+          }
+        ]
+      : [],
     cinemas,
     films,
     saleByCinema,
@@ -565,7 +584,7 @@ function buildState(options = {}) {
 }
 
 function corsHeaders() {
-  const origin = arguments[0]?.headers?.().origin || 'http://localhost:5001';
+  const origin = arguments[0]?.headers?.().origin || FRONTEND_ORIGIN;
   return {
     'Access-Control-Allow-Origin': origin,
     'Access-Control-Allow-Credentials': 'true',
@@ -993,6 +1012,11 @@ async function setupApiRoutes(page, state) {
 
     if (method === 'GET' && pathname === '/auth/security/me') {
       await fulfillJson(route, clone(state.accountSecurity));
+      return;
+    }
+
+    if (method === 'GET' && pathname === '/auth/external/providers') {
+      await fulfillJson(route, clone(state.externalProviders || []));
       return;
     }
 
@@ -3155,6 +3179,19 @@ test.describe('Frontend Browser Audit', () => {
     diagnostics();
   });
 
+  test('login page hides external provider buttons when none are configured', async ({ page }) => {
+    await seedAnonymousDefaults(page);
+    const diagnostics = attachDiagnostics(page);
+    await setupApiRoutes(page, buildState({ role: 'admin', includeExternalProviders: false }));
+
+    await page.goto('/accedi', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#social-auth-section')).toBeHidden();
+    await expect(page.locator('#btn-google')).toBeHidden();
+    await expect(page.locator('#btn-microsoft')).toBeHidden();
+
+    diagnostics();
+  });
+
   test('registration page covers password strength, legal validation, success modal and login redirect', async ({ page }) => {
     await seedAnonymousDefaults(page);
     const diagnostics = attachDiagnostics(page);
@@ -3182,9 +3219,22 @@ test.describe('Frontend Browser Audit', () => {
     await expect(page.locator('#success-modal-message')).toContainText('Verifica la tua email prima di accedere');
     await expect(page.locator('#success-modal-email-pill')).toBeVisible();
     await expect(page.locator('#success-modal-email')).toContainText('nuovo.utente@cinebase.test');
-    await expect(page).toHaveURL(/^http:\/\/localhost:5001\/registrati$/);
+    await expect(page).toHaveURL(new RegExp(`^${escapeRegExp(FRONTEND_ORIGIN)}\/registrati$`));
     await page.click('#success-modal-login-btn');
-    await page.waitForURL(/^http:\/\/localhost:5001\/accedi$/);
+    await page.waitForURL(new RegExp(`^${escapeRegExp(FRONTEND_ORIGIN)}\/accedi$`));
+
+    diagnostics();
+  });
+
+  test('registration page hides external provider buttons when none are configured', async ({ page }) => {
+    await seedAnonymousDefaults(page);
+    const diagnostics = attachDiagnostics(page);
+    await setupApiRoutes(page, buildState({ role: 'admin', includeExternalProviders: false }));
+
+    await page.goto('/registrati', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#social-auth-section')).toBeHidden();
+    await expect(page.locator('#btn-google')).toBeHidden();
+    await expect(page.locator('#btn-microsoft')).toBeHidden();
 
     diagnostics();
   });

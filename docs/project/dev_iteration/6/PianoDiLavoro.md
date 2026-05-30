@@ -45,7 +45,7 @@ Portare CineBase a uno stato in cui:
 | FASE 4 - docker-compose.yml e orchestrazione locale completa | **Completata** | Creato `docker-compose.yml` root-level con stack locale `mariadb + mailpit + seeder + filmapi + cinebase-web`, volumi named `mariadb-data` e `media-uploads`, porte pubbliche `5000`, `5001`, `8025` e nessuna dipendenza dal DB host. L'ordine operativo corrente, verificato dopo FASE 6, è `mariadb` healthy -> `filmapi` healthy -> `seeder` one-shot -> `cinebase-web` |
 | FASE 5 - `.env.docker.example` e normalizzazione configurazione | **Completata** | Creati `.env.docker.example` root-level e aggiornamenti a `.gitignore`/`backend/.env.example`; `docker-compose.yml` riallineato con le env residue normalizzate a `${VAR:-default}` e con strategia di override esplicita via `--env-file`; le env SMTP locale no-auth, retry DB e runtime frontend sono ora consumate realmente dal codice introdotto in FASE 6 |
 | FASE 6 - Adattamento codice per ambiente containerizzato | **Completata** | Backend container-aware con bootstrap `MigrateAsync()` -> `DataSeeder.SeedAsync()` e `/api/health/ready`; frontend con `runtime-config.js` dinamico e `/healthz`; SMTP locale `mailpit` no-auth/plaintext; provider OAuth esposti solo se configurati; seeder con retry DB. Verifiche eseguite: `dotnet build` **OK**, `dotnet test tests/backend/FilmAPI.Tests.csproj --no-restore` **577/577 PASS**, `docker compose --env-file .env.docker.example config` **OK**, `docker compose --env-file .env.docker.example up -d --build` **OK**, smoke runtime/email **OK** |
-| FASE 7 - Test docker-compose e simulazione clone | **Da avviare** | Smoke automatici e report di bootstrap locale completo |
+| FASE 7 - Test docker-compose e simulazione clone | **Completata** | Smoke end-to-end versionati PowerShell + Bash con report reale clone-and-run, Playwright contro stack compose, persistenza upload, Mailpit, baseline OAuth vuota e reset finale verificati |
 | FASE 8 - Infrastruttura Azure di base | **Da avviare** | Resource group, ACR, Managed Identity, Log Analytics, ACA Environment, Storage Account, Azure Files |
 | FASE 9 - MariaDB su ACA | **Da avviare** | Container app interna con storage persistente, utente applicativo dedicato e validazione persistenza |
 | FASE 10 - FilmAPI e seeder su ACA | **Da avviare** | Backend pubblico, job seeder, secret mapping, media share, probe e bootstrap verificabile |
@@ -324,7 +324,7 @@ Definire lo stack locale completo di CineBase in modo che il bootstrap standard 
 
 - Creato `docker-compose.yml` nella root repository come baseline locale completa dell'iterazione 6, con i cinque servizi previsti: `mariadb`, `mailpit`, `seeder`, `filmapi` e `cinebase-web`.
 - Il compose non espone `3306` sull'host, usa il volume named `mariadb-data` per `/var/lib/mysql` e il volume named `media-uploads` per `/app/wwwroot/media/covers` nel backend.
-- `seeder` gira come servizio one-shot con `restart: "no"`, usa `SEED_SOURCE_MODE=snapshot` di default e punta al DB interno `mariadb`; il rilancio manuale resta possibile con `docker compose run --rm seeder -- --reset-shows --force` o argomenti analoghi.
+- `seeder` gira come servizio one-shot con `restart: "no"`, usa `SEED_SOURCE_MODE=snapshot` di default e punta al DB interno `mariadb`; il rilancio manuale resta possibile con `docker compose run --rm seeder --reset-shows --force` o argomenti analoghi.
 - L'ordine di bootstrap è stato adattato al codice reale oggi disponibile: il backend non può ancora inizializzare da solo uno schema vuoto, quindi lo stack parte come `mariadb` healthy -> `seeder` completato -> `filmapi` healthy -> `cinebase-web` running.
 - `filmapi` pubblica `http://localhost:5000`, `cinebase-web` pubblica `http://localhost:5001` e `mailpit` espone la sola UI su `http://localhost:8025`; il runtime frontend continua a usare il `runtime-config.js` statico su `localhost`, coerente con il perimetro pre-FASE 6.
 - La baseline env è già eseguibile senza `.env.docker`, grazie ai default inline nel compose (`DB_USE_AUTODETECT=false`, `DB_SERVER_VERSION=10.11.0-mariadb`, `FRONTEND_PUBLIC_BASE_URL=http://localhost:5001`, `JWT_SECRET` locale di sviluppo, `SEED_SOURCE_MODE=snapshot`), mentre la formalizzazione in `.env.docker.example` resta demandata alla FASE 5.
@@ -502,6 +502,9 @@ Verificare end-to-end il percorso che interessa davvero l'iterazione 6: partenza
 | `docs/project/dev_iteration/6/FASE7_ReportTestDockerCompose.md` | **Nuovo** - report dei test end-to-end locali |
 | `tests/frontend/docker-compose.smoke.spec.cjs` | **Nuovo** - smoke browser contro stack compose |
 | `scripts/docker/compose-smoke.ps1` | **Nuovo** - script PowerShell di smoke e raccolta evidenze |
+| `scripts/docker/compose-smoke.sh` | **Nuovo** - controparte Bash/WSL dello smoke FASE 7 |
+| `docs/project/dev_iteration/6/InventarioScriptTestEVerificheContainerizzate.md` | **Nuovo** - inventario degli script/test containerizzati versionati |
+| `docs/project/dev_iteration/6/TutorialDebugESviluppoContainerizzatoConVSCode.md` | **Nuovo** - guida operativa per debug e sviluppo host+container |
 
 ## Criteri di accettazione
 
@@ -521,8 +524,18 @@ Verificare end-to-end il percorso che interessa davvero l'iterazione 6: partenza
 | F7-4 | Login `admin@cinebase.it` / password seedata | Accesso riuscito all'area admin |
 | F7-5 | Registrazione o reset password | Email presente in Mailpit |
 | F7-6 | Upload copertina film + restart backend | File ancora disponibile dopo restart |
-| F7-7 | `docker compose run --rm seeder -- --reset-shows --force` | Reseed programmato senza incoerenze |
+| F7-7 | `docker compose run --rm seeder --reset-shows --force` | Reseed programmato senza incoerenze |
 | F7-8 | Verifica UI login con OAuth non configurato | Nessun provider mostrato come disponibile se non configurato |
+
+## Esito
+
+- Deliverable della fase: `docs/project/dev_iteration/6/FASE7_ReportTestDockerCompose.md`, `tests/frontend/docker-compose.smoke.spec.cjs`, `scripts/docker/compose-smoke.ps1`, `scripts/docker/compose-smoke.sh`, `docs/project/dev_iteration/6/InventarioScriptTestEVerificheContainerizzate.md` e `docs/project/dev_iteration/6/TutorialDebugESviluppoContainerizzatoConVSCode.md`.
+- Lo smoke FASE 7 è stato reso ripetibile su stack isolato con porte host dinamiche, merge temporaneo della baseline env e cleanup finale dello stack di test.
+- La validazione reale copre bootstrap `docker compose down -v && docker compose up -d --build`, home pubblica, catalogo seedato, login admin, registrazione con verifica Mailpit, upload copertina persistente dopo `docker compose restart filmapi`, reseed `docker compose run --rm seeder --reset-shows --force` e reset finale completo `down -v` + `up -d`.
+- `tests/frontend/docker-compose.smoke.spec.cjs` verifica browser reale contro lo stack compose, inclusi percorso pubblico, scelta cinema, login admin e assenza dei pulsanti OAuth quando `/api/auth/external/providers` restituisce `[]`.
+- Durante la fase sono emersi e sono stati chiusi due allineamenti applicativi reali: la UI login/registrazione ora nasconde Google/Microsoft in modo CSP-safe quando i provider non sono configurati, e `programmazione.js` aggiorna il modal cinema se viene aperto prima del completamento di `loadCinemas()`.
+- `tests/frontend/playwright.config.cjs` è stato reso compatibile sia con server locale gestito dai test sia con stack compose esterno tramite `CINEBASE_PLAYWRIGHT_BASE_URL` e `CINEBASE_USE_EXTERNAL_SERVER`; nello scenario WSL la variante Bash delega solo lo step Playwright a Windows PowerShell per evitare il limite del browser pipe transport.
+- Verifiche reali completate: `dotnet build` **OK**; `dotnet test tests/backend/FilmAPI.Tests.csproj --no-restore` **577/577 PASS**; `pwsh -File scripts/docker/compose-smoke.ps1` **OK**; `bash scripts/docker/compose-smoke.sh` **OK**; report finale FASE 7 generato con bootstrap `69.5 s`, `50 film`, `7968 show`, provider OAuth baseline `0`, email Mailpit ricevuta e reset finale riuscito.
 
 ---
 
@@ -826,6 +839,9 @@ Consolidare il deployment su Azure Container Apps con una batteria di verifiche 
 | `docs/project/dev_iteration/6/FASE7_ReportTestDockerCompose.md` | 7 | Nuovo |
 | `tests/frontend/docker-compose.smoke.spec.cjs` | 7 | Nuovo |
 | `scripts/docker/compose-smoke.ps1` | 7 | Nuovo |
+| `scripts/docker/compose-smoke.sh` | 7 | Nuovo |
+| `docs/project/dev_iteration/6/InventarioScriptTestEVerificheContainerizzate.md` | 7 | Nuovo |
+| `docs/project/dev_iteration/6/TutorialDebugESviluppoContainerizzatoConVSCode.md` | 7 | Nuovo |
 | `azure/aca/README.md` | 8 | Nuovo |
 | `azure/aca/00-variables.example.ps1` | 8 | Nuovo |
 | `azure/aca/01-provision-infra.ps1` | 8 | Nuovo |

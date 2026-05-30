@@ -1,5 +1,38 @@
 # Changelog Progetto
 
+## 2026-05-30
+
+### Iterazione 6 - FASE 7 completata: smoke `docker compose` clone-and-run, report reale e supporto Bash/WSL
+
+#### Added - Deliverable FASE 7 e documentazione operativa
+- `docs/project/dev_iteration/6/FASE7_ReportTestDockerCompose.md`: report reale dello smoke end-to-end eseguito su stack isolato con bootstrap completo, login admin, Mailpit, upload media persistente, reseed e reset finale `down -v` + `up -d`.
+- `scripts/docker/compose-smoke.ps1`: script PowerShell 7+ per orchestrare lo smoke FASE 7, raccogliere evidenze e generare il report markdown.
+- `scripts/docker/compose-smoke.sh`: controparte Bash dello stesso smoke FASE 7, validata end-to-end nello scenario Windows + WSL.
+- `tests/frontend/docker-compose.smoke.spec.cjs`: smoke Playwright contro stack `docker compose` reale, con copertura di pagine pubbliche, login admin e baseline OAuth non configurata.
+- `docs/project/dev_iteration/6/InventarioScriptTestEVerificheContainerizzate.md`: inventario degli script versionati di smoke/test containerizzati e del loro perimetro reale.
+- `docs/project/dev_iteration/6/TutorialDebugESviluppoContainerizzatoConVSCode.md`: guida operativa per sviluppo e debug host+container con VS Code, mantenendo `docker compose` come percorso standard.
+
+#### Changed - Frontend login/registrazione e smoke browser allineati alla configurazione reale
+- `frontend/CineBase.Web/wwwroot/login.html`, `frontend/CineBase.Web/wwwroot/registrazione.html`, `frontend/CineBase.Web/wwwroot/js/pages/login.js` e `frontend/CineBase.Web/wwwroot/js/pages/registrazione.js`: la sezione social ora parte nascosta e viene mostrata solo se `/api/auth/external/providers` restituisce provider realmente configurati; eliminato l'uso di inline style, coerentemente con la CSP del frontend.
+- `tests/frontend/browser-audit.spec.cjs` e `tests/frontend/browser-audit.matrix.cjs`: aggiunti i casi `loginNoProviders` e `registrationNoProviders`, oltre al supporto mock per `/api/auth/external/providers` e a URL frontend parametrizzati da `CINEBASE_PLAYWRIGHT_BASE_URL`.
+
+#### Fixed - Playwright e programmazione stabilizzati durante la validazione Bash
+- `tests/frontend/playwright.config.cjs`: il `baseURL` è ora configurabile via `CINEBASE_PLAYWRIGHT_BASE_URL`, il server locale viene disattivato con `CINEBASE_USE_EXTERNAL_SERVER=true` quando lo smoke punta allo stack compose, e l'`executablePath` del browser viene applicato solo se realmente disponibile, con override via `CINEBASE_PLAYWRIGHT_EXECUTABLE_PATH`.
+- `scripts/docker/compose-smoke.sh`: su WSL il solo step Playwright viene delegato a Windows PowerShell/`playwright.cmd`, evitando il limite del transport pipe tra Node Linux e Edge Windows.
+- `frontend/CineBase.Web/wwwroot/js/pages/programmazione.js`: se il modal cinema viene aperto prima del completamento di `loadCinemas()`, la lista viene ora renderizzata appena i cinema sono disponibili, chiudendo una race reale emersa nello smoke end-to-end.
+
+#### Clarified - Comando corretto per il rilancio manuale del seeder
+- `docs/project/dev_iteration/6/TutorialDockerComposeCineBase_PassoPasso.md`, `docs/project/dev_iteration/6/TutorialFASE6_ModificheCodiceEOpzioniDockerCompose.md` e `docs/project/dev_iteration/6/PianoDiLavoro.md`: il comando documentato è ora allineato al comportamento reale verificato, `docker compose run --rm seeder --reset-shows --force`.
+
+#### Verified
+- `dotnet build`: **OK**.
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --no-restore`: **577/577 PASS**.
+- `bash -n scripts/docker/compose-smoke.sh`: **OK**.
+- `node -e "require('./tests/frontend/playwright.config.cjs')"`: **OK**.
+- `pwsh -File scripts/docker/compose-smoke.ps1`: smoke FASE 7 completato con report reale generato.
+- `bash scripts/docker/compose-smoke.sh`: smoke FASE 7 completato end-to-end in ambiente Windows + WSL.
+- Report finale FASE 7: bootstrap `69.5 s`, catalogo `50 film`, programmazione `7968 show`, provider OAuth baseline `0`, email di verifica catturata in Mailpit, upload copertina persistente dopo restart backend, reset finale `down -v` + `up -d` riuscito.
+
 ## 2026-05-29
 
 ### Iterazione 6 - Modalità opzionale Docker Compose senza `seeder`

@@ -670,7 +670,7 @@ Quando usarlo:
 ## 6.14 Rilancio manuale del job `seeder`
 
 ```bash
-docker compose run --rm seeder -- --reset-shows --force
+docker compose run --rm seeder --reset-shows --force
 ```
 
 Quando usarlo:

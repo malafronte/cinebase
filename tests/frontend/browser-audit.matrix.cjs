@@ -30,7 +30,9 @@ const auditTests = Object.freeze({
   refundReview: 'refund review supports filters, detail modal and resolution flow',
   ricaricaCredito: 'ricarica credito supports user search, selection, validation and top-up history',
   login: 'login page covers expired banner, validation failure and successful redirect',
+  loginNoProviders: 'login page hides external provider buttons when none are configured',
   registration: 'registration page covers password strength, legal validation, success modal and login redirect',
+  registrationNoProviders: 'registration page hides external provider buttons when none are configured',
   forgotPassword: 'forgot password page covers validation and success state',
   resetPassword: 'reset password page covers missing token, validation and success state',
   socialLoginComplete: 'social login completion covers missing code, legal acceptance and redirect',
@@ -399,7 +401,8 @@ const pageStateMatrix = [
       { id: 'expired-and-social-banners', description: 'expired session and social error banners', coveredBy: [auditTests.login] },
       { id: 'password-toggle', description: 'password visibility toggle', coveredBy: [auditTests.login] },
       { id: 'invalid-credentials', description: 'invalid credentials error flow', coveredBy: [auditTests.login] },
-      { id: 'success-redirect', description: 'successful login redirect flow', coveredBy: [auditTests.login] }
+      { id: 'success-redirect', description: 'successful login redirect flow', coveredBy: [auditTests.login] },
+      { id: 'providers-hidden-when-unconfigured', description: 'social buttons hidden when backend exposes no providers', coveredBy: [auditTests.loginNoProviders] }
     ]
   },
   {
@@ -414,7 +417,8 @@ const pageStateMatrix = [
       { id: 'password-strength', description: 'password strength meter changes', coveredBy: [auditTests.registration] },
       { id: 'confirm-mismatch', description: 'confirm password mismatch', coveredBy: [auditTests.registration] },
       { id: 'legal-validation', description: 'privacy and terms validation', coveredBy: [auditTests.registration] },
-      { id: 'success-redirect', description: 'successful registration redirect', coveredBy: [auditTests.registration] }
+      { id: 'success-redirect', description: 'successful registration redirect', coveredBy: [auditTests.registration] },
+      { id: 'providers-hidden-when-unconfigured', description: 'social buttons hidden when backend exposes no providers', coveredBy: [auditTests.registrationNoProviders] }
     ]
   },
   {

@@ -396,7 +396,7 @@ Questa istruzione rende il seeder un vero job one-shot.
 In più lascia aperta la possibilità di rilancio manuale, ad esempio:
 
 ```bash
-docker compose run --rm seeder -- --reset-shows --force
+docker compose run --rm seeder --reset-shows --force
 ```
 
 ---
@@ -643,7 +643,7 @@ docker compose logs --no-color seeder
 Rilancio manuale del seeder:
 
 ```bash
-docker compose run --rm seeder -- --reset-shows --force
+docker compose run --rm seeder --reset-shows --force
 ```
 
 Restart backend senza perdere DB/media:

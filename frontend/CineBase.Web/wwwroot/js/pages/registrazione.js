@@ -37,6 +37,43 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const btnGoogle = document.getElementById('btn-google');
   const btnMicrosoft = document.getElementById('btn-microsoft');
+  const socialAuthSection = document.getElementById('social-auth-section');
+  const socialButtons = [
+    { provider: 'google', element: btnGoogle },
+    { provider: 'microsoft', element: btnMicrosoft }
+  ];
+
+  async function syncExternalProviderButtons() {
+    const availableProviders = new Set();
+
+    try {
+      const providers = await API.getExternalProviders();
+      (Array.isArray(providers) ? providers : []).forEach((provider) => {
+        const key = String(provider?.provider || '').trim().toLowerCase();
+        if (key) {
+          availableProviders.add(key);
+        }
+      });
+    } catch {
+      // Keep buttons hidden when the provider list cannot be loaded.
+    }
+
+    let visibleProviders = 0;
+    socialButtons.forEach(({ provider, element }) => {
+      if (!element) return;
+      const isVisible = availableProviders.has(provider);
+      element.hidden = !isVisible;
+      if (isVisible) {
+        visibleProviders += 1;
+      }
+    });
+
+    if (socialAuthSection) {
+      socialAuthSection.hidden = visibleProviders === 0;
+    }
+  }
+
+  void syncExternalProviderButtons();
 
   if (btnGoogle) {
     btnGoogle.addEventListener('click', () => {
