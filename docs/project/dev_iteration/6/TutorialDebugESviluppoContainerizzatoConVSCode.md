@@ -98,6 +98,77 @@ Questa distinzione è importante:
 - i servizi applicativi continuano a vivere nello stack Compose;
 - il servizio `playwright` esiste solo per i test browser automatizzati.
 
+## 4.1 Relazione Tra Devcontainer E Stack `docker compose`
+
+Il punto più importante da chiarire è questo: il `devcontainer` e lo stack `docker compose` non coincidono.
+
+Il `devcontainer` crea un container di sviluppo separato, chiamato logicamente `CineBase Dev`, che fornisce:
+
+- terminale Linux condiviso;
+- SDK .NET;
+- Node.js;
+- Docker CLI / Compose;
+- task e launch VS Code.
+
+Lo stack applicativo viene invece creato solo quando viene eseguito `docker compose` e comprende i servizi dell'applicazione:
+
+- `mariadb`
+- `mailpit`
+- `filmapi`
+- `seeder`
+- `cinebase-web`
+- opzionalmente `playwright` nel profilo `e2e`
+
+Quindi la relazione corretta non è:
+
+- "il devcontainer contiene già lo stack applicativo"
+
+ma questa:
+
+- il devcontainer è la postazione di lavoro;
+- `docker compose` è il meccanismo che crea e orchestra lo stack applicativo sul Docker host;
+- il devcontainer usa il Docker host per lanciare e gestire quello stack.
+
+In pratica:
+
+- dal terminale del devcontainer si può eseguire `docker compose up -d --build`;
+- quel comando non crea nuovi servizi dentro il devcontainer;
+- quel comando crea invece i container applicativi sullo stesso Docker host già usato dal repository.
+
+Effetto pratico:
+
+- il devcontainer può essere chiuso senza necessariamente spegnere lo stack Compose;
+- lo stack Compose può restare attivo anche se VS Code non è più aperto nel devcontainer;
+- il devcontainer non è un prerequisito tecnico assoluto per usare `docker compose`.
+
+## 4.2 Il Devcontainer È Opzionale, Non Obbligatorio
+
+Il `devcontainer` è un valore aggiunto operativo, non una dipendenza architetturale obbligatoria del progetto.
+
+Serve soprattutto quando si vuole:
+
+- evitare di installare o mantenere `.NET SDK`, Node.js e tool accessori direttamente sulla macchina host;
+- avere un ambiente di sviluppo condiviso e coerente tra sviluppatori;
+- usare task e launch VS Code già predisposte per debug backend e frontend.
+
+Il progetto però continua a funzionare anche senza `devcontainer`, perché lo stack applicativo resta basato su `docker compose`.
+
+Questo significa che sono validi entrambi i modelli:
+
+1. workflow con devcontainer:
+   - VS Code apre `CineBase Dev`;
+   - dal devcontainer si esegue `docker compose`;
+   - eventuale debug backend/frontend avviene con le launch config versionate.
+2. workflow host-only:
+   - il repository resta aperto sul filesystem host;
+   - i comandi `docker compose` vengono eseguiti direttamente dalla macchina host;
+   - si rinuncia al vantaggio del container di sviluppo condiviso, ma non alla possibilità di usare lo stack.
+
+Formula pratica:
+
+- `devcontainer` = comodità, isolamento toolchain e uniformità del team;
+- `docker compose` = baseline reale dell'applicazione, con o senza devcontainer.
+
 ---
 
 ## 5. Mappa Rapida Dei File Coinvolti
@@ -626,6 +697,12 @@ Durante il primo avvio il devcontainer:
 - esegue `dotnet restore CineBase.slnx`;
 - esegue `npm ci --prefix frontend/CineBase.Web`.
 
+Punto importante:
+
+- il devcontainer non esegue automaticamente `docker compose up -d --build` durante l'apertura;
+- in `.devcontainer/devcontainer.json` non esiste un lifecycle command che avvii l'intero stack applicativo;
+- l'apertura del devcontainer prepara la toolchain, ma non accende da sola `mariadb`, `filmapi`, `cinebase-web` o gli altri servizi.
+
 ## 9.3 Verifiche minime consigliate
 
 Nel terminale del devcontainer conviene eseguire:
@@ -644,6 +721,55 @@ Risultato atteso:
 - `docker compose` disponibile;
 - repository risolto come `/workspaces/CineBase`.
 
+## 9.4 Come parte davvero lo stack applicativo
+
+Lo stack applicativo può partire in tre modi distinti.
+
+### Modalità 1: comando manuale dal terminale del devcontainer
+
+Esempio:
+
+```bash
+docker compose --env-file ".env.docker.example" up -d --build
+```
+
+Questo è il caso più semplice:
+
+- il comando viene lanciato dal terminale del devcontainer;
+- Docker CLI parla con il Docker host;
+- i container applicativi vengono creati sul Docker host, non dentro il devcontainer.
+
+### Modalità 2: task VS Code versionate
+
+Le task `.vscode/tasks.json` possono avviare lo stack senza che il comando venga digitato a mano.
+
+Esempi:
+
+- `Compose: Up (standard)`
+- `Compose: Up (no seeder)`
+- `Compose: Up (E2E stack)`
+- `Compose: Up (backend debug in devcontainer)`
+
+In questo caso l'avvio non è automatico all'apertura del devcontainer, ma è comunque codificato nel repository e richiamabile da VS Code.
+
+### Modalità 3: launch config di debug
+
+Le launch config possono avviare indirettamente lo stack tramite `preLaunchTask`.
+
+Esempi:
+
+- `Backend: Debug in devcontainer`
+- `Frontend: Debug in devcontainer`
+
+In questo caso VS Code non esegue un semplice debug isolato del processo applicativo, ma prima prepara la topologia corretta usando le task versionate.
+
+Riassunto corretto:
+
+- apertura del devcontainer: non avvia automaticamente lo stack Compose;
+- task e launch VS Code: possono avviarlo in modo guidato;
+- terminale del devcontainer: può avviarlo su comando esplicito;
+- terminale host: può fare esattamente la stessa cosa senza passare dal devcontainer.
+
 ---
 
 ## 10. Tutte Le Modalità Di Lancio Supportate
@@ -652,6 +778,7 @@ Risultato atteso:
 
 | Modalità | File compose | File env | Profili | Quando ha senso |
 | --- | --- | --- | --- | --- |
+| workflow host-only standard | `docker-compose.yml` | `.env.docker.example` oppure fallback inline | nessuno | quando non si vuole usare il devcontainer e si accetta di lavorare direttamente dalla macchina host |
 | avvio rapido con fallback inline | `docker-compose.yml` | nessuno esplicito | nessuno | bootstrap veloce non documentale |
 | baseline committata | `docker-compose.yml` | `.env.docker.example` | nessuno | percorso standard raccomandato |
 | baseline + override locale | `docker-compose.yml` | `.env.docker.example` + `.env.docker` | nessuno | OAuth, SMTP reale, TMDB, porte diverse |
@@ -661,6 +788,28 @@ Risultato atteso:
 | stack pronto per E2E | `docker-compose.yml` + `docker-compose.e2e.yml` | `.env.docker.example` | nessuno | preparazione topologia browser-in-container |
 | esecuzione runner Playwright | `docker-compose.yml` + `docker-compose.e2e.yml` | `.env.docker.example` | `e2e` | smoke o suite browser containerizzata |
 | smoke completo FASE 7 | script PowerShell o Bash | `.env.docker.example` derivato e fuso con porte isolate | `e2e` internamente | simulazione clone-and-run riproducibile |
+
+## 10.1.1 Workflow host-only: supportato ma meno guidato
+
+Il repository continua a funzionare anche senza `devcontainer`.
+
+Questo significa che dalla macchina host si possono eseguire direttamente comandi come:
+
+```bash
+docker compose --env-file ".env.docker.example" up -d --build
+docker compose --env-file ".env.docker.example" ps --all
+docker compose --env-file ".env.docker.example" logs -f filmapi seeder cinebase-web
+```
+
+Questo workflow è corretto e supportato.
+
+La differenza rispetto al devcontainer è operativa, non architetturale:
+
+- con il devcontainer si ottiene una toolchain condivisa e isolata dall'host;
+- senza devcontainer si lavora direttamente sulla macchina host;
+- in entrambi i casi, la baseline dell'applicazione resta comunque `docker compose`.
+
+In pratica il devcontainer è un "di più" utile quando si vuole evitare di sporcare l'host o quando si vuole lavorare in un ambiente più uniforme, ma non è il motore che rende possibile lo stack applicativo.
 
 ## 10.2 Avvio rapido con fallback inline
 
@@ -1510,6 +1659,7 @@ Questo permette di capire subito quale `API_BASE_URL` e quale `MEDIA_BASE_URL` s
 
 | Scenario | Percorso consigliato |
 | --- | --- |
+| uso solo host senza devcontainer | esecuzione diretta da host di `docker compose --env-file ".env.docker.example" up -d --build` -> verifica di `ps --all`, endpoint di health e Mailpit |
 | onboarding o bootstrap standard | apertura del repository nel devcontainer -> `docker compose --env-file ".env.docker.example" up -d --build` -> verifica di `ps --all`, health endpoint e Mailpit |
 | feature backend | uso del devcontainer -> launch `Backend: Debug in devcontainer` -> suite backend -> eventuale smoke Compose |
 | feature frontend | uso del devcontainer -> launch `Frontend: Debug in devcontainer` -> browser host -> matrice browser -> eventuale suite containerizzata finale |
@@ -1523,8 +1673,8 @@ Questo permette di capire subito quale `API_BASE_URL` e quale `MEDIA_BASE_URL` s
 
 Il modo corretto di leggere e usare il repository oggi è questo:
 
-1. il `devcontainer` è l'ambiente condiviso di sviluppo;
-2. `docker compose` è la baseline dello stack applicativo;
+1. `docker compose` è la baseline dello stack applicativo, anche senza devcontainer;
+2. il `devcontainer` è l'ambiente condiviso di sviluppo consigliato, ma opzionale;
 3. gli override Compose cambiano topologia solo per casi precisi;
 4. VS Code usa task e launch versionate per rendere il workflow ripetibile;
 5. i test browser condivisi e affidabili passano dal runner Playwright containerizzato.
