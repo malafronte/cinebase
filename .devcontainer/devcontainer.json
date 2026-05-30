@@ -1,0 +1,81 @@
+{
+  "name": "CineBase Dev",
+  "image": "mcr.microsoft.com/dotnet/sdk:10.0",
+  "features": {
+    "ghcr.io/devcontainers/features/common-utils:2": {
+      "installZsh": false,
+      "installOhMyZsh": false,
+      "upgradePackages": false,
+      "username": "vscode"
+    },
+    "ghcr.io/devcontainers/features/node:1": {
+      "version": "20"
+    },
+    "ghcr.io/devcontainers/features/docker-outside-of-docker:1": {
+      "version": "latest",
+      "dockerDashComposeVersion": "latest",
+      "moby": true
+    }
+  },
+  "remoteUser": "vscode",
+  "runArgs": [
+    "--add-host=host.docker.internal:host-gateway"
+  ],
+  "mounts": [
+    "source=cinebase-devcontainer-nuget,target=/var/cache/devcontainer/nuget-packages,type=volume",
+    "source=cinebase-devcontainer-npm,target=/var/cache/devcontainer/npm-cache,type=volume"
+  ],
+  "containerEnv": {
+    "DOTNET_CLI_HOME": "/home/vscode",
+    "NUGET_PACKAGES": "/var/cache/devcontainer/nuget-packages",
+    "npm_config_cache": "/var/cache/devcontainer/npm-cache"
+  },
+  "remoteEnv": {
+    "LOCAL_WORKSPACE_FOLDER": "${localWorkspaceFolder}"
+  },
+  "forwardPorts": [
+    5000,
+    5001,
+    8025,
+    3307,
+    1025
+  ],
+  "portsAttributes": {
+    "5000": {
+      "label": "FilmAPI"
+    },
+    "5001": {
+      "label": "CineBase.Web"
+    },
+    "8025": {
+      "label": "Mailpit"
+    },
+    "3307": {
+      "label": "MariaDB debug host port",
+      "onAutoForward": "silent"
+    },
+    "1025": {
+      "label": "Mailpit SMTP debug port",
+      "onAutoForward": "silent"
+    }
+  },
+  "onCreateCommand": "sudo mkdir -p /var/cache/devcontainer/nuget-packages /var/cache/devcontainer/npm-cache /home/vscode/.nuget/NuGet && sudo chown -R vscode:vscode /var/cache/devcontainer /home/vscode/.nuget && git config --global --add safe.directory /workspaces/CineBase",
+  "postCreateCommand": "dotnet restore CineBase.slnx && npm ci --prefix frontend/CineBase.Web",
+  "postStartCommand": "sudo mkdir -p /var/cache/devcontainer/nuget-packages /var/cache/devcontainer/npm-cache /home/vscode/.nuget/NuGet && sudo chown -R vscode:vscode /var/cache/devcontainer /home/vscode/.nuget && git config --global --add safe.directory /workspaces/CineBase",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-dotnettools.csdevkit",
+        "ms-dotnettools.csharp",
+        "ms-azuretools.vscode-docker",
+        "ms-playwright.playwright",
+        "ms-vscode.powershell",
+        "bradlc.vscode-tailwindcss"
+      ],
+      "settings": {
+        "dotnet.defaultSolution": "CineBase.slnx",
+        "terminal.integrated.defaultProfile.linux": "bash"
+      }
+    }
+  }
+}

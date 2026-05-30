@@ -1,0 +1,55 @@
+# Override dedicato ai test browser containerizzati.
+#
+# Obiettivi:
+# - mantenere `docker-compose.yml` come baseline di sviluppo umano su host (`localhost:*`);
+# - riallineare `runtime-config.js` e CORS a URL risolvibili da un browser che gira dentro un container;
+# - aggiungere un runner Playwright versionato e riproducibile, senza dipendere da Edge/Chrome installati sulla macchina.
+
+services:
+  filmapi:
+    environment:
+      FRONTEND_PUBLIC_BASE_URL: "http://app.cinebase.test:8080"
+      CORS_ALLOWED_ORIGINS: "http://app.cinebase.test:8080,http://localhost:${CINEBASE_WEB_PUBLIC_PORT:-5001},http://127.0.0.1:${CINEBASE_WEB_PUBLIC_PORT:-5001}"
+      GOOGLE_OAUTH_REDIRECT_URI: "http://api.cinebase.test:8080/auth/external/google/callback"
+      MICROSOFT_OAUTH_REDIRECT_URI: "http://api.cinebase.test:8080/auth/external/microsoft/callback"
+    networks:
+      default:
+        aliases:
+          - api.cinebase.test
+
+  cinebase-web:
+    environment:
+      API_BASE_URL: "http://api.cinebase.test:8080/api"
+      MEDIA_BASE_URL: "http://api.cinebase.test:8080/media"
+    networks:
+      default:
+        aliases:
+          - app.cinebase.test
+
+  playwright:
+    profiles:
+      - e2e
+    build:
+      context: .
+      dockerfile: tests/frontend/Dockerfile
+    depends_on:
+      filmapi:
+        condition: service_healthy
+      cinebase-web:
+        condition: service_healthy
+    environment:
+      CINEBASE_ADMIN_EMAIL: ${ADMIN_SEED_EMAIL:-admin@cinebase.it}
+      CINEBASE_ADMIN_PASSWORD: ${ADMIN_SEED_PASSWORD:-Admin123!}
+      CINEBASE_PLAYWRIGHT_API_ORIGIN: http://api.cinebase.test:8080
+      CINEBASE_COMPOSE_BASE_URL: http://app.cinebase.test:8080
+      CINEBASE_PLAYWRIGHT_BASE_URL: http://app.cinebase.test:8080
+      CINEBASE_PLAYWRIGHT_OUTPUT_DIR: /workspace/artifacts/test-results
+      CINEBASE_SMOKE_UPLOAD_FILE: /workspace/tests/frontend/fixtures/screen.png
+      CINEBASE_USE_EXTERNAL_SERVER: "true"
+    volumes:
+      - type: bind
+        source: ${LOCAL_WORKSPACE_FOLDER:-.}/frontend/CineBase.Web/test-results
+        target: /workspace/artifacts/test-results
+    init: true
+    ipc: host
+    restart: "no"

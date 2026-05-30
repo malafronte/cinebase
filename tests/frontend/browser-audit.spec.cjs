@@ -3,7 +3,7 @@ const { test, expect } = require(require.resolve('playwright/test', {
   paths: [path.resolve(__dirname, '..', '..', 'frontend', 'CineBase.Web')]
 }));
 
-const API_ORIGIN = 'http://localhost:5000';
+const API_ORIGIN = process.env.CINEBASE_PLAYWRIGHT_API_ORIGIN || 'http://localhost:5000';
 const API_BASE_URL = `${API_ORIGIN}/api`;
 const FRONTEND_ORIGIN = process.env.CINEBASE_PLAYWRIGHT_BASE_URL || 'http://localhost:5101';
 

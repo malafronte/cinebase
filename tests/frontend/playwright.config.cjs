@@ -3,6 +3,7 @@ const path = require('path');
 
 const repoRoot = path.resolve(__dirname, '..', '..');
 const frontendRoot = path.resolve(repoRoot, 'frontend', 'CineBase.Web');
+const outputDir = process.env.CINEBASE_PLAYWRIGHT_OUTPUT_DIR || path.resolve(frontendRoot, 'test-results');
 const edgeExecutablePath = [
   process.env.CINEBASE_PLAYWRIGHT_EXECUTABLE_PATH,
   process.platform === 'win32' ? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe' : null
@@ -33,7 +34,7 @@ module.exports = {
     timeout: 5000
   },
   reporter: [['list']],
-  outputDir: path.resolve(frontendRoot, 'test-results'),
+  outputDir,
   use: {
     baseURL,
     browserName: 'chromium',

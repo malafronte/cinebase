@@ -1,6 +1,7 @@
 param(
     [string]$EnvFile = '.env.docker.example',
     [string]$ComposeFile = 'docker-compose.yml',
+    [string]$ComposeE2eFile = 'docker-compose.e2e.yml',
     [string]$ProjectName = 'cinebase-fase7-smoke',
     [string]$ReportPath = 'docs/project/dev_iteration/6/FASE7_ReportTestDockerCompose.md',
     [int]$FilmApiPort = 0,
@@ -197,6 +198,10 @@ if (-not (Test-Path -LiteralPath $ComposeFile)) {
     throw "Compose file not found: $ComposeFile"
 }
 
+if (-not (Test-Path -LiteralPath $ComposeE2eFile)) {
+    throw "Compose E2E file not found: $ComposeE2eFile"
+}
+
 if (-not (Test-Path -LiteralPath 'frontend/CineBase.Web')) {
     throw 'frontend/CineBase.Web not found.'
 }
@@ -205,12 +210,9 @@ if (-not (Test-Path -LiteralPath 'tests/frontend/docker-compose.smoke.spec.cjs')
     throw 'Playwright compose smoke spec not found.'
 }
 
-if (-not (Test-Path -LiteralPath 'frontend/CineBase.Web/node_modules/.bin/playwright.cmd')) {
-    throw 'Playwright CLI not found in frontend/CineBase.Web/node_modules. Run npm install in frontend/CineBase.Web before running the compose smoke.'
-}
-
 $envFilePath = (Resolve-Path -LiteralPath $EnvFile).Path
 $composeFilePath = (Resolve-Path -LiteralPath $ComposeFile).Path
+$composeE2eFilePath = (Resolve-Path -LiteralPath $ComposeE2eFile).Path
 $reportDirectory = Split-Path -Parent $ReportPath
 if (-not (Test-Path -LiteralPath $reportDirectory)) {
     throw "Report directory not found: $reportDirectory"
@@ -245,7 +247,8 @@ $mergedEnvFile = New-MergedEnvFile -BaseEnvFilePath $envFilePath -Overrides @{
 
 $uploadFile = (Resolve-Path -LiteralPath 'docs/project/dev_iteration/2/stitch_cinebase/landing_page_cinebase/screen.png').Path
 $registrationEmail = "compose-smoke-$([Guid]::NewGuid().ToString('N').Substring(0, 12))@cinebase.test"
-$composeArgs = @('-p', $ProjectName, '--env-file', $mergedEnvFile, '-f', $composeFilePath)
+$composeArgs = @('-p', $ProjectName, '--env-file', $mergedEnvFile, '-f', $composeFilePath, '-f', $composeE2eFilePath)
+$composeE2eArgs = @('-p', $ProjectName, '--env-file', $mergedEnvFile, '-f', $composeFilePath, '-f', $composeE2eFilePath, '--profile', 'e2e')
 $healthUri = "$apiBaseUrl/health/ready"
 $frontendHealthUri = "$frontendBaseUrl/healthz"
 $adminEmail = 'admin@cinebase.it'
@@ -366,38 +369,9 @@ try {
     }
     $showsAfterReseed = [int](Invoke-JsonGet -Uri "$apiBaseUrl/shows?page=1&pageSize=1").totalCount
 
-    $playwrightEnv = @{
-        CINEBASE_COMPOSE_BASE_URL = $frontendBaseUrl
-        CINEBASE_ADMIN_EMAIL = $adminEmail
-        CINEBASE_ADMIN_PASSWORD = $adminPassword
-        CINEBASE_PLAYWRIGHT_BASE_URL = $frontendBaseUrl
-        CINEBASE_SMOKE_UPLOAD_FILE = $uploadFile
-        CINEBASE_USE_EXTERNAL_SERVER = 'true'
-    }
-
-    $previousEnv = @{}
-    foreach ($entry in $playwrightEnv.GetEnumerator()) {
-        $previousEnv[$entry.Key] = [Environment]::GetEnvironmentVariable($entry.Key)
-        [Environment]::SetEnvironmentVariable($entry.Key, $entry.Value)
-    }
-
-    try {
-        $playwrightCli = (Resolve-Path -LiteralPath 'frontend/CineBase.Web/node_modules/.bin/playwright.cmd').Path
-        Push-Location -LiteralPath 'tests/frontend'
-        try {
-            & $playwrightCli test -c 'playwright.config.cjs' 'docker-compose.smoke.spec.cjs'
-            if ($LASTEXITCODE -ne 0) {
-                throw "Playwright compose smoke failed with exit code $LASTEXITCODE"
-            }
-        }
-        finally {
-            Pop-Location
-        }
-    }
-    finally {
-        foreach ($entry in $playwrightEnv.GetEnumerator()) {
-            [Environment]::SetEnvironmentVariable($entry.Key, $previousEnv[$entry.Key])
-        }
+    docker compose @composeE2eArgs run --rm --build playwright
+    if ($LASTEXITCODE -ne 0) {
+        throw "Playwright compose smoke failed with exit code $LASTEXITCODE"
     }
 
     $composePs = docker compose @composeArgs ps --all
@@ -423,14 +397,14 @@ try {
         '',
         '- Repository: `CineBase`',
         ('- Branch: `' + $branchName + '`'),
-        '- Compose file: `docker-compose.yml`',
+        '- Compose file: `docker-compose.yml` + `docker-compose.e2e.yml`',
         ('- Env file base: `' + $EnvFile + '`'),
         ('- Project name isolato: `' + $ProjectName + '`'),
         ('- Porte smoke isolate: backend `http://localhost:' + $resolvedFilmApiPort + '`, frontend `http://localhost:' + $resolvedFrontendPort + '`, Mailpit `http://localhost:' + $resolvedMailpitPort + '`'),
         '',
         '## Sintesi',
         '',
-        '- Simulazione clone-and-run eseguita con reset completo volumi e rebuild dello stack.',
+        '- Simulazione clone-and-run eseguita con reset completo volumi, rebuild dello stack e profilo browser containerizzato dedicato.',
         ('- Tempo bootstrap fino a backend `ready` e frontend `/healthz`: **' + $bootstrapSeconds + ' s**.'),
         ('- Home pubblica raggiungibile: **' + $homeOk + '**.'),
         ('- Catalogo seedato disponibile: **' + $filmsCount + ' film**.'),
@@ -462,7 +436,7 @@ try {
         '',
         '## Osservazioni',
         '',
-        '- La simulazione conferma il percorso `clone repository -> docker compose up -d --build` come bootstrap locale usabile.',
+        '- La simulazione conferma il percorso `clone repository -> docker compose up -d --build` come baseline locale usabile; lo smoke browser usa l''override `docker-compose.e2e.yml` per rendere il browser completamente containerizzato e riproducibile.',
         '- Per rendere F7-8 verificabile end-to-end è stato necessario allineare la UI login/registrazione alla lista provider realmente esposta dal backend.',
         '- L''ordine osservato resta coerente con la FASE 6: backend `ready` prima del job `seeder`, frontend dopo il completamento del one-shot.',
         '',

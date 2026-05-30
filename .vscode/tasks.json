@@ -1,0 +1,322 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Backend: Build",
+      "type": "process",
+      "command": "dotnet",
+      "args": [
+        "build",
+        "backend/FilmAPI/FilmAPI.csproj",
+        "--no-restore"
+      ],
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Frontend: Build",
+      "type": "process",
+      "command": "dotnet",
+      "args": [
+        "build",
+        "frontend/CineBase.Web/CineBase.Web.csproj",
+        "--no-restore"
+      ],
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Frontend: Build assets",
+      "type": "process",
+      "command": "npm",
+      "args": [
+        "--prefix",
+        "frontend/CineBase.Web",
+        "run",
+        "build:assets"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Backend: Test",
+      "type": "process",
+      "command": "dotnet",
+      "args": [
+        "test",
+        "tests/backend/FilmAPI.Tests.csproj",
+        "--no-restore"
+      ],
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Frontend: Browser matrix",
+      "type": "process",
+      "command": "npm",
+      "args": [
+        "--prefix",
+        "frontend/CineBase.Web",
+        "run",
+        "test:browser:matrix"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Compose: Up (standard)",
+      "type": "process",
+      "command": "docker",
+      "args": [
+        "compose",
+        "--env-file",
+        ".env.docker.example",
+        "up",
+        "-d",
+        "--build"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Compose: Up (no seeder)",
+      "type": "process",
+      "command": "docker",
+      "args": [
+        "compose",
+        "-f",
+        "docker-compose.yml",
+        "-f",
+        "docker-compose.no-seeder.yml",
+        "--env-file",
+        ".env.docker.example",
+        "up",
+        "-d",
+        "--build"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Compose: Up (backend debug in devcontainer)",
+      "type": "process",
+      "command": "docker",
+      "args": [
+        "compose",
+        "-f",
+        "docker-compose.yml",
+        "-f",
+        "docker-compose.debug.devcontainer-backend.yml",
+        "--env-file",
+        ".env.docker.example",
+        "up",
+        "-d",
+        "--build"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Compose: Up (E2E stack)",
+      "type": "process",
+      "command": "docker",
+      "args": [
+        "compose",
+        "-f",
+        "docker-compose.yml",
+        "-f",
+        "docker-compose.e2e.yml",
+        "--env-file",
+        ".env.docker.example",
+        "up",
+        "-d",
+        "--build"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Compose: Stop FilmAPI",
+      "type": "process",
+      "command": "docker",
+      "args": [
+        "compose",
+        "-f",
+        "docker-compose.yml",
+        "-f",
+        "docker-compose.debug.devcontainer-backend.yml",
+        "--env-file",
+        ".env.docker.example",
+        "stop",
+        "filmapi"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Compose: Start FilmAPI",
+      "type": "process",
+      "command": "docker",
+      "args": [
+        "compose",
+        "-f",
+        "docker-compose.yml",
+        "-f",
+        "docker-compose.debug.devcontainer-backend.yml",
+        "--env-file",
+        ".env.docker.example",
+        "start",
+        "filmapi"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Compose: Stop CineBase.Web",
+      "type": "process",
+      "command": "docker",
+      "args": [
+        "compose",
+        "--env-file",
+        ".env.docker.example",
+        "stop",
+        "cinebase-web"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Compose: Start CineBase.Web",
+      "type": "process",
+      "command": "docker",
+      "args": [
+        "compose",
+        "--env-file",
+        ".env.docker.example",
+        "start",
+        "cinebase-web"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Compose: Down (standard)",
+      "type": "process",
+      "command": "docker",
+      "args": [
+        "compose",
+        "--env-file",
+        ".env.docker.example",
+        "down",
+        "--remove-orphans"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Compose: Down (E2E stack)",
+      "type": "process",
+      "command": "docker",
+      "args": [
+        "compose",
+        "-f",
+        "docker-compose.yml",
+        "-f",
+        "docker-compose.e2e.yml",
+        "--env-file",
+        ".env.docker.example",
+        "down",
+        "--remove-orphans"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Compose: Prepare backend debug (devcontainer)",
+      "dependsOrder": "sequence",
+      "dependsOn": [
+        "Compose: Up (backend debug in devcontainer)",
+        "Compose: Stop FilmAPI"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Compose: Prepare frontend debug (devcontainer)",
+      "dependsOrder": "sequence",
+      "dependsOn": [
+        "Compose: Up (standard)",
+        "Compose: Stop CineBase.Web"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Backend: Prepare debug in devcontainer",
+      "dependsOrder": "sequence",
+      "dependsOn": [
+        "Backend: Build",
+        "Compose: Prepare backend debug (devcontainer)"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Frontend: Prepare debug in devcontainer",
+      "dependsOrder": "sequence",
+      "dependsOn": [
+        "Frontend: Build assets",
+        "Frontend: Build",
+        "Compose: Prepare frontend debug (devcontainer)"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Playwright: Compose smoke (container)",
+      "dependsOrder": "sequence",
+      "dependsOn": [
+        "Compose: Up (E2E stack)"
+      ],
+      "type": "process",
+      "command": "docker",
+      "args": [
+        "compose",
+        "-f",
+        "docker-compose.yml",
+        "-f",
+        "docker-compose.e2e.yml",
+        "--env-file",
+        ".env.docker.example",
+        "--profile",
+        "e2e",
+        "run",
+        "--rm",
+        "--build",
+        "playwright"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Playwright: Browser suite (container)",
+      "dependsOrder": "sequence",
+      "dependsOn": [
+        "Compose: Up (E2E stack)",
+        "Frontend: Browser matrix"
+      ],
+      "type": "process",
+      "command": "docker",
+      "args": [
+        "compose",
+        "-f",
+        "docker-compose.yml",
+        "-f",
+        "docker-compose.e2e.yml",
+        "--env-file",
+        ".env.docker.example",
+        "--profile",
+        "e2e",
+        "run",
+        "--rm",
+        "--build",
+        "playwright",
+        "test",
+        "-c",
+        "playwright.config.cjs",
+        "browser-audit.spec.cjs"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Compose smoke: PowerShell",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-File",
+        "scripts/docker/compose-smoke.ps1"
+      ],
+      "problemMatcher": []
+    }
+  ]
+}

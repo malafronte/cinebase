@@ -12,7 +12,7 @@ Data aggiornamento: 2026-05-30
 
 ## Pianificazione successiva
 
-- **Iterazione 6** pianificata in `docs/project/dev_iteration/6/PianoDiLavoro.md` (13 fasi: containerizzazione e deployment ACA; piano definitivo consolidato da 3 proposte con verifica sul codice reale)
+- **Iterazione 6** pianificata in `docs/project/dev_iteration/6/PianoDiLavoro.md` (ora estesa con FASE 7.1 su devcontainer, workflow VS Code container-first e runner Playwright containerizzato)
 - Chiusura FASE 0 6 in `docs/project/dev_iteration/6/FASE0_AnalisiArchitetturaleEChiusuraDecisioni.md`
 - Tutorial auth multi-container, refresh cookie e antiforgery con diagrammi Mermaid compatibili con anteprima in `docs/project/dev_iteration/6/TutorialAuthMultiContainerCookieRefreshEAntiforgery.md`
 - Tutorial passo passo del Dockerfile backend FASE 1 in `docs/project/dev_iteration/6/TutorialDockerfileFilmAPI_PassoPasso.md`
@@ -22,9 +22,13 @@ Data aggiornamento: 2026-05-30
 - Tutorial complementare FASE 6 su modifiche codice container-aware e opzioni operative `docker compose` in `docs/project/dev_iteration/6/TutorialFASE6_ModificheCodiceEOpzioniDockerCompose.md`
 - Chiusura FASE 7 con report smoke reale in `docs/project/dev_iteration/6/FASE7_ReportTestDockerCompose.md`
 - Inventario script/test containerizzati in `docs/project/dev_iteration/6/InventarioScriptTestEVerificheContainerizzate.md`
-- Tutorial debug e sviluppo containerizzato con VS Code in `docs/project/dev_iteration/6/TutorialDebugESviluppoContainerizzatoConVSCode.md`
+- Tutorial debug e sviluppo containerizzato con VS Code in `docs/project/dev_iteration/6/TutorialDebugESviluppoContainerizzatoConVSCode.md`, ora esteso come guida operativa principale passo per passo per `devcontainer`, task VS Code, override Compose, debug, smoke e test browser
+- Studio di fattibilità e decisioni Dev Containers in `docs/project/dev_iteration/6/StudioDevContainerEWorkflowVSCode.md`
 - Smoke versionati FASE 7: `scripts/docker/compose-smoke.ps1`, `scripts/docker/compose-smoke.sh`, `tests/frontend/docker-compose.smoke.spec.cjs`
 - Override compose opzionale senza `seeder` per bootstrap minimale in `docker-compose.no-seeder.yml`
+- Override E2E con Playwright containerizzato in `docker-compose.e2e.yml`
+- Override debug backend dal devcontainer in `docker-compose.debug.devcontainer-backend.yml`
+- Devcontainer condiviso e workflow VS Code versionati in `.devcontainer/devcontainer.json`, `.vscode/tasks.json`, `.vscode/launch.json`, `.vscode/extensions.json`
 - Nel tutorial FASE 6 è ora documentato anche lo scenario `no-seeder + OAuth + email reale + TMDB` per import manuale film dal backoffice admin
 - Iterazione 5.3 pianificata in `docs/project/dev_iteration/5.3/PianoDiLavoro.md`
 - Chiusura requisiti e threat model 5.3 in `docs/project/dev_iteration/5.3/FASE0_ChiusuraRequisitiEThreatModel.md`
@@ -87,6 +91,7 @@ Riferimenti architetturali 5.2 che restano autorevoli:
 | FASE 5 - `.env.docker.example` e normalizzazione configurazione | **Completata** | 2026-05-29 | Creato `.env.docker.example` root-level con baseline locale realmente eseguibile e sezioni per DB, JWT, URL/CORS, seed, email locale, OAuth e Stripe opzionali; `.gitignore` aggiornato per ignorare `.env.docker` ma tracciare `.env.docker.example`; `docker-compose.yml` normalizzato con env residue riallineate a `${VAR:-default}` e strategia di override esplicita via `docker compose --env-file .env.docker.example --env-file .env.docker ...`; `backend/.env.example` allineato a `SEED_SOURCE_MODE`, retry DB e baseline `mailpit`, ora consumati realmente dalla FASE 6 |
 | FASE 6 - Adattamento codice per container | **Completata** | 2026-05-29 | Backend container-aware con caricamento `.env` opzionale, bootstrap `MigrateAsync()` -> `DataSeeder.SeedAsync()` con retry e `GET /api/health/ready`; frontend con `runtime-config.js` dinamico e `/healthz`; supporto SMTP locale `mailpit` no-auth/plaintext; provider OAuth esposti solo se configurati; seeder con retry DB. Verifiche eseguite: `dotnet build` **OK**, `dotnet test tests/backend/FilmAPI.Tests.csproj --no-restore` **577/577 PASS**, `docker compose --env-file .env.docker.example config` **OK**, `docker compose --env-file .env.docker.example up -d --build` **OK**, smoke `health/ready`, `/healthz`, `runtime-config.js`, provider list ed email su Mailpit **OK**; disponibile anche override opzionale `docker-compose.no-seeder.yml` per avvio minimale senza catalogo seedato; tutorial complementare: `TutorialFASE6_ModificheCodiceEOpzioniDockerCompose.md` |
 | FASE 7 - Test docker-compose e simulazione clone | **Completata** | 2026-05-30 | Smoke end-to-end versionati PowerShell + Bash con porte isolate, report reale clone-and-run, Playwright contro stack compose, persistenza upload, Mailpit, baseline OAuth vuota e reset finale `down -v` + `up -d` verificati; deliverable aggiuntivi: inventario script/test containerizzati e tutorial VS Code |
+| FASE 7.1 - Devcontainer e workflow VS Code container-first | **Completata** | 2026-05-30 | Devcontainer condiviso validato con `@devcontainers/cli` (.NET 10, Node 20, Docker Compose); task/launch VS Code versionati; override `docker-compose.e2e.yml` con runner Playwright containerizzato same-site (`app.cinebase.test` / `api.cinebase.test`); smoke FASE 7 rieseguito con browser completamente containerizzato **OK**; validator browser matrix verificato **OK** anche nel devcontainer dopo hardening CRLF-safe del rilevamento file modificati; guida operativa principale VS Code/devcontainer ampliata con spiegazione dettagliata di container, file, modalità di lancio, debug e operazioni quotidiane |
 | FASE 8 - Infrastruttura Azure di base | **Pianificata** | — | ACR, Managed Identity, ACA Environment, Storage, Azure Files, manifest YAML versionati |
 | FASE 9 - MariaDB su ACA | **Pianificata** | — | Container app interna, utente applicativo dedicato, storage persistente |
 | FASE 10 - FilmAPI e seeder su ACA | **Pianificata** | — | Backend pubblico auto-migrante, job seeder, secret mapping, media share |

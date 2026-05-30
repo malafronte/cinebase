@@ -2,6 +2,42 @@
 
 ## 2026-05-30
 
+### Iterazione 6 - FASE 7.1 completata: devcontainer condiviso, workflow VS Code container-first e Playwright browser containerizzato
+
+#### Added - Devcontainer e workflow condivisi
+- `.devcontainer/devcontainer.json`: nuovo devcontainer condiviso basato su `.NET SDK 10`, `Node 20` e `docker-outside-of-docker`, con cache persistenti, porte forwardate e `git safe.directory` configurato per il workspace montato.
+- `.vscode/tasks.json`, `.vscode/launch.json`, `.vscode/extensions.json`: task e launch config condivise per bootstrap stack, debug backend/frontend dal devcontainer, smoke compose e suite browser containerizzata.
+- `docs/project/dev_iteration/6/StudioDevContainerEWorkflowVSCode.md`: studio dettagliato di fattibilità, decisioni architetturali, implicazioni e limiti residui dell'adozione Dev Containers su CineBase.
+
+#### Added - Topologia E2E browser riproducibile
+- `docker-compose.e2e.yml`: nuovo override per test browser containerizzati con servizio `playwright`, URL runtime browser-visible riallineati e alias same-site `app.cinebase.test` / `api.cinebase.test` compatibili con l'auth reale dell'app.
+- `tests/frontend/Dockerfile`: nuova immagine Playwright versionata `mcr.microsoft.com/playwright:v1.60.0-noble`, con `npm ci` frontend e fixture upload incluse.
+- `docker-compose.debug.devcontainer-backend.yml`: override condiviso per debug backend dal devcontainer con esposizione host di MariaDB `3307` e SMTP Mailpit `1025`.
+
+#### Changed - Smoke FASE 7 e documentazione riallineati alla nuova architettura
+- `scripts/docker/compose-smoke.ps1` e `scripts/docker/compose-smoke.sh`: lo step browser usa ora il servizio `playwright` containerizzato tramite `docker-compose.e2e.yml`; rimosso il workaround WSL -> Windows PowerShell -> `playwright.cmd` dal percorso condiviso principale.
+- `tests/frontend/playwright.config.cjs`: `outputDir` configurabile via `CINEBASE_PLAYWRIGHT_OUTPUT_DIR`, così il runner containerizzato può scrivere gli artefatti nel workspace.
+- `tests/frontend/browser-audit.spec.cjs`: l'origine API è ora parametrizzabile via `CINEBASE_PLAYWRIGHT_API_ORIGIN`, necessaria per esecuzione verso backend browser-visible non `localhost`.
+- `docs/project/dev_iteration/6/TutorialDebugESviluppoContainerizzatoConVSCode.md`: riscritto e ampliato come guida operativa principale del workflow locale, con spiegazione passo per passo di container, file di configurazione, task VS Code, modalità di lancio, debug backend/frontend, Playwright containerizzato, smoke script ed esempi PowerShell/Bash.
+- `docs/project/dev_iteration/6/TutorialFASE6_ModificheCodiceEOpzioniDockerCompose.md`: riallineato come documento di razionale tecnico FASE 6, complementare alla nuova guida operativa principale e coerente nel tono con il resto della documentazione.
+- `docs/project/dev_iteration/6/InventarioScriptTestEVerificheContainerizzate.md`: inventario aggiornato con runner Playwright containerizzato e nuovi file di supporto.
+- `docs/project/dev_iteration/6/PianoDiLavoro.md` e `docs/project/status.md`: FASE 7.1 marcata completata con esito reale e limiti residui documentati.
+
+#### Verified
+- `docker compose -f docker-compose.yml -f docker-compose.e2e.yml --env-file .env.docker.example config`: **OK**.
+- `docker compose -f docker-compose.yml -f docker-compose.e2e.yml --env-file .env.docker.example --profile e2e build playwright`: **OK**.
+- `docker compose -f docker-compose.yml -f docker-compose.debug.devcontainer-backend.yml --env-file .env.docker.example config`: **OK**.
+- `bash -n scripts/docker/compose-smoke.sh`: **OK**.
+- parse JSON di `.devcontainer/devcontainer.json`, `.vscode/tasks.json`, `.vscode/launch.json`, `.vscode/extensions.json`: **OK**.
+- `pwsh -File scripts/docker/compose-smoke.ps1`: smoke FASE 7 rieseguito con Playwright completamente containerizzato **OK**; report aggiornato con bootstrap `52.1 s`, `50 film`, `7968 show`, provider OAuth baseline `0`.
+- `npx -y @devcontainers/cli up --workspace-folder .`: **OK**.
+- `npx -y @devcontainers/cli exec --workspace-folder . dotnet --info`: **OK**.
+- `npx -y @devcontainers/cli exec --workspace-folder . node --version`: **OK**.
+- `npx -y @devcontainers/cli exec --workspace-folder . docker compose version`: **OK**.
+- `npx -y @devcontainers/cli exec --workspace-folder . sh -lc "cd /workspaces/CineBase && git rev-parse --show-toplevel"`: **OK**.
+- `tests/frontend/validate-browser-audit-matrix.cjs`: rilevazione dei file pagina modificati resa robusta anche nel devcontainer su workspace Windows bind-mounted, usando `git diff --numstat --ignore-cr-at-eol` per ignorare il rumore CRLF-only.
+- `npx -y @devcontainers/cli exec --workspace-folder . sh -lc "cd /workspaces/CineBase && npm --prefix frontend/CineBase.Web run test:browser:matrix"`: **OK** anche dentro il devcontainer; verificato che la guardrail della matrice continua a segnalare solo modifiche reali, non differenze di line ending tra host Windows e Git Linux nel container.
+
 ### Iterazione 6 - FASE 7 completata: smoke `docker compose` clone-and-run, report reale e supporto Bash/WSL
 
 #### Added - Deliverable FASE 7 e documentazione operativa

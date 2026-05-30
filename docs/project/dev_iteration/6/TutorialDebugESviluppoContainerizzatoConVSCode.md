@@ -1,442 +1,1540 @@
 # Tutorial Debug E Sviluppo Containerizzato Con VS Code
 
-## Scopo
+Data: 2026-05-30
+Stato: guida operativa principale per sviluppo locale, debug e test browser dopo la FASE 7.1
 
-Questo tutorial spiega come proseguire lo sviluppo di CineBase dopo il passaggio a una topologia locale containerizzata, mantenendo `docker compose` e gli script versionati come percorso standard, ma chiarendo anche come usare VS Code in modo efficace per debug e sviluppo ibrido host + container.
+---
 
-## Principio guida
+## 1. Scopo
 
-La scelta predefinita resta:
+Questo documento è la guida operativa principale di CineBase per il lavoro locale con VS Code dopo l'introduzione del `devcontainer` condiviso, degli override `docker compose` versionati e del runner Playwright containerizzato.
+
+L'obiettivo è spiegare in modo pratico e completo:
+
+- come si combinano `docker compose`, `devcontainer` e task VS Code;
+- cosa fa ogni container coinvolto nello sviluppo locale;
+- cosa fa ogni file di configurazione realmente usato dal repository;
+- quali modalità di lancio sono supportate oggi;
+- come si eseguono bootstrap, debug backend, debug frontend, smoke e test browser riproducibili;
+- quali operazioni quotidiane sono previste e quali invece appartengono a scenari particolari.
+
+Questo tutorial integra in un unico flusso operativo le decisioni architetturali chiuse tra FASE 6 e FASE 7.1.
+
+---
+
+## 2. Relazione Con Gli Altri Documenti
+
+Questo documento non sostituisce ogni altro materiale del repository: ne diventa però il punto di ingresso operativo principale.
+
+| Documento | Ruolo | Quando serve davvero |
+| --- | --- | --- |
+| `TutorialDebugESviluppoContainerizzatoConVSCode.md` | guida operativa completa | quando serve lavorare ogni giorno su CineBase con `devcontainer`, `docker compose`, task VS Code, smoke script e test browser |
+| `TutorialDockerComposeCineBase_PassoPasso.md` | lettura commentata del `docker-compose.yml` | quando serve capire il file Compose quasi riga per riga |
+| `TutorialFASE6_ModificheCodiceEOpzioniDockerCompose.md` | spiegazione delle modifiche di codice e dei motivi architetturali introdotti in FASE 6 | quando serve capire perché il bootstrap oggi funziona in questo modo |
+| `StudioDevContainerEWorkflowVSCode.md` | studio di fattibilità e decisioni architetturali | quando serve il contesto decisionale, non il flusso operativo |
+
+In sintesi:
+
+- questo documento è la guida di utilizzo;
+- `TutorialDockerComposeCineBase_PassoPasso.md` è la guida di lettura del Compose;
+- `TutorialFASE6_ModificheCodiceEOpzioniDockerCompose.md` è il documento di razionale tecnico.
+
+---
+
+## 3. Principi Architetturali Da Tenere Fissi
+
+Il repository oggi segue questi principi, che conviene leggere come regole operative e non come preferenze stilistiche:
+
+1. `docker compose` resta la sorgente di verità dello stack applicativo.
+2. Il `devcontainer` non sostituisce lo stack applicativo: fornisce toolchain, terminale condiviso, task e debug.
+3. Gli override Compose servono a cambiare topologia solo quando esiste un bisogno reale:
+   - `docker-compose.no-seeder.yml` per partire senza popolamento snapshot/live;
+   - `docker-compose.debug.devcontainer-backend.yml` per esporre DB e SMTP all'host durante il debug backend dal devcontainer;
+   - `docker-compose.e2e.yml` per usare un browser dentro container in modo riproducibile.
+4. Il browser host resta utile per debug manuale e ispezione visuale.
+5. Il browser containerizzato è il percorso condiviso raccomandato per smoke e test browser riproducibili.
+
+Il comando baseline resta questo:
 
 ```bash
 docker compose --env-file ".env.docker.example" up -d --build
 ```
 
-Questo è il percorso più coerente con la documentazione esistente, con gli smoke FASE 6/7 e con la compatibilità verso ambienti diversi dalla macchina dello sviluppatore.
+---
 
-VS Code e le estensioni container/debug vanno usati come supporto operativo, non come sostituzione del flusso standard.
+## 4. Topologia Complessiva
 
-## Stato reale del repository oggi
+La topologia reale non è un solo container, ma una combinazione di livelli distinti.
 
-- il backend gira in container come `filmapi` e pubblica `http://localhost:5000`.
-- il frontend gira in container come `cinebase-web` e pubblica `http://localhost:5001`.
-- il database MariaDB gira in container interno e non è esposto di default sull'host.
-- Mailpit espone la UI su `http://localhost:8025`, ma la porta SMTP `1025` non è esposta di default verso l'host.
-- il repository non contiene oggi una configurazione `.vscode/launch.json`, `.vscode/tasks.json` o `.devcontainer/` già pronta.
+```text
+Host (Windows / macOS / Linux)
+|
+|-- VS Code
+|   |
+|   |-- Devcontainer "CineBase Dev"
+|       |-- .NET SDK 10
+|       |-- Node.js 20
+|       |-- Docker CLI / Compose
+|       |-- task e launch condivise
+|
+|-- Docker host / Docker Desktop
+    |
+    |-- Stack standard Compose
+    |   |-- mariadb
+    |   |-- mailpit
+    |   |-- filmapi
+    |   |-- seeder
+    |   |-- cinebase-web
+    |
+    |-- Stack E2E Compose
+        |-- stessi servizi applicativi dello stack standard
+        |-- override URL/CORS same-site
+        |-- servizio playwright nel profilo e2e
+```
 
-Questo significa che:
+Questa distinzione è importante:
 
-- il flusso standard è già coperto bene da `docker compose`.
-- il debug passo-passo dal solo host richiede una piccola topologia di supporto quando il processo host deve parlare con servizi che nel compose non sono pubblicati.
+- il `devcontainer` è l'ambiente di sviluppo condiviso;
+- i servizi applicativi continuano a vivere nello stack Compose;
+- il servizio `playwright` esiste solo per i test browser automatizzati.
 
-## Strumenti consigliati in VS Code
+---
 
-- C# Dev Kit oppure estensione C# ufficiale.
-- Docker o Container Tools.
-- Dev Containers solo se vuoi esplorare i container dall'interno; non è una dipendenza del flusso standard.
-- debugger JavaScript integrato di VS Code per browser Edge/Chrome.
+## 5. Mappa Rapida Dei File Coinvolti
 
-## Flussi di lavoro consigliati
+| File | Ruolo operativo |
+| --- | --- |
+| `.devcontainer/devcontainer.json` | definisce l'ambiente di sviluppo condiviso aperto da VS Code nel container |
+| `.vscode/extensions.json` | raccomanda le estensioni necessarie o utili al workflow |
+| `.vscode/tasks.json` | centralizza build, test, bootstrap Compose, smoke e preparazione del debug |
+| `.vscode/launch.json` | definisce i due flussi di debug supportati dal devcontainer |
+| `docker-compose.yml` | baseline dello stack locale reale |
+| `docker-compose.no-seeder.yml` | override per partire senza job `seeder` |
+| `docker-compose.debug.devcontainer-backend.yml` | override per esporre MariaDB e SMTP all'host durante il debug backend |
+| `docker-compose.e2e.yml` | override per topologia browser-in-container e servizio `playwright` |
+| `.env.docker.example` | baseline Docker committata, realmente eseguibile |
+| `.env.docker` | override locale opzionale non tracciato |
+| `tests/frontend/Dockerfile` | immagine versionata del runner Playwright |
+| `tests/frontend/playwright.config.cjs` | configurazione Playwright per modalità locale o server esterno |
+| `tests/frontend/validate-browser-audit-matrix.cjs` | guardrail di copertura della matrice browser |
+| `scripts/docker/compose-smoke.ps1` | smoke end-to-end PowerShell con porte isolate e report markdown |
+| `scripts/docker/compose-smoke.sh` | smoke end-to-end Bash equivalente |
+| `.dockerignore` | filtra il build context e riapre solo gli input necessari al runner E2E |
 
-## 1. Modalità standard: tutto in container
+---
 
-Usala quando vuoi:
+## 6. Cosa Fa Ogni Container E Ogni Servizio
 
-- riprodurre il comportamento reale documentato.
-- verificare bootstrap completo, seed, email locale, persistenza media.
-- fare smoke o troubleshooting di primo livello.
+### 6.1 Vista sintetica
 
-Comandi consigliati:
+| Servizio o container | Dove è definito | Porte host | Persistenza | Ruolo reale |
+| --- | --- | --- | --- | --- |
+| `mariadb` | `docker-compose.yml` | nessuna nello stack standard; `3307` solo nell'override debug backend | volume `mariadb-data` | database locale persistente |
+| `mailpit` | `docker-compose.yml` | `8025` per UI; `1025` solo nell'override debug backend | nessuna | catcher email locale e SMTP di sviluppo |
+| `filmapi` | `docker-compose.yml` | `5000` | volume `media-uploads` per le copertine | backend pubblico locale, bootstrap DB, API, auth, media |
+| `seeder` | `docker-compose.yml` | nessuna | nessuna | job one-shot snapshot/live che popola il catalogo |
+| `cinebase-web` | `docker-compose.yml` | `5001` | nessuna | frontend pubblico locale con `runtime-config.js` dinamico |
+| `playwright` | `docker-compose.e2e.yml` | nessuna | bind mount sugli artefatti `test-results` | runner browser containerizzato per smoke e suite E2E |
+| `CineBase Dev` | `.devcontainer/devcontainer.json` | forward delle porte 5000, 5001, 8025, 3307, 1025 | cache NuGet/npm su volumi dedicati | toolchain condivisa per sviluppo e debug |
+
+### 6.2 `mariadb`
+
+`mariadb` è il database persistente dello stack locale.
+
+Caratteristiche principali:
+
+- usa immagine `mariadb:10.11`;
+- salva i dati nel volume named `mariadb-data`;
+- nello stack standard non espone alcuna porta verso l'host;
+- viene esposto su `3307` solo quando serve il debug backend dal devcontainer.
+
+Effetto pratico:
+
+- lo stack standard è più vicino a una topologia reale, perché il DB non è pubblico sull'host;
+- durante il debug backend dal devcontainer si rende però necessario esporre MariaDB, perché il processo `FilmAPI.dll` gira nel devcontainer e non nel container `filmapi`.
+
+### 6.3 `mailpit`
+
+`mailpit` è il catcher email locale.
+
+Caratteristiche principali:
+
+- espone sempre la UI web su `http://localhost:8025` nello stack standard;
+- nello stack standard non espone la porta SMTP verso l'host;
+- l'override `docker-compose.debug.devcontainer-backend.yml` espone `1025:1025` per consentire al backend avviato dal devcontainer di inviare email verso `host.docker.internal:1025`.
+
+Effetto pratico:
+
+- nello stack standard le email restano intra-stack, con `filmapi` che parla a `mailpit` direttamente via rete Docker;
+- nel debug backend dal devcontainer si passa invece dall'host Docker, quindi serve la porta `1025` pubblicata.
+
+### 6.4 `filmapi`
+
+`filmapi` è il perno dello stack locale.
+
+Caratteristiche principali:
+
+- viene buildato da `backend/FilmAPI/Dockerfile`;
+- espone `8080` nel container e `5000` sull'host;
+- usa il probe `GET /api/health/ready`;
+- monta `media-uploads` in `/app/wwwroot/media/covers`;
+- esegue bootstrap reale del DB e seed minimo prima di diventare `ready`.
+
+Effetto pratico:
+
+- il backend può partire su database vuoto;
+- il job `seeder` non deve più precederlo;
+- i media caricati restano disponibili anche dopo il restart del container backend.
+
+### 6.5 `seeder`
+
+`seeder` è un job one-shot, non un servizio long-running.
+
+Caratteristiche principali:
+
+- viene buildato da `backend/scripts/FilmApiSeeder/Dockerfile`;
+- dipende da `mariadb` healthy e `filmapi` healthy;
+- in baseline usa `SEED_SOURCE_MODE=snapshot`;
+- termina una volta completato il popolamento del catalogo.
+
+Effetto pratico:
+
+- `docker compose ps --all` mostrerà spesso `seeder` in `Exited (0)`;
+- questo stato è corretto e indica completamento del job, non errore.
+
+### 6.6 `cinebase-web`
+
+`cinebase-web` è il frontend pubblico locale.
+
+Caratteristiche principali:
+
+- viene buildato da `frontend/CineBase.Web/Dockerfile`;
+- espone `8080` nel container e `5001` sull'host;
+- usa il probe `GET /healthz`;
+- dipende da `filmapi` healthy e, nella topologia standard, dal completamento del `seeder`.
+
+Effetto pratico:
+
+- il frontend standard parte solo quando il backend è pronto e il catalogo è disponibile;
+- con l'override `docker-compose.no-seeder.yml` questa dipendenza diventa non obbligatoria.
+
+### 6.7 `playwright`
+
+`playwright` non fa parte del percorso umano standard di sviluppo. Esiste per test browser riproducibili.
+
+Caratteristiche principali:
+
+- è definito solo in `docker-compose.e2e.yml`;
+- vive sotto il profilo `e2e`;
+- usa `tests/frontend/Dockerfile`;
+- monta gli artefatti nel workspace host;
+- usa URL same-site `app.cinebase.test` e `api.cinebase.test`.
+
+Effetto pratico:
+
+- non dipende da Edge o Chrome installati sulla macchina locale;
+- evita i problemi di cookie `SameSite=Strict` che si presenterebbero con host cross-site casuali.
+
+### 6.8 `CineBase Dev` (devcontainer)
+
+Il devcontainer non sostituisce alcun servizio applicativo.
+
+Fornisce invece:
+
+- `.NET SDK 10`;
+- `Node.js 20`;
+- Docker CLI / Compose via Docker-outside-of-Docker;
+- cache NuGet e npm persistenti;
+- terminale Linux coerente per il team;
+- configurazione VS Code condivisa.
+
+Effetto pratico:
+
+- il lavoro quotidiano avviene nel devcontainer;
+- lo stack applicativo continua però a partire tramite `docker compose`.
+
+---
+
+## 7. Cosa Fa Ogni File Di Configurazione
+
+## 7.1 `.devcontainer/devcontainer.json`
+
+Questo file definisce il container di sviluppo condiviso aperto da VS Code.
+
+### Scelte principali
+
+- `image: mcr.microsoft.com/dotnet/sdk:10.0`
+  - il devcontainer parte da un'immagine SDK .NET già pronta;
+- feature `common-utils`
+  - fornisce utilità Linux standard e l'utente `vscode` coerente con l'ecosistema Dev Containers;
+- feature `node:20`
+  - installa `Node.js 20`, necessario per build asset e test frontend;
+- feature `docker-outside-of-docker`
+  - rende disponibile `docker compose` dentro il devcontainer parlando con il Docker host, senza Docker-in-Docker.
+
+### Montaggi e cache
+
+- `cinebase-devcontainer-nuget` -> `/var/cache/devcontainer/nuget-packages`
+- `cinebase-devcontainer-npm` -> `/var/cache/devcontainer/npm-cache`
+
+Questi volumi evitano reinstallazioni complete a ogni rebuild del devcontainer.
+
+### Variabili di ambiente importanti
+
+- `DOTNET_CLI_HOME=/home/vscode`
+- `NUGET_PACKAGES=/var/cache/devcontainer/nuget-packages`
+- `npm_config_cache=/var/cache/devcontainer/npm-cache`
+- `LOCAL_WORKSPACE_FOLDER=${localWorkspaceFolder}`
+
+L'ultima è importante perché viene usata dall'override E2E per montare `frontend/CineBase.Web/test-results` sul filesystem host.
+
+### Porte forwardate
+
+- `5000` -> FilmAPI
+- `5001` -> CineBase.Web
+- `8025` -> Mailpit UI
+- `3307` -> MariaDB esposto solo nel debug backend
+- `1025` -> SMTP Mailpit esposto solo nel debug backend
+
+### Lifecycle commands
+
+`onCreateCommand` e `postStartCommand` fanno due cose:
+
+- creano e correggono ownership delle cache;
+- aggiungono `git safe.directory /workspaces/CineBase`.
+
+`postCreateCommand` fa invece:
+
+```bash
+dotnet restore CineBase.slnx && npm ci --prefix frontend/CineBase.Web
+```
+
+Effetto pratico:
+
+- al primo avvio il devcontainer prepara già soluzione .NET e dipendenze frontend;
+- a ogni restart ripristina ownership e configurazione Git sicure.
+
+## 7.2 `.vscode/extensions.json`
+
+Le estensioni raccomandate sono versionate per allineare l'ambiente del team.
+
+| Estensione | Ruolo |
+| --- | --- |
+| `ms-vscode-remote.remote-containers` | apertura del repository nel devcontainer |
+| `ms-azuretools.vscode-docker` | supporto Docker e Compose da VS Code |
+| `ms-dotnettools.csdevkit` | tooling principale .NET |
+| `ms-dotnettools.csharp` | debugger C# e supporto CoreCLR |
+| `ms-playwright.playwright` | supporto Playwright |
+| `ms-vscode.powershell` | esecuzione e lettura degli script PowerShell |
+| `bradlc.vscode-tailwindcss` | supporto CSS/Tailwind sul frontend |
+
+## 7.3 `.vscode/tasks.json`
+
+Le task condivise fanno da ponte tra editor e comandi reali.
+
+### Task di build e test
+
+| Task | Comando reale | Scopo |
+| --- | --- | --- |
+| `Backend: Build` | `dotnet build backend/FilmAPI/FilmAPI.csproj --no-restore` | build backend |
+| `Backend: Test` | `dotnet test tests/backend/FilmAPI.Tests.csproj --no-restore` | suite backend |
+| `Frontend: Build` | `dotnet build frontend/CineBase.Web/CineBase.Web.csproj --no-restore` | build frontend ASP.NET |
+| `Frontend: Build assets` | `npm --prefix frontend/CineBase.Web run build:assets` | build CSS/vendor frontend |
+| `Frontend: Browser matrix` | `npm --prefix frontend/CineBase.Web run test:browser:matrix` | validazione matrice browser |
+
+### Task Compose standard e override
+
+| Task | Comando reale | Scopo |
+| --- | --- | --- |
+| `Compose: Up (standard)` | `docker compose --env-file .env.docker.example up -d --build` | stack standard con seeder |
+| `Compose: Up (no seeder)` | `docker compose -f docker-compose.yml -f docker-compose.no-seeder.yml --env-file .env.docker.example up -d --build` | stack senza popolamento snapshot/live |
+| `Compose: Up (backend debug in devcontainer)` | `docker compose -f docker-compose.yml -f docker-compose.debug.devcontainer-backend.yml --env-file .env.docker.example up -d --build` | stack con DB e SMTP esposti all'host |
+| `Compose: Up (E2E stack)` | `docker compose -f docker-compose.yml -f docker-compose.e2e.yml --env-file .env.docker.example up -d --build` | stack pronto per browser containerizzato |
+| `Compose: Stop FilmAPI` | stop del servizio `filmapi` sulla topologia debug backend | libera la porta `5000` per il processo avviato dal debugger |
+| `Compose: Start FilmAPI` | start del servizio `filmapi` sulla topologia debug backend | ripristina lo stack standard dopo il debug backend |
+| `Compose: Stop CineBase.Web` | stop del servizio `cinebase-web` nello stack standard | libera la porta `5001` per il frontend avviato dal debugger |
+| `Compose: Start CineBase.Web` | start del servizio `cinebase-web` nello stack standard | ripristina il frontend containerizzato dopo il debug frontend |
+| `Compose: Down (standard)` | `docker compose --env-file .env.docker.example down --remove-orphans` | stop pulito dello stack standard |
+| `Compose: Down (E2E stack)` | `docker compose -f docker-compose.yml -f docker-compose.e2e.yml --env-file .env.docker.example down --remove-orphans` | stop dello stack E2E |
+
+### Task composte per il debug
+
+| Task | Catena interna | Scopo |
+| --- | --- | --- |
+| `Compose: Prepare backend debug (devcontainer)` | `Compose: Up (backend debug in devcontainer)` -> `Compose: Stop FilmAPI` | prepara lo stack per il debug backend |
+| `Compose: Prepare frontend debug (devcontainer)` | `Compose: Up (standard)` -> `Compose: Stop CineBase.Web` | prepara lo stack per il debug frontend |
+| `Backend: Prepare debug in devcontainer` | `Backend: Build` -> `Compose: Prepare backend debug (devcontainer)` | build + topologia debug backend |
+| `Frontend: Prepare debug in devcontainer` | `Frontend: Build assets` -> `Frontend: Build` -> `Compose: Prepare frontend debug (devcontainer)` | build asset + build frontend + topologia debug frontend |
+
+### Task browser e smoke
+
+| Task | Comando reale | Scopo |
+| --- | --- | --- |
+| `Playwright: Compose smoke (container)` | `docker compose ... --profile e2e run --rm --build playwright` | smoke browser containerizzato |
+| `Playwright: Browser suite (container)` | `docker compose ... --profile e2e run --rm --build playwright test -c playwright.config.cjs browser-audit.spec.cjs` | suite browser completa nel runner containerizzato |
+| `Compose smoke: PowerShell` | `pwsh -File scripts/docker/compose-smoke.ps1` | smoke end-to-end completo FASE 7 |
+
+Effetto pratico:
+
+- le task rendono ripetibili flussi che altrimenti sarebbero facili da eseguire in modo incoerente;
+- il team lavora sugli stessi nomi operativi e sugli stessi parametri.
+
+## 7.4 `.vscode/launch.json`
+
+Il file espone due sole launch config condivise, che corrispondono ai due scenari di debug realmente supportati.
+
+### `Backend: Debug in devcontainer`
+
+Questa launch config:
+
+- esegue `Backend: Prepare debug in devcontainer` come `preLaunchTask`;
+- al termine del debug riavvia il container backend con `Compose: Start FilmAPI`;
+- lancia `FilmAPI.dll` dal devcontainer con env di sviluppo mirate.
+
+Le env più importanti sono:
+
+- `ASPNETCORE_URLS=http://0.0.0.0:5000`
+- `DB_HOST=host.docker.internal`
+- `DB_PORT=3307`
+- `SMTP_HOST=host.docker.internal`
+- `SMTP_PORT=1025`
+- `FRONTEND_PUBLIC_BASE_URL=http://localhost:5001`
+- `CORS_ALLOWED_ORIGINS=http://localhost:5001,http://127.0.0.1:5001`
+
+Queste variabili fanno sì che il processo backend lanciato nel devcontainer usi i servizi Docker già avviati sull'host.
+
+### `Frontend: Debug in devcontainer`
+
+Questa launch config:
+
+- esegue `Frontend: Prepare debug in devcontainer` come `preLaunchTask`;
+- al termine del debug riavvia il container frontend con `Compose: Start CineBase.Web`;
+- lancia `CineBase.Web.dll` dal devcontainer su `5001`.
+
+Le env più importanti sono:
+
+- `ASPNETCORE_URLS=http://0.0.0.0:5001`
+- `API_BASE_URL=http://localhost:5000/api`
+- `MEDIA_BASE_URL=http://localhost:5000/media`
+- `DEPLOYMENT_MODE=direct-backend`
+
+Effetto pratico:
+
+- il frontend gira dal devcontainer;
+- backend, DB e mail restano nello stack Compose standard.
+
+## 7.5 `docker-compose.yml`
+
+Questo è il file base dello stack locale reale.
+
+Definisce:
+
+- `mariadb`
+- `mailpit`
+- `filmapi`
+- `seeder`
+- `cinebase-web`
+
+Caratteristiche operative principali:
+
+- `filmapi` usa `/api/health/ready` come probe reale di readiness;
+- `cinebase-web` usa `/healthz`;
+- `seeder` parte dopo backend healthy;
+- il frontend parte dopo backend healthy e dopo completamento del `seeder`;
+- `media-uploads` persiste le copertine;
+- `.env.docker.example` corrisponde alla baseline verificata di questo file.
+
+## 7.6 `docker-compose.no-seeder.yml`
+
+Questo override non crea un secondo stack: modifica il comportamento della baseline.
+
+Fa due cose:
+
+- sposta `seeder` nel profilo `with-seeder`;
+- rende opzionale per il frontend la dipendenza dal completamento del one-shot.
+
+Effetto pratico:
+
+- senza `--profile with-seeder`, il popolamento snapshot/live non parte;
+- il frontend può comunque avviarsi.
+
+## 7.7 `docker-compose.debug.devcontainer-backend.yml`
+
+Questo override serve solo al debug backend dal devcontainer.
+
+Fa una sola cosa, ma molto importante:
+
+- espone `mariadb` su `3307`;
+- espone `mailpit` SMTP su `1025`.
+
+Non cambia la logica applicativa: cambia solo i punti di accesso necessari a un processo backend che gira fuori dal container `filmapi`.
+
+## 7.8 `docker-compose.e2e.yml`
+
+Questo override prepara lo stack per un browser che gira dentro container.
+
+Fa quattro cose operative importanti:
+
+1. cambia `FRONTEND_PUBLIC_BASE_URL` del backend in `http://app.cinebase.test:8080`;
+2. cambia `API_BASE_URL` e `MEDIA_BASE_URL` del frontend verso `http://api.cinebase.test:8080/...`;
+3. aggiunge alias di rete same-site:
+   - `app.cinebase.test`
+   - `api.cinebase.test`
+4. introduce il servizio `playwright` nel profilo `e2e`.
+
+Punto importante:
+
+- `Compose: Up (E2E stack)` non attiva il profilo `e2e`, quindi prepara lo stack ma non avvia il runner `playwright`;
+- il runner parte solo con `--profile e2e run --rm --build playwright`.
+
+## 7.9 `.env.docker.example` E `.env.docker`
+
+`.env.docker.example` è la baseline Docker committata e realmente eseguibile.
+
+Contiene gruppi di variabili per:
+
+- porte pubbliche;
+- MariaDB;
+- JWT e bootstrap backend;
+- URL/CORS e `runtime-config.js`;
+- parametri applicativi principali;
+- seeder snapshot/live;
+- email locale su `mailpit`;
+- OAuth Google/Microsoft opzionali;
+- Stripe opzionale.
+
+`.env.docker` è invece il file locale non tracciato da usare solo per override reali, ad esempio:
+
+- SMTP reale;
+- OAuth reale;
+- `TMDB_BEARER_TOKEN`;
+- porte diverse o credenziali locali.
+
+Ordine corretto di precedenza quando serve un override locale:
+
+```bash
+docker compose --env-file ".env.docker.example" --env-file ".env.docker" up -d --build
+```
+
+## 7.10 `tests/frontend/Dockerfile`, `playwright.config.cjs` E `.dockerignore`
+
+Questi file definiscono il runner browser condiviso.
+
+### `tests/frontend/Dockerfile`
+
+Fa questo:
+
+- parte da `mcr.microsoft.com/playwright:v1.60.0-noble`;
+- installa le dipendenze npm del frontend;
+- copia le spec Playwright e la fixture upload;
+- usa come `ENTRYPOINT` il binario `playwright` locale del workspace;
+- ha come `CMD` di default lo smoke `docker-compose.smoke.spec.cjs`.
+
+### `tests/frontend/playwright.config.cjs`
+
+Supporta due modalità:
+
+- modalità locale: se `CINEBASE_USE_EXTERNAL_SERVER` non è `true`, Playwright avvia localmente `CineBase.Web` con `dotnet run`;
+- modalità stack esterno: se `CINEBASE_USE_EXTERNAL_SERVER=true`, Playwright punta allo stack già avviato da Compose.
+
+Variabili importanti:
+
+- `CINEBASE_PLAYWRIGHT_BASE_URL`
+- `CINEBASE_PLAYWRIGHT_API_ORIGIN`
+- `CINEBASE_PLAYWRIGHT_OUTPUT_DIR`
+- `CINEBASE_USE_EXTERNAL_SERVER`
+- `CINEBASE_PLAYWRIGHT_EXECUTABLE_PATH`
+
+### `.dockerignore`
+
+`.dockerignore` continua a escludere quasi tutto il rumore di repository, ma riapre esplicitamente:
+
+- `tests/frontend/**`
+- la fixture upload usata dai test browser
+
+Questo è necessario perché il build context del runner Playwright parte dalla root del repository.
+
+## 7.11 `scripts/docker/compose-smoke.ps1` E `compose-smoke.sh`
+
+Questi script eseguono lo smoke FASE 7 completo.
+
+Invece di affidarsi a porte fisse e a browser host, gli script:
+
+- scelgono porte host libere;
+- generano un env file temporaneo derivato da `.env.docker.example`;
+- avviano lo stack con `docker-compose.yml` + `docker-compose.e2e.yml`;
+- eseguono verifiche API, UI, Mailpit, media persistenti e reseed;
+- lanciano lo smoke browser nel container `playwright`;
+- rigenerano il report markdown finale.
+
+I parametri supportati vengono documentati in dettaglio nella sezione 14.
+
+---
+
+## 8. Prerequisiti Reali
+
+## 8.1 Host
+
+Lavorare correttamente con questa guida richiede:
+
+- Docker Desktop o Docker Engine funzionante;
+- VS Code;
+- estensione `Dev Containers` installata;
+- repository locale disponibile;
+- spazio sufficiente per immagini Docker, cache npm/NuGet e volumi del DB.
+
+## 8.2 Windows
+
+Su Windows conviene che siano veri questi punti:
+
+- Docker Desktop usa engine Linux;
+- se è presente WSL, l'integrazione Docker con WSL è attiva;
+- VS Code apre il repository in un percorso locale stabile.
+
+## 8.3 File locali opzionali
+
+Non è obbligatorio creare `.env.docker`.
+
+La baseline verificata del progetto usa direttamente:
 
 ```bash
 docker compose --env-file ".env.docker.example" up -d --build
-docker compose ps --all
-docker compose logs -f filmapi seeder cinebase-web
 ```
 
-Per lo smoke completo FASE 7:
+`.env.docker` serve solo quando esiste un override reale da applicare.
+
+---
+
+## 9. Apertura Del Repository Nel Devcontainer Passo Per Passo
+
+## 9.1 Apertura iniziale
+
+Il flusso corretto è questo:
+
+1. si apre il repository in VS Code sul filesystem host;
+2. si verifica che Docker sia disponibile;
+3. si esegue il comando `Dev Containers: Reopen in Container`;
+4. si attende la build del devcontainer;
+5. si lascia completare `onCreateCommand`, `postCreateCommand` e `postStartCommand`.
+
+## 9.2 Cosa succede al primo avvio
+
+Durante il primo avvio il devcontainer:
+
+- crea e corregge ownership delle cache NuGet e npm;
+- configura `git safe.directory`;
+- esegue `dotnet restore CineBase.slnx`;
+- esegue `npm ci --prefix frontend/CineBase.Web`.
+
+## 9.3 Verifiche minime consigliate
+
+Nel terminale del devcontainer conviene eseguire:
 
 ```bash
-bash scripts/docker/compose-smoke.sh
+dotnet --info
+node --version
+docker compose version
+git rev-parse --show-toplevel
 ```
 
-oppure:
+Risultato atteso:
+
+- SDK .NET `10.x`;
+- Node.js `20.x`;
+- `docker compose` disponibile;
+- repository risolto come `/workspaces/CineBase`.
+
+---
+
+## 10. Tutte Le Modalità Di Lancio Supportate
+
+## 10.1 Vista d'insieme
+
+| Modalità | File compose | File env | Profili | Quando ha senso |
+| --- | --- | --- | --- | --- |
+| avvio rapido con fallback inline | `docker-compose.yml` | nessuno esplicito | nessuno | bootstrap veloce non documentale |
+| baseline committata | `docker-compose.yml` | `.env.docker.example` | nessuno | percorso standard raccomandato |
+| baseline + override locale | `docker-compose.yml` | `.env.docker.example` + `.env.docker` | nessuno | OAuth, SMTP reale, TMDB, porte diverse |
+| modalità no-seeder | `docker-compose.yml` + `docker-compose.no-seeder.yml` | `.env.docker.example` o anche `.env.docker` | di default nessuno | debug bootstrap, auth, email, empty states |
+| no-seeder con seeder riabilitato | `docker-compose.yml` + `docker-compose.no-seeder.yml` | come sopra | `with-seeder` | quando si vuole tenere l'override ma riattivare il job |
+| debug backend dal devcontainer | `docker-compose.yml` + `docker-compose.debug.devcontainer-backend.yml` | `.env.docker.example` | nessuno | breakpoint backend dal devcontainer |
+| stack pronto per E2E | `docker-compose.yml` + `docker-compose.e2e.yml` | `.env.docker.example` | nessuno | preparazione topologia browser-in-container |
+| esecuzione runner Playwright | `docker-compose.yml` + `docker-compose.e2e.yml` | `.env.docker.example` | `e2e` | smoke o suite browser containerizzata |
+| smoke completo FASE 7 | script PowerShell o Bash | `.env.docker.example` derivato e fuso con porte isolate | `e2e` internamente | simulazione clone-and-run riproducibile |
+
+## 10.2 Avvio rapido con fallback inline
+
+Comando:
+
+```bash
+docker compose up -d --build
+```
+
+Questa modalità:
+
+- usa i fallback `${VAR:-default}` già presenti nel `docker-compose.yml`;
+- è comoda per un bootstrap veloce;
+- non rende però esplicito che si sta usando la baseline committata.
+
+Quando ha senso:
+
+- prove rapide personali;
+- contesti in cui la tracciabilità della baseline usata conta poco.
+
+## 10.3 Baseline committata ufficiale
+
+Comando:
+
+```bash
+docker compose --env-file ".env.docker.example" up -d --build
+```
+
+Questa è la modalità raccomandata per:
+
+- onboarding;
+- tutorial;
+- verifiche riproducibili;
+- troubleshooting iniziale;
+- lavoro quotidiano standard.
+
+## 10.4 Baseline committata con override locale
+
+Comando:
+
+```bash
+docker compose --env-file ".env.docker.example" --env-file ".env.docker" up -d --build
+```
+
+Questa modalità serve quando lo sviluppatore deve sovrascrivere solo alcune variabili, per esempio:
+
+- SMTP reale;
+- OAuth reale;
+- `TMDB_BEARER_TOKEN`;
+- porte diverse.
+
+## 10.5 Modalità `no-seeder`
+
+Comando:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.no-seeder.yml --env-file ".env.docker.example" up -d --build
+```
+
+Effetto pratico:
+
+- `seeder` non parte automaticamente;
+- il backend continua a fare bootstrap minimo;
+- il frontend può partire anche senza completamento del one-shot;
+- il catalogo può restare vuoto.
+
+Quando ha senso:
+
+- debug auth;
+- debug OAuth;
+- debug email;
+- verifica empty states;
+- diagnosi rapida del bootstrap backend senza catalogo snapshot.
+
+## 10.6 Modalità `no-seeder` con profilo `with-seeder`
+
+Comando:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.no-seeder.yml --env-file ".env.docker.example" --profile with-seeder up -d --build
+```
+
+Questo scenario è meno comune ma pienamente supportato.
+
+Serve quando si vuole mantenere caricato l'override `no-seeder` ma riabilitare esplicitamente il servizio `seeder` tramite profilo.
+
+## 10.7 Topologia per debug backend dal devcontainer
+
+Comando:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.debug.devcontainer-backend.yml --env-file ".env.docker.example" up -d --build
+```
+
+Effetto pratico:
+
+- `mariadb` è raggiungibile su `localhost:3307`;
+- `mailpit` SMTP è raggiungibile su `localhost:1025`;
+- il debugger può lanciare il backend dal devcontainer usando servizi Compose già vivi.
+
+## 10.8 Topologia pronta per E2E browser containerizzato
+
+Comando:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.e2e.yml --env-file ".env.docker.example" up -d --build
+```
+
+Punto importante:
+
+- questo comando prepara `filmapi` e `cinebase-web` con gli URL same-site e gli alias di rete corretti;
+- non avvia ancora `playwright`, perché quel servizio vive nel profilo `e2e`.
+
+## 10.9 Avvio del runner Playwright
+
+Comando:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.e2e.yml --env-file ".env.docker.example" --profile e2e run --rm --build playwright
+```
+
+Questo è lo smoke browser containerizzato condiviso.
+
+## 10.10 Suite browser completa nel runner containerizzato
+
+Comando:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.e2e.yml --env-file ".env.docker.example" --profile e2e run --rm --build playwright test -c playwright.config.cjs browser-audit.spec.cjs
+```
+
+Questa modalità usa lo stesso runner, ma sostituisce il `CMD` di default con la suite browser principale.
+
+## 10.11 Smoke FASE 7 via PowerShell
+
+Comando:
 
 ```powershell
 pwsh -File "scripts/docker/compose-smoke.ps1"
 ```
 
-## 2. Debug frontend: frontend su host, backend e servizi in container
+## 10.12 Smoke FASE 7 via Bash
 
-Questa è la modalità più semplice per lavorare sul frontend con breakpoint JavaScript o con il debugger browser di VS Code.
+Comando:
 
-### Quando usarla
+```bash
+bash scripts/docker/compose-smoke.sh
+```
 
-- stai modificando HTML, JavaScript o il piccolo host ASP.NET del frontend.
-- vuoi usare breakpoint JS nel browser senza rebuild immagine a ogni modifica.
-- vuoi lasciare backend, DB e Mailpit nel loro contesto containerizzato standard.
+Le due varianti sono equivalenti come obiettivo, differiscono solo nel linguaggio e nelle dipendenze dell'host.
 
-### Procedura consigliata
+---
 
-1. avvia lo stack standard.
+## 11. Operazioni Quotidiane Sullo Stack Standard
+
+## 11.1 Verifica della configurazione risolta
+
+Prima dell'avvio conviene spesso controllare la configurazione finale di Compose.
+
+Stack standard:
+
+```bash
+docker compose --env-file ".env.docker.example" config
+```
+
+Stack con override locale:
+
+```bash
+docker compose --env-file ".env.docker.example" --env-file ".env.docker" config
+```
+
+Stack E2E:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.e2e.yml --env-file ".env.docker.example" config
+```
+
+## 11.2 Avvio dello stack standard
 
 ```bash
 docker compose --env-file ".env.docker.example" up -d --build
 ```
 
-2. ferma solo il container frontend.
+## 11.3 Controllo stato servizi
+
+Per i servizi attivi:
 
 ```bash
-docker compose stop cinebase-web
+docker compose --env-file ".env.docker.example" ps
 ```
 
-3. se hai toccato Tailwind, vendor o asset statici derivati, rigenera gli asset.
+Per includere anche il job `seeder` terminato:
 
 ```bash
-cd frontend/CineBase.Web
-npm run build:assets
+docker compose --env-file ".env.docker.example" ps --all
 ```
 
-4. esegui il frontend sull'host alla porta standard `5001`.
+Stato atteso tipico:
+
+- `mariadb`, `mailpit`, `filmapi`, `cinebase-web` attivi;
+- `seeder` in `Exited (0)`.
+
+## 11.4 Lettura log
 
 ```bash
-dotnet run --project frontend/CineBase.Web/CineBase.Web.csproj --no-launch-profile --urls http://localhost:5001
+docker compose --env-file ".env.docker.example" logs -f filmapi seeder cinebase-web
 ```
 
-### Variabili ambiente da usare sul frontend host
+Questo è il comando più utile quando serve capire:
 
-Il frontend host deve continuare a puntare al backend pubblicato sull'host da Docker:
+- se il backend è diventato `ready`;
+- se il `seeder` ha popolato il catalogo;
+- se il frontend ha completato l'avvio.
+
+## 11.5 Health check e controlli rapidi
+
+```bash
+curl -i http://localhost:5000/api/health/ready
+curl -i http://localhost:5001/healthz
+curl -s http://localhost:5001/js/runtime-config.js
+curl -s http://localhost:5000/api/auth/external/providers
+curl -s http://localhost:5000/api/films
+```
+
+Risultato atteso in baseline:
+
+- `/api/health/ready` -> `200 OK`;
+- `/healthz` -> `200 OK`;
+- `runtime-config.js` coerente con `API_BASE_URL=http://localhost:5000/api`;
+- `/api/auth/external/providers` -> `[]` se OAuth non è configurato;
+- `/api/films` -> catalogo non vuoto nello stack standard con seeder attivo.
+
+## 11.6 Stop pulito senza distruggere volumi
+
+```bash
+docker compose --env-file ".env.docker.example" down --remove-orphans
+```
+
+## 11.7 Reset completo dei volumi
+
+```bash
+docker compose --env-file ".env.docker.example" down -v --remove-orphans
+```
+
+Questa modalità distrugge anche:
+
+- `mariadb-data`;
+- `media-uploads`.
+
+## 11.8 Restart del solo backend
+
+```bash
+docker compose --env-file ".env.docker.example" restart filmapi
+```
+
+Questo comando è utile per verificare persistenza media o rilettura di alcune env in contesti di test locali.
+
+## 11.9 Reseed manuale della programmazione
+
+```bash
+docker compose --env-file ".env.docker.example" run --rm seeder --reset-shows --force
+```
+
+Questo comando:
+
+- non ricrea tutto lo stack;
+- riusa l'immagine del `seeder`;
+- rigenera la programmazione in modo mirato.
+
+---
+
+## 12. Debug Backend Dal Devcontainer Passo Per Passo
+
+Questo è il flusso corretto quando il lavoro principale è sul backend C# ma si vuole continuare a usare lo stack Docker per DB, mail e frontend.
+
+## 12.1 Topologia usata
+
+Durante questo debug:
+
+- `mariadb` gira in Docker ma viene esposto su `3307`;
+- `mailpit` gira in Docker ma il suo SMTP viene esposto su `1025`;
+- il processo backend non gira nel container `filmapi`, ma nel devcontainer tramite il debugger VS Code;
+- il frontend resta disponibile su `http://localhost:5001`.
+
+## 12.2 Avvio via VS Code
+
+Passi:
+
+1. si apre il repository nel devcontainer;
+2. si apre la vista `Run and Debug`;
+3. si seleziona `Backend: Debug in devcontainer`;
+4. si avvia la launch config.
+
+## 12.3 Cosa fa la launch config dietro le quinte
+
+La sequenza reale è questa:
+
+1. `Backend: Build`
+2. `Compose: Up (backend debug in devcontainer)`
+3. `Compose: Stop FilmAPI`
+4. avvio di `FilmAPI.dll` dal devcontainer con env dedicate
+
+Motivo della sequenza:
+
+- il backend containerizzato deve essere fermato, altrimenti occuperebbe già `localhost:5000`;
+- DB e SMTP restano però vivi nello stack Docker;
+- il debugger aggancia il processo lanciato dentro il devcontainer.
+
+## 12.4 Variabili usate nel debug backend
+
+Le env più rilevanti sono già versionate nella launch config:
 
 ```text
-ASPNETCORE_URLS=http://localhost:5001
+ASPNETCORE_ENVIRONMENT=Development
+ASPNETCORE_URLS=http://0.0.0.0:5000
+DB_HOST=host.docker.internal
+DB_PORT=3307
+DB_NAME=film-api-db
+DB_USER=cinebase
+DB_PASSWORD=cinebase
+SMTP_HOST=host.docker.internal
+SMTP_PORT=1025
+SMTP_REQUIRE_AUTH=false
+SMTP_SECURE_SOCKET_OPTIONS=None
+FRONTEND_PUBLIC_BASE_URL=http://localhost:5001
+CORS_ALLOWED_ORIGINS=http://localhost:5001,http://127.0.0.1:5001
+```
+
+Effetto pratico:
+
+- il backend avviato dal debugger usa lo stesso DB dello stack Compose;
+- le email continuano a finire in Mailpit;
+- il frontend standard resta compatibile con il backend debuggato.
+
+## 12.5 Verifiche consigliate durante il debug
+
+Durante il debug conviene verificare:
+
+- breakpoint C# raggiunti;
+- `GET http://localhost:5000/api/health/ready`;
+- UI frontend ancora raggiungibile su `http://localhost:5001`;
+- eventuali email in `http://localhost:8025`.
+
+## 12.6 Cosa succede quando il debug termina
+
+La `postDebugTask` esegue:
+
+```text
+Compose: Start FilmAPI
+```
+
+Questo ripristina il container `filmapi` standard, così lo stack torna nello stato Compose canonico.
+
+## 12.7 Equivalente manuale del flusso backend
+
+### Variante PowerShell
+
+```powershell
+docker compose -f "docker-compose.yml" -f "docker-compose.debug.devcontainer-backend.yml" --env-file ".env.docker.example" up -d --build
+docker compose -f "docker-compose.yml" -f "docker-compose.debug.devcontainer-backend.yml" --env-file ".env.docker.example" stop filmapi
+
+$env:ASPNETCORE_ENVIRONMENT = 'Development'
+$env:ASPNETCORE_URLS = 'http://0.0.0.0:5000'
+$env:DB_HOST = 'host.docker.internal'
+$env:DB_PORT = '3307'
+$env:DB_NAME = 'film-api-db'
+$env:DB_USER = 'cinebase'
+$env:DB_PASSWORD = 'cinebase'
+$env:DB_USE_AUTODETECT = 'false'
+$env:DB_SERVER_VERSION = '10.11.0-mariadb'
+$env:SMTP_HOST = 'host.docker.internal'
+$env:SMTP_PORT = '1025'
+$env:SMTP_USER = 'mailpit'
+$env:SMTP_PASSWORD = 'mailpit'
+$env:SMTP_REQUIRE_AUTH = 'false'
+$env:SMTP_SECURE_SOCKET_OPTIONS = 'None'
+$env:FRONTEND_PUBLIC_BASE_URL = 'http://localhost:5001'
+$env:CORS_ALLOWED_ORIGINS = 'http://localhost:5001,http://127.0.0.1:5001'
+
+dotnet run --project "backend/FilmAPI/FilmAPI.csproj" --no-launch-profile
+```
+
+### Variante Bash
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.debug.devcontainer-backend.yml --env-file ".env.docker.example" up -d --build
+docker compose -f docker-compose.yml -f docker-compose.debug.devcontainer-backend.yml --env-file ".env.docker.example" stop filmapi
+
+ASPNETCORE_ENVIRONMENT=Development \
+ASPNETCORE_URLS=http://0.0.0.0:5000 \
+DB_HOST=host.docker.internal \
+DB_PORT=3307 \
+DB_NAME=film-api-db \
+DB_USER=cinebase \
+DB_PASSWORD=cinebase \
+DB_USE_AUTODETECT=false \
+DB_SERVER_VERSION=10.11.0-mariadb \
+SMTP_HOST=host.docker.internal \
+SMTP_PORT=1025 \
+SMTP_USER=mailpit \
+SMTP_PASSWORD=mailpit \
+SMTP_REQUIRE_AUTH=false \
+SMTP_SECURE_SOCKET_OPTIONS=None \
+FRONTEND_PUBLIC_BASE_URL=http://localhost:5001 \
+CORS_ALLOWED_ORIGINS=http://localhost:5001,http://127.0.0.1:5001 \
+dotnet run --project backend/FilmAPI/FilmAPI.csproj --no-launch-profile
+```
+
+---
+
+## 13. Debug Frontend Dal Devcontainer Passo Per Passo
+
+Questo è il flusso corretto quando il lavoro principale è su HTML, JavaScript, CSS o `runtime-config.js`.
+
+## 13.1 Topologia usata
+
+Durante questo debug:
+
+- backend, DB, mail e seeder restano nel Compose standard;
+- il container `cinebase-web` viene fermato;
+- il frontend gira dal devcontainer sulla porta `5001`;
+- il browser resta sull'host.
+
+## 13.2 Avvio via VS Code
+
+Passi:
+
+1. si apre il repository nel devcontainer;
+2. si apre `Run and Debug`;
+3. si seleziona `Frontend: Debug in devcontainer`;
+4. si avvia la launch config.
+
+## 13.3 Cosa fa la launch config dietro le quinte
+
+La sequenza reale è questa:
+
+1. `Frontend: Build assets`
+2. `Frontend: Build`
+3. `Compose: Up (standard)`
+4. `Compose: Stop CineBase.Web`
+5. avvio di `CineBase.Web.dll` dal devcontainer
+
+Motivo della sequenza:
+
+- gli asset devono essere aggiornati prima del run;
+- il container frontend standard deve essere fermato, altrimenti occuperebbe `localhost:5001`;
+- il backend resta però quello containerizzato e reale.
+
+## 13.4 Variabili usate nel debug frontend
+
+```text
+ASPNETCORE_ENVIRONMENT=Development
+ASPNETCORE_URLS=http://0.0.0.0:5001
 API_BASE_URL=http://localhost:5000/api
 MEDIA_BASE_URL=http://localhost:5000/media
 DEPLOYMENT_MODE=direct-backend
 ```
 
-### Perché questo flusso funziona bene
+Effetto pratico:
 
-- `filmapi` resta nel container e continua a pubblicare `5000` verso il browser host.
-- `runtime-config.js` del frontend host viene generato da `frontend/CineBase.Web/Program.cs` con le URL corrette.
-- puoi usare breakpoint in VS Code sul codice del frontend servito localmente, senza rebuild del container frontend per ogni modifica.
+- il frontend lanciato dal devcontainer continua a consumare il backend Compose standard su `5000`;
+- i media restano serviti dal backend containerizzato.
 
-### Quando devi riavviare il frontend host
+## 13.5 Verifiche consigliate durante il debug
 
-- se cambi `Program.cs` del frontend.
-- se cambi le env che alimentano `runtime-config.js`.
+Conviene verificare:
 
-### Quando basta un refresh del browser
+- `http://localhost:5001/healthz`;
+- `http://localhost:5001/js/runtime-config.js`;
+- caricamento della UI host in browser;
+- chiamate API verso `http://localhost:5000/api`.
 
-- se cambi file HTML in `wwwroot`.
-- se cambi JavaScript in `wwwroot/js/...`.
+## 13.6 Cosa succede quando il debug termina
 
-### Quando devi rigenerare gli asset
-
-- se cambi `tailwind.input.css`.
-- se cambi `tailwind.config.cjs`.
-- se cambi la pipeline vendor/asset.
-
-In quel caso il comando minimo resta:
-
-```bash
-cd frontend/CineBase.Web
-npm run build:assets
-```
-
-## 3. Debug backend: backend su host, frontend e servizi di supporto in container
-
-Questo è il flusso più utile quando vuoi breakpoint C# veri nel backend con VS Code, ma senza rinunciare a frontend, MariaDB e Mailpit containerizzati.
-
-## Problema da conoscere prima
-
-Di default:
-
-- MariaDB non espone una porta host.
-- Mailpit non espone la porta SMTP `1025` sull'host.
-
-Quindi un backend avviato sull'host non può collegarsi direttamente a `mariadb` o a `mailpit` senza un piccolo override locale.
-
-## Soluzione consigliata
-
-Crea un file locale non tracciato, per esempio `docker-compose.debug.host-backend.yml`, con questo contenuto:
-
-```yaml
-services:
-  mariadb:
-    ports:
-      - "3307:3306"
-
-  mailpit:
-    ports:
-      - "1025:1025"
-      - "8025:8025"
-```
-
-Questo override non sostituisce `docker-compose.yml`: serve solo al tuo debug host.
-
-## Procedura consigliata
-
-1. avvia stack + override.
-
-```bash
-docker compose -f docker-compose.yml -f docker-compose.debug.host-backend.yml --env-file ".env.docker.example" up -d --build
-```
-
-2. ferma il backend containerizzato.
-
-```bash
-docker compose stop filmapi
-```
-
-3. lascia attivo il frontend containerizzato, che continuerà a servire pagine al browser su `http://localhost:5001`.
-
-4. esegui il backend sull'host da VS Code o terminale.
-
-### Variabili ambiente da adattare quando il backend gira sull'host
-
-La regola pratica è: parti dai valori di `.env.docker.example` e cambia solo i servizi che, da host, non possono usare i nomi Docker interni.
-
-Valori da cambiare rispetto alla baseline containerizzata:
+La `postDebugTask` esegue:
 
 ```text
-ASPNETCORE_URLS=http://localhost:5000
-DB_HOST=127.0.0.1
-DB_PORT=3307
-SMTP_HOST=127.0.0.1
-SMTP_PORT=1025
-FRONTEND_PUBLIC_BASE_URL=http://localhost:5001
-CORS_ALLOWED_ORIGINS=http://localhost:5001,http://127.0.0.1:5001
+Compose: Start CineBase.Web
+```
+
+Questo riporta in vita il frontend containerizzato standard.
+
+## 13.7 Equivalente manuale del flusso frontend
+
+### Variante PowerShell
+
+```powershell
+npm --prefix "frontend/CineBase.Web" run build:assets
+dotnet build "frontend/CineBase.Web/CineBase.Web.csproj" --no-restore
+docker compose --env-file ".env.docker.example" up -d --build
+docker compose --env-file ".env.docker.example" stop cinebase-web
+
+$env:ASPNETCORE_ENVIRONMENT = 'Development'
+$env:ASPNETCORE_URLS = 'http://0.0.0.0:5001'
+$env:API_BASE_URL = 'http://localhost:5000/api'
+$env:MEDIA_BASE_URL = 'http://localhost:5000/media'
+$env:DEPLOYMENT_MODE = 'direct-backend'
+
+dotnet run --project "frontend/CineBase.Web/CineBase.Web.csproj" --no-launch-profile
+```
+
+### Variante Bash
+
+```bash
+npm --prefix frontend/CineBase.Web run build:assets
+dotnet build frontend/CineBase.Web/CineBase.Web.csproj --no-restore
+docker compose --env-file ".env.docker.example" up -d --build
+docker compose --env-file ".env.docker.example" stop cinebase-web
+
+ASPNETCORE_ENVIRONMENT=Development \
+ASPNETCORE_URLS=http://0.0.0.0:5001 \
+API_BASE_URL=http://localhost:5000/api \
+MEDIA_BASE_URL=http://localhost:5000/media \
+DEPLOYMENT_MODE=direct-backend \
+dotnet run --project frontend/CineBase.Web/CineBase.Web.csproj --no-launch-profile
+```
+
+---
+
+## 14. Test Browser, Matrice E Smoke Riproducibili
+
+## 14.1 Validazione matrice browser
+
+Comando:
+
+```bash
+npm --prefix frontend/CineBase.Web run test:browser:matrix
+```
+
+Questo comando:
+
+- non apre alcun browser reale;
+- controlla la coerenza tra `browser-audit.matrix.cjs` e `browser-audit.spec.cjs`;
+- controlla che le pagine frontend realmente modificate siano rappresentate in matrice.
+
+Nota importante:
+
+- se una pagina reale viene modificata ma non compare in matrice, il comando deve fallire;
+- il validator ora ignora il rumore Git dovuto ai soli line ending CRLF su workspace Windows bind-mounted nel devcontainer;
+- quindi un errore residuo indica ormai una mancanza semantica reale, non un falso positivo da line ending.
+
+## 14.2 Suite browser locale con Playwright
+
+Comandi:
+
+```bash
+npm --prefix frontend/CineBase.Web run test:browser
+npm --prefix frontend/CineBase.Web run test:browser:full
+```
+
+Comportamento:
+
+- `test:browser` usa `tests/frontend/playwright.config.cjs`;
+- se `CINEBASE_USE_EXTERNAL_SERVER` non è `true`, Playwright avvia localmente `CineBase.Web` con `dotnet run`;
+- questa modalità è ottima per regressioni browser mockate e veloci.
+
+## 14.3 Stack E2E con browser containerizzato
+
+Bootstrap stack:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.e2e.yml --env-file ".env.docker.example" up -d --build
+```
+
+Smoke browser containerizzato:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.e2e.yml --env-file ".env.docker.example" --profile e2e run --rm --build playwright
+```
+
+Suite browser principale nel runner containerizzato:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.e2e.yml --env-file ".env.docker.example" --profile e2e run --rm --build playwright test -c playwright.config.cjs browser-audit.spec.cjs
+```
+
+## 14.4 Perché servono `app.cinebase.test` E `api.cinebase.test`
+
+Il browser nel container non deve vedere il frontend come `cinebase-web` e il backend come `filmapi`, perché questo cambierebbe il contesto site-origin del browser rispetto alla logica auth reale.
+
+La scelta same-site:
+
+- `http://app.cinebase.test:8080`
+- `http://api.cinebase.test:8080`
+
+serve a preservare il comportamento dei cookie `SameSite=Strict`.
+
+## 14.5 Dove finiscono gli artefatti
+
+Il runner containerizzato scrive in:
+
+```text
+frontend/CineBase.Web/test-results/
+```
+
+Il bind mount dipende dalla variabile `LOCAL_WORKSPACE_FOLDER` pubblicata dal devcontainer.
+
+## 14.6 Equivalente via task VS Code
+
+Le task raccomandate sono:
+
+- `Frontend: Browser matrix`
+- `Playwright: Compose smoke (container)`
+- `Playwright: Browser suite (container)`
+
+La seconda e la terza preparano automaticamente anche lo stack E2E.
+
+---
+
+## 15. Smoke Script FASE 7: Cosa Fanno E Come Si Usano
+
+## 15.1 Obiettivo degli script
+
+Gli script `compose-smoke.ps1` e `compose-smoke.sh` servono quando si vuole una simulazione completa e riproducibile del percorso clone-and-run, con verifica di API, UI, media persistenti, Mailpit, reseed e smoke browser.
+
+## 15.2 Parametri supportati
+
+| PowerShell | Bash | Significato |
+| --- | --- | --- |
+| `-EnvFile` | `--env-file` | file env base da cui partire |
+| `-ComposeFile` | `--compose-file` | file Compose principale |
+| `-ComposeE2eFile` | `--compose-e2e-file` | override E2E da usare per il browser containerizzato |
+| `-ProjectName` | `--project-name` | nome progetto Compose isolato |
+| `-ReportPath` | `--report-path` | percorso report markdown finale |
+| `-FilmApiPort` | `--filmapi-port` | porta host preferita per backend |
+| `-FrontendPort` | `--frontend-port` | porta host preferita per frontend |
+| `-MailpitPort` | `--mailpit-port` | porta host preferita per Mailpit UI |
+| `-KeepStackUp` | `--keep-stack-up` | evita il `down` finale dello stack |
+
+## 15.3 Sequenza reale eseguita dagli script
+
+Gli script fanno davvero queste operazioni:
+
+1. verificano l'esistenza dei file richiesti;
+2. scelgono porte host libere;
+3. creano un env file temporaneo fuso con gli override di porta e URL;
+4. eseguono `docker compose down -v --remove-orphans` sul progetto isolato;
+5. eseguono `up -d --build`;
+6. attendono `GET /api/health/ready` e `GET /healthz`;
+7. verificano home pubblica, catalogo, programmazione e provider OAuth baseline;
+8. eseguono login admin via API;
+9. caricano una copertina film, riavviano `filmapi` e verificano persistenza media;
+10. registrano un nuovo utente e verificano l'email in Mailpit;
+11. eseguono `docker compose run --rm seeder --reset-shows --force`;
+12. eseguono lo smoke browser nel servizio `playwright`;
+13. rigenerano il report `FASE7_ReportTestDockerCompose.md`;
+14. eseguono cleanup finale, salvo richiesta esplicita di `KeepStackUp`.
+
+## 15.4 Esempi PowerShell
+
+Smoke standard:
+
+```powershell
+pwsh -File "scripts/docker/compose-smoke.ps1"
+```
+
+Smoke con porte preferite e stack lasciato attivo:
+
+```powershell
+pwsh -File "scripts/docker/compose-smoke.ps1" `
+  -FilmApiPort 5500 `
+  -FrontendPort 5501 `
+  -MailpitPort 8525 `
+  -KeepStackUp
+```
+
+## 15.5 Esempi Bash
+
+Smoke standard:
+
+```bash
+bash scripts/docker/compose-smoke.sh
+```
+
+Smoke con porte preferite e stack lasciato attivo:
+
+```bash
+bash scripts/docker/compose-smoke.sh \
+  --filmapi-port 5500 \
+  --frontend-port 5501 \
+  --mailpit-port 8525 \
+  --keep-stack-up
+```
+
+---
+
+## 16. Esempi Di `.env.docker` Per Gli Override Locali
+
+## 16.1 Solo SMTP reale
+
+```dotenv
+SMTP_HOST=smtp.example.com
+SMTP_PORT=587
+SMTP_USER=account@example.com
+SMTP_PASSWORD=app-password-o-secret
+SMTP_FROM_EMAIL=account@example.com
+SMTP_FROM_NAME=CineBase
+SMTP_REQUIRE_AUTH=true
+SMTP_SECURE_SOCKET_OPTIONS=StartTls
+```
+
+Comando:
+
+```bash
+docker compose --env-file ".env.docker.example" --env-file ".env.docker" up -d --build
+```
+
+## 16.2 Solo OAuth reale
+
+Esempio Google:
+
+```dotenv
+GOOGLE_OAUTH_CLIENT_ID=...
+GOOGLE_OAUTH_CLIENT_SECRET=...
 GOOGLE_OAUTH_REDIRECT_URI=http://localhost:5000/auth/external/google/callback
+```
+
+Esempio Microsoft:
+
+```dotenv
+MICROSOFT_OAUTH_CLIENT_ID=...
+MICROSOFT_OAUTH_CLIENT_SECRET=...
 MICROSOFT_OAUTH_REDIRECT_URI=http://localhost:5000/auth/external/microsoft/callback
+MICROSOFT_AUTHORITY=common
 ```
 
-Gli altri valori possono restare quelli di `.env.docker.example`.
+## 16.3 OAuth reale + SMTP reale + TMDB
 
-### Avvio host del backend
+```dotenv
+GOOGLE_OAUTH_CLIENT_ID=...
+GOOGLE_OAUTH_CLIENT_SECRET=...
+
+SMTP_HOST=smtp.example.com
+SMTP_PORT=587
+SMTP_USER=account@example.com
+SMTP_PASSWORD=...
+SMTP_FROM_EMAIL=account@example.com
+SMTP_FROM_NAME=CineBase
+SMTP_REQUIRE_AUTH=true
+SMTP_SECURE_SOCKET_OPTIONS=StartTls
+
+TMDB_BEARER_TOKEN=...
+```
+
+Scenario tipico associato:
 
 ```bash
-dotnet run --project backend/FilmAPI/FilmAPI.csproj --no-launch-profile --urls http://localhost:5000
+docker compose -f docker-compose.yml -f docker-compose.no-seeder.yml --env-file ".env.docker.example" --env-file ".env.docker" up -d --build
 ```
 
-### Perché questo flusso è comodo
+Questo scenario è utile quando si vuole:
 
-- il browser continua a usare il frontend su `5001`.
-- il frontend, tramite `runtime-config.js`, punta a `http://localhost:5000/api` dal punto di vista del browser, quindi può parlare con il backend host senza cambiare HTML.
-- puoi mettere breakpoint C# nel backend con il debugger di VS Code.
+- evitare il seed automatico snapshot/live;
+- usare integrazioni reali;
+- importare catalogo in modo manuale dal backoffice.
 
-### Quando hai finito
+---
 
-Ferma il backend host e riporta il backend nel compose standard:
+## 17. Troubleshooting Operativo
+
+## 17.1 `git` segnala `dubious ownership` nel devcontainer
+
+La configurazione corrente esegue già:
 
 ```bash
-docker compose start filmapi
+git config --global --add safe.directory /workspaces/CineBase
 ```
 
-Se non ti serve più la topologia di debug, spegni tutto:
+Se il problema ricompare, conviene verificare che `postStartCommand` sia partito correttamente.
 
-```bash
-docker compose -f docker-compose.yml -f docker-compose.debug.host-backend.yml down
-```
+## 17.2 La matrice browser fallisce nel devcontainer
 
-## 4. Debug del seeder
+Oggi il validator è già CRLF-safe. Se il comando fallisce ancora, la causa più probabile è reale:
 
-Il seeder è un job one-shot, quindi il debug tipico è diverso da backend e frontend.
+- una pagina modificata non è stata mappata in `tests/frontend/browser-audit.matrix.cjs`;
+- oppure la matrice punta a un test title non esistente.
 
-## Flusso standard
+## 17.3 I pulsanti OAuth non compaiono
 
-Per rieseguire il job nel contesto containerizzato reale:
+Nella baseline senza credenziali OAuth questo è il comportamento corretto.
 
-```bash
-docker compose run --rm seeder --reset-shows --force
-```
-
-Per leggere l'ultima esecuzione:
-
-```bash
-docker compose logs --no-color seeder
-```
-
-## Flusso host per breakpoint C#
-
-Se vuoi breakpoint nel progetto `backend/scripts/FilmApiSeeder`, usa la stessa strategia del backend host: MariaDB deve essere esposto verso l'host con un override locale.
-
-Variabili minime tipiche:
-
-```text
-DB_HOST=127.0.0.1
-DB_PORT=3307
-DB_NAME=film-api-db
-DB_USER=cinebase
-DB_PASSWORD=cinebase
-DB_USE_AUTODETECT=false
-DB_SERVER_VERSION=10.11.0-mariadb
-SEED_SOURCE_MODE=snapshot
-SEED_SNAPSHOT_FILE=<percorso assoluto o relativo valido>
-```
-
-Esecuzione host:
-
-```bash
-dotnet run --project backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj -- --reset-shows --force
-```
-
-## 5. Debug interamente dentro i container
-
-Questa modalità è possibile, ma oggi non è il percorso più semplice né quello già preparato dal repository.
-
-Motivi pratici:
-
-- le immagini runtime attuali di backend e frontend sono slim e non includono configurazioni VS Code già pronte.
-- il repository non contiene una `.devcontainer` o un `launch.json` dedicato all'attach in-container.
-
-### Quando ha senso farlo davvero
-
-- vuoi ispezionare filesystem, env e processi reali dentro l'immagine finale.
-- vuoi confermare differenze tra host run e runtime container reale.
-
-### Cosa conviene fare in pratica oggi
-
-- usare il terminale integrato di VS Code con `docker compose exec`.
-- usare il pannello Docker/Containers di VS Code per aprire una shell nel container.
-- usare soprattutto questa modalità per osservabilità, non come default per il breakpoint applicativo.
-
-Comandi utili:
-
-```bash
-docker compose exec filmapi sh
-docker compose exec cinebase-web sh
-docker compose exec mariadb sh
-```
-
-## 6. Come lavorare su una nuova feature senza perdere tempo
-
-## Caso A: feature solo backend
-
-Flusso consigliato:
-
-1. avvia stack standard o topologia host-backend se ti servono breakpoint.
-2. implementa la modifica nel backend.
-3. verifica subito i test backend rilevanti.
-4. se hai cambiato contratti API usati dal browser, riesegui almeno il Playwright pertinente o lo smoke compose.
-
-Comando backend completo tipico:
-
-```bash
-dotnet test tests/backend/FilmAPI.Tests.csproj --no-restore
-```
-
-## Caso B: feature solo frontend
-
-Flusso consigliato:
-
-1. lascia backend e servizi in container.
-2. ferma `cinebase-web` container.
-3. esegui frontend host su `5001`.
-4. modifica HTML/JS e fai refresh del browser.
-5. se tocchi Tailwind o asset, rigenera con `npm run build:assets`.
-6. prima di chiudere, ricostruisci il container frontend per verificare che l'immagine finale resti coerente.
-
-Rebuild mirata del frontend containerizzato:
-
-```bash
-docker compose --env-file ".env.docker.example" up -d --build cinebase-web
-```
-
-## Caso C: feature full-stack
-
-Flusso consigliato:
-
-1. tieni uno dei due lati in host debug, non entrambi, salvo necessità reale.
-2. se il lavoro è soprattutto backend, usa backend host + frontend container.
-3. se il lavoro è soprattutto UI, usa frontend host + backend container.
-4. quando il feature slice è stabile, torna al flusso standard tutto-container e riesegui smoke/test principali.
-
-## 7. Come capire subito se il problema è di container, runtime config o codice applicativo
-
-## Checklist minima
-
-1. stato servizi:
-
-```bash
-docker compose ps --all
-```
-
-2. log principali:
-
-```bash
-docker compose logs -f filmapi seeder cinebase-web
-```
-
-3. backend ready:
-
-```bash
-curl -i http://localhost:5000/api/health/ready
-```
-
-4. frontend health:
-
-```bash
-curl -i http://localhost:5001/healthz
-```
-
-5. runtime config servita davvero al browser:
-
-```bash
-curl -s http://localhost:5001/js/runtime-config.js
-```
-
-6. provider OAuth realmente esposti:
+Il controllo utile è:
 
 ```bash
 curl -s http://localhost:5000/api/auth/external/providers
 ```
 
-7. catalogo seedato:
+Se restituisce `[]`, il frontend deve nascondere Google e Microsoft.
 
-```bash
-curl -s http://localhost:5000/api/films
+## 17.4 `seeder` risulta terminato in `Exited (0)`
+
+Questo stato è atteso. `seeder` è un job one-shot, non un servizio long-running.
+
+## 17.5 Il catalogo è vuoto ma il backend è `ready`
+
+La causa più probabile è l'uso dell'override `docker-compose.no-seeder.yml` senza profilo `with-seeder`.
+
+## 17.6 Il debug backend non raggiunge DB o SMTP
+
+In questo scenario conviene verificare che sia stato avviato l'override corretto:
+
+```text
+docker-compose.debug.devcontainer-backend.yml
 ```
 
-## Interpretazione rapida
+Senza questo file, `3307` e `1025` non vengono esposti all'host.
 
-- se `runtime-config.js` punta alla URL sbagliata, il problema è di configurazione del frontend host/container, non della pagina singola.
-- se `/api/auth/external/providers` restituisce `[]`, login e registrazione non devono mostrare provider esterni.
-- se il frontend è su ma `runtime-config.js` è corretta e le chiamate API falliscono comunque, il problema è più probabilmente nel backend o nel networking host/container scelto.
-- se il backend host non raggiunge DB o SMTP, quasi sempre manca l'override locale che espone le porte verso l'host.
+## 17.7 I test browser containerizzati falliscono sul login
 
-## 8. VS Code: organizzazione pratica consigliata
+In questo caso conviene verificare di non avere sostituito gli alias same-site con i nomi servizio Docker.
 
-Poiché il repository non include oggi file `.vscode` versionati, la scelta più pragmatica è tenerli locali e non tracciati.
+I nomi corretti sono:
 
-Puoi mantenere localmente:
+- `app.cinebase.test`
+- `api.cinebase.test`
 
-- un `launch.json` per il backend host su `5000`.
-- un `launch.json` per il frontend host su `5001`.
-- un task che richiama `docker compose --env-file .env.docker.example up -d --build`.
-- un task che richiama `bash scripts/docker/compose-smoke.sh` oppure `pwsh -File scripts/docker/compose-smoke.ps1`.
+## 17.8 Gli artefatti Playwright non compaiono nel percorso atteso
 
-## Suggerimento operativo
+La causa più comune è l'assenza o la diversa propagazione di `LOCAL_WORKSPACE_FOLDER` fuori dal workflow VS Code Dev Containers.
 
-Mantieni separate le configurazioni locali di debug dal repository condiviso finché non emerge un bisogno stabile del team. In questo momento il flusso condiviso è già ben definito da `docker compose` e dagli script versionati; le configurazioni VS Code possono restare ottimizzazioni personali.
+In quel caso conviene:
 
-## 9. Flusso giornaliero consigliato
+- lanciare le task direttamente da VS Code;
+- oppure esportare esplicitamente la variabile lato chiamante.
 
-Se non hai un problema speciale di debug, la sequenza più solida resta questa:
+## 17.9 Le porte `5000`, `5001` o `8025` sono già occupate
 
-1. avvio standard stack.
-2. controllo rapido con `docker compose ps --all`.
-3. sviluppo del feature slice, usando frontend host oppure backend host solo se servono breakpoint.
-4. verifica dei test più vicini alla modifica.
-5. ritorno al flusso tutto-container.
-6. smoke finale con `compose-smoke` quando la modifica tocca bootstrap, auth, media, email o journey principali.
+Ci sono tre strategie corrette:
 
-## Riassunto finale
+1. fermare il processo che occupa la porta;
+2. usare un override locale `.env.docker` con porte diverse;
+3. usare gli script smoke con porte preferite alternative.
 
-Da ora in poi il modo più robusto di lavorare su CineBase è:
+## 17.10 Il browser host vede configurazioni inattese
 
-- usare `docker compose` come baseline sempre riproducibile.
-- spostare su host solo il processo che devi debuggare davvero.
-- lasciare il resto dello stack containerizzato, salvo necessità particolari.
-- usare VS Code come acceleratore di debug, non come sorgente di verità per il bootstrap.
+In quel caso conviene verificare il file realmente servito:
 
-Questa combinazione mantiene coerenza con gli smoke già verificati, evita divergenze tra sviluppatori e rende più semplice capire se un problema nasce dal codice, dalla configurazione runtime o dalla topologia scelta per il debug.
+```bash
+curl -s http://localhost:5001/js/runtime-config.js
+```
+
+Questo permette di capire subito quale `API_BASE_URL` e quale `MEDIA_BASE_URL` stia usando il frontend in quel momento.
+
+---
+
+## 18. Percorsi Consigliati Per Scenario
+
+| Scenario | Percorso consigliato |
+| --- | --- |
+| onboarding o bootstrap standard | apertura del repository nel devcontainer -> `docker compose --env-file ".env.docker.example" up -d --build` -> verifica di `ps --all`, health endpoint e Mailpit |
+| feature backend | uso del devcontainer -> launch `Backend: Debug in devcontainer` -> suite backend -> eventuale smoke Compose |
+| feature frontend | uso del devcontainer -> launch `Frontend: Debug in devcontainer` -> browser host -> matrice browser -> eventuale suite containerizzata finale |
+| feature full-stack | devcontainer come shell standard -> un solo lato in debug attivo per volta -> chiusura con stack standard e smoke o suite browser containerizzata |
+| diagnosi auth/email/OAuth | stack `no-seeder` quando il catalogo non serve -> Mailpit su `8025` -> endpoint `/api/auth/external/providers` -> eventuale debug backend |
+| verifica clone-and-run completa | esecuzione di `compose-smoke.ps1` oppure `compose-smoke.sh` |
+
+---
+
+## 19. Riassunto Finale
+
+Il modo corretto di leggere e usare il repository oggi è questo:
+
+1. il `devcontainer` è l'ambiente condiviso di sviluppo;
+2. `docker compose` è la baseline dello stack applicativo;
+3. gli override Compose cambiano topologia solo per casi precisi;
+4. VS Code usa task e launch versionate per rendere il workflow ripetibile;
+5. i test browser condivisi e affidabili passano dal runner Playwright containerizzato.
+
+Per lavoro quotidiano, la sequenza più solida resta:
+
+```bash
+docker compose --env-file ".env.docker.example" up -d --build
+docker compose --env-file ".env.docker.example" ps --all
+docker compose --env-file ".env.docker.example" logs -f filmapi seeder cinebase-web
+```
+
+Quando serve cambiare topologia, il repository non richiede convenzioni verbali: mette già a disposizione file, task, launch config e script versionati per farlo in modo esplicito, leggibile e riproducibile.

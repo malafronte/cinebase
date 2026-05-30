@@ -9,6 +9,12 @@ Commands:
 - `npm run test:browser:matrix` in `frontend/CineBase.Web`: validate the matrix.
 - `npm run test:browser` in `frontend/CineBase.Web`: run the browser suite.
 - `npm run test:browser:full` in `frontend/CineBase.Web`: validate matrix and then run the suite.
+- `docker compose -f docker-compose.yml -f docker-compose.e2e.yml --env-file .env.docker.example up -d --build`: avvia lo stack dedicato ai test browser containerizzati.
+- `docker compose -f docker-compose.yml -f docker-compose.e2e.yml --env-file .env.docker.example --profile e2e run --rm --build playwright`: esegue lo smoke browser dentro il runner Playwright versionato.
+
+Containerized E2E notes:
+- `docker-compose.e2e.yml` riallinea `runtime-config.js` a URL interni Docker (`filmapi` / `cinebase-web`) così il browser in container non dipende da `localhost` host.
+- Questo override e` pensato per automazione riproducibile e smoke/E2E; per debug manuale nel browser host resta preferibile il `docker-compose.yml` standard.
 
 Coverage policy:
 - `critical`: target coverage must be at least `90%`.

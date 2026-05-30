@@ -21,13 +21,15 @@ function parseSpecTitles() {
 
 function getChangedPageFiles() {
   const output = execSync(
-    'git diff --name-only --diff-filter=AM HEAD -- frontend/CineBase.Web/wwwroot frontend/CineBase.Web/wwwroot/js/pages',
+    'git diff --numstat --diff-filter=AM --ignore-cr-at-eol HEAD -- frontend/CineBase.Web/wwwroot frontend/CineBase.Web/wwwroot/js/pages',
     { cwd: repoRoot, encoding: 'utf8' }
   );
 
   return output
     .split(/\r?\n/)
     .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => line.split(/\t+/).slice(2).join('\t').trim())
     .filter(Boolean)
     .filter((filePath) => /^frontend\/CineBase\.Web\/wwwroot\/[^/]+\.html$/i.test(filePath)
       || /^frontend\/CineBase\.Web\/wwwroot\/js\/pages\/[^/]+\.js$/i.test(filePath));

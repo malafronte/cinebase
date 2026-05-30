@@ -25,6 +25,16 @@ coverlet/
 docs/
 tests/
 
+# Keep the E2E runner build context self-contained without re-including the full docs tree.
+!tests/frontend/
+!tests/frontend/**
+!docs/project/
+!docs/project/dev_iteration/
+!docs/project/dev_iteration/2/
+!docs/project/dev_iteration/2/stitch_cinebase/
+!docs/project/dev_iteration/2/stitch_cinebase/landing_page_cinebase/
+!docs/project/dev_iteration/2/stitch_cinebase/landing_page_cinebase/screen.png
+
 *.user
 *.rsuser
 *.suo

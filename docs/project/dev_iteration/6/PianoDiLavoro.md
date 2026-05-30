@@ -46,6 +46,7 @@ Portare CineBase a uno stato in cui:
 | FASE 5 - `.env.docker.example` e normalizzazione configurazione | **Completata** | Creati `.env.docker.example` root-level e aggiornamenti a `.gitignore`/`backend/.env.example`; `docker-compose.yml` riallineato con le env residue normalizzate a `${VAR:-default}` e con strategia di override esplicita via `--env-file`; le env SMTP locale no-auth, retry DB e runtime frontend sono ora consumate realmente dal codice introdotto in FASE 6 |
 | FASE 6 - Adattamento codice per ambiente containerizzato | **Completata** | Backend container-aware con bootstrap `MigrateAsync()` -> `DataSeeder.SeedAsync()` e `/api/health/ready`; frontend con `runtime-config.js` dinamico e `/healthz`; SMTP locale `mailpit` no-auth/plaintext; provider OAuth esposti solo se configurati; seeder con retry DB. Verifiche eseguite: `dotnet build` **OK**, `dotnet test tests/backend/FilmAPI.Tests.csproj --no-restore` **577/577 PASS**, `docker compose --env-file .env.docker.example config` **OK**, `docker compose --env-file .env.docker.example up -d --build` **OK**, smoke runtime/email **OK** |
 | FASE 7 - Test docker-compose e simulazione clone | **Completata** | Smoke end-to-end versionati PowerShell + Bash con report reale clone-and-run, Playwright contro stack compose, persistenza upload, Mailpit, baseline OAuth vuota e reset finale verificati |
+| FASE 7.1 - Devcontainer e workflow VS Code container-first | **Completata** | Devcontainer condiviso, task/launch VS Code versionati, override `docker-compose.e2e.yml` con Playwright containerizzato same-site e tutorial completo aggiornato; validati stack E2E, smoke FASE 7 containerizzato e toolchain del devcontainer |
 | FASE 8 - Infrastruttura Azure di base | **Da avviare** | Resource group, ACR, Managed Identity, Log Analytics, ACA Environment, Storage Account, Azure Files |
 | FASE 9 - MariaDB su ACA | **Da avviare** | Container app interna con storage persistente, utente applicativo dedicato e validazione persistenza |
 | FASE 10 - FilmAPI e seeder su ACA | **Da avviare** | Backend pubblico, job seeder, secret mapping, media share, probe e bootstrap verificabile |
@@ -536,6 +537,75 @@ Verificare end-to-end il percorso che interessa davvero l'iterazione 6: partenza
 - Durante la fase sono emersi e sono stati chiusi due allineamenti applicativi reali: la UI login/registrazione ora nasconde Google/Microsoft in modo CSP-safe quando i provider non sono configurati, e `programmazione.js` aggiorna il modal cinema se viene aperto prima del completamento di `loadCinemas()`.
 - `tests/frontend/playwright.config.cjs` è stato reso compatibile sia con server locale gestito dai test sia con stack compose esterno tramite `CINEBASE_PLAYWRIGHT_BASE_URL` e `CINEBASE_USE_EXTERNAL_SERVER`; nello scenario WSL la variante Bash delega solo lo step Playwright a Windows PowerShell per evitare il limite del browser pipe transport.
 - Verifiche reali completate: `dotnet build` **OK**; `dotnet test tests/backend/FilmAPI.Tests.csproj --no-restore` **577/577 PASS**; `pwsh -File scripts/docker/compose-smoke.ps1` **OK**; `bash scripts/docker/compose-smoke.sh` **OK**; report finale FASE 7 generato con bootstrap `69.5 s`, `50 film`, `7968 show`, provider OAuth baseline `0`, email Mailpit ricevuta e reset finale riuscito.
+
+---
+
+## FASE 7.1 - Devcontainer e workflow VS Code container-first
+
+## Scopo
+
+Valutare in modo meticoloso se un assetto basato su Dev Containers sia un miglioramento netto per CineBase e, in caso affermativo, introdurre una configurazione versionata che renda VS Code un ambiente di sviluppo container-first coerente con lo stack `docker compose` già validato nelle FASI 6 e 7, senza creare una seconda topologia concorrente o fragile.
+
+## Attività
+
+- censire in dettaglio il toolchain realmente richiesto dal repository per lo sviluppo quotidiano: .NET SDK `10.0`, Node.js `20`, npm per asset frontend/Tailwind, Playwright per i test browser, CLI Docker/Compose, Git e shell coerenti con Windows + WSL;
+- analizzare i modelli possibili di adozione Dev Containers e chiudere una decisione esplicita sull'approccio da seguire: devcontainer come puro ambiente di toolchain che orchestra lo stack `docker compose` esistente, versus devcontainer che tenta di inglobare anche i processi applicativi; documentare motivazioni, limiti e trade-off della scelta;
+- verificare gli impatti specifici dell'ambiente reale già emersi nella FASE 7, inclusi Windows host, uso opzionale di WSL, avvio di container multipli, Mailpit, Playwright e limite noto del pipe transport verso Edge Windows quando il processo di test gira da Linux/WSL;
+- definire una soluzione Dev Containers che non duplichi `docker-compose.yml` applicativo ma lo riusi come baseline: il container di sviluppo deve fornire SDK/editor tooling, mentre lo stack applicativo resta avviabile con i comandi `docker compose` già documentati e testati;
+- progettare la cartella `.devcontainer/` con configurazione versionata, almeno con `devcontainer.json` e gli eventuali file di supporto necessari, includendo feature/estensioni VS Code, mount del workspace, accesso al Docker host, utente di lavoro non-root quando praticabile e bootstrap post-create/post-start mirato;
+- decidere come gestire in modo robusto l'accesso a Docker dal devcontainer in ambiente Windows: preferenza per Docker-outside-of-Docker verso Docker Desktop/engine host, evitando Docker-in-Docker salvo necessità reale; documentare prerequisiti, limiti di prestazioni e implicazioni di sicurezza;
+- definire il comportamento dei comandi iniziali nel devcontainer: restore NuGet, `npm ci`, eventuale installazione browser Playwright solo quando realmente utile, cache persistenti per NuGet/npm e assenza di automazioni troppo pesanti che rallentino il rebuild del container di sviluppo;
+- progettare i workflow VS Code supportati nel nuovo assetto: bootstrap stack standard, debug backend, debug frontend, rerun del seeder, smoke compose, shell operative nei container applicativi e navigazione dei log, chiarendo cosa gira nel devcontainer e cosa continua a girare nei container dello stack applicativo;
+- valutare se versionare anche `.vscode/tasks.json`, `.vscode/launch.json`, `.vscode/extensions.json` e `.vscode/settings.json` come complemento del devcontainer, sfruttando il fatto che `.gitignore` già consente questi file; mantenere solo configurazioni condivisibili, evitando personalizzazioni macchina-specifiche;
+- definire una strategia chiara per le porte e gli URL nel contesto devcontainer: browser sul host VS Code, servizi pubblicati su `localhost:5000`, `localhost:5001`, `localhost:8025`, port forwarding esplicito se necessario e nessuna rottura del `runtime-config.js` dinamico già introdotto;
+- valutare l'impatto sui test automatici: `dotnet test`, test browser Playwright, smoke `compose-smoke.ps1`/`.sh`, compatibilità con Windows, WSL e devcontainer Linux; chiudere quali test devono essere eseguiti dentro il devcontainer e quali restano più affidabili sull'host;
+- esplicitare i limiti residui da non nascondere: differenze prestazionali filesystem bind-mount su Windows, gestione dei browser in container Linux, eventuale indisponibilità di Edge host da dentro il devcontainer, necessità di Docker Desktop con integrazione corretta e casi in cui il flusso host+compose resta preferibile;
+- aggiornare il tutorial `docs/project/dev_iteration/6/TutorialDebugESviluppoContainerizzatoConVSCode.md` trasformandolo in una guida completa che copra sia il flusso standard `docker compose` sia il nuovo flusso Dev Containers, con prerequisiti, apertura del repository in container, bootstrap, debug, test, troubleshooting e raccomandazioni operative di lungo periodo.
+
+## File da creare/modificare
+
+| File | Modifica |
+| --- | --- |
+| `.devcontainer/devcontainer.json` | **Nuovo** - configurazione Dev Containers condivisa del repository |
+| `docker-compose.e2e.yml` | **Nuovo** - override E2E con runner Playwright containerizzato e URL same-site per auth/browser |
+| `docker-compose.debug.devcontainer-backend.yml` | **Nuovo** - override condiviso per debug backend dal devcontainer con porte host `3307` e `1025` |
+| `.vscode/tasks.json` | **Nuovo/Modifica** - task condivisi per bootstrap stack, smoke FASE 7, test backend e workflow ricorrenti |
+| `.vscode/launch.json` | **Nuovo/Modifica** - configurazioni condivise di debug backend/frontend compatibili con uso da devcontainer |
+| `.vscode/extensions.json` | **Nuovo/Modifica** - estensioni raccomandate per C#, Docker, Dev Containers e debugging browser |
+| `tests/frontend/Dockerfile` | **Nuovo** - immagine Playwright versionata per smoke e suite browser riproducibili |
+| `docs/project/dev_iteration/6/StudioDevContainerEWorkflowVSCode.md` | **Nuovo** - studio meticoloso di fattibilità, decisioni, implicazioni e best practice adottate |
+| `docs/project/dev_iteration/6/TutorialDebugESviluppoContainerizzatoConVSCode.md` | **Modifica** - riallineamento completo al workflow Dev Containers + stack compose |
+
+## Criteri di accettazione
+
+- esiste uno studio esplicito che confronta in modo concreto vantaggi, costi e limiti dell'adozione Dev Containers su CineBase, usando il repository reale come sorgente di verità;
+- la soluzione scelta non introduce una seconda orchestrazione applicativa divergente rispetto a `docker-compose.yml`, ma usa il devcontainer come layer di toolchain e produttività sopra la baseline già verificata;
+- uno sviluppatore che usa VS Code può aprire il repository nel devcontainer, eseguire `dotnet restore`, `npm ci`, `docker compose --env-file .env.docker.example up -d --build`, lanciare i test principali e fare debug senza setup manuali nascosti fuori repository;
+- il workflow documentato chiarisce in modo non ambiguo quando conviene usare il devcontainer, quando conviene restare nel flusso host+compose e quali limitazioni restano su Windows/WSL/Playwright;
+- il tutorial aggiornato consente di onboardare un nuovo sviluppatore su CineBase con un percorso ripetibile, esplicito e coerente con standard consolidati e best practices.
+
+## Test strutturati
+
+| ID | Test | Risultato atteso |
+| --- | --- | --- |
+| F7.1-1 | Apertura repository con VS Code `Dev Containers: Reopen in Container` | Workspace aperto correttamente nel devcontainer con estensioni e toolchain attesi |
+| F7.1-2 | `dotnet --info` e `node --version` nel devcontainer | SDK/runtime coerenti con il repository (`net10`, Node `20`) |
+| F7.1-3 | `dotnet restore CineBase.slnx` e `npm ci` in `frontend/CineBase.Web` | Restore/install completati senza dipendenze manuali esterne al devcontainer |
+| F7.1-4 | `docker compose --env-file .env.docker.example up -d --build` lanciato dal terminale del devcontainer | Stack applicativo avviato correttamente tramite Docker host già in uso dal team |
+| F7.1-5 | `dotnet test tests/backend/FilmAPI.Tests.csproj --no-restore` nel devcontainer | Suite backend verde nel nuovo ambiente di sviluppo |
+| F7.1-6 | `npm run test:browser:matrix` e percorso browser documentato | Politica test frontend eseguibile o limite residuo documentato in modo esplicito |
+| F7.1-7 | Debug backend da VS Code nel devcontainer con frontend/container stack attivo | Breakpoint C# funzionanti senza modifiche manuali non documentate |
+| F7.1-8 | Tutorial aggiornato seguito da zero su macchina pulita compatibile | Onboarding ripetibile senza passaggi impliciti o divergenze rispetto allo stack reale |
+
+## Esito
+
+- Deliverable della fase: `.devcontainer/devcontainer.json`, `.vscode/tasks.json`, `.vscode/launch.json`, `.vscode/extensions.json`, `docker-compose.e2e.yml`, `docker-compose.debug.devcontainer-backend.yml`, `tests/frontend/Dockerfile`, `docs/project/dev_iteration/6/StudioDevContainerEWorkflowVSCode.md` e aggiornamento completo di `docs/project/dev_iteration/6/TutorialDebugESviluppoContainerizzatoConVSCode.md`.
+- La decisione architetturale è stata chiusa in modo esplicito: il `devcontainer` è l'ambiente condiviso di toolchain/editor/debug, mentre `docker compose` resta la baseline unica dello stack applicativo.
+- Il testing browser condiviso non dipende più da Edge Windows o da handoff WSL -> Windows: `docker-compose.e2e.yml` introduce un runner Playwright containerizzato versionato e gli smoke FASE 7 lo usano ora come percorso browser standard.
+- Per preservare il comportamento auth reale con cookie `SameSite=Strict`, l'override E2E usa alias same-site `app.cinebase.test` e `api.cinebase.test` invece dei soli nomi servizio Docker `cinebase-web` / `filmapi`.
+- Il `devcontainer` è stato validato realmente con `@devcontainers/cli`: build riuscita, `.NET 10`, `Node 20`, `docker compose` disponibile, `git safe.directory` impostato e workflow standard di bootstrap stack eseguibile dal terminale del container di sviluppo.
+- Il validator `npm --prefix frontend/CineBase.Web run test:browser:matrix` è stato eseguito con successo sia sull'host sia dentro il devcontainer. Durante la verifica è emersa una divergenza reale host/container: Git Linux nel devcontainer vedeva come modificati molti file frontend del workspace Windows bind-mounted per soli line ending CRLF. Il problema è stato chiuso rendendo `tests/frontend/validate-browser-audit-matrix.cjs` CRLF-safe tramite `git diff --numstat --ignore-cr-at-eol`, così la guardrail continua a reagire solo a modifiche semantiche reali.
+- Lo smoke FASE 7 è stato rieseguito realmente con `pwsh -File scripts/docker/compose-smoke.ps1` dopo l'introduzione del runner browser containerizzato: **OK**, report aggiornato con bootstrap `52.1 s`, `50 film`, `7968 show`, provider OAuth baseline `0`, email Mailpit ricevuta e reset finale riuscito.
 
 ---
 

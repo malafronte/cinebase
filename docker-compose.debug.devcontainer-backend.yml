@@ -1,0 +1,15 @@
+# Override condiviso per il debug backend dal devcontainer.
+#
+# Espone verso l'host Docker solo i servizi necessari a un processo `dotnet run`
+# eseguito dentro il devcontainer:
+# - MariaDB su `3307`
+# - SMTP Mailpit su `1025`
+
+services:
+  mariadb:
+    ports:
+      - "3307:3306"
+
+  mailpit:
+    ports:
+      - "1025:1025"

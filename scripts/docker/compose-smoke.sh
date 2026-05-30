@@ -4,6 +4,7 @@ set -euo pipefail
 
 ENV_FILE=".env.docker.example"
 COMPOSE_FILE="docker-compose.yml"
+COMPOSE_E2E_FILE="docker-compose.e2e.yml"
 PROJECT_NAME="cinebase-fase7-smoke"
 REPORT_PATH="docs/project/dev_iteration/6/FASE7_ReportTestDockerCompose.md"
 FILMAPI_PORT=0
@@ -27,6 +28,7 @@ Uso: scripts/docker/compose-smoke.sh [opzioni]
 Opzioni:
   --env-file PATH        File env base (default: .env.docker.example)
   --compose-file PATH    File compose (default: docker-compose.yml)
+  --compose-e2e-file PATH File compose override E2E (default: docker-compose.e2e.yml)
   --project-name NAME    Project name isolato compose (default: cinebase-fase7-smoke)
   --report-path PATH     Report markdown di output
   --filmapi-port PORT    Porta host preferita per filmapi
@@ -227,47 +229,7 @@ find_mailpit_message_json() {
 }
 
 run_playwright_compose_smoke() {
-  if [[ "$(uname -s)" == 'Linux' && -n "${WSL_DISTRO_NAME:-}" ]] && command -v powershell.exe >/dev/null 2>&1 && command -v wslpath >/dev/null 2>&1; then
-    local tests_dir_win
-    local playwright_cli_win
-    local upload_file_win
-    local ps_command
-
-    tests_dir_win="$(wslpath -w "$REPO_ROOT/tests/frontend")"
-    playwright_cli_win="$(wslpath -w "$REPO_ROOT/frontend/CineBase.Web/node_modules/.bin/playwright.cmd")"
-    upload_file_win="$(wslpath -w "$UPLOAD_FILE")"
-
-    [[ -f "$REPO_ROOT/frontend/CineBase.Web/node_modules/.bin/playwright.cmd" ]] || die "Playwright CLI Windows non trovato in frontend/CineBase.Web/node_modules/.bin."
-
-    # Su WSL Playwright non riesce a usare il transport pipe con Edge Windows, quindi eseguiamo solo lo smoke browser dal lato Windows.
-    ps_command="$(cat <<EOF
-\$env:CINEBASE_COMPOSE_BASE_URL = '$frontend_base_url'
-\$env:CINEBASE_ADMIN_EMAIL = '$admin_email'
-\$env:CINEBASE_ADMIN_PASSWORD = '$admin_password'
-\$env:CINEBASE_PLAYWRIGHT_BASE_URL = '$frontend_base_url'
-\$env:CINEBASE_SMOKE_UPLOAD_FILE = '$upload_file_win'
-\$env:CINEBASE_USE_EXTERNAL_SERVER = 'true'
-Set-Location -LiteralPath '$tests_dir_win'
-& '$playwright_cli_win' test -c 'playwright.config.cjs' 'docker-compose.smoke.spec.cjs'
-exit \$LASTEXITCODE
-EOF
-)"
-
-    powershell.exe -NoLogo -NoProfile -Command "$ps_command"
-    return
-  fi
-
-  (
-    export CINEBASE_COMPOSE_BASE_URL="$frontend_base_url"
-    export CINEBASE_ADMIN_EMAIL="$admin_email"
-    export CINEBASE_ADMIN_PASSWORD="$admin_password"
-    export CINEBASE_PLAYWRIGHT_BASE_URL="$frontend_base_url"
-    export CINEBASE_SMOKE_UPLOAD_FILE="$UPLOAD_FILE"
-    export CINEBASE_USE_EXTERNAL_SERVER='true'
-
-    cd "$REPO_ROOT/tests/frontend"
-    "$PLAYWRIGHT_CLI" test -c 'playwright.config.cjs' 'docker-compose.smoke.spec.cjs'
-  )
+  docker compose "${COMPOSE_E2E_ARGS[@]}" run --rm --build playwright
 }
 
 cleanup() {
@@ -306,6 +268,11 @@ while [[ $# -gt 0 ]]; do
     --compose-file)
       [[ $# -ge 2 ]] || die "Argomento mancante per --compose-file"
       COMPOSE_FILE="$2"
+      shift 2
+      ;;
+    --compose-e2e-file)
+      [[ $# -ge 2 ]] || die "Argomento mancante per --compose-e2e-file"
+      COMPOSE_E2E_FILE="$2"
       shift 2
       ;;
     --project-name)
@@ -359,16 +326,16 @@ require_cmd mktemp
 
 ENV_FILE_PATH="$(resolve_repo_path "$ENV_FILE")"
 COMPOSE_FILE_PATH="$(resolve_repo_path "$COMPOSE_FILE")"
+COMPOSE_E2E_FILE_PATH="$(resolve_repo_path "$COMPOSE_E2E_FILE")"
 REPORT_FULL_PATH="$(resolve_repo_path "$REPORT_PATH")"
 REPORT_DIRECTORY="$(dirname "$REPORT_FULL_PATH")"
-PLAYWRIGHT_CLI="$REPO_ROOT/frontend/CineBase.Web/node_modules/.bin/playwright"
 UPLOAD_FILE="$REPO_ROOT/docs/project/dev_iteration/2/stitch_cinebase/landing_page_cinebase/screen.png"
 
 [[ -f "$ENV_FILE_PATH" ]] || die "Env file non trovato: $ENV_FILE"
 [[ -f "$COMPOSE_FILE_PATH" ]] || die "Compose file non trovato: $COMPOSE_FILE"
+[[ -f "$COMPOSE_E2E_FILE_PATH" ]] || die "Compose E2E file non trovato: $COMPOSE_E2E_FILE"
 [[ -d "$REPO_ROOT/frontend/CineBase.Web" ]] || die "Directory frontend/CineBase.Web non trovata."
 [[ -f "$REPO_ROOT/tests/frontend/docker-compose.smoke.spec.cjs" ]] || die "Spec Playwright compose smoke non trovata."
-[[ -f "$PLAYWRIGHT_CLI" ]] || die "Playwright CLI non trovato in frontend/CineBase.Web/node_modules/.bin. Esegui npm install in frontend/CineBase.Web prima dello smoke."
 [[ -d "$REPORT_DIRECTORY" ]] || die "Directory report non trovata: $REPORT_DIRECTORY"
 [[ -f "$UPLOAD_FILE" ]] || die "Fixture upload non trovata: $UPLOAD_FILE"
 
@@ -408,7 +375,8 @@ MERGED_ENV_FILE="$(create_merged_env_file "$ENV_FILE_PATH" \
   "MEDIA_BASE_URL=${api_origin}/media" \
   "MICROSOFT_OAUTH_REDIRECT_URI=${api_origin}/auth/external/microsoft/callback")"
 
-COMPOSE_ARGS=(-p "$PROJECT_NAME" --env-file "$MERGED_ENV_FILE" -f "$COMPOSE_FILE_PATH")
+COMPOSE_ARGS=(-p "$PROJECT_NAME" --env-file "$MERGED_ENV_FILE" -f "$COMPOSE_FILE_PATH" -f "$COMPOSE_E2E_FILE_PATH")
+COMPOSE_E2E_ARGS=(-p "$PROJECT_NAME" --env-file "$MERGED_ENV_FILE" -f "$COMPOSE_FILE_PATH" -f "$COMPOSE_E2E_FILE_PATH" --profile e2e)
 
 health_uri="${api_base_url}/health/ready"
 frontend_health_uri="${frontend_base_url}/healthz"
@@ -552,14 +520,14 @@ const lines = [
   '',
   '- Repository: `CineBase`',
   '- Branch: `' + env.BRANCH_NAME + '`',
-  '- Compose file: `docker-compose.yml`',
+  '- Compose file: `docker-compose.yml` + `docker-compose.e2e.yml`',
   '- Env file base: `' + env.ENV_FILE_VALUE + '`',
   '- Project name isolato: `' + env.PROJECT_NAME_VALUE + '`',
   '- Porte smoke isolate: backend `http://localhost:' + env.RESOLVED_FILMAPI_PORT + '`, frontend `http://localhost:' + env.RESOLVED_FRONTEND_PORT + '`, Mailpit `http://localhost:' + env.RESOLVED_MAILPIT_PORT + '`',
   '',
   '## Sintesi',
   '',
-  '- Simulazione clone-and-run eseguita con reset completo volumi e rebuild dello stack.',
+  '- Simulazione clone-and-run eseguita con reset completo volumi, rebuild dello stack e profilo browser containerizzato dedicato.',
   '- Tempo bootstrap fino a backend `ready` e frontend `/healthz`: **' + env.BOOTSTRAP_SECONDS + ' s**.',
   '- Home pubblica raggiungibile: **' + env.HOME_OK + '**.',
   '- Catalogo seedato disponibile: **' + env.FILMS_COUNT + ' film**.',
@@ -591,7 +559,7 @@ const lines = [
   '',
   '## Osservazioni',
   '',
-  '- La simulazione conferma il percorso `clone repository -> docker compose up -d --build` come bootstrap locale usabile.',
+  '- La simulazione conferma il percorso `clone repository -> docker compose up -d --build` come baseline locale usabile; lo smoke browser usa l\'override `docker-compose.e2e.yml` per rendere il browser completamente containerizzato e riproducibile.',
   '- Per rendere F7-8 verificabile end-to-end è stato necessario allineare la UI login/registrazione alla lista provider realmente esposta dal backend.',
   '- L\'ordine osservato resta coerente con la FASE 6: backend `ready` prima del job `seeder`, frontend dopo il completamento del one-shot.',
   '',

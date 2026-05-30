@@ -1,0 +1,11 @@
+{
+  "recommendations": [
+    "ms-vscode-remote.remote-containers",
+    "ms-azuretools.vscode-docker",
+    "ms-dotnettools.csdevkit",
+    "ms-dotnettools.csharp",
+    "ms-playwright.playwright",
+    "ms-vscode.powershell",
+    "bradlc.vscode-tailwindcss"
+  ]
+}

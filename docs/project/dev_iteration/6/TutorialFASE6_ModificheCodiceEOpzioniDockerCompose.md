@@ -1,19 +1,21 @@
 # Tutorial FASE 6 - Modifiche codice e opzioni Docker Compose
 
-Data: 2026-05-29
-Stato: documento di supporto FASE 6, complementare a `TutorialDockerComposeCineBase_PassoPasso.md`
+Data: 2026-05-30
+Stato: documento di razionale tecnico FASE 6, complementare a `TutorialDebugESviluppoContainerizzatoConVSCode.md` e `TutorialDockerComposeCineBase_PassoPasso.md`
 
 ---
 
 ## 1. Scopo
 
-Questo tutorial non rispiega riga per riga il `docker-compose.yml`: quello resta il compito di `TutorialDockerComposeCineBase_PassoPasso.md`.
+Questo tutorial non rispiega riga per riga il `docker-compose.yml`: quel livello di lettura resta il compito di `TutorialDockerComposeCineBase_PassoPasso.md`.
+
+Non svolge nemmeno il ruolo di guida operativa principale per sviluppo e debug quotidiani: quel ruolo è ora coperto da `TutorialDebugESviluppoContainerizzatoConVSCode.md`.
 
 Qui il focus è diverso:
 
 - chiarire quali modifiche di codice hanno chiuso davvero la FASE 6;
 - spiegare perché l'ordine dello stack è cambiato in `mariadb` -> `filmapi` -> `seeder` -> `cinebase-web`;
-- spiegare quando usare le varie modalità di lancio `docker compose`;
+- spiegare il motivo tecnico delle varie modalità di lancio `docker compose`;
 - chiarire la differenza tra `.env.docker.example`, `.env.docker` e i file `.env` host-based già presenti nel repository;
 - chiarire il ruolo di `/api/health/live` rispetto a `/api/health/ready`.
 
@@ -216,13 +218,13 @@ Quindi non è solo un esempio teorico: è una baseline eseguibile.
 
 Punto importante: Compose non carica automaticamente `.env.docker.example`.
 
-Se vuoi usare proprio quel file, devi passarlo esplicitamente:
+Per usare proprio quel file, è necessario passarlo esplicitamente:
 
 ```bash
 docker compose --env-file ".env.docker.example" up -d --build
 ```
 
-Se invece fai solo:
+Se invece viene eseguito solo:
 
 ```bash
 docker compose up -d --build
@@ -234,16 +236,16 @@ allora Compose userà i fallback `${VAR:-default}` nel `docker-compose.yml`, non
 
 No: non è obbligatorio.
 
-Per il percorso standard FASE 6 puoi usare direttamente `.env.docker.example` senza creare nessun `.env.docker`.
+Nel percorso standard FASE 6 si può usare direttamente `.env.docker.example` senza creare nessun `.env.docker`.
 
-Ha senso creare `.env.docker` solo se ti serve un override locale, per esempio:
+Ha senso creare `.env.docker` solo quando serve un override locale, per esempio:
 
 - token TMDB reale;
 - credenziali SMTP reali;
 - porte diverse;
-- valori locali che non vuoi committare.
+- valori locali che non si vogliono committare.
 
-Se vuoi crearlo, hai due modi corretti:
+Per crearlo esistono due modalità corrette:
 
 1. copiare `.env.docker.example` in `.env.docker` e poi modificarlo;
 2. creare un `.env.docker` minimale con solo le variabili da sovrascrivere.
@@ -265,7 +267,7 @@ Serve invece come template per il backend e per il seeder quando li esegui fuori
 La relazione pratica è questa:
 
 - `backend/.env.example` documenta quali variabili servono in esecuzione host-based;
-- `backend/.env` è il file reale locale che puoi creare a partire da quel template;
+- `backend/.env` è il file reale locale che si può creare a partire da quel template;
 - `backend/FilmAPI/Program.cs` carica best-effort un `.env` solo se trova davvero un file esistente;
 - nello stack Docker standard non si fa affidamento su `backend/.env`, perché i container ricevono le variabili da Compose.
 
@@ -306,10 +308,10 @@ Quindi lo scenario standard out-of-the-box della FASE 6 è:
 
 Regola pratica:
 
-- usa `.env.docker.example` quando vuoi una baseline riproducibile e coerente con la documentazione;
-- non creare `.env.docker` se non ti serve davvero un override;
-- usa `.env.docker` solo per override locali o segreti non committabili;
-- non usare `backend/.env` o `backend/.env.example` come baseline del compose: servono ai run host-based, non al bootstrap Docker standard.
+- conviene usare `.env.docker.example` quando serve una baseline riproducibile e coerente con la documentazione;
+- conviene non creare `.env.docker` se non esiste un override reale da applicare;
+- `.env.docker` va riservato a override locali o segreti non committabili;
+- `backend/.env` e `backend/.env.example` non vanno usati come baseline del compose, perché servono ai run host-based, non al bootstrap Docker standard.
 
 ---
 
@@ -333,10 +335,10 @@ Prima di guardare la tabella, il punto più importante è questo:
 | OAuth + email reale | Sì | Sì | `.env.docker.example` + `.env.docker` | `docker compose --env-file ".env.docker.example" --env-file ".env.docker" up -d --build` |
 | No-seeder + OAuth + email reale + TMDB admin import | Sì | Sì | `.env.docker.example` + `.env.docker` + `docker-compose.no-seeder.yml` | `docker compose -f "docker-compose.yml" -f "docker-compose.no-seeder.yml" --env-file ".env.docker.example" --env-file ".env.docker" up -d --build` |
 
-Tradotto in modo semplice:
+Riassunto operativo:
 
-- se vuoi lo stack locale standard senza integrazioni esterne, ti basta `.env.docker.example`;
-- se vuoi abilitare OAuth e/o email reale, allora ha senso aggiungere `.env.docker` come override locale.
+- per lo stack locale standard senza integrazioni esterne, è sufficiente `.env.docker.example`;
+- per abilitare OAuth e/o email reale, ha senso aggiungere `.env.docker` come override locale.
 
 ## 6.2 Scenario consigliato: senza OAuth e senza email reale
 
@@ -390,17 +392,17 @@ Quando non usarla:
 - verifica home/programmazione con catalogo già popolato;
 - smoke che richiedono film, cinema e show snapshot.
 
-Se vuoi combinarla con OAuth e/o email reale, il pattern resta lo stesso ma aggiungi anche `.env.docker`:
+Per combinarla con OAuth e/o email reale, il pattern resta lo stesso ma richiede anche `.env.docker`:
 
 ```bash
 docker compose -f "docker-compose.yml" -f "docker-compose.no-seeder.yml" --env-file ".env.docker.example" --env-file ".env.docker" up -d --build
 ```
 
-Se in un secondo momento vuoi popolare il catalogo, puoi rilanciare il job `seeder` con i comandi standard già documentati.
+Se in un secondo momento serve popolare il catalogo, il job `seeder` può essere rilanciato con i comandi standard già documentati.
 
 ### Variante opzionale completa: no-seeder + OAuth + email reale + TMDB admin import
 
-Questo scenario ha senso quando vuoi:
+Questo scenario ha senso quando serve:
 
 - evitare il popolamento automatico snapshot/live del job `seeder`;
 - usare login OAuth reale;
@@ -440,7 +442,7 @@ Cosa ottieni:
 - gli endpoint admin TMDB del backend sono disponibili se `TMDB_BEARER_TOKEN` è presente;
 - un admin o power user può cercare e importare film da TMDB dall'interno dell'app.
 
-Punto importante: qui TMDB serve all'import manuale dall'app, non al seed iniziale del catalogo. Quindi su DB pulito puoi partire con `/api/films` vuoto e costruire il catalogo dall'interfaccia admin invece di usare il job `seeder`.
+Punto importante: qui TMDB serve all'import manuale dall'app, non al seed iniziale del catalogo. Quindi su DB pulito si può partire con `/api/films` vuoto e costruire il catalogo dall'interfaccia admin invece di usare il job `seeder`.
 
 Questo scenario è utile soprattutto per testare il backoffice e le integrazioni reali senza mischiare il bootstrap minimo con il popolamento automatico snapshot.
 
@@ -450,11 +452,11 @@ Questo scenario è utile soprattutto per testare il backoffice e le integrazioni
 docker compose up -d --build
 ```
 
-Quando usarlo:
+Quando ha senso usarlo:
 
-- vuoi il percorso più rapido;
-- ti bastano i default inline già presenti in `docker-compose.yml`;
-- non stai documentando un bootstrap riproducibile basato sulla baseline committata.
+- serve il percorso più rapido;
+- sono sufficienti i default inline già presenti in `docker-compose.yml`;
+- non si sta documentando un bootstrap riproducibile basato sulla baseline committata.
 
 Nota: funziona perché il compose contiene già `${VAR:-default}` coerenti con la baseline locale.
 
@@ -466,11 +468,11 @@ Nota: funziona perché il compose contiene già `${VAR:-default}` coerenti con l
 docker compose --env-file ".env.docker.example" up -d --build
 ```
 
-Quando usarlo:
+Quando ha senso usarlo:
 
-- vuoi il percorso più riproducibile e documentabile;
-- vuoi essere sicuro di usare esattamente la baseline committata;
-- vuoi allinearti ai test e alle verifiche già registrate per la FASE 6.
+- serve il percorso più riproducibile e documentabile;
+- serve la certezza di usare esattamente la baseline committata;
+- si vuole restare allineati ai test e alle verifiche già registrate per la FASE 6.
 
 Questa è la modalità consigliata per tutorial, smoke e dimostrazioni locali.
 
@@ -480,7 +482,7 @@ Questa è la modalità consigliata per tutorial, smoke e dimostrazioni locali.
 
 ## 6.5 Scenario: senza OAuth ma con email reale
 
-In questo scenario vuoi mantenere il login locale classico, senza Google/Microsoft, ma vuoi che le email escano davvero verso un provider SMTP reale.
+In questo scenario si mantiene il login locale classico, senza Google/Microsoft, ma si vuole che le email escano davvero verso un provider SMTP reale.
 
 `.env.docker.example` resta la base, mentre `.env.docker` contiene solo gli override SMTP.
 
@@ -489,9 +491,9 @@ Esempio minimale di `.env.docker`:
 ```dotenv
 SMTP_HOST=smtp.gmail.com
 SMTP_PORT=587
-SMTP_USER=tuo-account@example.com
+SMTP_USER=account@example.com
 SMTP_PASSWORD=app-password-o-secret
-SMTP_FROM_EMAIL=tuo-account@example.com
+SMTP_FROM_EMAIL=account@example.com
 SMTP_FROM_NAME=CineBase
 SMTP_REQUIRE_AUTH=true
 SMTP_SECURE_SOCKET_OPTIONS=StartTls
@@ -518,13 +520,13 @@ Risultato atteso:
 
 ## 6.6 Scenario: con OAuth ma senza email reale
 
-In questo scenario vuoi abilitare Google e/o Microsoft, ma mantenere le email locali su `mailpit`.
+In questo scenario si vogliono abilitare Google e/o Microsoft, mantenendo però le email locali su `mailpit`.
 
 Esempio `.env.docker` con solo Google:
 
 ```dotenv
-GOOGLE_OAUTH_CLIENT_ID=tuo-google-client-id
-GOOGLE_OAUTH_CLIENT_SECRET=tuo-google-client-secret
+GOOGLE_OAUTH_CLIENT_ID=google-client-id-locale
+GOOGLE_OAUTH_CLIENT_SECRET=google-client-secret-locale
 GOOGLE_OAUTH_REDIRECT_URI=http://localhost:5000/auth/external/google/callback
 
 MICROSOFT_OAUTH_CLIENT_ID=
@@ -534,8 +536,8 @@ MICROSOFT_OAUTH_CLIENT_SECRET=
 Esempio `.env.docker` con solo Microsoft:
 
 ```dotenv
-MICROSOFT_OAUTH_CLIENT_ID=tuo-microsoft-client-id
-MICROSOFT_OAUTH_CLIENT_SECRET=tuo-microsoft-client-secret
+MICROSOFT_OAUTH_CLIENT_ID=microsoft-client-id-locale
+MICROSOFT_OAUTH_CLIENT_SECRET=microsoft-client-secret-locale
 MICROSOFT_OAUTH_REDIRECT_URI=http://localhost:5000/auth/external/microsoft/callback
 MICROSOFT_AUTHORITY=common
 ```
@@ -551,7 +553,7 @@ Risultato atteso:
 - `/api/auth/external/providers` espone solo i provider realmente configurati nel file override;
 - le email restano su `mailpit`, perché le env SMTP della baseline non vengono cambiate.
 
-Se vuoi, nello stesso `.env.docker`, puoi configurare sia Google sia Microsoft: il backend esporrà entrambi solo se risultano completi e validi.
+Nello stesso `.env.docker` si possono configurare sia Google sia Microsoft: il backend esporrà entrambi solo se risultano completi e validi.
 
 ---
 
@@ -581,11 +583,11 @@ Risultato atteso:
 docker compose --env-file ".env.docker.example" --env-file ".env.docker" up -d --build
 ```
 
-Quando usarlo:
+Quando ha senso usarlo:
 
-- vuoi partire dalla baseline committata ma cambiare alcune env locali;
-- vuoi usare un token TMDB reale, un relay SMTP reale o porte diverse;
-- vuoi tenere i valori locali fuori dal repository.
+- si vuole partire dalla baseline committata ma cambiare alcune env locali;
+- si vuole usare un token TMDB reale, un relay SMTP reale o porte diverse;
+- si vogliono tenere i valori locali fuori dal repository.
 
 Questa è la modalità giusta se `.env.docker` contiene solo differenze locali.
 
@@ -605,10 +607,10 @@ Oppure, se hai override locali:
 docker compose --env-file ".env.docker.example" --env-file ".env.docker" config
 ```
 
-Quando usarlo:
+Quando ha senso usarlo:
 
-- vuoi vedere la configurazione finale interpolata da Compose;
-- vuoi verificare rapidamente porte, env e `depends_on` prima di fare `up`.
+- serve vedere la configurazione finale interpolata da Compose;
+- serve verificare rapidamente porte, env e `depends_on` prima di fare `up`.
 
 ---
 
@@ -634,10 +636,10 @@ Mostra anche i servizi one-shot terminati, quindi è il comando più utile per v
 docker compose logs -f filmapi seeder cinebase-web
 ```
 
-Quando usarlo:
+Quando ha senso usarlo:
 
-- stai indagando bootstrap backend, readiness o seed del catalogo;
-- vuoi vedere in tempo reale se `filmapi` è diventato `ready` prima del job `seeder`.
+- si stanno indagando bootstrap backend, readiness o seed del catalogo;
+- si vuole vedere in tempo reale se `filmapi` è diventato `ready` prima del job `seeder`.
 
 ---
 
@@ -647,9 +649,9 @@ Quando usarlo:
 docker compose down
 ```
 
-Quando usarlo:
+Quando ha senso usarlo:
 
-- vuoi fermare lo stack ma conservare `mariadb-data` e `media-uploads`.
+- si vuole fermare lo stack ma conservare `mariadb-data` e `media-uploads`.
 
 ---
 
@@ -659,11 +661,11 @@ Quando usarlo:
 docker compose down -v
 ```
 
-Quando usarlo:
+Quando ha senso usarlo:
 
-- vuoi ripartire da zero;
-- vuoi ricreare database e media persistenti;
-- stai simulando il percorso clone-and-run su volumi puliti.
+- si vuole ripartire da zero;
+- si vogliono ricreare database e media persistenti;
+- si sta simulando il percorso clone-and-run su volumi puliti.
 
 ---
 
@@ -673,10 +675,10 @@ Quando usarlo:
 docker compose run --rm seeder --reset-shows --force
 ```
 
-Quando usarlo:
+Quando ha senso usarlo:
 
-- vuoi rigenerare la programmazione senza distruggere tutto lo stack;
-- vuoi testare manualmente il job one-shot fuori dal bootstrap iniziale.
+- si vuole rigenerare la programmazione senza distruggere tutto lo stack;
+- si vuole testare manualmente il job one-shot fuori dal bootstrap iniziale.
 
 Il comando riusa l'immagine del seeder e la stessa configurazione Docker già definita nel compose.
 
@@ -700,16 +702,24 @@ Le affermazioni sopra sono state allineate a verifiche già eseguite sullo stack
 
 ---
 
-## 8. Quando usare questo tutorial e quando usare l'altro
+## 8. Quando Consultare Questo Tutorial E Gli Altri
 
-Usa questo documento se ti serve capire:
+Questo documento serve quando occorre capire:
 
 - quali file di codice sono cambiati in FASE 6;
 - perché il backend è ora il perno del bootstrap;
 - quale comando `docker compose` scegliere;
 - come distinguere baseline committata e override locale.
 
-Usa `TutorialDockerComposeCineBase_PassoPasso.md` se ti serve invece:
+`TutorialDebugESviluppoContainerizzatoConVSCode.md` è invece il riferimento corretto quando serve il workflow quotidiano completo con:
+
+- `devcontainer`;
+- task e launch VS Code;
+- debug backend e frontend;
+- runner Playwright containerizzato;
+- smoke script FASE 7.
+
+`TutorialDockerComposeCineBase_PassoPasso.md` resta invece il documento corretto quando serve:
 
 - la lettura completa del `docker-compose.yml` blocco per blocco;
 - il dettaglio dei singoli servizi, volumi, porte, `depends_on` e healthcheck.
@@ -718,9 +728,9 @@ I due documenti sono complementari, non alternativi.
 
 ---
 
-## 9. Riassunto operativo
+## 9. Riassunto Operativo
 
-Se vuoi il percorso standard più chiaro, oggi la sequenza consigliata è:
+Se serve il percorso standard più chiaro, oggi la sequenza consigliata è:
 
 ```bash
 docker compose --env-file ".env.docker.example" up -d --build
@@ -728,6 +738,6 @@ docker compose ps --all
 docker compose logs -f filmapi seeder cinebase-web
 ```
 
-Se poi ti servono credenziali o override locali, aggiungi `.env.docker` come secondo `--env-file`.
+Se in un secondo momento servono credenziali o override locali, `.env.docker` va aggiunto come secondo `--env-file`.
 
 Questa è la fotografia reale dello stack CineBase dopo la chiusura della FASE 6.
