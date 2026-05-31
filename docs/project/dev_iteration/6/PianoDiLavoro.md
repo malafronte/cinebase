@@ -502,8 +502,7 @@ Verificare end-to-end il percorso che interessa davvero l'iterazione 6: partenza
 | --- | --- |
 | `docs/project/dev_iteration/6/FASE7_ReportTestDockerCompose.md` | **Nuovo** - report dei test end-to-end locali |
 | `tests/frontend/docker-compose.smoke.spec.cjs` | **Nuovo** - smoke browser contro stack compose |
-| `scripts/docker/compose-smoke.ps1` | **Nuovo** - script PowerShell di smoke e raccolta evidenze |
-| `scripts/docker/compose-smoke.sh` | **Nuovo** - controparte Bash/WSL dello smoke FASE 7 |
+| `scripts/docker/compose-smoke.sh` | **Nuovo** - script Bash di smoke e raccolta evidenze FASE 7 |
 | `docs/project/dev_iteration/6/InventarioScriptTestEVerificheContainerizzate.md` | **Nuovo** - inventario degli script/test containerizzati versionati |
 | `docs/project/dev_iteration/6/TutorialDebugESviluppoContainerizzatoConVSCode.md` | **Nuovo** - guida operativa per debug e sviluppo host+container |
 
@@ -530,13 +529,13 @@ Verificare end-to-end il percorso che interessa davvero l'iterazione 6: partenza
 
 ## Esito
 
-- Deliverable della fase: `docs/project/dev_iteration/6/FASE7_ReportTestDockerCompose.md`, `tests/frontend/docker-compose.smoke.spec.cjs`, `scripts/docker/compose-smoke.ps1`, `scripts/docker/compose-smoke.sh`, `docs/project/dev_iteration/6/InventarioScriptTestEVerificheContainerizzate.md` e `docs/project/dev_iteration/6/TutorialDebugESviluppoContainerizzatoConVSCode.md`.
+- Deliverable della fase: `docs/project/dev_iteration/6/FASE7_ReportTestDockerCompose.md`, `tests/frontend/docker-compose.smoke.spec.cjs`, `scripts/docker/compose-smoke.sh`, `docs/project/dev_iteration/6/InventarioScriptTestEVerificheContainerizzate.md` e `docs/project/dev_iteration/6/TutorialDebugESviluppoContainerizzatoConVSCode.md`.
 - Lo smoke FASE 7 è stato reso ripetibile su stack isolato con porte host dinamiche, merge temporaneo della baseline env e cleanup finale dello stack di test.
 - La validazione reale copre bootstrap `docker compose down -v && docker compose up -d --build`, home pubblica, catalogo seedato, login admin, registrazione con verifica Mailpit, upload copertina persistente dopo `docker compose restart filmapi`, reseed `docker compose run --rm seeder --reset-shows --force` e reset finale completo `down -v` + `up -d`.
 - `tests/frontend/docker-compose.smoke.spec.cjs` verifica browser reale contro lo stack compose, inclusi percorso pubblico, scelta cinema, login admin e assenza dei pulsanti OAuth quando `/api/auth/external/providers` restituisce `[]`.
 - Durante la fase sono emersi e sono stati chiusi due allineamenti applicativi reali: la UI login/registrazione ora nasconde Google/Microsoft in modo CSP-safe quando i provider non sono configurati, e `programmazione.js` aggiorna il modal cinema se viene aperto prima del completamento di `loadCinemas()`.
 - `tests/frontend/playwright.config.cjs` è stato reso compatibile sia con server locale gestito dai test sia con stack compose esterno tramite `CINEBASE_PLAYWRIGHT_BASE_URL` e `CINEBASE_USE_EXTERNAL_SERVER`; nello scenario WSL la variante Bash delega solo lo step Playwright a Windows PowerShell per evitare il limite del browser pipe transport.
-- Verifiche reali completate: `dotnet build` **OK**; `dotnet test tests/backend/FilmAPI.Tests.csproj --no-restore` **577/577 PASS**; `pwsh -File scripts/docker/compose-smoke.ps1` **OK**; `bash scripts/docker/compose-smoke.sh` **OK**; report finale FASE 7 generato con bootstrap `69.5 s`, `50 film`, `7968 show`, provider OAuth baseline `0`, email Mailpit ricevuta e reset finale riuscito.
+- Verifiche reali completate: `dotnet build` **OK**; `dotnet test tests/backend/FilmAPI.Tests.csproj --no-restore` **577/577 PASS**; `bash scripts/docker/compose-smoke.sh` **OK**; report finale FASE 7 generato con bootstrap `69.5 s`, `50 film`, `7968 show`, provider OAuth baseline `0`, email Mailpit ricevuta e reset finale riuscito.
 
 ---
 
@@ -558,7 +557,7 @@ Valutare in modo meticoloso se un assetto basato su Dev Containers sia un miglio
 - progettare i workflow VS Code supportati nel nuovo assetto: bootstrap stack standard, debug backend, debug frontend, rerun del seeder, smoke compose, shell operative nei container applicativi e navigazione dei log, chiarendo cosa gira nel devcontainer e cosa continua a girare nei container dello stack applicativo;
 - valutare se versionare anche `.vscode/tasks.json`, `.vscode/launch.json`, `.vscode/extensions.json` e `.vscode/settings.json` come complemento del devcontainer, sfruttando il fatto che `.gitignore` già consente questi file; mantenere solo configurazioni condivisibili, evitando personalizzazioni macchina-specifiche;
 - definire una strategia chiara per le porte e gli URL nel contesto devcontainer: browser sul host VS Code, servizi pubblicati su `localhost:5000`, `localhost:5001`, `localhost:8025`, port forwarding esplicito se necessario e nessuna rottura del `runtime-config.js` dinamico già introdotto;
-- valutare l'impatto sui test automatici: `dotnet test`, test browser Playwright, smoke `compose-smoke.ps1`/`.sh`, compatibilità con Windows, WSL e devcontainer Linux; chiudere quali test devono essere eseguiti dentro il devcontainer e quali restano più affidabili sull'host;
+- valutare l'impatto sui test automatici: `dotnet test`, test browser Playwright, smoke `compose-smoke.sh`, compatibilità con Windows, WSL e devcontainer Linux; chiudere quali test devono essere eseguiti dentro il devcontainer e quali restano più affidabili sull'host;
 - esplicitare i limiti residui da non nascondere: differenze prestazionali filesystem bind-mount su Windows, gestione dei browser in container Linux, eventuale indisponibilità di Edge host da dentro il devcontainer, necessità di Docker Desktop con integrazione corretta e casi in cui il flusso host+compose resta preferibile;
 - aggiornare il tutorial `docs/project/dev_iteration/6/TutorialDebugESviluppoContainerizzatoConVSCode.md` trasformandolo in una guida completa che copra sia il flusso standard `docker compose` sia il nuovo flusso Dev Containers, con prerequisiti, apertura del repository in container, bootstrap, debug, test, troubleshooting e raccomandazioni operative di lungo periodo.
 
@@ -605,7 +604,8 @@ Valutare in modo meticoloso se un assetto basato su Dev Containers sia un miglio
 - Per preservare il comportamento auth reale con cookie `SameSite=Strict`, l'override E2E usa alias same-site `app.cinebase.test` e `api.cinebase.test` invece dei soli nomi servizio Docker `cinebase-web` / `filmapi`.
 - Il `devcontainer` è stato validato realmente con `@devcontainers/cli`: build riuscita, `.NET 10`, `Node 20`, `docker compose` disponibile, `git safe.directory` impostato e workflow standard di bootstrap stack eseguibile dal terminale del container di sviluppo.
 - Il validator `npm --prefix frontend/CineBase.Web run test:browser:matrix` è stato eseguito con successo sia sull'host sia dentro il devcontainer. Durante la verifica è emersa una divergenza reale host/container: Git Linux nel devcontainer vedeva come modificati molti file frontend del workspace Windows bind-mounted per soli line ending CRLF. Il problema è stato chiuso rendendo `tests/frontend/validate-browser-audit-matrix.cjs` CRLF-safe tramite `git diff --numstat --ignore-cr-at-eol`, così la guardrail continua a reagire solo a modifiche semantiche reali.
-- Lo smoke FASE 7 è stato rieseguito realmente con `pwsh -File scripts/docker/compose-smoke.ps1` dopo l'introduzione del runner browser containerizzato: **OK**, report aggiornato con bootstrap `52.1 s`, `50 film`, `7968 show`, provider OAuth baseline `0`, email Mailpit ricevuta e reset finale riuscito.
+- Lo smoke FASE 7 è stato rieseguito realmente con `bash scripts/docker/compose-smoke.sh` dopo l'introduzione del runner browser containerizzato: **OK**, report aggiornato con bootstrap `52.1 s`, `50 film`, `7968 show`, provider OAuth baseline `0`, email Mailpit ricevuta e reset finale riuscito.
+- **Follow-up 2026-05-31 pomeridiano**: snapshot rigenerato con titoli dei film in italiano (fix `BuildOfflineSnapshotMoviesAsync` che usava `target.Title` inglese invece di `details.Title` italiano); catalogo aggiornato con 5 sostituzioni (`Joker`, `Forrest Gump`, `Fight Club`, `The Departed`, `Up` al posto di `Parasite`, `A Quiet Place`, `Poor Things`, `Knives Out`, `Coco`); script `compose-smoke.ps1` eliminato per evitare duplicazione (resta solo `compose-smoke.sh` Bash); hero landing page riportata a sfondo statico Unsplash senza effetti blur/cinematografici; tutorial ampliato con Sezione 19 (Guida Rapida Comandi Docker) e Sezione 19.14 (documentazione completa opzioni seeder); tutti i riferimenti documentali aggiornati in status.md, changelog.md e PianoDiLavoro.md.
 
 ---
 
@@ -908,7 +908,6 @@ Consolidare il deployment su Azure Container Apps con una batteria di verifiche 
 | `tests/backend/Unit/SmtpDeliverySettingsTests.cs` | 6 | Nuovo |
 | `docs/project/dev_iteration/6/FASE7_ReportTestDockerCompose.md` | 7 | Nuovo |
 | `tests/frontend/docker-compose.smoke.spec.cjs` | 7 | Nuovo |
-| `scripts/docker/compose-smoke.ps1` | 7 | Nuovo |
 | `scripts/docker/compose-smoke.sh` | 7 | Nuovo |
 | `docs/project/dev_iteration/6/InventarioScriptTestEVerificheContainerizzate.md` | 7 | Nuovo |
 | `docs/project/dev_iteration/6/TutorialDebugESviluppoContainerizzatoConVSCode.md` | 7 | Nuovo |

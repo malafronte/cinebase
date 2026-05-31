@@ -188,8 +188,7 @@ Formula pratica:
 | `tests/frontend/Dockerfile` | immagine versionata del runner Playwright |
 | `tests/frontend/playwright.config.cjs` | configurazione Playwright per modalità locale o server esterno |
 | `tests/frontend/validate-browser-audit-matrix.cjs` | guardrail di copertura della matrice browser |
-| `scripts/docker/compose-smoke.ps1` | smoke end-to-end PowerShell con porte isolate e report markdown |
-| `scripts/docker/compose-smoke.sh` | smoke end-to-end Bash equivalente |
+| `scripts/docker/compose-smoke.sh` | smoke end-to-end Bash con porte isolate e report markdown |
 | `.dockerignore` | filtra il build context e riapre solo gli input necessari al runner E2E |
 
 ---
@@ -443,7 +442,7 @@ Le task condivise fanno da ponte tra editor e comandi reali.
 | --- | --- | --- |
 | `Playwright: Compose smoke (container)` | `docker compose ... --profile e2e run --rm --build playwright` | smoke browser containerizzato |
 | `Playwright: Browser suite (container)` | `docker compose ... --profile e2e run --rm --build playwright test -c playwright.config.cjs browser-audit.spec.cjs` | suite browser completa nel runner containerizzato |
-| `Compose smoke: PowerShell` | `pwsh -File scripts/docker/compose-smoke.ps1` | smoke end-to-end completo FASE 7 |
+| `Compose smoke: Bash` | `bash scripts/docker/compose-smoke.sh` | smoke end-to-end completo FASE 7 |
 
 Effetto pratico:
 
@@ -625,11 +624,11 @@ Variabili importanti:
 
 Questo è necessario perché il build context del runner Playwright parte dalla root del repository.
 
-## 7.11 `scripts/docker/compose-smoke.ps1` E `compose-smoke.sh`
+## 7.11 `scripts/docker/compose-smoke.sh`
 
-Questi script eseguono lo smoke FASE 7 completo.
+Questo script esegue lo smoke FASE 7 completo.
 
-Invece di affidarsi a porte fisse e a browser host, gli script:
+Invece di affidarsi a porte fisse e a browser host, lo script:
 
 - scelgono porte host libere;
 - generano un env file temporaneo derivato da `.env.docker.example`;
@@ -961,15 +960,7 @@ docker compose -f docker-compose.yml -f docker-compose.e2e.yml --env-file ".env.
 
 Questa modalità usa lo stesso runner, ma sostituisce il `CMD` di default con la suite browser principale.
 
-## 10.11 Smoke FASE 7 via PowerShell
-
-Comando:
-
-```powershell
-pwsh -File "scripts/docker/compose-smoke.ps1"
-```
-
-## 10.12 Smoke FASE 7 via Bash
+## 10.11 Smoke FASE 7 via Bash
 
 Comando:
 
@@ -977,7 +968,7 @@ Comando:
 bash scripts/docker/compose-smoke.sh
 ```
 
-Le due varianti sono equivalenti come obiettivo, differiscono solo nel linguaggio e nelle dipendenze dell'host.
+Lo script richiede `bash`, `node`, `curl`, `git` e `docker` nel `PATH`.
 
 ---
 
@@ -1467,21 +1458,21 @@ La seconda e la terza preparano automaticamente anche lo stack E2E.
 
 ## 15.1 Obiettivo degli script
 
-Gli script `compose-smoke.ps1` e `compose-smoke.sh` servono quando si vuole una simulazione completa e riproducibile del percorso clone-and-run, con verifica di API, UI, media persistenti, Mailpit, reseed e smoke browser.
+Lo script `compose-smoke.sh` serve quando si vuole una simulazione completa e riproducibile del percorso clone-and-run, con verifica di API, UI, media persistenti, Mailpit, reseed e smoke browser.
 
 ## 15.2 Parametri supportati
 
-| PowerShell | Bash | Significato |
-| --- | --- | --- |
-| `-EnvFile` | `--env-file` | file env base da cui partire |
-| `-ComposeFile` | `--compose-file` | file Compose principale |
-| `-ComposeE2eFile` | `--compose-e2e-file` | override E2E da usare per il browser containerizzato |
-| `-ProjectName` | `--project-name` | nome progetto Compose isolato |
-| `-ReportPath` | `--report-path` | percorso report markdown finale |
-| `-FilmApiPort` | `--filmapi-port` | porta host preferita per backend |
-| `-FrontendPort` | `--frontend-port` | porta host preferita per frontend |
-| `-MailpitPort` | `--mailpit-port` | porta host preferita per Mailpit UI |
-| `-KeepStackUp` | `--keep-stack-up` | evita il `down` finale dello stack |
+| Parametro | Significato |
+| --- | --- |
+| `--env-file` | file env base da cui partire |
+| `--compose-file` | file Compose principale |
+| `--compose-e2e-file` | override E2E da usare per il browser containerizzato |
+| `--project-name` | nome progetto Compose isolato |
+| `--report-path` | percorso report markdown finale |
+| `--filmapi-port` | porta host preferita per backend |
+| `--frontend-port` | porta host preferita per frontend |
+| `--mailpit-port` | porta host preferita per Mailpit UI |
+| `--keep-stack-up` | evita il `down` finale dello stack |
 
 ## 15.3 Sequenza reale eseguita dagli script
 
@@ -1510,25 +1501,7 @@ Nel perimetro attuale dello smoke browser condiviso rientrano anche questi contr
 - pagina `/prenotazione/pagamento/{orderId}` con avviso Stripe disabilitato, opzioni carta/misto bloccate e messaggio utente rassicurante invece di una `System.InvalidOperationException` raw;
 - pagina `/admin/rimborsi/revisioni` consultabile con avviso Stripe disabilitato e assenza di stack trace raw.
 
-## 15.4 Esempi PowerShell
-
-Smoke standard:
-
-```powershell
-pwsh -File "scripts/docker/compose-smoke.ps1"
-```
-
-Smoke con porte preferite e stack lasciato attivo:
-
-```powershell
-pwsh -File "scripts/docker/compose-smoke.ps1" `
-  -FilmApiPort 5500 `
-  -FrontendPort 5501 `
-  -MailpitPort 8525 `
-  -KeepStackUp
-```
-
-## 15.5 Esempi Bash
+## 15.4 Esempi
 
 Smoke standard:
 
@@ -1717,11 +1690,485 @@ Questo permette di capire subito quale `API_BASE_URL` e quale `MEDIA_BASE_URL` s
 | feature frontend | uso del devcontainer -> launch `Frontend: Debug in devcontainer` -> browser host -> matrice browser -> eventuale suite containerizzata finale |
 | feature full-stack | devcontainer come shell standard -> un solo lato in debug attivo per volta -> chiusura con stack standard e smoke o suite browser containerizzata |
 | diagnosi auth/email/OAuth | stack `no-seeder` quando il catalogo non serve -> Mailpit su `8025` -> endpoint `/api/auth/external/providers` -> eventuale debug backend |
-| verifica clone-and-run completa | esecuzione di `compose-smoke.ps1` oppure `compose-smoke.sh` |
+| verifica clone-and-run completa | esecuzione di `compose-smoke.sh` |
 
 ---
 
-## 19. Riassunto Finale
+## 19. Guida Rapida Comandi Docker E Docker Compose
+
+Questa sezione raccoglie tutti i comandi `docker` e `docker compose` più rilevanti per il workflow quotidiano di sviluppo e debug sulla piattaforma CineBase. I comandi presuppongono di essere eseguiti dalla root del repository, con `docker compose` disponibile e `.env.docker.example` come baseline.
+
+> **Nota:** sostituire `.env.docker.example` con `.env.docker` nei comandi che lo richiedono se si sta usando un override locale.
+
+---
+
+### 19.1 Bootstrap da zero — database pulito, stack nuovo
+
+Distrugge volumi, ricostruisce immagini e riavvia l'intero stack da zero:
+
+```bash
+docker compose --env-file ".env.docker.example" down -v --remove-orphans
+docker compose --env-file ".env.docker.example" up -d --build
+```
+
+Dopo il bootstrap, verificare lo stato:
+
+```bash
+docker compose --env-file ".env.docker.example" ps --all
+```
+
+Stato atteso: `mariadb`, `mailpit`, `filmapi`, `cinebase-web` attivi; `seeder` in `Exited (0)`.
+
+**Variante con reset seeder esplicito** (database già presente, solo riseed):
+
+```bash
+docker compose --env-file ".env.docker.example" run --rm seeder --reset-all --force
+```
+
+---
+
+### 19.2 Ricostruire le immagini mantenendo i volumi (dati DB preservati)
+
+Ricostruisce tutte le immagini ma conserva `mariadb-data` e `media-uploads`:
+
+```bash
+docker compose --env-file ".env.docker.example" up -d --build
+```
+
+Se il database ha già dati coerenti con lo snapshot, il seeder aggiornerà i record esistenti senza errori. Se invece lo snapshot è cambiato radicalmente (es. nuovi titoli), usare prima `--reset-all --force` (vedi 19.1).
+
+---
+
+### 19.3 Ricostruire e riavviare un singolo container
+
+**Solo backend (`filmapi`):**
+
+```bash
+docker compose --env-file ".env.docker.example" build filmapi
+docker compose --env-file ".env.docker.example" up -d --force-recreate filmapi
+```
+
+**Solo frontend (`cinebase-web`):**
+
+```bash
+docker compose --env-file ".env.docker.example" build cinebase-web
+docker compose --env-file ".env.docker.example" up -d --force-recreate cinebase-web
+```
+
+**Solo seeder:**
+
+```bash
+docker compose --env-file ".env.docker.example" build seeder
+```
+
+Il seeder è un job one-shot: per eseguirlo dopo la build usare `run` invece di `up`:
+
+```bash
+docker compose --env-file ".env.docker.example" run --rm seeder --reset-all --force
+```
+
+---
+
+### 19.4 Riavviare un container senza ricostruire
+
+```bash
+docker compose --env-file ".env.docker.example" restart filmapi
+docker compose --env-file ".env.docker.example" restart cinebase-web
+docker compose --env-file ".env.docker.example" restart mariadb
+```
+
+Utile per forzare la rilettura di file di configurazione, verificare persistenza media o testare scenari di recovery.
+
+---
+
+### 19.5 Fermare uno o più container
+
+**Fermare un container specifico (mantiene il container, solo stop del processo):**
+
+```bash
+docker compose --env-file ".env.docker.example" stop filmapi
+docker compose --env-file ".env.docker.example" stop cinebase-web
+```
+
+**Fermare tutto lo stack senza distruggere volumi:**
+
+```bash
+docker compose --env-file ".env.docker.example" down --remove-orphans
+```
+
+Questo comando:
+- ferma e rimuove tutti i container dello stack;
+- rimuove le reti create da Compose;
+- **non** distrugge i volumi `mariadb-data` e `media-uploads`;
+- i dati del database e i media caricati sopravvivono al `down`.
+
+---
+
+### 19.6 Riavviare lo stack da fermo (dopo `down`)
+
+```bash
+docker compose --env-file ".env.docker.example" up -d --build
+```
+
+Se i volumi sono ancora presenti, il database e i media ripartono con i dati precedenti.
+
+---
+
+### 19.7 Entrare in un container per ispezione
+
+**Dentro il container backend (`filmapi`):**
+
+```bash
+docker compose --env-file ".env.docker.example" exec filmapi bash
+```
+
+**Dentro il container frontend (`cinebase-web`):**
+
+```bash
+docker compose --env-file ".env.docker.example" exec cinebase-web bash
+```
+
+**Dentro il container database (`mariadb`):**
+
+```bash
+docker compose --env-file ".env.docker.example" exec mariadb bash
+```
+
+**Dentro il container Mailpit:**
+
+```bash
+docker compose --env-file ".env.docker.example" exec mailpit sh
+```
+
+Una volta dentro il container è possibile esplorare il filesystem, verificare file di configurazione, log applicativi, connettività di rete, ecc.
+
+**Esempi pratici di ispezione da dentro il container:**
+
+```bash
+# dentro filmapi: verificare file statici e media
+ls -la /app/wwwroot/media/posters/snapshot/
+ls -la /app/wwwroot/media/covers/
+
+# dentro filmapi: verificare connettività verso mariadb
+curl -v telnet://mariadb:3306
+
+# dentro cinebase-web: verificare runtime-config.js generato
+cat /app/wwwroot/js/runtime-config.js
+
+# dentro mariadb: accedere al database
+mariadb -u cinebase -pcinebase film-api-db
+```
+
+---
+
+### 19.8 Eseguire un comando one-shot in un container (senza entrare)
+
+```bash
+# vedere i processi nel backend
+docker compose --env-file ".env.docker.example" exec filmapi ps aux
+
+# vedere i file di log del backend
+docker compose --env-file ".env.docker.example" exec filmapi ls -la /app/logs
+
+# eseguire una query SQL diretta
+docker compose --env-file ".env.docker.example" exec mariadb mariadb -u cinebase -pcinebase -e "SELECT COUNT(*) FROM Films;" film-api-db
+```
+
+---
+
+### 19.9 Leggere i log
+
+**Log in tempo reale (follow) dei servizi principali:**
+
+```bash
+docker compose --env-file ".env.docker.example" logs -f filmapi seeder cinebase-web
+```
+
+**Log di un singolo servizio:**
+
+```bash
+docker compose --env-file ".env.docker.example" logs filmapi
+docker compose --env-file ".env.docker.example" logs --tail 100 filmapi
+docker compose --env-file ".env.docker.example" logs -f mariadb
+```
+
+**Log del seeder (anche dopo che è terminato):**
+
+```bash
+docker compose --env-file ".env.docker.example" logs seeder
+```
+
+---
+
+### 19.10 Health check e diagnostica rapida
+
+```bash
+# readiness backend (controlla DB + bootstrap + seed minimo)
+curl -i http://localhost:5000/api/health/ready
+
+# readiness frontend
+curl -i http://localhost:5001/healthz
+
+# configurazione runtime del frontend
+curl -s http://localhost:5001/js/runtime-config.js
+
+# provider OAuth attivi
+curl -s http://localhost:5000/api/auth/external/providers
+
+# catalogo film (primi risultati)
+curl -s http://localhost:5000/api/films | head -c 500
+
+# programmazione show
+curl -s "http://localhost:5000/api/shows?page=1&pageSize=5"
+
+# configurazione frontend esposta dal backend
+curl -s http://localhost:5000/api/config/frontend
+```
+
+---
+
+### 19.11 Stato e ispezione dello stack
+
+```bash
+# container attivi
+docker compose --env-file ".env.docker.example" ps
+
+# container attivi + terminati (include seeder completato)
+docker compose --env-file ".env.docker.example" ps --all
+
+# uso risorse (CPU, RAM) dei container
+docker stats
+
+# reti Docker create da Compose
+docker network ls | Select-String cinebase
+
+# volumi Docker
+docker volume ls | Select-String cinebase
+
+# ispezione dettagliata di un container
+docker inspect cinebase-filmapi-1
+docker inspect cinebase-cinebase-web-1
+
+# spazio occupato da immagini, container e volumi
+docker system df
+```
+
+---
+
+### 19.12 Pulizia e manutenzione Docker
+
+```bash
+# rimuovere container fermi, reti inutilizzate, immagini dangling
+docker system prune
+
+# rimuovere anche volumi inutilizzati (attenzione: distrugge dati)
+docker system prune -a --volumes
+
+# rimuovere solo le immagini cinebase non più referenziate
+docker images | Select-String cinebase
+docker rmi <image_id>
+
+# rimuovere tutti i container dello stack (equivale a down)
+docker compose --env-file ".env.docker.example" down --remove-orphans
+```
+
+---
+
+### 19.13 Gestione snapshot e manutenzione catalogo offline
+
+**Rigenerare lo snapshot offline (richiede `TMDB_BEARER_TOKEN` in `.env.docker`):**
+
+```bash
+dotnet run --project backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj -- --refresh-snapshot
+```
+
+Questo comando:
+- interroga TMDB per ogni film definito in `SeedCatalog.MovieTargets`;
+- scarica i poster nella directory `backend/FilmAPI/wwwroot/media/posters/snapshot/`;
+- rigenera `backend/scripts/FilmApiSeeder/data/catalog-snapshot.json`;
+- dopo l'operazione, ricostruire le immagini e riseedare con `docker compose up -d --build` seguito da `run --rm seeder --reset-all --force`.
+
+---
+
+### 19.14 Seeder: opzioni complete e comportamento
+
+Il seeder (`FilmApiSeeder`) è il job one-shot che popola il database con catalogo film, registi, cinema, sale, posti e programmazione show. Può essere eseguito sia all'interno dello stack Compose (`docker compose run --rm seeder ...`) sia direttamente via `dotnet run`.
+
+#### Opzioni CLI
+
+| Opzione | Effetto reale |
+| --- | --- |
+| `--reset-shows` | Elimina tutta la programmazione (show, biglietti, ordini, prenotazioni, stati posto, rimborsi, revisioni manuali, movimenti credito, cancellazioni show), poi rigenera gli show per i prossimi 28 giorni. **Non** tocca film, registi, cinema, sale, posti e utenti. |
+| `--reset-all` | Elimina **tutto** il catalogo seedato: show (come `--reset-shows`), film, categorie film, registi, cinema, sale, posti, assegnazioni utente-cinema. Poi rigenera l'intero dataset da zero (categorie, film, registi, cinema, sale, posti, show). |
+| `--refresh-snapshot` | **Non** interagisce con il database. Contatta TMDB, scarica poster, rigenera `catalog-snapshot.json` e la directory `media/posters/snapshot/`. Richiede `TMDB_BEARER_TOKEN`. Non può essere combinato con `--reset-shows` o `--reset-all`. |
+| `--force` | Obbligatorio insieme a `--reset-shows` o `--reset-all`. Senza `--force`, le operazioni di reset vengono rifiutate con un messaggio esplicito. |
+| `--help` / `-h` / `/?` | Mostra l'help a schermo. |
+
+#### Regole di combinazione
+
+- `--reset-shows` e `--reset-all` sono **mutuamente esclusivi**: non possono essere usati insieme.
+- `--refresh-snapshot` **non può** essere combinato con `--reset-shows` o `--reset-all`.
+- `--force` deve **sempre** accompagnare `--reset-shows` o `--reset-all`.
+
+#### Esempi pratici
+
+```bash
+# Reset della sola programmazione (film e cinema restano intatti)
+docker compose --env-file ".env.docker.example" run --rm seeder --reset-shows --force
+
+# Reset completo di tutto il catalogo seedato (database pulito e ripopolato)
+docker compose --env-file ".env.docker.example" run --rm seeder --reset-all --force
+
+# Reset completo DOPO aver rigenerato lo snapshot (flusso completo offline)
+dotnet run --project backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj -- --refresh-snapshot
+docker compose --env-file ".env.docker.example" build seeder filmapi
+docker compose --env-file ".env.docker.example" run --rm seeder --reset-all --force
+
+# Mostrare l'help
+docker compose --env-file ".env.docker.example" run --rm seeder --help
+```
+
+#### Variabili d'ambiente rilevanti
+
+| Variabile | Default | Ruolo |
+| --- | --- | --- |
+| `SEED_SOURCE_MODE` | `snapshot` | `snapshot` = carica da `catalog-snapshot.json`; `live` = interroga TMDB in tempo reale (richiede `TMDB_BEARER_TOKEN`). |
+| `SEED_SNAPSHOT_FILE` | `/app/data/catalog-snapshot.json` | Percorso del file snapshot JSON. |
+| `TMDB_BEARER_TOKEN` | *(vuoto)* | Token Bearer TMDB. Obbligatorio per `--refresh-snapshot` e per `SEED_SOURCE_MODE=live`. |
+| `DEFAULT_TICKET_PRICE` | `8.50` | Prezzo base biglietti in euro. |
+| `DB_HOST` / `DB_PORT` / `DB_NAME` / `DB_USER` / `DB_PASSWORD` | *(da compose)* | Connessione al database. |
+| `DB_STARTUP_MAX_RETRIES` | `10` | Tentativi massimi di attesa DB prima di fallire. |
+| `DB_STARTUP_RETRY_DELAY_SECONDS` | `3` | Secondi tra un tentativo di connessione DB e il successivo. |
+
+#### Cosa succede esattamente durante ogni operazione
+
+**`--reset-shows --force`:**
+1. Dentro una transazione SQL, elimina: `ManualRefundReviews`, `Biglietti`, `ShowPostiStato`, `OrdineRefunds`, `ShowCancellations`, `MovimentiCredito`, `Ordini`, `Shows`.
+2. Rigenera gli show per 28 giorni su tutti i cinema e sale.
+3. Rigenera i prezzi per categoria posto (`ShowSeatPrices`).
+
+**`--reset-all --force`:**
+1. Esegue `--reset-shows` (punto precedente).
+2. In una seconda transazione, elimina: `UserCinemaAssignments`, `SalaPosti`, `Sale`, `FilmCategorie`, `Films`, `Registi`, `Cinemas`.
+3. Reinserisce le 12 categorie (`CategoriaNames`).
+4. Carica i film da snapshot (o TMDB live) e li inserisce/aggiorna con `UpsertFilmsAsync`.
+5. Reinserisce i 20 cinema con le rispettive sale e posti.
+6. Rigenera gli show come nel passo `--reset-shows`.
+
+**`--refresh-snapshot`:**
+1. Per i primi 50 film in `SeedCatalog.MovieTargets`, interroga TMDB per dettagli, poster, trailer e regista.
+2. Scarica i poster in `backend/FilmAPI/wwwroot/media/posters/snapshot/`.
+3. Salva `catalog-snapshot.json` con titoli in italiano, trame, cast, categorie e URL locali dei poster.
+
+**Nessuna opzione (run default):**
+1. Carica il catalogo da snapshot (o TMDB se `SEED_SOURCE_MODE=live`).
+2. Esegue `UpsertFilmsAsync` per inserire/aggiornare i film nel DB.
+3. Esegue `PrepareComingSoonFilmsAsync` per designare 8 film come "in arrivo".
+4. Esegue `UpsertCinemasAndSaleAsync` per inserire/aggiornare cinema e sale.
+5. Esegue `UpsertShowsAsync` per generare 28 giorni di programmazione.
+
+---
+
+### 19.15 Topologie Compose: riepilogo comandi
+
+| Scenario | Comando |
+| --- | --- |
+| Stack standard (produzione locale) | `docker compose --env-file ".env.docker.example" up -d --build` |
+| Stack senza seeder | `docker compose -f docker-compose.yml -f docker-compose.no-seeder.yml --env-file ".env.docker.example" up -d --build` |
+| Stack debug backend (espone DB:3307, SMTP:1025) | `docker compose -f docker-compose.yml -f docker-compose.debug.devcontainer-backend.yml --env-file ".env.docker.example" up -d --build` |
+| Stack E2E (pronto per browser containerizzato) | `docker compose -f docker-compose.yml -f docker-compose.e2e.yml --env-file ".env.docker.example" up -d --build` |
+| Runner Playwright smoke | `docker compose -f docker-compose.yml -f docker-compose.e2e.yml --env-file ".env.docker.example" --profile e2e run --rm --build playwright` |
+| Runner Playwright suite completa | `docker compose -f docker-compose.yml -f docker-compose.e2e.yml --env-file ".env.docker.example" --profile e2e run --rm --build playwright test -c playwright.config.cjs browser-audit.spec.cjs` |
+| Verifica configurazione (senza avviare) | `docker compose --env-file ".env.docker.example" config` |
+| Verifica configurazione E2E | `docker compose -f docker-compose.yml -f docker-compose.e2e.yml --env-file ".env.docker.example" config` |
+
+---
+
+### 19.16 Debug: sequenze di comandi essenziali
+
+**Preparare il debug backend:**
+
+```bash
+# 1. avvia stack con override debug backend
+docker compose -f docker-compose.yml -f docker-compose.debug.devcontainer-backend.yml --env-file ".env.docker.example" up -d --build
+
+# 2. ferma il container filmapi per liberare la porta 5000
+docker compose -f docker-compose.yml -f docker-compose.debug.devcontainer-backend.yml --env-file ".env.docker.example" stop filmapi
+
+# 3. avvia il backend dal devcontainer (o host) con env appropriate
+ASPNETCORE_URLS=http://0.0.0.0:5000 \
+DB_HOST=host.docker.internal \
+DB_PORT=3307 \
+SMTP_HOST=host.docker.internal \
+SMTP_PORT=1025 \
+dotnet run --project backend/FilmAPI/FilmAPI.csproj --no-launch-profile
+
+# 4. al termine, ripristina il container filmapi
+docker compose -f docker-compose.yml -f docker-compose.debug.devcontainer-backend.yml --env-file ".env.docker.example" start filmapi
+```
+
+**Preparare il debug frontend:**
+
+```bash
+# 1. build asset e frontend
+npm --prefix frontend/CineBase.Web run build:assets
+dotnet build frontend/CineBase.Web/CineBase.Web.csproj --no-restore
+
+# 2. avvia stack standard
+docker compose --env-file ".env.docker.example" up -d --build
+
+# 3. ferma il container cinebase-web per liberare la porta 5001
+docker compose --env-file ".env.docker.example" stop cinebase-web
+
+# 4. avvia il frontend dal devcontainer (o host)
+ASPNETCORE_URLS=http://0.0.0.0:5001 \
+API_BASE_URL=http://localhost:5000/api \
+MEDIA_BASE_URL=http://localhost:5000/media \
+DEPLOYMENT_MODE=direct-backend \
+dotnet run --project frontend/CineBase.Web/CineBase.Web.csproj --no-launch-profile
+
+# 5. al termine, ripristina il container cinebase-web
+docker compose --env-file ".env.docker.example" start cinebase-web
+```
+
+---
+
+### 19.17 Comandi rapidi di uso frequente
+
+```bash
+# Avvio standard (il comando più usato)
+docker compose --env-file ".env.docker.example" up -d --build
+
+# Verifica stato
+docker compose --env-file ".env.docker.example" ps --all
+
+# Log in tempo reale
+docker compose --env-file ".env.docker.example" logs -f filmapi seeder cinebase-web
+
+# Stop pulito (volume DB preservato)
+docker compose --env-file ".env.docker.example" down --remove-orphans
+
+# Reset completo (volume DB distrutto)
+docker compose --env-file ".env.docker.example" down -v --remove-orphans
+
+# Riseed dopo modifica snapshot
+docker compose --env-file ".env.docker.example" run --rm seeder --reset-all --force
+
+# Riavvio singolo servizio
+docker compose --env-file ".env.docker.example" restart filmapi
+
+# Entrare in un container
+docker compose --env-file ".env.docker.example" exec filmapi bash
+
+# URL da aprire nel browser
+# Frontend:  http://localhost:5001/
+# Backend:   http://localhost:5000/api/health/ready
+# Mailpit:   http://localhost:8025/
+```
+
+---
+
+## 20. Riassunto Finale
 
 Il modo corretto di leggere e usare il repository oggi è questo:
 

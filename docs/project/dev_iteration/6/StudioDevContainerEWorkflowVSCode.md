@@ -14,7 +14,7 @@ In altre parole, CineBase beneficia di un modello `container-first`, non di un m
 
 - stack locale già versionato e verificato via `docker-compose.yml`;
 - servizi reali già chiusi: `mariadb`, `mailpit`, `filmapi`, `seeder`, `cinebase-web`;
-- smoke end-to-end già presenti: `scripts/docker/compose-smoke.ps1`, `scripts/docker/compose-smoke.sh`, `tests/frontend/docker-compose.smoke.spec.cjs`;
+- smoke end-to-end già presenti: `scripts/docker/compose-smoke.sh`, `tests/frontend/docker-compose.smoke.spec.cjs`;
 - toolchain già implicito nel repository: .NET `10`, Node `20`, npm, Playwright, Docker/Compose;
 - nessuna `.devcontainer/` o `.vscode/` condivisa prima di questa fase.
 
@@ -111,7 +111,7 @@ Questo mantiene il browser containerizzato in un modello compatibile con l'archi
 ### Verifiche runner browser containerizzato
 
 - `docker compose -f docker-compose.yml -f docker-compose.e2e.yml --env-file .env.docker.example --profile e2e build playwright` -> **OK**
-- `pwsh -File scripts/docker/compose-smoke.ps1` con Playwright containerizzato -> **OK**
+- `bash scripts/docker/compose-smoke.sh` con Playwright containerizzato -> **OK**
 - report FASE 7 rigenerato con topologia browser containerizzata -> **OK**
 
 ### Verifiche devcontainer

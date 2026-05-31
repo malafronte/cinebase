@@ -57,7 +57,7 @@
     },
     {
       "tmdbId": 693134,
-      "title": "Dune: Part Two",
+      "title": "Dune - Parte due",
       "originalTitle": "Dune: Part Two",
       "releaseDate": "2024-02-27",
       "runtime": 166,
@@ -167,7 +167,7 @@
     },
     {
       "tmdbId": 155,
-      "title": "The Dark Knight",
+      "title": "Il cavaliere oscuro",
       "originalTitle": "The Dark Knight",
       "releaseDate": "2008-07-16",
       "runtime": 146,
@@ -250,7 +250,7 @@
     },
     {
       "tmdbId": 603,
-      "title": "The Matrix",
+      "title": "Matrix",
       "originalTitle": "The Matrix",
       "releaseDate": "1999-03-31",
       "runtime": 136,
@@ -358,7 +358,7 @@
     },
     {
       "tmdbId": 419430,
-      "title": "Get Out",
+      "title": "Scappa - Get Out",
       "originalTitle": "Get Out",
       "releaseDate": "2017-02-24",
       "runtime": 104,
@@ -385,7 +385,7 @@
     },
     {
       "tmdbId": 694,
-      "title": "The Shining",
+      "title": "Shining",
       "originalTitle": "The Shining",
       "releaseDate": "1980-05-23",
       "runtime": 142,
@@ -411,35 +411,35 @@
       "trailerUrl": "https://www.youtube.com/watch?v=vBgoizYTy_4"
     },
     {
-      "tmdbId": 447332,
-      "title": "A Quiet Place",
-      "originalTitle": "A Quiet Place",
-      "releaseDate": "2018-04-03",
-      "runtime": 95,
+      "tmdbId": 475557,
+      "title": "Joker",
+      "originalTitle": "Joker",
+      "releaseDate": "2019-10-01",
+      "runtime": 122,
       "categories": [
-        "Horror",
-        "Drammatico",
-        "Fantascienza"
+        "Thriller",
+        "Drammatico"
       ],
-      "directorName": "John Krasinski",
-      "directorTmdbId": 17697,
+      "directorName": "Todd Phillips",
+      "directorTmdbId": 57130,
       "directorNationality": "Stati Uniti",
       "cast": [
-        "Emily Blunt",
-        "John Krasinski",
-        "Millicent Simmonds",
-        "Noah Jupe",
-        "Cade Woodward",
-        "Leon Russom",
-        "Rhoda Pell"
+        "Joaquin Phoenix",
+        "Robert De Niro",
+        "Zazie Beetz",
+        "Frances Conroy",
+        "Brett Cullen",
+        "Shea Whigham",
+        "Bill Camp",
+        "Glenn Fleshler"
       ],
-      "overview": "Una famiglia vive un\u0027esistenza isolata nel silenzio pi\u00F9 assoluto, per paura di una minaccia sconosciuta che segue solo il suono e attacca a qualsiasi rumore.",
-      "posterFullUrl": "/media/posters/snapshot/447332-aquietplaceunpostotranquillo.jpg",
-      "trailerUrl": "https://www.youtube.com/watch?v=078_Fp2Ou2k"
+      "overview": "Arthur Fleck vive con l\u0027anziana madre in un palazzone fatiscente e sbarca il lunario facendo pubblicit\u00E0 per la strada travestito da clown, in attesa di avere il giusto materiale per realizzare il desiderio di fare il comico. La sua vita, per\u00F2, \u00E8 una tragedia: ignorato, calpestato, bullizzato, preso in giro da da chiunque, ha sviluppato un tic nervoso che lo fa ridere a sproposito incontrollabilmente, rendendolo inquietante e allontanando ulteriormente da lui ogni possibile relazione sociale. Ma un giorno Arthur non ce la fa pi\u00F9 e reagisce violentemente, pistola alla mano. Mentre la polizia di Gotham City d\u00E0 la caccia al clown killer, la popolazione lo elegge a eroe metropolitano, simbolo della rivolta degli oppressi contro l\u0027arroganza dei ricchi.",
+      "posterFullUrl": "/media/posters/snapshot/475557-joker.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=o7nkJDjuSp4"
     },
     {
       "tmdbId": 129,
-      "title": "Spirited Away",
+      "title": "La citt\u00E0 incantata",
       "originalTitle": "\u5343\u3068\u5343\u5C0B\u306E\u795E\u96A0\u3057",
       "releaseDate": "2001-07-20",
       "runtime": 125,
@@ -465,31 +465,32 @@
       "trailerUrl": "https://www.youtube.com/watch?v=XuYQKqn65-M"
     },
     {
-      "tmdbId": 354912,
-      "title": "Coco",
-      "originalTitle": "Coco",
-      "releaseDate": "2017-10-27",
-      "runtime": 109,
+      "tmdbId": 14160,
+      "title": "Up",
+      "originalTitle": "Up",
+      "releaseDate": "2009-05-28",
+      "runtime": 104,
       "categories": [
         "Animazione",
+        "Commedia",
         "Avventura"
       ],
-      "directorName": "Lee Unkrich",
-      "directorTmdbId": 8,
+      "directorName": "Pete Docter",
+      "directorTmdbId": 12890,
       "directorNationality": "Stati Uniti",
       "cast": [
-        "Anthony Gonzalez",
-        "Gael Garc\u00EDa Bernal",
-        "Benjamin Bratt",
-        "Alanna Ubach",
-        "Ren\u00E9e Victor",
-        "Jaime Camil",
-        "Alfonso Arau",
-        "Herbert Siguenza"
+        "Ed Asner",
+        "Christopher Plummer",
+        "Jordan Nagai",
+        "Bob Peterson",
+        "Delroy Lindo",
+        "Jerome Ranft",
+        "John Ratzenberger",
+        "David Kaye"
       ],
-      "overview": "Nonostante il divieto di musica che dura da generazioni nella sua famiglia, Miguel sogna di diventare un musicista affermato come il suo idolo, Ernesto de la Cruz. Disperato di dimostrare il suo talento, Miguel si ritrova nella splendida e colorata Terra dei Morti, seguendo una misteriosa catena di eventi. Lungo il cammino incontra il fascinante imbroglione Hector e insieme partono per un viaggio straordinario per svelare la vera storia della famiglia di Miguel.",
-      "posterFullUrl": "/media/posters/snapshot/354912-coco.jpg",
-      "trailerUrl": "https://www.youtube.com/watch?v=1yfvtRW8Hj8"
+      "overview": "Carl Fredricksen ha trascorso tutta la vita sognando di esplorare il mondo e di vivere appieno ogni istante. Ma a 78 anni, la vita sembra essergli sfuggita di mano, finch\u00E9 un colpo di fortuna (e un tenace esploratore di 8 anni di nome Russell) non gli regala una nuova prospettiva.",
+      "posterFullUrl": "/media/posters/snapshot/14160-up.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=wt8-2pSuRHE"
     },
     {
       "tmdbId": 150540,
@@ -577,7 +578,7 @@
     },
     {
       "tmdbId": 120,
-      "title": "The Lord of the Rings: The Fellowship of the Ring",
+      "title": "Il Signore degli Anelli - La Compagnia dell\u0027Anello",
       "originalTitle": "The Lord of the Rings: The Fellowship of the Ring",
       "releaseDate": "2001-12-18",
       "runtime": 179,
@@ -605,7 +606,7 @@
     },
     {
       "tmdbId": 121,
-      "title": "The Lord of the Rings: The Two Towers",
+      "title": "Il Signore degli Anelli - Le due torri",
       "originalTitle": "The Lord of the Rings: The Two Towers",
       "releaseDate": "2002-12-18",
       "runtime": 180,
@@ -633,7 +634,7 @@
     },
     {
       "tmdbId": 122,
-      "title": "The Lord of the Rings: The Return of the King",
+      "title": "Il Signore degli Anelli - Il ritorno del re",
       "originalTitle": "The Lord of the Rings: The Return of the King",
       "releaseDate": "2003-12-17",
       "runtime": 201,
@@ -661,7 +662,7 @@
     },
     {
       "tmdbId": 673,
-      "title": "Harry Potter and the Prisoner of Azkaban",
+      "title": "Harry Potter e il prigioniero di Azkaban",
       "originalTitle": "Harry Potter and the Prisoner of Azkaban",
       "releaseDate": "2004-05-31",
       "runtime": 142,
@@ -688,7 +689,7 @@
     },
     {
       "tmdbId": 1417,
-      "title": "Pan\u0027s Labyrinth",
+      "title": "Il labirinto del fauno",
       "originalTitle": "El laberinto del fauno",
       "releaseDate": "2006-10-11",
       "runtime": 112,
@@ -742,7 +743,7 @@
     },
     {
       "tmdbId": 85,
-      "title": "Raiders of the Lost Ark",
+      "title": "I predatori dell\u0027arca perduta",
       "originalTitle": "Raiders of the Lost Ark",
       "releaseDate": "1981-06-12",
       "runtime": 115,
@@ -769,7 +770,7 @@
     },
     {
       "tmdbId": 98,
-      "title": "Gladiator",
+      "title": "Il gladiatore",
       "originalTitle": "Gladiator",
       "releaseDate": "2000-05-04",
       "runtime": 155,
@@ -797,7 +798,7 @@
     },
     {
       "tmdbId": 286217,
-      "title": "The Martian",
+      "title": "Sopravvissuto - The Martian",
       "originalTitle": "The Martian",
       "releaseDate": "2015-09-30",
       "runtime": 141,
@@ -880,7 +881,7 @@
     },
     {
       "tmdbId": 4348,
-      "title": "Pride \u0026 Prejudice",
+      "title": "Orgoglio e pregiudizio",
       "originalTitle": "Pride \u0026 Prejudice",
       "releaseDate": "2005-09-16",
       "runtime": 129,
@@ -907,7 +908,7 @@
     },
     {
       "tmdbId": 76,
-      "title": "Before Sunrise",
+      "title": "Prima dell\u0027alba",
       "originalTitle": "Before Sunrise",
       "releaseDate": "1995-01-27",
       "runtime": 101,
@@ -934,7 +935,7 @@
     },
     {
       "tmdbId": 152601,
-      "title": "Her",
+      "title": "Lei",
       "originalTitle": "Her",
       "releaseDate": "2013-12-18",
       "runtime": 126,
@@ -989,7 +990,7 @@
     },
     {
       "tmdbId": 120467,
-      "title": "The Grand Budapest Hotel",
+      "title": "Grand Budapest Hotel",
       "originalTitle": "The Grand Budapest Hotel",
       "releaseDate": "2014-02-26",
       "runtime": 99,
@@ -1016,7 +1017,7 @@
     },
     {
       "tmdbId": 8363,
-      "title": "Superbad",
+      "title": "Su\u00D7bad: 3 menti sopra il pelo",
       "originalTitle": "Superbad",
       "releaseDate": "2007-08-17",
       "runtime": 113,
@@ -1041,58 +1042,59 @@
       "trailerUrl": "https://www.youtube.com/watch?v=LvKvus3vCEY"
     },
     {
-      "tmdbId": 546554,
-      "title": "Knives Out",
-      "originalTitle": "Knives Out",
-      "releaseDate": "2019-11-27",
-      "runtime": 130,
+      "tmdbId": 1422,
+      "title": "The Departed - Il bene e il male",
+      "originalTitle": "The Departed",
+      "releaseDate": "2006-10-04",
+      "runtime": 149,
       "categories": [
-        "Commedia"
+        "Drammatico",
+        "Thriller"
       ],
-      "directorName": "Rian Johnson",
-      "directorTmdbId": 67367,
+      "directorName": "Martin Scorsese",
+      "directorTmdbId": 1032,
       "directorNationality": "Stati Uniti",
       "cast": [
-        "Daniel Craig",
-        "Chris Evans",
-        "Ana de Armas",
-        "Jamie Lee Curtis",
-        "Michael Shannon",
-        "Don Johnson",
-        "Toni Collette",
-        "LaKeith Stanfield"
+        "Leonardo DiCaprio",
+        "Matt Damon",
+        "Jack Nicholson",
+        "Mark Wahlberg",
+        "Martin Sheen",
+        "Ray Winstone",
+        "Vera Farmiga",
+        "Anthony Anderson"
       ],
-      "overview": "Quando il noto scrittore di gialli Harlan Thrombey viene trovato morto nella sua tenuta poco dopo il suo 85\u00B0 compleanno, il detective Benoit Blanc, curioso e disinvolto, viene misteriosamente reclutato per investigare sull\u0027accaduto. Dalla disfunzionale famiglia della vittima al suo devoto entourage, Blanc si muove attraverso una fitta rete di bugie, segreti e non detti, per scoprire quale sia la verit\u00E0 dietro la prematura morte dell\u0027autore.",
-      "posterFullUrl": "/media/posters/snapshot/546554-cenacondelittoknivesout.jpg",
-      "trailerUrl": "https://www.youtube.com/watch?v=AIgWLO8Gdds"
+      "overview": "Boston. \u00C8 in atto una guerra tra la polizia locale e una banda della malavita organizzata. Billy Costigan, giovane poliziotto in incognito, riceve l\u0027incarico di infiltrarsi nella gang capeggiata dal boss Frank Costello. Mentre Billy guadagna rapidamente la fiducia di Costello, Colin Sullivan, giovane criminale incallito infiltrato nel dipartimento di polizia come informatore della gang, guadagna una posizione di rilievo nell\u0027unit\u00E0 speciale di investigazione. Sia Billy che Colin vivono questa doppia vita come un\u0027esperienza alienante, ma appena appare chiara l\u0027esistenza di una talpa, sia all\u0027interno della polizia che fra i gangster, entrambi dovranno, in una corsa contro il tempo, scoprire l\u0027identit\u00E0 dell\u0027altro per salvarsi.",
+      "posterFullUrl": "/media/posters/snapshot/1422-thedepartedilbeneeilmale.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=D7VttgIB_hg"
     },
     {
-      "tmdbId": 496243,
-      "title": "Parasite",
-      "originalTitle": "\uAE30\uC0DD\uCDA9",
-      "releaseDate": "2019-05-30",
-      "runtime": 132,
+      "tmdbId": 13,
+      "title": "Forrest Gump",
+      "originalTitle": "Forrest Gump",
+      "releaseDate": "1994-06-23",
+      "runtime": 137,
       "categories": [
         "Commedia",
-        "Thriller",
-        "Drammatico"
+        "Drammatico",
+        "Romantico"
       ],
-      "directorName": "\uBD09\uC900\uD638",
-      "directorTmdbId": 21684,
-      "directorNationality": "Corea del Sud",
+      "directorName": "Robert Zemeckis",
+      "directorTmdbId": 24,
+      "directorNationality": "Stati Uniti",
       "cast": [
-        "\uC1A1\uAC15\uD638",
-        "\uC774\uC120\uADE0",
-        "\uC870\uC5EC\uC815",
-        "Choi Woo-shik",
-        "\uBC15\uC18C\uB2F4",
-        "\uC774\uC815\uC740",
-        "Jang Hye-jin",
-        "\uBC15\uBA85\uD6C8"
+        "Tom Hanks",
+        "Robin Wright",
+        "Gary Sinise",
+        "Sally Field",
+        "Mykelti Williamson",
+        "Michael Conner Humphreys",
+        "Hanna Hall",
+        "Haley Joel Osment"
       ],
-      "overview": "Tutta la famiglia di Ki-taek \u00E8 senza lavoro. Ki-taek \u00E8 particolarmente interessata allo stile di vita della ricchissima famiglia Park. Un giorno, suo figlio riesce a farsi assumere dai Park e le due famiglie si ritrovano cos\u00EC intrecciate da una serie di eventi incontrollabili.",
-      "posterFullUrl": "/media/posters/snapshot/496243-parasite.jpg",
-      "trailerUrl": "https://www.youtube.com/watch?v=iPOugEDF8tk"
+      "overview": "Forrest Gump - un ragazzo non proprio idiota, ma dal basso coefficiente d\u0027intelligenza - racconta la sua storia a coloro che, uno dopo l\u0027altro, si siedono vicino a lui in attesa dell\u0027autobus. \u00C8 stato in Vietnam, ha stretto la mano a tre presidenti, ha incontrato Elvis, ha assistito ai movimenti studenteschi, ha casualmente fatto esplodere il Watergate, ha suggerito le parole di \u0022Imagine\u0022 a John Lennon e per tutta la vita \u00E8 stato innamorato di una ragazza conosciuta fin da bambino.",
+      "posterFullUrl": "/media/posters/snapshot/13-forrestgump.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=39gieYxSfAQ"
     },
     {
       "tmdbId": 244786,
@@ -1149,7 +1151,7 @@
     },
     {
       "tmdbId": 238,
-      "title": "The Godfather",
+      "title": "Il padrino",
       "originalTitle": "The Godfather",
       "releaseDate": "1972-03-14",
       "runtime": 175,
@@ -1202,7 +1204,7 @@
     },
     {
       "tmdbId": 76203,
-      "title": "12 Years a Slave",
+      "title": "12 anni schiavo",
       "originalTitle": "12 Years a Slave",
       "releaseDate": "2013-10-18",
       "runtime": 134,
@@ -1309,32 +1311,31 @@
       "trailerUrl": "https://www.youtube.com/watch?v=41NEL0rLh8k"
     },
     {
-      "tmdbId": 792307,
-      "title": "Poor Things",
-      "originalTitle": "Poor Things",
-      "releaseDate": "2023-12-07",
-      "runtime": 141,
+      "tmdbId": 550,
+      "title": "Fight Club",
+      "originalTitle": "Fight Club",
+      "releaseDate": "1999-10-15",
+      "runtime": 139,
       "categories": [
-        "Fantascienza",
-        "Romantico",
-        "Commedia"
+        "Drammatico",
+        "Thriller"
       ],
-      "directorName": "Y\u00F3rgos L\u00E1nthimos",
-      "directorTmdbId": 122423,
-      "directorNationality": "Greece",
+      "directorName": "David Fincher",
+      "directorTmdbId": 7467,
+      "directorNationality": "Stati Uniti",
       "cast": [
-        "Emma Stone",
-        "Mark Ruffalo",
-        "Willem Dafoe",
-        "Ramy Youssef",
-        "Christopher Abbott",
-        "Suzy Bemba",
-        "Jerrod Carmichael",
-        "Kathryn Hunter"
+        "Edward Norton",
+        "Brad Pitt",
+        "Helena Bonham Carter",
+        "Meat Loaf",
+        "Jared Leto",
+        "Zach Grenier",
+        "Holt McCallany",
+        "Eion Bailey"
       ],
-      "overview": "Bella Baxter viene riportata in vita dal brillante e poco ortodosso scienziato Dr. Godwin Baxter. Affamata della mondanit\u00E0 che le manca, Bella fugge con Duncan Wedderburn, un avvocato elegante e dissoluto, in una vorticosa avventura attraverso i continenti.",
-      "posterFullUrl": "/media/posters/snapshot/792307-poverecreature.jpg",
-      "trailerUrl": "https://www.youtube.com/watch?v=aI8HQYIsV1A"
+      "overview": "Un uomo di trent\u0027anni \u00E8 insofferente su tutto e la notte non riesce pi\u00F9 a dormire. In cerca di qualche luogo dove scaricare la propria ansia si mette a frequentare quei corsi dove gruppi di malati gravi si riuniscono e confessano agli altri le rispettive situazioni. Mentre si lascia andare alla commozione e al pianto di fronte a quello che vede, l\u0027uomo fa la conoscenza prima di Marla Singer poi di Tyler Durden. Lei \u00E8 una ragazza a sua volta alla deriva, incapace di scelte o decisioni; lui \u00E8 un tipo deciso e vigoroso con un\u0027idea precisa in testa. Tyler fa saltare per aria l\u0027appartamento dell\u0027uomo e i due vanno a vivere insieme in una casa fatiscente. Deciso a coinvolgerlo nel suo progetto, Tyler lo fa entrare in un \u0027Fight Club\u0027, uno stanzone sotterraneo dove ci si riunisce per picchiarsi e in questo modo sentirsi di nuovo vivi...",
+      "posterFullUrl": "/media/posters/snapshot/550-fightclub.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=FEqp8tSh1F4"
     },
     {
       "tmdbId": 666277,

@@ -325,7 +325,7 @@ internal static class Program
             snapshotMovies.Add(new CatalogSnapshotMovie
             {
                 TmdbId = details.Id,
-                Title = target.Title.Trim(),
+                Title = details.Title.Trim(),
                 OriginalTitle = string.IsNullOrWhiteSpace(details.OriginalTitle)
                     ? details.Title.Trim()
                     : details.OriginalTitle.Trim(),

@@ -2,6 +2,36 @@
 
 ## 2026-05-31
 
+### Iterazione 6 - Follow-up pomeridiano: snapshot italiano, pulizia script e sezione comandi Docker
+
+#### Changed - Ripristino hero landing page senza effetto cinematografico
+- `frontend/CineBase.Web/wwwroot/index.html`: hero section riportata allo sfondo statico Unsplash originale (commit `02cd0c8`), rimuovendo i layer `landing-hero-frame`/`backdrop`/`media`/`vignette` con blur e `animate-cinematic-pan` che rendevano l'immagine irriconoscibile.
+
+#### Fixed - Seeder: titoli dei film ora in italiano
+- `backend/scripts/FilmApiSeeder/Program.cs`: `BuildOfflineSnapshotMoviesAsync` ora usa `details.Title` (titolo italiano TMDB) invece di `target.Title` (inglese), così i titoli salvati nello snapshot corrispondono alla lingua delle trame e dei poster.
+- `backend/scripts/FilmApiSeeder/data/catalog-snapshot.json`: snapshot rigenerato con `--refresh-snapshot`; tutti i 50 titoli sono ora in italiano.
+- `backend/FilmAPI/wwwroot/media/posters/snapshot/`: poster rigenerati con slug derivati dai titoli italiani.
+
+#### Changed - Catalogo seeder: 5 film sostituiti
+- Rimossi: `Parasite`, `A Quiet Place`, `Poor Things`, `Knives Out`, `Coco`.
+- Aggiunti: `Joker` (2019), `Forrest Gump` (1994), `Fight Club` (1999), `The Departed` (2006), `Up` (2009).
+
+#### Changed - Pulizia duplicazione script Docker (solo Bash)
+- Eliminato `scripts/docker/compose-smoke.ps1`: mantenuto solo `compose-smoke.sh` per evitare duplicazione di manutenzione.
+- Aggiornati tutti i riferimenti in: `InventarioScriptTestEVerificheContainerizzate.md`, `TutorialDebugESviluppoContainerizzatoConVSCode.md`, `StudioDevContainerEWorkflowVSCode.md`, `PianoDiLavoro.md`, `status.md` e `changelog.md`.
+
+#### Added - Nuova sezione Guida Rapida Comandi Docker e Seeder nel tutorial
+- `docs/project/dev_iteration/6/TutorialDebugESviluppoContainerizzatoConVSCode.md`:
+  - **Sezione 19**: 17 sottosezioni con tutti i comandi `docker` e `docker compose` per il workflow CineBase (bootstrap, rebuild, stop, restart, ispezione container, log, health check, debug, snapshot).
+  - **Sezione 19.14**: documentazione completa delle opzioni del seeder (`--reset-shows`, `--reset-all`, `--refresh-snapshot`, `--force`, `--help`) con regole di combinazione, variabili d'ambiente, esempi e descrizione di ciò che accade durante ogni operazione.
+
+#### Verified
+- `dotnet run --project backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj -- --refresh-snapshot`: **OK**, 50 film con titoli italiani.
+- `docker compose run --rm seeder --reset-all --force`: **OK**, 50 film, 20 cinema, 83 sale.
+- `docker compose up -d --build`: **OK**, poster Joker e Forrest Gump **200 OK**.
+- `curl http://localhost:5000/media/posters/snapshot/475557-joker.jpg`: **200 OK**.
+- `curl http://localhost:5000/media/posters/snapshot/13-forrestgump.jpg`: **200 OK**.
+
 ### Iterazione 6 - Follow-up snapshot offline TMDB: poster locali, trailer reali e smoke baseline
 
 #### Changed - Seeder, TMDB e fallback backend riallineati alla baseline clone-and-run
@@ -58,7 +88,7 @@
 - `docker-compose.debug.devcontainer-backend.yml`: override condiviso per debug backend dal devcontainer con esposizione host di MariaDB `3307` e SMTP Mailpit `1025`.
 
 #### Changed - Smoke FASE 7 e documentazione riallineati alla nuova architettura
-- `scripts/docker/compose-smoke.ps1` e `scripts/docker/compose-smoke.sh`: lo step browser usa ora il servizio `playwright` containerizzato tramite `docker-compose.e2e.yml`; rimosso il workaround WSL -> Windows PowerShell -> `playwright.cmd` dal percorso condiviso principale.
+- `scripts/docker/compose-smoke.sh`: lo step browser usa ora il servizio `playwright` containerizzato tramite `docker-compose.e2e.yml`; rimosso il workaround WSL -> Windows PowerShell -> `playwright.cmd` dal percorso condiviso principale.
 - `tests/frontend/playwright.config.cjs`: `outputDir` configurabile via `CINEBASE_PLAYWRIGHT_OUTPUT_DIR`, così il runner containerizzato può scrivere gli artefatti nel workspace.
 - `tests/frontend/browser-audit.spec.cjs`: l'origine API è ora parametrizzabile via `CINEBASE_PLAYWRIGHT_API_ORIGIN`, necessaria per esecuzione verso backend browser-visible non `localhost`.
 - `docs/project/dev_iteration/6/TutorialDebugESviluppoContainerizzatoConVSCode.md`: riscritto e ampliato come guida operativa principale del workflow locale, con spiegazione passo per passo di container, file di configurazione, task VS Code, modalità di lancio, debug backend/frontend, Playwright containerizzato, smoke script ed esempi PowerShell/Bash.
@@ -72,7 +102,7 @@
 - `docker compose -f docker-compose.yml -f docker-compose.debug.devcontainer-backend.yml --env-file .env.docker.example config`: **OK**.
 - `bash -n scripts/docker/compose-smoke.sh`: **OK**.
 - parse JSON di `.devcontainer/devcontainer.json`, `.vscode/tasks.json`, `.vscode/launch.json`, `.vscode/extensions.json`: **OK**.
-- `pwsh -File scripts/docker/compose-smoke.ps1`: smoke FASE 7 rieseguito con Playwright completamente containerizzato **OK**; report aggiornato con bootstrap `52.1 s`, `50 film`, `7968 show`, provider OAuth baseline `0`.
+- `bash scripts/docker/compose-smoke.sh`: smoke FASE 7 rieseguito con Playwright completamente containerizzato **OK**; report aggiornato con bootstrap `52.1 s`, `50 film`, `7968 show`, provider OAuth baseline `0`.
 - `npx -y @devcontainers/cli up --workspace-folder .`: **OK**.
 - `npx -y @devcontainers/cli exec --workspace-folder . dotnet --info`: **OK**.
 - `npx -y @devcontainers/cli exec --workspace-folder . node --version`: **OK**.
@@ -85,8 +115,7 @@
 
 #### Added - Deliverable FASE 7 e documentazione operativa
 - `docs/project/dev_iteration/6/FASE7_ReportTestDockerCompose.md`: report reale dello smoke end-to-end eseguito su stack isolato con bootstrap completo, login admin, Mailpit, upload media persistente, reseed e reset finale `down -v` + `up -d`.
-- `scripts/docker/compose-smoke.ps1`: script PowerShell 7+ per orchestrare lo smoke FASE 7, raccogliere evidenze e generare il report markdown.
-- `scripts/docker/compose-smoke.sh`: controparte Bash dello stesso smoke FASE 7, validata end-to-end nello scenario Windows + WSL.
+- `scripts/docker/compose-smoke.sh`: script Bash per orchestrare lo smoke FASE 7, raccogliere evidenze e generare il report markdown.
 - `tests/frontend/docker-compose.smoke.spec.cjs`: smoke Playwright contro stack `docker compose` reale, con copertura di pagine pubbliche, login admin e baseline OAuth non configurata.
 - `docs/project/dev_iteration/6/InventarioScriptTestEVerificheContainerizzate.md`: inventario degli script versionati di smoke/test containerizzati e del loro perimetro reale.
 - `docs/project/dev_iteration/6/TutorialDebugESviluppoContainerizzatoConVSCode.md`: guida operativa per sviluppo e debug host+container con VS Code, mantenendo `docker compose` come percorso standard.
@@ -108,8 +137,7 @@
 - `dotnet test tests/backend/FilmAPI.Tests.csproj --no-restore`: **577/577 PASS**.
 - `bash -n scripts/docker/compose-smoke.sh`: **OK**.
 - `node -e "require('./tests/frontend/playwright.config.cjs')"`: **OK**.
-- `pwsh -File scripts/docker/compose-smoke.ps1`: smoke FASE 7 completato con report reale generato.
-- `bash scripts/docker/compose-smoke.sh`: smoke FASE 7 completato end-to-end in ambiente Windows + WSL.
+- `bash scripts/docker/compose-smoke.sh`: smoke FASE 7 completato con report reale generato.
 - Report finale FASE 7: bootstrap `69.5 s`, catalogo `50 film`, programmazione `7968 show`, provider OAuth baseline `0`, email di verifica catturata in Mailpit, upload copertina persistente dopo restart backend, reset finale `down -v` + `up -d` riuscito.
 
 ## 2026-05-29

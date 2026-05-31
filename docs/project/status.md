@@ -2,6 +2,34 @@
 
 Data aggiornamento: 2026-05-31
 
+## Completato in sessione 2026-05-31 (follow-up pomeridiano) — Snapshot italiano, pulizia script e sezione comandi Docker
+
+### Ripristino hero landing page
+- `frontend/CineBase.Web/wwwroot/index.html`: hero section riportata a sfondo statico Unsplash (`bg-[url('https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=1920')] bg-cover bg-center`) rimuovendo i layer `landing-hero-frame`/`backdrop`/`media`/`vignette` con effetto blur e `animate-cinematic-pan` che rendevano l'immagine brutta e quasi invisibile.
+
+### Seeder: titoli dei film in italiano
+- `backend/scripts/FilmApiSeeder/Program.cs` `BuildOfflineSnapshotMoviesAsync`: corretto `Title = target.Title.Trim()` → `Title = details.Title.Trim()` per usare il titolo italiano restituito da TMDB (`language=it-IT`) invece del titolo inglese del target di ricerca.
+- `backend/scripts/FilmApiSeeder/data/catalog-snapshot.json`: snapshot rigenerato con `--refresh-snapshot` — tutti i 50 titoli ora in italiano (es. "Il cavaliere oscuro", "Il padrino", "La città incantata", "Orgoglio e pregiudizio").
+- `backend/FilmAPI/wwwroot/media/posters/snapshot/`: poster rigenerati con nomi file derivati dai titoli italiani.
+
+### Catalogo seeder: sostituzioni film
+- Rimossi dal catalogo: `Parasite`, `A Quiet Place` (2018), `Povere creature!`, `Cena con delitto - Knives Out`, `Coco`.
+- Aggiunti al catalogo: `Joker` (2019), `Forrest Gump` (1994), `Fight Club` (1999), `The Departed` (2006), `Up` (2009).
+
+### Pulizia duplicazione script Docker
+- Eliminato `scripts/docker/compose-smoke.ps1`: rimosso per evitare duplicazione di manutenzione; resta solo `scripts/docker/compose-smoke.sh` (Bash).
+- Aggiornati tutti i riferimenti documentali in `docs/project/dev_iteration/6/` (InventarioScript, TutorialDebug, StudioDevContainer, PianoDiLavoro), `docs/project/status.md` e `docs/project/changelog.md`.
+
+### Nuova sezione comandi Docker e seeder
+- `docs/project/dev_iteration/6/TutorialDebugESviluppoContainerizzatoConVSCode.md`:
+  - Aggiunta **Sezione 19 — Guida Rapida Comandi Docker E Docker Compose** (17 sottosezioni): bootstrap da zero, rebuild con volumi, rebuild container singolo, stop/riavvio, ingresso container, log, health check, diagnostica, pulizia, snapshot, debug.
+  - Aggiunta **Sezione 19.14 — Seeder: opzioni complete e comportamento** con tabella CLI, regole di combinazione, esempi pratici, variabili d'ambiente e descrizione dettagliata di ciò che accade durante ogni operazione (`--reset-shows`, `--reset-all`, `--refresh-snapshot`, run default).
+
+### Verifiche
+- `dotnet run --project backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj -- --refresh-snapshot`: **OK**, 50 film rigenerati.
+- `docker compose --env-file ".env.docker.example" run --rm seeder --reset-all --force`: **OK**, 50 film, 20 cinema, 83 sale.
+- `docker compose --env-file ".env.docker.example" up -d --build`: **OK**, tutti i servizi healthy, poster Joker e Forrest Gump 200 OK.
+
 ## Completato in sessione 2026-05-31 — Fix hero cinematografica, Stripe-disabled baseline e copertura smoke
 
 ### Ripristino effetto cinematografico hero "In Evidenza"
@@ -45,7 +73,7 @@ Data aggiornamento: 2026-05-31
 - Inventario script/test containerizzati in `docs/project/dev_iteration/6/InventarioScriptTestEVerificheContainerizzate.md`
 - Tutorial debug e sviluppo containerizzato con VS Code in `docs/project/dev_iteration/6/TutorialDebugESviluppoContainerizzatoConVSCode.md`, ora esteso come guida operativa principale passo per passo per `devcontainer`, task VS Code, override Compose, debug, smoke e test browser
 - Studio di fattibilità e decisioni Dev Containers in `docs/project/dev_iteration/6/StudioDevContainerEWorkflowVSCode.md`
-- Smoke versionati FASE 7: `scripts/docker/compose-smoke.ps1`, `scripts/docker/compose-smoke.sh`, `tests/frontend/docker-compose.smoke.spec.cjs`
+- Smoke versionati FASE 7: `scripts/docker/compose-smoke.sh`, `tests/frontend/docker-compose.smoke.spec.cjs`
 - Override compose opzionale senza `seeder` per bootstrap minimale in `docker-compose.no-seeder.yml`
 - Override E2E con Playwright containerizzato in `docker-compose.e2e.yml`
 - Override debug backend dal devcontainer in `docker-compose.debug.devcontainer-backend.yml`

@@ -6,14 +6,13 @@ Questo documento elenca gli script versionati che oggi orchestrano smoke e verif
 
 ## Nota importante
 
-Lo smoke FASE 7 continua a essere orchestrato da `scripts/docker/compose-smoke.ps1` e `scripts/docker/compose-smoke.sh`, ma dalla FASE 7.1 il passo browser non dipende più da un Playwright locale host-based: viene eseguito tramite runner Playwright containerizzato definito da `docker-compose.e2e.yml` e `tests/frontend/Dockerfile`.
+Lo smoke FASE 7 è orchestrato da `scripts/docker/compose-smoke.sh`. Dalla FASE 7.1 il passo browser non dipende più da un Playwright locale host-based: viene eseguito tramite runner Playwright containerizzato definito da `docker-compose.e2e.yml` e `tests/frontend/Dockerfile`.
 
 ## Inventario attuale
 
 | Script | Shell | Scopo | Output principale |
 | --- | --- | --- | --- |
-| `scripts/docker/compose-smoke.ps1` | PowerShell 7+ | Smoke end-to-end FASE 7 su stack `docker compose` con porte isolate | `docs/project/dev_iteration/6/FASE7_ReportTestDockerCompose.md` |
-| `scripts/docker/compose-smoke.sh` | Bash | Stesso smoke end-to-end FASE 7, pensato per Linux/macOS/WSL | `docs/project/dev_iteration/6/FASE7_ReportTestDockerCompose.md` |
+| `scripts/docker/compose-smoke.sh` | Bash | Smoke end-to-end FASE 7 su stack `docker compose` con porte isolate | `docs/project/dev_iteration/6/FASE7_ReportTestDockerCompose.md` |
 
 ## Componenti versionati di supporto al testing containerizzato
 
@@ -24,9 +23,9 @@ Lo smoke FASE 7 continua a essere orchestrato da `scripts/docker/compose-smoke.p
 | `tests/frontend/docker-compose.smoke.spec.cjs` | Smoke browser contro stack compose |
 | `tests/frontend/playwright.config.cjs` | Config Playwright parametrica per server locale, stack esterno e output dir configurabile |
 
-## Cosa verifica `compose-smoke`
+## Cosa verifica `compose-smoke.sh`
 
-Entrambe le varianti, PowerShell e Bash, verificano lo stesso flusso applicativo.
+Lo script verifica il seguente flusso applicativo.
 
 1. `F7-1` bootstrap pulito con `docker compose down -v` seguito da `docker compose up -d --build`.
 2. `F7-2` raggiungibilità della home pubblica del frontend.
@@ -38,19 +37,16 @@ Entrambe le varianti, PowerShell e Bash, verificano lo stesso flusso applicativo
 8. `F7-8` verifica UI reale di login e registrazione con provider OAuth non configurati, quindi non mostrati.
 9. reset finale completo con `down -v` e nuovo `up -d`, per confermare che il percorso clone-and-run resta ripetibile anche dopo distruzione dello stato.
 
-## Cosa fanno operativamente gli script
+## Cosa fa operativamente lo script
 
-| Passo | `compose-smoke.ps1` | `compose-smoke.sh` |
-| --- | --- | --- |
-| Scelta porte isolate | Sì | Sì |
-| Merge temporaneo env base + override porte/URL | Sì | Sì |
-| Bootstrap stack con `docker compose` | Sì | Sì |
-| Health check backend `/api/health/ready` e frontend `/healthz` | Sì | Sì |
-| Login API admin e upload media | Sì | Sì |
-| Registrazione e verifica Mailpit | Sì | Sì |
-| Esecuzione Playwright `docker-compose.smoke.spec.cjs` | Sì, via servizio `playwright` containerizzato | Sì, via servizio `playwright` containerizzato |
-| Reset finale `down -v` + `up -d` | Sì | Sì |
-| Generazione report markdown | Sì | Sì |
+- Scelta porte isolate e merge temporaneo env base + override porte/URL
+- Bootstrap stack con `docker compose`
+- Health check backend `/api/health/ready` e frontend `/healthz`
+- Login API admin e upload media
+- Registrazione e verifica Mailpit
+- Esecuzione Playwright `docker-compose.smoke.spec.cjs` via servizio `playwright` containerizzato
+- Reset finale `down -v` + `up -d`
+- Generazione report markdown
 
 ## Prerequisiti
 
@@ -61,24 +57,12 @@ Entrambe le varianti, PowerShell e Bash, verificano lo stesso flusso applicativo
 - file `.env.docker.example` presente e coerente.
 - build Docker consentita per il runner `tests/frontend/Dockerfile`.
 
-### Per PowerShell
-
-- `pwsh` 7+.
-
 ### Per Bash
 
 - Bash.
 - `node`, `curl`, `git` e `docker` disponibili nel `PATH`.
 
-## Comandi consigliati
-
-### PowerShell
-
-```powershell
-pwsh -File "scripts/docker/compose-smoke.ps1"
-```
-
-### Bash
+## Comando consigliato
 
 ```bash
 bash scripts/docker/compose-smoke.sh
@@ -86,33 +70,23 @@ bash scripts/docker/compose-smoke.sh
 
 ### Mantenere lo stack acceso a fine smoke
 
-PowerShell:
-
-```powershell
-pwsh -File "scripts/docker/compose-smoke.ps1" -KeepStackUp
-```
-
-Bash:
-
 ```bash
 bash scripts/docker/compose-smoke.sh --keep-stack-up
 ```
 
 ## Parametri supportati
 
-Le due versioni espongono lo stesso set logico di parametri.
-
-| Parametro logico | PowerShell | Bash | Significato |
-| --- | --- | --- | --- |
-| Env file base | `-EnvFile` | `--env-file` | File `.env` di partenza |
-| Compose file | `-ComposeFile` | `--compose-file` | File Compose da usare |
-| Compose file E2E | `-ComposeE2eFile` | `--compose-e2e-file` | Override E2E per il runner browser containerizzato |
-| Project name isolato | `-ProjectName` | `--project-name` | Prefisso stack Docker dedicato allo smoke |
-| Report path | `-ReportPath` | `--report-path` | Report markdown generato |
-| Porta backend | `-FilmApiPort` | `--filmapi-port` | Porta host preferita per `filmapi` |
-| Porta frontend | `-FrontendPort` | `--frontend-port` | Porta host preferita per `cinebase-web` |
-| Porta Mailpit UI | `-MailpitPort` | `--mailpit-port` | Porta host preferita per Mailpit |
-| Mantieni stack acceso | `-KeepStackUp` | `--keep-stack-up` | Salta il `down` finale |
+| Parametro | Significato |
+| --- | --- |
+| `--env-file` | File `.env` di partenza |
+| `--compose-file` | File Compose da usare |
+| `--compose-e2e-file` | Override E2E per il runner browser containerizzato |
+| `--project-name` | Prefisso stack Docker dedicato allo smoke |
+| `--report-path` | Report markdown generato |
+| `--filmapi-port` | Porta host preferita per `filmapi` |
+| `--frontend-port` | Porta host preferita per `cinebase-web` |
+| `--mailpit-port` | Porta host preferita per Mailpit |
+| `--keep-stack-up` | Salta il `down` finale |
 
 ## Artefatti prodotti
 
