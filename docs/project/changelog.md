@@ -5,7 +5,9 @@
 ### Iterazione 6 - Follow-up serale: override locale, env completeness, fix social login e cinema preferito
 
 #### Added - Override locale `.env.docker` con tutte le integrazioni reali
-- `.env.docker`: configurato con SMTP reale (Gmail), Google OAuth, Microsoft OAuth, TMDB token e Stripe test keys, tutti prelevati da `backend/.env`. Il file è pronto per `docker compose --env-file ".env.docker.example" --env-file ".env.docker" up -d --build`.
+- `.env.docker`: configurato con SMTP Aruba (`noreply@cinebase.it`, `smtps.aruba.it:465`, `SslOnConnect`), Google OAuth, Microsoft OAuth, TMDB token e Stripe test keys. Gmail commentato come alternativa. Il file è pronto per `docker compose --env-file ".env.docker.example" --env-file ".env.docker" up -d --build`.
+- `backend/.env` e `backend/.env.example`: aggiunto provider Aruba con `SMTP_SECURE_SOCKET_OPTIONS=SslOnConnect` su porta 465; in `.env` Gmail resta attivo con Aruba commentato, in `.env.example` documentati entrambi i provider reali (Gmail + Aruba) e SendGrid.
+- Supporto multi-provider SMTP verificato senza modifiche al codice: `SmtpDeliverySettings.ParseSecureSocketOptions` già supportava `SslOnConnect` per Aruba, `StartTls` per Gmail e `None` per Mailpit.
 
 #### Fixed - `docker-compose.yml`: 22 variabili d'ambiente mancanti propagate a `filmapi`
 - Aggiunte a `docker-compose.yml` le variabili Stripe (`STRIPE_SECRET_API_KEY`, `STRIPE_PUBLISHABLE_API_KEY`, `STRIPE_WEBHOOK_SECRET`), Google OAuth (`GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_REDIRECT_URI`), Microsoft OAuth (`MICROSOFT_OAUTH_CLIENT_ID`, `MICROSOFT_OAUTH_CLIENT_SECRET`, `MICROSOFT_OAUTH_REDIRECT_URI`, `MICROSOFT_AUTHORITY`) e tutte le variabili applicative (`GOOGLE_REQUIRE_EMAIL_VERIFIED`, `MICROSOFT_REQUIRE_EMAIL_CLAIM`, rate limiting, TTL token, versioni legali, cleanup intervals, ecc.) che il backend leggeva ma non riceveva dal container.

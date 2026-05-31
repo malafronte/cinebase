@@ -5,7 +5,9 @@ Data aggiornamento: 2026-05-31
 ## Completato in sessione 2026-05-31 (follow-up serale) — Override locale, env completeness, fix social login e cinema preferito
 
 ### Override locale `.env.docker` con integrazioni reali
-- `.env.docker`: configurato con SMTP reale (Gmail), Google OAuth, Microsoft OAuth, TMDB token e Stripe test keys. Pronto per `docker compose --env-file ".env.docker.example" --env-file ".env.docker" up -d --build`.
+- `.env.docker`: configurato con SMTP Aruba (`noreply@cinebase.it`, porta 465 `SslOnConnect`), Google OAuth, Microsoft OAuth, TMDB token e Stripe test keys. Gmail commentato come alternativa.
+- Supporto multi-provider SMTP verificato: Mailpit (dev), Gmail `StartTls:587`, Aruba `SslOnConnect:465` — il codice non ha richiesto modifiche grazie a `SmtpDeliverySettings.ParseSecureSocketOptions`.
+- `backend/.env`: Gmail attivo, Aruba commentato. `backend/.env.example`: aggiunti esempi Aruba e SendGrid nella documentazione.
 
 ### `docker-compose.yml`: 22 variabili propagate a `filmapi`
 - Aggiunte al servizio `filmapi` le variabili Stripe, Google OAuth, Microsoft OAuth, oltre a `GOOGLE_REQUIRE_EMAIL_VERIFIED`, `MICROSOFT_REQUIRE_EMAIL_CLAIM`, rate limiting, TTL token, versioni legali e cleanup intervals che il backend leggeva ma non riceveva.
@@ -19,6 +21,7 @@ Data aggiornamento: 2026-05-31
 ### Verifiche
 - `docker compose --env-file ".env.docker.example" --env-file ".env.docker" config`: **OK**, tutte le variabili propagate.
 - `docker compose --env-file ".env.docker.example" --env-file ".env.docker" up -d --build`: **OK**, tutti i servizi healthy.
+- Invio email via Aruba (`noreply@cinebase.it`): **OK**, email ricevute correttamente.
 - Registrazione Google: interstitial legale funzionante. /cinema: nessuna pre-selezione fantasma.
 
 ## Completato in sessione 2026-05-31 (follow-up pomeridiano) — Snapshot italiano, pulizia script e sezione comandi Docker

@@ -1696,9 +1696,13 @@ Questo permette di capire subito quale `API_BASE_URL` e quale `MEDIA_BASE_URL` s
 
 ## 19. Guida Rapida Comandi Docker E Docker Compose
 
-Questa sezione raccoglie tutti i comandi `docker` e `docker compose` più rilevanti per il workflow quotidiano di sviluppo e debug sulla piattaforma CineBase. I comandi presuppongono di essere eseguiti dalla root del repository, con `docker compose` disponibile e `.env.docker.example` come baseline.
+Questa sezione raccoglie tutti i comandi `docker` e `docker compose` più rilevanti per il workflow quotidiano di sviluppo e debug sulla piattaforma CineBase. I comandi presuppongono di essere eseguiti dalla root del repository, con `docker compose` disponibile.
 
-> **Nota:** sostituire `.env.docker.example` con `.env.docker` nei comandi che lo richiedono se si sta usando un override locale.
+> **Nota sui file env:** `.env.docker.example` è la baseline committata (mailpit, OAuth disabilitato, Stripe disabilitato). Per attivare le integrazioni reali (SMTP Gmail, Google/Microsoft OAuth, Stripe test, TMDB), aggiungere `--env-file ".env.docker"` come secondo file dopo la baseline:
+> ```bash
+> docker compose --env-file ".env.docker.example" --env-file ".env.docker" [comando]
+> ```
+> Il secondo file sovrascrive solo le variabili in esso definite; tutto il resto resta dalla baseline. Nei comandi che seguono, la variante con override è mostrata dove rilevante.
 
 ---
 
@@ -1707,8 +1711,13 @@ Questa sezione raccoglie tutti i comandi `docker` e `docker compose` più rileva
 Distrugge volumi, ricostruisce immagini e riavvia l'intero stack da zero:
 
 ```bash
+# Baseline (mailpit, OAuth/Stripe disabilitati)
 docker compose --env-file ".env.docker.example" down -v --remove-orphans
 docker compose --env-file ".env.docker.example" up -d --build
+
+# Con override locale (SMTP reale, OAuth, Stripe, TMDB)
+docker compose --env-file ".env.docker.example" --env-file ".env.docker" down -v --remove-orphans
+docker compose --env-file ".env.docker.example" --env-file ".env.docker" up -d --build
 ```
 
 Dopo il bootstrap, verificare lo stato:
@@ -1732,7 +1741,11 @@ docker compose --env-file ".env.docker.example" run --rm seeder --reset-all --fo
 Ricostruisce tutte le immagini ma conserva `mariadb-data` e `media-uploads`:
 
 ```bash
+# Baseline
 docker compose --env-file ".env.docker.example" up -d --build
+
+# Con override locale
+docker compose --env-file ".env.docker.example" --env-file ".env.docker" up -d --build
 ```
 
 Se il database ha già dati coerenti con lo snapshot, il seeder aggiornerà i record esistenti senza errori. Se invece lo snapshot è cambiato radicalmente (es. nuovi titoli), usare prima `--reset-all --force` (vedi 19.1).
@@ -1846,7 +1859,11 @@ docker compose --env-file ".env.docker.example" start filmapi
 #### `docker compose up -d` — crea e avvia container
 
 ```bash
+# Baseline
 docker compose --env-file ".env.docker.example" up -d
+
+# Con override locale
+docker compose --env-file ".env.docker.example" --env-file ".env.docker" up -d
 ```
 
 - Crea i container se non esistono, altrimenti li riavvia così come sono.
@@ -2008,6 +2025,9 @@ docker compose --env-file ".env.docker.example" ps
 
 # container attivi + terminati (include seeder completato)
 docker compose --env-file ".env.docker.example" ps --all
+
+# verifica configurazione risolta con override locale
+docker compose --env-file ".env.docker.example" --env-file ".env.docker" config
 
 # uso risorse (CPU, RAM) dei container
 docker stats
@@ -2209,37 +2229,40 @@ docker compose --env-file ".env.docker.example" start cinebase-web
 ### 19.17 Comandi rapidi di uso frequente
 
 ```bash
-# Avvio standard (il comando più usato)
+# ── Avvio ────────────────────────────────────────────────────────────
+# Baseline (mailpit, OAuth/Stripe disabilitati)
 docker compose --env-file ".env.docker.example" up -d --build
 
-# Verifica stato
+# Con override locale (SMTP reale, Google/Microsoft OAuth, Stripe, TMDB)
+docker compose --env-file ".env.docker.example" --env-file ".env.docker" up -d --build
+
+# ── Verifica stato ───────────────────────────────────────────────────
 docker compose --env-file ".env.docker.example" ps --all
 
-# Log in tempo reale
+# ── Log in tempo reale ──────────────────────────────────────────────
 docker compose --env-file ".env.docker.example" logs -f filmapi seeder cinebase-web
 
-# Stop pulito (volume DB preservato)
+# ── Stop / pausa / riavvio ──────────────────────────────────────────
+docker compose --env-file ".env.docker.example" stop
+docker compose --env-file ".env.docker.example" start
 docker compose --env-file ".env.docker.example" down --remove-orphans
 
-# Pausa rapida (container intatti, si riprende con start)
-docker compose --env-file ".env.docker.example" stop
-
-# Ripresa rapida dopo stop (nessuna rebuild)
-docker compose --env-file ".env.docker.example" start
-
-# Reset completo (volume DB distrutto)
+# ── Reset completo (volume DB distrutto) ────────────────────────────
 docker compose --env-file ".env.docker.example" down -v --remove-orphans
 
-# Riseed dopo modifica snapshot
+# ── Riseed dopo modifica snapshot ────────────────────────────────────
 docker compose --env-file ".env.docker.example" run --rm seeder --reset-all --force
 
-# Riavvio singolo servizio
+# ── Riavvio singolo servizio ────────────────────────────────────────
 docker compose --env-file ".env.docker.example" restart filmapi
 
-# Entrare in un container
+# ── Entrare in un container ─────────────────────────────────────────
 docker compose --env-file ".env.docker.example" exec filmapi bash
 
-# URL da aprire nel browser
+# ── Verifica configurazione con override ────────────────────────────
+docker compose --env-file ".env.docker.example" --env-file ".env.docker" config
+
+# ── URL da aprire nel browser ───────────────────────────────────────
 # Frontend:  http://localhost:5001/
 # Backend:   http://localhost:5000/api/health/ready
 # Mailpit:   http://localhost:8025/
