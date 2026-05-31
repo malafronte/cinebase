@@ -140,6 +140,32 @@ Write-Info "MYSQL_USER_PASSWORD: $MARIADB_USER_PASSWORD"
 
 Write-WarningMsg "Conserva le password! Non vengono salvate sul repository."
 
+# Salva le password in 00-variables.ps1 per uso futuro (FASE 10-13)
+if (-not $DryRun) {
+    $varsPath = Join-Path $PSScriptRoot "00-variables.ps1"
+    if (-not (Test-Path $varsPath)) {
+        Copy-Item (Join-Path $PSScriptRoot "00-variables.example.ps1") $varsPath
+    }
+
+    $varsContent = Get-Content -Raw -LiteralPath $varsPath
+    $needsUpdate = $false
+
+    if ($varsContent -notmatch '^\$MARIADB_ROOT_PASSWORD\s*=') {
+        $varsContent += "`n`$MARIADB_ROOT_PASSWORD = `"$MARIADB_ROOT_PASSWORD`"`n"
+        $varsContent += "`$MARIADB_USER_PASSWORD = `"$MARIADB_USER_PASSWORD`"`n"
+        $needsUpdate = $true
+    } else {
+        $varsContent = $varsContent -replace '(?m)^\$MARIADB_ROOT_PASSWORD\s*=.*$', "`$MARIADB_ROOT_PASSWORD = `"$MARIADB_ROOT_PASSWORD`""
+        $varsContent = $varsContent -replace '(?m)^\$MARIADB_USER_PASSWORD\s*=.*$', "`$MARIADB_USER_PASSWORD = `"$MARIADB_USER_PASSWORD`""
+        $needsUpdate = $true
+    }
+
+    if ($needsUpdate) {
+        $varsContent | Set-Content -LiteralPath $varsPath -Encoding utf8 -NoNewline
+        Write-Success "Password salvate in 00-variables.ps1"
+    }
+}
+
 # =============================================================================
 # GENERA YAML
 # =============================================================================

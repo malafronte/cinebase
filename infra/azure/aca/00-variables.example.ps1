@@ -59,3 +59,11 @@ $MANAGED_IDENTITY_NAME = "id-cinebase-aca"
 # Il tag con cui buildare e pushare le immagini su ACR.
 # Consigliato: usare il git short hash per tracciabilità.
 $IMAGE_TAG = "latest"
+
+# =============================================================================
+# MARIADB CREDENZIALI (FASE 9)
+# =============================================================================
+# Lasciare vuote per farle generare automaticamente da 10-deploy-mariadb.ps1.
+# Dopo il deploy, lo script le salva in 00-variables.ps1.
+$MARIADB_ROOT_PASSWORD = ""
+$MARIADB_USER_PASSWORD = ""
