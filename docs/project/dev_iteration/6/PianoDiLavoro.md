@@ -723,6 +723,7 @@ Distribuire MariaDB come container app interna e persistente, esplicitando che q
   - **Revision:** `mariadb--a3a43bm`, workload `Consumption`
 - Test F9-1: container app creata e in esecuzione **OK**, F9-2: hostname `mariadb` accessibile dal mesh ACA (verifica connettività completa rimandata a FASE 10 con backend), F9-3: restart revision eseguito, buffer pool InnoDB ricaricato dal volume persistente **OK**, F9-4: ingress solo internal confermato **OK**, F9-5: utente applicativo `cinebase` e database `film-api-db` configurati, backend userà utente dedicato non root.
 - `GuidaDeploymentACA.md` aggiornata: sezione 3 espansa con panoramica, tabella caratteristiche, comandi deploy, verifica, configurazione connessione per backend/seeder e limiti espliciti documentati.
+- **Fix salvataggio password** (follow-up): `10-deploy-mariadb.ps1` ora salva automaticamente `MARIADB_ROOT_PASSWORD` e `MARIADB_USER_PASSWORD` in `00-variables.ps1` dopo il deploy (crea il file se non esiste, aggiorna le variabili se già presenti). `00-variables.example.ps1` include la sezione `MARIADB CREDENZIALI (FASE 9)` come template. `00-variables.ps1` popolato con le password reali recuperate dai secret ACA.
 
 ---
 

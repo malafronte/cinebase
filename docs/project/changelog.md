@@ -20,6 +20,11 @@
 - `docs/project/dev_iteration/6/PianoDiLavoro.md`: FASE 9 marcata completata, esito dettagliato.
 - `docs/project/status.md` e `docs/project/changelog.md`: questa voce.
 
+#### Fixed - Script deploy ora salva le password MariaDB in `00-variables.ps1`
+- `infra/azure/aca/10-deploy-mariadb.ps1`: dopo il deploy, le password generate vengono salvate automaticamente nel file `00-variables.ps1` (lo crea se non esiste, aggiorna le variabili `MARIADB_ROOT_PASSWORD` e `MARIADB_USER_PASSWORD` se già presenti), così sono disponibili per FASE 10 (backend/seeder).
+- `infra/azure/aca/00-variables.example.ps1`: aggiunta sezione `MARIADB CREDENZIALI (FASE 9)` con placeholder vuoti come template.
+- `infra/azure/aca/00-variables.ps1`: popolato con le password reali recuperate dai secret ACA via `az containerapp secret show`.
+
 ### Iterazione 6 - FASE 8 completata: infrastruttura Azure di base
 
 #### Added - Cartella IaC `infra/azure/aca/`

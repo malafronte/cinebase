@@ -19,6 +19,11 @@ Data aggiornamento: 2026-05-31
 - `GuidaDeploymentACA.md`: sezione 3 espansa con panoramica, tabella caratteristiche, comandi operativi.
 - `PianoDiLavoro.md`, `status.md`, `changelog.md`: aggiornati con esito FASE 9.
 
+### Fix — Salvataggio password MariaDB in `00-variables.ps1`
+- Le password generate dal deploy (`MARIADB_ROOT_PASSWORD`, `MARIADB_USER_PASSWORD`) ora vengono salvate automaticamente in `00-variables.ps1` dal script `10-deploy-mariadb.ps1`, pronte per il riuso in FASE 10 (backend/seeder).
+- `00-variables.example.ps1`: aggiunta sezione `MARIADB CREDENZIALI (FASE 9)` con placeholder vuoti come template.
+- `00-variables.ps1`: popolato con le password reali recuperate dai secret ACA.
+
 ## Completato in sessione 2026-05-31 (FASE 8 - Infrastruttura Azure di base)
 
 ### Script e documentazione infrastruttura
