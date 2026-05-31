@@ -437,7 +437,8 @@ function buildState(options = {}) {
   ];
 
   const frontendConfig = {
-    stripePublishableKey: 'pk_test_cinebase_browser_audit'
+    stripePublishableKey: 'pk_test_cinebase_browser_audit',
+    stripeCheckoutEnabled: true
   };
 
   return {
@@ -2684,8 +2685,13 @@ test.describe('Frontend Browser Audit', () => {
 
     await page.goto('/?forbidden=true', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#toast-container')).toContainText('Non hai i permessi per accedere all\'area admin');
+    await expect(page.locator('#landing-hero-media')).toHaveCount(1);
+    await expect(page.locator('#landing-hero-media')).toHaveClass(/animate-cinematic-pan/);
+    await expect(page.locator('#landing-hero-backdrop')).toHaveCount(1);
+    await expect(page.locator('#landing-hero-backdrop')).toHaveClass(/animate-cinematic-pan/);
     await expect(page.locator('#featured-grid [data-featured-index]')).toHaveCount(4);
     await expect(page.locator('#featured-grid a[href="/programmazione"]')).toContainText('Scopri Orari');
+    await expect(page.locator('#featured-grid .animate-cinematic-pan')).toHaveCount(1);
 
     diagnostics();
   });
@@ -2873,6 +2879,24 @@ test.describe('Frontend Browser Audit', () => {
     await page.check('#accept-checkout-terms');
     await page.click('#btn-pay');
     await page.waitForURL(/\/prenotazione\/esito\/502\?success=true$/);
+
+    diagnostics();
+  });
+
+  test('pagamento shows a calm baseline notice when Stripe is disabled', async ({ page }) => {
+    await seedAuth(page, 'admin');
+    const diagnostics = attachDiagnostics(page);
+    const state = buildState({ role: 'admin' });
+    state.frontendConfig.stripeCheckoutEnabled = false;
+    state.frontendConfig.stripePublishableKey = '';
+    await setupApiRoutes(page, state);
+
+    await page.goto('/prenotazione/pagamento/502', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#main-content')).toBeVisible();
+    await expect(page.locator('#stripe-disabled-notice')).toBeVisible();
+    await expect(page.locator('#option-card input')).toBeDisabled();
+    await expect(page.locator('#option-misto input')).toBeDisabled();
+    await expect(page.locator('input[name="payment-method"][value="credito"]')).toBeChecked();
 
     diagnostics();
   });
@@ -3132,6 +3156,24 @@ test.describe('Frontend Browser Audit', () => {
     await page.click('[data-review-decision="RefundFullSameMethod"]');
     await expect(page.locator('#review-detail-modal')).toHaveClass(/hidden/);
     await expect(page.locator('#reviews-table-body')).toContainText('Risolto');
+
+    diagnostics();
+  });
+
+  test('refund review stays consultable and warns when Stripe is disabled', async ({ page }) => {
+    await seedAuth(page, 'admin');
+    const diagnostics = attachDiagnostics(page);
+    const state = buildState({ role: 'admin' });
+    state.frontendConfig.stripeCheckoutEnabled = false;
+    state.frontendConfig.stripePublishableKey = '';
+    await setupApiRoutes(page, state);
+
+    await page.goto('/admin/rimborsi/revisioni?showCancellationId=900', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#refund-stripe-disabled-notice')).toBeVisible();
+    await expect(page.locator('#reviews-table-body')).toContainText('ORD-2026-001');
+    await page.click('[data-review-action="detail"]');
+    await expect(page.locator('#review-detail-modal')).toBeVisible();
+    await expect(page.locator('[data-review-decision="RefundFullSameMethod"]')).toBeDisabled();
 
     diagnostics();
   });

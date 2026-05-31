@@ -80,6 +80,7 @@ public class StripeWebhookEvent
 
 public interface IStripePaymentGateway
 {
+    bool IsConfigured { get; }
     Task<StripePaymentIntentSnapshot> CreatePaymentIntentAsync(StripeCreatePaymentIntentRequest request, string? idempotencyKey, CancellationToken cancellationToken = default);
     Task<StripePaymentIntentSnapshot> GetPaymentIntentAsync(string paymentIntentId, CancellationToken cancellationToken = default);
     Task<StripeCheckoutSessionSnapshot> CreateCheckoutSessionAsync(StripeCreateCheckoutSessionRequest request, string? idempotencyKey, CancellationToken cancellationToken = default);
@@ -92,23 +93,28 @@ public interface IStripePaymentGateway
 
 public class StripePaymentGateway : IStripePaymentGateway
 {
-    private readonly StripeClient _stripeClient;
+    private readonly StripeClient? _stripeClient;
     private readonly string _webhookSecret;
+    private readonly string? _apiKey;
+
+    public bool IsConfigured => HasConfiguredValue(_apiKey);
 
     public StripePaymentGateway()
     {
-        var apiKey = Environment.GetEnvironmentVariable("STRIPE_SECRET_API_KEY")
+        _apiKey = Environment.GetEnvironmentVariable("STRIPE_SECRET_API_KEY")
             ?? Environment.GetEnvironmentVariable("STRIPE_API_KEY");
 
-        if (string.IsNullOrWhiteSpace(apiKey))
-            throw new InvalidOperationException("Configurazione Stripe mancante: STRIPE_SECRET_API_KEY o STRIPE_API_KEY.");
-
         _webhookSecret = Environment.GetEnvironmentVariable("STRIPE_WEBHOOK_SECRET") ?? string.Empty;
-        _stripeClient = new StripeClient(apiKey);
+        if (IsConfigured)
+        {
+            _stripeClient = new StripeClient(_apiKey!);
+        }
     }
 
     public async Task<StripePaymentIntentSnapshot> CreatePaymentIntentAsync(StripeCreatePaymentIntentRequest request, string? idempotencyKey, CancellationToken cancellationToken = default)
     {
+        EnsureApiKeyConfigured();
+
         var options = new PaymentIntentCreateOptions
         {
             Amount = ToStripeAmount(request.Amount),
@@ -135,6 +141,8 @@ public class StripePaymentGateway : IStripePaymentGateway
 
     public async Task<StripePaymentIntentSnapshot> GetPaymentIntentAsync(string paymentIntentId, CancellationToken cancellationToken = default)
     {
+        EnsureApiKeyConfigured();
+
         var service = new PaymentIntentService(_stripeClient);
         var paymentIntent = await service.GetAsync(paymentIntentId, null, null, cancellationToken);
         return MapSnapshot(paymentIntent);
@@ -142,6 +150,8 @@ public class StripePaymentGateway : IStripePaymentGateway
 
     public StripeWebhookEvent ParseWebhookEvent(string payload, string? signatureHeader)
     {
+        EnsureApiKeyConfigured();
+
         if (string.IsNullOrWhiteSpace(_webhookSecret))
             throw new InvalidOperationException("Configurazione Stripe mancante: STRIPE_WEBHOOK_SECRET.");
 
@@ -193,6 +203,8 @@ public class StripePaymentGateway : IStripePaymentGateway
 
     public async Task<StripeCheckoutSessionSnapshot> CreateCheckoutSessionAsync(StripeCreateCheckoutSessionRequest request, string? idempotencyKey, CancellationToken cancellationToken = default)
     {
+        EnsureApiKeyConfigured();
+
         var options = new SessionCreateOptions
         {
             Mode = "payment",
@@ -245,6 +257,8 @@ public class StripePaymentGateway : IStripePaymentGateway
 
     public async Task<StripeCheckoutSessionSnapshot> GetCheckoutSessionAsync(string sessionId, CancellationToken cancellationToken = default)
     {
+        EnsureApiKeyConfigured();
+
         var service = new SessionService(_stripeClient);
         var session = await service.GetAsync(sessionId, null, null, cancellationToken);
         return MapCheckoutSnapshot(session);
@@ -252,6 +266,8 @@ public class StripePaymentGateway : IStripePaymentGateway
 
     public async Task<StripeRefundSnapshot> CreateRefundAsync(StripeCreateRefundRequest request, string? idempotencyKey, CancellationToken cancellationToken = default)
     {
+        EnsureApiKeyConfigured();
+
         var options = new RefundCreateOptions
         {
             PaymentIntent = request.PaymentIntentId,
@@ -286,6 +302,8 @@ public class StripePaymentGateway : IStripePaymentGateway
 
     public async Task<StripeRefundSnapshot> GetRefundAsync(string refundId, CancellationToken cancellationToken = default)
     {
+        EnsureApiKeyConfigured();
+
         var service = new RefundService(_stripeClient);
         var refund = await service.GetAsync(refundId, null, null, cancellationToken);
 
@@ -301,9 +319,30 @@ public class StripePaymentGateway : IStripePaymentGateway
 
     public async Task<StripeCheckoutSessionSnapshot> ExpireCheckoutSessionAsync(string sessionId, CancellationToken cancellationToken = default)
     {
+        EnsureApiKeyConfigured();
+
         var service = new SessionService(_stripeClient);
         var session = await service.ExpireAsync(sessionId, null, null, cancellationToken);
         return MapCheckoutSnapshot(session);
+    }
+
+    private static bool HasConfiguredValue(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return false;
+        }
+
+        var trimmed = value.Trim();
+        return !trimmed.StartsWith("<", StringComparison.Ordinal) || !trimmed.EndsWith(">", StringComparison.Ordinal);
+    }
+
+    private void EnsureApiKeyConfigured()
+    {
+        if (!IsConfigured || _stripeClient is null)
+        {
+            throw new InvalidOperationException("Stripe non configurato nella baseline corrente. Impostare STRIPE_SECRET_API_KEY oppure STRIPE_API_KEY per abilitare i pagamenti con carta e i rimborsi Stripe.");
+        }
     }
 
     private static StripeCheckoutSessionSnapshot MapCheckoutSnapshot(Session session)

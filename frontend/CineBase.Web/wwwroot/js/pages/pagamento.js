@@ -2,6 +2,7 @@ let orderId = null;
 let ordine = null;
 let creditoData = null;
 let frontendConfig = null;
+let stripeCheckoutEnabled = false;
 
 function setButtonContent(button, iconClass, text, textElementId = null) {
   if (!button) return;
@@ -72,8 +73,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 async function loadFrontendConfig() {
   try {
     frontendConfig = await API.getFrontendConfig();
+    stripeCheckoutEnabled = frontendConfig?.stripeCheckoutEnabled === true;
   } catch {
     frontendConfig = null;
+    stripeCheckoutEnabled = false;
   }
 }
 
@@ -127,9 +130,11 @@ function setupPaymentOptions() {
   const saldo = creditoData?.saldoAttuale || 0;
   const totale = ordine?.totaleLordo || 0;
 
+  const optionCard = document.getElementById('option-card');
   const optionCredito = document.getElementById('option-credito');
   const optionMisto = document.getElementById('option-misto');
   const creditOnlyDesc = document.getElementById('credit-only-desc');
+  const stripeDisabledNotice = document.getElementById('stripe-disabled-notice');
 
   if (saldo < totale) {
     optionCredito.querySelector('input').disabled = true;
@@ -140,6 +145,20 @@ function setupPaymentOptions() {
   if (saldo <= 0) {
     optionMisto.querySelector('input').disabled = true;
     optionMisto.classList.add('opacity-50', 'cursor-not-allowed');
+  }
+
+  if (!stripeCheckoutEnabled) {
+    optionCard?.querySelector('input')?.setAttribute('disabled', 'disabled');
+    optionCard?.classList.add('opacity-50', 'cursor-not-allowed');
+    optionMisto?.querySelector('input')?.setAttribute('disabled', 'disabled');
+    optionMisto?.classList.add('opacity-50', 'cursor-not-allowed');
+    stripeDisabledNotice?.classList.remove('hidden');
+
+    if (document.querySelector('input[name="payment-method"]:checked')?.value !== 'credito' && !optionCredito.querySelector('input').disabled) {
+      optionCredito.querySelector('input').checked = true;
+    }
+  } else {
+    stripeDisabledNotice?.classList.add('hidden');
   }
 
   const slider = document.getElementById('credit-slider');
@@ -155,6 +174,8 @@ function setupPaymentOptions() {
   slider.addEventListener('input', () => {
     updateSplitDisplay();
   });
+
+  onPaymentMethodChange(document.querySelector('input[name="payment-method"]:checked')?.value || 'carta');
 }
 
 function onPaymentMethodChange(method) {
@@ -164,7 +185,11 @@ function onPaymentMethodChange(method) {
   const totale = ordine?.totaleLordo || 0;
 
   sliderSection.classList.add('hidden');
-  stripeInfoSection.classList.add('hidden');
+  if (stripeCheckoutEnabled) {
+    stripeInfoSection.classList.add('hidden');
+  } else {
+    stripeInfoSection.classList.remove('hidden');
+  }
 
   switch (method) {
     case 'carta':
@@ -211,6 +236,13 @@ function updatePayButtonText() {
   }
 
   const btnText = document.getElementById('pay-button-text');
+  if (!btnText) return;
+
+  if (!stripeCheckoutEnabled && method !== 'credito') {
+    btnText.textContent = 'Carta non disponibile nella baseline locale';
+    return;
+  }
+
   if (method === 'credito') {
     btnText.textContent = `Paga ${formatCurrency(totale)} con credito`;
   } else if (method === 'misto' && amount <= 0) {
@@ -255,11 +287,17 @@ function setupActions() {
 
 async function handlePayment() {
   const btnPay = document.getElementById('btn-pay');
+  const method = document.querySelector('input[name="payment-method"]:checked')?.value || 'carta';
+
+  if (!stripeCheckoutEnabled && method !== 'credito') {
+    showToast('I pagamenti con carta e il pagamento misto non sono disponibili nella baseline locale. Configura Stripe in `.env.docker` per abilitarli.', 'warning');
+    return;
+  }
+
   btnPay.disabled = true;
   setButtonContent(btnPay, 'fa-solid fa-spinner fa-spin mr-2', 'Elaborazione pagamento...');
 
   try {
-    const method = document.querySelector('input[name="payment-method"]:checked')?.value || 'carta';
     let importoCreditoRichiesto = null;
 
     if (method === 'credito') {
@@ -324,6 +362,7 @@ async function handlePayment() {
 }
 
 function getStripePublishableKey() {
+  if (!stripeCheckoutEnabled) return '';
   const configKey = frontendConfig?.stripePublishableKey;
   if (configKey) return configKey;
   return '';

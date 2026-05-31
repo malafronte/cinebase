@@ -1,5 +1,48 @@
 # Changelog Progetto
 
+## 2026-05-31
+
+### Iterazione 6 - Follow-up snapshot offline TMDB: poster locali, trailer reali e smoke baseline
+
+#### Changed - Seeder, TMDB e fallback backend riallineati alla baseline clone-and-run
+- `backend/scripts/FilmApiSeeder/Program.cs`: aggiunta l'opzione `--refresh-snapshot`, che richiede `TMDB_BEARER_TOKEN`, rigenera `backend/scripts/FilmApiSeeder/data/catalog-snapshot.json` e riscarica i poster locali sotto `backend/FilmAPI/wwwroot/media/posters/snapshot/`, fallendo se un film target non ha poster scaricabile o trailer reale utilizzabile.
+- `backend/FilmAPI/Services/TmdbClient.cs`: risoluzione trailer resa più robusta con fallback `it-IT` -> `en-US` -> neutro e selezione di video YouTube compatibili con la scheda film.
+- `backend/FilmAPI/Program.cs`: il path `/media/defaults/cover-default.jpg` viene ora servito come safety net backend per record runtime senza copertina valida.
+
+#### Changed - Snapshot committato e smoke automatici aggiornati
+- `backend/scripts/FilmApiSeeder/data/catalog-snapshot.json`: snapshot offline rigenerato con 50 film, `posterFullUrl` locali sotto `/media/posters/snapshot/...` e `trailerUrl` TMDB reali.
+- `backend/FilmAPI/wwwroot/media/posters/snapshot/`: aggiunti gli asset poster versionati usati dalla baseline standard.
+- `tests/backend/Integration/ApiIntegrationTests.cs` e `tests/backend/Integration/FilmApiSeederIntegrationTests.cs`: aspettative riallineate a fallback cover raggiungibile, poster snapshot locali e trailer `https://`.
+- `tests/frontend/docker-compose.smoke.spec.cjs`: lo smoke compose verifica ora anche la scheda film reale, inclusi poster offline locali e apertura del trailer embeddabile; in piu riusa o crea un ordine pendente reale sullo stack Compose per controllare anche la home con hero animata, la pagina pagamento con Stripe disabilitato e `refund-review` consultabile senza stack trace raw.
+
+#### Changed - Baseline locale Stripe resa rassicurante e coperta sullo stack reale
+- `backend/FilmAPI/Services/StripeGateway.cs`: la risoluzione del gateway non fallisce piu al bootstrap quando le chiavi Stripe mancano; l'errore controllato viene alzato solo quando si tenta davvero un'azione Stripe.
+- `backend/FilmAPI/Program.cs`: `/api/config/frontend` espone `stripeCheckoutEnabled`, derivato dalla presenza congiunta di chiave publishable e secret valide.
+- `frontend/CineBase.Web/wwwroot/pagamento.html` e `frontend/CineBase.Web/wwwroot/js/pages/pagamento.js`: la baseline Compose mostra un avviso esplicito, disabilita carta/misto e usa un toast di warning al posto di una `System.InvalidOperationException` raw.
+- `frontend/CineBase.Web/wwwroot/refund-review.html` e `frontend/CineBase.Web/wwwroot/js/pages/refund-review.js`: la pagina resta consultabile senza Stripe e mostra un avviso dedicato, limitando solo le decisioni che richiedono davvero il gateway.
+- `frontend/CineBase.Web/wwwroot/js/pages/home.js` e `frontend/CineBase.Web/wwwroot/css/styles.css`: il movimento cinematografico della hero home nella sezione "In Evidenza" è stato ripristinato alla formulazione originale pre-containerizzazione (keyframe `scale(1.25)` costante, durata `12s`), con blur ridotto da `blur-2xl` (40px) a `blur-sm` (4px) perché l'immagine di sfondo restasse riconoscibile, opacità portata al 70% e `object-center` al posto di `object-top` per un crop visivamente bilanciato; le chip categorie sulla hero grande ora usano `bg-white/90 text-gray-900` invece di `bg-brand-surface/80 text-brand-on-surface` per garantire contrasto su sfondo scuro in tema chiaro.
+
+#### Changed - Documentazione operativa allineata al comportamento verificato
+- `backend/scripts/FilmApiSeeder/README.md`: documentati `--refresh-snapshot`, il ruolo separato di `TMDB_BEARER_TOKEN` e i percorsi generati per snapshot JSON e poster offline.
+- `docs/project/dev_iteration/6/TutorialDebugESviluppoContainerizzatoConVSCode.md`: chiarita la baseline snapshot con poster locali, trailer reali e manutenzione separata fuori da `docker compose up -d --build`.
+- `docs/project/status.md`: stato iterazione 6 aggiornato con il follow-up snapshot offline e le verifiche reali rieseguite.
+
+#### Verified
+- `dotnet test tests/backend/FilmAPI.Tests.csproj --filter "FullyQualifiedName~ApiIntegrationTests|FullyQualifiedName~FilmApiSeederIntegrationTests" --verbosity minimal`: **39/39 PASS**.
+- `docker compose --env-file ".env.docker.example" up -d --build`: **OK**.
+- `docker compose --env-file ".env.docker.example" ps --all`: `mariadb`, `mailpit`, `filmapi`, `cinebase-web` healthy; `seeder` `Exited (0)`.
+- `curl.exe -I http://localhost:5000/media/posters/snapshot/157336-interstellar.jpg`: **200 OK**, `Content-Type: image/jpeg`.
+- `npm --prefix frontend/CineBase.Web run test:browser -- --grep "compose smoke covers public pages, admin login and OAuth-hidden baseline"` con `CINEBASE_USE_EXTERNAL_SERVER=true` e `CINEBASE_PLAYWRIGHT_BASE_URL=http://localhost:5001`: **1/1 PASS**.
+- `GET http://localhost:5000/api/config/frontend`: `stripeCheckoutEnabled=false` nella baseline standard con `STRIPE_*` vuote.
+- Compose smoke reale su `http://localhost:5001/prenotazione/pagamento/{orderId}`: avviso Stripe disabilitato visibile, opzioni carta/misto disabilitate, nessuna `System.InvalidOperationException` raw in pagina.
+- Compose smoke reale su `http://localhost:5001/admin/rimborsi/revisioni`: pagina consultabile con avviso Stripe disabilitato e nessuna `System.InvalidOperationException` raw in pagina.
+
+#### Changed - Ripristino effetto cinematografico hero "In Evidenza" e fix chip categorie
+- `frontend/CineBase.Web/wwwroot/js/pages/home.js`: `renderHeroCard` ripristinata alla formulazione originale del commit `02cd0c8` con keyframe `scale(1.25)` costante, `blur-sm` (4px, appena accennato), `opacity-70`, `object-center`; chip categorie con `bg-white/90 text-gray-900` per visibilità su sfondo scuro in tema chiaro.
+- `frontend/CineBase.Web/wwwroot/css/styles.css`: keyframe `cinematic-pan` ripristinato a `scale(1.25)` costante con `translate(-2%/2%)`, durata `12s`, rimosso `translate3d`.
+- `frontend/CineBase.Web/wwwroot/index.html`: hero introduttiva in cima alla pagina convertita da sfondo statico a tre layer animati (`landing-hero-backdrop`, `landing-hero-media`, `landing-hero-vignette`) con effetto cinematografico, blur morbido e vignettatura radiale/gradiente.
+- `tests/frontend/browser-audit.spec.cjs` e `tests/frontend/docker-compose.smoke.spec.cjs`: verificano ora `#landing-hero-media` e `#landing-hero-backdrop` con classe `animate-cinematic-pan`, oltre alla card "In Evidenza".
+
 ## 2026-05-30
 
 ### Iterazione 6 - FASE 7.1 completata: devcontainer condiviso, workflow VS Code container-first e Playwright browser containerizzato

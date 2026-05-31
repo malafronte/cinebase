@@ -127,6 +127,13 @@
         <p class="text-sm text-brand-on-surface-variant">
           Verrai reindirizzato alla pagina sicura di Stripe per completare il pagamento con carta.
         </p>
+        <div id="stripe-disabled-notice" class="auth-inline-notice auth-inline-notice--warning hidden mt-4">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+          <div class="auth-inline-notice__body">
+            <p class="font-semibold">Pagamenti con carta non disponibili nella baseline locale</p>
+            <p>Questa configurazione `docker compose` lascia Stripe disabilitato. Per usare carta o pagamento misto occorre valorizzare le chiavi Stripe in `.env.docker`.</p>
+          </div>
+        </div>
       </div>
 
       <!-- Pay Button -->

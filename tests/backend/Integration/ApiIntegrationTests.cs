@@ -268,6 +268,33 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     }
 
     [Fact]
+    public async Task F3B_GetDefaultCoverAsset_ReturnsPlaceholderImage()
+    {
+        var client = _factory.CreateClient();
+
+        var response = await client.GetAsync("/media/defaults/cover-default.jpg");
+
+        response.EnsureSuccessStatusCode();
+        Assert.Equal("image/svg+xml", response.Content.Headers.ContentType?.MediaType);
+        var payload = await response.Content.ReadAsStringAsync();
+        Assert.Contains("<svg", payload, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("CineBase", payload, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task F3C_FrontendConfig_ExposesStripeDisabledInBaseline()
+    {
+        var client = _factory.CreateAnonymousClient();
+
+        var response = await client.GetAsync("/api/config/frontend");
+
+        response.EnsureSuccessStatusCode();
+        var payload = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(payload.TryGetProperty("stripeCheckoutEnabled", out var stripeEnabled));
+        Assert.False(stripeEnabled.GetBoolean());
+    }
+
+    [Fact]
     public async Task F4_PostFilms_ReturnsBadRequest_WhenRegistaDoesNotExist()
     {
         await _factory.ResetDatabaseAsync();

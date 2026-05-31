@@ -1,54 +1,1367 @@
 {
   "movies": [
-    {"tmdbId":900001,"title":"Oppenheimer","originalTitle":"Oppenheimer","releaseDate":"2023-01-01","runtime":96,"categories":["Drammatico","Storico"],"directorName":"Regista Snapshot 1","directorNationality":"Italia","cast":["Interprete 1","Interprete 2","Interprete 3"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."},
-    {"tmdbId":900002,"title":"Barbie","originalTitle":"Barbie","releaseDate":"2023-02-04","runtime":103,"categories":["Commedia","Romantico"],"directorName":"Regista Snapshot 2","directorNationality":"Stati Uniti","cast":["Interprete 2","Interprete 3","Interprete 4"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."},
-    {"tmdbId":900003,"title":"Dune: Part Two","originalTitle":"Dune: Part Two","releaseDate":"2024-03-07","runtime":110,"categories":["Azione","Fantascienza"],"directorName":"Regista Snapshot 3","directorNationality":"Regno Unito","cast":["Interprete 3","Interprete 4","Interprete 5"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."},
-    {"tmdbId":900004,"title":"Pulp Fiction","originalTitle":"Pulp Fiction","releaseDate":"1994-04-10","runtime":117,"categories":["Avventura","Fantasy"],"directorName":"Regista Snapshot 4","directorNationality":"Francia","cast":["Interprete 4","Interprete 5","Interprete 6"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."},
-    {"tmdbId":900005,"title":"Interstellar","originalTitle":"Interstellar","releaseDate":"2014-05-13","runtime":124,"categories":["Thriller","Drammatico"],"directorName":"Regista Snapshot 5","directorNationality":"Germania","cast":["Interprete 5","Interprete 6","Interprete 7"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."},
-    {"tmdbId":900006,"title":"Inception","originalTitle":"Inception","releaseDate":"2010-06-16","runtime":131,"categories":["Animazione","Avventura"],"directorName":"Regista Snapshot 6","directorNationality":"Spagna","cast":["Interprete 6","Interprete 7","Interprete 8"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."},
-    {"tmdbId":900007,"title":"The Dark Knight","originalTitle":"The Dark Knight","releaseDate":"2008-07-19","runtime":138,"categories":["Documentario","Storico"],"directorName":"Regista Snapshot 7","directorNationality":"Italia","cast":["Interprete 7","Interprete 8","Interprete 9"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."},
-    {"tmdbId":900008,"title":"Tenet","originalTitle":"Tenet","releaseDate":"2020-08-22","runtime":145,"categories":["Horror","Thriller"],"directorName":"Regista Snapshot 8","directorNationality":"Stati Uniti","cast":["Interprete 8","Interprete 9","Interprete 10"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."},
-    {"tmdbId":900009,"title":"Mad Max: Fury Road","originalTitle":"Mad Max: Fury Road","releaseDate":"2015-09-25","runtime":152,"categories":["Fantascienza","Azione"],"directorName":"Regista Snapshot 9","directorNationality":"Regno Unito","cast":["Interprete 9","Interprete 10","Interprete 11"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."},
-    {"tmdbId":900010,"title":"The Matrix","originalTitle":"The Matrix","releaseDate":"1999-10-28","runtime":159,"categories":["Commedia","Drammatico"],"directorName":"Regista Snapshot 10","directorNationality":"Francia","cast":["Interprete 10","Interprete 11","Interprete 12"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."},
-    {"tmdbId":900011,"title":"Blade Runner 2049","originalTitle":"Blade Runner 2049","releaseDate":"2017-11-03","runtime":101,"categories":["Romantico","Drammatico"],"directorName":"Regista Snapshot 11","directorNationality":"Germania","cast":["Interprete 11","Interprete 12","Interprete 13"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."},
-    {"tmdbId":900012,"title":"Arrival","originalTitle":"Arrival","releaseDate":"2016-12-06","runtime":108,"categories":["Avventura","Azione"],"directorName":"Regista Snapshot 12","directorNationality":"Spagna","cast":["Interprete 12","Interprete 13","Interprete 14"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."},
-    {"tmdbId":900013,"title":"Alien","originalTitle":"Alien","releaseDate":"1979-01-09","runtime":115,"categories":["Drammatico","Storico"],"directorName":"Regista Snapshot 13","directorNationality":"Italia","cast":["Interprete 13","Interprete 14","Interprete 15"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."},
-    {"tmdbId":900014,"title":"Get Out","originalTitle":"Get Out","releaseDate":"2017-02-12","runtime":122,"categories":["Commedia","Romantico"],"directorName":"Regista Snapshot 14","directorNationality":"Stati Uniti","cast":["Interprete 14","Interprete 15","Interprete 16"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."},
-    {"tmdbId":900015,"title":"The Shining","originalTitle":"The Shining","releaseDate":"1980-03-15","runtime":129,"categories":["Azione","Fantascienza"],"directorName":"Regista Snapshot 15","directorNationality":"Regno Unito","cast":["Interprete 15","Interprete 16","Interprete 17"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."},
-    {"tmdbId":900016,"title":"A Quiet Place","originalTitle":"A Quiet Place","releaseDate":"2018-04-18","runtime":136,"categories":["Avventura","Fantasy"],"directorName":"Regista Snapshot 16","directorNationality":"Francia","cast":["Interprete 16","Interprete 17","Interprete 18"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."},
-    {"tmdbId":900017,"title":"Spirited Away","originalTitle":"Spirited Away","releaseDate":"2001-05-21","runtime":143,"categories":["Thriller","Drammatico"],"directorName":"Regista Snapshot 17","directorNationality":"Germania","cast":["Interprete 17","Interprete 18","Interprete 19"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."},
-    {"tmdbId":900018,"title":"Coco","originalTitle":"Coco","releaseDate":"2017-06-24","runtime":150,"categories":["Animazione","Avventura"],"directorName":"Regista Snapshot 18","directorNationality":"Spagna","cast":["Interprete 18","Interprete 19","Interprete 20"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."},
-    {"tmdbId":900019,"title":"Inside Out","originalTitle":"Inside Out","releaseDate":"2015-07-27","runtime":157,"categories":["Documentario","Storico"],"directorName":"Regista Snapshot 1","directorNationality":"Italia","cast":["Interprete 19","Interprete 20","Interprete 21"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."},
-    {"tmdbId":900020,"title":"Ratatouille","originalTitle":"Ratatouille","releaseDate":"2007-08-02","runtime":99,"categories":["Horror","Thriller"],"directorName":"Regista Snapshot 2","directorNationality":"Stati Uniti","cast":["Interprete 20","Interprete 21","Interprete 22"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."},
-    {"tmdbId":900021,"title":"WALL-E","originalTitle":"WALL-E","releaseDate":"2008-09-05","runtime":106,"categories":["Fantascienza","Azione"],"directorName":"Regista Snapshot 3","directorNationality":"Regno Unito","cast":["Interprete 21","Interprete 22","Interprete 23"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."},
-    {"tmdbId":900022,"title":"The Lord of the Rings: The Fellowship of the Ring","originalTitle":"The Lord of the Rings: The Fellowship of the Ring","releaseDate":"2001-10-08","runtime":113,"categories":["Commedia","Drammatico"],"directorName":"Regista Snapshot 4","directorNationality":"Francia","cast":["Interprete 22","Interprete 23","Interprete 24"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."},
-    {"tmdbId":900023,"title":"The Lord of the Rings: The Two Towers","originalTitle":"The Lord of the Rings: The Two Towers","releaseDate":"2002-11-11","runtime":120,"categories":["Romantico","Drammatico"],"directorName":"Regista Snapshot 5","directorNationality":"Germania","cast":["Interprete 23","Interprete 24","Interprete 25"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."},
-    {"tmdbId":900024,"title":"The Lord of the Rings: The Return of the King","originalTitle":"The Lord of the Rings: The Return of the King","releaseDate":"2003-12-14","runtime":127,"categories":["Avventura","Azione"],"directorName":"Regista Snapshot 6","directorNationality":"Spagna","cast":["Interprete 24","Interprete 25","Interprete 26"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."},
-    {"tmdbId":900025,"title":"Harry Potter and the Prisoner of Azkaban","originalTitle":"Harry Potter and the Prisoner of Azkaban","releaseDate":"2004-01-17","runtime":134,"categories":["Drammatico","Storico"],"directorName":"Regista Snapshot 7","directorNationality":"Italia","cast":["Interprete 1","Interprete 2","Interprete 3"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."},
-    {"tmdbId":900026,"title":"Pan's Labyrinth","originalTitle":"Pan's Labyrinth","releaseDate":"2006-02-20","runtime":141,"categories":["Commedia","Romantico"],"directorName":"Regista Snapshot 8","directorNationality":"Stati Uniti","cast":["Interprete 2","Interprete 3","Interprete 4"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."},
-    {"tmdbId":900027,"title":"Jurassic Park","originalTitle":"Jurassic Park","releaseDate":"1993-03-23","runtime":148,"categories":["Azione","Fantascienza"],"directorName":"Regista Snapshot 9","directorNationality":"Regno Unito","cast":["Interprete 3","Interprete 4","Interprete 5"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."},
-    {"tmdbId":900028,"title":"Raiders of the Lost Ark","originalTitle":"Raiders of the Lost Ark","releaseDate":"1981-04-26","runtime":155,"categories":["Avventura","Fantasy"],"directorName":"Regista Snapshot 10","directorNationality":"Francia","cast":["Interprete 4","Interprete 5","Interprete 6"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."},
-    {"tmdbId":900029,"title":"Gladiator","originalTitle":"Gladiator","releaseDate":"2000-05-01","runtime":97,"categories":["Thriller","Drammatico"],"directorName":"Regista Snapshot 11","directorNationality":"Germania","cast":["Interprete 5","Interprete 6","Interprete 7"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."},
-    {"tmdbId":900030,"title":"The Martian","originalTitle":"The Martian","releaseDate":"2015-06-04","runtime":104,"categories":["Animazione","Avventura"],"directorName":"Regista Snapshot 12","directorNationality":"Spagna","cast":["Interprete 6","Interprete 7","Interprete 8"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."},
-    {"tmdbId":900031,"title":"La La Land","originalTitle":"La La Land","releaseDate":"2016-07-07","runtime":111,"categories":["Documentario","Storico"],"directorName":"Regista Snapshot 13","directorNationality":"Italia","cast":["Interprete 7","Interprete 8","Interprete 9"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."},
-    {"tmdbId":900032,"title":"Titanic","originalTitle":"Titanic","releaseDate":"1997-08-10","runtime":118,"categories":["Horror","Thriller"],"directorName":"Regista Snapshot 14","directorNationality":"Stati Uniti","cast":["Interprete 8","Interprete 9","Interprete 10"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."},
-    {"tmdbId":900033,"title":"Pride & Prejudice","originalTitle":"Pride & Prejudice","releaseDate":"2005-09-13","runtime":125,"categories":["Fantascienza","Azione"],"directorName":"Regista Snapshot 15","directorNationality":"Regno Unito","cast":["Interprete 9","Interprete 10","Interprete 11"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."},
-    {"tmdbId":900034,"title":"Before Sunrise","originalTitle":"Before Sunrise","releaseDate":"1995-10-16","runtime":132,"categories":["Commedia","Drammatico"],"directorName":"Regista Snapshot 16","directorNationality":"Francia","cast":["Interprete 10","Interprete 11","Interprete 12"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."},
-    {"tmdbId":900035,"title":"Her","originalTitle":"Her","releaseDate":"2013-11-19","runtime":139,"categories":["Romantico","Drammatico"],"directorName":"Regista Snapshot 17","directorNationality":"Germania","cast":["Interprete 11","Interprete 12","Interprete 13"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."},
-    {"tmdbId":900036,"title":"Casablanca","originalTitle":"Casablanca","releaseDate":"1942-12-22","runtime":146,"categories":["Avventura","Azione"],"directorName":"Regista Snapshot 18","directorNationality":"Spagna","cast":["Interprete 12","Interprete 13","Interprete 14"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."},
-    {"tmdbId":900037,"title":"The Grand Budapest Hotel","originalTitle":"The Grand Budapest Hotel","releaseDate":"2014-01-25","runtime":153,"categories":["Drammatico","Storico"],"directorName":"Regista Snapshot 1","directorNationality":"Italia","cast":["Interprete 13","Interprete 14","Interprete 15"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."},
-    {"tmdbId":900038,"title":"Superbad","originalTitle":"Superbad","releaseDate":"2007-02-28","runtime":160,"categories":["Commedia","Romantico"],"directorName":"Regista Snapshot 2","directorNationality":"Stati Uniti","cast":["Interprete 14","Interprete 15","Interprete 16"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."},
-    {"tmdbId":900039,"title":"Knives Out","originalTitle":"Knives Out","releaseDate":"2019-03-03","runtime":102,"categories":["Azione","Fantascienza"],"directorName":"Regista Snapshot 3","directorNationality":"Regno Unito","cast":["Interprete 15","Interprete 16","Interprete 17"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."},
-    {"tmdbId":900040,"title":"Parasite","originalTitle":"Parasite","releaseDate":"2019-04-06","runtime":109,"categories":["Avventura","Fantasy"],"directorName":"Regista Snapshot 4","directorNationality":"Francia","cast":["Interprete 16","Interprete 17","Interprete 18"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."},
-    {"tmdbId":900041,"title":"Whiplash","originalTitle":"Whiplash","releaseDate":"2014-05-09","runtime":116,"categories":["Thriller","Drammatico"],"directorName":"Regista Snapshot 5","directorNationality":"Germania","cast":["Interprete 17","Interprete 18","Interprete 19"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."},
-    {"tmdbId":900042,"title":"The Social Network","originalTitle":"The Social Network","releaseDate":"2010-06-12","runtime":123,"categories":["Animazione","Avventura"],"directorName":"Regista Snapshot 6","directorNationality":"Spagna","cast":["Interprete 18","Interprete 19","Interprete 20"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."},
-    {"tmdbId":900043,"title":"The Godfather","originalTitle":"The Godfather","releaseDate":"1972-07-15","runtime":130,"categories":["Documentario","Storico"],"directorName":"Regista Snapshot 7","directorNationality":"Italia","cast":["Interprete 19","Interprete 20","Interprete 21"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."},
-    {"tmdbId":900044,"title":"Schindler's List","originalTitle":"Schindler's List","releaseDate":"1993-08-18","runtime":137,"categories":["Horror","Thriller"],"directorName":"Regista Snapshot 8","directorNationality":"Stati Uniti","cast":["Interprete 20","Interprete 21","Interprete 22"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."},
-    {"tmdbId":900045,"title":"12 Years a Slave","originalTitle":"12 Years a Slave","releaseDate":"2013-09-21","runtime":144,"categories":["Fantascienza","Azione"],"directorName":"Regista Snapshot 9","directorNationality":"Regno Unito","cast":["Interprete 21","Interprete 22","Interprete 23"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."},
-    {"tmdbId":900046,"title":"1917","originalTitle":"1917","releaseDate":"2019-10-24","runtime":151,"categories":["Commedia","Drammatico"],"directorName":"Regista Snapshot 10","directorNationality":"Francia","cast":["Interprete 22","Interprete 23","Interprete 24"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."},
-    {"tmdbId":900047,"title":"Dunkirk","originalTitle":"Dunkirk","releaseDate":"2017-11-27","runtime":158,"categories":["Romantico","Drammatico"],"directorName":"Regista Snapshot 11","directorNationality":"Germania","cast":["Interprete 23","Interprete 24","Interprete 25"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."},
-    {"tmdbId":900048,"title":"Killers of the Flower Moon","originalTitle":"Killers of the Flower Moon","releaseDate":"2023-12-02","runtime":100,"categories":["Avventura","Azione"],"directorName":"Regista Snapshot 12","directorNationality":"Spagna","cast":["Interprete 24","Interprete 25","Interprete 26"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."},
-    {"tmdbId":900049,"title":"Poor Things","originalTitle":"Poor Things","releaseDate":"2023-01-05","runtime":107,"categories":["Drammatico","Storico"],"directorName":"Regista Snapshot 13","directorNationality":"Italia","cast":["Interprete 1","Interprete 2","Interprete 3"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."},
-    {"tmdbId":900050,"title":"Past Lives","originalTitle":"Past Lives","releaseDate":"2023-02-08","runtime":114,"categories":["Commedia","Romantico"],"directorName":"Regista Snapshot 14","directorNationality":"Stati Uniti","cast":["Interprete 2","Interprete 3","Interprete 4"],"overview":"Catalogo snapshot offline per il bootstrap containerizzato di CineBase."}
+    {
+      "tmdbId": 872585,
+      "title": "Oppenheimer",
+      "originalTitle": "Oppenheimer",
+      "releaseDate": "2023-07-19",
+      "runtime": 189,
+      "categories": [
+        "Drammatico",
+        "Storico"
+      ],
+      "directorName": "Christopher Nolan",
+      "directorTmdbId": 525,
+      "directorNationality": "Regno Unito",
+      "cast": [
+        "Cillian Murphy",
+        "Emily Blunt",
+        "Matt Damon",
+        "Robert Downey Jr.",
+        "Florence Pugh",
+        "Josh Hartnett",
+        "Casey Affleck",
+        "Rami Malek"
+      ],
+      "overview": "La storia del ruolo di J. Robert Oppenheimer, i quali studi condussero alle scoperte legate alla bomba atomica, con il conseguente utilizzo durante le stragi di Hiroshima e Nagasaki durante la Seconda Guerra Mondiale.",
+      "posterFullUrl": "/media/posters/snapshot/872585-oppenheimer.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=AByfwXr_JXs"
+    },
+    {
+      "tmdbId": 346698,
+      "title": "Barbie",
+      "originalTitle": "Barbie",
+      "releaseDate": "2023-07-19",
+      "runtime": 114,
+      "categories": [
+        "Commedia",
+        "Avventura",
+        "Fantasy"
+      ],
+      "directorName": "Greta Gerwig",
+      "directorTmdbId": 45400,
+      "directorNationality": "Stati Uniti",
+      "cast": [
+        "Margot Robbie",
+        "Ryan Gosling",
+        "America Ferrera",
+        "Ariana Greenblatt",
+        "Issa Rae",
+        "Kate McKinnon",
+        "Alexandra Shipp",
+        "Emma Mackey"
+      ],
+      "overview": "Barbie, che vive a Barbie Land, viene cacciata dal paese perch\u00E9 non \u00E8 una bambola dall\u0027aspetto perfetto. Senza un posto dove andare, parte per il mondo umano e cerca la vera felicit\u00E0.",
+      "posterFullUrl": "/media/posters/snapshot/346698-barbie.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=WaOn1q0PHoE"
+    },
+    {
+      "tmdbId": 693134,
+      "title": "Dune: Part Two",
+      "originalTitle": "Dune: Part Two",
+      "releaseDate": "2024-02-27",
+      "runtime": 166,
+      "categories": [
+        "Fantascienza",
+        "Avventura"
+      ],
+      "directorName": "Denis Villeneuve",
+      "directorTmdbId": 137427,
+      "directorNationality": "Canada",
+      "cast": [
+        "Timoth\u00E9e Chalamet",
+        "Zendaya",
+        "Rebecca Ferguson",
+        "Javier Bardem",
+        "Josh Brolin",
+        "Austin Butler",
+        "Florence Pugh",
+        "Dave Bautista"
+      ],
+      "overview": "Segui il mitico viaggio di Paul Atreides mentre si unisce a Chani e ai Fremen mentre \u00E8 sul sentiero di guerra per vendicarsi dei cospiratori che hanno distrutto la sua famiglia. Di fronte a una scelta tra l\u0027amore della sua vita e il destino dell\u0027universo conosciuto, Paul si sforza di prevenire un terribile futuro che solo lui pu\u00F2 prevedere.",
+      "posterFullUrl": "/media/posters/snapshot/693134-dunepartedue.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=Q9LIrwAFLeA"
+    },
+    {
+      "tmdbId": 680,
+      "title": "Pulp Fiction",
+      "originalTitle": "Pulp Fiction",
+      "releaseDate": "1994-09-10",
+      "runtime": 154,
+      "categories": [
+        "Thriller",
+        "Commedia"
+      ],
+      "directorName": "Quentin Tarantino",
+      "directorTmdbId": 138,
+      "directorNationality": "Stati Uniti",
+      "cast": [
+        "John Travolta",
+        "Samuel L. Jackson",
+        "Uma Thurman",
+        "Bruce Willis",
+        "Ving Rhames",
+        "Harvey Keitel",
+        "Eric Stoltz",
+        "Tim Roth"
+      ],
+      "overview": "Le vite di due gangster, di un pugile e della moglie di un potente boss della malavita finiscono per intrecciarsi in una paradossale storia di violenza, vendetta e redenzione.",
+      "posterFullUrl": "/media/posters/snapshot/680-pulpfiction.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=Q0aYh9a0Tm0"
+    },
+    {
+      "tmdbId": 157336,
+      "title": "Interstellar",
+      "originalTitle": "Interstellar",
+      "releaseDate": "2014-11-05",
+      "runtime": 169,
+      "categories": [
+        "Avventura",
+        "Drammatico",
+        "Fantascienza"
+      ],
+      "directorName": "Christopher Nolan",
+      "directorTmdbId": 525,
+      "directorNationality": "Regno Unito",
+      "cast": [
+        "Matthew McConaughey",
+        "Anne Hathaway",
+        "Michael Caine",
+        "Jessica Chastain",
+        "Casey Affleck",
+        "Wes Bentley",
+        "Topher Grace",
+        "Mackenzie Foy"
+      ],
+      "overview": "In seguito alla scoperta di un cunicolo spazio-temporale, un gruppo di esploratori si avventura in una eroica missione per tentare di superare i limiti della conquista spaziale e oltrepassare le distanze che fino a quel momento avevano reso impraticabili i viaggi interstellari. L\u0027obiettivo \u00E8 quello di trovare nuovi luoghi dove coltivare il granoturco, l\u0027unica coltivazione rimasta dopo un drastico cambiamento climatico che ha colpito soprattutto l\u0027agricoltura.",
+      "posterFullUrl": "/media/posters/snapshot/157336-interstellar.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=gnOCZhluoow"
+    },
+    {
+      "tmdbId": 27205,
+      "title": "Inception",
+      "originalTitle": "Inception",
+      "releaseDate": "2010-07-15",
+      "runtime": 148,
+      "categories": [
+        "Azione",
+        "Fantascienza",
+        "Avventura"
+      ],
+      "directorName": "Christopher Nolan",
+      "directorTmdbId": 525,
+      "directorNationality": "Regno Unito",
+      "cast": [
+        "Leonardo DiCaprio",
+        "Joseph Gordon-Levitt",
+        "Ken Watanabe",
+        "Tom Hardy",
+        "Elliot Page",
+        "Dileep Rao",
+        "Cillian Murphy",
+        "Tom Berenger"
+      ],
+      "overview": "Dom Cobb possiede una qualifica speciale: \u00E8 in grado di inserirsi nei sogni altrui per prelevare i segreti nascosti nel pi\u00F9 profondo del subconscio. Viene contattato da Saito, un potentissimo industriale di origine giapponese, il quale gli chiede di tentare l\u0027operazione opposta. Non deve prelevare pensieri celati ma inserire un\u0027idea che si radichi nella mente di una persona. Costui \u00E8 Robert Fischer Jr. il quale, alla morte dell\u0027anziano e dittatoriale genitore, dovr\u00E0 convincersi che l\u0027unica cosa che pu\u00F2 fare \u00E8 distruggere l\u0027impero ereditato. Saito avr\u00E0 allora campo libero. In cambio offrir\u00E0 a Cobb la possibilit\u00E0 di rientrare negli Stati Uniti dove \u00E8 ricercato per omicidio. Cobb accetta e si fa affiancare da un team di cui entra a far parte la giovane Ariane, architetto abilissimo nella costruzione di spazi virtuali.",
+      "posterFullUrl": "/media/posters/snapshot/27205-inception.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=BV7z0I90MJk"
+    },
+    {
+      "tmdbId": 155,
+      "title": "The Dark Knight",
+      "originalTitle": "The Dark Knight",
+      "releaseDate": "2008-07-16",
+      "runtime": 146,
+      "categories": [
+        "Azione",
+        "Thriller"
+      ],
+      "directorName": "Christopher Nolan",
+      "directorTmdbId": 525,
+      "directorNationality": "Regno Unito",
+      "cast": [
+        "Christian Bale",
+        "Heath Ledger",
+        "Aaron Eckhart",
+        "Michael Caine",
+        "Maggie Gyllenhaal",
+        "Gary Oldman",
+        "Morgan Freeman",
+        "Monique Gabriela Curnen"
+      ],
+      "overview": "Il crimine organizzato a Gotham City ha le ore contate. Batman, il tenente Gordon, il nuovo Procuratore Distrettuale e alcuni improbabili epigoni dell\u0027Uomo Pipistrello in imbottiture da hockey hanno dichiarato guerra ai criminali. La loro fortuna e i loro dollari, accumulati in una banca di massima sicurezza, vengono rubati da Joker, un pagliaccio sadico e mascherato che getter\u00E0 la citt\u00E0 nel disordine e nell\u0027anarchia. Riempite le tasche di lame, polvere da sparo e lanugine, Joker sfider\u00E0 il cavaliere oscuro di Bruce Wayne e riveler\u00E0 il lato oscuro di Harvey Dent, l\u0027eroe procuratore che applica la giustizia e agisce a volto scoperto.",
+      "posterFullUrl": "/media/posters/snapshot/155-ilcavaliereoscuro.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=yqcDBdk8wpo"
+    },
+    {
+      "tmdbId": 577922,
+      "title": "Tenet",
+      "originalTitle": "Tenet",
+      "releaseDate": "2020-08-22",
+      "runtime": 150,
+      "categories": [
+        "Azione",
+        "Thriller",
+        "Fantascienza"
+      ],
+      "directorName": "Christopher Nolan",
+      "directorTmdbId": 525,
+      "directorNationality": "Regno Unito",
+      "cast": [
+        "John David Washington",
+        "Robert Pattinson",
+        "Elizabeth Debicki",
+        "Kenneth Branagh",
+        "Dimple Kapadia",
+        "Michael Caine",
+        "Martin Donovan",
+        "Fiona Dourif"
+      ],
+      "overview": "Il tempo per il nostro mondo sta per scadere, ed alcuni agenti entrano in azione per evitare un evento pi\u00F9 catastrofico di una terza Guerra Mondiale o di un Olocausto nucleare. Tenet aprir\u00E0 le porte giuste \u2013 e anche alcune sbagliate \u2013 per guardare il mondo con occhi nuovi, sentendolo anzich\u00E9 tentare di comprenderlo\u2026",
+      "posterFullUrl": "/media/posters/snapshot/577922-tenet.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=a9YE2jl_07w"
+    },
+    {
+      "tmdbId": 76341,
+      "title": "Mad Max: Fury Road",
+      "originalTitle": "Mad Max: Fury Road",
+      "releaseDate": "2015-05-13",
+      "runtime": 120,
+      "categories": [
+        "Azione",
+        "Avventura",
+        "Fantascienza"
+      ],
+      "directorName": "George Miller",
+      "directorTmdbId": 20629,
+      "directorNationality": "Australia",
+      "cast": [
+        "Tom Hardy",
+        "Charlize Theron",
+        "Nicholas Hoult",
+        "Hugh Keays-Byrne",
+        "Josh Helman",
+        "Nathan Jones",
+        "Zo\u00EB Kravitz",
+        "Rosie Huntington-Whiteley"
+      ],
+      "overview": "Ossessionato dal suo turbolento passato, Mad Max crede che il modo migliore per sopravvivere sia muoversi da solo, ma si ritrova coinvolto con un gruppo in fuga attraverso la Terre Desolata su un blindato da combattimento, guidato dall\u2019imperatrice Furiosa. Il gruppo \u00E8 sfuggito alla tirannide di Immortan Joe, cui \u00E8 stato sottratto qualcosa di insostituibile. Furibondo, l\u2019uomo ha sguinzagliato tutti i suoi uomini sulle tracce dei ribelli e cos\u00EC ha inizio una guerra spietata.",
+      "posterFullUrl": "/media/posters/snapshot/76341-madmaxfuryroad.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=gBZlfbCnUOE"
+    },
+    {
+      "tmdbId": 603,
+      "title": "The Matrix",
+      "originalTitle": "The Matrix",
+      "releaseDate": "1999-03-31",
+      "runtime": 136,
+      "categories": [
+        "Azione",
+        "Fantascienza"
+      ],
+      "directorName": "Lana Wachowski",
+      "directorTmdbId": 9340,
+      "directorNationality": "Stati Uniti",
+      "cast": [
+        "Keanu Reeves",
+        "Laurence Fishburne",
+        "Carrie-Anne Moss",
+        "Hugo Weaving",
+        "Gloria Foster",
+        "Joe Pantoliano",
+        "Marcus Chong",
+        "Julian Arahanga"
+      ],
+      "overview": "Seguendo un tatuaggio sulla spalla di una ragazza, l\u0027hacker Neo scopre che la cosiddetta \u0022realt\u00E0\u0022 \u00E8 solo un impulso elettrico fornito al cervello degli umani da un\u0027intelligenza artificiale. Per sopravvivere alla catastrofe l\u0027umanit\u00E0 ha infatti avuto bisogno delle macchine, ma queste hanno vinto e necessitano degli uomini come fonte di energia. L\u0027illusione in cui li fanno vivere \u00E8 quindi finalizzata a \u0022coltivarli\u0022 meglio. Nessuno \u00E8 a conoscenza del tempo che \u00E8 passato da quando il neurosimulatore ha assegnato una data fittizia al tempo. Solo Neo, con l\u0027aiuto del pirata informatico Morpheus e della bella Trinity, pu\u00F2 tentare di scoprire la verit\u00E0, ma non sar\u00E0 un\u0027impresa facile.",
+      "posterFullUrl": "/media/posters/snapshot/603-matrix.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=VdZwkM_HWzw"
+    },
+    {
+      "tmdbId": 335984,
+      "title": "Blade Runner 2049",
+      "originalTitle": "Blade Runner 2049",
+      "releaseDate": "2017-10-04",
+      "runtime": 164,
+      "categories": [
+        "Fantascienza",
+        "Drammatico"
+      ],
+      "directorName": "Denis Villeneuve",
+      "directorTmdbId": 137427,
+      "directorNationality": "Canada",
+      "cast": [
+        "Ryan Gosling",
+        "Harrison Ford",
+        "Ana de Armas",
+        "Dave Bautista",
+        "Robin Wright",
+        "Sylvia Hoeks",
+        "Mackenzie Davis",
+        "Jared Leto"
+      ],
+      "overview": "Trent\u0027anni dopo gli eventi del primo film, un nuovo blade runner, l\u0027Agente K della Polizia di Los Angeles  scopre un segreto sepolto da tempo che ha il potenziale di far precipitare nel caos quello che \u00E8 rimasto della societ\u00E0. La scoperta di K lo spinge verso la ricerca di Rick Deckard, un ex-blade runner della polizia di Los Angeles sparito nel nulla da 30 anni.",
+      "posterFullUrl": "/media/posters/snapshot/335984-bladerunner2049.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=pXTedlp2SeE"
+    },
+    {
+      "tmdbId": 329865,
+      "title": "Arrival",
+      "originalTitle": "Arrival",
+      "releaseDate": "2016-11-10",
+      "runtime": 116,
+      "categories": [
+        "Drammatico",
+        "Fantascienza"
+      ],
+      "directorName": "Denis Villeneuve",
+      "directorTmdbId": 137427,
+      "directorNationality": "Canada",
+      "cast": [
+        "Amy Adams",
+        "Jeremy Renner",
+        "Forest Whitaker",
+        "Michael Stuhlbarg",
+        "Mark O\u0027Brien",
+        "Tzi Ma",
+        "Abigail Pniowsky",
+        "Julia Scarlett Dan"
+      ],
+      "overview": "Quando un misterioso oggetto proveniente dallo spazio atterra sul nostro pianeta, per le susseguenti investigazioni viene formata una squadra di \u00E9lite, capitanata dall\u2019esperta linguista Louise Banks. Mentre l\u2019umanit\u00E0 vacilla sull\u2019orlo di una Guerra globale, Banks e il suo gruppo affronta una corsa contro il tempo in cerca di risposte \u2013 e per trovarle, far\u00E0 una scelta che metter\u00E0 a repentaglio la sua vita e, forse, anche quella del resto della razza umana.",
+      "posterFullUrl": "/media/posters/snapshot/329865-arrival.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=IaUYPiTiMw8"
+    },
+    {
+      "tmdbId": 348,
+      "title": "Alien",
+      "originalTitle": "Alien",
+      "releaseDate": "1979-05-25",
+      "runtime": 117,
+      "categories": [
+        "Horror",
+        "Fantascienza"
+      ],
+      "directorName": "Ridley Scott",
+      "directorTmdbId": 578,
+      "directorNationality": "Regno Unito",
+      "cast": [
+        "Tom Skerritt",
+        "Sigourney Weaver",
+        "Veronica Cartwright",
+        "Harry Dean Stanton",
+        "John Hurt",
+        "Ian Holm",
+        "Yaphet Kotto",
+        "Bolaji Badejo"
+      ],
+      "overview": "L\u0027astronave Nostromo sbarca su un pianeta da cui proviene un SOS, ma la colonia sembra essere disabitata. I coloni sono stati in realt\u00E0 sterminati da una razza aliena che ha trasformato la base in una gigantesca covata.",
+      "posterFullUrl": "/media/posters/snapshot/348-alien.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=k5nkPuZRQXM"
+    },
+    {
+      "tmdbId": 419430,
+      "title": "Get Out",
+      "originalTitle": "Get Out",
+      "releaseDate": "2017-02-24",
+      "runtime": 104,
+      "categories": [
+        "Thriller",
+        "Horror"
+      ],
+      "directorName": "Jordan Peele",
+      "directorTmdbId": 291263,
+      "directorNationality": "Stati Uniti",
+      "cast": [
+        "Daniel Kaluuya",
+        "Allison Williams",
+        "Catherine Keener",
+        "Bradley Whitford",
+        "Caleb Landry Jones",
+        "Marcus Henderson",
+        "Betty Gabriel",
+        "LaKeith Stanfield"
+      ],
+      "overview": "Quando un giovane afro-americano visita la tenuta di famiglia della sua fidanzata bianca, si scontra con il vero motivo che si cela dietro l\u2019invito.  Ora che Chris e la sua ragazza, Rose, sono arrivati al fatidico incontro con i suoceri, lei lo invita a trascorrere un fine settimana al nord con Missy e Dean.  In un primo momento, Chris legge il comportamento eccessivamente accomodante della famiglia, come un tentativo di gestire il loro imbarazzo verso il rapporto interrazziale della figlia; ma con il passare del tempo, fa una serie di scoperte sempre pi\u00F9 inquietanti, che lo portano ad una verit\u00E0 che non avrebbe mai potuto immaginare.",
+      "posterFullUrl": "/media/posters/snapshot/419430-scappagetout.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=6A-9yr8j2iE"
+    },
+    {
+      "tmdbId": 694,
+      "title": "The Shining",
+      "originalTitle": "The Shining",
+      "releaseDate": "1980-05-23",
+      "runtime": 142,
+      "categories": [
+        "Horror",
+        "Thriller"
+      ],
+      "directorName": "Stanley Kubrick",
+      "directorTmdbId": 240,
+      "directorNationality": "Stati Uniti",
+      "cast": [
+        "Jack Nicholson",
+        "Shelley Duvall",
+        "Danny Lloyd",
+        "Scatman Crothers",
+        "Barry Nelson",
+        "Philip Stone",
+        "Joe Turkel",
+        "Anne Jackson"
+      ],
+      "overview": "L\u0027aspirante scrittore Jack Torrance si trasferisce tra i monti per trovare il giusto isolamento che gli permetter\u00E0 di completare il suo romanzo. L\u0027uomo accetta quindi l\u0027incarico di custode invernale di un enorme albergo tra le montagne, dove lo seguono la moglie e il figlioletto Danny, il quale possiede poteri paranormali che gli permettono di vedere nel passato e nel futuro.",
+      "posterFullUrl": "/media/posters/snapshot/694-shining.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=vBgoizYTy_4"
+    },
+    {
+      "tmdbId": 447332,
+      "title": "A Quiet Place",
+      "originalTitle": "A Quiet Place",
+      "releaseDate": "2018-04-03",
+      "runtime": 95,
+      "categories": [
+        "Horror",
+        "Drammatico",
+        "Fantascienza"
+      ],
+      "directorName": "John Krasinski",
+      "directorTmdbId": 17697,
+      "directorNationality": "Stati Uniti",
+      "cast": [
+        "Emily Blunt",
+        "John Krasinski",
+        "Millicent Simmonds",
+        "Noah Jupe",
+        "Cade Woodward",
+        "Leon Russom",
+        "Rhoda Pell"
+      ],
+      "overview": "Una famiglia vive un\u0027esistenza isolata nel silenzio pi\u00F9 assoluto, per paura di una minaccia sconosciuta che segue solo il suono e attacca a qualsiasi rumore.",
+      "posterFullUrl": "/media/posters/snapshot/447332-aquietplaceunpostotranquillo.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=078_Fp2Ou2k"
+    },
+    {
+      "tmdbId": 129,
+      "title": "Spirited Away",
+      "originalTitle": "\u5343\u3068\u5343\u5C0B\u306E\u795E\u96A0\u3057",
+      "releaseDate": "2001-07-20",
+      "runtime": 125,
+      "categories": [
+        "Animazione",
+        "Fantasy"
+      ],
+      "directorName": "Hayao Miyazaki",
+      "directorTmdbId": 608,
+      "directorNationality": "Giappone",
+      "cast": [
+        "\u67CA\u7460\u7F8E",
+        "Miyu Irino",
+        "Mari Natsuki",
+        "\u5185\u85E4\u525B\u5FD7",
+        "Yasuko Sawaguchi",
+        "\u6211\u4FEE\u9662\u9054\u4E5F",
+        "Ry\u016Bnosuke Kamiki",
+        "\u7389\u4E95\u5915\u6D77"
+      ],
+      "overview": "La piccola Chihiro non sopporta l\u0027idea di traslocare e di perdere i propri amici, ma non pu\u00F2 far niente per impedirlo. Proprio quando la famiglia \u00E8 in viaggio verso la nuova casa, il padre imbocca una strada sterrata che termina davanti a un tunnel misterioso. I genitori sceglieranno di attraversarlo nonostante le rimostranze di Chihiro, per giungere a un parco dei divertimenti abbandonato, almeno apparentemente.",
+      "posterFullUrl": "/media/posters/snapshot/129-lacittaincantata.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=XuYQKqn65-M"
+    },
+    {
+      "tmdbId": 354912,
+      "title": "Coco",
+      "originalTitle": "Coco",
+      "releaseDate": "2017-10-27",
+      "runtime": 109,
+      "categories": [
+        "Animazione",
+        "Avventura"
+      ],
+      "directorName": "Lee Unkrich",
+      "directorTmdbId": 8,
+      "directorNationality": "Stati Uniti",
+      "cast": [
+        "Anthony Gonzalez",
+        "Gael Garc\u00EDa Bernal",
+        "Benjamin Bratt",
+        "Alanna Ubach",
+        "Ren\u00E9e Victor",
+        "Jaime Camil",
+        "Alfonso Arau",
+        "Herbert Siguenza"
+      ],
+      "overview": "Nonostante il divieto di musica che dura da generazioni nella sua famiglia, Miguel sogna di diventare un musicista affermato come il suo idolo, Ernesto de la Cruz. Disperato di dimostrare il suo talento, Miguel si ritrova nella splendida e colorata Terra dei Morti, seguendo una misteriosa catena di eventi. Lungo il cammino incontra il fascinante imbroglione Hector e insieme partono per un viaggio straordinario per svelare la vera storia della famiglia di Miguel.",
+      "posterFullUrl": "/media/posters/snapshot/354912-coco.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=1yfvtRW8Hj8"
+    },
+    {
+      "tmdbId": 150540,
+      "title": "Inside Out",
+      "originalTitle": "Inside Out",
+      "releaseDate": "2015-06-17",
+      "runtime": 95,
+      "categories": [
+        "Animazione",
+        "Avventura",
+        "Drammatico",
+        "Commedia"
+      ],
+      "directorName": "Pete Docter",
+      "directorTmdbId": 12890,
+      "directorNationality": "Stati Uniti",
+      "cast": [
+        "Amy Poehler",
+        "Phyllis Smith",
+        "Richard Kind",
+        "Bill Hader",
+        "Lewis Black",
+        "Mindy Kaling",
+        "Kaitlyn Dias",
+        "Diane Lane"
+      ],
+      "overview": "Quando l\u0027undicenne Riley si trasferisce in una nuova citt\u00E0, le sue Emozioni si uniscono per aiutarla ad affrontare il cambiamento. Gioia, Paura, Rabbia, Disgusto e Tristezza collaborano tra loro, ma quando Gioia e Tristezza si smarriscono, devono intraprendere un viaggio attraverso i luoghi sconosciuti della mente per tornare a casa.",
+      "posterFullUrl": "/media/posters/snapshot/150540-insideout.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=pI1PY1dxdYs"
+    },
+    {
+      "tmdbId": 2062,
+      "title": "Ratatouille",
+      "originalTitle": "Ratatouille",
+      "releaseDate": "2007-06-28",
+      "runtime": 111,
+      "categories": [
+        "Animazione",
+        "Commedia",
+        "Fantasy"
+      ],
+      "directorName": "Brad Bird",
+      "directorTmdbId": 7087,
+      "directorNationality": "Stati Uniti",
+      "cast": [
+        "Patton Oswalt",
+        "Ian Holm",
+        "Lou Romano",
+        "Brian Dennehy",
+        "Peter Sohn",
+        "Peter O\u0027Toole",
+        "Brad Garrett",
+        "Janeane Garofalo"
+      ],
+      "overview": "Il topo Remy possiede un palato molto raffinato e Sogna di diventare uno chef, che crea gourmet. Quando il destino lo getta nelle fogne sotto uno dei ristoranti pi\u00F9 famosi di Parigi, si ritrova nel poter realizzare il suo sogno. Formando un\u0027insolita alleanza con un giovane sguattero, Remy inizia un\u0027audace vita culinaria, navigando tra i sospetti del capo chef Skinner, tra il disappunto della sua colonia e la feroce presenza del critico gastronomico Anton Ego, che incute terrore tra gli chef di tutta la Francia.",
+      "posterFullUrl": "/media/posters/snapshot/2062-ratatouille.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=UaO9md6Hu3I"
+    },
+    {
+      "tmdbId": 10681,
+      "title": "WALL-E",
+      "originalTitle": "WALL\u00B7E",
+      "releaseDate": "2008-06-26",
+      "runtime": 97,
+      "categories": [
+        "Animazione",
+        "Fantascienza"
+      ],
+      "directorName": "Andrew Stanton",
+      "directorTmdbId": 7,
+      "directorNationality": "Stati Uniti",
+      "cast": [
+        "Ben Burtt",
+        "Elissa Knight",
+        "Jeff Garlin",
+        "Fred Willard",
+        "John Ratzenberger",
+        "Kathy Najimy",
+        "Sigourney Weaver",
+        "Lori Alan"
+      ],
+      "overview": "Dopo centinaia di anni passati a svolgere il compito per cui era stato costruito, WALL-E, un robot progettato per ripulire la Terra, scopre un nuovo scopo nella vita quando incontra un elegante robot esploratore di nome EVE. EVE si rende conto che WALL-E ha inavvertitamente scoperto la chiave per il futuro del pianeta e corre nello spazio per riferire agli umani. Nel frattempo, WALL-E insegue EVE attraverso la galassia, dando inizio a una delle avventure pi\u00F9 fantasiose mai portate sul grande schermo.",
+      "posterFullUrl": "/media/posters/snapshot/10681-walle.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=81nYibxXWCo"
+    },
+    {
+      "tmdbId": 120,
+      "title": "The Lord of the Rings: The Fellowship of the Ring",
+      "originalTitle": "The Lord of the Rings: The Fellowship of the Ring",
+      "releaseDate": "2001-12-18",
+      "runtime": 179,
+      "categories": [
+        "Avventura",
+        "Fantasy",
+        "Azione"
+      ],
+      "directorName": "Peter Jackson",
+      "directorTmdbId": 108,
+      "directorNationality": "Nuova Zelanda",
+      "cast": [
+        "Elijah Wood",
+        "Ian McKellen",
+        "Viggo Mortensen",
+        "Sean Astin",
+        "Ian Holm",
+        "Liv Tyler",
+        "Christopher Lee",
+        "Sean Bean"
+      ],
+      "overview": "Bilbo Baggins ha deciso di celebrare il suo centoundicesimo compleanno in maniera molto particolare;alla fine della festa, abbandona parenti, amici, conoscenti e il suo affezionato nipote Frodo, cui lascia ogni cosa. Lo stregone Gandalf insiste perch\u00E9 lo hobbit lasci a Frodo anche il suo anello magico, su cui intende tenere un occhio vigile e fare alcune ricerche, perch\u00E9 potrebbe celare un mistero pi\u00F9 inquietante di quanto non sembri. E cos\u00EC \u00E8; quello di Bilbo \u00E8 l\u0027Unico Anello, l\u0027Anello per domarli, il cuore del potere del malefico Signore Oscuro Sauron, che sta tornando a tessere le sue trame di conquista e distruzione. Per impedirgli di vedere realizzato il suo sanguinoso disegno, l\u0027anello dovr\u00E0 essere distrutto, cosa possibile soltanto nella fornace di Monte Fato, dove Sauron, secoli prima, lo forgi\u00F2.",
+      "posterFullUrl": "/media/posters/snapshot/120-ilsignoredeglianellilacompagniadellanello.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=Oiz8siG8OXA"
+    },
+    {
+      "tmdbId": 121,
+      "title": "The Lord of the Rings: The Two Towers",
+      "originalTitle": "The Lord of the Rings: The Two Towers",
+      "releaseDate": "2002-12-18",
+      "runtime": 180,
+      "categories": [
+        "Avventura",
+        "Fantasy",
+        "Azione"
+      ],
+      "directorName": "Peter Jackson",
+      "directorTmdbId": 108,
+      "directorNationality": "Nuova Zelanda",
+      "cast": [
+        "Elijah Wood",
+        "Ian McKellen",
+        "Viggo Mortensen",
+        "Sean Astin",
+        "Andy Serkis",
+        "John Rhys-Davies",
+        "Orlando Bloom",
+        "Bernard Hill"
+      ],
+      "overview": "La Compagnia dell\u0027Anello \u00E8 divisa, e ogni speranza \u00E8 riposta ora in Frodo e Sam, che stanno tentando di attraversare non visti i confini di Mordor, tallonati dall\u0027infido Gollum: Aragorn, Gimli e Legolas sono invece sulle tracce di Merry e Pipino, rapiti dagli Uruk-Hai di Saruman e in grave pericolo di vita. Attraverso alterne vicende, raggiungeranno la terra di Rohan e aiuteranno il Re Theoden nella sua guerra contro il traditore Saruman...",
+      "posterFullUrl": "/media/posters/snapshot/121-ilsignoredeglianellileduetorri.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=O8im5qfCepI"
+    },
+    {
+      "tmdbId": 122,
+      "title": "The Lord of the Rings: The Return of the King",
+      "originalTitle": "The Lord of the Rings: The Return of the King",
+      "releaseDate": "2003-12-17",
+      "runtime": 201,
+      "categories": [
+        "Avventura",
+        "Fantasy",
+        "Azione"
+      ],
+      "directorName": "Peter Jackson",
+      "directorTmdbId": 108,
+      "directorNationality": "Nuova Zelanda",
+      "cast": [
+        "Elijah Wood",
+        "Ian McKellen",
+        "Viggo Mortensen",
+        "Sean Astin",
+        "Andy Serkis",
+        "Dominic Monaghan",
+        "Billy Boyd",
+        "John Noble"
+      ],
+      "overview": "Le forze di Sauron hanno attaccato la capitale di Gondor, Minas Tirith, nel suo assedio finale contro l\u0027umanit\u00E0. Tenuto da un debole sovrintendente, quello che una volta era un fastoso regno non ha mai avuto cos\u00EC bisogno del proprio re. Mentre Gandalf tenta disperatamente di spingere lo smembrato esercito di Gondor ad agire, Th\u00E8oden si unisce ai guerrieri di Rohan per combattere assieme a loro. Pieno di coraggio e di appassionata lealt\u00E0, l\u0027esercito degli umani non riesce per\u00F2 a tener testa alle numerosissime legioni nemiche che giungono su tutto il regno. Ogni vittoria \u00E8 accompagnata da un grande sacrificio. Malgrado le numerose perdite, la Compagnia si lancia verso la pi\u00F9 grande battaglia mai affrontata, unita dall\u0027unico scopo di riuscire a tenere Sauron distratto e dare a Frodo una occasione per portare a termine la sua spedizione...",
+      "posterFullUrl": "/media/posters/snapshot/122-ilsignoredeglianelliilritornodelre.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=dezthH3eGw0"
+    },
+    {
+      "tmdbId": 673,
+      "title": "Harry Potter and the Prisoner of Azkaban",
+      "originalTitle": "Harry Potter and the Prisoner of Azkaban",
+      "releaseDate": "2004-05-31",
+      "runtime": 142,
+      "categories": [
+        "Avventura",
+        "Fantasy"
+      ],
+      "directorName": "Alfonso Cuar\u00F3n",
+      "directorTmdbId": 11218,
+      "directorNationality": "Messico",
+      "cast": [
+        "Daniel Radcliffe",
+        "Rupert Grint",
+        "Emma Watson",
+        "Robbie Coltrane",
+        "Michael Gambon",
+        "Gary Oldman",
+        "David Thewlis",
+        "Timothy Spall"
+      ],
+      "overview": "Harry Potter ha tredici anni e deve trascorrere ancora una volta le vacanze estive con i terribili zii Dursley, i suoi unici parenti, che hanno un atteggiamento davvero medioevale nei confronti della magia e vivono nel terrore che qualcuno scopra che il nipote frequenta la Scuola di Magia e Stregoneria di Hogwarts. Tutto fila liscio fino all\u0027arrivo di zia Marge, la prepotente sorella di zio Vernon, che maltratta talmente tanto Harry da spingerlo \u0022involontariamente\u0022 a farla gonfiare come un mostruoso pallone che si libra nell\u0027aria. Temendo di essere punito dagli zii (e da Hogwarts, perch\u00E8 il Ministero della Magia proibisce severamente agli studenti di usare le arti magiche nel mondo dei Babbani), Harry fugge nella notte...",
+      "posterFullUrl": "/media/posters/snapshot/673-harrypottereilprigionierodiazkaban.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=IhtRswxOn9Q"
+    },
+    {
+      "tmdbId": 1417,
+      "title": "Pan\u0027s Labyrinth",
+      "originalTitle": "El laberinto del fauno",
+      "releaseDate": "2006-10-11",
+      "runtime": 112,
+      "categories": [
+        "Fantasy",
+        "Drammatico"
+      ],
+      "directorName": "Guillermo del Toro",
+      "directorTmdbId": 10828,
+      "directorNationality": "Messico",
+      "cast": [
+        "Ivana Baquero",
+        "Sergi L\u00F3pez",
+        "Maribel Verd\u00FA",
+        "Doug Jones",
+        "Ariadna Gil",
+        "\u00C1lex Angulo",
+        "Roger Casamajor",
+        "Manolo Solo"
+      ],
+      "overview": "Spagna 1944. Durante l\u0027avanzata di Franco la giovane vedova Carmen raggiunge il nuovo compagno Vidal, capitano dell\u0027esercito, con la figlia dodicenne Ofelia. La bambina, che non ama il nuovo patrigno, per sfuggire alla difficile situazione si rifugia in un mondo di fiabe che si materializza con la presenza di un fauno inviato a rivelarle la sua vera identit\u00E0, quella di principessa di un regno sotterraneo.",
+      "posterFullUrl": "/media/posters/snapshot/1417-illabirintodelfauno.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=lKk1hWmeonk"
+    },
+    {
+      "tmdbId": 329,
+      "title": "Jurassic Park",
+      "originalTitle": "Jurassic Park",
+      "releaseDate": "1993-06-11",
+      "runtime": 126,
+      "categories": [
+        "Avventura",
+        "Fantascienza"
+      ],
+      "directorName": "Steven Spielberg",
+      "directorTmdbId": 488,
+      "directorNationality": "Stati Uniti",
+      "cast": [
+        "Sam Neill",
+        "Laura Dern",
+        "Jeff Goldblum",
+        "Richard Attenborough",
+        "Bob Peck",
+        "Martin Ferrero",
+        "BD Wong",
+        "Joseph Mazzello"
+      ],
+      "overview": "Il ricchissimo industriale John Hammond \u00E8 riuscito a costruire un parco dei divertimenti a tema incentrato sui dinosauri (riportati in vita grazie ad una complessa operazione di ingegneria genetica), il \u0022Jurassic Park\u0022. Hammond invita alcuni esperti e scienziati a compiere un sopralluogo nell\u0027isola dove il parco \u00E8 allestito e a stilare una perizia positiva che gli permetta di ottenere i finanziamenti di cui ha bisogno. Ma qualcosa va storto: a causa di una tempesta, il sistema di controllo computerizzato del parco va fuori uso, i dinosauri rompono i recinti in cui sono rinchiusi e impazzano liberi dando la caccia agli umani...",
+      "posterFullUrl": "/media/posters/snapshot/329-jurassicpark.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=M7GAiY4mfXY"
+    },
+    {
+      "tmdbId": 85,
+      "title": "Raiders of the Lost Ark",
+      "originalTitle": "Raiders of the Lost Ark",
+      "releaseDate": "1981-06-12",
+      "runtime": 115,
+      "categories": [
+        "Avventura",
+        "Azione"
+      ],
+      "directorName": "Steven Spielberg",
+      "directorTmdbId": 488,
+      "directorNationality": "Stati Uniti",
+      "cast": [
+        "Harrison Ford",
+        "Karen Allen",
+        "Paul Freeman",
+        "John Rhys-Davies",
+        "Ronald Lacey",
+        "Wolf Kahler",
+        "Anthony Higgins",
+        "Denholm Elliott"
+      ],
+      "overview": "Dopo essere stato derubato di un prezioso idolo, Indiana Jones ritorna all\u0027universit\u00E0 da insegnante. Qui i servizi segreti gli offriranno il compito di trovare l\u0027arca dell\u0027alleanza e cercare cos\u00EC di non farla cadere nelle mani dei tedeschi. Giunto nel Nepal, incontrer\u00E0 Marion, una sua vecchia conoscenza, con la quale giunger\u00E0 dall\u0027amico Sallah, trovando ospitalit\u00E0 e svolgendo da l\u00EC la definitiva ricerca dell\u0027arca.",
+      "posterFullUrl": "/media/posters/snapshot/85-ipredatoridellarcaperduta.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=LgqTrI57y6k"
+    },
+    {
+      "tmdbId": 98,
+      "title": "Gladiator",
+      "originalTitle": "Gladiator",
+      "releaseDate": "2000-05-04",
+      "runtime": 155,
+      "categories": [
+        "Azione",
+        "Drammatico",
+        "Avventura"
+      ],
+      "directorName": "Ridley Scott",
+      "directorTmdbId": 578,
+      "directorNationality": "Regno Unito",
+      "cast": [
+        "Russell Crowe",
+        "Joaquin Phoenix",
+        "Connie Nielsen",
+        "Oliver Reed",
+        "Richard Harris",
+        "Derek Jacobi",
+        "Djimon Hounsou",
+        "David Schofield"
+      ],
+      "overview": "Dopo una vittoria contro i Britanni l\u0027imperatore Marco Aurelio, che disprezza il figlio Commodo, decide che il suo successore sar\u00E0 il generale Massimo, uomo straordinario, amato da tutti. Ma Commodo uccide il padre e ordina la morte del generale e della sua famiglia. Massimo fugge in Africa, diventa gladiatore, torna a Roma dove si fa riconoscere. Diventa l\u0027eroe del Colosseo, idolatrato dal popolo. Tanto che lo stesso Commodo non pu\u00F2 farlo uccidere. Lo sfida a un duello nell\u0027arena, dopo averlo vigliaccamente ferito. Massimo uccide finalmente l\u0027orrendo imperatore.",
+      "posterFullUrl": "/media/posters/snapshot/98-ilgladiatore.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=xPgZqzxK_PQ"
+    },
+    {
+      "tmdbId": 286217,
+      "title": "The Martian",
+      "originalTitle": "The Martian",
+      "releaseDate": "2015-09-30",
+      "runtime": 141,
+      "categories": [
+        "Fantascienza",
+        "Drammatico",
+        "Avventura"
+      ],
+      "directorName": "Ridley Scott",
+      "directorTmdbId": 578,
+      "directorNationality": "Regno Unito",
+      "cast": [
+        "Matt Damon",
+        "Jessica Chastain",
+        "Kristen Wiig",
+        "Jeff Daniels",
+        "Michael Pe\u00F1a",
+        "Sean Bean",
+        "Kate Mara",
+        "Sebastian Stan"
+      ],
+      "overview": "Durante una missione su Marte, l\u2019astronauta Mark Watney (Matt Damon) viene considerato morto dopo una forte tempesta e per questo abbandonato dal suo equipaggio. Ma Watney \u00E8 sopravvissuto e ora si ritrova solo sul pianeta ostile. Con scarse provviste, Watney deve attingere al suo ingegno, alla sua arguzia e al suo spirito di sopravvivenza per trovare un modo per segnalare alla Terra che \u00E8 vivo. A milioni di chilometri di distanza, la NASA e un team di scienziati internazionali lavorano instancabilmente per cercare di portare \u201Cil marziano\u201D a casa, mentre i suoi compagni cercano di tracciare un\u2019audace, se non impossibile, missione di salvataggio.",
+      "posterFullUrl": "/media/posters/snapshot/286217-sopravvissutothemartian.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=22qErUVPF0U"
+    },
+    {
+      "tmdbId": 313369,
+      "title": "La La Land",
+      "originalTitle": "La La Land",
+      "releaseDate": "2016-12-01",
+      "runtime": 126,
+      "categories": [
+        "Commedia",
+        "Drammatico",
+        "Romantico"
+      ],
+      "directorName": "Damien Chazelle",
+      "directorTmdbId": 136495,
+      "directorNationality": "Stati Uniti",
+      "cast": [
+        "Ryan Gosling",
+        "Emma Stone",
+        "John Legend",
+        "Rosemarie DeWitt",
+        "Finn Wittrock",
+        "Callie Hernandez",
+        "Sonoya Mizuno",
+        "Jessica Rothe"
+      ],
+      "overview": "Los Angeles. Mia sogna di poter recitare ma intanto, mentre passa da un provino all\u0027altro, serve caff\u00E8 e cappuccini alle star. Sebastian \u00E8 un musicista jazz che si guadagna da vivere suonando nei piano bar in cui nessuno si interessa a ci\u00F2 che propone. I due si scontrano e si incontrano fino a quando nasce un rapporto che \u00E8 cementato anche dalla comune volont\u00E0 di realizzare i propri sogni e quindi dal sostegno reciproco. Il successo arriver\u00E0 ma, insieme ad esso, gli ostacoli che porr\u00E0 sul percorso della loro relazione.",
+      "posterFullUrl": "/media/posters/snapshot/313369-lalaland.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=Ro6EGi-fbi8"
+    },
+    {
+      "tmdbId": 597,
+      "title": "Titanic",
+      "originalTitle": "Titanic",
+      "releaseDate": "1997-12-18",
+      "runtime": 194,
+      "categories": [
+        "Drammatico",
+        "Romantico"
+      ],
+      "directorName": "James Cameron",
+      "directorTmdbId": 2710,
+      "directorNationality": "Canada",
+      "cast": [
+        "Leonardo DiCaprio",
+        "Kate Winslet",
+        "Billy Zane",
+        "Kathy Bates",
+        "Frances Fisher",
+        "Gloria Stuart",
+        "Bill Paxton",
+        "Bernard Hill"
+      ],
+      "overview": "Rose ha diciassette anni, una madre egoista, un fidanzato facoltoso e una vita pianificata. Imbarcata sul Titanic e insoddisfatta della propria subalternit\u00E0 al futuro sposo incontra Jack, romantico disegnatore della terza classe che ha vinto a poker un biglietto per l\u0027America. Contro le convenzioni e il destino, che chieder\u00E0 il conto in una notte senza luna, Rose e Jack si innamorano, spiegando il loro spirito come i motori del pi\u00F9 grande transatlantico del mondo. Lanciato nella sua prima traversata oceanica il Titanic \u00E8 colpito al cuore da un iceberg, \u0027affondando\u0027 millecinquecento persone e il futuro dei due giovani amanti. Ottantaquattro anni dopo l\u0027ultracentenaria Rose, scampata al naufragio e sopravvissuta a Jack, racconter\u00E0 a un gruppo di scienziati la meraviglia di un amore interclassista e la stupidit\u00E0 di un mondo diviso in classi. Un mondo che il Titanic inabisser\u00E0 in un oceano nero il 15 aprile del 1912.",
+      "posterFullUrl": "/media/posters/snapshot/597-titanic.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=DP-AelnPZwc"
+    },
+    {
+      "tmdbId": 4348,
+      "title": "Pride \u0026 Prejudice",
+      "originalTitle": "Pride \u0026 Prejudice",
+      "releaseDate": "2005-09-16",
+      "runtime": 129,
+      "categories": [
+        "Drammatico",
+        "Romantico"
+      ],
+      "directorName": "Joe Wright",
+      "directorTmdbId": 36588,
+      "directorNationality": "Regno Unito",
+      "cast": [
+        "Keira Knightley",
+        "Matthew Macfadyen",
+        "Brenda Blethyn",
+        "Rosamund Pike",
+        "Carey Mulligan",
+        "Jena Malone",
+        "Talulah Riley",
+        "Donald Sutherland"
+      ],
+      "overview": "Nell\u0027Inghilterra rurale di fine \u0027700 un giovane aristocratico a cui non difettano le ricchezze, Charles Bingley, affitta la tenuta vicina a quella dei Bennet, a cui non difettano invece le figlie da maritare. Una sera, durante una festa danzante, Bingley fa il suo ingresso nella sala scatenando lo scompiglio fra le fanciulle del paese che desiderano un giro di danza e un (buon) partito. Accompagnato dall\u0027altezzosa sorella e dal bello quanto presuntuoso Signor Darcy, Bingley si innamora perdutamente della primogenita dei Bennet, la timida e placida Jane. Amore a prima vista sarebbe anche per Darcy e la secondogenita Bennet, Lizzie, se non fosse per quella loro indole indomita e poco incline al confronto.",
+      "posterFullUrl": "/media/posters/snapshot/4348-orgoglioepregiudizio.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=ZMt5qXnethE"
+    },
+    {
+      "tmdbId": 76,
+      "title": "Before Sunrise",
+      "originalTitle": "Before Sunrise",
+      "releaseDate": "1995-01-27",
+      "runtime": 101,
+      "categories": [
+        "Drammatico",
+        "Romantico"
+      ],
+      "directorName": "Richard Linklater",
+      "directorTmdbId": 564,
+      "directorNationality": "Stati Uniti",
+      "cast": [
+        "Ethan Hawke",
+        "Julie Delpy",
+        "Andrea Eckert",
+        "Hanno P\u00F6schl",
+        "Karl Bruckschwaiger",
+        "Tex Rubinowitz",
+        "Erni Mangold",
+        "Dominik Castell"
+      ],
+      "overview": "Una coppia di litigiosi vicini di scompartimento inducono Celine, francese, 23 anni, di ritorno a Parigi da Budapest, a cambiare posto sul treno.",
+      "posterFullUrl": "/media/posters/snapshot/76-primadellalba.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=R9ExvZ4Vqek"
+    },
+    {
+      "tmdbId": 152601,
+      "title": "Her",
+      "originalTitle": "Her",
+      "releaseDate": "2013-12-18",
+      "runtime": 126,
+      "categories": [
+        "Romantico",
+        "Fantascienza",
+        "Drammatico"
+      ],
+      "directorName": "Spike Jonze",
+      "directorTmdbId": 5953,
+      "directorNationality": "Stati Uniti",
+      "cast": [
+        "Joaquin Phoenix",
+        "Scarlett Johansson",
+        "Lynn Adrianna",
+        "Lisa Renee Pitts",
+        "Gabe Gomez",
+        "Chris Pratt",
+        "Artt Butler",
+        "May Lindstrom"
+      ],
+      "overview": "Los Angeles, in un futuro non troppo lontano. Theodore, un uomo solitario dal cuore spezzato che si guadagna da vivere scrivendo lettere \u201Cpersonali\u201D per gli altri, acquista un sistema informatico di nuova generazione progettato per soddisfare tutte le esigenze dell\u2019utente. Il nome della voce del sistema operativo \u00E8 Samantha, che si dimostra sensibile, profonda e divertente. Il rapporto di Theodore e Samantha crescer\u00E0 e l\u2019amicizia si trasformer\u00E0 in amore ma\u2026",
+      "posterFullUrl": "/media/posters/snapshot/152601-lei.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=xh6lP4F4LJg"
+    },
+    {
+      "tmdbId": 289,
+      "title": "Casablanca",
+      "originalTitle": "Casablanca",
+      "releaseDate": "1943-01-15",
+      "runtime": 102,
+      "categories": [
+        "Drammatico",
+        "Romantico"
+      ],
+      "directorName": "Michael Curtiz",
+      "directorTmdbId": 4109,
+      "directorNationality": "Austria-Hungary [now Hungary]",
+      "cast": [
+        "Humphrey Bogart",
+        "Ingrid Bergman",
+        "Paul Henreid",
+        "Claude Rains",
+        "Conrad Veidt",
+        "Sydney Greenstreet",
+        "Peter Lorre",
+        "S.Z. Sakall"
+      ],
+      "overview": "Nel principale porto del Marocco nel 1941 si incontrano poliziotti francesi, spie naziste, fuoriusciti antifascisti, avventurieri di rango, piccoli sciacalli. L\u0027americano Rick Blaine, proprietario di un bar, aiuta Ilsa, la donna che amava (e ama ancora) e suo marito, perseguitato politico, a lasciare in aereo la citt\u00E0.",
+      "posterFullUrl": "/media/posters/snapshot/289-casablanca.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=ZT4T_H1Gf9Y"
+    },
+    {
+      "tmdbId": 120467,
+      "title": "The Grand Budapest Hotel",
+      "originalTitle": "The Grand Budapest Hotel",
+      "releaseDate": "2014-02-26",
+      "runtime": 99,
+      "categories": [
+        "Commedia",
+        "Drammatico"
+      ],
+      "directorName": "Wes Anderson",
+      "directorTmdbId": 5655,
+      "directorNationality": "Stati Uniti",
+      "cast": [
+        "Ralph Fiennes",
+        "F. Murray Abraham",
+        "Mathieu Amalric",
+        "Adrien Brody",
+        "Willem Dafoe",
+        "Jeff Goldblum",
+        "Harvey Keitel",
+        "Jude Law"
+      ],
+      "overview": "Una ragazza depone una chiave di una stanza d\u0027hotel ai piedi del busto dedicato a uno scrittore scomparso. Lo stesso scrittore racconta delle origini del suo romanzo. Un uomo oramai anziano e stanco racconta in un albergo semi deserto ad un giovane scrittore la storia di Gustave H., il leggendario concierge del Grand Budapest Hotel, e del suo giovane protetto Zero, alle prese con il furto e il recupero di un dipinto rinascimentale inestimabile e la battaglia per un enorme patrimonio di famiglia.",
+      "posterFullUrl": "/media/posters/snapshot/120467-grandbudapesthotel.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=6bdLeEEOEXA"
+    },
+    {
+      "tmdbId": 8363,
+      "title": "Superbad",
+      "originalTitle": "Superbad",
+      "releaseDate": "2007-08-17",
+      "runtime": 113,
+      "categories": [
+        "Commedia"
+      ],
+      "directorName": "Greg Mottola",
+      "directorTmdbId": 54733,
+      "directorNationality": "Stati Uniti",
+      "cast": [
+        "Jonah Hill",
+        "Michael Cera",
+        "Christopher Mintz-Plasse",
+        "Bill Hader",
+        "Seth Rogen",
+        "Martha MacIsaac",
+        "Emma Stone",
+        "Aviva Baumann"
+      ],
+      "overview": "Evan, Seth e Fogell, tre studenti tra i pi\u00F9 impopolari della scuola, stanno per affrontare la loro ultima, indimenticabile, notte del liceo, decisi a cambiare le loro sorti di eterni perdenti, soprattutto con le ragazze.",
+      "posterFullUrl": "/media/posters/snapshot/8363-subad3mentisoprailpelo.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=LvKvus3vCEY"
+    },
+    {
+      "tmdbId": 546554,
+      "title": "Knives Out",
+      "originalTitle": "Knives Out",
+      "releaseDate": "2019-11-27",
+      "runtime": 130,
+      "categories": [
+        "Commedia"
+      ],
+      "directorName": "Rian Johnson",
+      "directorTmdbId": 67367,
+      "directorNationality": "Stati Uniti",
+      "cast": [
+        "Daniel Craig",
+        "Chris Evans",
+        "Ana de Armas",
+        "Jamie Lee Curtis",
+        "Michael Shannon",
+        "Don Johnson",
+        "Toni Collette",
+        "LaKeith Stanfield"
+      ],
+      "overview": "Quando il noto scrittore di gialli Harlan Thrombey viene trovato morto nella sua tenuta poco dopo il suo 85\u00B0 compleanno, il detective Benoit Blanc, curioso e disinvolto, viene misteriosamente reclutato per investigare sull\u0027accaduto. Dalla disfunzionale famiglia della vittima al suo devoto entourage, Blanc si muove attraverso una fitta rete di bugie, segreti e non detti, per scoprire quale sia la verit\u00E0 dietro la prematura morte dell\u0027autore.",
+      "posterFullUrl": "/media/posters/snapshot/546554-cenacondelittoknivesout.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=AIgWLO8Gdds"
+    },
+    {
+      "tmdbId": 496243,
+      "title": "Parasite",
+      "originalTitle": "\uAE30\uC0DD\uCDA9",
+      "releaseDate": "2019-05-30",
+      "runtime": 132,
+      "categories": [
+        "Commedia",
+        "Thriller",
+        "Drammatico"
+      ],
+      "directorName": "\uBD09\uC900\uD638",
+      "directorTmdbId": 21684,
+      "directorNationality": "Corea del Sud",
+      "cast": [
+        "\uC1A1\uAC15\uD638",
+        "\uC774\uC120\uADE0",
+        "\uC870\uC5EC\uC815",
+        "Choi Woo-shik",
+        "\uBC15\uC18C\uB2F4",
+        "\uC774\uC815\uC740",
+        "Jang Hye-jin",
+        "\uBC15\uBA85\uD6C8"
+      ],
+      "overview": "Tutta la famiglia di Ki-taek \u00E8 senza lavoro. Ki-taek \u00E8 particolarmente interessata allo stile di vita della ricchissima famiglia Park. Un giorno, suo figlio riesce a farsi assumere dai Park e le due famiglie si ritrovano cos\u00EC intrecciate da una serie di eventi incontrollabili.",
+      "posterFullUrl": "/media/posters/snapshot/496243-parasite.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=iPOugEDF8tk"
+    },
+    {
+      "tmdbId": 244786,
+      "title": "Whiplash",
+      "originalTitle": "Whiplash",
+      "releaseDate": "2014-10-10",
+      "runtime": 107,
+      "categories": [
+        "Drammatico",
+        "Thriller"
+      ],
+      "directorName": "Damien Chazelle",
+      "directorTmdbId": 136495,
+      "directorNationality": "Stati Uniti",
+      "cast": [
+        "Miles Teller",
+        "J.K. Simmons",
+        "Paul Reiser",
+        "Melissa Benoist",
+        "Austin Stowell",
+        "Nate Lang",
+        "Chris Mulkey",
+        "Damon Gupton"
+      ],
+      "overview": "Andrew studia batteria jazz nella pi\u00F9 prestigiosa ed importante scuola di musica di New York, \u00E8 al suo primo anno e gi\u00E0 viene notato da Terence Fletcher, temutissimo e inflessibile insegnante che a sorpresa lo vuole nella propria band. Il ragazzo \u00E8 eccitato dalla possibilit\u00E0 ma non sa che in realt\u00E0 sar\u00E0 un inferno di prove, esercizi e umiliazioni come non pensava fosse possibile. Gli standard richiesti da Fletcher sono mostruosi e progressivamente alienano sempre di pi\u00F9 Andrew dalle altre parti della sua vita.",
+      "posterFullUrl": "/media/posters/snapshot/244786-whiplash.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=bzGzdWUy7HU"
+    },
+    {
+      "tmdbId": 37799,
+      "title": "The Social Network",
+      "originalTitle": "The Social Network",
+      "releaseDate": "2010-10-01",
+      "runtime": 120,
+      "categories": [
+        "Drammatico"
+      ],
+      "directorName": "David Fincher",
+      "directorTmdbId": 7467,
+      "directorNationality": "Stati Uniti",
+      "cast": [
+        "Jesse Eisenberg",
+        "Andrew Garfield",
+        "Armie Hammer",
+        "Justin Timberlake",
+        "Rooney Mara",
+        "Max Minghella",
+        "Brenda Song",
+        "Josh Pence"
+      ],
+      "overview": "La storia Mark Zuckerberg, il giovane americano oggi miliardario, inventore del pi\u00F9 importante social network: facebook. Le numerose battaglie legali sulla pagernit\u00E0 del sito internet pi\u00F9 famoso al mondo sono il fulcro della storia della pellicola. Forse non tutti sanno che c\u0027\u00E8 anche lo zampino di Seam Parker alias \u0022Mr Napster\u0022 (Justin Timberlake).",
+      "posterFullUrl": "/media/posters/snapshot/37799-thesocialnetwork.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=h6cUfQQMG4g"
+    },
+    {
+      "tmdbId": 238,
+      "title": "The Godfather",
+      "originalTitle": "The Godfather",
+      "releaseDate": "1972-03-14",
+      "runtime": 175,
+      "categories": [
+        "Drammatico"
+      ],
+      "directorName": "Francis Ford Coppola",
+      "directorTmdbId": 1776,
+      "directorNationality": "Stati Uniti",
+      "cast": [
+        "Marlon Brando",
+        "Al Pacino",
+        "James Caan",
+        "Robert Duvall",
+        "Richard S. Castellano",
+        "Diane Keaton",
+        "Talia Shire",
+        "Gianni Russo"
+      ],
+      "overview": "Anni Quaranta. Come \u00E8 consuetudine, durante il rinfresco per festeggiare le nozze della figlia Conny con Carlo, il \u0022padrino\u0022 don Vito Corleone promette assistenza e protezione a familiari e amici. Invia il figliastro Tom Hagen in California per convincere in ogni modo il produttore Jack Woltz a scritturare il cantante Johnny nel suo prossimo film. Woltz non acconsente. Tom allora lo costringe ad accettare con un \u0022avvertimento\u0022: l\u0027uccisione del suo cavallo di razza preferito. Sollozzo, a nome della potente \u0022famiglia\u0022 Tartaglia, chiede a Corleone finanziamenti e appoggi per il traffico di droga. Il rifiuto scatena una lotta cruenta tra le due cosche: lo stesso don Vito viene ferito gravemente; il figlio minore Michael lo salva da un secondo attentato. Michael, poi, scavalcando l\u0027irruento fratello Sonny e Tom, temporeggiatore, organizza un incontro con Sollozzo e con il corrotto capitano di polizia McCluskey uccidendoli entrambi.",
+      "posterFullUrl": "/media/posters/snapshot/238-ilpadrino.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=9NoJZeytdqE"
+    },
+    {
+      "tmdbId": 424,
+      "title": "Schindler\u0027s List",
+      "originalTitle": "Schindler\u0027s List",
+      "releaseDate": "1993-12-15",
+      "runtime": 195,
+      "categories": [
+        "Drammatico",
+        "Storico"
+      ],
+      "directorName": "Steven Spielberg",
+      "directorTmdbId": 488,
+      "directorNationality": "Stati Uniti",
+      "cast": [
+        "Liam Neeson",
+        "Ben Kingsley",
+        "Ralph Fiennes",
+        "Caroline Goodall",
+        "Jonathan Sagall",
+        "Embeth Davidtz",
+        "Malgorzata Gebel",
+        "\u05E9\u05DE\u05D5\u05DC\u05D9\u05E7 \u05DC\u05D5\u05D9"
+      ],
+      "overview": "Tratto dal libro di Thomas Keneally \u00E8 la vera storia di Oscar Schindler, industriale tedesco, che nel 1938 capisce che \u00E8 bene legarsi ai comandanti militari. Li frequenta nei locali notturni, offre bottiglie preziose. Quando gli ebrei sono relegati nel ghetto di Cracovia Schindler riesce a farsene assegnare alcune centinaia come operai in una fabbrica di pentole. All\u0027inizio sembra sfruttarli, in realt\u00E0 li salva. Di fronte alla persecuzione tremenda, il tedesco trasforma quella sua prima iniziativa in una vera missione, fino a comprare letteralmente le vite di quasi milleduecento ebrei (la famosa lista) che sicuramente morirebbero nel campo di Auschwitz.",
+      "posterFullUrl": "/media/posters/snapshot/424-schindlerslist.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=AMF1AxLsE-s"
+    },
+    {
+      "tmdbId": 76203,
+      "title": "12 Years a Slave",
+      "originalTitle": "12 Years a Slave",
+      "releaseDate": "2013-10-18",
+      "runtime": 134,
+      "categories": [
+        "Drammatico",
+        "Storico"
+      ],
+      "directorName": "Steve McQueen",
+      "directorTmdbId": 72757,
+      "directorNationality": "Regno Unito",
+      "cast": [
+        "Chiwetel Ejiofor",
+        "Michael Fassbender",
+        "Lupita Nyong\u0027o",
+        "Benedict Cumberbatch",
+        "Paul Dano",
+        "Sarah Paulson",
+        "Adepero Oduye",
+        "Scoot McNairy"
+      ],
+      "overview": "Il film \u00E8 basato sull\u0027autobiografia del 1853 di Solomon Northup, un uomo di colore libero che \u00E8 stato costretto alla schiavit\u00F9. L\u0027uomo, istruito, sposato e cittadino di New York, venne attirato a Washington con una offerta di lavoro, per poi essere rapito e ridotto in schiavit\u00F9 per anni sotto vari padroni. Torn\u00F2 libero quando un carpentiere canadese e anti-schiavista riusc\u00EC a ottenere, assieme alla moglie di Northup, la sua liberazione.",
+      "posterFullUrl": "/media/posters/snapshot/76203-12annischiavo.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=8PQYQ_Cfz0U"
+    },
+    {
+      "tmdbId": 530915,
+      "title": "1917",
+      "originalTitle": "1917",
+      "releaseDate": "2019-12-25",
+      "runtime": 119,
+      "categories": [
+        "Storico",
+        "Drammatico"
+      ],
+      "directorName": "Sam Mendes",
+      "directorTmdbId": 39,
+      "directorNationality": "Regno Unito",
+      "cast": [
+        "George MacKay",
+        "Dean-Charles Chapman",
+        "Mark Strong",
+        "Andrew Scott",
+        "Richard Madden",
+        "Claire Duburcq",
+        "Colin Firth",
+        "Benedict Cumberbatch"
+      ],
+      "overview": "Al culmine della prima guerra mondiale, due giovani soldati britannici, Schofield e Blake ricevono una missione apparentemente impossibile. In una corsa contro il tempo, devono attraversare il territorio nemico e consegnare un messaggio che arrester\u00E0 un attacco mortale contro centinaia di soldati, tra cui il fratello di Blake.",
+      "posterFullUrl": "/media/posters/snapshot/530915-1917.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=uxi11hs-GMY"
+    },
+    {
+      "tmdbId": 374720,
+      "title": "Dunkirk",
+      "originalTitle": "Dunkirk",
+      "releaseDate": "2017-07-19",
+      "runtime": 106,
+      "categories": [
+        "Azione",
+        "Drammatico"
+      ],
+      "directorName": "Christopher Nolan",
+      "directorTmdbId": 525,
+      "directorNationality": "Regno Unito",
+      "cast": [
+        "Fionn Whitehead",
+        "Tom Hardy",
+        "Mark Rylance",
+        "Kenneth Branagh",
+        "Cillian Murphy",
+        "Barry Keoghan",
+        "Harry Styles",
+        "Aneurin Barnard"
+      ],
+      "overview": "Il film, ambientato durante la Seconda Guerra Mondiale, racconta la drammatica evacuazione verso la Gran Bretagna di centinaia di migliaia di soldati alleati dalla spiaggia di Dunkerque sotto la minaccia dell\u0027esercito tedesco.",
+      "posterFullUrl": "/media/posters/snapshot/374720-dunkirk.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=gYQ1d3Rgo5w"
+    },
+    {
+      "tmdbId": 466420,
+      "title": "Killers of the Flower Moon",
+      "originalTitle": "Killers of the Flower Moon",
+      "releaseDate": "2023-10-18",
+      "runtime": 206,
+      "categories": [
+        "Storico",
+        "Drammatico"
+      ],
+      "directorName": "Martin Scorsese",
+      "directorTmdbId": 1032,
+      "directorNationality": "Stati Uniti",
+      "cast": [
+        "Leonardo DiCaprio",
+        "Robert De Niro",
+        "Lily Gladstone",
+        "Jesse Plemons",
+        "Tantoo Cardinal",
+        "John Lithgow",
+        "Brendan Fraser",
+        "Cara Jade Myers"
+      ],
+      "overview": "All\u2019inizio del XX secolo, la scoperta del petrolio trasform\u00F2 l\u2019esistenza degli Osage che diventarono da un giorno all\u2019altro immensamente ricchi. L\u2019improvviso benessere di questi nativi americani attir\u00F2 l\u2019interesse dei bianchi che iniziarono a manipolare, estorcere e sottrarre con l\u2019inganno i beni degli Osage fino a ricorrere all\u2019omicidio. Una storia d\u2019amore e tradimenti, delitti e misteri in un intrigo avvincente per la scoperta della verit\u00E0.",
+      "posterFullUrl": "/media/posters/snapshot/466420-killersoftheflowermoon.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=41NEL0rLh8k"
+    },
+    {
+      "tmdbId": 792307,
+      "title": "Poor Things",
+      "originalTitle": "Poor Things",
+      "releaseDate": "2023-12-07",
+      "runtime": 141,
+      "categories": [
+        "Fantascienza",
+        "Romantico",
+        "Commedia"
+      ],
+      "directorName": "Y\u00F3rgos L\u00E1nthimos",
+      "directorTmdbId": 122423,
+      "directorNationality": "Greece",
+      "cast": [
+        "Emma Stone",
+        "Mark Ruffalo",
+        "Willem Dafoe",
+        "Ramy Youssef",
+        "Christopher Abbott",
+        "Suzy Bemba",
+        "Jerrod Carmichael",
+        "Kathryn Hunter"
+      ],
+      "overview": "Bella Baxter viene riportata in vita dal brillante e poco ortodosso scienziato Dr. Godwin Baxter. Affamata della mondanit\u00E0 che le manca, Bella fugge con Duncan Wedderburn, un avvocato elegante e dissoluto, in una vorticosa avventura attraverso i continenti.",
+      "posterFullUrl": "/media/posters/snapshot/792307-poverecreature.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=aI8HQYIsV1A"
+    },
+    {
+      "tmdbId": 666277,
+      "title": "Past Lives",
+      "originalTitle": "Past Lives",
+      "releaseDate": "2023-06-02",
+      "runtime": 106,
+      "categories": [
+        "Drammatico",
+        "Romantico"
+      ],
+      "directorName": "Celine Song",
+      "directorTmdbId": 2518227,
+      "directorNationality": "Corea del Sud",
+      "cast": [
+        "Greta Lee",
+        "\uC720\uD0DC\uC624",
+        "John Magaro",
+        "\uBB38\uC2B9\uC544",
+        "\uC784\uC2B9\uBBFC",
+        "\uC724\uC9C0\uD61C",
+        "\uCD5C\uC6D0\uC601",
+        "\uC548\uBBFC\uC601"
+      ],
+      "overview": "Nora e Hae Sung, due amiche d\u0027infanzia, si riuniscono a New York per una settimana fatidica mentre si confrontano con le nozioni di destino, amore e le scelte che cambiano la vita.",
+      "posterFullUrl": "/media/posters/snapshot/666277-pastlives.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=V7vHcyNCAxw"
+    }
   ]
 }

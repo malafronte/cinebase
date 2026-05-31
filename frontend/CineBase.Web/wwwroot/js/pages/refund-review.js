@@ -3,6 +3,8 @@ const pageSize = 20;
 let totalPages = 1;
 let totalCount = 0;
 let currentFilters = {};
+let stripeCheckoutEnabled = true;
+let activeDetailCardAmount = 0;
 
 const REASON_BADGES = {
   ValidatedTickets: { bg: 'bg-red-100 dark:bg-red-900/40', text: 'text-red-700 dark:text-red-300', label: 'Ticket validati' },
@@ -115,8 +117,30 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  loadReviews();
+  initializePage();
 });
+
+async function initializePage() {
+  await loadFrontendConfig();
+  loadReviews();
+}
+
+async function loadFrontendConfig() {
+  try {
+    const config = await API.getFrontendConfig();
+    stripeCheckoutEnabled = config?.stripeCheckoutEnabled === true;
+  } catch {
+    stripeCheckoutEnabled = true;
+  }
+
+  const notice = document.getElementById('refund-stripe-disabled-notice');
+  if (!notice) return;
+  if (stripeCheckoutEnabled) {
+    notice.classList.add('hidden');
+  } else {
+    notice.classList.remove('hidden');
+  }
+}
 
 async function loadReviews(page) {
   if (page) currentPage = page;
@@ -299,6 +323,7 @@ async function openDetail(reviewId) {
     const reviews = await API.getManualReviews({ ...currentFilters, page: 1, pageSize: 1000 });
     const item = (reviews.items || []).find(r => r.reviewId === reviewId);
     if (!item) { renderTextMessage(content, 'Caso non trovato.', 'text-red-600'); return; }
+    activeDetailCardAmount = Number(item.cardAmount || 0);
 
     const reasonBadge = REASON_BADGES[item.reasonCode] || { bg: 'bg-gray-100', text: 'text-gray-600', label: item.reasonCode };
     const statusBadge = STATUS_BADGES[item.status] || { bg: 'bg-gray-100', text: 'text-gray-600', label: item.status };
@@ -382,6 +407,11 @@ async function openDetail(reviewId) {
         button.dataset.reviewId = String(reviewId);
         button.className = decisionConfig.className;
         button.textContent = decisionConfig.label;
+        if (!stripeCheckoutEnabled && decisionConfig.decision === 'RefundFullSameMethod' && Number(item.cardAmount || 0) > 0) {
+          button.disabled = true;
+          button.classList.add('opacity-50', 'cursor-not-allowed');
+          button.title = 'Stripe non configurato nella baseline locale';
+        }
         buttonRow.appendChild(button);
       });
 
@@ -414,6 +444,11 @@ async function openDetail(reviewId) {
 }
 
 async function resolveReview(reviewId, decision) {
+  if (!stripeCheckoutEnabled && decision === 'RefundFullSameMethod' && activeDetailCardAmount > 0) {
+    alert('Stripe non è configurato nella baseline locale. La pagina resta consultabile, ma il rimborso sullo stesso metodo richiede la configurazione delle chiavi Stripe.');
+    return;
+  }
+
   const notes = document.getElementById('review-notes')?.value?.trim() || '';
   const sendEmail = document.getElementById('review-send-email')?.checked === true;
 
@@ -436,5 +471,6 @@ async function resolveReview(reviewId, decision) {
 
 function closeDetailModal() {
   document.getElementById('review-detail-modal').classList.add('hidden');
+  activeDetailCardAmount = 0;
 }
 

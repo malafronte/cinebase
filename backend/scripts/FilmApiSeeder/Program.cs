@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using System.Globalization;
 using FilmAPI.Data;
 using FilmAPI.Model;
 using FilmAPI.Services;
@@ -36,8 +37,22 @@ internal static class Program
 
             LoadEnvFiles();
 
-            var sourceMode = ResolveSeedSourceMode();
             var tmdbBearerToken = Environment.GetEnvironmentVariable("TMDB_BEARER_TOKEN");
+            if (options.RefreshSnapshot)
+            {
+                if (string.IsNullOrWhiteSpace(tmdbBearerToken))
+                {
+                    throw new InvalidOperationException(
+                        "--refresh-snapshot richiede TMDB_BEARER_TOKEN per generare poster offline e trailer reali.");
+                }
+
+                using var refreshHttpClient = new HttpClient();
+                var refreshTmdb = new TmdbClient(refreshHttpClient, tmdbBearerToken);
+                await RefreshSnapshotAssetsAsync(refreshTmdb, cancellationToken);
+                return 0;
+            }
+
+            var sourceMode = ResolveSeedSourceMode();
             if (sourceMode == SeedSourceMode.Live && string.IsNullOrWhiteSpace(tmdbBearerToken))
             {
                 throw new InvalidOperationException(
@@ -225,6 +240,119 @@ internal static class Program
             .ToList();
     }
 
+    private static async Task RefreshSnapshotAssetsAsync(TmdbClient tmdb, CancellationToken cancellationToken)
+    {
+        var repositoryRoot = ResolveRepositoryRoot();
+        var snapshotOutputPath = Path.Combine(repositoryRoot, "backend", "scripts", "FilmApiSeeder", "data", "catalog-snapshot.json");
+        var posterOutputDirectory = Path.Combine(repositoryRoot, "backend", "FilmAPI", "wwwroot", "media", "posters", "snapshot");
+        var tempSnapshotPath = Path.Combine(Path.GetTempPath(), $"cinebase-catalog-snapshot-{Guid.NewGuid():N}.json");
+        var tempPosterDirectory = Path.Combine(Path.GetTempPath(), $"cinebase-posters-snapshot-{Guid.NewGuid():N}");
+
+        Directory.CreateDirectory(tempPosterDirectory);
+
+        try
+        {
+            using var assetClient = new HttpClient();
+            var snapshotMovies = await BuildOfflineSnapshotMoviesAsync(tmdb, assetClient, tempPosterDirectory, cancellationToken);
+            var snapshot = new CatalogSnapshot { Movies = snapshotMovies };
+            var snapshotJson = JsonSerializer.Serialize(
+                snapshot,
+                new JsonSerializerOptions(JsonSerializerDefaults.Web)
+                {
+                    WriteIndented = true
+                });
+
+            await File.WriteAllTextAsync(tempSnapshotPath, snapshotJson + Environment.NewLine, cancellationToken);
+
+            if (Directory.Exists(posterOutputDirectory))
+            {
+                Directory.Delete(posterOutputDirectory, recursive: true);
+            }
+
+            Directory.CreateDirectory(Path.GetDirectoryName(posterOutputDirectory)!);
+            Directory.Move(tempPosterDirectory, posterOutputDirectory);
+            File.Copy(tempSnapshotPath, snapshotOutputPath, overwrite: true);
+
+            Console.WriteLine($"Snapshot offline aggiornato: {Path.GetRelativePath(repositoryRoot, snapshotOutputPath)}");
+            Console.WriteLine($"Poster offline aggiornati: {Path.GetRelativePath(repositoryRoot, posterOutputDirectory)}");
+            Console.WriteLine($"Film snapshot generati: {snapshotMovies.Count}");
+        }
+        finally
+        {
+            if (Directory.Exists(tempPosterDirectory))
+            {
+                Directory.Delete(tempPosterDirectory, recursive: true);
+            }
+
+            if (File.Exists(tempSnapshotPath))
+            {
+                File.Delete(tempSnapshotPath);
+            }
+        }
+    }
+
+    private static async Task<List<CatalogSnapshotMovie>> BuildOfflineSnapshotMoviesAsync(
+        TmdbClient tmdb,
+        HttpClient assetClient,
+        string posterOutputDirectory,
+        CancellationToken cancellationToken)
+    {
+        var snapshotTargets = SeedCatalog.MovieTargets.Take(MinimumMovies).ToList();
+        var snapshotMovies = new List<CatalogSnapshotMovie>(snapshotTargets.Count);
+
+        for (var index = 0; index < snapshotTargets.Count; index++)
+        {
+            var target = snapshotTargets[index];
+            var details = await tmdb.SearchMovieWithDetailsAsync(target, cancellationToken);
+            if (details is null || !IsUsableMovie(details))
+            {
+                throw new InvalidOperationException($"TMDB non ha restituito dettagli validi per il film snapshot '{target.Title}'.");
+            }
+
+            var directorCredit = GetDirectorCredit(details);
+            var director = await tmdb.GetPersonDetailsAsync(directorCredit.Id, cancellationToken);
+            var posterPath = await DownloadPosterAsync(assetClient, details, posterOutputDirectory, cancellationToken);
+            if (string.IsNullOrWhiteSpace(posterPath))
+            {
+                throw new InvalidOperationException($"Il film snapshot '{target.Title}' non ha un poster scaricabile da TMDB.");
+            }
+
+            if (string.IsNullOrWhiteSpace(details.TrailerUrl))
+            {
+                throw new InvalidOperationException($"Il film snapshot '{target.Title}' non ha un trailer TMDB utilizzabile.");
+            }
+
+            snapshotMovies.Add(new CatalogSnapshotMovie
+            {
+                TmdbId = details.Id,
+                Title = target.Title.Trim(),
+                OriginalTitle = string.IsNullOrWhiteSpace(details.OriginalTitle)
+                    ? details.Title.Trim()
+                    : details.OriginalTitle.Trim(),
+                ReleaseDate = details.ReleaseDate!.Value.ToString("yyyy-MM-dd"),
+                Runtime = details.Runtime!.Value,
+                Categories = ResolveCategoryNames(details),
+                DirectorName = directorCredit.Name.Trim(),
+                DirectorTmdbId = directorCredit.Id,
+                DirectorNationality = Truncate(ResolveNationality(director?.PlaceOfBirth), 100),
+                Cast = details.Credits?.Cast?
+                    .OrderBy(member => member.Order)
+                    .Take(8)
+                    .Select(member => member.Name.Trim())
+                    .Where(name => !string.IsNullOrWhiteSpace(name))
+                    .ToList()
+                    ?? [],
+                Overview = Truncate(details.Overview, 2000),
+                PosterFullUrl = posterPath,
+                TrailerUrl = details.TrailerUrl
+            });
+
+            Console.WriteLine($"[{index + 1}/{snapshotTargets.Count}] {target.Title} -> {posterPath}");
+        }
+
+        return snapshotMovies;
+    }
+
     private static SeedMovieDefinition BuildSnapshotMovieDefinition(CatalogSnapshotMovie movie)
     {
         if (movie.TmdbId <= 0)
@@ -310,6 +438,96 @@ internal static class Program
             string.IsNullOrWhiteSpace(movie.DirectorNationality) ? null : movie.DirectorNationality.Trim());
     }
 
+    private static async Task<string?> DownloadPosterAsync(
+        HttpClient assetClient,
+        TmdbMovieDetails details,
+        string posterOutputDirectory,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(details.PosterFullUrl))
+        {
+            return null;
+        }
+
+        Directory.CreateDirectory(posterOutputDirectory);
+
+        using var response = await assetClient.GetAsync(details.PosterFullUrl, cancellationToken);
+        response.EnsureSuccessStatusCode();
+
+        var mediaType = response.Content.Headers.ContentType?.MediaType;
+        if (!string.IsNullOrWhiteSpace(mediaType) && !mediaType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException($"TMDB ha restituito un contenuto non immagine per il poster di '{details.Title}'.");
+        }
+
+        var extension = ResolvePosterExtension(details);
+        var slug = BuildAsciiSlug(details.Title);
+        if (string.IsNullOrWhiteSpace(slug))
+        {
+            slug = "film";
+        }
+
+        if (slug.Length > 48)
+        {
+            slug = slug[..48];
+        }
+
+        var fileName = $"{details.Id}-{slug}{extension}";
+        var outputPath = Path.Combine(posterOutputDirectory, fileName);
+
+        await using var output = File.Create(outputPath);
+        await using var content = await response.Content.ReadAsStreamAsync(cancellationToken);
+        await content.CopyToAsync(output, cancellationToken);
+
+        return $"/media/posters/snapshot/{fileName}";
+    }
+
+    private static string ResolvePosterExtension(TmdbMovieDetails details)
+    {
+        var sourcePath = !string.IsNullOrWhiteSpace(details.PosterPath)
+            ? details.PosterPath
+            : details.BackdropPath;
+        var extension = Path.GetExtension(sourcePath);
+
+        return string.IsNullOrWhiteSpace(extension)
+            ? ".jpg"
+            : extension.ToLowerInvariant() switch
+            {
+                ".jpeg" => ".jpg",
+                ".jpg" => ".jpg",
+                ".png" => ".png",
+                ".webp" => ".webp",
+                _ => ".jpg"
+            };
+    }
+
+    private static string BuildAsciiSlug(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return string.Empty;
+        }
+
+        var normalized = value.Normalize(NormalizationForm.FormD);
+        var builder = new StringBuilder(normalized.Length);
+
+        foreach (var character in normalized)
+        {
+            var category = CharUnicodeInfo.GetUnicodeCategory(character);
+            if (category == UnicodeCategory.NonSpacingMark)
+            {
+                continue;
+            }
+
+            if (character <= 127 && char.IsLetterOrDigit(character))
+            {
+                builder.Append(char.ToLowerInvariant(character));
+            }
+        }
+
+        return builder.ToString();
+    }
+
     private static string ResolveSnapshotPath()
     {
         var candidates = new[]
@@ -325,6 +543,27 @@ internal static class Program
         .ToList();
 
         return candidates.FirstOrDefault(File.Exists) ?? candidates.First();
+    }
+
+    private static string ResolveRepositoryRoot()
+    {
+        foreach (var startPath in new[] { Directory.GetCurrentDirectory(), AppContext.BaseDirectory })
+        {
+            var directory = new DirectoryInfo(Path.GetFullPath(startPath));
+            while (directory is not null)
+            {
+                if (File.Exists(Path.Combine(directory.FullName, "CineBase.slnx"))
+                    && Directory.Exists(Path.Combine(directory.FullName, "backend", "FilmAPI"))
+                    && Directory.Exists(Path.Combine(directory.FullName, "backend", "scripts", "FilmApiSeeder")))
+                {
+                    return directory.FullName;
+                }
+
+                directory = directory.Parent;
+            }
+        }
+
+        throw new InvalidOperationException("Impossibile individuare la root del repository richiesta da --refresh-snapshot.");
     }
 
     private static async Task<List<TmdbMovieDetails>> LoadMovieDetailsAsync(TmdbClient tmdb, CancellationToken cancellationToken)
@@ -1239,6 +1478,9 @@ internal static class Program
                 case "--force":
                     options.Force = true;
                     break;
+                case "--refresh-snapshot":
+                    options.RefreshSnapshot = true;
+                    break;
                 default:
                     throw new ArgumentException($"Argomento non supportato: {arg}");
             }
@@ -1247,6 +1489,11 @@ internal static class Program
         if (options.ResetShows && options.ResetAll)
         {
             throw new ArgumentException("Usa solo una modalità di reset alla volta: --reset-shows oppure --reset-all.");
+        }
+
+        if (options.RefreshSnapshot && (options.ResetShows || options.ResetAll))
+        {
+            throw new ArgumentException("--refresh-snapshot non può essere combinato con --reset-shows o --reset-all.");
         }
 
         return options;
@@ -1258,6 +1505,7 @@ internal static class Program
         Console.WriteLine("Opzioni:");
         Console.WriteLine("  --reset-shows  Elimina programmazione e dati ticketing collegati, poi rigenera gli show.");
         Console.WriteLine("  --reset-all    Elimina anche film, registi, cinema, sale e posti seedati, poi rigenera tutto.");
+        Console.WriteLine("  --refresh-snapshot Rigenera catalog-snapshot.json e scarica i poster offline da TMDB.");
         Console.WriteLine("  --force        Conferma esplicita richiesta per usare le modalità di reset.");
         Console.WriteLine("  --help         Mostra questo help.");
         Console.WriteLine("Variabili ambiente:");
@@ -1317,6 +1565,7 @@ internal static class Program
     {
         public bool ResetShows { get; set; }
         public bool ResetAll { get; set; }
+        public bool RefreshSnapshot { get; set; }
         public bool Force { get; set; }
         public bool ShowHelp { get; set; }
     }

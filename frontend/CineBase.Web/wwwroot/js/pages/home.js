@@ -156,7 +156,7 @@ function createCategoryBadges(categories, fallbackText) {
   if (categories.length) {
     categories.forEach((category) => {
       const badge = document.createElement('span');
-      badge.className = 'bg-brand-surface/80 backdrop-blur-sm text-brand-on-surface text-xs px-2 py-0.5 rounded';
+      badge.className = 'bg-white/90 text-gray-900 text-xs font-medium px-2 py-0.5 rounded';
       badge.textContent = category?.nome || '';
       fragment.appendChild(badge);
     });
@@ -270,7 +270,7 @@ function renderHeroCard(film, score) {
   bgFill.src = imageUrl;
   bgFill.alt = '';
   bgFill.setAttribute('aria-hidden', 'true');
-  bgFill.className = 'absolute inset-0 w-full h-full object-cover object-top blur-2xl opacity-40 animate-cinematic-pan';
+  bgFill.className = 'absolute inset-0 w-full h-full object-cover object-center blur-sm opacity-70 animate-cinematic-pan pointer-events-none';
 
   const image = document.createElement('img');
   image.src = imageUrl;

@@ -78,6 +78,22 @@ public sealed class TmdbClient
 
         details.PosterFullUrl = await BuildPosterUrlAsync(details.PosterPath, details.BackdropPath, cancellationToken);
         details.TrailerUrl = BuildTrailerUrl(details.Videos?.Results);
+        if (string.IsNullOrWhiteSpace(details.TrailerUrl))
+        {
+            var englishVideos = await _httpClient.GetFromJsonAsync<TmdbVideos>(
+                $"movie/{movieId}/videos?language=en-US",
+                cancellationToken);
+            details.TrailerUrl = BuildTrailerUrl(englishVideos?.Results);
+        }
+
+        if (string.IsNullOrWhiteSpace(details.TrailerUrl))
+        {
+            var neutralVideos = await _httpClient.GetFromJsonAsync<TmdbVideos>(
+                $"movie/{movieId}/videos",
+                cancellationToken);
+            details.TrailerUrl = BuildTrailerUrl(neutralVideos?.Results);
+        }
+
         return details;
     }
 

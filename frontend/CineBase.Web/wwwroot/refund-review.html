@@ -30,6 +30,14 @@
       <p class="text-sm text-brand-on-surface-variant mt-1">Casi che richiedono una decisione manuale del backoffice</p>
     </div>
 
+    <div id="refund-stripe-disabled-notice" class="auth-inline-notice auth-inline-notice--warning hidden mb-6">
+      <i class="fa-solid fa-triangle-exclamation"></i>
+      <div class="auth-inline-notice__body">
+        <p class="font-semibold">Stripe non configurato nella baseline locale</p>
+        <p>La pagina resta consultabile, ma le azioni che richiedono Stripe non sono disponibili finché non vengono configurate le chiavi Stripe nell'override locale.</p>
+      </div>
+    </div>
+
     <div id="kpi-cards" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
       <div class="p-3 rounded-lg bg-brand-surface-container text-center"><div id="kpi-pending" class="text-2xl font-bold text-yellow-600">-</div><div class="text-xs text-brand-on-surface-variant">In attesa</div></div>
       <div class="p-3 rounded-lg bg-brand-surface-container text-center"><div id="kpi-inreview" class="text-2xl font-bold text-blue-600">-</div><div class="text-xs text-brand-on-surface-variant">In revisione</div></div>

@@ -318,6 +318,8 @@ public sealed class FakeStripePaymentGateway : IStripePaymentGateway
     private int _sequence;
     private const string ExpectedSignature = "test-stripe-signature";
 
+    public bool IsConfigured => true;
+
     public Task<StripePaymentIntentSnapshot> CreatePaymentIntentAsync(StripeCreatePaymentIntentRequest request, string? idempotencyKey, CancellationToken cancellationToken = default)
     {
         lock (_lock)

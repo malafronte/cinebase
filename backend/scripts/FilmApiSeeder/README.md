@@ -19,6 +19,7 @@ Il progetto riusa i model e `FilmDbContext` di `FilmAPI`, quindi scrive dati coe
 - è la modalità predefinita;
 - non richiede `TMDB_BEARER_TOKEN`;
 - legge il dataset committato in `backend/scripts/FilmApiSeeder/data/catalog-snapshot.json`;
+- usa `posterFullUrl` locali sotto `/media/posters/snapshot/...` e `trailerUrl` reali già congelati nello snapshot;
 - è la modalità pensata per il bootstrap containerizzato `clone-and-run`.
 
 ### `SEED_SOURCE_MODE=live`
@@ -98,6 +99,18 @@ Seed live TMDB:
 SEED_SOURCE_MODE=live dotnet run --project backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj
 ```
 
+Refresh manutentivo dello snapshot offline TMDB:
+
+```bash
+TMDB_BEARER_TOKEN=<tmdb_bearer_token> dotnet run --project backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj -- --refresh-snapshot
+```
+
+Questo comando:
+
+- rigenera `backend/scripts/FilmApiSeeder/data/catalog-snapshot.json`;
+- scarica i poster offline in `backend/FilmAPI/wwwroot/media/posters/snapshot/`;
+- non fa parte del bootstrap base `docker compose`, che continua a usare solo gli asset già committati.
+
 Reset della sola programmazione e rigenerazione show:
 
 ```bash
@@ -120,6 +133,7 @@ dotnet run --project backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj -- --hel
 
 - `--reset-shows`: elimina programmazione e dati ticketing collegati, poi rigenera gli show lasciando invariati film, registi, cinema, sale e posti.
 - `--reset-all`: elimina anche film, registi, cinema, sale e posti seedati, poi rigenera tutto da zero.
+- `--refresh-snapshot`: richiede `TMDB_BEARER_TOKEN`, rigenera il file snapshot offline e riscarica i poster locali usati dalla baseline.
 - `--force`: conferma esplicita obbligatoria per le modalità di reset.
 - `--help`: mostra l'help del comando.
 
@@ -135,12 +149,13 @@ Output tipico di una run completa:
 - programmazione show sui prossimi 28 giorni;
 - un sottoinsieme di film `InArrivo` senza show, visibile nel tab dedicato.
 
-Con `live` il catalogo è arricchito da TMDB. Con `snapshot` il catalogo usa invece il dataset offline committato nel repository.
+Con `live` il catalogo è arricchito da TMDB. Con `snapshot` il catalogo usa invece il dataset offline committato nel repository, che include già poster locali e trailer reali.
 
 ## Sicurezza operativa
 
 - le modalità di reset richiedono `--force` per evitare cancellazioni accidentali;
 - `--reset-shows` e `--reset-all` sono mutuamente esclusivi;
+- `--refresh-snapshot` non è combinabile con `--reset-shows` o `--reset-all` e fallisce se TMDB non fornisce un poster scaricabile o un trailer reale per uno dei film target;
 - dopo `--reset-all --force`, i posti ricreati ricevono `SeatCategory` coerente con settore/accessibilità, così i prezzi per categoria posto restano immediatamente visibili anche su un DB locale ricostruito da zero;
 - i registi creati o aggiornati dal seeder ricevono `CreatedAtUtc = DateTime.UtcNow`, usato dalla pagina `/admin/registi` per l'ordinamento “Aggiunti di recente”.
 
@@ -149,6 +164,7 @@ Con `live` il catalogo è arricchito da TMDB. Con `snapshot` il catalogo usa inv
 - il bootstrap base non richiede più obbligatoriamente `backend/.env` né `TMDB_BEARER_TOKEN`;
 - la modalità `snapshot` è quella prevista per il container one-shot della FASE 3 dell'iterazione 6;
 - la modalità `live` resta disponibile ma richiede credenziali TMDB reali;
+- `TMDB_BEARER_TOKEN` serve anche alla manutenzione offline di `--refresh-snapshot`, ma non alla baseline `docker compose --env-file ".env.docker.example" up -d --build`;
 - prima di iniziare il seed il processo ritenta `MigrateAsync()` per gestire latenze di disponibilità del DB in compose/ACA;
 - la run standard non elimina show esistenti già protetti da ticketing o ordini; se ti serve riallineare completamente il palinsesto locale alla nuova logica, preferisci `--reset-shows --force`;
 - il progetto è presente anche nella solution `CineBase.slnx`, quindi può essere eseguito direttamente da Visual Studio.

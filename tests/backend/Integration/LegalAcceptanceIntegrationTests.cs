@@ -175,11 +175,13 @@ public class LegalAcceptanceIntegrationTests : IClassFixture<CustomWebApplicatio
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         var json = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        var stripeCheckoutEnabled = json.GetProperty("stripeCheckoutEnabled").GetBoolean();
         var legal = json.GetProperty("legal");
         var privacyVersion = legal.GetProperty("privacyPolicyVersion").GetString();
         var termsVersion = legal.GetProperty("termsConditionsVersion").GetString();
         var dpoEnabled = legal.GetProperty("dpoEnabled").GetBoolean();
 
+        Assert.False(stripeCheckoutEnabled);
         Assert.NotNull(privacyVersion);
         Assert.NotNull(termsVersion);
         Assert.False(dpoEnabled);

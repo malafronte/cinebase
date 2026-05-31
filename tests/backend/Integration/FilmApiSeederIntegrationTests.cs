@@ -68,9 +68,15 @@ public class FilmApiSeederIntegrationTests
             var details = firstItem.GetType().GetProperty("Details")!.GetValue(firstItem)!;
             var title = details.GetType().GetProperty("Title")!.GetValue(details) as string;
             var directorName = firstItem.GetType().GetProperty("DirectorName")!.GetValue(firstItem) as string;
+            var posterUrl = details.GetType().GetProperty("PosterFullUrl")!.GetValue(details) as string;
+            var trailerUrl = details.GetType().GetProperty("TrailerUrl")!.GetValue(details) as string;
 
             title.Should().Be("Oppenheimer");
-            directorName.Should().Be("Regista Snapshot 1");
+            directorName.Should().NotBeNullOrWhiteSpace();
+            posterUrl.Should().NotBeNullOrWhiteSpace();
+            posterUrl.Should().StartWith("/media/posters/snapshot/");
+            trailerUrl.Should().NotBeNullOrWhiteSpace();
+            trailerUrl.Should().StartWith("https://");
         }
         finally
         {

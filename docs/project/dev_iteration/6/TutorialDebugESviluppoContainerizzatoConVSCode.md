@@ -846,6 +846,14 @@ Questa è la modalità raccomandata per:
 - troubleshooting iniziale;
 - lavoro quotidiano standard.
 
+Con la baseline attuale verificata, questo comando produce anche questi comportamenti operativi importanti:
+
+- il catalogo snapshot arriva già pronto con poster locali sotto `/media/posters/snapshot/...` e trailer esterni reali, senza dipendere da `TMDB_BEARER_TOKEN` durante il bootstrap;
+- se le variabili `STRIPE_*` restano vuote nella baseline, il backend espone `stripeCheckoutEnabled=false` tramite `/api/config/frontend` ma lo stack continua comunque ad avviarsi correttamente;
+- la pagina `/prenotazione/pagamento/{orderId}` mostra l'avviso `#stripe-disabled-notice`, disabilita le opzioni carta e misto e degrada in modo sicuro verso il solo credito quando disponibile, senza mostrare stack trace raw;
+- la pagina `/admin/rimborsi/revisioni` resta consultabile anche senza Stripe, mostra `#refund-stripe-disabled-notice` e blocca solo le decisioni che richiedono davvero l'integrazione Stripe;
+- la home pubblica mantiene il layer blur animato `.animate-cinematic-pan` nella hero principale, oggi coperto anche dallo smoke browser contro stack Compose reale.
+
 ## 10.4 Baseline committata con override locale
 
 Comando:
@@ -858,8 +866,18 @@ Questa modalità serve quando lo sviluppatore deve sovrascrivere solo alcune var
 
 - SMTP reale;
 - OAuth reale;
+- chiavi Stripe reali;
 - `TMDB_BEARER_TOKEN`;
 - porte diverse.
+
+Nel caso di `TMDB_BEARER_TOKEN`, la baseline `docker compose --env-file ".env.docker.example" up -d --build` non lo usa durante il bootstrap standard: serve solo per import TMDB manuali o per la manutenzione separata di `--refresh-snapshot`.
+
+Nel caso di Stripe, l'override locale è il punto corretto in cui impostare `STRIPE_SECRET_API_KEY` oppure `STRIPE_API_KEY`, insieme a `STRIPE_PUBLISHABLE_API_KEY` oppure `STRIPE_PUBLISHABLE_KEY`.
+
+Punto importante:
+
+- `stripeCheckoutEnabled` diventa `true` solo quando il backend rileva sia una chiave secret sia una chiave publishable valide;
+- se manca una delle due, la baseline resta volutamente in modalità Stripe disabilitato, con bootstrap funzionante ma UX degradata in modo esplicito sulle pagine di pagamento e revisione rimborsi.
 
 ## 10.5 Modalità `no-seeder`
 
@@ -993,6 +1011,25 @@ docker compose -f docker-compose.yml -f docker-compose.e2e.yml --env-file ".env.
 docker compose --env-file ".env.docker.example" up -d --build
 ```
 
+## 11.2.1 Dove aprire il browser dopo `up`
+
+Dopo che `docker compose --env-file ".env.docker.example" up -d --build` ha completato il bootstrap, il browser umano va aperto sull'host a questo URL:
+
+- `http://localhost:5001/` per il frontend pubblico CineBase
+
+URL utili aggiuntivi:
+
+- `http://localhost:5000/` per il backend pubblico locale
+- `http://localhost:5000/api/health/ready` per la readiness API
+- `http://localhost:5001/healthz` per la readiness frontend
+- `http://localhost:8025/` per la UI di Mailpit
+
+Punto importante:
+
+- `http://localhost:8080/` non e' l'URL giusto da aprire sull'host;
+- `8080` e' la porta interna dei container `filmapi` e `cinebase-web`;
+- nello stack standard le porte pubblicate sull'host sono `5000` per `filmapi` e `5001` per `cinebase-web`.
+
 ## 11.3 Controllo stato servizi
 
 Per i servizi attivi:
@@ -1041,6 +1078,13 @@ Risultato atteso in baseline:
 - `runtime-config.js` coerente con `API_BASE_URL=http://localhost:5000/api`;
 - `/api/auth/external/providers` -> `[]` se OAuth non è configurato;
 - `/api/films` -> catalogo non vuoto nello stack standard con seeder attivo.
+
+Nota importante sulla baseline `snapshot`:
+
+- il catalogo snapshot committato congela anche `posterFullUrl` locali e `trailerUrl` reali;
+- le copertine baseline vengono servite come file statici dal backend sotto `/media/posters/snapshot/...`;
+- il fallback `/media/defaults/cover-default.jpg` resta solo una rete di sicurezza se un record runtime non ha una cover valida;
+- la manutenzione del dataset offline non avviene durante `docker compose up -d --build`: si esegue separatamente con `dotnet run --project backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj -- --refresh-snapshot`, usando `TMDB_BEARER_TOKEN`, che rigenera `backend/scripts/FilmApiSeeder/data/catalog-snapshot.json` e `backend/FilmAPI/wwwroot/media/posters/snapshot/`.
 
 ## 11.6 Stop pulito senza distruggere volumi
 
@@ -1457,6 +1501,14 @@ Gli script fanno davvero queste operazioni:
 12. eseguono lo smoke browser nel servizio `playwright`;
 13. rigenerano il report `FASE7_ReportTestDockerCompose.md`;
 14. eseguono cleanup finale, salvo richiesta esplicita di `KeepStackUp`.
+
+Nel perimetro attuale dello smoke browser condiviso rientrano anche questi controlli sullo stack Compose reale:
+
+- presenza della hero home con layer `.animate-cinematic-pan`;
+- scheda film con poster snapshot locale e trailer embeddabile;
+- login admin con provider OAuth baseline nascosti;
+- pagina `/prenotazione/pagamento/{orderId}` con avviso Stripe disabilitato, opzioni carta/misto bloccate e messaggio utente rassicurante invece di una `System.InvalidOperationException` raw;
+- pagina `/admin/rimborsi/revisioni` consultabile con avviso Stripe disabilitato e assenza di stack trace raw.
 
 ## 15.4 Esempi PowerShell
 

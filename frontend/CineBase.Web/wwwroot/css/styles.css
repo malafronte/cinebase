@@ -848,6 +848,48 @@ html:not(.dark) .btn-page:hover:not(:disabled) {
   );
 }
 
+.landing-hero-frame {
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 18% 22%, rgba(212, 175, 55, 0.18), transparent 28%),
+    radial-gradient(circle at 82% 30%, rgba(148, 163, 184, 0.16), transparent 34%),
+    #020617;
+}
+
+.landing-hero-backdrop,
+.landing-hero-media,
+.landing-hero-vignette {
+  position: absolute;
+  inset: -8%;
+}
+
+.landing-hero-backdrop,
+.landing-hero-media {
+  background-image: url('https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=1920');
+  background-size: cover;
+  background-position: center center;
+  background-repeat: no-repeat;
+  transform-origin: center center;
+  will-change: transform;
+}
+
+.landing-hero-backdrop {
+  inset: -14%;
+  filter: blur(38px);
+  opacity: 0.36;
+  transform: scale(1.16);
+}
+
+.landing-hero-media {
+  opacity: 0.78;
+}
+
+.landing-hero-vignette {
+  background:
+    linear-gradient(180deg, rgba(2, 6, 23, 0.14) 0%, rgba(2, 6, 23, 0.5) 100%),
+    radial-gradient(circle at center, transparent 32%, rgba(2, 6, 23, 0.54) 100%);
+}
+
 /* Light mode: white text on dark overlay for readability */
 body:not(.dark) .hero-section-text {
   color: #ffffff;
@@ -891,6 +933,19 @@ body:not(.dark) .hero-section-text-accent {
 @media (min-width: 1024px) {
   .featured-hero-card {
     height: 720px;
+  }
+}
+
+@media (max-width: 639px) {
+  .landing-hero-backdrop {
+    inset: -18%;
+    filter: blur(32px);
+    opacity: 0.3;
+  }
+
+  .landing-hero-media {
+    inset: -12%;
+    background-position: center 28%;
   }
 }
 
