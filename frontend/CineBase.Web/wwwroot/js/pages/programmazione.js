@@ -35,12 +35,8 @@ const CinemaManager = {
       }
 
       if (localCinemaId != null) {
-        try {
-          await API.setCinemaPreferito(localCinemaId);
-        } catch {
-          // ignore sync errors
-        }
-        return localCinemaId;
+        this.setLocalCinemaId(null);
+        return null;
       }
 
       return null;

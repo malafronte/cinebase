@@ -288,11 +288,7 @@ public class ExternalAuthService : IExternalAuthService
                 LocalCredentialsEnabled = false,
                 EmailVerifiedAtUtc = userInfo.EmailVerified ? DateTime.UtcNow : null,
                 LastLoginAtUtc = DateTime.UtcNow,
-                LastLoginProvider = provider.ToString(),
-                PrivacyPolicyVersion = Environment.GetEnvironmentVariable("PRIVACY_POLICY_VERSION") ?? "2026-05-10-draft-01",
-                PrivacyPolicyAcceptedAtUtc = DateTime.UtcNow,
-                TermsAcceptedVersion = Environment.GetEnvironmentVariable("TERMS_CONDITIONS_VERSION") ?? "2026-05-10-draft-01",
-                TermsAcceptedAtUtc = DateTime.UtcNow
+                LastLoginProvider = provider.ToString()
             };
 
             _context.Users.Add(user);

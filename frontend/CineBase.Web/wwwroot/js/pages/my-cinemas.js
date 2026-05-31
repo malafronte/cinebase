@@ -429,6 +429,9 @@ async function loadPreferredCinema() {
     if (Number.isFinite(backendCinemaId)) {
       preferredCinemaId = backendCinemaId;
       setLocalPreferredCinemaId(backendCinemaId);
+    } else {
+      preferredCinemaId = null;
+      setLocalPreferredCinemaId(null);
     }
   } catch {
     // Keep the local selection if the profile endpoint is temporarily unavailable.

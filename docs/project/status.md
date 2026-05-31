@@ -2,6 +2,25 @@
 
 Data aggiornamento: 2026-05-31
 
+## Completato in sessione 2026-05-31 (follow-up serale) — Override locale, env completeness, fix social login e cinema preferito
+
+### Override locale `.env.docker` con integrazioni reali
+- `.env.docker`: configurato con SMTP reale (Gmail), Google OAuth, Microsoft OAuth, TMDB token e Stripe test keys. Pronto per `docker compose --env-file ".env.docker.example" --env-file ".env.docker" up -d --build`.
+
+### `docker-compose.yml`: 22 variabili propagate a `filmapi`
+- Aggiunte al servizio `filmapi` le variabili Stripe, Google OAuth, Microsoft OAuth, oltre a `GOOGLE_REQUIRE_EMAIL_VERIFIED`, `MICROSOFT_REQUIRE_EMAIL_CLAIM`, rate limiting, TTL token, versioni legali e cleanup intervals che il backend leggeva ma non riceveva.
+
+### Fix social login: ripristinato obbligo privacy e termini
+- `backend/FilmAPI/Services/ExternalAuthService.cs`: i nuovi utenti creati via Google/Microsoft non hanno più privacy/termini auto-accettati. Il frontend mostra correttamente l'interstitial con le checkbox obbligatorie.
+
+### Fix cinema preferito: eliminata pre-selezione fantasma
+- `my-cinemas.js`, `profilo.js`, `programmazione.js`, `scheda-film.js`: `localStorage` `cb_selected_cinema` ora viene cancellato quando il backend conferma che non c'è un cinema preferito, evitando che valori residui da sessione guest causino pre-selezioni fantasma.
+
+### Verifiche
+- `docker compose --env-file ".env.docker.example" --env-file ".env.docker" config`: **OK**, tutte le variabili propagate.
+- `docker compose --env-file ".env.docker.example" --env-file ".env.docker" up -d --build`: **OK**, tutti i servizi healthy.
+- Registrazione Google: interstitial legale funzionante. /cinema: nessuna pre-selezione fantasma.
+
 ## Completato in sessione 2026-05-31 (follow-up pomeridiano) — Snapshot italiano, pulizia script e sezione comandi Docker
 
 ### Ripristino hero landing page

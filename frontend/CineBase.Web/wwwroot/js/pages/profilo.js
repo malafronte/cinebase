@@ -447,6 +447,8 @@ async function loadCinemaPreferito() {
 
     if (result?.cinemaId) {
       localStorage.setItem(SELECTED_CINEMA_STORAGE_KEY, String(result.cinemaId));
+    } else {
+      localStorage.removeItem(SELECTED_CINEMA_STORAGE_KEY);
     }
 
     if (!result || !result.cinemaId) {

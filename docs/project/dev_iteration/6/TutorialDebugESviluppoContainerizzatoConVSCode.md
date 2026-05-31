@@ -1790,27 +1790,100 @@ docker compose --env-file ".env.docker.example" stop filmapi
 docker compose --env-file ".env.docker.example" stop cinebase-web
 ```
 
-**Fermare tutto lo stack senza distruggere volumi:**
+**Fermare tutto lo stack senza rimuovere i container (`stop`):**
+
+```bash
+docker compose --env-file ".env.docker.example" stop
+```
+
+Questo comando:
+- arresta i processi di tutti i container dello stack;
+- **mantiene** i container, le reti e i volumi (`mariadb-data`, `media-uploads`);
+- i container restano visibili con `docker compose ps --all` in stato `Exited`;
+- ideale per una pausa temporanea (es. fine giornata) con ripresa rapida.
+
+**Fermare tutto lo stack e rimuovere i container (`down`):**
 
 ```bash
 docker compose --env-file ".env.docker.example" down --remove-orphans
 ```
 
 Questo comando:
-- ferma e rimuove tutti i container dello stack;
+- ferma e **rimuove** tutti i container dello stack;
 - rimuove le reti create da Compose;
 - **non** distrugge i volumi `mariadb-data` e `media-uploads`;
 - i dati del database e i media caricati sopravvivono al `down`.
 
----
-
-### 19.6 Riavviare lo stack da fermo (dopo `down`)
+**Distruggere anche i volumi (reset completo):**
 
 ```bash
-docker compose --env-file ".env.docker.example" up -d --build
+docker compose --env-file ".env.docker.example" down -v --remove-orphans
 ```
 
-Se i volumi sono ancora presenti, il database e i media ripartono con i dati precedenti.
+---
+
+### 19.6 Riavviare lo stack: `start` vs `up` — qual è la differenza?
+
+Docker Compose offre due modi diversi di riavviare i container, e usarli correttamente evita rebuild inutili.
+
+#### `docker compose start` — riprende container già esistenti
+
+```bash
+docker compose --env-file ".env.docker.example" start
+```
+
+- **Non ricostruisce nulla**: riavvia i container così come sono, con la stessa immagine che avevano prima dello `stop`.
+- Funziona solo se i container esistono già (cioè sono stati creati in precedenza da `up` e poi fermati con `stop`).
+- **Non** funziona dopo un `down`, perché `down` rimuove i container.
+- Tempo di avvio: pochi secondi (nessuna build, nessun pull).
+
+**Comando equivalente per un singolo servizio:**
+
+```bash
+docker compose --env-file ".env.docker.example" start filmapi
+```
+
+#### `docker compose up -d` — crea e avvia container
+
+```bash
+docker compose --env-file ".env.docker.example" up -d
+```
+
+- Crea i container se non esistono, altrimenti li riavvia così come sono.
+- **Senza `--build`**: usa l'immagine già presente in locale. Se l'immagine non esiste, la costruisce. Se esiste ma è obsoleta rispetto al codice, **non** la aggiorna.
+- **Con `--build`**: forza la ricostruzione delle immagini prima di creare/avviare i container.
+- Funziona sempre: dopo `stop`, dopo `down`, o da zero.
+
+#### Quando usare `start` e quando `up -d` senza `--build`
+
+| Scenario | Comando corretto | Perché |
+| --- | --- | --- |
+| Stack fermato con `stop` (container intatti) | `start` | I container esistono già. `start` li riavvia in 2 secondi senza toccare build. |
+| Stack fermato con `down` (container rimossi) | `up -d` (senza `--build`) | I container non esistono più, vanno ricreati. Le immagini sono già presenti in locale, quindi niente rebuild. |
+| Codice sorgente **non** modificato, container rimossi | `up -d` (senza `--build`) | Le immagini esistenti in locale sono ancora valide. Saltare `--build` risparmia tempo. |
+| Codice sorgente modificato (`.cs`, `.js`, `.css`, `.html`, ecc.) | `up -d --build` | L'immagine attuale non riflette il codice aggiornato. Serve rebuild. |
+| Snapshot JSON o poster modificati | `up -d --build` | I file statici sono dentro l'immagine (`COPY` nel Dockerfile). Serve rebuild. |
+
+**Regola pratica:** dopo `stop` usa `start`; dopo `down` usa `up -d`; dopo modifiche al codice o ai file statici aggiungi `--build`.
+
+#### `docker compose restart` — stop + start immediato
+
+```bash
+docker compose --env-file ".env.docker.example" restart
+docker compose --env-file ".env.docker.example" restart filmapi
+```
+
+- Equivale a `stop` + `start` sullo stesso container, senza ricrearlo.
+- Utile per forzare la rilettura di file di configurazione o variabili d'ambiente propagate da Compose.
+- **Non** ricostruisce l'immagine.
+
+#### Schema riepilogativo
+
+```text
+stop  -> container fermo ma intatto -> start lo riprende
+down  -> container rimosso          -> solo up -d può ricrearlo
+build -> nuova immagine             -> up -d --build la usa
+```
 
 ---
 
@@ -2147,6 +2220,12 @@ docker compose --env-file ".env.docker.example" logs -f filmapi seeder cinebase-
 
 # Stop pulito (volume DB preservato)
 docker compose --env-file ".env.docker.example" down --remove-orphans
+
+# Pausa rapida (container intatti, si riprende con start)
+docker compose --env-file ".env.docker.example" stop
+
+# Ripresa rapida dopo stop (nessuna rebuild)
+docker compose --env-file ".env.docker.example" start
 
 # Reset completo (volume DB distrutto)
 docker compose --env-file ".env.docker.example" down -v --remove-orphans

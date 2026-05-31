@@ -2,6 +2,28 @@
 
 ## 2026-05-31
 
+### Iterazione 6 - Follow-up serale: override locale, env completeness, fix social login e cinema preferito
+
+#### Added - Override locale `.env.docker` con tutte le integrazioni reali
+- `.env.docker`: configurato con SMTP reale (Gmail), Google OAuth, Microsoft OAuth, TMDB token e Stripe test keys, tutti prelevati da `backend/.env`. Il file è pronto per `docker compose --env-file ".env.docker.example" --env-file ".env.docker" up -d --build`.
+
+#### Fixed - `docker-compose.yml`: 22 variabili d'ambiente mancanti propagate a `filmapi`
+- Aggiunte a `docker-compose.yml` le variabili Stripe (`STRIPE_SECRET_API_KEY`, `STRIPE_PUBLISHABLE_API_KEY`, `STRIPE_WEBHOOK_SECRET`), Google OAuth (`GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_REDIRECT_URI`), Microsoft OAuth (`MICROSOFT_OAUTH_CLIENT_ID`, `MICROSOFT_OAUTH_CLIENT_SECRET`, `MICROSOFT_OAUTH_REDIRECT_URI`, `MICROSOFT_AUTHORITY`) e tutte le variabili applicative (`GOOGLE_REQUIRE_EMAIL_VERIFIED`, `MICROSOFT_REQUIRE_EMAIL_CLAIM`, rate limiting, TTL token, versioni legali, cleanup intervals, ecc.) che il backend leggeva ma non riceveva dal container.
+
+#### Fixed - Social login: ripristinato obbligo accettazione privacy e termini
+- `backend/FilmAPI/Services/ExternalAuthService.cs`: `FindOrCreateUserAsync` non auto-accetta più privacy e termini per i nuovi utenti creati via Google/Microsoft. `PrivacyPolicyVersion` e `TermsAcceptedVersion` restano `null`, così `ExchangeCodeAsync` restituisce `requiresLegalAcceptance = true` e il frontend mostra l'interstitial con le checkbox obbligatorie.
+
+#### Fixed - Cinema preferito: eliminata pre-selezione fantasma da localStorage stantio
+- `frontend/CineBase.Web/wwwroot/js/pages/my-cinemas.js` `loadPreferredCinema()`: quando il backend restituisce `cinemaId = null`, ora cancella `cb_selected_cinema` da localStorage invece di mantenerne il valore residuo da sessione guest.
+- `frontend/CineBase.Web/wwwroot/js/pages/profilo.js` `loadCinemaPreferito()`: cancella localStorage quando l'utente non ha cinema preferito.
+- `frontend/CineBase.Web/wwwroot/js/pages/programmazione.js` e `scheda-film.js` `CinemaManager.syncCinemaPreferito()`: non sincronizza più automaticamente il valore guest verso il backend; invece lo cancella, evitando che un cinema selezionato da guest venga silenziosamente persistito sull'account appena registrato.
+
+#### Verified
+- `docker compose --env-file ".env.docker.example" --env-file ".env.docker" config`: **OK**, tutte le 70+ variabili propagate.
+- `docker compose --env-file ".env.docker.example" --env-file ".env.docker" up -d --build`: **OK**, tutti i servizi healthy.
+- Registrazione via Google: interstitial legale mostrato correttamente con checkbox obbligatorie.
+- `/cinema` dopo nuova registrazione: nessuna pre-selezione fantasma; il pulsante "Imposta preferito" funziona al primo click su qualsiasi cinema.
+
 ### Iterazione 6 - Follow-up pomeridiano: snapshot italiano, pulizia script e sezione comandi Docker
 
 #### Changed - Ripristino hero landing page senza effetto cinematografico
