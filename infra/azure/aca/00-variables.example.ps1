@@ -1,0 +1,61 @@
+# CineBase - Variabili di provisioning infrastruttura Azure (FASE 8)
+#
+# UTILIZZO:
+#   1. Copia questo file come "00-variables.ps1"
+#   2. Personalizza i valori sottostanti
+#   3. Esegui: .\infra\azure\aca\01-provision-infra.ps1
+#
+# NOTA: questo file .example è committato e contiene valori di esempio.
+#       Il file 00-variables.ps1 NON va committato (è già in .gitignore).
+
+# =============================================================================
+# RESOURCE GROUP
+# =============================================================================
+$RESOURCE_GROUP = "rg-cinebase-aca"
+$LOCATION       = "italynorth"
+
+# =============================================================================
+# AZURE CONTAINER REGISTRY (ACR)
+# =============================================================================
+# Deve essere globalmente univoco, solo caratteri alfanumerici minuscoli.
+# Se il nome è già in uso, lo script aggiunge un suffisso numerico automatico.
+$ACR_NAME = "crcinebaseaca"
+$ACR_SKU  = "Basic"
+
+# =============================================================================
+# LOG ANALYTICS WORKSPACE
+# =============================================================================
+$LOG_ANALYTICS_WORKSPACE_NAME = "log-cinebase-aca"
+
+# =============================================================================
+# AZURE CONTAINER APPS ENVIRONMENT
+# =============================================================================
+$ACA_ENV_NAME = "cae-cinebase"
+# Se $true, l'ambiente ACA viene creato con un IP dedicato e load balancer dedicato.
+# Per ambienti di sviluppo il default $false (shared IP) è sufficiente e costa meno.
+$ACA_ENV_DEDICATED = $false
+
+# =============================================================================
+# STORAGE ACCOUNT E FILE SHARES
+# =============================================================================
+# Deve essere globalmente univoco, solo caratteri alfanumerici minuscoli, 3-24 caratteri.
+$STORAGE_ACCOUNT_NAME = "stcinebaseaca"
+$STORAGE_SKU          = "Standard_LRS"
+
+# File share per persistenza MariaDB (quota in GB)
+$SHARE_MARIADB_DATA_QUOTA = 5
+
+# File share per upload media/covers (quota in GB)
+$SHARE_MEDIA_UPLOADS_QUOTA = 5
+
+# =============================================================================
+# MANAGED IDENTITY
+# =============================================================================
+$MANAGED_IDENTITY_NAME = "id-cinebase-aca"
+
+# =============================================================================
+# TAG IMMAGINI DOCKER
+# =============================================================================
+# Il tag con cui buildare e pushare le immagini su ACR.
+# Consigliato: usare il git short hash per tracciabilità.
+$IMAGE_TAG = "latest"

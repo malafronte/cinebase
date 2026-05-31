@@ -47,7 +47,7 @@ Portare CineBase a uno stato in cui:
 | FASE 6 - Adattamento codice per ambiente containerizzato | **Completata** | Backend container-aware con bootstrap `MigrateAsync()` -> `DataSeeder.SeedAsync()` e `/api/health/ready`; frontend con `runtime-config.js` dinamico e `/healthz`; SMTP locale `mailpit` no-auth/plaintext; provider OAuth esposti solo se configurati; seeder con retry DB. Verifiche eseguite: `dotnet build` **OK**, `dotnet test tests/backend/FilmAPI.Tests.csproj --no-restore` **577/577 PASS**, `docker compose --env-file .env.docker.example config` **OK**, `docker compose --env-file .env.docker.example up -d --build` **OK**, smoke runtime/email **OK** |
 | FASE 7 - Test docker-compose e simulazione clone | **Completata** | Smoke end-to-end versionati PowerShell + Bash con report reale clone-and-run, Playwright contro stack compose, persistenza upload, Mailpit, baseline OAuth vuota e reset finale verificati |
 | FASE 7.1 - Devcontainer e workflow VS Code container-first | **Completata** | Devcontainer condiviso, task/launch VS Code versionati, override `docker-compose.e2e.yml` con Playwright containerizzato same-site e tutorial completo aggiornato; validati stack E2E, smoke FASE 7 containerizzato e toolchain del devcontainer |
-| FASE 8 - Infrastruttura Azure di base | **Da avviare** | Resource group, ACR, Managed Identity, Log Analytics, ACA Environment, Storage Account, Azure Files |
+| FASE 8 - Infrastruttura Azure di base | **Completata** | Resource group, ACR, Managed Identity, Log Analytics, ACA Environment, Storage Account, Azure Files creati; 3 immagini Docker pushate su ACR |
 | FASE 9 - MariaDB su ACA | **Da avviare** | Container app interna con storage persistente, utente applicativo dedicato e validazione persistenza |
 | FASE 10 - FilmAPI e seeder su ACA | **Da avviare** | Backend pubblico, job seeder, secret mapping, media share, probe e bootstrap verificabile |
 | FASE 11 - Frontend su ACA | **Da avviare** | Frontend pubblico con `runtime-config.js` coerente con backend ACA e header verificabili |
@@ -631,9 +631,9 @@ Preparare tutte le risorse Azure necessarie a ospitare CineBase su ACA in modo c
 
 | File | Modifica |
 | --- | --- |
-| `azure/aca/README.md` | **Nuovo** - overview deployment ACA CineBase |
-| `azure/aca/00-variables.example.ps1` | **Nuovo** - variabili base di provisioning |
-| `azure/aca/01-provision-infra.ps1` | **Nuovo** - provisioning RG, ACR, Log Analytics, ACA Environment, Storage |
+| `infra/azure/aca/README.md` | **Nuovo** - overview deployment ACA CineBase |
+| `infra/azure/aca/00-variables.example.ps1` | **Nuovo** - variabili base di provisioning |
+| `infra/azure/aca/01-provision-infra.ps1` | **Nuovo** - provisioning RG, ACR, Log Analytics, ACA Environment, Storage |
 | `docs/project/dev_iteration/6/GuidaDeploymentACA.md` | **Nuovo** - guida operativa adattata a CineBase |
 
 ## Criteri di accettazione
@@ -652,6 +652,24 @@ Preparare tutte le risorse Azure necessarie a ospitare CineBase su ACA in modo c
 | F8-3 | Verifica file share Azure | Share `mariadb-data` e `media-uploads` presenti |
 | F8-4 | Verifica role assignment `AcrPull` | Identity ACA autorizzata al pull immagini |
 | F8-5 | Verifica documentazione `GuidaDeploymentACA.md` | Comandi, prerequisiti e output attesi documentati |
+
+## Esito
+
+- La cartella infrastruttura è stata creata come `infra/azure/aca/` (scelta di collocare `azure/aca/` sotto `infra/` per allinearsi alle best practice IaC e lasciare spazio a futuri provider cloud).
+- Creato `infra/azure/aca/README.md` con overview della struttura, quickstart, risorse create e architettura ACA prevista.
+- Creato `infra/azure/aca/00-variables.example.ps1` con tutte le variabili di provisioning documentate e raggruppate (Resource Group, ACR, Log Analytics, ACA Environment, Storage Account, Managed Identity, Image Tag); il file è committato come template, il file `00-variables.ps1` personalizzato non va committato.
+- Creato `infra/azure/aca/01-provision-infra.ps1`, script PowerShell di provisioning completo con: check prerequisiti (Az CLI, Docker, login Azure), creazione Resource Group, ACR con verifica disponibilità nome, build e push 3 immagini Docker su ACR, Log Analytics Workspace, ACA Environment (con opzione dedicated), Storage Account con verifica disponibilità nome, File Shares `mariadb-data` e `media-uploads` (senza `dp-keys`, esclusa in FASE 0), associazione file share all'ambiente ACA, Managed Identity user-assigned con ruolo `AcrPull` su ACR. Lo script supporta `-DryRun`, `-SkipImageBuild`, `-SkipConfirmation` ed è idempotente (rileva risorse già esistenti).
+- Creato `docs/project/dev_iteration/6/GuidaDeploymentACA.md` con guida operativa completa dalla FASE 8 alla FASE 13: architettura, prerequisiti, provisioning, deploy MariaDB, FilmAPI, seeder job, frontend, dominio/email/OAuth/Stripe, test finali, troubleshooting e comandi rapidi.
+- Aggiornato il `PianoDiLavoro.md`: tutti i path `infra/azure/aca/` sostituiti con `infra/azure/aca/` (18 occorrenze).
+- **Provisioning Azure eseguito con successo.** Rimosso il resource group `DotnetDemos` (conteneva ACA Environment `managedEnvironment-DotnetDemos-9da4` e container app `malafronte-api` non più necessari) per superare il limite di 1 ACA Environment per region nella sottoscrizione Azure per studenti.
+- Risorse create in `italynorth`:
+  - **Resource Group:** `rg-cinebase-aca`
+  - **ACR:** `crcinebaseaca.azurecr.io` (SKU Basic) con 3 repository: `filmapi`, `cinebase-web`, `cinebase-seeder` (tag `latest`)
+  - **Log Analytics Workspace:** `log-cinebase-aca`
+  - **ACA Environment:** `cae-cinebase`
+  - **Storage Account:** `stcinebaseaca` (Standard_LRS) con file share `mariadb-data` (5 GB) e `media-uploads` (5 GB), entrambe associate all'ambiente ACA
+  - **Managed Identity:** `id-cinebase-aca` (user-assigned, clientId `e1ab479c-3257-464d-92d0-7626ac19a84e`) con ruolo `AcrPull` su ACR
+- Test F8-1: script `01-provision-infra.ps1` eseguito con successo, F8-2: 3 immagini in ACR verificate, F8-3: file share `mariadb-data` e `media-uploads` create e associate, F8-4: ruolo `AcrPull` assegnato, F8-5: `GuidaDeploymentACA.md` completa.
 
 ---
 
@@ -674,7 +692,7 @@ Distribuire MariaDB come container app interna e persistente, esplicitando che q
 
 | File | Modifica |
 | --- | --- |
-| `azure/aca/10-mariadb.containerapp.yaml` | **Nuovo** - manifest MariaDB ACA |
+| `infra/azure/aca/10-mariadb.containerapp.yaml` | **Nuovo** - manifest MariaDB ACA |
 | `docs/project/dev_iteration/6/GuidaDeploymentACA.md` | **Modifica** - sezione MariaDB su ACA |
 
 ## Criteri di accettazione
@@ -715,8 +733,8 @@ Distribuire il backend pubblico di CineBase e il job di seeding in cloud, manten
 
 | File | Modifica |
 | --- | --- |
-| `azure/aca/20-filmapi.containerapp.yaml` | **Nuovo** - manifest backend ACA |
-| `azure/aca/30-filmapi-seeder.job.yaml` | **Nuovo** - manifest job ACA del seeder |
+| `infra/azure/aca/20-filmapi.containerapp.yaml` | **Nuovo** - manifest backend ACA |
+| `infra/azure/aca/30-filmapi-seeder.job.yaml` | **Nuovo** - manifest job ACA del seeder |
 | `docs/project/dev_iteration/6/GuidaDeploymentACA.md` | **Modifica** - sezione backend + seeder |
 
 ## Criteri di accettazione
@@ -757,7 +775,7 @@ Distribuire il frontend pubblico di CineBase su ACA in modo che le pagine HTML, 
 
 | File | Modifica |
 | --- | --- |
-| `azure/aca/40-cinebase-web.containerapp.yaml` | **Nuovo** - manifest frontend ACA |
+| `infra/azure/aca/40-cinebase-web.containerapp.yaml` | **Nuovo** - manifest frontend ACA |
 | `docs/project/dev_iteration/6/GuidaDeploymentACA.md` | **Modifica** - sezione frontend ACA |
 
 ## Criteri di accettazione
@@ -799,7 +817,7 @@ Chiudere le integrazioni esterne reali che non possono far parte del bootstrap l
 | File | Modifica |
 | --- | --- |
 | `docs/project/dev_iteration/6/GuidaDeploymentACA.md` | **Modifica** - dominio, SMTP reale, OAuth, Stripe |
-| `azure/aca/50-post-deploy-checklist.md` | **Nuovo** - checklist operativa manuale post-deploy |
+| `infra/azure/aca/50-post-deploy-checklist.md` | **Nuovo** - checklist operativa manuale post-deploy |
 
 ## Criteri di accettazione
 
@@ -841,7 +859,7 @@ Consolidare il deployment su Azure Container Apps con una batteria di verifiche 
 | --- | --- |
 | `docs/project/dev_iteration/6/FASE13_ReportTestACA.md` | **Nuovo** - report finale test ACA |
 | `tests/frontend/aca.smoke.spec.cjs` | **Nuovo** - smoke browser parametrico su URL ACA |
-| `azure/aca/99-smoke.ps1` | **Nuovo** - smoke script operativo per ACA |
+| `infra/azure/aca/99-smoke.ps1` | **Nuovo** - smoke script operativo per ACA |
 
 ## Criteri di accettazione
 
@@ -912,18 +930,18 @@ Consolidare il deployment su Azure Container Apps con una batteria di verifiche 
 | `scripts/docker/compose-smoke.sh` | 7 | Nuovo |
 | `docs/project/dev_iteration/6/InventarioScriptTestEVerificheContainerizzate.md` | 7 | Nuovo |
 | `docs/project/dev_iteration/6/TutorialDebugESviluppoContainerizzatoConVSCode.md` | 7 | Nuovo |
-| `azure/aca/README.md` | 8 | Nuovo |
-| `azure/aca/00-variables.example.ps1` | 8 | Nuovo |
-| `azure/aca/01-provision-infra.ps1` | 8 | Nuovo |
+| `infra/azure/aca/README.md` | 8 | Nuovo |
+| `infra/azure/aca/00-variables.example.ps1` | 8 | Nuovo |
+| `infra/azure/aca/01-provision-infra.ps1` | 8 | Nuovo |
 | `docs/project/dev_iteration/6/GuidaDeploymentACA.md` | 8-12 | Nuovo/Modifica progressiva |
-| `azure/aca/10-mariadb.containerapp.yaml` | 9 | Nuovo |
-| `azure/aca/20-filmapi.containerapp.yaml` | 10 | Nuovo |
-| `azure/aca/30-filmapi-seeder.job.yaml` | 10 | Nuovo |
-| `azure/aca/40-cinebase-web.containerapp.yaml` | 11 | Nuovo |
-| `azure/aca/50-post-deploy-checklist.md` | 12 | Nuovo |
+| `infra/azure/aca/10-mariadb.containerapp.yaml` | 9 | Nuovo |
+| `infra/azure/aca/20-filmapi.containerapp.yaml` | 10 | Nuovo |
+| `infra/azure/aca/30-filmapi-seeder.job.yaml` | 10 | Nuovo |
+| `infra/azure/aca/40-cinebase-web.containerapp.yaml` | 11 | Nuovo |
+| `infra/azure/aca/50-post-deploy-checklist.md` | 12 | Nuovo |
 | `docs/project/dev_iteration/6/FASE13_ReportTestACA.md` | 13 | Nuovo |
 | `tests/frontend/aca.smoke.spec.cjs` | 13 | Nuovo |
-| `azure/aca/99-smoke.ps1` | 13 | Nuovo |
+| `infra/azure/aca/99-smoke.ps1` | 13 | Nuovo |
 
 ---
 

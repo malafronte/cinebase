@@ -10,6 +10,10 @@
 !.env.example
 !.env.docker.example
 
+# Provisioning variables (template committato, override personale no)
+infra/azure/aca/00-variables.ps1
+!infra/azure/aca/00-variables.example.ps1
+
 # Claude
 .claude/settings.json
 

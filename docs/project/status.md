@@ -2,6 +2,31 @@
 
 Data aggiornamento: 2026-05-31
 
+## Completato in sessione 2026-05-31 (FASE 8 - Infrastruttura Azure di base)
+
+### Script e documentazione infrastruttura
+- Cartella IaC creata come `infra/azure/aca/` (spostata da `azure/aca/` per allinearsi alle best practice, con `infra/` come root per futuri provider cloud).
+- `infra/azure/aca/README.md`: overview della struttura, quickstart, risorse create, architettura ACA.
+- `infra/azure/aca/00-variables.example.ps1`: template variabili di provisioning con valori di default per RG, ACR, Log Analytics, ACA Environment, Storage, Managed Identity e Image Tag.
+- `infra/azure/aca/01-provision-infra.ps1`: script PowerShell idempotente con dry-run, skip image build, skip confirmation, check prerequisiti e riepilogo finale.
+- `docs/project/dev_iteration/6/GuidaDeploymentACA.md`: guida operativa completa FASE 8-13 (architettura, provisioning, deploy servizi, troubleshooting).
+
+### Provisioning Azure eseguito
+- **Resource Group:** `rg-cinebase-aca` in `italynorth`.
+- **ACR:** `crcinebaseaca.azurecr.io` (SKU Basic), con 3 repository: `filmapi`, `cinebase-web`, `cinebase-seeder` (tag `latest`).
+- **Log Analytics Workspace:** `log-cinebase-aca`.
+- **ACA Environment:** `cae-cinebase`.
+- **Storage Account:** `stcinebaseaca` (Standard_LRS) con file share `mariadb-data` (5 GB) e `media-uploads` (5 GB), entrambe associate all'ambiente ACA.
+- **Managed Identity:** `id-cinebase-aca` (user-assigned, clientId `e1ab479c-3257-464d-92d0-7626ac19a84e`) con ruolo `AcrPull` su ACR.
+
+### Operazioni collaterali
+- Eliminato RG `DotnetDemos` (contenteva ACA Environment `managedEnvironment-DotnetDemos-9da4` e container app `malafronte-api` non più necessari) per superare il limite di 1 ACA Environment per region nella sottoscrizione Azure per studenti.
+- Fixato bug script: doppio ACR evitato spostando il check esistenza prima del name uniqueness check.
+
+### Documentazione aggiornata
+- `PianoDiLavoro.md`: 18 path `azure/aca/` → `infra/azure/aca/`, stato FASE 8 completata, esito dettagliato.
+- `status.md` e `changelog.md`: questa voce.
+
 ## Completato in sessione 2026-05-31 (follow-up serale) — Override locale, env completeness, fix social login e cinema preferito
 
 ### Override locale `.env.docker` con integrazioni reali
@@ -163,7 +188,7 @@ Riferimenti architetturali 5.2 che restano autorevoli:
 | FASE 6 - Adattamento codice per container | **Completata** | 2026-05-29 | Backend container-aware con caricamento `.env` opzionale, bootstrap `MigrateAsync()` -> `DataSeeder.SeedAsync()` con retry e `GET /api/health/ready`; frontend con `runtime-config.js` dinamico e `/healthz`; supporto SMTP locale `mailpit` no-auth/plaintext; provider OAuth esposti solo se configurati; seeder con retry DB. Verifiche eseguite: `dotnet build` **OK**, `dotnet test tests/backend/FilmAPI.Tests.csproj --no-restore` **577/577 PASS**, `docker compose --env-file .env.docker.example config` **OK**, `docker compose --env-file .env.docker.example up -d --build` **OK**, smoke `health/ready`, `/healthz`, `runtime-config.js`, provider list ed email su Mailpit **OK**; disponibile anche override opzionale `docker-compose.no-seeder.yml` per avvio minimale senza catalogo seedato; tutorial complementare: `TutorialFASE6_ModificheCodiceEOpzioniDockerCompose.md` |
 | FASE 7 - Test docker-compose e simulazione clone | **Completata** | 2026-05-30 | Smoke end-to-end versionati PowerShell + Bash con porte isolate, report reale clone-and-run, Playwright contro stack compose, persistenza upload, Mailpit, baseline OAuth vuota e reset finale `down -v` + `up -d` verificati; deliverable aggiuntivi: inventario script/test containerizzati e tutorial VS Code. Follow-up 2026-05-31: baseline snapshot rigenerata e riverificata con `docker compose --env-file .env.docker.example up -d --build`, poster statico `200 OK`, smoke browser della scheda film con poster locale + trailer **OK** e compose smoke esteso con verifica reale di hero home animata, pagamento Stripe disabilitato e `refund-review` consultabile senza stack trace raw |
 | FASE 7.1 - Devcontainer e workflow VS Code container-first | **Completata** | 2026-05-30 | Devcontainer condiviso validato con `@devcontainers/cli` (.NET 10, Node 20, Docker Compose); task/launch VS Code versionati; override `docker-compose.e2e.yml` con runner Playwright containerizzato same-site (`app.cinebase.test` / `api.cinebase.test`); smoke FASE 7 rieseguito con browser completamente containerizzato **OK**; validator browser matrix verificato **OK** anche nel devcontainer dopo hardening CRLF-safe del rilevamento file modificati; guida operativa principale VS Code/devcontainer ampliata con spiegazione dettagliata di container, file, modalità di lancio, debug e operazioni quotidiane |
-| FASE 8 - Infrastruttura Azure di base | **Pianificata** | — | ACR, Managed Identity, ACA Environment, Storage, Azure Files, manifest YAML versionati |
+| FASE 8 - Infrastruttura Azure di base | **Completata** | 2026-05-31 | Creati `infra/azure/aca/README.md`, `00-variables.example.ps1`, `01-provision-infra.ps1` e `GuidaDeploymentACA.md`; provisioning eseguito: RG `rg-cinebase-aca`, ACR `crcinebaseaca.azurecr.io` con 3 immagini, Log Analytics `log-cinebase-aca`, ACA Environment `cae-cinebase`, Storage `stcinebaseaca` con file share `mariadb-data`/`media-uploads`, Managed Identity `id-cinebase-aca` con AcrPull. Eliminato RG `DotnetDemos` per superare limite 1 ACA Env/region. Cartella IaC spostata in `infra/azure/aca/` |
 | FASE 9 - MariaDB su ACA | **Pianificata** | — | Container app interna, utente applicativo dedicato, storage persistente |
 | FASE 10 - FilmAPI e seeder su ACA | **Pianificata** | — | Backend pubblico auto-migrante, job seeder, secret mapping, media share |
 | FASE 11 - Frontend su ACA | **Pianificata** | — | Frontend pubblico con `runtime-config.js` coerente con backend cloud |

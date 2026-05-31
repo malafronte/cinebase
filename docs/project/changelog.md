@@ -2,6 +2,34 @@
 
 ## 2026-05-31
 
+### Iterazione 6 - FASE 8 completata: infrastruttura Azure di base
+
+#### Added - Cartella IaC `infra/azure/aca/`
+- `infra/azure/aca/README.md`: overview della struttura di deployment ACA, quickstart, architettura e risorse create.
+- `infra/azure/aca/00-variables.example.ps1`: template variabili di provisioning con valori di default documentati per RG, ACR, Log Analytics, ACA Environment, Storage Account, Managed Identity e Image Tag.
+- `infra/azure/aca/01-provision-infra.ps1`: script PowerShell idempotente con supporto `-DryRun`, `-SkipImageBuild`, `-SkipConfirmation`, check prerequisiti (Az CLI, Docker, login), name availability check per ACR e Storage Account, riepilogo finale.
+- `docs/project/dev_iteration/6/GuidaDeploymentACA.md`: guida operativa completa FASE 8-13 con architettura, provisioning, deploy MariaDB/FilmAPI/seeder/frontend, dominio/email/OAuth/Stripe, troubleshooting e comandi rapidi.
+
+#### Added - Provisioning Azure eseguito
+- **Resource Group:** `rg-cinebase-aca` in `italynorth`.
+- **ACR:** `crcinebaseaca.azurecr.io` (SKU Basic), con 3 immagini Docker pushate: `filmapi`, `cinebase-web`, `cinebase-seeder` (tag `latest`).
+- **Log Analytics Workspace:** `log-cinebase-aca`.
+- **ACA Environment:** `cae-cinebase`.
+- **Storage Account:** `stcinebaseaca` (Standard_LRS) con file share `mariadb-data` (5 GB) e `media-uploads` (5 GB), entrambe associate all'ambiente ACA.
+- **Managed Identity:** `id-cinebase-aca` (user-assigned, clientId `e1ab479c-3257-464d-92d0-7626ac19a84e`) con ruolo `AcrPull` su ACR.
+
+#### Changed - Pulizia risorse esistenti e struttura cartelle
+- Eliminato RG `DotnetDemos` (contenente ACA Environment `managedEnvironment-DotnetDemos-9da4`, container app `malafronte-api`, ACR `malafronte`, 2x Log Analytics workspace) per superare il limite di 1 ACA Environment per region nella sottoscrizione Azure per studenti.
+- Cartella IaC spostata da `azure/aca/` a `infra/azure/aca/` per allinearsi alle best practice (18 path aggiornati in `PianoDiLavoro.md`).
+
+#### Fixed - Bug script provisioning
+- `01-provision-infra.ps1`: corretto bug che creava un secondo ACR con suffisso random anche quando l'ACR originale esisteva già nel RG. Il check di esistenza ora precede il name uniqueness check.
+
+#### Changed - Documentazione aggiornata
+- `docs/project/dev_iteration/6/PianoDiLavoro.md`: FASE 8 marcata completata, esito dettagliato con tutte le risorse e verifiche.
+- `docs/project/status.md`: aggiunta sezione FASE 8, tabella aggiornata.
+- `docs/project/changelog.md`: questa voce.
+
 ### Iterazione 6 - Follow-up serale: override locale, env completeness, fix social login e cinema preferito
 
 #### Added - Override locale `.env.docker` con tutte le integrazioni reali
