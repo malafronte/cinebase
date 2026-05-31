@@ -1,0 +1,86 @@
+# CineBase - FASE 9 - MariaDB Container App Manifest
+#
+# Deploy: .\infra\azure\aca\10-deploy-mariadb.ps1
+#
+# Configurazione:
+#   - Container app interna (non esposta su internet)
+#   - Singola replica (single-replica, coerentemente con il perimetro)
+#   - TCP ingress su porta 3306
+#   - Storage persistente via Azure Files (share mariadb-data)
+#   - Utente root e utente applicativo dedicato (cinebase)
+#   - Probe TCP per startup, readiness e liveness
+#   - MariaDB 10.11 (stessa versione del docker-compose locale)
+#
+# Limiti espliciti della soluzione MariaDB+AzureFiles+ACA:
+#   - Single-replica: nessuna alta disponibilità, nessun failover automatico.
+#     In produzione enterprise si preferisce un DB PaaS (Azure Database for MySQL
+#     Flexible Server) con replica, backup automatico e SLA garantito.
+#   - Azure Files: latenza I/O più elevata rispetto a disco managed; throughput
+#     limitato dal tier dello storage account. Per carichi transazionali intensi
+#     è raccomandabile un database gestito.
+#   - Backup: non è configurato backup automatico del volume Azure Files.
+#     In produzione va aggiunto Azure Backup o un processo di dump periodico.
+#   - Aggiornamenti: il versioning dell'immagine MariaDB è manuale; nessun
+#     piano di upgrade automatico del database engine.
+
+location: ${LOCATION}
+properties:
+  environmentId: ${ENVIRONMENT_ID}
+  configuration:
+    activeRevisionsMode: Single
+    ingress:
+      external: false
+      targetPort: 3306
+      transport: tcp
+      allowInsecure: false
+    secrets:
+      - name: mariadb-root-password
+        value: ${MARIADB_ROOT_PASSWORD}
+      - name: mariadb-user-password
+        value: ${MARIADB_USER_PASSWORD}
+  template:
+    containers:
+    - image: docker.io/library/mariadb:10.11
+      name: mariadb
+      env:
+      - name: MYSQL_ROOT_PASSWORD
+        secretRef: mariadb-root-password
+      - name: MYSQL_DATABASE
+        value: film-api-db
+      - name: MYSQL_USER
+        value: cinebase
+      - name: MYSQL_PASSWORD
+        secretRef: mariadb-user-password
+      resources:
+        cpu: 0.5
+        memory: 1.0Gi
+      volumeMounts:
+      - volumeName: mariadb-data
+        mountPath: /var/lib/mysql
+      probes:
+      - type: Startup
+        tcpSocket:
+          port: 3306
+        initialDelaySeconds: 30
+        periodSeconds: 5
+        timeoutSeconds: 5
+        failureThreshold: 30
+      - type: Liveness
+        tcpSocket:
+          port: 3306
+        periodSeconds: 30
+        timeoutSeconds: 5
+        failureThreshold: 3
+      - type: Readiness
+        tcpSocket:
+          port: 3306
+        periodSeconds: 10
+        timeoutSeconds: 5
+        failureThreshold: 3
+    volumes:
+    - name: mariadb-data
+      storageType: AzureFile
+      storageName: mariadbdata
+    scale:
+      minReplicas: 1
+      maxReplicas: 1

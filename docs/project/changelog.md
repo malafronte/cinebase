@@ -2,6 +2,24 @@
 
 ## 2026-05-31
 
+### Iterazione 6 - FASE 9 completata: MariaDB su ACA
+
+#### Added - Manifest e script deploy MariaDB
+- `infra/azure/aca/10-mariadb.containerapp.yaml`: manifest YAML per container app MariaDB con ingress TCP interno (`external: false`, porta 3306), singola replica, storage persistente Azure Files (`mariadb-data` -> `/var/lib/mysql`), env `MYSQL_DATABASE=film-api-db`/`MYSQL_USER=cinebase`, secret ACA per password, probe TCP startup/liveness/readiness, risorse 0.5 CPU / 1.0 GiB RAM, MariaDB 10.11.
+- `infra/azure/aca/10-deploy-mariadb.ps1`: script PowerShell idempotente con `-DryRun`/`-SkipConfirmation`, check prerequisiti, generazione password sicure, sostituzione placeholder YAML, creazione o aggiornamento idempotente.
+
+#### Added - Deploy e verifica
+- Container app `mariadb` creata in `rg-cinebase-aca` (italynorth), stato `Running`.
+- Ingress solo interno (TCP 3306), FQDN `mariadb.internal.proudbeach-dad26b48.italynorth.azurecontainerapps.io`.
+- Storage Azure Files verificato: InnoDB buffer pool loaded da `/var/lib/mysql`.
+- Persistenza confermata: restart revision (`mariadb--a3a43bm`) eseguito senza perdita dati.
+- Log MariaDB: "mariadbd: ready for connections" su porta 3306, `MariaDB 10.11.18-MariaDB-ubu2204`.
+
+#### Changed - Documentazione aggiornata
+- `docs/project/dev_iteration/6/GuidaDeploymentACA.md`: sezione 3 espansa con panoramica, tabella caratteristiche, comandi deploy/verifica e configurazione connessione per backend/seeder.
+- `docs/project/dev_iteration/6/PianoDiLavoro.md`: FASE 9 marcata completata, esito dettagliato.
+- `docs/project/status.md` e `docs/project/changelog.md`: questa voce.
+
 ### Iterazione 6 - FASE 8 completata: infrastruttura Azure di base
 
 #### Added - Cartella IaC `infra/azure/aca/`

@@ -124,35 +124,82 @@ az identity show --name id-cinebase-aca --resource-group $RG --query "{principal
 
 ## 3. Deploy MariaDB (FASE 9)
 
-### 3.1 Preparazione
+### 3.1 Panoramica
+
+MariaDB viene distribuito come **container app interna**, accessibile solo dal mesh ACA (non esposto su internet). La persistenza è garantita da un volume Azure Files montato su `/var/lib/mysql` (share `mariadb-data`, creata in FASE 8).
+
+| Caratteristica | Valore |
+|---|---|
+| Immagine | `docker.io/library/mariadb:10.11` |
+| Ingress | Solo interno, TCP 3306 |
+| Repliche | 1 (single-replica) |
+| Storage | Azure Files `mariadb-data` -> `/var/lib/mysql` |
+| CPU / RAM | 0.5 vCPU / 1.0 GiB |
+| Database | `film-api-db` |
+| Utente applicativo | `cinebase` (non root) |
+| Probe | Startup/Liveness/Readiness TCP su 3306 |
+
+> **Limiti espliciti:** questa configurazione è single-replica e usa Azure Files (latenza I/O più elevata di un disco managed). In produzione enterprise si preferisce un database PaaS (Azure Database for MySQL Flexible Server). Non è configurato backup automatico del volume; in produzione va aggiunto Azure Backup o un dump periodico.
+
+### 3.2 Deploy
 
 ```powershell
-$RG = "rg-cinebase-aca"
-$ACA_ENV = "cae-cinebase"
+# Dry-run (verifica senza creare)
+.\infra\azure\aca\10-deploy-mariadb.ps1 -DryRun
 
-# Genera password sicure (conservale!)
-$MARIADB_ROOT_PASSWORD = -join ((48..57) + (65..90) + (97..122) | Get-Random -Count 32 | % {[char]$_})
-$MARIADB_APP_PASSWORD = -join ((48..57) + (65..90) + (97..122) | Get-Random -Count 32 | % {[char]$_})
+# Deploy reale
+.\infra\azure\aca\10-deploy-mariadb.ps1
 
-Write-Host "MARIADB_ROOT_PASSWORD: $MARIADB_ROOT_PASSWORD" -ForegroundColor Yellow
-Write-Host "MARIADB_APP_PASSWORD: $MARIADB_APP_PASSWORD" -ForegroundColor Yellow
+# Deploy senza richieste interattive
+.\infra\azure\aca\10-deploy-mariadb.ps1 -SkipConfirmation
 ```
 
-### 3.2 Deploy via YAML manifest
+Lo script:
+1. Carica le variabili da `00-variables.ps1` (o default da `.example`)
+2. Verifica prerequisiti (Az CLI, login, estensione `containerapp`)
+3. Recupera l'ID dell'ACA Environment e verifica l'associazione storage
+4. Genera password sicure per `root` e utente `cinebase` (o riusa quelle già impostate)
+5. Genera lo YAML dal template `10-mariadb.containerapp.yaml` sostituendo i placeholder
+6. Crea o aggiorna la container app in modo idempotente
+7. Attende il completamento e verifica lo stato `Running`
 
-Il manifest YAML è in `infra/azure/aca/10-mariadb.containerapp.yaml` (da creare in FASE 9).
+Il manifest YAML (`infra/azure/aca/10-mariadb.containerapp.yaml`) è il riferimento canonico della configurazione.
 
 ### 3.3 Verifica
 
 ```powershell
-# Verifica stato container app
-az containerapp show --name mariadb --resource-group $RG --query properties.runningStatus
+$RG = "rg-cinebase-aca"
 
-# Verifica ingress (deve essere "internal")
-az containerapp ingress show --name mariadb --resource-group $RG
+# Stato container app
+az containerapp show --name mariadb --resource-group $RG --query properties.runningStatus -o tsv
+# Output atteso: "Running"
+
+# Verifica ingress (deve essere "internal", only TCP 3306)
+az containerapp ingress show --name mariadb --resource-group $RG --query "{external:external, transport:transport, targetPort:targetPort, fqdn:fqdn}"
 
 # Log in tempo reale
 az containerapp logs show --name mariadb --resource-group $RG --follow
+
+# Restart per test persistenza
+$rev = az containerapp show --name mariadb --resource-group $RG --query "properties.latestRevisionName" -o tsv
+az containerapp revision restart --name mariadb --resource-group $RG --revision $rev
+
+# Rimozione (se necessario)
+az containerapp delete --name mariadb --resource-group $RG --yes
+```
+
+### 3.4 Configurazione connessione per backend/seeder
+
+Per FASE 10 (FilmAPI e seeder), le variabili di connessione da usare:
+
+```text
+DB_HOST=mariadb                  # hostname interno ACA (solo nome servizio)
+DB_PORT=3306
+DB_NAME=film-api-db
+DB_USER=cinebase
+DB_PASSWORD=<password applicativo>
+DB_USE_AUTODETECT=false
+DB_SERVER_VERSION=10.11.0-mariadb
 ```
 
 ---

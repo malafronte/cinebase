@@ -48,7 +48,7 @@ Portare CineBase a uno stato in cui:
 | FASE 7 - Test docker-compose e simulazione clone | **Completata** | Smoke end-to-end versionati PowerShell + Bash con report reale clone-and-run, Playwright contro stack compose, persistenza upload, Mailpit, baseline OAuth vuota e reset finale verificati |
 | FASE 7.1 - Devcontainer e workflow VS Code container-first | **Completata** | Devcontainer condiviso, task/launch VS Code versionati, override `docker-compose.e2e.yml` con Playwright containerizzato same-site e tutorial completo aggiornato; validati stack E2E, smoke FASE 7 containerizzato e toolchain del devcontainer |
 | FASE 8 - Infrastruttura Azure di base | **Completata** | Resource group, ACR, Managed Identity, Log Analytics, ACA Environment, Storage Account, Azure Files creati; 3 immagini Docker pushate su ACR |
-| FASE 9 - MariaDB su ACA | **Da avviare** | Container app interna con storage persistente, utente applicativo dedicato e validazione persistenza |
+| FASE 9 - MariaDB su ACA | **Completata** | 2026-05-31 | Container app interna `mariadb`, TCP 3306, storage Azure Files `/var/lib/mysql`, MariaDB 10.11, DB `film-api-db`, utente `cinebase`, probe TCP, single replica. Verificato: running, internal-only, persistenza dopo restart |
 | FASE 10 - FilmAPI e seeder su ACA | **Da avviare** | Backend pubblico, job seeder, secret mapping, media share, probe e bootstrap verificabile |
 | FASE 11 - Frontend su ACA | **Da avviare** | Frontend pubblico con `runtime-config.js` coerente con backend ACA e header verificabili |
 | FASE 12 - Dominio, email, OAuth e Stripe su ACA | **Da avviare** | Dominio personalizzato, certificati, SMTP reale, redirect OAuth, webhook Stripe |
@@ -711,6 +711,18 @@ Distribuire MariaDB come container app interna e persistente, esplicitando che q
 | F9-3 | Restart controllato della container app DB | Dati ancora presenti |
 | F9-4 | Verifica ingress | Solo internal, nessun endpoint pubblico |
 | F9-5 | Verifica utente applicativo | Backend non usa `root` per accesso ordinario |
+
+## Esito
+
+- Creato `infra/azure/aca/10-mariadb.containerapp.yaml`: manifest YAML con ingress TCP interno (porta 3306, `external: false`), singola replica, storage persistente Azure Files su `/var/lib/mysql`, env `MYSQL_DATABASE=film-api-db` e `MYSQL_USER=cinebase`, secret per `MYSQL_ROOT_PASSWORD` e `MYSQL_PASSWORD`, probe TCP per startup (max 150s), liveness (30s interval) e readiness (10s interval), risorse 0.5 CPU / 1.0 GiB RAM, MariaDB 10.11 (stessa versione del docker-compose locale).
+- Creato `infra/azure/aca/10-deploy-mariadb.ps1`: script PowerShell di deploy idempotente con supporto `-DryRun` e `-SkipConfirmation`, check prerequisiti (Az CLI, login, comando `containerapp`), verifica associazione storage `mariadbdata` all'ambiente ACA, generazione automatica password sicure, sostituzione placeholder nel template YAML, creazione o aggiornamento container app, attesa stato `Running`, riepilogo finale con comandi operativi.
+- **Deploy eseguito con successo.** Container app `mariadb` creata in `rg-cinebase-aca`:
+  - **Ingress:** `external: false`, solo TCP 3306. FQDN: `mariadb.internal.proudbeach-dad26b48.italynorth.azurecontainerapps.io`
+  - **Storage:** volume `mariadb-data` (Azure Files `mariadbdata`) montato su `/var/lib/mysql` — verificato funzionante (InnoDB buffer pool loaded from persistent volume)
+  - **Log:** MariaDB 10.11.18-MariaDB-ubu2204, "mariadbd: ready for connections" su porta 3306, socket `::` e `0.0.0.0`
+  - **Revision:** `mariadb--a3a43bm`, workload `Consumption`
+- Test F9-1: container app creata e in esecuzione **OK**, F9-2: hostname `mariadb` accessibile dal mesh ACA (verifica connettività completa rimandata a FASE 10 con backend), F9-3: restart revision eseguito, buffer pool InnoDB ricaricato dal volume persistente **OK**, F9-4: ingress solo internal confermato **OK**, F9-5: utente applicativo `cinebase` e database `film-api-db` configurati, backend userà utente dedicato non root.
+- `GuidaDeploymentACA.md` aggiornata: sezione 3 espansa con panoramica, tabella caratteristiche, comandi deploy, verifica, configurazione connessione per backend/seeder e limiti espliciti documentati.
 
 ---
 

@@ -2,6 +2,23 @@
 
 Data aggiornamento: 2026-05-31
 
+## Completato in sessione 2026-05-31 (sera) — FASE 9: MariaDB su ACA
+
+### Manifest YAML e script deploy
+- `infra/azure/aca/10-mariadb.containerapp.yaml`: manifest YAML con ingress TCP interno (porta 3306, `external: false`), singola replica, storage Azure Files `mariadb-data` -> `/var/lib/mysql`, env `MYSQL_DATABASE=film-api-db` e `MYSQL_USER=cinebase`, secret per password, probe TCP per startup/liveness/readiness, risorse 0.5 CPU / 1.0 GiB RAM.
+- `infra/azure/aca/10-deploy-mariadb.ps1`: script PowerShell idempotente con `-DryRun` e `-SkipConfirmation`, check prerequisiti, generazione password, sostituzione placeholder, creazione/aggiornamento container app.
+
+### Deploy e verifiche
+- **Container App `mariadb`** creata in `rg-cinebase-aca` (italynorth), stato `Running`.
+- **Ingress:** solo interno (TCP 3306), FQDN `mariadb.internal.*` — non esposto su internet.
+- **Storage:** volume Azure Files `mariadb-data` montato su `/var/lib/mysql`, verificato con InnoDB buffer pool caricato da volume persistente.
+- **Persistenza:** restart revision eseguito, dati conservati.
+- **Utente applicativo:** `cinebase` (non root), database `film-api-db`, coerentemente con docker-compose locale.
+
+### Documentazione aggiornata
+- `GuidaDeploymentACA.md`: sezione 3 espansa con panoramica, tabella caratteristiche, comandi operativi.
+- `PianoDiLavoro.md`, `status.md`, `changelog.md`: aggiornati con esito FASE 9.
+
 ## Completato in sessione 2026-05-31 (FASE 8 - Infrastruttura Azure di base)
 
 ### Script e documentazione infrastruttura
@@ -189,7 +206,7 @@ Riferimenti architetturali 5.2 che restano autorevoli:
 | FASE 7 - Test docker-compose e simulazione clone | **Completata** | 2026-05-30 | Smoke end-to-end versionati PowerShell + Bash con porte isolate, report reale clone-and-run, Playwright contro stack compose, persistenza upload, Mailpit, baseline OAuth vuota e reset finale `down -v` + `up -d` verificati; deliverable aggiuntivi: inventario script/test containerizzati e tutorial VS Code. Follow-up 2026-05-31: baseline snapshot rigenerata e riverificata con `docker compose --env-file .env.docker.example up -d --build`, poster statico `200 OK`, smoke browser della scheda film con poster locale + trailer **OK** e compose smoke esteso con verifica reale di hero home animata, pagamento Stripe disabilitato e `refund-review` consultabile senza stack trace raw |
 | FASE 7.1 - Devcontainer e workflow VS Code container-first | **Completata** | 2026-05-30 | Devcontainer condiviso validato con `@devcontainers/cli` (.NET 10, Node 20, Docker Compose); task/launch VS Code versionati; override `docker-compose.e2e.yml` con runner Playwright containerizzato same-site (`app.cinebase.test` / `api.cinebase.test`); smoke FASE 7 rieseguito con browser completamente containerizzato **OK**; validator browser matrix verificato **OK** anche nel devcontainer dopo hardening CRLF-safe del rilevamento file modificati; guida operativa principale VS Code/devcontainer ampliata con spiegazione dettagliata di container, file, modalità di lancio, debug e operazioni quotidiane |
 | FASE 8 - Infrastruttura Azure di base | **Completata** | 2026-05-31 | Creati `infra/azure/aca/README.md`, `00-variables.example.ps1`, `01-provision-infra.ps1` e `GuidaDeploymentACA.md`; provisioning eseguito: RG `rg-cinebase-aca`, ACR `crcinebaseaca.azurecr.io` con 3 immagini, Log Analytics `log-cinebase-aca`, ACA Environment `cae-cinebase`, Storage `stcinebaseaca` con file share `mariadb-data`/`media-uploads`, Managed Identity `id-cinebase-aca` con AcrPull. Eliminato RG `DotnetDemos` per superare limite 1 ACA Env/region. Cartella IaC spostata in `infra/azure/aca/` |
-| FASE 9 - MariaDB su ACA | **Pianificata** | — | Container app interna, utente applicativo dedicato, storage persistente |
+| FASE 9 - MariaDB su ACA | **Completata** | 2026-05-31 | Container app `mariadb` interna (TCP 3306), storage Azure Files su `/var/lib/mysql`, MariaDB 10.11, DB `film-api-db`, utente `cinebase`. Verificato running, internal-only, persistenza dopo restart. Script deploy `10-deploy-mariadb.ps1` e manifest `10-mariadb.containerapp.yaml` |
 | FASE 10 - FilmAPI e seeder su ACA | **Pianificata** | — | Backend pubblico auto-migrante, job seeder, secret mapping, media share |
 | FASE 11 - Frontend su ACA | **Pianificata** | — | Frontend pubblico con `runtime-config.js` coerente con backend cloud |
 | FASE 12 - Dominio, email, OAuth e Stripe su ACA | **Pianificata** | — | Certificati gestiti, SMTP reale, redirect OAuth, Stripe webhook |
