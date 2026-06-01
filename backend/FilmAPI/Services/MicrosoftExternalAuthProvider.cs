@@ -39,7 +39,9 @@ public class MicrosoftExternalAuthProvider : IExternalAuthProvider
         if (!IsConfigured)
             throw new InvalidOperationException("Microsoft OAuth non configurato. Verifica MICROSOFT_OAUTH_CLIENT_ID e MICROSOFT_OAUTH_CLIENT_SECRET.");
 
-        var url = $"https://login.microsoftonline.com/{_authority}/oauth2/v2.0/authorize" +
+        var authority = NormalizeAuthority(_authority);
+
+        var url = $"{authority}/oauth2/v2.0/authorize" +
                   $"?client_id={Uri.EscapeDataString(_clientId)}" +
                   $"&response_type=code" +
                   $"&redirect_uri={Uri.EscapeDataString(_redirectUri)}" +
@@ -105,7 +107,7 @@ public class MicrosoftExternalAuthProvider : IExternalAuthProvider
             ["code_verifier"] = codeVerifier
         });
 
-        var tokenUrl = $"https://login.microsoftonline.com/{_authority}/oauth2/v2.0/token";
+        var tokenUrl = $"{NormalizeAuthority(_authority)}/oauth2/v2.0/token";
         var response = await _httpClient.PostAsync(tokenUrl, content);
         var body = await response.Content.ReadAsStringAsync();
 
@@ -215,6 +217,17 @@ public class MicrosoftExternalAuthProvider : IExternalAuthProvider
     {
         return !string.IsNullOrWhiteSpace(value)
             && !(value.StartsWith('<') && value.EndsWith('>'));
+    }
+
+    private static string NormalizeAuthority(string authority)
+    {
+        if (string.IsNullOrWhiteSpace(authority))
+            return "https://login.microsoftonline.com/common";
+
+        if (authority.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            return authority.TrimEnd('/');
+
+        return $"https://login.microsoftonline.com/{authority.TrimEnd('/')}";
     }
 
     private class TokenResponse

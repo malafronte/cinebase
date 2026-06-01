@@ -291,6 +291,10 @@ public static class CheckoutEndpoints
             {
                 return Results.Conflict(ex.Message);
             }
+            catch (Exception ex)
+            {
+                return Results.Problem(ex.Message, statusCode: 500);
+            }
         }).RequireAuthorization("Authenticated");
 
         checkoutGroup.MapGet("/orders/{orderId}/checkout-status", async (
