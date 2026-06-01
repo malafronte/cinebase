@@ -2,6 +2,35 @@
 
 ## 2026-06-01
 
+### Iterazione 6 - FASE 12.3 - Disclaimer banner "app dimostrativa didattica"
+
+#### Added - Disclaimer overlay modale al primo accesso
+- `disclaimer-banner.js`: overlay centrato con sfondo blur, icona info, messaggio esplicito e pulsante "Ho capito". Salva in `localStorage` (`cb_disclaimer_accepted`) per non ripresentarsi.
+- Caricato via `template-loader.js` su tutte le pagine landing e admin (stesso pattern del cookie banner).
+- Stili CSS dedicati (`.disclaimer-backdrop`, `.disclaimer-dialog`, ecc.) con animazioni `fade-in`/`scale-in`, coerenti col tema CineBase.
+
+#### Added - Env var `SHOW_DISCLAIMER`
+- Controllata via `runtime-config.js` (`showDisclaimer: 'true'/'false'`).
+- `true` su ACA, `false` in locale/dev. Rimovibile senza modifiche al codice.
+- Aggiunta a `docker-compose.yml`, `.env.docker.example`, `frontend/.env`, `00-variables.example.ps1`, `00-variables.ps1`.
+- ACA: `az containerapp update --set-env-vars SHOW_DISCLAIMER=true`.
+
+#### Fixed - Regex runtime-config.js per `showDisclaimer`
+- `showDisclaimer` spostato prima di `deploymentMode` nel template con trailing comma.
+- Ripristinate righe `DEFAULT_DIRECT_API_BASE_URL`/`DEFAULT_DIRECT_MEDIA_BASE_URL` rimosse accidentalmente.
+
+#### Changed - File modificati
+- `frontend/CineBase.Web/wwwroot/js/disclaimer-banner.js` (**Nuovo**): script overlay modale
+- `frontend/CineBase.Web/wwwroot/js/runtime-config.js`: aggiunto `showDisclaimer`
+- `frontend/CineBase.Web/wwwroot/js/template-loader.js`: aggiunta `loadDisclaimerBanner()`
+- `frontend/CineBase.Web/wwwroot/css/styles.css`: stili disclaimer
+- `frontend/CineBase.Web/Program.cs`: `BuildRuntimeConfigScript` accetta `SHOW_DISCLAIMER`
+- `docker-compose.yml`, `.env.docker.example`, `frontend/.env`, `00-variables.*.ps1`: nuova env var
+
+#### Fixed - Linter HTML
+- `privacy.html`: 4 link esterni con `rel="noopener"` (Stripe, Google, Microsoft, Garante Privacy)
+- `programmazione.html`: bottone `#cinema-modal-close` con `aria-label` e `title`
+
 ### Iterazione 6 - FASE 12.2 - Open Graph e Twitter Card per condivisione social
 
 #### Added - OG image default (favicon PNG)

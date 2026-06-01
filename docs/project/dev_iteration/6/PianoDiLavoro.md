@@ -54,6 +54,7 @@ Portare CineBase a uno stato in cui:
 | FASE 12 - Dominio, email, OAuth e Stripe su ACA | **Completata** | Domini `www.cinebase.it` e `api.cinebase.it` con certificati TLS Azure. SMTP Aruba `smtps.aruba.it:465`, Google/Microsoft OAuth attivi, Stripe test mode con webhook. Container redirect apex `cinebase-redirect`. Fix: Microsoft OAuth authority duplicato, Stripe secret errato, CORS su 500, cleanup ordini Pending orfani. Documenti: `FixRedirectApexCinebaseIt.md`, `TutorialDeploymentACAReale_PassoPasso.md` |
 | FASE 12.1 - Fix post-deploy: mappa posti e schermo | **Completata** | Mappa posti: layout multi-colonna senza wrap su mobile con scroll orizzontale. Schermo: centrato sulla sala (66.66% larghezza), dentro `.seat-map-layout`, scrolla con la mappa. File: `styles.css`, `acquista.js`, `acquista.html` |
 | FASE 12.2 - Open Graph e Twitter Card per condivisione social | **Completata** | OG image (PNG 512px dal favicon) su tutte le 29 pagine HTML. Middleware response-rewriting: converte URL relativi `og:image/og:url/twitter:image` in assoluti a runtime (X-Forwarded-Proto aware). Scheda film: middleware chiama API backend e inietta titolo+descrizione+poster (`og:type=video.movie`, `twitter:card=summary_large_image`). 17 nuovi test backend (FE25-FE29). Fix test LA3 pre-esistente |
+| FASE 12.3 - Disclaimer banner "app dimostrativa didattica" | **Completata** | Banner overlay modale al primo accesso. Env var `SHOW_DISCLAIMER=true` su ACA, `false` in locale. Controllato via `runtime-config.js`, salvato in `localStorage`. Caricato da `template-loader.js` su tutte le pagine. Nuovo file `disclaimer-banner.js`, CSS dedicato in `styles.css` |
 | FASE 13 - Test e verifica finale ACA | **Da avviare** | Test E2E, resilienza, persistenza, osservabilità e checklist finale |
 
 ---
@@ -955,6 +956,82 @@ Rendere le pagine di CineBase condivisibili su social network (WhatsApp, Telegra
 - 17 nuovi test backend (FE25-FE29): URL assoluti, tag image presenti, dimensioni, film dinamici, fallback. Suite completa: **596/596 PASS**.
 - Deployato su ACA: rebuild e push `cinebase-web`, verificato `https://` su tutti i tag OG.
 - Facebook Sharing Debugger: "Scrape Again" mostra anteprima con immagine. WhatsApp: cache aggiornata per URL mai condivisi prima.
+
+---
+
+## FASE 12.3 - Disclaimer banner "app dimostrativa didattica"
+
+## Scopo
+
+Mostrare un banner alla prima visita su qualsiasi pagina di CineBase che informi l'utente che si tratta di un'applicazione dimostrativa a scopo didattico, con cinema e film fittizi. Il banner è controllato da una variabile d'ambiente `SHOW_DISCLAIMER`, rimovibile senza modifiche al codice per un eventuale passaggio in produzione.
+
+## Attività
+
+- Aggiungere l'env var `SHOW_DISCLAIMER` al sistema di configurazione runtime:
+  - `runtime-config.js` template: aggiunto `showDisclaimer: 'false'` nel config object
+  - `Program.cs`: `BuildRuntimeConfigScript` accetta e processa `rawShowDisclaimer`, sostituzione regex con pattern `,\s*$` (compatibile con proprietà non-finale)
+  - `docker-compose.yml`: env var propagata al servizio `cinebase-web` (`SHOW_DISCLAIMER: ${SHOW_DISCLAIMER:-false}`)
+  - `.env.docker.example`: `SHOW_DISCLAIMER=false`
+  - `frontend/CineBase.Web/.env`: `SHOW_DISCLAIMER=false`
+  - `infra/azure/aca/00-variables.example.ps1` e `00-variables.ps1`: aggiunta variabile
+  - ACA: `az containerapp update --set-env-vars SHOW_DISCLAIMER=true`
+- Creare `wwwroot/js/disclaimer-banner.js`:
+  - Segue il pattern di `cookie-banner.js` (IIFE, controllo `localStorage`)
+  - Legge `window.CineBaseRuntime.showDisclaimer` — se `'true'` e `localStorage('cb_disclaimer_accepted')` non è `'1'`, mostra il banner
+  - Polling con `setInterval` (fino a 3s) per attendere che `CineBaseRuntime` sia disponibile
+  - Overlay modale centrato con sfondo blur scuro, icona info, titolo, messaggio, pulsante "Ho capito"
+  - Al click: salva in `localStorage`, rimuove il banner
+- Aggiungere stili CSS dedicati in `styles.css`:
+  - `.disclaimer-backdrop`: overlay fisso con `backdrop-filter: blur(4px)`, animazione `fade-in`
+  - `.disclaimer-dialog`: card centrata con `var(--brand-surface-container-high)`, bordo, ombra, animazione `scale-in`
+  - `.disclaimer-icon/title/message/button`: stili coerenti col tema CineBase
+- Caricare il banner da `template-loader.js`:
+  - Nuova funzione `loadDisclaimerBanner()` (stesso pattern di `loadCookieBanner()`)
+  - Chiamata su pagine admin e landing (stesse condizioni del cookie banner)
+
+## File da creare/modificare
+
+| File | Modifica |
+| --- | --- |
+| `frontend/CineBase.Web/wwwroot/js/disclaimer-banner.js` | **Nuovo** - script overlay modale al primo accesso |
+| `frontend/CineBase.Web/wwwroot/js/runtime-config.js` | **Modifica** - aggiunto `showDisclaimer: 'false'` |
+| `frontend/CineBase.Web/wwwroot/js/template-loader.js` | **Modifica** - aggiunta `loadDisclaimerBanner()` |
+| `frontend/CineBase.Web/wwwroot/css/styles.css` | **Modifica** - stili `.disclaimer-backdrop/dialog/icon/title/message/button` + keyframe `scale-in` |
+| `frontend/CineBase.Web/Program.cs` | **Modifica** - `BuildRuntimeConfigScript` accetta e processa `SHOW_DISCLAIMER` |
+| `docker-compose.yml` | **Modifica** - env var `SHOW_DISCLAIMER` su `cinebase-web` |
+| `.env.docker.example` | **Modifica** - `SHOW_DISCLAIMER=false` |
+| `frontend/CineBase.Web/.env` | **Modifica** - `SHOW_DISCLAIMER=false` |
+| `infra/azure/aca/00-variables.example.ps1` | **Modifica** - `$SHOW_DISCLAIMER = "false"` |
+| `infra/azure/aca/00-variables.ps1` | **Modifica** - `$SHOW_DISCLAIMER = "true"` |
+
+## Criteri di accettazione
+
+- Visitando `www.cinebase.it` in una finestra anonima/incognito, appare un overlay modale con il messaggio di disclaimer.
+- Cliccando "Ho capito", il banner scompare e non si ripresenta più (fino allo svuotamento della cache).
+- In locale con `SHOW_DISCLAIMER=false` il banner non compare mai.
+- Il banner non blocca la navigazione e rispetta il tema chiaro/scuro.
+- Il pulsante di chiusura è accessibile via tastiera e screen reader.
+- Se `SHOW_DISCLAIMER=true` viene rimosso dall'env var ACA, il banner scompare senza modifiche al codice.
+
+## Test strutturati
+
+| ID | Test | Risultato atteso |
+| --- | --- | --- |
+| F12.3-1 | Accesso in incognito su ACA | Banner visibile, messaggio corretto |
+| F12.3-2 | Click "Ho capito" | Banner rimosso, `localStorage` impostato |
+| F12.3-3 | Secondo accesso stessa sessione | Banner non mostrato |
+| F12.3-4 | `SHOW_DISCLAIMER=false` in locale | `runtime-config.js` ha `showDisclaimer: 'false'`, banner non mostrato |
+| F12.3-5 | `SHOW_DISCLAIMER=true` su ACA | `runtime-config.js` ha `showDisclaimer: 'true'` |
+
+## Esito
+
+- Creato `disclaimer-banner.js` con pattern IIFE, polling `CineBaseRuntime` (max 3s), overlay modale centrato con `aria-label` e `role="dialog"`.
+- Stili CSS con `backdrop-filter: blur(4px)`, animazioni `fade-in` e `scale-in`, compatibilità tema chiaro/scuro.
+- `SHOW_DISCLAIMER=true` su ACA via `az containerapp update --set-env-vars`.
+- `showDisclaimer: 'true'` verificato nel `runtime-config.js` servito.
+- Fix regex runtime-config: `showDisclaimer` spostato prima di `deploymentMode` con trailing comma per evitare mismatch. Ripristinata rimozione accidentale delle righe `DEFAULT_DIRECT_API/MEDIA_BASE_URL`.
+- Banner verificato funzionante su `www.cinebase.it` in finestra anonima.
+- Tutti i file di configurazione aggiornati: `docker-compose.yml`, `.env.docker.example`, `frontend/.env`, `00-variables.example.ps1`, `00-variables.ps1`.
 
 ---
 
