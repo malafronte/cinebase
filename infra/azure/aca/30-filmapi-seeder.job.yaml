@@ -1,0 +1,65 @@
+# CineBase - FASE 10 - FilmApiSeeder ACA Job Manifest
+#
+# Deploy: .\infra\azure\aca\20-deploy-filmapi.ps1
+#
+# Configurazione:
+#   - ACA Job (non container app) con trigger Manual
+#   - One-shot: si avvia su richiesta, termina al completamento del seed
+#   - Usa l'immagine `cinebase-seeder` da ACR
+#   - Stesse variabili DB del backend per connessione a MariaDB interno
+#   - Supporta modalità snapshot (default offline) e live (con TMDB token)
+#
+# Uso dopo il deploy:
+#   az containerapp job start --name filmapi-seeder --resource-group $RG
+#   az containerapp job execution list --name filmapi-seeder --resource-group $RG
+#   az containerapp logs show --name filmapi-seeder --resource-group $RG --container filmapi-seeder
+
+location: ${LOCATION}
+properties:
+  environmentId: ${ENVIRONMENT_ID}
+  configuration:
+    triggerType: Manual
+    replicaTimeout: 1800
+    replicaRetryLimit: 1
+    registries:
+    - server: ${ACR_LOGIN_SERVER}
+      identity: ${MANAGED_IDENTITY_ID}
+    secrets:
+    - name: db-password
+      value: ${DB_USER_PASSWORD}
+  template:
+    containers:
+    - image: ${SEEDER_IMAGE}
+      name: filmapi-seeder
+      env:
+      # --- Database ---
+      - name: DB_HOST
+        value: mariadb
+      - name: DB_PORT
+        value: "3306"
+      - name: DB_NAME
+        value: film-api-db
+      - name: DB_USER
+        value: cinebase
+      - name: DB_PASSWORD
+        secretRef: db-password
+      - name: DB_USE_AUTODETECT
+        value: "false"
+      - name: DB_SERVER_VERSION
+        value: 10.11.0-mariadb
+      - name: DB_STARTUP_MAX_RETRIES
+        value: "10"
+      - name: DB_STARTUP_RETRY_DELAY_SECONDS
+        value: "3"
+      - name: DEFAULT_TICKET_PRICE
+        value: "8.50"
+      # --- Seed ---
+      - name: SEED_SOURCE_MODE
+        value: ${SEED_SOURCE_MODE}
+      - name: SEED_SNAPSHOT_FILE
+        value: /app/data/catalog-snapshot.json
+      - name: TMDB_BEARER_TOKEN
+        value: ${TMDB_BEARER_TOKEN}
+      resources:
+        cpu: 0.5
+        memory: 1.0Gi

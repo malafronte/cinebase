@@ -206,75 +206,202 @@ DB_SERVER_VERSION=10.11.0-mariadb
 
 ## 4. Deploy FilmAPI backend (FASE 10)
 
-### 4.1 Segreti necessari
+### 4.1 Panoramica
+
+FilmAPI viene distribuito come **container app pubblica** accessibile via HTTPS. Il backend effettua bootstrap auto-migrante al primo avvio (migrazioni EF + creazione admin + impostazioni piattaforma), senza dipendere dal job seeder per diventare operativo. La connessione al database avviene via mesh ACA interno (hostname `mariadb`). I media upload sono persistenti su volume Azure Files.
+
+| Caratteristica | Valore |
+|---|---|
+| Immagine | `crcinebaseaca.azurecr.io/filmapi:latest` |
+| Ingress | Esterno, HTTP/HTTPS su porta 8080 |
+| Identity | Managed Identity `AcrPull` per pull da ACR |
+| Repliche | 1 (single-replica iniziale) |
+| Storage | Azure Files `media-uploads` -> `/app/wwwroot/media/covers` |
+| CPU / RAM | 0.5 vCPU / 1.0 GiB |
+| Probe startup | `GET /api/health/live` (max 5 min) |
+| Probe readiness/liveness | `GET /api/health/ready` |
+| Bootstrap | MigrateAsync() -> DataSeeder.SeedAsync() -> ready |
+
+### 4.2 Environment variables e segreti
+
+Il manifest YAML completo è in `infra/azure/aca/20-filmapi.containerapp.yaml`. Riepilogo delle variabili principali:
+
+**Database (connessione a MariaDB interno):**
+| Variabile | Valore | Tipo |
+|---|---|---|
+| `DB_HOST` | `mariadb` | env |
+| `DB_PORT` | `3306` | env |
+| `DB_NAME` | `film-api-db` | env |
+| `DB_USER` | `cinebase` | env |
+| `DB_PASSWORD` | `<password>` | secret |
+| `DB_USE_AUTODETECT` | `false` | env |
+| `DB_SERVER_VERSION` | `10.11.0-mariadb` | env |
+
+**Autenticazione e JWT:**
+| Variabile | Tipo |
+|---|---|
+| `JWT_SECRET` | secret (64 byte generato automaticamente) |
+| `JWT_ISSUER` | env (`CineBaseAPI`) |
+| `JWT_AUDIENCE` | env (`CineBaseWeb`) |
+| `ADMIN_SEED_PASSWORD` | secret (generato automaticamente) |
+
+**URL/CORS (da aggiornare in FASE 11 quando il frontend sarà deployato):**
+| Variabile | Valore corrente |
+|---|---|
+| `FRONTEND_PUBLIC_BASE_URL` | FQDN del backend (placeholder) |
+| `CORS_ALLOWED_ORIGINS` | FQDN del backend (placeholder) |
+
+**Email (placeholder, configurazione reale in FASE 12):**
+| Variabile | Default |
+|---|---|
+| `SMTP_HOST` | vuoto |
+| `SMTP_PORT` | `587` |
+| `SMTP_REQUIRE_AUTH` | `true` |
+| `SMTP_SECURE_SOCKET_OPTIONS` | `StartTls` |
+
+**Integrazioni opzionali (tutte vuote/disabilitate di default):**
+- `TMDB_BEARER_TOKEN`, `STRIPE_*`, `GOOGLE_OAUTH_*`, `MICROSOFT_OAUTH_*`
+
+### 4.3 Deploy
 
 ```powershell
-# Crea i secret per il backend
-az containerapp secret set `
-  --name filmapi `
-  --resource-group $RG `
-  --secrets `
-    jwt-secret="<JWT_SECRET>" `
-    admin-password="<ADMIN_DEFAULT_PASSWORD>"
+# Dry-run (verifica senza creare)
+.\infra\azure\aca\20-deploy-filmapi.ps1 -DryRun
+
+# Deploy reale
+.\infra\azure\aca\20-deploy-filmapi.ps1
+
+# Deploy senza conferme
+.\infra\azure\aca\20-deploy-filmapi.ps1 -SkipConfirmation
+
+# Salta rebuild immagini (se già aggiornate in ACR)
+.\infra\azure\aca\20-deploy-filmapi.ps1 -SkipImageBuild
+
+# Deploy solo backend (salta seeder job)
+.\infra\azure\aca\20-deploy-filmapi.ps1 -SkipSeeder
 ```
 
-### 4.2 Environment variables minime
-
-| Variabile | Descrizione | Esempio |
-|---|---|---|
-| `DB_HOST` | Hostname MariaDB interno | `mariadb` |
-| `DB_PORT` | Porta MariaDB | `3306` |
-| `DB_USER` | Utente applicativo DB | `cinebase_app` |
-| `DB_PASSWORD` | Password utente DB | *(secret)* |
-| `DB_NAME` | Nome database | `film-api-db` |
-| `JWT_SECRET` | Chiave firma JWT | *(secret)* |
-| `FRONTEND_PUBLIC_BASE_URL` | URL pubblico frontend | `https://<frontend-fqdn>` |
-| `CORS_ALLOWED_ORIGINS` | Origini CORS permesse | `https://<frontend-fqdn>` |
-| `SMTP_HOST` | Host SMTP | (mailpit locale o relay reale) |
-| `SMTP_PORT` | Porta SMTP | `587` |
-
-### 4.3 Deploy via YAML manifest
-
-Il manifest YAML è in `infra/azure/aca/20-filmapi.containerapp.yaml` (da creare in FASE 10).
+Lo script:
+1. Carica le variabili da `00-variables.ps1`
+2. Verifica prerequisiti (Az CLI, Docker, login)
+3. Verifica/crea associazione storage `media-uploads`
+4. Genera `JWT_SECRET` (64 byte) e `ADMIN_SEED_PASSWORD` (se non già impostati)
+5. Ricostruisce e pusha le immagini Docker `filmapi` e `cinebase-seeder` su ACR
+6. Genera YAML dai template sostituendo i placeholder
+7. Crea o aggiorna la container app `filmapi` e il job `filmapi-seeder`
+8. Attende che `filmapi` risulti `Running`
+9. Salva le nuove variabili in `00-variables.ps1`
 
 ### 4.4 Verifica
 
 ```powershell
-# Health endpoint
+$RG = "rg-cinebase-aca"
 $FILMAPI_FQDN = (az containerapp show --name filmapi --resource-group $RG --query properties.configuration.ingress.fqdn -o tsv)
+
+# Health endpoint
 curl "https://$FILMAPI_FQDN/api/health/ready"
+# Output atteso: 200 OK
+
 curl "https://$FILMAPI_FQDN/api/health/live"
+# Output atteso: 200 OK
 
-# Provider list (deve mostrare solo provider configurati)
+# Provider list (deve essere vuota se OAuth non configurato)
 curl "https://$FILMAPI_FQDN/api/auth/external/providers"
+# Output atteso: []
 
-# Log
+# Login admin (dopo bootstrap)
+# Usa ADMIN_SEED_PASSWORD da 00-variables.ps1
+
+# Log in tempo reale
 az containerapp logs show --name filmapi --resource-group $RG --follow
+
+# Stato container app
+az containerapp show --name filmapi --resource-group $RG --query properties.runningStatus -o tsv
 ```
 
 ---
 
 ## 5. Deploy seeder job (FASE 10)
 
-### 5.1 Esecuzione job
+### 5.1 Panoramica
+
+Il seeder viene distribuito come **ACA Job** (non container app continua) con trigger `Manual`. Usa l'immagine `cinebase-seeder` da ACR e le stesse variabili di connessione DB del backend. Supporta due modalità di seed, selezionabili via env `SEED_SOURCE_MODE`:
+
+| Modalità | Descrizione | Richiede |
+|---|---|---|
+| `snapshot` (default) | Seed offline da catalogo JSON committato | Nessun token |
+| `live` | Seed da TMDB con metadati reali | `TMDB_BEARER_TOKEN` |
+
+| Caratteristica | Valore |
+|---|---|
+| Immagine | `crcinebaseaca.azurecr.io/cinebase-seeder:latest` |
+| Tipo | ACA Job (Manuale) |
+| Timeout | 30 minuti (`replicaTimeout: 1800`) |
+| Retry | 1 (`replicaRetryLimit: 1`) |
+| CPU / RAM | 0.5 vCPU / 1.0 GiB |
+| Identity | Managed Identity `AcrPull` per pull da ACR |
+
+Il manifest YAML è in `infra/azure/aca/30-filmapi-seeder.job.yaml`.
+
+### 5.2 Esecuzione job
 
 ```powershell
-# Il job viene creato come ACA Job, non come container app continua
-# Una volta creato, si avvia:
+$RG = "rg-cinebase-aca"
+
+# Avvia il job seeder
 az containerapp job start --name filmapi-seeder --resource-group $RG
 
-# Monitora esecuzione
-az containerapp job execution list --name filmapi-seeder --resource-group $RG
+# Monitora le esecuzioni del job
+az containerapp job execution list --name filmapi-seeder --resource-group $RG --output table
 
-# Log del job
-az containerapp logs show --name filmapi-seeder --resource-group $RG --container filmapi-seeder
+# Log dell'ultima esecuzione
+az containerapp logs show --name filmapi-seeder --resource-group $RG --container filmapi-seeder --tail 100
+
+# Log in tempo reale durante l'esecuzione
+az containerapp logs show --name filmapi-seeder --resource-group $RG --container filmapi-seeder --follow
 ```
 
-### 5.2 Verifica catalogo
+### 5.3 Esecuzione in modalità live (TMDB)
+
+Per eseguire il seed live con dati TMDB reali:
+
+```powershell
+$RG = "rg-cinebase-aca"
+
+# Aggiorna il secret con il token TMDB
+az containerapp job secret set `
+  --name filmapi-seeder `
+  --resource-group $RG `
+  --secrets tmdb-token="<TUO_TMDB_BEARER_TOKEN>"
+
+# Aggiorna le env var del job per usare modalità live
+az containerapp job update `
+  --name filmapi-seeder `
+  --resource-group $RG `
+  --set-env-vars `
+    SEED_SOURCE_MODE=live `
+    TMDB_BEARER_TOKEN=secretref:tmdb-token
+
+# Avvia il job
+az containerapp job start --name filmapi-seeder --resource-group $RG
+```
+
+### 5.4 Verifica catalogo
 
 ```powershell
 $FILMAPI_FQDN = (az containerapp show --name filmapi --resource-group $RG --query properties.configuration.ingress.fqdn -o tsv)
-curl "https://$FILMAPI_FQDN/api/films" | ConvertFrom-Json | Measure-Object | Select-Object -ExpandProperty Count
+
+# Conta film (dovrebbe essere 50 dopo seed snapshot)
+curl "https://$FILMAPI_FQDN/api/films?pageSize=1" | ConvertFrom-Json | Select-Object totalCount
+
+# Conta cinema (dovrebbe essere 20 dopo seed)
+curl "https://$FILMAPI_FQDN/api/cinema?pageSize=1" | ConvertFrom-Json | Select-Object totalCount
+```
+
+### 5.5 Rimozione job (se necessario)
+
+```powershell
+az containerapp job delete --name filmapi-seeder --resource-group $RG --yes
 ```
 
 ---

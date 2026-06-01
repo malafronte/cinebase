@@ -1,0 +1,228 @@
+# CineBase - FASE 10 - FilmAPI Container App Manifest
+#
+# Deploy: .\infra\azure\aca\20-deploy-filmapi.ps1
+#
+# Configurazione:
+#   - Container app pubblica (HTTPS via ingress esterno)
+#   - Pull immagini da ACR via Managed Identity (`AcrPull`)
+#   - Volume persistente Azure Files per upload media (share media-uploads)
+#   - Probe HTTP su /api/health/ready (readiness/liveness) e /api/health/live (startup)
+#   - Bootstrap auto-migrante: il backend applica migrazioni EF e crea admin/settings
+#     al primo avvio, indipendentemente dal job seeder
+#   - Connessione a MariaDB interno via hostname `mariadb` (mesh ACA)
+
+location: ${LOCATION}
+properties:
+  environmentId: ${ENVIRONMENT_ID}
+  configuration:
+    activeRevisionsMode: Single
+    ingress:
+      external: true
+      targetPort: 8080
+      transport: auto
+      allowInsecure: false
+    registries:
+    - server: ${ACR_LOGIN_SERVER}
+      identity: ${MANAGED_IDENTITY_ID}
+    secrets:
+    - name: jwt-secret
+      value: ${JWT_SECRET}
+    - name: admin-seed-password
+      value: ${ADMIN_SEED_PASSWORD}
+    - name: db-password
+      value: ${DB_USER_PASSWORD}
+    - name: smtp-password
+      value: ${SMTP_PASSWORD_SECRET}
+    - name: stripe-secret
+      value: ${STRIPE_SECRET}
+    - name: google-oauth-secret
+      value: ${GOOGLE_OAUTH_SECRET}
+    - name: microsoft-oauth-secret
+      value: ${MICROSOFT_OAUTH_SECRET}
+    - name: stripe-webhook-secret
+      value: ${STRIPE_WEBHOOK_SECRET}
+  template:
+    containers:
+    - image: ${FILMAPI_IMAGE}
+      name: filmapi
+      env:
+      # --- Database ---
+      - name: DB_HOST
+        value: mariadb
+      - name: DB_PORT
+        value: "3306"
+      - name: DB_NAME
+        value: film-api-db
+      - name: DB_USER
+        value: cinebase
+      - name: DB_PASSWORD
+        secretRef: db-password
+      - name: DB_USE_AUTODETECT
+        value: "false"
+      - name: DB_SERVER_VERSION
+        value: 10.11.0-mariadb
+      - name: DB_STARTUP_MAX_RETRIES
+        value: "20"
+      - name: DB_STARTUP_RETRY_DELAY_SECONDS
+        value: "5"
+      # --- ASPNET Core ---
+      - name: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - name: ASPNETCORE_URLS
+        value: http://+:8080
+      # --- JWT ---
+      - name: JWT_SECRET
+        secretRef: jwt-secret
+      - name: JWT_ISSUER
+        value: CineBaseAPI
+      - name: JWT_AUDIENCE
+        value: CineBaseWeb
+      - name: JWT_ACCESS_TOKEN_EXPIRY_MINUTES
+        value: "15"
+      - name: JWT_REFRESH_TOKEN_EXPIRY_DAYS
+        value: "7"
+      # --- Admin seed ---
+      - name: ADMIN_SEED_EMAIL
+        value: admin@cinebase.it
+      - name: ADMIN_SEED_PASSWORD
+        secretRef: admin-seed-password
+      # --- Pricing ---
+      - name: DEFAULT_TICKET_PRICE
+        value: "8.50"
+      - name: DEFAULT_COVER_IMAGE_PATH
+        value: /media/defaults/cover-default.jpg
+      # --- URL / CORS ---
+      - name: FRONTEND_PUBLIC_BASE_URL
+        value: ${FRONTEND_PUBLIC_BASE_URL}
+      - name: CORS_ALLOWED_ORIGINS
+        value: ${CORS_ALLOWED_ORIGINS}
+      - name: TICKET_VALIDATION_BASE_URL
+        value: /admin/biglietti/validazione
+      # --- Email (SMTP reale da configurare in FASE 12) ---
+      - name: LOCAL_EMAIL_VERIFICATION_ENFORCED_SINCE_UTC
+        value: 2026-05-19T00:00:00Z
+      - name: SMTP_HOST
+        value: ${SMTP_HOST}
+      - name: SMTP_PORT
+        value: "${SMTP_PORT}"
+      - name: SMTP_USER
+        value: ${SMTP_USER}
+      - name: SMTP_PASSWORD
+        secretRef: smtp-password
+      - name: SMTP_FROM_EMAIL
+        value: ${SMTP_FROM_EMAIL}
+      - name: SMTP_FROM_NAME
+        value: CineBase
+      - name: SMTP_REQUIRE_AUTH
+        value: "${SMTP_REQUIRE_AUTH}"
+      - name: SMTP_SECURE_SOCKET_OPTIONS
+        value: ${SMTP_SECURE_SOCKET_OPTIONS}
+      # --- TMDB (opzionale) ---
+      - name: TMDB_BEARER_TOKEN
+        value: ${TMDB_BEARER_TOKEN}
+      # --- Stripe (opzionale) ---
+      - name: STRIPE_SECRET_API_KEY
+        secretRef: stripe-secret
+      - name: STRIPE_PUBLISHABLE_API_KEY
+        value: ${STRIPE_PUBLISHABLE_API_KEY}
+      - name: STRIPE_WEBHOOK_SECRET
+        secretRef: stripe-webhook-secret
+      # --- OAuth Google (opzionale) ---
+      - name: GOOGLE_OAUTH_CLIENT_ID
+        value: ${GOOGLE_OAUTH_CLIENT_ID}
+      - name: GOOGLE_OAUTH_CLIENT_SECRET
+        secretRef: google-oauth-secret
+      - name: GOOGLE_OAUTH_REDIRECT_URI
+        value: ${GOOGLE_OAUTH_REDIRECT_URI}
+      - name: GOOGLE_REQUIRE_EMAIL_VERIFIED
+        value: "true"
+      # --- OAuth Microsoft (opzionale) ---
+      - name: MICROSOFT_OAUTH_CLIENT_ID
+        value: ${MICROSOFT_OAUTH_CLIENT_ID}
+      - name: MICROSOFT_OAUTH_CLIENT_SECRET
+        secretRef: microsoft-oauth-secret
+      - name: MICROSOFT_OAUTH_REDIRECT_URI
+        value: ${MICROSOFT_OAUTH_REDIRECT_URI}
+      - name: MICROSOFT_AUTHORITY
+        value: ${MICROSOFT_AUTHORITY}
+      - name: MICROSOFT_REQUIRE_EMAIL_CLAIM
+        value: "true"
+      # --- Rate limiting ---
+      - name: LOGIN_RATE_LIMIT_PERMITS
+        value: "10"
+      - name: LOGIN_RATE_LIMIT_WINDOW_SECONDS
+        value: "60"
+      - name: FORGOT_PASSWORD_RATE_LIMIT_PERMITS
+        value: "3"
+      - name: FORGOT_PASSWORD_RATE_LIMIT_WINDOW_SECONDS
+        value: "300"
+      # --- Token TTL ---
+      - name: EMAIL_VERIFICATION_TOKEN_TTL_MINUTES
+        value: "1440"
+      - name: PASSWORD_RESET_TOKEN_TTL_MINUTES
+        value: "30"
+      - name: SET_PASSWORD_TOKEN_TTL_MINUTES
+        value: "60"
+      - name: ADMIN_INVITE_TOKEN_TTL_HOURS
+        value: "24"
+      - name: AUTH_EXTERNAL_STATE_TTL_MINUTES
+        value: "10"
+      - name: AUTH_EXTERNAL_EXCHANGE_TTL_MINUTES
+        value: "2"
+      - name: ACCOUNT_DELETION_TOKEN_TTL_MINUTES
+        value: "60"
+      # --- Versioni legali ---
+      - name: PRIVACY_POLICY_VERSION
+        value: 2026-05-10-draft-01
+      - name: TERMS_CONDITIONS_VERSION
+        value: 2026-05-10-draft-01
+      - name: COOKIE_POLICY_VERSION
+        value: 2026-05-10-draft-01
+      - name: LEGAL_DPO_ENABLED
+        value: "false"
+      # --- Cleanup intervals ---
+      - name: HOLD_CLEANUP_INTERVAL_MINUTES
+        value: "5"
+      - name: HOLD_TTL_MINUTES
+        value: "10"
+      - name: REFRESH_TOKEN_CLEANUP_INTERVAL_MINUTES
+        value: "30"
+      resources:
+        cpu: 0.5
+        memory: 1.0Gi
+      volumeMounts:
+      - volumeName: media-uploads
+        mountPath: /app/wwwroot/media/covers
+      probes:
+      - type: Startup
+        httpGet:
+          path: /api/health/live
+          port: 8080
+          scheme: HTTP
+        initialDelaySeconds: 10
+        periodSeconds: 5
+        timeoutSeconds: 5
+        failureThreshold: 60
+      - type: Liveness
+        httpGet:
+          path: /api/health/ready
+          port: 8080
+          scheme: HTTP
+        periodSeconds: 30
+        timeoutSeconds: 5
+        failureThreshold: 3
+      - type: Readiness
+        httpGet:
+          path: /api/health/ready
+          port: 8080
+          scheme: HTTP
+        periodSeconds: 10
+        timeoutSeconds: 5
+        failureThreshold: 3
+    volumes:
+    - name: media-uploads
+      storageType: AzureFile
+      storageName: mediauploads
+    scale:
+      minReplicas: 1
+      maxReplicas: 1

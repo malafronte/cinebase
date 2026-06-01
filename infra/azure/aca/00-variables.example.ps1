@@ -67,3 +67,31 @@ $IMAGE_TAG = "latest"
 # Dopo il deploy, lo script le salva in 00-variables.ps1.
 $MARIADB_ROOT_PASSWORD = ""
 $MARIADB_USER_PASSWORD = ""
+
+# =============================================================================
+# FILMAPI E SEEDER CREDENZIALI (FASE 10)
+# =============================================================================
+# Generate automaticamente da 20-deploy-filmapi.ps1.
+# Dopo il deploy, lo script le salva in 00-variables.ps1.
+$JWT_SECRET = ""
+$ADMIN_SEED_PASSWORD = ""
+
+# =============================================================================
+# SMTP (FASE 10 - placeholder, configurazione reale in FASE 12)
+# =============================================================================
+# Lasciare vuoti per default (backend parte senza inviare email).
+# In FASE 12 valorizzare con credenziali SMTP reali.
+$SMTP_HOST = ""
+$SMTP_PORT = "587"
+$SMTP_USER = ""
+$SMTP_PASSWORD_SECRET = ""
+$SMTP_FROM_EMAIL = "noreply@cinebase.it"
+$SMTP_REQUIRE_AUTH = "true"
+$SMTP_SECURE_SOCKET_OPTIONS = "StartTls"
+
+# =============================================================================
+# SEED (FASE 10)
+# =============================================================================
+# "snapshot" = offline (default, non richiede token TMDB)
+# "live"     = da TMDB (richiede TMDB_BEARER_TOKEN)
+$SEED_SOURCE_MODE = "snapshot"

@@ -49,7 +49,7 @@ Portare CineBase a uno stato in cui:
 | FASE 7.1 - Devcontainer e workflow VS Code container-first | **Completata** | Devcontainer condiviso, task/launch VS Code versionati, override `docker-compose.e2e.yml` con Playwright containerizzato same-site e tutorial completo aggiornato; validati stack E2E, smoke FASE 7 containerizzato e toolchain del devcontainer |
 | FASE 8 - Infrastruttura Azure di base | **Completata** | Resource group, ACR, Managed Identity, Log Analytics, ACA Environment, Storage Account, Azure Files creati; 3 immagini Docker pushate su ACR |
 | FASE 9 - MariaDB su ACA | **Completata** | Container app interna `mariadb`, TCP 3306, storage Azure Files `/var/lib/mysql`, MariaDB 10.11, DB `film-api-db`, utente `cinebase`, probe TCP, single replica. Verificato: running, internal-only, persistenza dopo restart |
-| FASE 10 - FilmAPI e seeder su ACA | **Da avviare** | Backend pubblico, job seeder, secret mapping, media share, probe e bootstrap verificabile |
+| FASE 10 - FilmAPI e seeder su ACA | **In corso** | Backend pubblico, job seeder, secret mapping, media share, probe e bootstrap verificabile |
 | FASE 11 - Frontend su ACA | **Da avviare** | Frontend pubblico con `runtime-config.js` coerente con backend ACA e header verificabili |
 | FASE 12 - Dominio, email, OAuth e Stripe su ACA | **Da avviare** | Dominio personalizzato, certificati, SMTP reale, redirect OAuth, webhook Stripe |
 | FASE 13 - Test e verifica finale ACA | **Da avviare** | Test E2E, resilienza, persistenza, osservabilità e checklist finale |
