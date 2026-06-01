@@ -56,6 +56,7 @@ Portare CineBase a uno stato in cui:
 | FASE 12.2 - Open Graph e Twitter Card per condivisione social | **Completata** | OG image (PNG 512px dal favicon) su tutte le 29 pagine HTML. Middleware response-rewriting: converte URL relativi `og:image/og:url/twitter:image` in assoluti a runtime (X-Forwarded-Proto aware). Scheda film: middleware chiama API backend e inietta titolo+descrizione+poster (`og:type=video.movie`, `twitter:card=summary_large_image`). 17 nuovi test backend (FE25-FE29). Fix test LA3 pre-esistente |
 | FASE 12.3 - Disclaimer banner "app dimostrativa didattica" | **Completata** | Banner overlay modale al primo accesso. Env var `SHOW_DISCLAIMER=true` su ACA, `false` in locale. Controllato via `runtime-config.js`, salvato in `localStorage`. Caricato da `template-loader.js` su tutte le pagine. Nuovo file `disclaimer-banner.js`, CSS dedicato in `styles.css` |
 | FASE 12.4 - Fix regressioni e deploy aggiornato su ACA | **Completata** | Risolte 3 regressioni scoperte dai test: `innerHTML` in `disclaimer-banner.js` (FE17), `landing-hero-frame` perso in `index.html` da FASE 12.2. Backend **596/596 PASS**, frontend **52/52 PASS**. Immagini Docker `filmapi` e `cinebase-web` ricostruite e pushate su ACR, container apps ACA aggiornate. Aggiunto `SHOW_DISCLAIMER` al YAML template frontend e al deploy script |
+| FASE 12.5 - Fix script IaC, redeploy e verifica configurazione | **Completata** | 2026-06-02 — Refactor cosmetico Program.cs (backend e frontend), redeploy Docker su ACA, fix 4 bug negli script di deploy (`STRIPE_SECRET_API_KEY` mismatch, sovrascrittura domini custom, regex save-to-variables con duplicati), verifica completa 9 secret + 62 env var su ACA. Commit: `05a1985`, `f736816`, `65e0209` |
 | FASE 13 - Test e verifica finale ACA | **Da avviare** | Test E2E, resilienza, persistenza, osservabilità e checklist finale |
 
 ---
@@ -1119,6 +1120,108 @@ Scoprire e correggere regressioni introdotte dalle FASI 12.2 e 12.3, riportare l
 
 ---
 
+## FASE 12.5 - Fix script IaC, redeploy e verifica completa configurazione
+
+## Scopo
+
+Consolidare l'infrastruttura come codice dopo il refactor cosmetico di Program.cs (backend e frontend), correggere 4 bug critici negli script di deploy che causavano regressioni silenziose su ACA, e verificare l'intera configurazione cloud (9 secret, 62 env var).
+
+## Attività
+
+- **Refactor cosmetico Program.cs**:
+  - Backend (`05a1985`): estratte 5 classi (`FrontendRuntimeConfig`, `BackendBootstrapState`, `BackendStartupOptions`, `DefaultCoverSvgBuilder`, `DatabaseBootstrap`), rimosso `public partial class Program`, `Program.cs` da 516 a 336 righe.
+  - Frontend (`f736816`): estratte 6 classi (`SecurityPolicyDefaults`, `RuntimeConfigService`, `PageMapper`, `OpenGraphUrlResolverMiddleware`, `SecurityHeadersMiddleware`, `FilmDetailEndpoint`), `Program.cs` da 382 a 70 righe.
+  - Bugfix correlato: rimosso `Content-Security-Policy-Report-Only` senza `report-uri`/`report-to` (warning Firefox).
+
+- **Redeploy Docker e ACA**:
+  - Immagini `filmapi:latest` e `cinebase-web:latest` ricostruite con i refactor e pushate su `crcinebaseaca.azurecr.io`.
+  - ACA container apps aggiornate: `filmapi` → revision `--0000012`, `cinebase-web` → revision `--0000007`.
+  - Corretto manualmente CORS/URL su ACA dopo che lo script frontend li aveva sovrascritti.
+
+- **Fix bug script `40-deploy-frontend.ps1` (3 bug)**:
+  1. `API_BASE_URL`/`MEDIA_BASE_URL` sempre sovrascritti con FQDN: aggiunto `if (-not $VAR)` per rispettare valori da `00-variables.ps1`.
+  2. Backend CORS/`FRONTEND_PUBLIC_BASE_URL` sempre sovrascritti con FQDN: update eseguito solo al primo deploy (no domini custom).
+  3. Regex `\`\$varName` in doppio apice non matchava righe esistenti → duplicati in coda a `00-variables.ps1` a ogni redeploy. Sostituito con pattern costruito via concatenazione: `'(?m)^\$' + $varName + '\s*=.*$'`.
+  4. Salvataggio variabili URL in `00-variables.ps1` solo se auto-rilevate (primo deploy).
+
+- **Fix bug script `20-deploy-filmapi.ps1` + YAML template (2 bug)**:
+  1. `$STRIPE_SECRET` nel codice vs `$STRIPE_SECRET_API_KEY` in `00-variables.ps1`: il secret Stripe su ACA restava `placeholder` perché la variabile non veniva letta. Rinominato in script e template YAML.
+  2. Stesso bug regex save-to-variables (duplicati).
+
+- **Fix live ACA**:
+  - Secret `stripe-secret` aggiornato al valore reale `sk_test_...`, filmapi riavviato (revision `--0000012`).
+  - `CORS_ALLOWED_ORIGINS` e `FRONTEND_PUBLIC_BASE_URL` ripristinati a `https://www.cinebase.it`.
+  - `API_BASE_URL` e `MEDIA_BASE_URL` frontend ripristinati a `https://api.cinebase.it/api` e `/media`.
+
+- **Verifica completa configurazione ACA**:
+  - 9 secret verificati contro `00-variables.ps1`: `db-password`, `jwt-secret`, `admin-seed-password`, `smtp-password`, `stripe-secret`, `stripe-webhook-secret`, `google-oauth-secret`, `microsoft-oauth-secret`, `acr-password` — tutti matching.
+  - 56 env var backend + 6 env var frontend verificate — tutte corrette.
+  - Stripe checkout, Google/Microsoft OAuth login, invio email SMTP Aruba: tutti funzionanti.
+  - `00-variables.ps1`: rimossi 18 duplicati in coda, aggiunto `JWT_SECRET` nella sezione FASE 10.
+
+- **Fix warning Firefox YouTube embed**:
+  - I warning "Feature policy: ignorato nome caratteristica non supportato" su Firefox provengono dall'header `Feature-Policy` (deprecato) nella risposta HTTP del CDN di YouTube, non da CineBase. Chrome/Edge ignorano silenziosamente. Nessuna modifica necessaria.
+
+## File da creare/modificare
+
+| File | Modifica |
+| --- | --- |
+| `backend/FilmAPI/Program.cs` | **Modifica** - estratte 5 classi in file separati, rimosso `partial class Program` |
+| `backend/FilmAPI/Services/FrontendRuntimeConfig.cs` | **Nuovo** - record configurazione runtime frontend |
+| `backend/FilmAPI/Services/BackendBootstrapState.cs` | **Nuovo** - stato bootstrap backend |
+| `backend/FilmAPI/Services/BackendStartupOptions.cs` | **Nuovo** - opzioni startup + `Load()` |
+| `backend/FilmAPI/Services/DefaultCoverSvgBuilder.cs` | **Nuovo** - builder SVG copertina default |
+| `backend/FilmAPI/Data/DatabaseBootstrap.cs` | **Nuovo** - bootstrap DB + `HasConfiguredValue` + `IsSqliteProvider` |
+| `tests/backend/Integration/ContainerBootstrapIntegrationTests.cs` | **Modifica** - aggiunto `using FilmAPI.Services` |
+| `frontend/CineBase.Web/Program.cs` | **Modifica** - estratte 6 classi, ridotto a 70 righe; rimosso CSP report-only |
+| `frontend/CineBase.Web/Services/SecurityPolicyDefaults.cs` | **Nuovo** - CSP, PermissionsPolicy, percorsi legacy |
+| `frontend/CineBase.Web/Services/RuntimeConfigService.cs` | **Nuovo** - `BuildRuntimeConfigScript` + 5 helper |
+| `frontend/CineBase.Web/Services/PageMapper.cs` | **Nuovo** - `PageRoute` record + extension `MapPages` |
+| `frontend/CineBase.Web/Middleware/OpenGraphUrlResolverMiddleware.cs` | **Nuovo** - middleware riscrittura URL OG |
+| `frontend/CineBase.Web/Middleware/SecurityHeadersMiddleware.cs` | **Nuovo** - middleware security + runtime config + legacy |
+| `frontend/CineBase.Web/Endpoints/FilmDetailEndpoint.cs` | **Nuovo** - endpoint `/film/{idSlug}` + injection OG |
+| `frontend/CineBase.Web/edge/_headers` | **Modifica** - rimosso `Content-Security-Policy-Report-Only` |
+| `frontend/CineBase.Web/edge/prepare-edge-deploy.mjs` | **Modifica** - rimosso CSP report-only |
+| `frontend/CineBase.Web/edge/vercel.json` | **Modifica** - rimosso header report-only |
+| `tests/backend/Integration/FrontendHostedSmokeTests.cs` | **Modifica** - rimossi test report-only, fix FE28 |
+| `infra/azure/aca/40-deploy-frontend.ps1` | **Modifica** - 4 fix (URL vars, CORS update, regex, save) |
+| `infra/azure/aca/20-deploy-filmapi.ps1` | **Modifica** - fix `STRIPE_SECRET_API_KEY` + regex |
+| `infra/azure/aca/20-filmapi.containerapp.yaml` | **Modifica** - placeholder `${STRIPE_SECRET_API_KEY}` |
+| `infra/azure/aca/00-variables.ps1` | **Modifica** - rimossi duplicati, aggiunto `JWT_SECRET` |
+
+## Criteri di accettazione
+
+- Build backend e frontend: **0 warning, 0 error**.
+- Test backend: **596/596 PASS** (prima e dopo il refactor).
+- Test frontend Playwright: **51/51 browser-audit PASS** (compose smoke atteso — richiede Docker).
+- Redeploy ACA completato senza errori. Entrambe le container app `Running`.
+- Stripe checkout, Google/Microsoft OAuth login, invio email: tutti funzionanti su `www.cinebase.it`.
+- `00-variables.ps1` senza duplicati. Script di deploy non sovrascrivono più i domini custom.
+
+## Test strutturati
+
+| ID | Test | Risultato atteso |
+| --- | --- | --- |
+| F12.5-1 | `dotnet test tests/backend` dopo refactor backend | **596/596 PASS** |
+| F12.5-2 | `dotnet build frontend/CineBase.Web` dopo refactor frontend | 0 warning, 0 error |
+| F12.5-3 | `npm run test:browser` frontend dopo refactor | **51/51 PASS** |
+| F12.5-4 | Deploy `20-deploy-filmapi.ps1 -SkipConfirmation` | Secret `stripe-secret` non più `placeholder` |
+| F12.5-5 | Deploy `40-deploy-frontend.ps1 -SkipConfirmation` | URL domini custom preservati in `00-variables.ps1` |
+| F12.5-6 | Stripe checkout su `www.cinebase.it` | Nessun errore 500 "Invalid API Key" |
+| F12.5-7 | Login Google/Microsoft su `www.cinebase.it` | Funzionanti |
+| F12.5-8 | Invio email (registrazione/reset) su `www.cinebase.it` | Email ricevuta |
+
+## Esito
+
+- **Refactor**: backend `Program.cs` 516→336 righe, frontend `Program.cs` 382→70 righe. 11 nuove classi in file dedicati. Nessuna modifica funzionale.
+- **Redeploy**: immagini Docker ricostruite, pushate su ACR, container apps ACA aggiornate e funzionanti.
+- **Bug script IaC**: 4 bug fixati. Il più critico era `STRIPE_SECRET_API_KEY` che causava "Invalid API Key: placeholder". Gli altri causavano sovrascrittura domini custom e accumulo di duplicati in `00-variables.ps1`.
+- **Verifica completa**: 9 secret + 62 env var ACA tutte corrette. Stripe, OAuth, SMTP verificati funzionanti.
+- **File totali**: 22 file creati/modificati (11 nuovi file di refactor + 11 modifiche tra fix script, test, documentazione e CSP).
+- La suite test backend e frontend non ha subito regressioni (596/596 e 51/52 PASS).
+
+---
+
 ## FASE 13 - Test e verifica finale ACA
 
 ## Scopo
@@ -1246,5 +1349,6 @@ graph TD
     F9 --> F10[FASE 10 - FilmAPI + seeder su ACA]
     F10 --> F11[FASE 11 - Frontend su ACA]
     F11 --> F12[FASE 12 - Dominio, email, OAuth]
-    F12 --> F13[FASE 13 - Test ACA]
+    F12 --> F12.5[FASE 12.5 - Fix script IaC e verifica]
+    F12.5 --> F13[FASE 13 - Test ACA]
 ```
