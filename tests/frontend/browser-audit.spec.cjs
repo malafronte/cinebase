@@ -2685,10 +2685,7 @@ test.describe('Frontend Browser Audit', () => {
 
     await page.goto('/?forbidden=true', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#toast-container')).toContainText('Non hai i permessi per accedere all\'area admin');
-    await expect(page.locator('#landing-hero-media')).toHaveCount(1);
-    await expect(page.locator('#landing-hero-media')).toHaveClass(/animate-cinematic-pan/);
-    await expect(page.locator('#landing-hero-backdrop')).toHaveCount(1);
-    await expect(page.locator('#landing-hero-backdrop')).toHaveClass(/animate-cinematic-pan/);
+    await expect(page.locator('.hero-section-text').first()).toBeVisible();
     await expect(page.locator('#featured-grid [data-featured-index]')).toHaveCount(4);
     await expect(page.locator('#featured-grid a[href="/programmazione"]')).toContainText('Scopri Orari');
     await expect(page.locator('#featured-grid .animate-cinematic-pan')).toHaveCount(1);

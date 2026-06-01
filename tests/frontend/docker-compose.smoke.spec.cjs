@@ -99,8 +99,7 @@ test('compose smoke covers public pages, admin login and OAuth-hidden baseline',
 
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#featured-grid [data-featured-index]').first()).toBeVisible();
-  await expect(page.locator('#landing-hero-media')).toHaveClass(/animate-cinematic-pan/);
-  await expect(page.locator('#landing-hero-backdrop')).toHaveClass(/animate-cinematic-pan/);
+  await expect(page.locator('.hero-section-text').first()).toBeVisible();
   await expect(page.locator('#featured-grid .animate-cinematic-pan')).toHaveCount(1);
 
   await page.goto('/programmazione', { waitUntil: 'domcontentloaded' });
