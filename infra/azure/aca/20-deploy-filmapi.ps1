@@ -199,30 +199,30 @@ if (-not $ADMIN_SEED_PASSWORD) {
 }
 
 # SMTP - placeholder values, real config in FASE 12
-if (-not $SMTP_HOST) { $SMTP_HOST = "" }
+if (-not $SMTP_HOST) { $SMTP_HOST = "placeholder" }
 if (-not $SMTP_PORT) { $SMTP_PORT = "587" }
-if (-not $SMTP_USER) { $SMTP_USER = "" }
-if (-not $SMTP_PASSWORD_SECRET) { $SMTP_PASSWORD_SECRET = "" }
+if (-not $SMTP_USER) { $SMTP_USER = "placeholder" }
+if (-not $SMTP_PASSWORD_SECRET) { $SMTP_PASSWORD_SECRET = "placeholder" }
 if (-not $SMTP_FROM_EMAIL) { $SMTP_FROM_EMAIL = "noreply@cinebase.it" }
 if (-not $SMTP_REQUIRE_AUTH) { $SMTP_REQUIRE_AUTH = "true" }
 if (-not $SMTP_SECURE_SOCKET_OPTIONS) { $SMTP_SECURE_SOCKET_OPTIONS = "StartTls" }
 
-# Stripe - placeholder
-if (-not $STRIPE_SECRET) { $STRIPE_SECRET = "" }
-if (-not $STRIPE_PUBLISHABLE_API_KEY) { $STRIPE_PUBLISHABLE_API_KEY = "" }
-if (-not $STRIPE_WEBHOOK_SECRET) { $STRIPE_WEBHOOK_SECRET = "" }
+# Stripe - placeholder (non-empty dummy per ACA; il backend gestisce valori vuoti/mancanti)
+if (-not $STRIPE_SECRET) { $STRIPE_SECRET = "placeholder" }
+if (-not $STRIPE_PUBLISHABLE_API_KEY) { $STRIPE_PUBLISHABLE_API_KEY = "placeholder" }
+if (-not $STRIPE_WEBHOOK_SECRET) { $STRIPE_WEBHOOK_SECRET = "placeholder" }
 
-# OAuth - placeholder
+# OAuth - placeholder (env vuoti = provider non esposti; secret "placeholder" per ACA)
 if (-not $GOOGLE_OAUTH_CLIENT_ID) { $GOOGLE_OAUTH_CLIENT_ID = "" }
-if (-not $GOOGLE_OAUTH_SECRET) { $GOOGLE_OAUTH_SECRET = "" }
+if (-not $GOOGLE_OAUTH_SECRET) { $GOOGLE_OAUTH_SECRET = "placeholder" }
 if (-not $GOOGLE_OAUTH_REDIRECT_URI) { $GOOGLE_OAUTH_REDIRECT_URI = "" }
 if (-not $MICROSOFT_OAUTH_CLIENT_ID) { $MICROSOFT_OAUTH_CLIENT_ID = "" }
-if (-not $MICROSOFT_OAUTH_SECRET) { $MICROSOFT_OAUTH_SECRET = "" }
+if (-not $MICROSOFT_OAUTH_SECRET) { $MICROSOFT_OAUTH_SECRET = "placeholder" }
 if (-not $MICROSOFT_OAUTH_REDIRECT_URI) { $MICROSOFT_OAUTH_REDIRECT_URI = "" }
 if (-not $MICROSOFT_AUTHORITY) { $MICROSOFT_AUTHORITY = "" }
 
 # TMDB - placeholder
-if (-not $TMDB_BEARER_TOKEN) { $TMDB_BEARER_TOKEN = "" }
+if (-not $TMDB_BEARER_TOKEN) { $TMDB_BEARER_TOKEN = "placeholder" }
 
 # Seed
 if (-not $SEED_SOURCE_MODE) { $SEED_SOURCE_MODE = "snapshot" }
@@ -353,6 +353,20 @@ if (-not $SkipImageBuild) {
 }
 
 # =============================================================================
+# ACR ADMIN CREDENTIALS (per pull immagini da ACR)
+# =============================================================================
+Write-Info "Recupero credenziali ACR admin..."
+if (-not $DryRun) {
+    $acrCreds = az acr credential show --name $ACR_NAME --resource-group $RESOURCE_GROUP 2>&1 | ConvertFrom-Json
+    $ACR_USERNAME = $acrCreds.username
+    $ACR_PASSWORD = $acrCreds.passwords[0].value
+    Write-Info "ACR username: $ACR_USERNAME"
+} else {
+    $ACR_USERNAME = $ACR_NAME
+    $ACR_PASSWORD = "placeholder-acr-password"
+}
+
+# =============================================================================
 # GENERA YAML - FILMAPI
 # =============================================================================
 $YAML_FILMAPI_TEMPLATE = Join-Path $PSScriptRoot "20-filmapi.containerapp.yaml"
@@ -364,7 +378,8 @@ $yamlContent = Get-Content -Raw -LiteralPath $YAML_FILMAPI_TEMPLATE
 $yamlContent = $yamlContent.Replace('${LOCATION}', $LOCATION)
 $yamlContent = $yamlContent.Replace('${ENVIRONMENT_ID}', $ENVIRONMENT_ID)
 $yamlContent = $yamlContent.Replace('${ACR_LOGIN_SERVER}', $ACR_LOGIN_SERVER)
-$yamlContent = $yamlContent.Replace('${MANAGED_IDENTITY_ID}', $MANAGED_IDENTITY_ID)
+$yamlContent = $yamlContent.Replace('${ACR_USERNAME}', $ACR_USERNAME)
+$yamlContent = $yamlContent.Replace('${ACR_PASSWORD}', $ACR_PASSWORD)
 $yamlContent = $yamlContent.Replace('${FILMAPI_IMAGE}', $FILMAPI_IMAGE)
 $yamlContent = $yamlContent.Replace('${JWT_SECRET}', $JWT_SECRET)
 $yamlContent = $yamlContent.Replace('${ADMIN_SEED_PASSWORD}', $ADMIN_SEED_PASSWORD)
@@ -405,7 +420,8 @@ $yamlSeederContent = Get-Content -Raw -LiteralPath $YAML_SEEDER_TEMPLATE
 $yamlSeederContent = $yamlSeederContent.Replace('${LOCATION}', $LOCATION)
 $yamlSeederContent = $yamlSeederContent.Replace('${ENVIRONMENT_ID}', $ENVIRONMENT_ID)
 $yamlSeederContent = $yamlSeederContent.Replace('${ACR_LOGIN_SERVER}', $ACR_LOGIN_SERVER)
-$yamlSeederContent = $yamlSeederContent.Replace('${MANAGED_IDENTITY_ID}', $MANAGED_IDENTITY_ID)
+$yamlSeederContent = $yamlSeederContent.Replace('${ACR_USERNAME}', $ACR_USERNAME)
+$yamlSeederContent = $yamlSeederContent.Replace('${ACR_PASSWORD}', $ACR_PASSWORD)
 $yamlSeederContent = $yamlSeederContent.Replace('${SEEDER_IMAGE}', $SEEDER_IMAGE)
 $yamlSeederContent = $yamlSeederContent.Replace('${DB_USER_PASSWORD}', $MARIADB_USER_PASSWORD)
 $yamlSeederContent = $yamlSeederContent.Replace('${SEED_SOURCE_MODE}', $SEED_SOURCE_MODE)

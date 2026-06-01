@@ -23,8 +23,11 @@ properties:
     replicaRetryLimit: 1
     registries:
     - server: ${ACR_LOGIN_SERVER}
-      identity: ${MANAGED_IDENTITY_ID}
+      username: ${ACR_USERNAME}
+      passwordSecretRef: acr-password
     secrets:
+    - name: acr-password
+      value: ${ACR_PASSWORD}
     - name: db-password
       value: ${DB_USER_PASSWORD}
   template:

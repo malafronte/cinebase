@@ -1,8 +1,34 @@
 # Stato Progetto
 
-Data aggiornamento: 2026-05-31
+Data aggiornamento: 2026-06-01
 
-## Completato in sessione 2026-05-31 (sera) — FASE 9: MariaDB su ACA
+## Completato in sessione 2026-06-01 — FASE 10: FilmAPI e seeder su ACA
+
+### Manifest YAML e script deploy
+- `infra/azure/aca/20-filmapi.containerapp.yaml`: manifest YAML container app `filmapi` con ingress esterno HTTPS, pull da ACR via admin credentials, volume `media-uploads`, secrets (`jwt-secret`, `admin-seed-password`, `db-password` + placeholder OAuth/Stripe/SMTP), env vars complete (DB, JWT, CORS, SMTP, OAuth, Stripe, rate limiting, TTL, legali), probe HTTP su `/api/health/live` (startup) e `/api/health/ready` (readiness/liveness), single replica, 0.5 CPU / 1.0 GiB RAM.
+- `infra/azure/aca/30-filmapi-seeder.job.yaml`: manifest YAML job ACA `filmapi-seeder` con trigger Manual, replica timeout 1800s, retry 1, pull da ACR, env DB + seed (`SEED_SOURCE_MODE=snapshot`).
+- `infra/azure/aca/20-deploy-filmapi.ps1`: script PowerShell idempotente con `-DryRun`, `-SkipConfirmation`, `-SkipImageBuild`, `-SkipSeeder`; rebuild e push immagini Docker su ACR, generazione placeholder YAML, salvataggio variabili in `00-variables.ps1`, deploy container app + job, verifica stato `Running`.
+
+### Deploy e verifiche
+- **Container App `filmapi`** creata in `rg-cinebase-aca` (italynorth), provisioning `Succeeded`, stato `Running`.
+- **FQDN:** `filmapi.proudbeach-dad26b48.italynorth.azurecontainerapps.io`
+- **Ingress:** esterno HTTPS (porta 8080), traffico all'ultima revision.
+- **Health:** `GET /api/health/ready` -> `{"status":"ok"}` (200), `GET /api/health/live` -> 200.
+- **Bootstrap:** backend auto-migrante ha applicato migrazioni EF, creato admin `admin@cinebase.it` e platform settings.
+- **Seeder Job:** `filmapi-seeder` eseguito manualmente, completato con stato `Succeeded`. Catalogo: 50 film, 20 cinema.
+- **OAuth:** provider list vuota `[]` — client ID vuoti, provider non esposti.
+- **Storage:** volume `media-uploads` -> `/app/wwwroot/media/covers` montato.
+
+### Note tecniche
+- **ACR pull via admin credentials** (non Managed Identity): il YAML-based deploy con user-assigned identity non è stato accettato da ACA. Usate credenziali admin come fallback documentato. La Managed Identity resta disponibile per switch futuro.
+- **ACA Job vs YAML:** la creazione del job seeder via YAML (`az containerapp job create --yaml`) falliva per mancanza di trigger configuration. Creato via CLI con parametri espliciti.
+- **Placeholder secrets:** i secret OAuth/Stripe/SMTP non configurati usano valore `placeholder` (ACA richiede secret non-empty). Le env var pubbliche (client ID) sono vuote, così il backend non espone i provider.
+- **Password e JWT** salvati automaticamente in `00-variables.ps1` (non committato).
+
+### Documentazione aggiornata
+- `GuidaDeploymentACA.md`: sezioni 4 e 5 espanse con dettagli reali (panoramica, tabella caratteristiche, comandi deploy/verify, opzioni snapshot/live, rimozione).
+- `PianoDiLavoro.md`, `status.md`, `changelog.md`: aggiornati con esito FASE 10.
+- `00-variables.example.ps1`: aggiunte sezioni FASE 10 (filmapi/seeder credentials, SMTP, seed mode).
 
 ### Manifest YAML e script deploy
 - `infra/azure/aca/10-mariadb.containerapp.yaml`: manifest YAML con ingress TCP interno (porta 3306, `external: false`), singola replica, storage Azure Files `mariadb-data` -> `/var/lib/mysql`, env `MYSQL_DATABASE=film-api-db` e `MYSQL_USER=cinebase`, secret per password, probe TCP per startup/liveness/readiness, risorse 0.5 CPU / 1.0 GiB RAM.
@@ -212,7 +238,7 @@ Riferimenti architetturali 5.2 che restano autorevoli:
 | FASE 7.1 - Devcontainer e workflow VS Code container-first | **Completata** | 2026-05-30 | Devcontainer condiviso validato con `@devcontainers/cli` (.NET 10, Node 20, Docker Compose); task/launch VS Code versionati; override `docker-compose.e2e.yml` con runner Playwright containerizzato same-site (`app.cinebase.test` / `api.cinebase.test`); smoke FASE 7 rieseguito con browser completamente containerizzato **OK**; validator browser matrix verificato **OK** anche nel devcontainer dopo hardening CRLF-safe del rilevamento file modificati; guida operativa principale VS Code/devcontainer ampliata con spiegazione dettagliata di container, file, modalità di lancio, debug e operazioni quotidiane |
 | FASE 8 - Infrastruttura Azure di base | **Completata** | 2026-05-31 | Creati `infra/azure/aca/README.md`, `00-variables.example.ps1`, `01-provision-infra.ps1` e `GuidaDeploymentACA.md`; provisioning eseguito: RG `rg-cinebase-aca`, ACR `crcinebaseaca.azurecr.io` con 3 immagini, Log Analytics `log-cinebase-aca`, ACA Environment `cae-cinebase`, Storage `stcinebaseaca` con file share `mariadb-data`/`media-uploads`, Managed Identity `id-cinebase-aca` con AcrPull. Eliminato RG `DotnetDemos` per superare limite 1 ACA Env/region. Cartella IaC spostata in `infra/azure/aca/` |
 | FASE 9 - MariaDB su ACA | **Completata** | 2026-05-31 | Container app `mariadb` interna (TCP 3306), storage Azure Files su `/var/lib/mysql`, MariaDB 10.11, DB `film-api-db`, utente `cinebase`. Verificato running, internal-only, persistenza dopo restart. Script deploy `10-deploy-mariadb.ps1` e manifest `10-mariadb.containerapp.yaml` |
-| FASE 10 - FilmAPI e seeder su ACA | **Pianificata** | — | Backend pubblico auto-migrante, job seeder, secret mapping, media share |
+| FASE 10 - FilmAPI e seeder su ACA | **Completata** | 2026-06-01 | Backend pubblico `filmapi` (HTTPS, FQDN `filmapi.proudbeach-dad26b48.italynorth.azurecontainerapps.io`), job seeder snapshot (50 film, 20 cinema), volume media-uploads, probe e bootstrap verificati |
 | FASE 11 - Frontend su ACA | **Pianificata** | — | Frontend pubblico con `runtime-config.js` coerente con backend cloud |
 | FASE 12 - Dominio, email, OAuth e Stripe su ACA | **Pianificata** | — | Certificati gestiti, SMTP reale, redirect OAuth, Stripe webhook |
 | FASE 13 - Test e verifica finale ACA | **Pianificata** | — | Test E2E, resilienza, persistenza, osservabilità |

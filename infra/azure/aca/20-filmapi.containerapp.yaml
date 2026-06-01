@@ -23,8 +23,11 @@ properties:
       allowInsecure: false
     registries:
     - server: ${ACR_LOGIN_SERVER}
-      identity: ${MANAGED_IDENTITY_ID}
+      username: ${ACR_USERNAME}
+      passwordSecretRef: acr-password
     secrets:
+    - name: acr-password
+      value: ${ACR_PASSWORD}
     - name: jwt-secret
       value: ${JWT_SECRET}
     - name: admin-seed-password

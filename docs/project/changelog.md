@@ -1,8 +1,37 @@
 # Changelog Progetto
 
-## 2026-05-31
+## 2026-06-01
 
-### Iterazione 6 - FASE 9 completata: MariaDB su ACA
+### Iterazione 6 - FASE 10 completata: FilmAPI e seeder su ACA
+
+#### Added - Manifest e script deploy backend e seeder
+- `infra/azure/aca/20-filmapi.containerapp.yaml`: manifest YAML per container app `filmapi` con ingress esterno HTTPS, secrets (`jwt-secret` generato, `admin-seed-password` generata, `db-password` da FASE 9, placeholder per OAuth/Stripe/SMTP), env vars complete, probe HTTP, volume `media-uploads`, pull da ACR via admin credentials.
+- `infra/azure/aca/30-filmapi-seeder.job.yaml`: manifest YAML per job ACA `filmapi-seeder` con trigger Manual, replica timeout 1800s, pull da ACR, env DB + seed snapshot.
+- `infra/azure/aca/20-deploy-filmapi.ps1`: script PowerShell idempotente con `-DryRun`/`-SkipConfirmation`/`-SkipImageBuild`/`-SkipSeeder`, rebuild/push immagini Docker, generazione YAML, salvataggio variabili in `00-variables.ps1`, deploy container app + job.
+
+#### Added - Deploy e verifica
+- **Container app `filmapi`** creata, provisioning `Succeeded`, stato `Running`. FQDN: `filmapi.proudbeach-dad26b48.italynorth.azurecontainerapps.io`.
+- **Health:** `GET /api/health/ready` -> `{"status":"ok"}`, `GET /api/health/live` -> 200.
+- **Bootstrap auto-migrante** verificato (migrazioni EF + admin + platform settings applicati al primo avvio).
+- **Seeder job `filmapi-seeder`** eseguito con `Succeeded`: 50 film, 20 cinema seedati.
+- **OAuth:** provider list vuota `[]` con client ID vuoti (placeholder non esposti).
+- **Storage:** volume `media-uploads` montato su `/app/wwwroot/media/covers`.
+
+#### Changed - ACR pull via admin credentials (non Managed Identity)
+- Il YAML-based deploy con user-assigned identity non è stato accettato da ACA. Utilizzate credenziali ACR admin come fallback documentato (previsto dal PianoDiLavoro). La Managed Identity `id-cinebase-aca` con ruolo `AcrPull` resta disponibile per switch futuro.
+
+#### Changed - Creazione seeder job via CLI esplicita
+- `az containerapp job create --yaml` falliva per mancanza di trigger configuration. Creato con parametri CLI espliciti (`--trigger-type Manual`, `--replica-timeout 1800`). Il file YAML `30-filmapi-seeder.job.yaml` resta come riferimento documentale.
+
+#### Changed - Placeholder secrets per integrazioni opzionali
+- Secret OAuth/Stripe/SMTP usano valore `placeholder` (richiesto da ACA, non accetta secret vuoti). Le env var pubbliche (es. `GOOGLE_OAUTH_CLIENT_ID`) sono vuote, così il backend nasconde correttamente i provider non configurati.
+- `JWT_SECRET` (64 byte) e `ADMIN_SEED_PASSWORD` (20 byte) generati automaticamente e salvati in `00-variables.ps1`.
+
+#### Changed - Documentazione aggiornata
+- `GuidaDeploymentACA.md`: sezioni 4 e 5 espanse con dettagli reali (panoramica, tabella caratteristiche, comandi deploy/verify, opzioni snapshot/live, rimozione job).
+- `PianoDiLavoro.md`: FASE 10 marcata completata con esito dettagliato.
+- `status.md` e `changelog.md`: questa voce.
+- `00-variables.example.ps1`: aggiunte sezioni FASE 10 (filmapi/seeder credentials, SMTP, seed mode).
 
 #### Added - Manifest e script deploy MariaDB
 - `infra/azure/aca/10-mariadb.containerapp.yaml`: manifest YAML per container app MariaDB con ingress TCP interno (`external: false`, porta 3306), singola replica, storage persistente Azure Files (`mariadb-data` -> `/var/lib/mysql`), env `MYSQL_DATABASE=film-api-db`/`MYSQL_USER=cinebase`, secret ACA per password, probe TCP startup/liveness/readiness, risorse 0.5 CPU / 1.0 GiB RAM, MariaDB 10.11.
