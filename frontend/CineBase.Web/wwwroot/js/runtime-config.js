@@ -1,6 +1,7 @@
 window.CineBaseRuntimeConfig = window.CineBaseRuntimeConfig || {
   apiBaseUrl: 'http://localhost:5000/api',
   mediaBaseUrl: 'http://localhost:5000/media',
+  showDisclaimer: 'false',
   deploymentMode: 'direct-backend'
 };
 

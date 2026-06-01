@@ -107,6 +107,7 @@ $FRONTEND_PUBLIC_BASE_URL = ""
 $CORS_ALLOWED_ORIGINS = ""
 $API_BASE_URL = ""
 $MEDIA_BASE_URL = ""
+$SHOW_DISCLAIMER = "false"
 
 # =============================================================================
 # OAUTH - GOOGLE (FASE 12)

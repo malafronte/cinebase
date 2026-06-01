@@ -306,6 +306,17 @@ function loadCookieBanner() {
   document.body.appendChild(cookieBannerScript);
 }
 
+function loadDisclaimerBanner() {
+  if (!document.body || document.querySelector('script[data-disclaimer-banner-loader="true"]')) {
+    return;
+  }
+
+  const disclaimerScript = document.createElement('script');
+  disclaimerScript.src = '/js/disclaimer-banner.js';
+  disclaimerScript.dataset.disclaimerBannerLoader = 'true';
+  document.body.appendChild(disclaimerScript);
+}
+
 async function loadLayoutComponents() {
   const routeAllowed = await waitForRouteGuardIfNeeded();
   if (!routeAllowed) return;
@@ -317,6 +328,7 @@ async function loadLayoutComponents() {
   const isAdminShellPage = adminShellRouteNames.has(currentRouteName);
   if (isAdminShellPage) {
     loadCookieBanner();
+    loadDisclaimerBanner();
     document.dispatchEvent(new Event('components:loaded'));
     return;
   }
@@ -338,8 +350,9 @@ async function loadLayoutComponents() {
 
   document.dispatchEvent(new Event('components:loaded'));
 
-  // Load cookie notice banner on landing/admin pages
+  // Load cookie notice and disclaimer banner on landing/admin pages
   loadCookieBanner();
+  loadDisclaimerBanner();
 }
 
 document.addEventListener('DOMContentLoaded', loadLayoutComponents);

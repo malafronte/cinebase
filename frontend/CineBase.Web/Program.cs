@@ -13,7 +13,8 @@ var runtimeConfigScript = BuildRuntimeConfigScript(
     File.ReadAllText(runtimeConfigTemplatePath),
     builder.Configuration["API_BASE_URL"],
     builder.Configuration["MEDIA_BASE_URL"],
-    builder.Configuration["DEPLOYMENT_MODE"]);
+    builder.Configuration["DEPLOYMENT_MODE"],
+    builder.Configuration["SHOW_DISCLAIMER"]);
 var enforcedContentSecurityPolicy = string.Join("; ", new[]
 {
     "default-src 'self'",
@@ -224,16 +225,18 @@ async Task WriteRuntimeConfigAsync(HttpContext context, string script)
     await context.Response.WriteAsync(script);
 }
 
-static string BuildRuntimeConfigScript(string template, string? rawApiBaseUrl, string? rawMediaBaseUrl, string? rawDeploymentMode)
+static string BuildRuntimeConfigScript(string template, string? rawApiBaseUrl, string? rawMediaBaseUrl, string? rawDeploymentMode, string? rawShowDisclaimer)
 {
     var deploymentMode = NormalizeDeploymentMode(rawDeploymentMode);
     var apiBaseUrl = NormalizeBaseUrl(rawApiBaseUrl, deploymentMode == "edge-rewrite" ? "/api" : "http://localhost:5000/api");
     var mediaBaseUrl = NormalizeBaseUrl(rawMediaBaseUrl, deploymentMode == "edge-rewrite" ? "/media" : "http://localhost:5000/media");
     var defaultDirectApiBaseUrl = IsAbsoluteUrl(apiBaseUrl) ? apiBaseUrl : "http://localhost:5000/api";
     var defaultDirectMediaBaseUrl = IsAbsoluteUrl(mediaBaseUrl) ? mediaBaseUrl : "http://localhost:5000/media";
+    var showDisclaimer = string.Equals(rawShowDisclaimer?.Trim(), "true", StringComparison.OrdinalIgnoreCase) ? "true" : "false";
 
     var output = ReplaceOrThrow(template, @"^\s*apiBaseUrl:\s*'.*',\s*$", $"  apiBaseUrl: '{EscapeJsString(apiBaseUrl)}',", "apiBaseUrl");
     output = ReplaceOrThrow(output, @"^\s*mediaBaseUrl:\s*'.*',\s*$", $"  mediaBaseUrl: '{EscapeJsString(mediaBaseUrl)}',", "mediaBaseUrl");
+    output = ReplaceOrThrow(output, @"^\s*showDisclaimer:\s*'.*',\s*$", $"  showDisclaimer: '{EscapeJsString(showDisclaimer)}',", "showDisclaimer");
     output = ReplaceOrThrow(output, @"^\s*deploymentMode:\s*'.*'\s*$", $"  deploymentMode: '{EscapeJsString(deploymentMode)}'", "deploymentMode");
     output = ReplaceOrThrow(output, @"^\s*var DEFAULT_DIRECT_API_BASE_URL = '.*';\s*$", $"  var DEFAULT_DIRECT_API_BASE_URL = '{EscapeJsString(defaultDirectApiBaseUrl)}';", "defaultDirectApiBaseUrl");
     output = ReplaceOrThrow(output, @"^\s*var DEFAULT_DIRECT_MEDIA_BASE_URL = '.*';\s*$", $"  var DEFAULT_DIRECT_MEDIA_BASE_URL = '{EscapeJsString(defaultDirectMediaBaseUrl)}';", "defaultDirectMediaBaseUrl");

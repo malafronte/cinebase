@@ -144,6 +144,7 @@ services:
       API_BASE_URL: ${API_BASE_URL:-http://localhost:5000/api}
       MEDIA_BASE_URL: ${MEDIA_BASE_URL:-http://localhost:5000/media}
       DEPLOYMENT_MODE: ${DEPLOYMENT_MODE:-direct-backend}
+      SHOW_DISCLAIMER: ${SHOW_DISCLAIMER:-false}
     ports:
       - "${CINEBASE_WEB_PUBLIC_PORT:-5001}:8080"
 
