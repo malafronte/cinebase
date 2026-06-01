@@ -21,8 +21,31 @@
 
 #### Changed - Documentazione aggiornata
 - `00-variables.ps1`: popolato con tutte le credenziali reali (SMTP, OAuth, Stripe).
-- `00-variables.example.ps1`: aggiornato con sezioni FASE 12 (redirect URI, SMTP Aruba).
+- `00-variables.example.ps1`: aggiornato con sezioni FASE 12 (redirect URI, SMTP Aruba, cleanup).
 - `PianoDiLavoro.md`, `status.md`, `changelog.md`: FASE 12 completata.
+
+### Iterazione 6 - Fix FASE 12: Microsoft OAuth, Stripe, cleanup ordini, redirect apex
+
+#### Fixed - Microsoft OAuth authority duplicato
+- `MICROSOFT_AUTHORITY` su ACA conteneva `https://login.microsoftonline.com/common` ma il codice in `MicrosoftExternalAuthProvider.cs` antepone già `https://login.microsoftonline.com/`, causando URL duplicato.
+- Corretto env var ACA a `common`. Aggiunto `NormalizeAuthority()` per gestire entrambi i formati (URL completo o solo tenant).
+
+#### Fixed - Stripe checkout "Invalid API Key: placeholder"
+- Due secret Stripe: `stripe-secret` (placeholder dal YAML, referenziato dall'env var) e `stripe-secret-api-key` (valore reale, non referenziato). Aggiornato `stripe-secret` col valore reale + restart container.
+- Aggiunto `catch (Exception)` in `CheckoutEndpoints.cs` per evitare risposte 500 senza header CORS.
+
+#### Fixed - Cleanup ordini Pending orfani
+- `ExpiredHoldCleanupService` puliva solo ordini `CheckoutInProgress`. Aggiunta pulizia ordini `Pending` senza sessione Stripe dopo `PENDING_ORDER_MAX_AGE_MINUTES` (configurabile, default 30 min).
+- Nuova env var aggiunta a `docker-compose.yml`, `.env.docker.example`, `backend/.env*`, `00-variables*`, e ACA `filmapi`.
+
+#### Added - Container redirect apex `cinebase.it`
+- Container app `cinebase-redirect` (nginx:alpine) con 301 → `https://www.cinebase.it`.
+- Script `51-deploy-redirect.ps1`, Dockerfile e nginx.conf in `infra/azure/aca/redirect/`.
+- `allowInsecure` abilitato (TLS non provisionabile per record A Aruba bloccato).
+- Documento: `FixRedirectApexCinebaseIt.md` con cronologia tentativi e procedura follow-up post-Aruba.
+
+#### Added - Documentazione deployment
+- `TutorialDeploymentACAReale_PassoPasso.md`: guida passo passo dell'intero deployment reale (FASE 8-12) con comandi esatti, tutti i problemi incontrati e le soluzioni applicate.
 
 ### Iterazione 6 - FASE 11 completata: Frontend su ACA
 
