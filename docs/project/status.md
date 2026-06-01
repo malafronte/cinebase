@@ -29,6 +29,13 @@ Data aggiornamento: 2026-06-01
 - `infra/azure/aca/00-variables.ps1`: aggiornato con tutte le credenziali reali (SMTP, OAuth, Stripe) e URL pubblici.
 - `infra/azure/aca/00-variables.example.ps1`: aggiornato con sezioni FASE 12 (cleanup, redirect URI, SMTP Aruba).
 
+### Fix post-deploy (FASE 12.4): Regressioni e deploy aggiornato su ACA
+- **3 regressioni scoperte e corrette:** `innerHTML` in `disclaimer-banner.js` (violava guardrail XSS `FE17_SourceGuards_BlockHtmlStringSinkRegression`), `landing-hero-frame` in `index.html` perso durante FASE 12.2 (commit `1407413` aveva ripristinato la versione pre-hero-animata di `a6931f7`), immagine Docker obsoleta.
+- **Backend 596/596 PASS**, **frontend 52/52 PASS** (incluso docker-compose smoke dopo rebuild).
+- **Immagini Docker** `filmapi:latest` e `cinebase-web:latest` ricostruite e pushate su `crcinebaseaca.azurecr.io`.
+- **ACA container apps** aggiornate: `filmapi` (revision `--0000009`), `cinebase-web` (revision `--0000003` con `SHOW_DISCLAIMER=true`).
+- **Infrastruttura come codice:** aggiunto `SHOW_DISCLAIMER` al YAML template `40-cinebase-web.containerapp.yaml` e al deploy script `40-deploy-frontend.ps1`.
+
 ### Fix post-deploy (FASE 12.3): Disclaimer banner + fix linter
 - **Disclaimer banner:** overlay modale "app dimostrativa didattica" al primo accesso su ogni pagina. Controllato da env var `SHOW_DISCLAIMER` (true su ACA, false in locale) esposta via `runtime-config.js`. Salva in `localStorage` per non ripresentarsi. Caricato da `template-loader.js` come il cookie banner.
 - **Fix linter HTML:** `rel="noopener"` su link esterni in `privacy.html`, `aria-label` e `title` sul bottone chiudi modale in `programmazione.html`.
@@ -316,6 +323,7 @@ Riferimenti architetturali 5.2 che restano autorevoli:
 | FASE 12.1 - Fix post-deploy: mappa posti e schermo | **Completata** | 2026-06-01 | Mappa posti: layout multi-colonna senza wrap su mobile con scroll orizzontale. Schermo: centrato sulla sala (66.66% larghezza), dentro `.seat-map-layout`, scrolla con la mappa |
 | FASE 12.2 - Open Graph e Twitter Card per condivisione social | **Completata** | 2026-06-01 | OG image PNG 512px su 29 pagine HTML. Middleware rewriting URL relativi→assoluti (domain-agnostic). Scheda film: titolo+descrizione+poster via API backend. 17 test backend. Suite **596/596 PASS** |
 | FASE 12.3 - Disclaimer banner "app dimostrativa didattica" | **Completata** | 2026-06-01 | Overlay modale al primo accesso. Env var `SHOW_DISCLAIMER=true` su ACA. `disclaimer-banner.js` + CSS. Caricato via `template-loader.js`. Fix linter HTML (`rel=noopener`, `aria-label`) |
+| FASE 12.4 - Fix regressioni e deploy aggiornato su ACA | **Completata** | 2026-06-01 | Risolte 3 regressioni: `innerHTML` in `disclaimer-banner.js`, `landing-hero-frame` perso in `index.html`. Backend **596/596 PASS**, frontend **52/52 PASS**. Immagini rebuild/push su ACR, ACA container apps aggiornate, `SHOW_DISCLAIMER` nel YAML template |
 | FASE 13 - Test e verifica finale ACA | **Pianificata** | — | Test E2E, resilienza, persistenza, osservabilità |
 
 ## Stato Iterazione 5.4

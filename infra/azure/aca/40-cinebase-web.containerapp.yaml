@@ -41,6 +41,8 @@ properties:
         value: ${MEDIA_BASE_URL}
       - name: DEPLOYMENT_MODE
         value: direct-backend
+      - name: SHOW_DISCLAIMER
+        value: ${SHOW_DISCLAIMER}
       resources:
         cpu: 0.5
         memory: 1.0Gi

@@ -2,6 +2,34 @@
 
 ## 2026-06-01
 
+### Iterazione 6 - FASE 12.4 - Fix regressioni e deploy aggiornato su ACA
+
+#### Fixed - `innerHTML` in `disclaimer-banner.js` (guardrail XSS FE17)
+- `frontend/CineBase.Web/wwwroot/js/disclaimer-banner.js`: sostituito `icon.innerHTML = '<i class="..."></i>'` con `document.createElement('i')` + `iconEl.className`, ripristinando la guardrail anti-XSS `FE17_SourceGuards_BlockHtmlStringSinkRegression`.
+
+#### Fixed - `landing-hero-frame` perso in `index.html` (regressione FASE 12.2)
+- `frontend/CineBase.Web/wwwroot/index.html`: ripristinato il blocco `landing-hero-frame` con `#landing-hero-backdrop`, `#landing-hero-media` e `.landing-hero-vignette`, accidentalmente rimosso in FASE 12.2 (commit `1407413`) che aveva sovrascritto la versione hero-animata di `a6931f7` con quella pre-hero statica.
+
+#### Changed - Immagini Docker ricostruite e pushate su ACR
+- `crcinebaseaca.azurecr.io/filmapi:latest`: nuova immagine con fix backend (`44c7e5b`).
+- `crcinebaseaca.azurecr.io/cinebase-web:latest`: nuova immagine con tutti i fix frontend cumulativi (FASE 12.1, 12.2, 12.3, 12.4).
+
+#### Changed - ACA container apps aggiornate
+- `filmapi`: revision `filmapi--0000009` attiva (`RunningAtMaxScale`).
+- `cinebase-web`: revision `cinebase-web--0000003` attiva con `SHOW_DISCLAIMER=true`.
+
+#### Changed - Infrastruttura come codice aggiornata
+- `infra/azure/aca/40-cinebase-web.containerapp.yaml`: aggiunta env var `SHOW_DISCLAIMER` con placeholder `${SHOW_DISCLAIMER}`.
+- `infra/azure/aca/40-deploy-frontend.ps1`: aggiunta sostituzione `${SHOW_DISCLAIMER}` nella generazione YAML.
+
+#### Verified
+- `dotnet test tests/backend/FilmAPI.Tests.csproj`: **596/596 PASS**.
+- `npm run test:browser --prefix frontend/CineBase.Web`: **52/52 PASS** (incluso docker-compose smoke).
+- `https://www.cinebase.it/healthz`: **200 OK**.
+- `https://www.cinebase.it/js/runtime-config.js`: `showDisclaimer: 'true'`.
+- `https://api.cinebase.it/api/health/ready`: `{"status":"ok"}`.
+- `http://cinebase.it/`: **301** → `https://www.cinebase.it/`.
+
 ### Iterazione 6 - FASE 12.3 - Disclaimer banner "app dimostrativa didattica"
 
 #### Added - Disclaimer overlay modale al primo accesso

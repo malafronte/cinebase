@@ -216,6 +216,7 @@ $yamlContent = $yamlContent.Replace('${ACR_PASSWORD}', $ACR_PASSWORD)
 $yamlContent = $yamlContent.Replace('${CINEBASE_WEB_IMAGE}', $CINEBASE_WEB_IMAGE)
 $yamlContent = $yamlContent.Replace('${API_BASE_URL}', $API_BASE_URL)
 $yamlContent = $yamlContent.Replace('${MEDIA_BASE_URL}', $MEDIA_BASE_URL)
+$yamlContent = $yamlContent.Replace('${SHOW_DISCLAIMER}', $SHOW_DISCLAIMER)
 
 $yamlContent | Set-Content -LiteralPath $YAML_GENERATED -Encoding utf8
 Write-Info "YAML cinebase-web generato: $YAML_GENERATED"

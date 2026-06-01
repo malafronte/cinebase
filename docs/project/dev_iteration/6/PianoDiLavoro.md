@@ -55,6 +55,7 @@ Portare CineBase a uno stato in cui:
 | FASE 12.1 - Fix post-deploy: mappa posti e schermo | **Completata** | Mappa posti: layout multi-colonna senza wrap su mobile con scroll orizzontale. Schermo: centrato sulla sala (66.66% larghezza), dentro `.seat-map-layout`, scrolla con la mappa. File: `styles.css`, `acquista.js`, `acquista.html` |
 | FASE 12.2 - Open Graph e Twitter Card per condivisione social | **Completata** | OG image (PNG 512px dal favicon) su tutte le 29 pagine HTML. Middleware response-rewriting: converte URL relativi `og:image/og:url/twitter:image` in assoluti a runtime (X-Forwarded-Proto aware). Scheda film: middleware chiama API backend e inietta titolo+descrizione+poster (`og:type=video.movie`, `twitter:card=summary_large_image`). 17 nuovi test backend (FE25-FE29). Fix test LA3 pre-esistente |
 | FASE 12.3 - Disclaimer banner "app dimostrativa didattica" | **Completata** | Banner overlay modale al primo accesso. Env var `SHOW_DISCLAIMER=true` su ACA, `false` in locale. Controllato via `runtime-config.js`, salvato in `localStorage`. Caricato da `template-loader.js` su tutte le pagine. Nuovo file `disclaimer-banner.js`, CSS dedicato in `styles.css` |
+| FASE 12.4 - Fix regressioni e deploy aggiornato su ACA | **Completata** | Risolte 3 regressioni scoperte dai test: `innerHTML` in `disclaimer-banner.js` (FE17), `landing-hero-frame` perso in `index.html` da FASE 12.2. Backend **596/596 PASS**, frontend **52/52 PASS**. Immagini Docker `filmapi` e `cinebase-web` ricostruite e pushate su ACR, container apps ACA aggiornate. Aggiunto `SHOW_DISCLAIMER` al YAML template frontend e al deploy script |
 | FASE 13 - Test e verifica finale ACA | **Da avviare** | Test E2E, resilienza, persistenza, osservabilità e checklist finale |
 
 ---
@@ -1032,6 +1033,89 @@ Mostrare un banner alla prima visita su qualsiasi pagina di CineBase che informi
 - Fix regex runtime-config: `showDisclaimer` spostato prima di `deploymentMode` con trailing comma per evitare mismatch. Ripristinata rimozione accidentale delle righe `DEFAULT_DIRECT_API/MEDIA_BASE_URL`.
 - Banner verificato funzionante su `www.cinebase.it` in finestra anonima.
 - Tutti i file di configurazione aggiornati: `docker-compose.yml`, `.env.docker.example`, `frontend/.env`, `00-variables.example.ps1`, `00-variables.ps1`.
+
+---
+
+## FASE 12.4 - Fix regressioni e deploy aggiornato su ACA
+
+## Scopo
+
+Scoprire e correggere regressioni introdotte dalle FASI 12.2 e 12.3, riportare la suite di test al **100% PASS** e aggiornare le immagini Docker su Azure Container Registry e le container app ACA.
+
+## Attività
+
+- Eseguire l'intera suite di test backend (596 test) per verificare la presenza di regressioni dopo FASE 12.3.
+  - Risultato iniziale: 595/596 PASS. Test fallito: `FE17_SourceGuards_BlockHtmlStringSinkRegression`.
+  - Causa: `disclaimer-banner.js` usava `innerHTML =` per creare l'icona Font Awesome, violando la guardrail anti-XSS che vieta `\binnerHTML\s*=` in tutti i file JS.
+  - Fix: sostituito `innerHTML` con `document.createElement('i')` + `iconEl.className = 'fa-solid fa-circle-info text-3xl'`.
+  - Risultato finale: **596/596 PASS**.
+- Eseguire la suite di test frontend Playwright (52 test) per verificare la presenza di regressioni dopo FASE 12.2 e 12.3.
+  - Risultato iniziale: 50/52 PASS. Due test falliti: `home page renders featured films` e `compose smoke covers public pages`.
+  - Causa: `#landing-hero-media` e `#landing-hero-backdrop` non presenti nel DOM della home page. Il commit FASE 12.2 (`1407413`) per aggiungere i tag OG a `index.html` aveva accidentalmente ripristinato la versione pre-hero-animata del file, rimuovendo il `landing-hero-frame` (backdrop + media + vignette) introdotto da `a6931f7`.
+  - Fix: ripristinato il blocco `landing-hero-frame` con `#landing-hero-backdrop`, `#landing-hero-media` e `.landing-hero-vignette` in `index.html`.
+  - Risultato finale: **52/52 PASS** (incluso docker-compose smoke dopo rebuild immagine).
+- Ricostruire le immagini Docker e verificare il fix anche in ambiente containerizzato:
+  - `docker compose build cinebase-web`: immagine ricostruita, stack riavviato.
+  - Frontend suite completata (52/52 PASS) con docker-compose smoke test contro `http://localhost:5001` — OK.
+- Build e push su Azure Container Registry:
+  - `docker build` + `docker push` per `filmapi:latest` (include fix backend `44c7e5b`).
+  - `docker build` + `docker push` per `cinebase-web:latest` (include tutti i fix frontend cumulativi di FASE 12.2, 12.3 e 12.4).
+- Aggiornare le container app ACA:
+  - `az containerapp update --image` per `filmapi` → revision `filmapi--0000009` attiva, `RunningAtMaxScale`.
+  - `az containerapp update --image` per `cinebase-web` + `--set-env-vars SHOW_DISCLAIMER=true` → revision `cinebase-web--0000003` attiva.
+- Aggiornare l'infrastruttura come codice:
+  - `40-cinebase-web.containerapp.yaml`: aggiunta env var `SHOW_DISCLAIMER` con placeholder `${SHOW_DISCLAIMER}`.
+  - `40-deploy-frontend.ps1`: aggiunta sostituzione `${SHOW_DISCLAIMER}` nella generazione YAML.
+- Verificare lo stato del deploy ACA:
+  - `https://www.cinebase.it/healthz` → **200**.
+  - `https://www.cinebase.it/js/runtime-config.js` → `showDisclaimer: 'true'`.
+  - `https://api.cinebase.it/api/health/ready` → `{"status":"ok"}`.
+  - `http://cinebase.it/` → **301** redirect a `https://www.cinebase.it/`.
+
+## File da creare/modificare
+
+| File | Modifica |
+| --- | --- |
+| `frontend/CineBase.Web/wwwroot/js/disclaimer-banner.js` | **Modifica** - sostituito `innerHTML` con `createElement` per l'icona |
+| `frontend/CineBase.Web/wwwroot/index.html` | **Modifica** - ripristinato `landing-hero-frame` perso in FASE 12.2 |
+| `infra/azure/aca/40-cinebase-web.containerapp.yaml` | **Modifica** - aggiunta env var `SHOW_DISCLAIMER` |
+| `infra/azure/aca/40-deploy-frontend.ps1` | **Modifica** - aggiunta sostituzione `${SHOW_DISCLAIMER}` |
+| ACR `crcinebaseaca.azurecr.io/filmapi:latest` | **Push** - nuova immagine con fix backend |
+| ACR `crcinebaseaca.azurecr.io/cinebase-web:latest` | **Push** - nuova immagine con fix frontend |
+
+## Criteri di accettazione
+
+- Backend `dotnet test`: **596/596 PASS** (nessuna regressione).
+- Frontend `npm run test:browser`: **52/52 PASS** (incluso docker-compose smoke).
+- Immagini Docker su ACR aggiornate al commit più recente.
+- Container app ACA aggiornate e healthy (`RunningAtMaxScale`).
+- `www.cinebase.it` e `api.cinebase.it` rispondono correttamente.
+- `SHOW_DISCLAIMER=true` visibile nel `runtime-config.js` servito da ACA.
+
+## Test strutturati
+
+| ID | Test | Risultato atteso |
+| --- | --- | --- |
+| F12.4-1 | Backend suite completa dopo fix | **596/596 PASS** |
+| F12.4-2 | Frontend suite dopo ripristino `landing-hero-frame` | **52/52 PASS** |
+| F12.4-3 | Frontend suite dopo rebuild Docker image | **52/52 PASS** |
+| F12.4-4 | Health ACA filmapi dopo update | `RunningAtMaxScale` |
+| F12.4-5 | Health ACA cinebase-web dopo update | `RunningAtMaxScale` |
+| F12.4-6 | `runtime-config.js` da ACA | `showDisclaimer: 'true'` |
+| F12.4-7 | `www.cinebase.it` home page | 200 OK |
+| F12.4-8 | `api.cinebase.it/health/ready` | `{"status":"ok"}` |
+
+## Esito
+
+- Tre regressioni scoperte e corrette:
+  1. `disclaimer-banner.js:32` — `innerHTML` sostituito con `document.createElement` + `className` (violava test `FE17_SourceGuards_BlockHtmlStringSinkRegression`).
+  2. `index.html:39-44` — `landing-hero-frame` ripristinato (perso durante l'aggiunta dei tag OG in FASE 12.2, commit `1407413`).
+  3. Immagine Docker `cinebase-web` ricostruita con entrambi i fix e pushata su ACR.
+- Immagini Docker `filmapi:latest` e `cinebase-web:latest` pushate su `crcinebaseaca.azurecr.io`.
+- Container app ACA `filmapi` (revision `--0000009`) e `cinebase-web` (revision `--0000003`) aggiornate e operative.
+- Template YAML e deploy script aggiornati per propagare `SHOW_DISCLAIMER` nei futuri deploy.
+- Suite completa backend **596/596 PASS**, frontend **52/52 PASS**.
+- Tutti gli endpoint pubblici verificati: `www.cinebase.it`, `api.cinebase.it`, redirect apex.
 
 ---
 
