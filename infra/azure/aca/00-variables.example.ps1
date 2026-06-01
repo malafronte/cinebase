@@ -102,6 +102,12 @@ $SMTP_SECURE_SOCKET_OPTIONS = "SslOnConnect"
 $SEED_SOURCE_MODE = "snapshot"
 
 # =============================================================================
+# CLEANUP (FASE 12)
+# =============================================================================
+$HOLD_CLEANUP_INTERVAL_MINUTES = "5"
+$PENDING_ORDER_MAX_AGE_MINUTES = "30"
+
+# =============================================================================
 # URL PUBBLICHE (popolate in FASE 11 con il frontend deployato)
 # =============================================================================
 # URL base del frontend (usata per link email, redirect, CORS)
