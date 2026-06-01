@@ -2,6 +2,35 @@
 
 ## 2026-06-01
 
+### Iterazione 6 - FASE 12.2 - Open Graph e Twitter Card per condivisione social
+
+#### Added - OG image default (favicon PNG)
+- Generato `wwwroot/img/og-default.png` (512×512) e `og-default-1200x630.png` dal favicon SVG via `sharp`.
+- Aggiunti tag `<meta property="og:image">`, `og:image:width/height`, `<meta name="twitter:image">` con path relativo `/img/og-default.png` a tutte le 29 pagine HTML.
+
+#### Added - Middleware response-rewriting URL OG
+- `Program.cs`: middleware che bufferizza ogni risposta HTML e converte `og:image`, `og:url`, `twitter:image` da relativi ad assoluti a runtime, usando `X-Forwarded-Proto` per HTTPS su ACA.
+- Dominio mai hardcodato nei file HTML: funziona sia in locale (`localhost:5001`) che in produzione (`www.cinebase.it`).
+
+#### Added - Middleware scheda film con tag OG dinamici
+- Handler `/film/{idSlug}` in `Program.cs`: estrae ID film, chiama `GET /api/films/{id}/scheda`, inietta `og:title` (titolo film), `og:description` (truncated 200 char), `og:image` (poster con `ResolveMediaUrl` per evitare doppio `/media/media/`), `og:type=video.movie`, `twitter:card=summary_large_image`.
+- Fallback silenzioso a HTML statico se l'API backend non risponde.
+
+#### Fixed - LA3: social login non auto-accetta versioni legali
+- Test allineato al comportamento reale (modifica follow-up FASE 6): `Assert.Null(PrivacyPolicyVersion)` + `RequiresLegalAcceptance=true` dopo exchange.
+
+#### Added - Test automatici
+- FE25-FE29 in `FrontendHostedSmokeTests.cs` (17 test): URL OG assoluti, image tag presente, dimensioni 512×512, scheda film con tag dinamici, fallback statico.
+- FE7 aggiornato per riflettere l'enrichment OG opzionale via middleware.
+- Suite completa: **596/596 PASS**.
+
+#### Verified
+- Facebook Sharing Debugger "Scrape Again": anteprima con immagine OK.
+- WhatsApp: immagine visibile per URL mai condivisi prima (cache indipendente).
+- `og:image` su `programmazione`: `https://www.cinebase.it/img/og-default.png`.
+- `og:image` su `film/35-lei`: `https://api.cinebase.it/media/posters/snapshot/152601-lei.jpg`.
+- `og:type=video.movie`, `twitter:card=summary_large_image` su schede film.
+
 ### Iterazione 6 - FASE 12.1 - Fix post-deploy: mappa posti mobile, schermo centrato
 
 #### Fixed - Mappa posti: layout multi-colonna senza wrap su mobile

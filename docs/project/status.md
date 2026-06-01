@@ -29,6 +29,13 @@ Data aggiornamento: 2026-06-01
 - `infra/azure/aca/00-variables.ps1`: aggiornato con tutte le credenziali reali (SMTP, OAuth, Stripe) e URL pubblici.
 - `infra/azure/aca/00-variables.example.ps1`: aggiornato con sezioni FASE 12 (cleanup, redirect URI, SMTP Aruba).
 
+### Fix post-deploy (FASE 12.2): Open Graph e Twitter Card
+- **OG image default:** generato PNG 512×512 e 1200×630 dal favicon SVG. Aggiunti tag `og:image` + `og:image:width/height` + `twitter:image` a tutte le 29 pagine HTML con path relativi.
+- **Middleware response-rewriting:** converte `og:image/og:url/twitter:image` relativi in URL assoluti a runtime, `X-Forwarded-Proto` aware. Dominio mai hardcodato nei file HTML.
+- **Scheda film:** middleware dedicato chiama `GET /api/films/{id}/scheda` e inietta titolo, descrizione, poster (`og:type=video.movie`, `twitter:card=summary_large_image`). Fallback statico se API non risponde.
+- **Test:** 17 nuovi test (FE25-FE29 + fix LA3 pre-esistente). Suite: **596/596 PASS**.
+- **Verificato:** Facebook Sharing Debugger mostra anteprima con immagine. WhatsApp mostra icona per nuovi URL.
+
 ### Fix post-deploy (FASE 12.1): mappa posti mobile e schermo centrato
 - **Mappa posti mobile:** rimossa regola CSS `@media (max-width: 900px)` che collassava i settori a colonna singola. La mappa ora mantiene il layout multi-colonna (Platea SX/Centro/DX, Galleria SX/Centro/DX) con scroll orizzontale su tutti i dispositivi.
 - **Schermo centrato:** spostato da HTML statico a rendering JS dentro `.seat-map-layout` (scrolla con la mappa, centrato sulla larghezza totale sala). Larghezza `66.66%` senza tetto massimo, proporzionale alla sala.
@@ -303,6 +310,7 @@ Riferimenti architetturali 5.2 che restano autorevoli:
 | FASE 11 - Frontend su ACA | **Completata** | 2026-06-01 | Frontend pubblico `cinebase-web` (HTTPS, FQDN `cinebase-web.proudbeach-dad26b48.italynorth.azurecontainerapps.io`), `runtime-config.js` dinamico verso backend, CORS aggiornato |
 | FASE 12 - Dominio, email, OAuth e Stripe su ACA | **Completata** | 2026-06-01 | `www.cinebase.it` + `api.cinebase.it` TLS, SMTP Aruba, Google/MS OAuth, Stripe test mode. Fix authority Microsoft, secret Stripe, CORS 500, cleanup Pending. Redirect apex con container nginx. Doc: `FixRedirectApexCinebaseIt.md`, `TutorialDeploymentACAReale_PassoPasso.md` |
 | FASE 12.1 - Fix post-deploy: mappa posti e schermo | **Completata** | 2026-06-01 | Mappa posti: layout multi-colonna senza wrap su mobile con scroll orizzontale. Schermo: centrato sulla sala (66.66% larghezza), dentro `.seat-map-layout`, scrolla con la mappa |
+| FASE 12.2 - Open Graph e Twitter Card per condivisione social | **Completata** | 2026-06-01 | OG image PNG 512px su 29 pagine HTML. Middleware rewriting URL relativi→assoluti (domain-agnostic). Scheda film: titolo+descrizione+poster via API backend. 17 test backend. Suite **596/596 PASS** |
 | FASE 13 - Test e verifica finale ACA | **Pianificata** | — | Test E2E, resilienza, persistenza, osservabilità |
 
 ## Stato Iterazione 5.4

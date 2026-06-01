@@ -53,6 +53,7 @@ Portare CineBase a uno stato in cui:
 | FASE 11 - Frontend su ACA | **Completata** | Container app pubblica `cinebase-web` (HTTPS), ingress esterno su `/healthz`, `runtime-config.js` dinamico con `API_BASE_URL`/`MEDIA_BASE_URL` verso backend ACA, CORS e `FRONTEND_PUBLIC_BASE_URL` aggiornati sul backend. Verificato: health 200, home 200, programmazione 200, runtime-config corretto, backend films/providers invariati |
 | FASE 12 - Dominio, email, OAuth e Stripe su ACA | **Completata** | Domini `www.cinebase.it` e `api.cinebase.it` con certificati TLS Azure. SMTP Aruba `smtps.aruba.it:465`, Google/Microsoft OAuth attivi, Stripe test mode con webhook. Container redirect apex `cinebase-redirect`. Fix: Microsoft OAuth authority duplicato, Stripe secret errato, CORS su 500, cleanup ordini Pending orfani. Documenti: `FixRedirectApexCinebaseIt.md`, `TutorialDeploymentACAReale_PassoPasso.md` |
 | FASE 12.1 - Fix post-deploy: mappa posti e schermo | **Completata** | Mappa posti: layout multi-colonna senza wrap su mobile con scroll orizzontale. Schermo: centrato sulla sala (66.66% larghezza), dentro `.seat-map-layout`, scrolla con la mappa. File: `styles.css`, `acquista.js`, `acquista.html` |
+| FASE 12.2 - Open Graph e Twitter Card per condivisione social | **Completata** | OG image (PNG 512px dal favicon) su tutte le 29 pagine HTML. Middleware response-rewriting: converte URL relativi `og:image/og:url/twitter:image` in assoluti a runtime (X-Forwarded-Proto aware). Scheda film: middleware chiama API backend e inietta titolo+descrizione+poster (`og:type=video.movie`, `twitter:card=summary_large_image`). 17 nuovi test backend (FE25-FE29). Fix test LA3 pre-esistente |
 | FASE 13 - Test e verifica finale ACA | **Da avviare** | Test E2E, resilienza, persistenza, osservabilità e checklist finale |
 
 ---
@@ -894,6 +895,66 @@ Correggere due problemi visivi della mappa posti su mobile/tablet: il wrap dei s
 - Lo schermo è ora generato in JS come primo figlio di `.seat-map-layout`, con `width: 66.66%`, centrato tramite `margin: 0 auto`.
 - Deployato su ACA: rebuild immagine `cinebase-web`, push ACR con tag univoco, update container app `cinebase-web`.
 - Verificato: CSS live senza `max-width: 900px`, schermo al 66.66%.
+
+---
+
+## FASE 12.2 - Open Graph e Twitter Card per condivisione social
+
+## Scopo
+
+Rendere le pagine di CineBase condivisibili su social network (WhatsApp, Telegram, Facebook, Twitter, Discord) con anteprima corretta: icona del sito per tutte le pagine, poster e informazioni del film per le schede film. L'architettura deve restare domain-agnostic (nessun hardcoding del dominio nei file HTML) e compatibile con futuro deploy su edge (Vercel/Cloudflare).
+
+## Attività
+
+- Generare un'immagine OG default in formato PNG (512x512) dal favicon SVG del sito, salvata come `wwwroot/img/og-default.png`.
+- Aggiungere i tag `<meta property="og:image">`, `<meta name="twitter:image">` e `og:image:width/height` a tutte le 29 pagine HTML del frontend, con path relativo `/img/og-default.png`.
+- Aggiungere middleware di response-rewriting in `Program.cs` che intercetta tutte le risposte HTML, converte gli URL relativi nei tag `og:image`, `og:url` e `twitter:image` in URL assoluti basati sull'host della richiesta (con supporto `X-Forwarded-Proto` per HTTPS su ACA).
+- Aggiungere middleware dedicato per la scheda film (`/film/{idSlug}`) che chiama `GET /api/films/{id}/scheda` e inietta tag OG dinamici: titolo film, descrizione (truncated a 200 char), poster (`og:type=video.movie`, `twitter:card=summary_large_image`). Fallback all'HTML statico se l'API non risponde.
+- Correggere il test LA3 pre-esistente che si aspettava il vecchio comportamento di auto-accettazione versioni legali dopo social login (ora richiede accettazione esplicita).
+- Aggiungere 5 nuovi test backend (FE25-FE29) per copertura del comportamento OG.
+
+## File da creare/modificare
+
+| File | Modifica |
+| --- | --- |
+| `frontend/CineBase.Web/wwwroot/img/og-default.png` | **Nuovo** - icona OG 512×512 PNG generata dal favicon SVG |
+| `frontend/CineBase.Web/wwwroot/img/og-default-1200x630.png` | **Nuovo** - icona OG 1200×630 PNG per anteprima ottimale |
+| `frontend/CineBase.Web/Program.cs` | **Modifica** - middleware response-rewriting URL OG + handler `/film/{idSlug}` con chiamata API backend e iniezione tag dinamici (con `ResolveOpenGraphUrls`, `InjectFilmOpenGraphTags`, `ResolveMediaUrl`, `BuildOpenGraphDescription`) |
+| 29 file `*.html` in `wwwroot/` | **Modifica** - aggiunti `og:image`, `og:image:width/height`, `twitter:image` con path relativo |
+| `tests/backend/Integration/FrontendHostedSmokeTests.cs` | **Modifica** - 5 nuovi test (FE25-FE29) + aggiornato FE7 |
+| `tests/backend/Integration/LegalAcceptanceIntegrationTests.cs` | **Modifica** - fix test LA3: social login non auto-accetta versioni legali |
+
+## Criteri di accettazione
+
+- L'anteprima social mostra il favicon/logo CineBase per tutte le pagine pubbliche.
+- La scheda film mostra titolo, descrizione e poster del film nell'anteprima social.
+- I crawler social (no-JS) vedono tag OG completi e corretti.
+- Il dominio non è mai hardcodato nei file HTML; il middleware risolve gli URL a runtime.
+- Nessun conflitto con `seo.js` (che popola i tag per Google/browser con JS).
+- Suite test backend: tutti i test passano.
+
+## Test strutturati
+
+| ID | Test | Risultato atteso |
+| --- | --- | --- |
+| F12.2-1 | Verifica `og:image` assoluto su pagine pubbliche | URL `https://...` presente, no path relativi |
+| F12.2-2 | Verifica dimensioni `og:image` | `og:image:width=512`, `og:image:height=512` |
+| F12.2-3 | Scheda film con API backend raggiungibile | Poster film, titolo, descrizione nei tag OG |
+| F12.2-4 | Scheda film con API backend non raggiungibile | Fallback a HTML statico con `og:image` default |
+| F12.2-5 | Condivisione WhatsApp/Facebook | Anteprima con immagine visibile |
+
+## Esito
+
+- Generata icona PNG 512×512 e 1200×630 dal favicon SVG via `sharp` (rimosso dopo uso, no dipendenze residue).
+- Aggiunti tag OG a tutte le 29 pagine HTML con path relativi.
+- Middleware response-rewriting in `Program.cs`: bufferizza ogni risposta HTML e converte URL relativi `og:image/og:url/twitter:image` in assoluti con `X-Forwarded-Proto` aware (HTTPS su ACA).
+- Handler `/film/{idSlug}`: estrae ID dal path, chiama `GET /api/films/{id}/scheda`, popola `og:title`, `og:description`, `og:image` (poster con `ResolveMediaUrl` per evitare doppio `/media/media/`), `og:type=video.movie`, `twitter:card=summary_large_image`. Fallback silenzioso a HTML statico se API non raggiungibile.
+- Fix `X-Forwarded-Proto`: il container ACA riceve HTTP dopo terminazione TLS; il middleware usa l'header `X-Forwarded-Proto` per costruire URL `https://`.
+- Correzione doppio `/media/media/`: `ResolveMediaUrl` evita la duplicazione quando `MEDIA_BASE_URL` include già il suffisso `/media`.
+- Test LA3 corretto: dopo il fix del follow-up serale FASE 6, i nuovi utenti social non hanno più versioni legali auto-accettate. Il test ora verifica `PrivacyPolicyVersion = null` e `RequiresLegalAcceptance = true`.
+- 17 nuovi test backend (FE25-FE29): URL assoluti, tag image presenti, dimensioni, film dinamici, fallback. Suite completa: **596/596 PASS**.
+- Deployato su ACA: rebuild e push `cinebase-web`, verificato `https://` su tutti i tag OG.
+- Facebook Sharing Debugger: "Scrape Again" mostra anteprima con immagine. WhatsApp: cache aggiornata per URL mai condivisi prima.
 
 ---
 
