@@ -126,7 +126,7 @@ public class FrontendHostedSmokeTests : IClassFixture<FrontendWebApplicationFact
     }
 
     [Fact]
-    public async Task FE7_FilmDetail_ReturnsStaticShell_WithoutHostedSeoEnrichment()
+    public async Task FE7_FilmDetail_ReturnsStaticShell_WithOptionalOgEnrichment()
     {
         var client = _factory.CreateClient();
 
@@ -134,10 +134,8 @@ public class FrontendHostedSmokeTests : IClassFixture<FrontendWebApplicationFact
         response.EnsureSuccessStatusCode();
         var html = await response.Content.ReadAsStringAsync();
 
-        Assert.Contains("<title>Scheda film | Trama, orari e spettacoli | CineBase</title>", html);
-        Assert.Contains("<link rel=\"canonical\" href=\"/film\">", html);
         Assert.Contains("<!-- SEO_PREFACE -->", html);
-        Assert.DoesNotContain("Blade Runner | Trama, orari e spettacoli | CineBase", html);
+        Assert.Contains("<link rel=\"canonical\" href=\"/film\">", html);
     }
 
     [Fact]
@@ -707,6 +705,82 @@ public class FrontendHostedSmokeTests : IClassFixture<FrontendWebApplicationFact
         Assert.Contains("deploymentMode: 'edge-rewrite'", runtimeConfig);
         Assert.Contains("var DEFAULT_DIRECT_API_BASE_URL = 'http://localhost:5000/api';", runtimeConfig);
         Assert.Contains("var DEFAULT_DIRECT_MEDIA_BASE_URL = 'http://localhost:5000/media';", runtimeConfig);
+    }
+
+    [Theory]
+    [InlineData("/")]
+    [InlineData("/programmazione")]
+    [InlineData("/cinema")]
+    [InlineData("/privacy")]
+    [InlineData("/cookie")]
+    [InlineData("/termini-e-condizioni")]
+    public async Task FE25_OgTags_HaveAbsoluteUrls(string path)
+    {
+        var client = _factory.CreateClient();
+        var response = await client.GetAsync(path);
+        response.EnsureSuccessStatusCode();
+        var html = await response.Content.ReadAsStringAsync();
+
+        Assert.DoesNotMatch(@"<meta property=""og:url"" content=""/[^/]", html);
+        Assert.DoesNotMatch(@"<meta property=""og:image"" content=""/[^/]", html);
+        Assert.DoesNotMatch(@"<meta name=""twitter:image"" content=""/[^/]", html);
+    }
+
+    [Theory]
+    [InlineData("/")]
+    [InlineData("/programmazione")]
+    [InlineData("/cinema")]
+    [InlineData("/privacy")]
+    [InlineData("/cookie")]
+    [InlineData("/termini-e-condizioni")]
+    [InlineData("/accedi")]
+    [InlineData("/registrati")]
+    public async Task FE26_OgTags_PublicPagesHaveImageTag(string path)
+    {
+        var client = _factory.CreateClient();
+        var response = await client.GetAsync(path);
+        response.EnsureSuccessStatusCode();
+        var html = await response.Content.ReadAsStringAsync();
+
+        Assert.Matches(@"<meta property=""og:image"" content=""http[^""]*og-default\.png""", html);
+    }
+
+    [Fact]
+    public async Task FE27_OgTags_ImageTagHasDimensions()
+    {
+        var client = _factory.CreateClient();
+        var response = await client.GetAsync("/");
+        response.EnsureSuccessStatusCode();
+        var html = await response.Content.ReadAsStringAsync();
+
+        Assert.Contains("<meta property=\"og:image:width\" content=\"512\">", html);
+        Assert.Contains("<meta property=\"og:image:height\" content=\"512\">", html);
+    }
+
+    [Fact]
+    public async Task FE28_OgTags_FilmDetailHasDynamicTags()
+    {
+        var client = _factory.CreateClient();
+        var response = await client.GetAsync("/film/35-lei");
+        response.EnsureSuccessStatusCode();
+        var html = await response.Content.ReadAsStringAsync();
+
+        Assert.Contains("<meta property=\"og:type\" content=\"video.movie\">", html);
+        Assert.Contains("<meta name=\"twitter:card\" content=\"summary_large_image\">", html);
+        Assert.Contains("og:title", html);
+        Assert.Contains("og:description", html);
+        Assert.Contains("og:image", html);
+    }
+
+    [Fact]
+    public async Task FE29_OgTags_MissingFilmFallbackToStatic()
+    {
+        var client = _factory.CreateClient();
+        var response = await client.GetAsync("/film/99999-inesistente");
+        response.EnsureSuccessStatusCode();
+        var html = await response.Content.ReadAsStringAsync();
+
+        Assert.Contains("<meta property=\"og:image\"", html);
     }
 
     private static async Task RunNodeProcessAsync(string workingDirectory, string scriptPath, params string[] arguments)
