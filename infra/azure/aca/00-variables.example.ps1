@@ -74,25 +74,17 @@ $MARIADB_ROOT_PASSWORD = ""
 $MARIADB_USER_PASSWORD = ""
 
 # =============================================================================
-# FILMAPI E SEEDER CREDENZIALI (FASE 10)
+# ADMIN SEED (FASE 10)
 # =============================================================================
-# Generate automaticamente da 20-deploy-filmapi.ps1.
-# Dopo il deploy, lo script le salva in 00-variables.ps1.
-$JWT_SECRET = ""
+# Password dell'account admin creato al bootstrap.
+# Generata automaticamente da 20-deploy-filmapi.ps1 se lasciata vuota.
 $ADMIN_SEED_PASSWORD = ""
 
 # =============================================================================
-# SMTP (FASE 12 - Aruba noreply@cinebase.it, porta 465 SslOnConnect)
+# JWT (FASE 10)
 # =============================================================================
-# Lasciare vuoti per default (backend parte senza inviare email reali).
-# In FASE 12 valorizzare con credenziali SMTP Aruba.
-$SMTP_HOST = ""
-$SMTP_PORT = "465"
-$SMTP_USER = "noreply@cinebase.it"
-$SMTP_PASSWORD_SECRET = ""
-$SMTP_FROM_EMAIL = "noreply@cinebase.it"
-$SMTP_REQUIRE_AUTH = "true"
-$SMTP_SECURE_SOCKET_OPTIONS = "SslOnConnect"
+# Generato automaticamente da 20-deploy-filmapi.ps1 se lasciato vuoto.
+$JWT_SECRET = ""
 
 # =============================================================================
 # SEED (FASE 10)
@@ -108,45 +100,38 @@ $HOLD_CLEANUP_INTERVAL_MINUTES = "5"
 $PENDING_ORDER_MAX_AGE_MINUTES = "30"
 
 # =============================================================================
-# URL PUBBLICHE (popolate in FASE 11 con il frontend deployato)
+# URL PUBBLICHE (FASE 12 - domini personalizzati)
 # =============================================================================
-# URL base del frontend (usata per link email, redirect, CORS)
+# Popolati automaticamente dagli script di deploy.
 $FRONTEND_PUBLIC_BASE_URL = ""
-# Origini CORS consentite (separate da virgola)
 $CORS_ALLOWED_ORIGINS = ""
-
-# =============================================================================
-# FRONTEND (FASE 11 - valori popolati dal deploy)
-# =============================================================================
-# API_BASE_URL e MEDIA_BASE_URL puntano al backend.
-# Popolati automaticamente da 40-deploy-frontend.ps1.
 $API_BASE_URL = ""
 $MEDIA_BASE_URL = ""
 
 # =============================================================================
 # OAUTH - GOOGLE (FASE 12)
 # =============================================================================
-# Client ID vuoto = provider nascosto. Valorizzare in FASE 12.
+# Lasciare vuoti per nascondere il provider.
 $GOOGLE_OAUTH_CLIENT_ID = ""
-# Secret: "placeholder" minimo per ACA (non accetta vuoti)
 $GOOGLE_OAUTH_SECRET = "placeholder"
-# Redirect URI: https://api.cinebase.it/auth/external/google/callback (prod) o http://localhost:5000/auth/external/google/callback (locale)
+# Redirect URI: https://api.cinebase.it/auth/external/google/callback (prod)
 $GOOGLE_OAUTH_REDIRECT_URI = ""
 
 # =============================================================================
 # OAUTH - MICROSOFT (FASE 12)
 # =============================================================================
-# Client ID vuoto = provider nascosto. Valorizzare in FASE 12.
+# Lasciare vuoti per nascondere il provider.
 $MICROSOFT_OAUTH_CLIENT_ID = ""
-# Secret: "placeholder" minimo per ACA
 $MICROSOFT_OAUTH_SECRET = "placeholder"
-# Redirect URI: https://api.cinebase.it/auth/external/microsoft/callback (prod) o http://localhost:5000/auth/external/microsoft/callback (locale)
+# Redirect URI: https://api.cinebase.it/auth/external/microsoft/callback (prod)
 $MICROSOFT_OAUTH_REDIRECT_URI = ""
+# "common" per account personali e aziendali, oppure un tenant ID specifico
 $MICROSOFT_AUTHORITY = ""
 
 # =============================================================================
-# STRIPE (placeholder - FASE 12)
+# STRIPE (FASE 12)
 # =============================================================================
+# Lasciare "placeholder" per disabilitare Stripe.
 $STRIPE_PUBLISHABLE_API_KEY = "placeholder"
 $STRIPE_SECRET_API_KEY = "placeholder"
 $STRIPE_WEBHOOK_SECRET = "placeholder"
@@ -155,3 +140,15 @@ $STRIPE_WEBHOOK_SECRET = "placeholder"
 # TMDB (opzionale - solo per seed "live")
 # =============================================================================
 $TMDB_BEARER_TOKEN = "placeholder"
+
+# =============================================================================
+# SMTP (FASE 12 - Aruba noreply@cinebase.it, porta 465 SslOnConnect)
+# =============================================================================
+# Lasciare vuoti per default (backend parte senza inviare email reali).
+$SMTP_HOST = ""
+$SMTP_PORT = "465"
+$SMTP_USER = ""
+$SMTP_PASSWORD_SECRET = ""
+$SMTP_FROM_EMAIL = "noreply@cinebase.it"
+$SMTP_REQUIRE_AUTH = "true"
+$SMTP_SECURE_SOCKET_OPTIONS = "SslOnConnect"
