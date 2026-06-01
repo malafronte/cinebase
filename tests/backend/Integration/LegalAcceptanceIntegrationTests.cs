@@ -84,7 +84,7 @@ public class LegalAcceptanceIntegrationTests : IClassFixture<CustomWebApplicatio
     }
 
     [Fact]
-    public async Task LA3_SocialLogin_NewAccount_GetsLegalVersionsSaved()
+    public async Task LA3_SocialLogin_NewAccount_LegalVersionsNotAutoAccepted()
     {
         await _factory.ResetDatabaseAsync();
 
@@ -111,13 +111,14 @@ public class LegalAcceptanceIntegrationTests : IClassFixture<CustomWebApplicatio
         Assert.Equal(HttpStatusCode.OK, exchangeResponse.StatusCode);
         var authResult = await exchangeResponse.Content.ReadFromJsonAsync<AuthResponseDTO>();
         Assert.NotNull(authResult);
+        Assert.True(authResult.RequiresLegalAcceptance);
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<FilmAPI.Data.FilmDbContext>();
         var user = await db.Users.FirstAsync(u => u.Email == email);
         Assert.NotNull(user);
-        Assert.NotNull(user.PrivacyPolicyVersion);
-        Assert.NotNull(user.PrivacyPolicyAcceptedAtUtc);
+        Assert.Null(user.PrivacyPolicyVersion);
+        Assert.Null(user.PrivacyPolicyAcceptedAtUtc);
     }
 
     [Fact]
