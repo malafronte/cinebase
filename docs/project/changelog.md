@@ -1,5 +1,32 @@
 # Changelog Progetto
 
+## 2026-06-01 (sessione serale)
+
+### Refactor cosmetico `frontend/CineBase.Web/Program.cs`: classi e helper estratti in file separati
+
+#### Changed — Nuovi file creati
+- `frontend/CineBase.Web/Services/SecurityPolicyDefaults.cs`: `internal static class` con `EnforcedContentSecurityPolicy` (readonly, 15 direttive CSP), `PermissionsPolicy` (const) e `RemovedLegacyPagePaths` (HashSet readonly, 29 percorsi legacy).
+- `frontend/CineBase.Web/Services/RuntimeConfigService.cs`: `internal static class` con `BuildRuntimeConfigScript(webRootPath, IConfiguration)` + 5 helper privati (`ReplaceOrThrow`, `NormalizeDeploymentMode`, `NormalizeBaseUrl`, `IsAbsoluteUrl`, `EscapeJsString`).
+- `frontend/CineBase.Web/Services/PageMapper.cs`: `internal static class PageMapper` con extension `MapPages(this IEndpointRouteBuilder, string webRootPath, params PageRoute[])` + `readonly record struct PageRoute`.
+- `frontend/CineBase.Web/Middleware/OpenGraphUrlResolverMiddleware.cs`: `internal sealed class` middleware Response-rewriting URL OG + extension `UseOpenGraphUrlResolver()` + helper privato `ResolveOpenGraphUrls`.
+- `frontend/CineBase.Web/Middleware/SecurityHeadersMiddleware.cs`: `internal sealed class` middleware con 6 parametri nel costruttore (`enforcedCsp`, `permissionsPolicy`, `removedLegacyPaths`, `runtimeConfigPath`, `runtimeConfigCacheControl`, `runtimeConfigScript`) + extension `UseSecurityHeaders()` + metodi privati `ApplySecurityHeaders`, `WriteRuntimeConfigAsync`.
+- `frontend/CineBase.Web/Endpoints/FilmDetailEndpoint.cs`: `internal static class` con `Map(IEndpointRouteBuilder, string webRootPath)` + `InjectFilmOpenGraphTags` + 4 helper privati (`BuildOpenGraphDescription`, `ReplaceMetaContent`, `EscapeHtmlAttribute`, `ResolveMediaUrl`).
+
+#### Changed — `Program.cs` snellito
+- `Program.cs` passato da 382 a 70 righe (solo wiring: variabili locali, `Use*` middleware, `UseStaticFiles`, `MapGet`, chiamata `FilmDetailEndpoint.Map` + `MapPages`, `app.Run()`).
+- Nessun cambiamento funzionale: tutte le logiche di policy, middleware, endpoint e page mapping sono identiche.
+- Le variabili `enforcedContentSecurityPolicy`, `permissionsPolicy`, `removedLegacyPagePaths` sono ora campi statici readonly di `SecurityPolicyDefaults`.
+- Il metodo `BuildRuntimeConfigScript` è ora in `RuntimeConfigService` e accetta `webRootPath` + `IConfiguration` (legge internamente il template file).
+- `MapPages` è ora un extension method su `IEndpointRouteBuilder`.
+- I due middleware lambda sono convertiti in classi `internal sealed` con pattern `RequestDelegate _next`.
+- L'endpoint `/film/{idSlug}` è un metodo statico in `FilmDetailEndpoint`.
+
+#### Verified
+- Build: **0 warning, 0 error**.
+- Backend: **596/596 PASS**.
+- Frontend browser-audit matrix: **30/30 routes, 100% coverage**.
+- Frontend Playwright: **51/52 PASS** (51 browser-audit + 1 compose smoke fallito come atteso — richiede Docker).
+
 ## 2026-06-01 (sessione pomeridiana)
 
 ### Fix CSP Report-Only: rimosso header ridondante che causava warning in Firefox

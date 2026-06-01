@@ -2,6 +2,25 @@
 
 Data aggiornamento: 2026-06-01
 
+## Completato in sessione 2026-06-01 — Refactor cosmetico frontend Program.cs
+
+### Refactor `frontend/CineBase.Web/Program.cs`
+- **Estratte 6 classi in file separati:**
+  - `Services/SecurityPolicyDefaults.cs` — `internal static class` con campi readonly `EnforcedContentSecurityPolicy` (string), `PermissionsPolicy` (const) e `RemovedLegacyPagePaths` (HashSet)
+  - `Services/RuntimeConfigService.cs` — `internal static class RuntimeConfigService` con `BuildRuntimeConfigScript(webRootPath, IConfiguration)` + 5 helper privati (`ReplaceOrThrow`, `NormalizeDeploymentMode`, `NormalizeBaseUrl`, `IsAbsoluteUrl`, `EscapeJsString`)
+  - `Services/PageMapper.cs` — `internal static class PageMapper` con extension method `MapPages(this IEndpointRouteBuilder, string webRootPath, params PageRoute[])` + `PageRoute` record struct
+  - `Middleware/OpenGraphUrlResolverMiddleware.cs` — `internal sealed class` middleware Response-rewriting URL OG (buffer, sostituzione path relativi→assoluti) + extension `UseOpenGraphUrlResolver()` + helper privato `ResolveOpenGraphUrls`
+  - `Middleware/SecurityHeadersMiddleware.cs` — `internal sealed class` middleware security headers + runtime config + legacy pages (6 parametri nel costruttore) + extension `UseSecurityHeaders()` + metodi privati `ApplySecurityHeaders`, `WriteRuntimeConfigAsync`
+  - `Endpoints/FilmDetailEndpoint.cs` — `internal static class` con metodo `Map(IEndpointRouteBuilder, string webRootPath)` + `InjectFilmOpenGraphTags` + 4 helper privati (`BuildOpenGraphDescription`, `ReplaceMetaContent`, `EscapeHtmlAttribute`, `ResolveMediaUrl`)
+- `Program.cs` passato da 382 a 70 righe (solo wiring: variabili locali, Use* middleware, UseStaticFiles, MapGet, Map endpoints, MapPages, app.Run()).
+- Nessun cambiamento funzionale: tutte le logiche di policy, middleware, endpoint e page mapping sono invariate.
+
+### Verifiche
+- Build: **0 warning, 0 error**
+- Backend: **596/596 PASS**
+- Frontend browser-audit matrix: **30/30 routes, 100% coverage** (PASS)
+- Frontend Playwright: **51/51 browser-audit PASS** (1 compose smoke atteso — Docker required)
+
 ## Completato in sessione 2026-06-01 — Fix CSP Report-Only e refactor Program.cs
 
 ### Rimozione header `Content-Security-Policy-Report-Only` (Firefox warning)
