@@ -82,17 +82,17 @@ $JWT_SECRET = ""
 $ADMIN_SEED_PASSWORD = ""
 
 # =============================================================================
-# SMTP (FASE 10 - placeholder, configurazione reale in FASE 12)
+# SMTP (FASE 12 - Aruba noreply@cinebase.it, porta 465 SslOnConnect)
 # =============================================================================
-# Lasciare vuoti per default (backend parte senza inviare email).
-# In FASE 12 valorizzare con credenziali SMTP reali.
+# Lasciare vuoti per default (backend parte senza inviare email reali).
+# In FASE 12 valorizzare con credenziali SMTP Aruba.
 $SMTP_HOST = ""
-$SMTP_PORT = "587"
-$SMTP_USER = ""
+$SMTP_PORT = "465"
+$SMTP_USER = "noreply@cinebase.it"
 $SMTP_PASSWORD_SECRET = ""
 $SMTP_FROM_EMAIL = "noreply@cinebase.it"
 $SMTP_REQUIRE_AUTH = "true"
-$SMTP_SECURE_SOCKET_OPTIONS = "StartTls"
+$SMTP_SECURE_SOCKET_OPTIONS = "SslOnConnect"
 
 # =============================================================================
 # SEED (FASE 10)
@@ -118,21 +118,23 @@ $API_BASE_URL = ""
 $MEDIA_BASE_URL = ""
 
 # =============================================================================
-# OAUTH - GOOGLE (placeholder - FASE 12)
+# OAUTH - GOOGLE (FASE 12)
 # =============================================================================
 # Client ID vuoto = provider nascosto. Valorizzare in FASE 12.
 $GOOGLE_OAUTH_CLIENT_ID = ""
 # Secret: "placeholder" minimo per ACA (non accetta vuoti)
 $GOOGLE_OAUTH_SECRET = "placeholder"
+# Redirect URI: https://api.cinebase.it/auth/external/google/callback (prod) o http://localhost:5000/auth/external/google/callback (locale)
 $GOOGLE_OAUTH_REDIRECT_URI = ""
 
 # =============================================================================
-# OAUTH - MICROSOFT (placeholder - FASE 12)
+# OAUTH - MICROSOFT (FASE 12)
 # =============================================================================
 # Client ID vuoto = provider nascosto. Valorizzare in FASE 12.
 $MICROSOFT_OAUTH_CLIENT_ID = ""
 # Secret: "placeholder" minimo per ACA
 $MICROSOFT_OAUTH_SECRET = "placeholder"
+# Redirect URI: https://api.cinebase.it/auth/external/microsoft/callback (prod) o http://localhost:5000/auth/external/microsoft/callback (locale)
 $MICROSOFT_OAUTH_REDIRECT_URI = ""
 $MICROSOFT_AUTHORITY = ""
 

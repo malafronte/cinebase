@@ -2,6 +2,28 @@
 
 ## 2026-06-01
 
+### Iterazione 6 - FASE 12 completata: Domini, email, OAuth e Stripe su ACA
+
+#### Added - Domini personalizzati e certificati TLS
+- `www.cinebase.it` → frontend `cinebase-web`, `api.cinebase.it` → backend `filmapi`.
+- Certificati TLS gestiti Azure (`SniEnabled`) con validazione CNAME.
+- DNS Aruba: CNAME `www`/`api`, TXT `asuid.www`/`asuid.api` per verifica dominio.
+- Verificato: `GET /healthz` 200, `GET /programmazione` 200, `runtime-config.js` con `apiBaseUrl: https://api.cinebase.it/api`.
+
+#### Added - Script configurazione FASE 12
+- `infra/azure/aca/50-configure-custom-domains.ps1`: script idempotente per configurazione domini (add/bind certificati), SMTP, OAuth e Stripe. Salta prompt interattivi se i valori sono già presenti in `00-variables.ps1`.
+
+#### Added - Integrazioni configurate
+- **SMTP Aruba**: `smtps.aruba.it:465`, `noreply@cinebase.it`, `SslOnConnect`. Secret `smtp-password` su filmapi.
+- **Google OAuth**: client ID/secret configurati, redirect URI `https://api.cinebase.it/auth/external/google/callback`.
+- **Microsoft OAuth**: client ID/secret configurati, redirect URI `https://api.cinebase.it/auth/external/microsoft/callback`.
+- **Stripe test mode**: secret key, publishable key, webhook secret (`whsec_gJgYV2...`) configurati. Webhook endpoint `https://api.cinebase.it/payments/stripe/webhook` con eventi `payment_intent.*` + `checkout.session.*`.
+
+#### Changed - Documentazione aggiornata
+- `00-variables.ps1`: popolato con tutte le credenziali reali (SMTP, OAuth, Stripe).
+- `00-variables.example.ps1`: aggiornato con sezioni FASE 12 (redirect URI, SMTP Aruba).
+- `PianoDiLavoro.md`, `status.md`, `changelog.md`: FASE 12 completata.
+
 ### Iterazione 6 - FASE 11 completata: Frontend su ACA
 
 #### Added - Manifest e script deploy frontend

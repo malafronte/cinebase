@@ -2,6 +2,31 @@
 
 Data aggiornamento: 2026-06-01
 
+## Completato in sessione 2026-06-01 — FASE 12: Domini, email, OAuth e Stripe su ACA
+
+### Domini personalizzati e certificati
+- **`www.cinebase.it`** (frontend) e **`api.cinebase.it`** (backend) configurati su ACA con certificati TLS gestiti Azure (`SniEnabled`).
+- DNS Aruba: CNAME `www` → `cinebase-web.proudbeach...`, CNAME `api` → `filmapi.proudbeach...`, TXT `asuid.www`/`asuid.api` per verifica dominio Azure.
+- Redirect apex `cinebase.it` → `www.cinebase.it` da impostare su Aruba (il record A `@` esistente punta ancora agli IP Aruba).
+
+### Integrazioni configurate su ACA
+- **SMTP Aruba:** `smtps.aruba.it:465`, `noreply@cinebase.it`, `SslOnConnect`. Secret `smtp-password` su filmapi.
+- **Google OAuth:** client ID e secret configurati, redirect URI `https://api.cinebase.it/auth/external/google/callback`.
+- **Microsoft OAuth:** client ID e secret configurati, redirect URI `https://api.cinebase.it/auth/external/microsoft/callback`.
+- **Stripe:** secret key, publishable key e webhook secret configurati. Webhook endpoint `https://api.cinebase.it/payments/stripe/webhook`. Eventi: `payment_intent.*` + `checkout.session.*`.
+
+### Verifiche
+- `GET /api/auth/external/providers` → Google + Microsoft attivi.
+- `GET /api/config/frontend` → `stripeCheckoutEnabled: true`.
+- Login admin `admin@cinebase.it` → JWT OK.
+- Home, programmazione, accedi su `www.cinebase.it` → 200.
+- `runtime-config.js` → `apiBaseUrl: https://api.cinebase.it/api`.
+
+### File creati/modificati
+- `infra/azure/aca/50-configure-custom-domains.ps1`: script di configurazione completa (domini + SMTP + OAuth + Stripe), idempotente (salta prompt se valori già in `00-variables.ps1`).
+- `infra/azure/aca/00-variables.ps1`: aggiornato con tutte le credenziali reali (SMTP, OAuth, Stripe) e URL pubblici.
+- `infra/azure/aca/00-variables.example.ps1`: aggiornato con sezioni FASE 12.
+
 ## Completato in sessione 2026-06-01 — FASE 11: Frontend su ACA
 
 ### Manifest YAML e script deploy
@@ -260,7 +285,7 @@ Riferimenti architetturali 5.2 che restano autorevoli:
 | FASE 9 - MariaDB su ACA | **Completata** | 2026-05-31 | Container app `mariadb` interna (TCP 3306), storage Azure Files su `/var/lib/mysql`, MariaDB 10.11, DB `film-api-db`, utente `cinebase`. Verificato running, internal-only, persistenza dopo restart. Script deploy `10-deploy-mariadb.ps1` e manifest `10-mariadb.containerapp.yaml` |
 | FASE 10 - FilmAPI e seeder su ACA | **Completata** | 2026-06-01 | Backend pubblico `filmapi` (HTTPS, FQDN `filmapi.proudbeach-dad26b48.italynorth.azurecontainerapps.io`), job seeder snapshot (50 film, 20 cinema), volume media-uploads, probe e bootstrap verificati |
 | FASE 11 - Frontend su ACA | **Completata** | 2026-06-01 | Frontend pubblico `cinebase-web` (HTTPS, FQDN `cinebase-web.proudbeach-dad26b48.italynorth.azurecontainerapps.io`), `runtime-config.js` dinamico verso backend, CORS aggiornato |
-| FASE 12 - Dominio, email, OAuth e Stripe su ACA | **Pianificata** | — | Certificati gestiti, SMTP reale, redirect OAuth, Stripe webhook |
+| FASE 12 - Dominio, email, OAuth e Stripe su ACA | **Completata** | 2026-06-01 | `www.cinebase.it` + `api.cinebase.it` TLS, SMTP Aruba, Google/MS OAuth, Stripe test mode, script `50-configure-custom-domains.ps1` |
 | FASE 13 - Test e verifica finale ACA | **Pianificata** | — | Test E2E, resilienza, persistenza, osservabilità |
 
 ## Stato Iterazione 5.4
