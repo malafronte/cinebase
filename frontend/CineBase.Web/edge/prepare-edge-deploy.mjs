@@ -27,7 +27,6 @@ const ENFORCED_CONTENT_SECURITY_POLICY = [
   "manifest-src 'self'",
   "script-src-attr 'none'"
 ].join('; ');
-const REPORT_ONLY_CONTENT_SECURITY_POLICY = ENFORCED_CONTENT_SECURITY_POLICY;
 const PERMISSIONS_POLICY = 'geolocation=(self), camera=(self), microphone=(), payment=()';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -801,10 +800,6 @@ function buildSecurityHeaders(includePreviewRobots = false) {
     {
       key: 'Content-Security-Policy',
       value: ENFORCED_CONTENT_SECURITY_POLICY
-    },
-    {
-      key: 'Content-Security-Policy-Report-Only',
-      value: REPORT_ONLY_CONTENT_SECURITY_POLICY
     },
     {
       key: 'X-Frame-Options',

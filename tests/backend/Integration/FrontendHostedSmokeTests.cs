@@ -16,7 +16,6 @@ namespace FilmAPI.Tests.Integration;
 file static class FrontendSecurityHeaders
 {
     public const string EnforcedContentSecurityPolicy = "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'none'; font-src 'self' data:; img-src 'self' data: blob: http: https:; connect-src 'self' http: https:; frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com; media-src 'self' http: https:; manifest-src 'self'; script-src-attr 'none'";
-    public const string ReportOnlyContentSecurityPolicy = EnforcedContentSecurityPolicy;
     public const string PermissionsPolicy = "geolocation=(self), camera=(self), microphone=(), payment=()";
     public const string ReferrerPolicy = "strict-origin-when-cross-origin";
 }
@@ -208,7 +207,7 @@ public class FrontendHostedSmokeTests : IClassFixture<FrontendWebApplicationFact
         Assert.DoesNotContain("https://cdnjs.cloudflare.com/ajax/libs/font-awesome", html);
 
         Assert.Equal(FrontendSecurityHeaders.EnforcedContentSecurityPolicy, GetRequiredHeaderValue(htmlResponse, "Content-Security-Policy"));
-        Assert.Equal(FrontendSecurityHeaders.ReportOnlyContentSecurityPolicy, GetRequiredHeaderValue(htmlResponse, "Content-Security-Policy-Report-Only"));
+
         Assert.Equal("DENY", GetRequiredHeaderValue(htmlResponse, "X-Frame-Options"));
         Assert.Equal("nosniff", GetRequiredHeaderValue(htmlResponse, "X-Content-Type-Options"));
         Assert.Equal(FrontendSecurityHeaders.ReferrerPolicy, GetRequiredHeaderValue(htmlResponse, "Referrer-Policy"));
@@ -258,7 +257,7 @@ public class FrontendHostedSmokeTests : IClassFixture<FrontendWebApplicationFact
         Assert.Contains("/film/* /scheda-film.html 200", redirects);
         Assert.Contains("/*", headers);
         Assert.Contains($"Content-Security-Policy: {FrontendSecurityHeaders.EnforcedContentSecurityPolicy}", headers);
-        Assert.Contains($"Content-Security-Policy-Report-Only: {FrontendSecurityHeaders.ReportOnlyContentSecurityPolicy}", headers);
+
         Assert.Contains("X-Frame-Options: DENY", headers);
         Assert.Contains("X-Content-Type-Options: nosniff", headers);
         Assert.Contains($"Referrer-Policy: {FrontendSecurityHeaders.ReferrerPolicy}", headers);
@@ -289,7 +288,6 @@ public class FrontendHostedSmokeTests : IClassFixture<FrontendWebApplicationFact
         Assert.DoesNotContain("/api/:path*", rewriteSources);
         Assert.DoesNotContain("/media/:path*", rewriteSources);
         Assert.Equal(FrontendSecurityHeaders.EnforcedContentSecurityPolicy, vercelHeaders["/(.*)"]["Content-Security-Policy"]);
-        Assert.Equal(FrontendSecurityHeaders.ReportOnlyContentSecurityPolicy, vercelHeaders["/(.*)"]["Content-Security-Policy-Report-Only"]);
         Assert.Equal("DENY", vercelHeaders["/(.*)"]["X-Frame-Options"]);
         Assert.Equal("nosniff", vercelHeaders["/(.*)"]["X-Content-Type-Options"]);
         Assert.Equal(FrontendSecurityHeaders.ReferrerPolicy, vercelHeaders["/(.*)"]["Referrer-Policy"]);
@@ -365,7 +363,7 @@ public class FrontendHostedSmokeTests : IClassFixture<FrontendWebApplicationFact
             }
 
             Assert.Equal(FrontendSecurityHeaders.EnforcedContentSecurityPolicy, productionHeaders["/(.*)"]["Content-Security-Policy"]);
-            Assert.Equal(FrontendSecurityHeaders.ReportOnlyContentSecurityPolicy, productionHeaders["/(.*)"]["Content-Security-Policy-Report-Only"]);
+
             Assert.Equal("noindex, nofollow", productionHeaders["/_prerender/(.*)"]["X-Robots-Tag"]);
 
             var previewOutput = Path.Combine(tempDirectory.FullName, "cloudflare-preview");
@@ -386,7 +384,7 @@ public class FrontendHostedSmokeTests : IClassFixture<FrontendWebApplicationFact
             Assert.Equal("User-agent: *\nDisallow: /\n", NormalizeLineEndings(previewRobots));
             Assert.False(File.Exists(Path.Combine(previewOutput, "sitemap.xml")));
             Assert.Contains($"Content-Security-Policy: {FrontendSecurityHeaders.EnforcedContentSecurityPolicy}", previewHeaders);
-            Assert.Contains($"Content-Security-Policy-Report-Only: {FrontendSecurityHeaders.ReportOnlyContentSecurityPolicy}", previewHeaders);
+
             Assert.Contains("X-Robots-Tag: noindex, nofollow", previewHeaders);
             Assert.Contains("<meta name=\"x-cinebase-force-robots\" content=\"noindex, nofollow\">", previewFilmHtml);
             Assert.Contains("<meta name=\"robots\" content=\"noindex, nofollow\">", previewFilmHtml);
@@ -477,7 +475,7 @@ public class FrontendHostedSmokeTests : IClassFixture<FrontendWebApplicationFact
             Assert.Equal($"{mockApi.BaseUrl}/media/:path*", vercelRewrites["/media/:path*"]);
             Assert.Equal("/_prerender/film/42-blade-runner.html", vercelRewrites["/film/42-blade-runner"]);
             Assert.Equal(FrontendSecurityHeaders.EnforcedContentSecurityPolicy, vercelHeaders["/(.*)"]["Content-Security-Policy"]);
-            Assert.Equal(FrontendSecurityHeaders.ReportOnlyContentSecurityPolicy, vercelHeaders["/(.*)"]["Content-Security-Policy-Report-Only"]);
+
             Assert.Equal("noindex, nofollow", vercelHeaders["/(.*)"]["X-Robots-Tag"]);
         }
         finally
@@ -760,7 +758,15 @@ public class FrontendHostedSmokeTests : IClassFixture<FrontendWebApplicationFact
     [Fact]
     public async Task FE28_OgTags_FilmDetailHasDynamicTags()
     {
-        var client = _factory.CreateClient();
+        await using var mockApi = await EdgeSeoMockApi.StartAsync();
+        var settings = new Dictionary<string, string?>
+        {
+            ["API_BASE_URL"] = mockApi.BaseUrl + "/api",
+            ["MEDIA_BASE_URL"] = mockApi.BaseUrl
+        };
+        var factory = new ConfiguredFrontendWebApplicationFactory(settings);
+        var client = factory.CreateClient();
+
         var response = await client.GetAsync("/film/35-lei");
         response.EnsureSuccessStatusCode();
         var html = await response.Content.ReadAsStringAsync();
@@ -1083,6 +1089,54 @@ internal sealed class EdgeSeoMockApi : IAsyncDisposable
                 Indirizzo = "Via Roma 1",
                 TipologieSalePresenti = new[] { "2D", "3D" },
                 DistanzaKm = 1.2
+            }
+        }));
+
+        app.MapGet("/api/films/35/scheda", () => Results.Json(new
+        {
+            Id = 35,
+            Titolo = "Lei",
+            CopertinaPath = "/media/posters/lei.jpg",
+            FilmatoPath = "https://youtu.be/example",
+            Durata = 126,
+            DataProduzione = "2013-12-18T00:00:00Z",
+            DataRilascio = "2013-12-18",
+            DescrizioneLunga = "In un futuro prossimo, un uomo solitario sviluppa una relazione con un sistema operativo avanzato dotato di intelligenza artificiale.",
+            CastText = "Joaquin Phoenix, Scarlett Johansson, Amy Adams",
+            CastList = new[] { "Joaquin Phoenix", "Scarlett Johansson", "Amy Adams" },
+            Categorie = new[]
+            {
+                new { Id = 3, Nome = "Drammatico" },
+                new { Id = 4, Nome = "Romantico" }
+            },
+            RegistaNome = "Spike",
+            RegistaCognome = "Jonze",
+            ShowCalendar = new[]
+            {
+                new
+                {
+                    Data = "2026-05-17",
+                    GruppiPerTipoSala = new[]
+                    {
+                        new
+                        {
+                            TipoSala = "2D",
+                            Shows = new[]
+                            {
+                                new
+                                {
+                                    ShowId = 601,
+                                    StartAtUtc = "2026-05-17T20:00:00Z",
+                                    PrezzoBase = 9.50m,
+                                    SupplementoSala = 0m,
+                                    SalaId = 2,
+                                    SalaNome = "Sala 2",
+                                    SalaNumeroProgressivo = 2
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }));
 

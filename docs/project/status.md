@@ -2,6 +2,31 @@
 
 Data aggiornamento: 2026-06-01
 
+## Completato in sessione 2026-06-01 — Fix CSP Report-Only e refactor Program.cs
+
+### Rimozione header `Content-Security-Policy-Report-Only` (Firefox warning)
+- **Problema:** Firefox mostrava il warning "Content-Security-Policy: Questo sito ha un criterio Report-Only senza una direttiva report-uri né una direttiva report-to". Chrome/Edge non mostravano il warning.
+- **Causa:** L'header `Content-Security-Policy-Report-Only` era impostato con la stessa policy di `Content-Security-Policy` ma senza endpoint di reporting (`report-uri`/`report-to`), rendendolo inutile.
+- **Fix:** Rimosso completamente l'header `Content-Security-Policy-Report-Only` da tutti e 4 i punti di emissione: `Program.cs` (ASP.NET), `edge/_headers`, `edge/prepare-edge-deploy.mjs` (Cloudflare), `edge/vercel.json`.
+- **Test:** Aggiornati `FrontendHostedSmokeTests.cs` rimuovendo le asserzioni sull'header report-only e la costante `ReportOnlyContentSecurityPolicy`.
+
+### Refactor `backend/FilmAPI/Program.cs`
+- **Estratte 5 classi in file separati:**
+  - `Services/FrontendRuntimeConfig.cs` — `public sealed record FrontendRuntimeConfig`
+  - `Services/BackendBootstrapState.cs` — `internal sealed class BackendBootstrapState`
+  - `Services/BackendStartupOptions.cs` — `internal sealed record BackendStartupOptions` + `Load()`
+  - `Services/DefaultCoverSvgBuilder.cs` — `internal static class DefaultCoverSvgBuilder` con metodo `Build()`
+  - `Data/DatabaseBootstrap.cs` — `internal static class DatabaseBootstrap` con `BootstrapAsync()`, `HasConfiguredValue()`, `IsSqliteProvider()`
+- **Rimosso** `public partial class Program;` (non più necessario in ASP.NET Core: la classe generata è già pubblica di default; warning ASP0027 risolto).
+- **Rimosso** `using Microsoft.Extensions.Configuration;` non più necessario in `Program.cs`.
+- `Program.cs` passato da 516 a 336 righe.
+- Aggiunto `using FilmAPI.Services;` in `ContainerBootstrapIntegrationTests.cs` per risolvere il riferimento a `BackendBootstrapState`.
+
+### Verifiche
+- Backend: **596/596 PASS**
+- Frontend browser-audit: **51/51 PASS**
+- Frontend compose smoke (Docker): **1/1 PASS**
+
 ## Completato in sessione 2026-06-01 — FASE 12: Domini, email, OAuth e Stripe su ACA
 
 ### Domini personalizzati e certificati

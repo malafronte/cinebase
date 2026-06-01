@@ -1,5 +1,44 @@
 # Changelog Progetto
 
+## 2026-06-01 (sessione pomeridiana)
+
+### Fix CSP Report-Only: rimosso header ridondante che causava warning in Firefox
+
+#### Fixed - Firefox CSP warning
+- **Problema:** Firefox mostrava "Content-Security-Policy: Questo sito ha un criterio Report-Only senza una direttiva report-uri né una direttiva report-to". Chrome/Edge non mostravano il warning.
+- **Causa:** `Content-Security-Policy-Report-Only` impostato con la stessa identica policy di `Content-Security-Policy` ma senza `report-uri` o `report-to`: l'header era inutile (non blocca in quanto report-only, non segnala in quanto senza endpoint).
+- **Fix:** Rimosso completamente `Content-Security-Policy-Report-Only` da tutti i punti di emissione:
+  - `frontend/CineBase.Web/Program.cs`: rimossa variabile `reportOnlyContentSecurityPolicy` e la riga di assegnazione header
+  - `frontend/CineBase.Web/edge/_headers`: rimossa direttiva `Content-Security-Policy-Report-Only`
+  - `frontend/CineBase.Web/edge/prepare-edge-deploy.mjs`: rimossa costante `REPORT_ONLY_CONTENT_SECURITY_POLICY` e blocco header per Cloudflare
+  - `frontend/CineBase.Web/edge/vercel.json`: rimosso header report-only da configurazione Vercel
+
+#### Changed - Test aggiornati
+- `tests/backend/Integration/FrontendHostedSmokeTests.cs`: rimossa costante `ReportOnlyContentSecurityPolicy` e tutte le asserzioni che verificavano la presenza dell'header; `FE28_OgTags_FilmDetailHasDynamicTags` ora usa mock API con endpoint `/api/films/35/scheda`.
+
+### Refactor `backend/FilmAPI/Program.cs`: classi e helper estratti in file separati
+
+#### Changed - Nuovi file creati
+- `backend/FilmAPI/Services/FrontendRuntimeConfig.cs`: `public sealed record FrontendRuntimeConfig`
+- `backend/FilmAPI/Services/BackendBootstrapState.cs`: `internal sealed class BackendBootstrapState`
+- `backend/FilmAPI/Services/BackendStartupOptions.cs`: `internal sealed record BackendStartupOptions` con metodo `Load(IConfiguration)`
+- `backend/FilmAPI/Services/DefaultCoverSvgBuilder.cs`: `internal static class DefaultCoverSvgBuilder` con metodo `Build()`
+- `backend/FilmAPI/Data/DatabaseBootstrap.cs`: `internal static class DatabaseBootstrap` con `BootstrapAsync()`, `HasConfiguredValue()`, `IsSqliteProvider()`
+
+#### Changed - `Program.cs` snellito
+- `Program.cs` passato da 516 a 336 righe (tutto il codice dopo `app.Run()` estratto nei file sopra).
+- Rimosso `public partial class Program;` — non più necessario: in ASP.NET Core la classe `Program` generata dai top-level statements è pubblica di default (risolve warning ASP0027).
+- Rimosso `using Microsoft.Extensions.Configuration;` non più necessario.
+- Riferimenti aggiornati: `BuildDefaultCoverSvg()` → `DefaultCoverSvgBuilder.Build()`, `BootstrapDatabaseAsync()` → `DatabaseBootstrap.BootstrapAsync()`, `HasConfiguredValue()` → `DatabaseBootstrap.HasConfiguredValue()`.
+
+#### Changed - Test
+- `tests/backend/Integration/ContainerBootstrapIntegrationTests.cs`: aggiunto `using FilmAPI.Services;` per risolvere `BackendBootstrapState` dopo lo spostamento di namespace.
+
+#### Verified
+- Backend: **596/596 PASS**.
+- Frontend: **52/52 PASS** (51 browser-audit + 1 compose smoke Docker).
+- `docker compose -f docker-compose.yml -f docker-compose.e2e.yml --profile e2e up -d`: **OK**, smoke containerizzato passato.
+
 ## 2026-06-01
 
 ### Iterazione 6 - FASE 12.4 - Fix regressioni e deploy aggiornato su ACA

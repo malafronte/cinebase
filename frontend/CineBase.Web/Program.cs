@@ -33,7 +33,6 @@ var enforcedContentSecurityPolicy = string.Join("; ", new[]
     "manifest-src 'self'",
     "script-src-attr 'none'"
 });
-var reportOnlyContentSecurityPolicy = enforcedContentSecurityPolicy;
 var permissionsPolicy = "geolocation=(self), camera=(self), microphone=(), payment=()";
 var removedLegacyPagePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
 {
@@ -200,7 +199,7 @@ void ApplySecurityHeaders(HttpContext context)
 {
     var headers = context.Response.Headers;
     headers["Content-Security-Policy"] = enforcedContentSecurityPolicy;
-    headers["Content-Security-Policy-Report-Only"] = reportOnlyContentSecurityPolicy;
+
     headers["X-Frame-Options"] = "DENY";
     headers["X-Content-Type-Options"] = "nosniff";
     headers["Referrer-Policy"] = "strict-origin-when-cross-origin";

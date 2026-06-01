@@ -1,6 +1,7 @@
 using System.Net;
 using System.Reflection;
 using FilmAPI.Data;
+using FilmAPI.Services;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace FilmAPI.Tests.Integration;

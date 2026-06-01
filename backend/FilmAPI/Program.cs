@@ -8,7 +8,6 @@ using System.Threading.RateLimiting;
 using FilmAPI.Data;
 using FilmAPI.Endpoints;
 using FilmAPI.Services;
-using Microsoft.Extensions.Configuration;
 
 QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
 
@@ -29,7 +28,7 @@ var builder = WebApplication.CreateBuilder(args);
 var startupOptions = BackendStartupOptions.Load(builder.Configuration);
 var jwtSettings = JwtAuthSettings.LoadFromEnvironment();
 const string DefaultCoverPath = "/media/defaults/cover-default.jpg";
-var defaultCoverSvg = BuildDefaultCoverSvg();
+var defaultCoverSvg = DefaultCoverSvgBuilder.Build();
 
 builder.Services.AddSingleton(jwtSettings);
 builder.Services.AddSingleton(startupOptions);
@@ -41,7 +40,7 @@ var stripePublishableKey = Environment.GetEnvironmentVariable("STRIPE_PUBLISHABL
 var stripeSecretKey = Environment.GetEnvironmentVariable("STRIPE_SECRET_API_KEY")
     ?? Environment.GetEnvironmentVariable("STRIPE_API_KEY")
     ?? string.Empty;
-var stripeCheckoutEnabled = HasConfiguredValue(stripePublishableKey) && HasConfiguredValue(stripeSecretKey);
+var stripeCheckoutEnabled = DatabaseBootstrap.HasConfiguredValue(stripePublishableKey) && DatabaseBootstrap.HasConfiguredValue(stripeSecretKey);
 
 builder.Services.AddSingleton(new FrontendRuntimeConfig(
     stripePublishableKey,
@@ -332,185 +331,6 @@ app.MapPagamentoEndpoints();
 var bootstrapLogger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("FilmAPI.StartupBootstrap");
 var bootstrapState = app.Services.GetRequiredService<BackendBootstrapState>();
 
-await BootstrapDatabaseAsync(app.Services, startupOptions, bootstrapState, bootstrapLogger, CancellationToken.None);
+await DatabaseBootstrap.BootstrapAsync(app.Services, startupOptions, bootstrapState, bootstrapLogger, CancellationToken.None);
 
 app.Run();
-
-static string BuildDefaultCoverSvg()
-{
-    return """
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 900" role="img" aria-labelledby="title desc">
-  <title>CineBase Default Cover</title>
-  <desc>Placeholder cover for seeded films without a dedicated poster.</desc>
-  <defs>
-    <linearGradient id="bg" x1="0" x2="1" y1="0" y2="1">
-      <stop offset="0%" stop-color="#0f172a"/>
-      <stop offset="100%" stop-color="#1e293b"/>
-    </linearGradient>
-    <linearGradient id="accent" x1="0" x2="1" y1="0" y2="1">
-      <stop offset="0%" stop-color="#f59e0b"/>
-      <stop offset="100%" stop-color="#fbbf24"/>
-    </linearGradient>
-  </defs>
-  <rect width="600" height="900" fill="url(#bg)"/>
-  <circle cx="505" cy="115" r="165" fill="#ffffff" fill-opacity="0.05"/>
-  <circle cx="90" cy="800" r="140" fill="#ffffff" fill-opacity="0.04"/>
-  <rect x="86" y="110" width="428" height="540" rx="28" fill="#020617" fill-opacity="0.32" stroke="#f8fafc" stroke-opacity="0.12"/>
-  <rect x="130" y="176" width="340" height="250" rx="20" fill="url(#accent)" fill-opacity="0.18"/>
-  <path d="M220 250h50c11 0 20 9 20 20v63c0 11-9 20-20 20h-50c-11 0-20-9-20-20v-63c0-11 9-20 20-20zm110 0h50c11 0 20 9 20 20v63c0 11-9 20-20 20h-50c-11 0-20-9-20-20v-63c0-11 9-20 20-20z" fill="#f8fafc" fill-opacity="0.9"/>
-  <path d="M195 490h210c15 0 27 12 27 27v10c0 15-12 27-27 27H195c-15 0-27-12-27-27v-10c0-15 12-27 27-27z" fill="#f8fafc" fill-opacity="0.12"/>
-  <path d="M168 718h264" stroke="#fbbf24" stroke-width="18" stroke-linecap="round"/>
-  <path d="M206 768h188" stroke="#f8fafc" stroke-opacity="0.38" stroke-width="14" stroke-linecap="round"/>
-  <text x="300" y="610" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="56" font-weight="700" fill="#f8fafc">CineBase</text>
-  <text x="300" y="674" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="24" letter-spacing="4" fill="#cbd5e1">POSTER PLACEHOLDER</text>
-</svg>
-""";
-}
-
-static async Task BootstrapDatabaseAsync(
-    IServiceProvider services,
-    BackendStartupOptions startupOptions,
-    BackendBootstrapState bootstrapState,
-    ILogger logger,
-    CancellationToken cancellationToken)
-{
-    if (startupOptions.SkipStartupBootstrap)
-    {
-        logger.LogInformation("Bootstrap backend saltato da APP_SKIP_STARTUP_BOOTSTRAP.");
-        bootstrapState.MarkReady();
-        return;
-    }
-
-    for (var attempt = 1; attempt <= startupOptions.MaxRetries; attempt++)
-    {
-        try
-        {
-            using var scope = services.CreateScope();
-            var dbContext = scope.ServiceProvider.GetRequiredService<FilmDbContext>();
-
-            if (IsSqliteProvider(dbContext))
-            {
-                await dbContext.Database.EnsureCreatedAsync(cancellationToken);
-            }
-            else
-            {
-                await dbContext.Database.MigrateAsync(cancellationToken);
-            }
-
-            var seeder = new DataSeeder(dbContext);
-            await seeder.SeedAsync();
-
-            bootstrapState.MarkReady();
-            logger.LogInformation("Bootstrap backend completato: migrazioni e seed iniziale eseguiti.");
-            return;
-        }
-        catch (Exception ex) when (attempt < startupOptions.MaxRetries)
-        {
-            logger.LogWarning(
-                ex,
-                "Bootstrap backend fallito al tentativo {Attempt}/{MaxRetries}. Nuovo tentativo tra {DelaySeconds} secondi.",
-                attempt,
-                startupOptions.MaxRetries,
-                startupOptions.RetryDelay.TotalSeconds);
-
-            await Task.Delay(startupOptions.RetryDelay, cancellationToken);
-        }
-    }
-
-    using (var scope = services.CreateScope())
-    {
-        var dbContext = scope.ServiceProvider.GetRequiredService<FilmDbContext>();
-
-        if (IsSqliteProvider(dbContext))
-        {
-            await dbContext.Database.EnsureCreatedAsync(cancellationToken);
-        }
-        else
-        {
-            await dbContext.Database.MigrateAsync(cancellationToken);
-        }
-
-        var seeder = new DataSeeder(dbContext);
-        await seeder.SeedAsync();
-    }
-
-    bootstrapState.MarkReady();
-}
-
-static bool IsSqliteProvider(FilmDbContext dbContext)
-{
-    return string.Equals(
-        dbContext.Database.ProviderName,
-        "Microsoft.EntityFrameworkCore.Sqlite",
-        StringComparison.OrdinalIgnoreCase);
-}
-
-static bool HasConfiguredValue(string? value)
-{
-    if (string.IsNullOrWhiteSpace(value))
-    {
-        return false;
-    }
-
-    var trimmed = value.Trim();
-    return !trimmed.StartsWith("<", StringComparison.Ordinal) || !trimmed.EndsWith(">", StringComparison.Ordinal);
-}
-
-public partial class Program;
-
-public sealed record FrontendRuntimeConfig(
-    string StripePublishableKey,
-    bool StripeCheckoutEnabled,
-    string PrivacyPolicyVersion,
-    string TermsConditionsVersion,
-    string CookiePolicyVersion,
-    bool LegalDpoEnabled
-);
-
-internal sealed class BackendBootstrapState
-{
-    private int _isReady;
-
-    public BackendBootstrapState(bool initiallyReady)
-    {
-        if (initiallyReady)
-        {
-            _isReady = 1;
-        }
-    }
-
-    public bool IsReady => System.Threading.Volatile.Read(ref _isReady) == 1;
-
-    public void MarkReady()
-    {
-        System.Threading.Interlocked.Exchange(ref _isReady, 1);
-    }
-}
-
-internal sealed record BackendStartupOptions(int MaxRetries, TimeSpan RetryDelay, bool SkipStartupBootstrap)
-{
-    public static BackendStartupOptions Load(IConfiguration configuration)
-    {
-        return new BackendStartupOptions(
-            ParsePositiveInt(configuration["DB_STARTUP_MAX_RETRIES"], 10),
-            TimeSpan.FromSeconds(ParsePositiveInt(configuration["DB_STARTUP_RETRY_DELAY_SECONDS"], 3)),
-            ParseBoolean(configuration["APP_SKIP_STARTUP_BOOTSTRAP"], defaultValue: false));
-    }
-
-    private static int ParsePositiveInt(string? rawValue, int fallback)
-    {
-        return int.TryParse(rawValue, out var parsed) && parsed > 0
-            ? parsed
-            : fallback;
-    }
-
-    private static bool ParseBoolean(string? rawValue, bool defaultValue)
-    {
-        if (string.IsNullOrWhiteSpace(rawValue))
-        {
-            return defaultValue;
-        }
-
-        return rawValue.Trim().Equals("true", StringComparison.OrdinalIgnoreCase);
-    }
-}
