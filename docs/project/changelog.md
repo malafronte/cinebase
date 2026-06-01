@@ -2,6 +2,23 @@
 
 ## 2026-06-01
 
+### Iterazione 6 - FASE 12.1 - Fix post-deploy: mappa posti mobile, schermo centrato
+
+#### Fixed - Mappa posti: layout multi-colonna senza wrap su mobile
+- Rimossa regola CSS `@media (max-width: 900px)` che forzava i settori (Platea SX/Centro/DX, Galleria SX/Centro/DX) a colonna singola su mobile/tablet, causando la percezione errata che le parti della sala fossero a distanze diverse dallo schermo.
+- Rimossa regola ridondante `seat-level-cols-2`/`seat-level-cols-3` dentro `@media (min-width: 640px)` (duplicato delle regole base).
+- La mappa ora mantiene il layout multi-colonna a tutte le larghezze, con scroll orizzontale nativo (`overflow-x: auto` su `.seat-map-wrapper`).
+
+#### Fixed - Schermo centrato rispetto alla mappa e proporzionale alla sala
+- Spostata la generazione dello schermo da HTML statico a rendering JS dentro `.seat-map-layout`, così scrolla con la mappa e risulta centrato sulla larghezza totale della sala.
+- Larghezza schermo portata da `min(58%, 22rem)` a `66.66%` con `min-width: 8rem`, senza tetto massimo — si adatta proporzionalmente a qualsiasi sala.
+- Rimosso elemento `<div id="seat-map-screen">` statico da `acquista.html`, ora generato da `acquista.js`.
+
+#### Changed - File modificati
+- `frontend/CineBase.Web/wwwroot/css/styles.css`: rimosse regole responsive che collassavano i settori; aggiornata `.seat-map-screen` (66.66%, padding, no max-width).
+- `frontend/CineBase.Web/wwwroot/js/pages/acquista.js`: `renderSeatMap()` ora genera lo schermo come primo figlio di `.seat-map-layout`.
+- `frontend/CineBase.Web/wwwroot/acquista.html`: rimosso elemento schermo statico.
+
 ### Iterazione 6 - FASE 12 completata: Domini, email, OAuth e Stripe su ACA
 
 #### Added - Domini personalizzati e certificati TLS

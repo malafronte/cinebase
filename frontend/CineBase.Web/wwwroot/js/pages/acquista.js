@@ -299,6 +299,11 @@ function renderSeatMap() {
   const layout = document.createElement('div');
   layout.className = 'seat-map-layout';
 
+  const screen = document.createElement('div');
+  screen.className = 'seat-map-screen';
+  screen.textContent = 'SCHERMO';
+  layout.appendChild(screen);
+
   levelGroups.forEach((level) => {
     const section = document.createElement('section');
     section.className = 'seat-level-block';

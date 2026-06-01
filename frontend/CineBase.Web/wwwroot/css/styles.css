@@ -1546,14 +1546,16 @@ img {
 
 .seat-map-screen {
   text-align: center;
-  padding: 0.35rem 0;
+  padding: 0.45rem 0;
   margin-left: auto;
   margin-right: auto;
-  width: min(58%, 22rem);
+  margin-bottom: 0;
+  width: 66.66%;
+  min-width: 8rem;
   background: linear-gradient(to bottom, var(--brand-gold), var(--brand-gold-dark));
   color: #1A1B2E;
-  border-radius: 0.45rem 0.45rem 0 0;
-  font-size: 0.58rem;
+  border-radius: 0.5rem 0.5rem 0 0;
+  font-size: 0.64rem;
   font-weight: 700;
   letter-spacing: 0.18em;
   text-transform: uppercase;
@@ -1869,22 +1871,9 @@ img {
   .seat-num-label {
     width: 1.4rem;
   }
-
-  .seat-level-cols-2 {
-    grid-template-columns: repeat(2, max-content);
-  }
-
-  .seat-level-cols-3 {
-    grid-template-columns: repeat(3, max-content);
-  }
 }
 
-@media (max-width: 900px) {
-  .seat-level-cols-2,
-  .seat-level-cols-3 {
-    grid-template-columns: max-content;
-  }
-}
+
 
 
 

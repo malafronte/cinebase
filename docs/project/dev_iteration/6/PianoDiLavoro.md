@@ -52,6 +52,7 @@ Portare CineBase a uno stato in cui:
 | FASE 10 - FilmAPI e seeder su ACA | **Completata** | Container app pubblica `filmapi` (HTTPS 443), ingress esterno `/api/health/ready`, bootstrap auto-migrante, job ACA `filmapi-seeder` snapshot (50 film, 20 cinema), volume `media-uploads`, secret mapping completo, ACR pull via admin credentials. Verificato: health 200, catalogo popolato, providers list vuota con OAuth non configurato |
 | FASE 11 - Frontend su ACA | **Completata** | Container app pubblica `cinebase-web` (HTTPS), ingress esterno su `/healthz`, `runtime-config.js` dinamico con `API_BASE_URL`/`MEDIA_BASE_URL` verso backend ACA, CORS e `FRONTEND_PUBLIC_BASE_URL` aggiornati sul backend. Verificato: health 200, home 200, programmazione 200, runtime-config corretto, backend films/providers invariati |
 | FASE 12 - Dominio, email, OAuth e Stripe su ACA | **Completata** | Domini `www.cinebase.it` e `api.cinebase.it` con certificati TLS Azure. SMTP Aruba `smtps.aruba.it:465`, Google/Microsoft OAuth attivi, Stripe test mode con webhook. Container redirect apex `cinebase-redirect`. Fix: Microsoft OAuth authority duplicato, Stripe secret errato, CORS su 500, cleanup ordini Pending orfani. Documenti: `FixRedirectApexCinebaseIt.md`, `TutorialDeploymentACAReale_PassoPasso.md` |
+| FASE 12.1 - Fix post-deploy: mappa posti e schermo | **Completata** | Mappa posti: layout multi-colonna senza wrap su mobile con scroll orizzontale. Schermo: centrato sulla sala (66.66% larghezza), dentro `.seat-map-layout`, scrolla con la mappa. File: `styles.css`, `acquista.js`, `acquista.html` |
 | FASE 13 - Test e verifica finale ACA | **Da avviare** | Test E2E, resilienza, persistenza, osservabilità e checklist finale |
 
 ---
@@ -848,6 +849,51 @@ Chiudere le integrazioni esterne reali che non possono far parte del bootstrap l
 | F12-3 | Login Google | Redirect e callback completati |
 | F12-4 | Login Microsoft | Redirect e callback completati |
 | F12-5 | Checkout Stripe test mode + webhook | Evento ricevuto e flusso applicativo completato |
+
+---
+
+## FASE 12.1 - Fix post-deploy: mappa posti mobile e schermo centrato
+
+## Scopo
+
+Correggere due problemi visivi della mappa posti su mobile/tablet: il wrap dei settori che mandava a capo le parti della sala invece di scrollare orizzontalmente, e lo schermo non centrato rispetto alla mappa (centrato sul viewport, non sulla sala).
+
+## Attività
+
+- Rimuovere la regola CSS `@media (max-width: 900px)` che forzava `seat-level-cols-2` e `seat-level-cols-3` a colonna singola, causando il wrap dei settori Platea/Galleria su mobile.
+- Rimuovere la regola ridondante `@media (min-width: 640px)` che ridefiniva `seat-level-cols-2`/`seat-level-cols-3` con valori identici a quelli base.
+- Spostare l'elemento schermo da HTML statico (`<div id="seat-map-screen">` in `acquista.html`) a rendering JS dentro `.seat-map-layout`, così che scrolli con la mappa e risulti centrato sulla larghezza totale della sala.
+- Aumentare la larghezza dello schermo da `min(58%, 22rem)` a `66.66%` con `min-width: 8rem`, senza tetto massimo, per adattarsi proporzionalmente a qualsiasi sala.
+- Aumentare leggermente padding e font dello schermo per migliore visibilità.
+
+## File da creare/modificare
+
+| File | Modifica |
+| --- | --- |
+| `frontend/CineBase.Web/wwwroot/css/styles.css` | Rimosse regole responsive di collasso settori; aggiornata `.seat-map-screen` (66.66%, padding 0.45rem, font 0.64rem) |
+| `frontend/CineBase.Web/wwwroot/js/pages/acquista.js` | `renderSeatMap()` genera lo schermo come primo figlio di `.seat-map-layout` |
+| `frontend/CineBase.Web/wwwroot/acquista.html` | Rimosso elemento schermo statico |
+
+## Criteri di accettazione
+
+- I settori Platea SX/Centro/DX e Galleria SX/Centro/DX rimangono su un'unica riga a qualsiasi larghezza schermo, con scroll orizzontale.
+- Lo schermo è centrato rispetto alla larghezza totale della sala, non al viewport.
+- Lo schermo occupa circa 2/3 della larghezza della sala e scrolla insieme alla mappa.
+
+## Test strutturati
+
+| ID | Test | Risultato atteso |
+| --- | --- | --- |
+| F12.1-1 | Aprire `/prenotazione/posti/523` su viewport mobile (375px) | Settori multi-colonna, scroll orizzontale funzionante |
+| F12.1-2 | Verificare posizione schermo | Centrato sulla mappa, non sul viewport iniziale |
+| F12.1-3 | Scroll orizzontale della mappa | Schermo scrolla insieme ai settori |
+
+## Esito
+
+- Rimosse le due regole CSS responsive che collassavano i settori a colonna singola su mobile.
+- Lo schermo è ora generato in JS come primo figlio di `.seat-map-layout`, con `width: 66.66%`, centrato tramite `margin: 0 auto`.
+- Deployato su ACA: rebuild immagine `cinebase-web`, push ACR con tag univoco, update container app `cinebase-web`.
+- Verificato: CSS live senza `max-width: 900px`, schermo al 66.66%.
 
 ---
 

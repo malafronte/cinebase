@@ -29,6 +29,10 @@ Data aggiornamento: 2026-06-01
 - `infra/azure/aca/00-variables.ps1`: aggiornato con tutte le credenziali reali (SMTP, OAuth, Stripe) e URL pubblici.
 - `infra/azure/aca/00-variables.example.ps1`: aggiornato con sezioni FASE 12 (cleanup, redirect URI, SMTP Aruba).
 
+### Fix post-deploy (FASE 12.1): mappa posti mobile e schermo centrato
+- **Mappa posti mobile:** rimossa regola CSS `@media (max-width: 900px)` che collassava i settori a colonna singola. La mappa ora mantiene il layout multi-colonna (Platea SX/Centro/DX, Galleria SX/Centro/DX) con scroll orizzontale su tutti i dispositivi.
+- **Schermo centrato:** spostato da HTML statico a rendering JS dentro `.seat-map-layout` (scrolla con la mappa, centrato sulla larghezza totale sala). Larghezza `66.66%` senza tetto massimo, proporzionale alla sala.
+
 ### Fix post-deploy (FASE 12.1-12.4)
 - **Microsoft OAuth:** `MICROSOFT_AUTHORITY` conteneva URL completo ma il codice antepone già `https://login.microsoftonline.com/`. Corretto a `common` su ACA e aggiunto `NormalizeAuthority()` nel codice per gestire entrambi i formati.
 - **Stripe checkout:** il secret `stripe-secret` (referenziato dall'env var) conteneva `placeholder`; il secret reale era in `stripe-secret-api-key` non referenziato. Aggiornato `stripe-secret` col valore reale + restart container. Aggiunto `catch (Exception)` nell'endpoint checkout per evitare risposte 500 senza CORS.
@@ -298,6 +302,7 @@ Riferimenti architetturali 5.2 che restano autorevoli:
 | FASE 10 - FilmAPI e seeder su ACA | **Completata** | 2026-06-01 | Backend pubblico `filmapi` (HTTPS, FQDN `filmapi.proudbeach-dad26b48.italynorth.azurecontainerapps.io`), job seeder snapshot (50 film, 20 cinema), volume media-uploads, probe e bootstrap verificati |
 | FASE 11 - Frontend su ACA | **Completata** | 2026-06-01 | Frontend pubblico `cinebase-web` (HTTPS, FQDN `cinebase-web.proudbeach-dad26b48.italynorth.azurecontainerapps.io`), `runtime-config.js` dinamico verso backend, CORS aggiornato |
 | FASE 12 - Dominio, email, OAuth e Stripe su ACA | **Completata** | 2026-06-01 | `www.cinebase.it` + `api.cinebase.it` TLS, SMTP Aruba, Google/MS OAuth, Stripe test mode. Fix authority Microsoft, secret Stripe, CORS 500, cleanup Pending. Redirect apex con container nginx. Doc: `FixRedirectApexCinebaseIt.md`, `TutorialDeploymentACAReale_PassoPasso.md` |
+| FASE 12.1 - Fix post-deploy: mappa posti e schermo | **Completata** | 2026-06-01 | Mappa posti: layout multi-colonna senza wrap su mobile con scroll orizzontale. Schermo: centrato sulla sala (66.66% larghezza), dentro `.seat-map-layout`, scrolla con la mappa |
 | FASE 13 - Test e verifica finale ACA | **Pianificata** | — | Test E2E, resilienza, persistenza, osservabilità |
 
 ## Stato Iterazione 5.4
