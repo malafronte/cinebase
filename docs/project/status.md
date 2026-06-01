@@ -2,6 +2,37 @@
 
 Data aggiornamento: 2026-06-01
 
+## Completato in sessione 2026-06-02 — Redeploy ACA, fix script IaC e verifica completa configurazione
+
+### Redeploy Docker e aggiornamento ACA
+- Immagini Docker `filmapi:latest` e `cinebase-web:latest` ricostruite con i refactor di Program.cs (backend e frontend), pushate su `crcinebaseaca.azurecr.io`.
+- ACA container apps aggiornate: `filmapi` revision `--0000012`, `cinebase-web` revision `--0000007`.
+- Corretto manualmente `CORS_ALLOWED_ORIGINS`/`FRONTEND_PUBLIC_BASE_URL` su backend (sovrascritti a FQDN da script frontend) e `API_BASE_URL`/`MEDIA_BASE_URL` su frontend.
+
+### Fix script IaC — `40-deploy-frontend.ps1`
+- **API_BASE_URL/MEDIA_BASE_URL**: ora rispettano valori esistenti da `00-variables.ps1` (`if (-not $VAR)`), come già faceva il backend script.
+- **Backend CORS update**: eseguito solo al primo deploy (quando non ci sono domini custom); con domini configurati, il backend non viene toccato.
+- **Salvataggio variabili**: URL salvati in `00-variables.ps1` solo se auto-rilevati (primo deploy).
+- **Regex save-to-variables**: corretto bug `\`\$varName` che non matchava le righe esistenti causando duplicati in coda al file. Usato pattern costruito via concatenazione con apici singoli.
+
+### Fix script IaC — `20-deploy-filmapi.ps1` + YAML template
+- **`$STRIPE_SECRET` → `$STRIPE_SECRET_API_KEY`**: allineato al nome in `00-variables.ps1`. Senza questo fix, il secret ACA rimaneva `placeholder` (stesso bug FASE 12.1).
+- **Regex save-to-variables**: stesso fix del frontend script.
+- **Secret Stripe su ACA**: aggiornato `stripe-secret` col valore reale `sk_test_...`, riavviato filmapi.
+
+### Verifica completa configurazione ACA
+- Tutti i 9 secret verificati contro `00-variables.ps1` — match completo.
+- 56 env var backend verificate — tutte corrette.
+- 6 env var frontend verificate — tutte corrette.
+- Stripe checkout: **OK**.
+- Google OAuth login: **OK**.
+- Microsoft OAuth login: **OK**.
+- Invio email via Aruba SMTP: **OK**.
+
+### Pulizia `00-variables.ps1`
+- Rimossi 18 duplicati in coda causati dal bug regex.
+- Aggiunto `JWT_SECRET` nella sezione FASE 10.
+
 ## Completato in sessione 2026-06-01 — Refactor cosmetico frontend Program.cs
 
 ### Refactor `frontend/CineBase.Web/Program.cs`

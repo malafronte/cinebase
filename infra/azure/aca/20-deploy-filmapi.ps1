@@ -208,7 +208,7 @@ if (-not $SMTP_REQUIRE_AUTH) { $SMTP_REQUIRE_AUTH = "true" }
 if (-not $SMTP_SECURE_SOCKET_OPTIONS) { $SMTP_SECURE_SOCKET_OPTIONS = "StartTls" }
 
 # Stripe - placeholder (non-empty dummy per ACA; il backend gestisce valori vuoti/mancanti)
-if (-not $STRIPE_SECRET) { $STRIPE_SECRET = "placeholder" }
+if (-not $STRIPE_SECRET_API_KEY) { $STRIPE_SECRET_API_KEY = "placeholder" }
 if (-not $STRIPE_PUBLISHABLE_API_KEY) { $STRIPE_PUBLISHABLE_API_KEY = "placeholder" }
 if (-not $STRIPE_WEBHOOK_SECRET) { $STRIPE_WEBHOOK_SECRET = "placeholder" }
 
@@ -259,8 +259,9 @@ if (-not $DryRun) {
 
     foreach ($varName in $varsToUpdate.Keys) {
         $varValue = $varsToUpdate[$varName]
-        if ($varsContent -match "(?m)^\`\$$varName\s*=") {
-            $varsContent = $varsContent -replace "(?m)^\`\$$varName\s*=.*$", "`$$varName = `"$varValue`""
+        $pattern = '(?m)^\$' + $varName + '\s*=.*$'
+        if ($varsContent -match $pattern) {
+            $varsContent = $varsContent -replace $pattern, ('$' + $varName + ' = "' + $varValue + '"')
             $needsUpdate = $true
         } else {
             $varsContent += "`n`$$varName = `"$varValue`"`n"
@@ -394,7 +395,7 @@ $yamlContent = $yamlContent.Replace('${SMTP_FROM_EMAIL}', $SMTP_FROM_EMAIL)
 $yamlContent = $yamlContent.Replace('${SMTP_REQUIRE_AUTH}', $SMTP_REQUIRE_AUTH)
 $yamlContent = $yamlContent.Replace('${SMTP_SECURE_SOCKET_OPTIONS}', $SMTP_SECURE_SOCKET_OPTIONS)
 $yamlContent = $yamlContent.Replace('${TMDB_BEARER_TOKEN}', $TMDB_BEARER_TOKEN)
-$yamlContent = $yamlContent.Replace('${STRIPE_SECRET}', $STRIPE_SECRET)
+$yamlContent = $yamlContent.Replace('${STRIPE_SECRET_API_KEY}', $STRIPE_SECRET_API_KEY)
 $yamlContent = $yamlContent.Replace('${STRIPE_PUBLISHABLE_API_KEY}', $STRIPE_PUBLISHABLE_API_KEY)
 $yamlContent = $yamlContent.Replace('${STRIPE_WEBHOOK_SECRET}', $STRIPE_WEBHOOK_SECRET)
 $yamlContent = $yamlContent.Replace('${GOOGLE_OAUTH_CLIENT_ID}', $GOOGLE_OAUTH_CLIENT_ID)

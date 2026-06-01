@@ -1,5 +1,32 @@
 # Changelog Progetto
 
+## 2026-06-02
+
+### Redeploy ACA post-refactor e fix critici agli script IaC
+
+#### Changed — Redeploy Docker e ACA
+- Immagini `filmapi:latest` e `cinebase-web:latest` ricostruite (refactor Program.cs) e pushate su `crcinebaseaca.azurecr.io`.
+- ACA: `filmapi` → revision `--0000012`, `cinebase-web` → revision `--0000007`.
+- Corretto manualmente CORS/URL su ACA dopo che lo script frontend li aveva sovrascritti con i FQDN anziché i domini custom.
+
+#### Fixed — `40-deploy-frontend.ps1`: sovrascrittura domini custom e variabili
+- `API_BASE_URL`/`MEDIA_BASE_URL`: ora `if (-not $VAR)` rispetta valori da `00-variables.ps1`.
+- Backend CORS update: eseguito solo al primo deploy (no domini custom). Con domini già configurati, il backend non viene toccato.
+- Salvataggio in `00-variables.ps1`: le 4 variabili URL salvate solo se auto-rilevate.
+- **Regex save-to-variables**: corretto bug `\`\$varName` in doppio apice (produceva `\$VAR` invece del `\$VAR` regex). Sostituito con pattern costruito via concatenazione: `'(?m)^\$' + $varName + '\s*=.*$'`. Il bug causava duplicati di tutte le variabili in coda al file a ogni redeploy.
+
+#### Fixed — `20-deploy-filmapi.ps1` + YAML: mismatch `STRIPE_SECRET` vs `STRIPE_SECRET_API_KEY`
+- Script usava `$STRIPE_SECRET` ma `00-variables.ps1` definisce `$STRIPE_SECRET_API_KEY` → secret su ACA restava `placeholder`.
+- Rinominato in script (`if (-not $STRIPE_SECRET_API_KEY)`) e YAML template (`${STRIPE_SECRET_API_KEY}`).
+- Secret `stripe-secret` su ACA aggiornato a `sk_test_...`, filmapi riavviato. Stripe checkout ora funzionante.
+- Stesso fix regex save-to-variables applicato anche qui.
+
+#### Verified — Controllo completo configurazione ACA
+- 9 secret ACA verificati contro `00-variables.ps1`: tutti matching.
+- 56 env var backend + 6 frontend verificate: corrette.
+- Stripe checkout, Google/MS OAuth login, invio email SMTP: tutti funzionanti.
+- `00-variables.ps1`: rimossi 18 duplicati, aggiunto `JWT_SECRET`.
+
 ## 2026-06-01 (sessione serale)
 
 ### Refactor cosmetico `frontend/CineBase.Web/Program.cs`: classi e helper estratti in file separati

@@ -129,15 +129,23 @@ Write-Info "Environment ID:       $ENVIRONMENT_ID"
 Write-Info "Default domain:       $ACA_DEFAULT_DOMAIN"
 
 # =============================================================================
-# RISOLVI FQDN BACKEND
+# RISOLVI API/MEDIA URL (rispetta valori esistenti da 00-variables.ps1)
 # =============================================================================
 $filmapiFqdn = "$FILMAPI_CONTAINER_APP.$ACA_DEFAULT_DOMAIN"
 Write-Info "FilmAPI FQDN:         $filmapiFqdn"
 
-$API_BASE_URL = "https://$filmapiFqdn/api"
-$MEDIA_BASE_URL = "https://$filmapiFqdn/media"
-Write-Info "API_BASE_URL:         $API_BASE_URL"
-Write-Info "MEDIA_BASE_URL:       $MEDIA_BASE_URL"
+if (-not $API_BASE_URL) {
+    $API_BASE_URL = "https://$filmapiFqdn/api"
+    Write-Info "API_BASE_URL (auto):  $API_BASE_URL"
+} else {
+    Write-Info "API_BASE_URL (vars):  $API_BASE_URL"
+}
+if (-not $MEDIA_BASE_URL) {
+    $MEDIA_BASE_URL = "https://$filmapiFqdn/media"
+    Write-Info "MEDIA_BASE_URL (auto):  $MEDIA_BASE_URL"
+} else {
+    Write-Info "MEDIA_BASE_URL (vars):  $MEDIA_BASE_URL"
+}
 
 # =============================================================================
 # VARIABILI FRONTEND
@@ -297,35 +305,55 @@ if (-not $DryRun) {
 }
 
 # =============================================================================
-# PREPARA URL FRONTEND
+# PREPARA URL FRONTEND (rispetta valore esistente da 00-variables.ps1)
 # =============================================================================
 $frontendFqdn = "$FRONTEND_CONTAINER_APP.$ACA_DEFAULT_DOMAIN"
-$FRONTEND_PUBLIC_BASE_URL = "https://$frontendFqdn"
 Write-Info "Frontend FQDN:       $frontendFqdn"
+
+$frontendUrlAutoDetected = $false
+if (-not $FRONTEND_PUBLIC_BASE_URL) {
+    $FRONTEND_PUBLIC_BASE_URL = "https://$frontendFqdn"
+    $frontendUrlAutoDetected = $true
+    Write-Info "FRONTEND_PUBLIC_BASE_URL (auto): $FRONTEND_PUBLIC_BASE_URL"
+} else {
+    Write-Info "FRONTEND_PUBLIC_BASE_URL (vars): $FRONTEND_PUBLIC_BASE_URL"
+}
 
 # =============================================================================
 # AGGIORNA BACKEND CORS E FRONTEND_PUBLIC_BASE_URL
 # =============================================================================
-Write-Info "Aggiorno backend CORS e FRONTEND_PUBLIC_BASE_URL per includere il frontend..."
+# Solo al primo deploy (nessun dominio custom già configurato) sincronizza
+# automaticamente il backend. Con domini custom già presenti in 00-variables.ps1
+# (es. www.cinebase.it), i valori del backend vanno gestiti con lo script
+# 50-configure-custom-domains.ps1.
+if ($frontendUrlAutoDetected) {
+    Write-Info "Aggiorno backend CORS e FRONTEND_PUBLIC_BASE_URL con l'URL FQDN auto-rilevato..."
 
-if (-not $DryRun) {
-    az containerapp update `
-        --name $FILMAPI_CONTAINER_APP `
-        --resource-group $RESOURCE_GROUP `
-        --set-env-vars "FRONTEND_PUBLIC_BASE_URL=$FRONTEND_PUBLIC_BASE_URL" "CORS_ALLOWED_ORIGINS=$FRONTEND_PUBLIC_BASE_URL" `
-        --output none 2>&1
-    if ($LASTEXITCODE -ne 0) {
-        Write-Error "Aggiornamento env var backend fallito."
-        exit 1
+    if (-not $DryRun) {
+        az containerapp update `
+            --name $FILMAPI_CONTAINER_APP `
+            --resource-group $RESOURCE_GROUP `
+            --set-env-vars "FRONTEND_PUBLIC_BASE_URL=$FRONTEND_PUBLIC_BASE_URL" "CORS_ALLOWED_ORIGINS=$FRONTEND_PUBLIC_BASE_URL" `
+            --output none 2>&1
+        if ($LASTEXITCODE -ne 0) {
+            Write-Error "Aggiornamento env var backend fallito."
+            exit 1
+        }
+        Write-Success "Backend aggiornato con FRONTEND_PUBLIC_BASE_URL=$FRONTEND_PUBLIC_BASE_URL"
+    } else {
+        Write-DryRun "az containerapp update --name $FILMAPI_CONTAINER_APP --set-env-vars FRONTEND_PUBLIC_BASE_URL=$FRONTEND_PUBLIC_BASE_URL CORS_ALLOWED_ORIGINS=$FRONTEND_PUBLIC_BASE_URL"
     }
-    Write-Success "Backend aggiornato con FRONTEND_PUBLIC_BASE_URL=$FRONTEND_PUBLIC_BASE_URL"
 } else {
-    Write-DryRun "az containerapp update --name $FILMAPI_CONTAINER_APP --set-env-vars FRONTEND_PUBLIC_BASE_URL=$FRONTEND_PUBLIC_BASE_URL CORS_ALLOWED_ORIGINS=$FRONTEND_PUBLIC_BASE_URL"
+    Write-Info "FRONTEND_PUBLIC_BASE_URL già configurato (domini custom). Backend CORS non modificato."
 }
 
 # =============================================================================
-# SALVA VARIABILI FRONTEND IN 00-variables.ps1
+# SALVA VARIABILI IN 00-variables.ps1 (solo quelle auto-generate)
 # =============================================================================
+# NOTA: API_BASE_URL, MEDIA_BASE_URL, FRONTEND_PUBLIC_BASE_URL e
+# CORS_ALLOWED_ORIGINS vengono gestiti dallo script 50-configure-custom-domains.ps1
+# (FASE 12). Questo script li salva solo al primo deploy, quando non c'è ancora
+# un dominio custom configurato.
 if (-not $DryRun) {
     $varsPath = Join-Path $PSScriptRoot "00-variables.ps1"
     if (-not (Test-Path $varsPath)) {
@@ -334,18 +362,20 @@ if (-not $DryRun) {
 
     $varsContent = Get-Content -Raw -LiteralPath $varsPath
 
-    $varsToUpdate = @{
-        'FRONTEND_PUBLIC_BASE_URL' = $FRONTEND_PUBLIC_BASE_URL
-        'CORS_ALLOWED_ORIGINS'     = $FRONTEND_PUBLIC_BASE_URL
-        'API_BASE_URL'             = $API_BASE_URL
-        'MEDIA_BASE_URL'           = $MEDIA_BASE_URL
+    $varsToUpdate = @{}
+    if ($frontendUrlAutoDetected) {
+        $varsToUpdate['FRONTEND_PUBLIC_BASE_URL'] = $FRONTEND_PUBLIC_BASE_URL
+        $varsToUpdate['CORS_ALLOWED_ORIGINS']     = $FRONTEND_PUBLIC_BASE_URL
+        $varsToUpdate['API_BASE_URL']             = $API_BASE_URL
+        $varsToUpdate['MEDIA_BASE_URL']           = $MEDIA_BASE_URL
     }
 
     $needsUpdate = $false
     foreach ($varName in $varsToUpdate.Keys) {
         $varValue = $varsToUpdate[$varName]
-        if ($varsContent -match "(?m)^\`\$$varName\s*=") {
-            $varsContent = $varsContent -replace "(?m)^\`\$$varName\s*=.*$", "`$$varName = `"$varValue`""
+        $pattern = '(?m)^\$' + $varName + '\s*=.*$'
+        if ($varsContent -match $pattern) {
+            $varsContent = $varsContent -replace $pattern, ('$' + $varName + ' = "' + $varValue + '"')
             $needsUpdate = $true
         } else {
             $varsContent += "`n`$$varName = `"$varValue`"`n"
@@ -355,7 +385,9 @@ if (-not $DryRun) {
 
     if ($needsUpdate) {
         $varsContent | Set-Content -LiteralPath $varsPath -Encoding utf8 -NoNewline
-        Write-Success "Variabili frontend salvate in 00-variables.ps1"
+        Write-Success "Nuove variabili salvate in 00-variables.ps1"
+    } else {
+        Write-Info "00-variables.ps1 già aggiornato (URL già configurati da FASE 12)."
     }
 }
 

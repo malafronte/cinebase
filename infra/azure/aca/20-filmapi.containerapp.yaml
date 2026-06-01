@@ -37,7 +37,7 @@ properties:
     - name: smtp-password
       value: ${SMTP_PASSWORD_SECRET}
     - name: stripe-secret
-      value: ${STRIPE_SECRET}
+      value: ${STRIPE_SECRET_API_KEY}
     - name: google-oauth-secret
       value: ${GOOGLE_OAUTH_SECRET}
     - name: microsoft-oauth-secret
