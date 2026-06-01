@@ -408,35 +408,98 @@ az containerapp job delete --name filmapi-seeder --resource-group $RG --yes
 
 ## 6. Deploy CineBase.Web frontend (FASE 11)
 
-### 6.1 Environment variables
+### 6.1 Panoramica
 
-| Variabile | Descrizione | Esempio |
+Il frontend `cinebase-web` è un container app pubblica che serve l'app ASP.NET con:
+- Pagine HTML server-side (clean URLs, SEO-friendly)
+- `runtime-config.js` generato dinamicamente da `API_BASE_URL`/`MEDIA_BASE_URL`
+- Probe HTTP su `/healthz`
+- Nessun volume persistente (i media sono serviti dal backend)
+- Nessun secret (solo env var pubbliche)
+
+| Caratteristica | Valore |
+|---|---|
+| Nome app | `cinebase-web` |
+| Tipo | Container app pubblica |
+| Porta | 8080 |
+| Ingress | HTTPS esterno |
+| Repliche | 1 (min/max) |
+| CPU / RAM | 0.5 vCPU / 1.0 GiB |
+| Immagine | `crcinebaseaca.azurecr.io/cinebase-web:latest` |
+| Dockerfile | `frontend/CineBase.Web/Dockerfile` |
+| ACR pull | Admin credentials |
+
+### 6.2 Environment variables
+
+| Variabile | Valore | Note |
 |---|---|---|
-| `API_BASE_URL` | URL pubblico backend | `https://<filmapi-fqdn>` |
-| `MEDIA_BASE_URL` | URL base media | `https://<filmapi-fqdn>` |
-| `DEPLOYMENT_MODE` | Modalità deploy | `aca` |
+| `ASPNETCORE_ENVIRONMENT` | `Production` | |
+| `ASPNETCORE_URLS` | `http://+:8080` | |
+| `API_BASE_URL` | `https://<filmapi-fqdn>/api` | URL pubblico backend |
+| `MEDIA_BASE_URL` | `https://<filmapi-fqdn>/media` | URL base media |
+| `DEPLOYMENT_MODE` | `direct-backend` | |
 
-### 6.2 Deploy via YAML manifest
-
-Il manifest YAML è in `infra/azure/aca/40-cinebase-web.containerapp.yaml` (da creare in FASE 11).
-
-### 6.3 Verifica
+### 6.3 Deploy
 
 ```powershell
-$FRONTEND_FQDN = (az containerapp show --name cinebase-web --resource-group $RG --query properties.configuration.ingress.fqdn -o tsv)
+# Dalla root del repository
+.\infra\azure\aca\40-deploy-frontend.ps1 -SkipConfirmation
+```
 
-# Home page
-curl "https://$FRONTEND_FQDN/" -I
+Opzioni:
+- `-DryRun`: solo controllo, nessuna modifica
+- `-SkipConfirmation`: salta la richiesta di conferma
+- `-SkipImageBuild`: non ricostruire l'immagine Docker
+
+Lo script:
+1. Carica le variabili da `00-variables.ps1` (o `00-variables.example.ps1`)
+2. Risolve il FQDN del backend `filmapi` e calcola `API_BASE_URL`/`MEDIA_BASE_URL`
+3. Ricostruisce e pusha l'immagine `cinebase-web` su ACR
+4. Genera YAML da template con sostituzione placeholder
+5. Crea o aggiorna la container app `cinebase-web`
+6. Attende che sia `Running`
+7. Aggiorna automaticamente `FRONTEND_PUBLIC_BASE_URL` e `CORS_ALLOWED_ORIGINS` sul backend
+8. Salva le variabili in `00-variables.ps1`
+
+### 6.4 Verifica
+
+```powershell
+$FRONTEND_FQDN = "cinebase-web.proudbeach-dad26b48.italynorth.azurecontainerapps.io"
+
+# Health
+curl "https://$FRONTEND_FQDN/healthz"
 
 # runtime-config.js dinamico
 curl "https://$FRONTEND_FQDN/js/runtime-config.js"
 
-# Health endpoint
-curl "https://$FRONTEND_FQDN/healthz"
-
 # Pagine principali
+curl "https://$FRONTEND_FQDN/" -I
 curl "https://$FRONTEND_FQDN/programmazione" -I
 curl "https://$FRONTEND_FQDN/accedi" -I
+```
+
+### 6.5 Rideploy e aggiornamento
+
+Per ridistribuire una nuova versione del frontend:
+
+```powershell
+# Rebuild, push e deploy (aggiorna automaticamente)
+.\infra\azure\aca\40-deploy-frontend.ps1 -SkipConfirmation
+
+# Solo deploy senza rebuild (immagine già su ACR)
+.\infra\azure\aca\40-deploy-frontend.ps1 -SkipConfirmation -SkipImageBuild
+```
+
+### 6.6 Rimozione
+
+```powershell
+az containerapp delete --name cinebase-web --resource-group $RG
+```
+
+### 6.7 Log
+
+```powershell
+az containerapp logs show --name cinebase-web --resource-group $RG --follow
 ```
 
 ---

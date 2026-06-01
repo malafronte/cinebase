@@ -2,6 +2,26 @@
 
 Data aggiornamento: 2026-06-01
 
+## Completato in sessione 2026-06-01 — FASE 11: Frontend su ACA
+
+### Manifest YAML e script deploy
+- `infra/azure/aca/40-cinebase-web.containerapp.yaml`: manifest YAML container app `cinebase-web` con ingress esterno HTTPS, pull da ACR via admin credentials, env `API_BASE_URL`/`MEDIA_BASE_URL` verso backend, probe HTTP su `/healthz` (startup/liveness/readiness), single replica, 0.5 CPU / 1.0 GiB RAM.
+- `infra/azure/aca/40-deploy-frontend.ps1`: script PowerShell idempotente con `-DryRun`/`-SkipConfirmation`/`-SkipImageBuild`, rebuild/push immagine Docker `cinebase-web`, generazione YAML da template, creazione/aggiornamento container app, aggiornamento automatico CORS/`FRONTEND_PUBLIC_BASE_URL` sul backend.
+
+### Deploy e verifiche
+- **Container App `cinebase-web`** creata in `rg-cinebase-aca` (italynorth), provisioning `Succeeded`, stato `Running`.
+- **FQDN:** `cinebase-web.proudbeach-dad26b48.italynorth.azurecontainerapps.io`
+- **Ingress:** esterno HTTPS (porta 8080), traffico all'ultima revision.
+- **Health:** `GET /healthz` -> `{"status":"ok"}` (200).
+- **Home:** `GET /` -> 200, **Programmazione:** `GET /programmazione` -> 200.
+- **`runtime-config.js`:** `apiBaseUrl` e `mediaBaseUrl` puntano correttamente al backend ACA.
+- **CORS:** `CORS_ALLOWED_ORIGINS` e `FRONTEND_PUBLIC_BASE_URL` aggiornati sul backend al FQDN del frontend.
+
+### Note tecniche
+- Il frontend non ha secret: solo env var pubbliche (`API_BASE_URL`, `MEDIA_BASE_URL`, `DEPLOYMENT_MODE=direct-backend`).
+- Il deploy script aggiorna automaticamente il backend dopo aver creato il frontend, così CORS e URL sono coerenti.
+- Le variabili `API_BASE_URL` e `MEDIA_BASE_URL` vengono salvate in `00-variables.ps1` per futuri redeploy.
+
 ## Completato in sessione 2026-06-01 — FASE 10: FilmAPI e seeder su ACA
 
 ### Manifest YAML e script deploy
@@ -239,7 +259,7 @@ Riferimenti architetturali 5.2 che restano autorevoli:
 | FASE 8 - Infrastruttura Azure di base | **Completata** | 2026-05-31 | Creati `infra/azure/aca/README.md`, `00-variables.example.ps1`, `01-provision-infra.ps1` e `GuidaDeploymentACA.md`; provisioning eseguito: RG `rg-cinebase-aca`, ACR `crcinebaseaca.azurecr.io` con 3 immagini, Log Analytics `log-cinebase-aca`, ACA Environment `cae-cinebase`, Storage `stcinebaseaca` con file share `mariadb-data`/`media-uploads`, Managed Identity `id-cinebase-aca` con AcrPull. Eliminato RG `DotnetDemos` per superare limite 1 ACA Env/region. Cartella IaC spostata in `infra/azure/aca/` |
 | FASE 9 - MariaDB su ACA | **Completata** | 2026-05-31 | Container app `mariadb` interna (TCP 3306), storage Azure Files su `/var/lib/mysql`, MariaDB 10.11, DB `film-api-db`, utente `cinebase`. Verificato running, internal-only, persistenza dopo restart. Script deploy `10-deploy-mariadb.ps1` e manifest `10-mariadb.containerapp.yaml` |
 | FASE 10 - FilmAPI e seeder su ACA | **Completata** | 2026-06-01 | Backend pubblico `filmapi` (HTTPS, FQDN `filmapi.proudbeach-dad26b48.italynorth.azurecontainerapps.io`), job seeder snapshot (50 film, 20 cinema), volume media-uploads, probe e bootstrap verificati |
-| FASE 11 - Frontend su ACA | **Pianificata** | — | Frontend pubblico con `runtime-config.js` coerente con backend cloud |
+| FASE 11 - Frontend su ACA | **Completata** | 2026-06-01 | Frontend pubblico `cinebase-web` (HTTPS, FQDN `cinebase-web.proudbeach-dad26b48.italynorth.azurecontainerapps.io`), `runtime-config.js` dinamico verso backend, CORS aggiornato |
 | FASE 12 - Dominio, email, OAuth e Stripe su ACA | **Pianificata** | — | Certificati gestiti, SMTP reale, redirect OAuth, Stripe webhook |
 | FASE 13 - Test e verifica finale ACA | **Pianificata** | — | Test E2E, resilienza, persistenza, osservabilità |
 

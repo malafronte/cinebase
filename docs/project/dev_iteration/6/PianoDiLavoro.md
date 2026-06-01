@@ -50,7 +50,7 @@ Portare CineBase a uno stato in cui:
 | FASE 8 - Infrastruttura Azure di base | **Completata** | Resource group, ACR, Managed Identity, Log Analytics, ACA Environment, Storage Account, Azure Files creati; 3 immagini Docker pushate su ACR |
 | FASE 9 - MariaDB su ACA | **Completata** | Container app interna `mariadb`, TCP 3306, storage Azure Files `/var/lib/mysql`, MariaDB 10.11, DB `film-api-db`, utente `cinebase`, probe TCP, single replica. Verificato: running, internal-only, persistenza dopo restart |
 | FASE 10 - FilmAPI e seeder su ACA | **Completata** | Container app pubblica `filmapi` (HTTPS 443), ingress esterno `/api/health/ready`, bootstrap auto-migrante, job ACA `filmapi-seeder` snapshot (50 film, 20 cinema), volume `media-uploads`, secret mapping completo, ACR pull via admin credentials. Verificato: health 200, catalogo popolato, providers list vuota con OAuth non configurato |
-| FASE 11 - Frontend su ACA | **Da avviare** | Frontend pubblico con `runtime-config.js` coerente con backend ACA e header verificabili |
+| FASE 11 - Frontend su ACA | **Completata** | Container app pubblica `cinebase-web` (HTTPS), ingress esterno su `/healthz`, `runtime-config.js` dinamico con `API_BASE_URL`/`MEDIA_BASE_URL` verso backend ACA, CORS e `FRONTEND_PUBLIC_BASE_URL` aggiornati sul backend. Verificato: health 200, home 200, programmazione 200, runtime-config corretto, backend films/providers invariati |
 | FASE 12 - Dominio, email, OAuth e Stripe su ACA | **Da avviare** | Dominio personalizzato, certificati, SMTP reale, redirect OAuth, webhook Stripe |
 | FASE 13 - Test e verifica finale ACA | **Da avviare** | Test E2E, resilienza, persistenza, osservabilità e checklist finale |
 

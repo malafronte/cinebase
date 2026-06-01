@@ -102,12 +102,20 @@ $SMTP_SECURE_SOCKET_OPTIONS = "StartTls"
 $SEED_SOURCE_MODE = "snapshot"
 
 # =============================================================================
-# URL PUBBLICHE (aggiornate in FASE 11 con il frontend reale)
+# URL PUBBLICHE (popolate in FASE 11 con il frontend deployato)
 # =============================================================================
-# URL base del frontend (usata per link email, redirect, ecc.)
+# URL base del frontend (usata per link email, redirect, CORS)
 $FRONTEND_PUBLIC_BASE_URL = ""
 # Origini CORS consentite (separate da virgola)
 $CORS_ALLOWED_ORIGINS = ""
+
+# =============================================================================
+# FRONTEND (FASE 11 - valori popolati dal deploy)
+# =============================================================================
+# API_BASE_URL e MEDIA_BASE_URL puntano al backend.
+# Popolati automaticamente da 40-deploy-frontend.ps1.
+$API_BASE_URL = ""
+$MEDIA_BASE_URL = ""
 
 # =============================================================================
 # OAUTH - GOOGLE (placeholder - FASE 12)

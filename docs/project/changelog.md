@@ -2,6 +2,24 @@
 
 ## 2026-06-01
 
+### Iterazione 6 - FASE 11 completata: Frontend su ACA
+
+#### Added - Manifest e script deploy frontend
+- `infra/azure/aca/40-cinebase-web.containerapp.yaml`: manifest YAML per container app `cinebase-web` con ingress esterno HTTPS, pull da ACR via admin credentials, env `API_BASE_URL`/`MEDIA_BASE_URL`/`DEPLOYMENT_MODE`, probe HTTP `/healthz`, single replica 0.5 CPU / 1.0 GiB RAM.
+- `infra/azure/aca/40-deploy-frontend.ps1`: script PowerShell idempotente con `-DryRun`/`-SkipConfirmation`/`-SkipImageBuild`, rebuild/push Docker `cinebase-web`, generazione YAML, creazione/update container app, aggiornamento automatico CORS backend.
+
+#### Added - Deploy e verifica
+- **Container app `cinebase-web`** creata, provisioning `Succeeded`, stato `Running`. FQDN: `cinebase-web.proudbeach-dad26b48.italynorth.azurecontainerapps.io`.
+- **Health:** `GET /healthz` -> `{"status":"ok"}` (200).
+- **Pagine:** Home `/` 200, Programmazione `/programmazione` 200.
+- **`runtime-config.js`:** `apiBaseUrl` e `mediaBaseUrl` puntano al backend ACA (`https://filmapi...`).
+- **CORS:** `CORS_ALLOWED_ORIGINS` e `FRONTEND_PUBLIC_BASE_URL` aggiornati sul backend al FQDN del frontend, verificati con `az containerapp show`.
+
+#### Changed - Documentazione aggiornata
+- `00-variables.example.ps1`: aggiunta sezione Frontend (FASE 11) con `API_BASE_URL` e `MEDIA_BASE_URL`.
+- `PianoDiLavoro.md`: FASE 11 marcata completata con esito dettagliato.
+- `status.md` e `changelog.md`: questa voce.
+
 ### Iterazione 6 - FASE 10 completata: FilmAPI e seeder su ACA
 
 #### Added - Manifest e script deploy backend e seeder
