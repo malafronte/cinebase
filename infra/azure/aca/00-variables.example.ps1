@@ -22,6 +22,11 @@ $LOCATION       = "italynorth"
 $ACR_NAME = "crcinebaseaca"
 $ACR_SKU  = "Basic"
 
+# Credenziali admin ACR per pull immagini (ottenute da az acr credential show)
+# Lasciare vuote: lo script 01-provision-infra.ps1 le ottiene e salva in 00-variables.ps1.
+$ACR_USERNAME = ""
+$ACR_PASSWORD_SECRET = ""
+
 # =============================================================================
 # LOG ANALYTICS WORKSPACE
 # =============================================================================
@@ -95,3 +100,42 @@ $SMTP_SECURE_SOCKET_OPTIONS = "StartTls"
 # "snapshot" = offline (default, non richiede token TMDB)
 # "live"     = da TMDB (richiede TMDB_BEARER_TOKEN)
 $SEED_SOURCE_MODE = "snapshot"
+
+# =============================================================================
+# URL PUBBLICHE (aggiornate in FASE 11 con il frontend reale)
+# =============================================================================
+# URL base del frontend (usata per link email, redirect, ecc.)
+$FRONTEND_PUBLIC_BASE_URL = ""
+# Origini CORS consentite (separate da virgola)
+$CORS_ALLOWED_ORIGINS = ""
+
+# =============================================================================
+# OAUTH - GOOGLE (placeholder - FASE 12)
+# =============================================================================
+# Client ID vuoto = provider nascosto. Valorizzare in FASE 12.
+$GOOGLE_OAUTH_CLIENT_ID = ""
+# Secret: "placeholder" minimo per ACA (non accetta vuoti)
+$GOOGLE_OAUTH_SECRET = "placeholder"
+$GOOGLE_OAUTH_REDIRECT_URI = ""
+
+# =============================================================================
+# OAUTH - MICROSOFT (placeholder - FASE 12)
+# =============================================================================
+# Client ID vuoto = provider nascosto. Valorizzare in FASE 12.
+$MICROSOFT_OAUTH_CLIENT_ID = ""
+# Secret: "placeholder" minimo per ACA
+$MICROSOFT_OAUTH_SECRET = "placeholder"
+$MICROSOFT_OAUTH_REDIRECT_URI = ""
+$MICROSOFT_AUTHORITY = ""
+
+# =============================================================================
+# STRIPE (placeholder - FASE 12)
+# =============================================================================
+$STRIPE_PUBLISHABLE_API_KEY = "placeholder"
+$STRIPE_SECRET_API_KEY = "placeholder"
+$STRIPE_WEBHOOK_SECRET = "placeholder"
+
+# =============================================================================
+# TMDB (opzionale - solo per seed "live")
+# =============================================================================
+$TMDB_BEARER_TOKEN = "placeholder"
