@@ -28,7 +28,9 @@
 
     var icon = document.createElement('div');
     icon.className = 'disclaimer-icon';
-    icon.innerHTML = '<i class="fa-solid fa-circle-info text-3xl"></i>';
+    var iconEl = document.createElement('i');
+    iconEl.className = 'fa-solid fa-circle-info text-3xl';
+    icon.appendChild(iconEl);
 
     var title = document.createElement('h2');
     title.className = 'disclaimer-title';
