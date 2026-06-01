@@ -10,7 +10,7 @@ Il dominio apex `cinebase.it` non reindirizza a `https://www.cinebase.it`. Chi d
 
 ### 1. Record A bloccato su Aruba
 
-Nel pannello DNS Aruba è presente un record A per `@` con IP `62.149.189.55` che **non può essere eliminato** dal pannello di controllo. Il record mostra la dicitura "No action. Redirect enabled" come residuo di un redirect attivato e poi disattivato.
+Nel pannello DNS Aruba è presente un record A per `@` con IP `62.149.189.55` che **non può essere eliminato** dal pannello di controllo. Il record mostra la dicitura "Nessuna operazione. Redirect attivo" come residuo di un redirect attivato e poi disattivato.
 
 Quando il DNS risolve `cinebase.it`, restituisce **due** indirizzi IP:
 
@@ -23,9 +23,42 @@ Il risultato è intermittente: a seconda di quale IP viene scelto dal resolver D
 
 ### 2. Redirect Aruba non funzionante
 
-Il pannello "Redirect e sottodomini" di Aruba non accetta `www.cinebase.it` come target, probabilmente perché è un sottodominio della stessa zona DNS gestita da Aruba. Il tentativo di creare un redirect produce l'errore "The URL provided is not valid".
+Il pannello "Redirect e sottodomini" di Aruba non accetta `www.cinebase.it` come target, probabilmente perché è un sottodominio della stessa zona DNS gestita da Aruba. Il tentativo di creare un redirect produce l'errore "The URL provided is not valid". Tentativi effettuati:
 
-Anche l'alternativa di usare un record A per `www` invece di un CNAME non ha risolto il problema di attivazione del redirect.
+- `https://` + `www.cinebase.it` → errore
+- `http://` + `www.cinebase.it` → errore
+- URL completo `https://www.cinebase.it` nel campo URL → errore
+- Target esterno `cinebase-web.proudbeach-dad26b48.italynorth.azurecontainerapps.io` → funziona ma causa problemi CORS e URL visibile errato
+
+Anche la conversione del record `www` da CNAME ad A non ha sbloccato il redirect.
+
+## Cronologia dei tentativi
+
+### Tentativo 1: Redirect Aruba verso FQDN Azure
+
+- Aggiunto redirect Aruba `cinebase.it` → `cinebase-web.proudbeach-dad26b48.italynorth.azurecontainerapps.io`
+- Risultato: reindirizzamento funzionante MA l'URL nel browser diventava l'FQDN Azure (brutto). Le chiamate API dal frontend venivano bloccate da CORS perché l'origin `cinebase-web.proudbeach...` non è nella whitelist.
+- **Rimosso.**
+
+### Tentativo 2: Certificato TLS gestito Azure (validazione TXT)
+
+- Il certificato gestito Azure per `cinebase.it` richiede un token TXT ACME (`_aivqdfhryp54df1aoes9yp9d2j5tt66`)
+- Record TXT aggiunto su Aruba e correttamente propagato (verificato con `nslookup -type=TXT`)
+- Il certificato è rimasto in stato "Pending" per oltre 30 minuti
+- Causa: il resolver DNS di Azure, risolvendo `cinebase.it`, otteneva a volte l'IP Aruba `62.149.189.55` e la validazione ACME falliva
+- **Certificato eliminato.**
+
+### Tentativo 3: Certificato TLS gestito Azure (validazione HTTP)
+
+- Stesso problema: la validazione HTTP richiede che il dominio risolva all'ACA, ma il DNS dava entrambi gli IP
+- **Certificato eliminato.**
+
+### Tentativo 4: Riattivare/disattivare il redirect su Aruba
+
+- Riattivato il redirect (verso un URL qualsiasi), salvato, poi disattivato
+- Ripetuto più volte
+- Il record A `62.149.189.55` persiste con la dicitura "Nessuna operazione. Redirect attivo"
+- **Nessun effetto.**
 
 ## Soluzione adottata
 
@@ -58,42 +91,155 @@ server {
 }
 ```
 
-**File rilevanti:**
-- `infra/azure/aca/redirect/Dockerfile` — Dockerfile nginx
+**File creati:**
+- `infra/azure/aca/redirect/Dockerfile` — Dockerfile nginx (2 righe)
 - `infra/azure/aca/redirect/nginx.conf` — configurazione nginx
 - `infra/azure/aca/51-deploy-redirect.ps1` — script di deploy
 
-### Hostname senza TLS
+### Hostname senza TLS (`allowInsecure`)
 
-A causa del record A bloccato, il certificato TLS gestito per `cinebase.it` non è stato possibile da provisionare (la validazione ACME fallisce quando il DNS risolve l'IP Aruba). È stata quindi abilitata la modalità `allowInsecure` sul container app, accettando traffico HTTP sull'hostname `cinebase.it`. Il redirect 301 invia il browser a `https://www.cinebase.it` che ha TLS attivo.
+A causa del record A bloccato, il certificato TLS gestito per `cinebase.it` non è stato possibile da provisionare. È stata quindi abilitata la modalità `allowInsecure` sul container app `cinebase-redirect`, accettando traffico HTTP sull'hostname `cinebase.it`.
+
+Il redirect 301 invia il browser a `https://www.cinebase.it` che ha TLS attivo con certificato gestito Azure. L'utente finale vede sempre HTTPS nella barra degli indirizzi dopo il redirect.
+
+**Comandi eseguiti:**
+
+```powershell
+# Creazione container app
+az containerapp create `
+  --name cinebase-redirect `
+  --resource-group rg-cinebase-aca `
+  --environment cae-cinebase `
+  --image crcinebaseaca.azurecr.io/cinebase-redirect:latest `
+  --registry-server crcinebaseaca.azurecr.io `
+  --registry-username crcinebaseaca `
+  --registry-password <password> `
+  --target-port 8080 `
+  --ingress external `
+  --cpu 0.25 --memory 0.5Gi `
+  --min-replicas 1 --max-replicas 1
+
+# Aggiunta hostname
+az containerapp hostname add `
+  --name cinebase-redirect `
+  --resource-group rg-cinebase-aca `
+  --hostname cinebase.it
+
+# Abilitazione HTTP (skip TLS)
+az containerapp ingress update `
+  --name cinebase-redirect `
+  --resource-group rg-cinebase-aca `
+  --type external --allow-insecure --target-port 8080
+```
+
+### Verifica
+
+```powershell
+# Test diretto (via IP ACA con header Host)
+curl -I -s -H "Host: cinebase.it" http://9.235.139.40
+# → HTTP/1.1 301 Moved Permanently
+# → Location: https://www.cinebase.it/
+
+# Test via DNS (funziona solo quando il resolver sceglie 9.235.139.40)
+curl -I -s http://cinebase.it
+# → HTTP/1.1 301 Moved Permanently (se risolve 9.235.139.40)
+# → timeout/errore (se risolve 62.149.189.55)
+```
 
 ## Cosa richiedere all'assistenza Aruba
 
-Contattare il supporto Aruba (https://assistenza.aruba.it) e richiedere:
+Contattare il supporto Aruba (https://assistenza.aruba.it) con questo testo:
 
-> Buongiorno, ho un problema con il record A del dominio `cinebase.it`. Nel pannello DNS è presente un record A per `@` con IP `62.149.189.55` che non riesco a eliminare. Mostra la dicitura "No action. Redirect enabled" anche se il redirect è stato disattivato.
+> Buongiorno,
 >
-> Chiedo la rimozione forzata di questo record A `@ → 62.149.189.55`. Deve rimanere solo il record A `@ → 9.235.139.40`.
+> sul dominio `cinebase.it` è presente un record A per `@` con valore `62.149.189.55` che risulta bloccato. Nel pannello DNS mostra le diciture "Nessuna operazione" e "Redirect attivo", ma il redirect non è più configurato.
 >
-> Ho già provato a riattivare e disattivare il redirect più volte senza successo: il record rimane bloccato.
+> Ho già provato più volte ad attivare e disattivare il redirect dal pannello di controllo, ma il record persiste e non mi è possibile eliminarlo manualmente.
+>
+> Questo record causa un conflitto DNS: `cinebase.it` risponde alternativamente con due IP — `62.149.189.55` (vostro redirect server) e `9.235.139.40` (il mio server su Azure). Il traffico che arriva al vostro IP non viene gestito correttamente perché il redirect non è più in uso, rendendo il dominio irraggiungibile in modo intermittente.
+>
+> Chiedo cortesemente la rimozione forzata del record A `@ → 62.149.189.55` e di ogni altro record A per `@` che non sia `9.235.139.40`, in modo che resti solo:
+>
+> ```
+> A  @  9.235.139.40
+> ```
+>
+> Grazie.
 
-### Dopo la rimozione del record bloccato
+## Follow-up: azioni da eseguire dopo la rimozione del record bloccato
 
-Una volta che Aruba rimuove `62.149.189.55`, sarà possibile:
+Quando Aruba conferma l'avvenuta rimozione del record `62.149.189.55`, eseguire i seguenti passi in ordine:
 
-1. Provisionare il certificato TLS gestito per `cinebase.it`
-2. Abilitare HTTPS anche sull'apex
-3. Il redirect funzionerà in modo affidabile al 100%
+### 1. Verificare la pulizia DNS
 
-Comando per il bind del certificato (da eseguire dopo la pulizia DNS):
+```powershell
+# Deve restituire SOLO 9.235.139.40
+nslookup cinebase.it
+```
+
+### 2. Provisionare il certificato TLS gestito per l'apex
+
+```powershell
+# Creazione certificato gestito
+az containerapp env certificate create `
+  -g rg-cinebase-aca `
+  --name cae-cinebase `
+  --certificate-name mc-cinebase-it `
+  --hostname cinebase.it `
+  --validation-method CNAME
+
+# Attendere che lo stato diventi "Succeeded"
+az containerapp env certificate list `
+  --name cae-cinebase `
+  --resource-group rg-cinebase-aca `
+  --query "[?name=='mc-cinebase-it'].properties.provisioningState" -o tsv
+```
+
+### 3. Bind del certificato all'hostname
 
 ```powershell
 az containerapp hostname bind `
   --name cinebase-redirect `
   --resource-group rg-cinebase-aca `
   --hostname cinebase.it `
-  --environment cae-cinebase
+  --environment cae-cinebase `
+  --validation-method CNAME
 ```
+
+### 4. Disabilitare HTTP (allowInsecure → false)
+
+```powershell
+# Ora che TLS è attivo, possiamo forzare HTTPS
+az containerapp ingress update `
+  --name cinebase-redirect `
+  --resource-group rg-cinebase-aca `
+  --type external `
+  --target-port 8080
+# Nota: senza --allow-insecure, il default è HTTPS only
+```
+
+### 5. Verifica finale
+
+```powershell
+# Deve restituire 301 con Location: https://www.cinebase.it/
+curl -I https://cinebase.it
+
+# Deve funzionare (TLS valido, nessun warning)
+curl -s -o NUL -w "%{http_code}" https://cinebase.it
+# → 301
+
+curl -s -o NUL -w "%{http_code}" https://www.cinebase.it/healthz
+# → 200
+```
+
+### 6. Rimuovere i record TXT non più necessari
+
+Dopo il provisioning TLS completato, i seguenti record TXT su Aruba possono essere eliminati:
+
+- `asuid` → `1804D074...` (serviva solo per la verifica dominio iniziale)
+- `_aivqdfhryp54df1aoes9yp9d2j5tt66` → `_aivqdfhryp...` (serviva solo per il tentativo TXT ACME)
+
+I record `asuid.www` e `asuid.api` vanno **mantenuti** (servono per `www.cinebase.it` e `api.cinebase.it`).
 
 ## Stato attuale
 
@@ -101,4 +247,17 @@ az containerapp hostname bind `
 |---------|-----|-------|
 | `www.cinebase.it` | Certificato gestito Azure | Funzionante |
 | `api.cinebase.it` | Certificato gestito Azure | Funzionante |
-| `cinebase.it` | HTTP only (allowInsecure) | Parzialmente funzionante (dipende da quale IP DNS risolve) |
+| `cinebase.it` | HTTP only (`allowInsecure`) | Parzialmente funzionante (dipende da quale IP DNS risolve) |
+
+## Riepilogo DNS Aruba (stato desiderato post-fix)
+
+| Type | Hostname | Value |
+|------|----------|-------|
+| A | `@` | `9.235.139.40` |
+| CNAME | `www` | `cinebase-web.proudbeach-dad26b48.italynorth.azurecontainerapps.io` |
+| CNAME | `api` | `filmapi.proudbeach-dad26b48.italynorth.azurecontainerapps.io` |
+| TXT | `asuid.www` | `1804D074555567C3ED14D0FDB76B46532DC588F2F5698CA7C9CA2998BAE3230F` |
+| TXT | `asuid.api` | `1804D074555567C3ED14D0FDB76B46532DC588F2F5698CA7C9CA2998BAE3230F` |
+| MX | `@` | `mx.cinebase.it` (priorità 10) |
+| A | `mail` | *(record email Aruba — invariati)* |
+| A | `mx` | *(record email Aruba — invariati)* |
