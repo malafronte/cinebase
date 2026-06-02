@@ -12,7 +12,7 @@
 ### Changed - Card film nella pagina cinema: immagini più grandi e link verso scheda film
 
 - **Layout responsive:**
-  - Mobile (`<640px`): la card diventa verticale (`flex-direction: column`), l'immagine occupa tutta la larghezza con `aspect-ratio: 2/3` e `max-height: 16rem`, simile alle card di `/programmazione`.
+  - Mobile (`<640px`): la card diventa verticale (`flex-direction: column`), l'immagine è un poster grande centrato (`width: min(16rem, 75vw)`, `aspect-ratio: 2/3`) che riempie il wrapper con `object-fit: cover` senza tagli strani, perché il wrapper ha esattamente le stesse proporzioni 2:3 del poster.
   - Desktop (`>=640px`): layout orizzontale mantenuto con immagine ingrandita a `7rem x 10.5rem` (da `4rem x 6rem`).
 - **Link a scheda film:** immagine e titolo sono ora cliccabili con `<a>` che naviga verso la scheda film con il cinema pre-selezionato (`/film/:id-:slug?cinema=:cinemaId`). Riutilizza `window.Routes.getPath` e `appendQuery` come in `programmazione.js`; `scheda-film.js` legge già il parametro `cinema=` per pre-selezionare il cinema.
 - **Hover:** `scale(1.04)` sull'immagine e colore oro sul titolo al passaggio del mouse.

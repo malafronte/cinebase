@@ -1431,6 +1431,7 @@ img {
   .film-schedule-card {
     flex-direction: column;
     gap: 0.75rem;
+    align-items: center;
   }
 }
 
@@ -1451,14 +1452,6 @@ img {
   border-radius: 0.5rem;
 }
 
-@media (max-width: 639px) {
-  .film-schedule-cover-link {
-    width: 100%;
-    aspect-ratio: 2 / 3;
-    max-height: 16rem;
-  }
-}
-
 .film-schedule-cover {
   width: 4rem;
   height: 6rem;
@@ -1468,13 +1461,23 @@ img {
   transition: transform 0.3s ease;
 }
 
+/* Mobile: large centered poster with fixed aspect ratio */
 @media (max-width: 639px) {
+  .film-schedule-cover-link {
+    width: min(16rem, 75vw);
+    aspect-ratio: 2 / 3;
+    margin: 0 auto;
+  }
+
   .film-schedule-cover {
     width: 100%;
     height: 100%;
+    object-fit: cover;
+    border-radius: 0.5rem;
   }
 }
 
+/* Desktop: bigger fixed thumbnail */
 @media (min-width: 640px) {
   .film-schedule-cover {
     width: 7rem;
