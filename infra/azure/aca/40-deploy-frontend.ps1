@@ -150,7 +150,11 @@ if (-not $MEDIA_BASE_URL) {
 # =============================================================================
 # VARIABILI FRONTEND
 # =============================================================================
-if (-not $IMAGE_TAG) { $IMAGE_TAG = "latest" }
+# Image tag (if "latest" or empty, auto-generate a unique timestamp tag to force ACA re-pull)
+if (-not $IMAGE_TAG -or $IMAGE_TAG -eq "latest") {
+    $IMAGE_TAG = (Get-Date -Format "yyyyMMddHHmmss")
+    Write-Info "IMAGE_TAG auto-generato (timestamp univoco): $IMAGE_TAG"
+}
 $CINEBASE_WEB_IMAGE = "$ACR_LOGIN_SERVER/cinebase-web:$IMAGE_TAG"
 
 # =============================================================================

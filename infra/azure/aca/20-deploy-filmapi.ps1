@@ -227,8 +227,11 @@ if (-not $TMDB_BEARER_TOKEN) { $TMDB_BEARER_TOKEN = "placeholder" }
 # Seed
 if (-not $SEED_SOURCE_MODE) { $SEED_SOURCE_MODE = "snapshot" }
 
-# Image tag
-if (-not $IMAGE_TAG) { $IMAGE_TAG = "latest" }
+# Image tag (if "latest" or empty, auto-generate a unique timestamp tag to force ACA re-pull)
+if (-not $IMAGE_TAG -or $IMAGE_TAG -eq "latest") {
+    $IMAGE_TAG = (Get-Date -Format "yyyyMMddHHmmss")
+    Write-Info "IMAGE_TAG auto-generato (timestamp univoco): $IMAGE_TAG"
+}
 $FILMAPI_IMAGE = "$ACR_LOGIN_SERVER/filmapi:$IMAGE_TAG"
 $SEEDER_IMAGE = "$ACR_LOGIN_SERVER/cinebase-seeder:$IMAGE_TAG"
 

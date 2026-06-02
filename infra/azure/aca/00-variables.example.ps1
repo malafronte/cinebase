@@ -62,7 +62,9 @@ $MANAGED_IDENTITY_NAME = "id-cinebase-aca"
 # TAG IMMAGINI DOCKER
 # =============================================================================
 # Il tag con cui buildare e pushare le immagini su ACR.
-# Consigliato: usare il git short hash per tracciabilità.
+# Se "latest" o vuoto, lo script genera automaticamente un timestamp univoco
+# (es. "20260603001234") per forzare ACA a creare una nuova revision.
+# Per tracciabilità manuale si può impostare un git short hash.
 $IMAGE_TAG = "latest"
 
 # =============================================================================
