@@ -45,10 +45,17 @@ dotnet run --project backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj -- --res
 
 Aggiunge nuova programmazione **senza cancellare alcun dato esistente**. Pensata per ambienti dimostrativi in produzione dove ci sono già acquisti e utenti reali.
 
-- Non modifica lo stato dei film (`InArrivo`/`InCartellone` restano invariati).
-- Non richiede `--force` (è sempre non distruttivo).
+- **Non richiede `--force`** (è sempre non distruttivo).
 - Mutuamente esclusivo con `--reset-shows`, `--reset-all` e `--refresh-snapshot`.
 - Per il resto, upserta idempotentemente reference data (categorie, cinema, sale, film) come la modalità default.
+
+**Ciclo di vita dei film in append mode:**
+
+1. **Graduation**: i film `InArrivo` con `DataRilascio <= startDate` vengono promossi a `InCartellone` e ricevono show nel nuovo intervallo di date. Il loro `DataRilascio` viene impostato a `DateOnly.MinValue` per escluderli da future selezioni `InArrivo`.
+2. **Selezione nuovi InArrivo**: `PrepareComingSoonFilmsAsync` sceglie fino a 8 nuovi film `InArrivo` tra quelli eleggibili (no show attivi, no `DataRilascio = MinValue`, no biglietti/ordini). I candidati provengono dai film dello snapshot non ancora ciclati.
+3. **Esaurimento riserva offline**: quando tutti i film dello snapshot sono stati ciclati (hanno già avuto show), la riserva si esaurisce.
+4. **Arricchimento TMDB**: se `TMDB_BEARER_TOKEN` è disponibile, il seeder recupera nuovi film da TMDB tramite discovery per genere (`region=IT`), filtrando i titoli non latini (`IsLatinTitle`) e li aggiunge come `InArrivo` con date di rilascio scaglionate.
+5. **Warning senza TMDB**: se il token non è disponibile, il seeder avvisa che la riserva è esaurita e non può aggiungere nuovi film `InArrivo`. L'append della programmazione prosegue comunque.
 
 ```bash
 # Auto-detect: trova l'ultimo show esistente e parte dal giorno dopo (default 28 giorni)
@@ -59,6 +66,9 @@ dotnet run -- --append-schedule --weeks 4
 
 # Da data specifica per 30 giorni
 dotnet run -- --append-schedule --start-date 2026-08-01 --days 30
+
+# Con TMDB per arricchimento automatico quando la riserva è esaurita
+TMDB_BEARER_TOKEN=<token> dotnet run -- --append-schedule --weeks 3
 ```
 
 **Logica auto-detect**: se `--start-date` non è specificato, il seeder esegue `SELECT MAX(StartAtUtc) FROM Shows`, converte nel fuso Roma (`Europe/Rome`) e imposta la data di partenza al giorno successivo. Se non esiste alcuno show nel database, usa la data odierna.
@@ -206,6 +216,30 @@ DB_STARTUP_MAX_RETRIES=10
 DB_STARTUP_RETRY_DELAY_SECONDS=3
 ```
 
+## Esecuzione con docker compose
+
+Il seeder è disponibile come servizio `seeder` nel `docker-compose.yml`. Può essere eseguito in modalità one-shot con argomenti personalizzati tramite `docker compose run`.
+
+```bash
+# Seed standard (default, popola catalogo e 28 giorni di show)
+docker compose --env-file ".env.docker.example" up -d --build
+
+# Eseguire il seeder manualmente con reset completo
+docker compose --env-file ".env.docker.example" run --rm seeder --reset-all --force
+
+# Append 3 settimane non distruttivo (auto-detect ultimo show)
+docker compose --env-file ".env.docker.example" run --rm seeder --append-schedule --weeks 3
+
+# Append da data specifica con TMDB per arricchimento
+docker compose --env-file ".env.docker.example" --env-file ".env.docker" run --rm seeder --append-schedule --start-date 2026-08-01 --weeks 4
+
+# Reset completo da data specifica
+docker compose --env-file ".env.docker.example" run --rm seeder --reset-all --force --start-date 2026-07-01 --days 14
+
+# Refresh snapshot offline (richiede TMDB_BEARER_TOKEN in .env.docker)
+docker compose --env-file ".env.docker.example" --env-file ".env.docker" run --rm seeder --refresh-snapshot
+```
+
 ## Esecuzione su Azure Container Apps (job)
 
 Il seeder è deployato come ACA job (`filmapi-seeder`) con `triggerType: Manual`. Tutti i flag CLI sono passabili come args al momento dell'esecuzione, **senza bisogno di redeploy del container**.
@@ -257,7 +291,9 @@ Output tipico di una run completa:
 
 - Fino a 8 film con `Stato = InArrivo`, `DataRilascio` futura (da +2 a +14 giorni).
 - I film con show già protetti da biglietti, ordini o cancellazioni sono esclusi dalla selezione.
-- In **append mode**, questa logica è saltata — i film mantengono lo stato attuale.
+- I film che hanno già avuto show in cartellone (`DataRilascio = MinValue` o show attivi presenti) sono esclusi.
+- In **append mode**: i film `InArrivo` esistenti vengono graduati a `InCartellone` (se `DataRilascio <= startDate`), poi nuovi `InArrivo` vengono selezionati dalla riserva. Se la riserva offline è esaurita, il seeder tenta il recupero da TMDB.
+- I film recuperati da TMDB in append mode vengono filtrati per titoli latini (`IsLatinTitle`) e con `region=IT` sulla discover API, garantendo titoli e descrizioni in italiano.
 
 ## Pipeline di seed
 
@@ -267,9 +303,11 @@ Ordine esatto delle operazioni:
 2. *(Opzionale)* **Reset** (`--reset-all` o `--reset-shows`).
 3. **Risoluzione data** di partenza (`--start-date` o auto-detect in append mode).
 4. **Seed categorie** (solo se mancanti).
-5. **Caricamento catalogo film** da snapshot o TMDB.
-6. **Upsert film e registi** (match per titolo/regista normalizzato).
-7. *(Solo se NON in append mode)* **Preparazione film "in arrivo"** (`PrepareComingSoonFilmsAsync`).
+5. **Caricamento catalogo film** da snapshot (80 film, di cui ~30 di riserva) o TMDB.
+6. **Upsert film e registi** (match per titolo/regista normalizzato). In append mode, preserva lo stato dei film esistenti.
+7. **Gestione film "In arrivo"**:
+   - *Default/Reset*: `PrepareComingSoonFilmsAsync` — seleziona 8 film come `InArrivo`.
+   - *Append*: `GraduateInArrivoFilmsAsync` (promuove `InArrivo` → `InCartellone`) + `PrepareComingSoonFilmsAsync` (nuovi `InArrivo`) + `EnrichInArrivoIfNeededAsync` (TMDB se riserva esaurita).
 8. **Upsert cinema, sale e posti** (match per `CodiceLocale`).
 9. **Generazione show** per `[startDate, startDate + days)` — match per `{CinemaId, SalaId, StartAtUtc}`, crea solo se assente.
 10. **Rigenerazione `ShowSeatPrices`** per tutti gli show toccati.

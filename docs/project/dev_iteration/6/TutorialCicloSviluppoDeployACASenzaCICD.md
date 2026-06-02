@@ -874,13 +874,54 @@ curl -s https://api.cinebase.it/api/shows?page=1&pageSize=1 | grep totalCount
 curl -s https://api.cinebase.it/api/health/ready
 ```
 
+**Come funziona l'append mode:**
+
+1. **Graduation**: i film `InArrivo` con `DataRilascio <= startDate` vengono promossi a `InCartellone` e ricevono show nel nuovo intervallo di date.
+2. **Nuovi InArrivo**: vengono selezionati fino a 8 nuovi film `InArrivo` dalla riserva offline (i film dello snapshot non ancora ciclati).
+3. **Esaurimento riserva**: quando tutti gli 80 film dello snapshot hanno già avuto show, la riserva è esaurita.
+4. **Arricchimento TMDB**: se `TMDB_BEARER_TOKEN` è configurato sul job ACA, il seeder recupera automaticamente nuovi film da TMDB (con titoli e descrizioni in italiano) e li aggiunge come `InArrivo`.
+5. **Senza TMDB**: se il token non è disponibile, il seeder avvisa che la riserva è esaurita ("Riserva offline esaurita. Per arricchire il catalogo, esegui con TMDB_BEARER_TOKEN"). L'append prosegue comunque, ma senza nuovi film `InArrivo`.
+
+**Verifica del comportamento:**
+
+```powershell
+# Prima dell'append: conta i film InArrivo
+curl -s "https://api.cinebase.it/api/films?stato=InArrivo&pageSize=1" | grep totalCount
+# → 8
+
+# Dopo l'append: dovrebbero esserci ancora 8 film InArrivo (nuovi)
+curl -s "https://api.cinebase.it/api/films?stato=InArrivo&pageSize=1" | grep totalCount
+# → 8 (se riserva sufficiente o TMDB disponibile)
+
+# Se il conteggio è < 8, la riserva offline è esaurita e TMDB non è configurato
+```
+
 Punti importanti sull'append mode:
 - **Nessun dato viene cancellato**: film, cinema, utenti, acquisti restano intatti
 - **Auto-detect**: se non specifichi `--start-date`, il sistema trova l'ultimo show e parte dal giorno dopo
-- **Film "in arrivo"**: in append mode i film mantengono lo stato attuale (nessun cambio a `InArrivo`)
+- **Rotazione film**: i film `InArrivo` vengono ruotati a ogni append (graduation + nuovi)
 - **Show duplicati**: impossibili — la chiave unica `{CinemaId, SalaId, StartAtUtc}` impedisce duplicati
 - **Niente `--force`**: append è sempre non distruttivo, non richiede conferma
 - **Container ACA**: nessuna modifica all'immagine — i flag sono passati come args al job start
+- **TMDB opzionale**: per il funzionamento base bastano gli 80 film dello snapshot (~10 append prima dell'esaurimento); per cicli illimitati serve `TMDB_BEARER_TOKEN`
+
+**Aggiornamento immagine seeder su ACA:**
+
+Se il codice del seeder è stato modificato, ricostruire e pushare l'immagine:
+
+```powershell
+# Build immagine seeder
+docker build -t crcinebaseaca.azurecr.io/cinebase-seeder:latest -f backend/scripts/FilmApiSeeder/Dockerfile .
+
+# Push su ACR
+az acr login --name crcinebaseaca
+docker push crcinebaseaca.azurecr.io/cinebase-seeder:latest
+
+# Verifica
+az acr repository show-tags --name crcinebaseaca --repository cinebase-seeder --output table
+```
+
+Il job ACA usa il tag `latest`, quindi la nuova immagine sarà usata alla prossima esecuzione senza bisogno di redeploy del job.
 
 ### 13.11 Seed completo da data specifica
 

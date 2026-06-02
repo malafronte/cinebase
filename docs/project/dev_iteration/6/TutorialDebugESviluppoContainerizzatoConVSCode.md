@@ -1102,17 +1102,89 @@ docker compose --env-file ".env.docker.example" restart filmapi
 
 Questo comando è utile per verificare persistenza media o rilettura di alcune env in contesti di test locali.
 
-## 11.9 Reseed manuale della programmazione
+## 11.9 Operazioni sul seeder
+
+Il seeder (`FilmApiSeeder`) supporta diverse modalità operative, tutte eseguibili tramite `docker compose run` senza ricostruire l'intero stack.
+
+### 11.9.1 Reset della sola programmazione
 
 ```bash
 docker compose --env-file ".env.docker.example" run --rm seeder --reset-shows --force
 ```
 
-Questo comando:
+Elimina show, ordini, biglietti e dati ticketing. **Preserva** film, registi, cinema, sale, posti, utenti e dati auth. Rigenera la programmazione per 28 giorni da oggi.
 
-- non ricrea tutto lo stack;
-- riusa l'immagine del `seeder`;
-- rigenera la programmazione in modo mirato.
+### 11.9.2 Reset completo
+
+```bash
+docker compose --env-file ".env.docker.example" run --rm seeder --reset-all --force
+```
+
+Elimina tutto tranne utenti e dati auth, poi riseeda da zero. Equivalente a un "factory reset" del catalogo.
+
+### 11.9.3 Append non distruttivo
+
+```bash
+# Auto-detect: trova l'ultimo show e aggiunge 28 giorni
+docker compose --env-file ".env.docker.example" run --rm seeder --append-schedule
+
+# 3 settimane esplicite
+docker compose --env-file ".env.docker.example" run --rm seeder --append-schedule --weeks 3
+
+# Da data specifica per 30 giorni
+docker compose --env-file ".env.docker.example" run --rm seeder --append-schedule --start-date 2026-08-01 --days 30
+
+# Con TMDB per arricchimento (se riserva offline esaurita)
+docker compose --env-file ".env.docker.example" --env-file ".env.docker" run --rm seeder --append-schedule --weeks 4
+```
+
+Aggiunge programmazione senza cancellare dati esistenti. I film `InArrivo` vengono graduati a `InCartellone` e nuovi `InArrivo` vengono selezionati dalla riserva. Se la riserva offline (80 film snapshot) è esaurita, il seeder tenta il recupero da TMDB.
+
+### 11.9.4 Seed da data personalizzata
+
+```bash
+# Reset completo con partenza dal 1° luglio per 14 giorni
+docker compose --env-file ".env.docker.example" run --rm seeder --reset-all --force --start-date 2026-07-01 --days 14
+
+# Seed standard da data specifica (senza reset)
+docker compose --env-file ".env.docker.example" run --rm seeder --start-date 2026-09-01 --days 21
+```
+
+`--start-date` funziona con tutte le modalità (default, `--reset-shows`, `--reset-all`, `--append-schedule`).
+
+### 11.9.5 Controllo durata
+
+```bash
+# 14 giorni invece dei 28 di default
+docker compose --env-file ".env.docker.example" run --rm seeder --days 14
+
+# 6 settimane (42 giorni)
+docker compose --env-file ".env.docker.example" run --rm seeder --weeks 6
+```
+
+`--days` e `--weeks` sono mutuamente esclusivi. Default: 28 giorni.
+
+### 11.9.6 Refresh snapshot offline
+
+```bash
+# Richiede TMDB_BEARER_TOKEN in .env.docker
+docker compose --env-file ".env.docker.example" --env-file ".env.docker" run --rm seeder --refresh-snapshot
+```
+
+Rigenera `catalog-snapshot.json` e riscarica i poster offline. Non tocca il database.
+
+### 11.9.7 Riepilogo flag
+
+| Flag | Descrizione |
+|---|---|
+| `--reset-shows --force` | Reset programmazione (preserva reference data) |
+| `--reset-all --force` | Reset completo (preserva solo utenti/auth) |
+| `--append-schedule` | Append non distruttivo con auto-detect |
+| `--start-date YYYY-MM-DD` | Data partenza personalizzata (default: oggi) |
+| `--days N` | Giorni di programmazione (default: 28) |
+| `--weeks N` | Settimane di programmazione (shortcut per `--days N*7`) |
+| `--refresh-snapshot` | Rigenera snapshot e poster offline |
+| `--help` | Mostra help |
 
 ---
 
