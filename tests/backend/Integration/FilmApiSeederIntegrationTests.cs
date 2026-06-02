@@ -62,7 +62,7 @@ public class FilmApiSeederIntegrationTests
             var result = (IEnumerable)task.GetType().GetProperty("Result")!.GetValue(task)!;
             var items = result.Cast<object>().ToList();
 
-            items.Should().HaveCount(50);
+            items.Should().HaveCount(80);
 
             var firstItem = items[0];
             var details = firstItem.GetType().GetProperty("Details")!.GetValue(firstItem)!;
@@ -673,5 +673,151 @@ public class FilmApiSeederIntegrationTests
 
         film.Stato.Should().Be(FilmStatus.InArrivo,
             "PrepareComingSoonFilmsAsync deve convertire un film senza show protetti a InArrivo");
+    }
+
+    [Fact]
+    public async Task GraduateInArrivoFilmsAsync_PreservesReleaseDate()
+    {
+        await using var connection = new SqliteConnection("DataSource=:memory:");
+        await connection.OpenAsync();
+
+        var dbOptions = new DbContextOptionsBuilder<FilmDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        await using var db = new FilmDbContext(dbOptions);
+        await db.Database.EnsureCreatedAsync();
+
+        var regista = new Regista { Nome = "Test", Cognome = "Regista", Nazionalita = "IT" };
+        db.Registi.Add(regista);
+
+        var releaseDate = new DateOnly(2026, 5, 10);
+        var film = new Film
+        {
+            Titolo = "Film In Arrivo",
+            Durata = 120,
+            Regista = regista,
+            DataProduzione = new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+            DataRilascio = releaseDate,
+            Stato = FilmStatus.InArrivo,
+            TmdbId = 10
+        };
+        db.Films.Add(film);
+        await db.SaveChangesAsync();
+
+        var seededFilms = CreateSeededFilmList((film, new List<string> { "Drammatico" }, true));
+        var programType = Assembly.Load("FilmApiSeeder")
+            .GetType("FilmApiSeeder.Program", throwOnError: true)!;
+        var graduateMethod = programType.GetMethod("GraduateInArrivoFilmsAsync", BindingFlags.NonPublic | BindingFlags.Static)!;
+
+        var task = (Task)graduateMethod.Invoke(null, [db, seededFilms, releaseDate, CancellationToken.None])!;
+        await task;
+
+        film.Stato.Should().Be(FilmStatus.InCartellone);
+        film.DataRilascio.Should().Be(releaseDate);
+    }
+
+    [Fact]
+    public async Task UpsertShowsAsync_ComingSoonShowsAreCreatedAsUnpublishedUntilReleaseDate()
+    {
+        await using var connection = new SqliteConnection("DataSource=:memory:");
+        await connection.OpenAsync();
+
+        var dbOptions = new DbContextOptionsBuilder<FilmDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        await using var db = new FilmDbContext(dbOptions);
+        await db.Database.EnsureCreatedAsync();
+
+        var seederAssembly = Assembly.Load("FilmApiSeeder");
+        var seedCatalogType = seederAssembly.GetType("FilmApiSeeder.SeedCatalog", throwOnError: true)!;
+        var cinemaSeeds = ((IEnumerable)seedCatalogType.GetProperty("Cinemas", BindingFlags.Public | BindingFlags.Static)!.GetValue(null)!)
+            .Cast<object>()
+            .ToList();
+
+        var saleByCinemaCode = new Dictionary<string, List<Sala>>(StringComparer.OrdinalIgnoreCase);
+        var cinemaId = 1;
+        var salaId = 1;
+        foreach (var cinemaSeed in cinemaSeeds)
+        {
+            var code = (string)cinemaSeed.GetType().GetProperty("CodiceLocale")!.GetValue(cinemaSeed)!;
+            var nome = (string)cinemaSeed.GetType().GetProperty("Nome")!.GetValue(cinemaSeed)!;
+            var citta = (string)cinemaSeed.GetType().GetProperty("Citta")!.GetValue(cinemaSeed)!;
+            var indirizzo = (string)cinemaSeed.GetType().GetProperty("Indirizzo")!.GetValue(cinemaSeed)!;
+
+            var cinema = new Cinema
+            {
+                Id = cinemaId,
+                CodiceLocale = code,
+                Nome = nome,
+                Citta = citta,
+                Indirizzo = indirizzo
+            };
+            var sala = new Sala
+            {
+                Id = salaId,
+                CinemaId = cinemaId,
+                NumeroProgressivo = 1,
+                TipoSala = TipoSala.DueD,
+                Nome = "Sala 1",
+                Supplemento = 0m,
+                IsAttiva = true
+            };
+
+            db.Cinemas.Add(cinema);
+            db.Sale.Add(sala);
+            saleByCinemaCode[code] = [sala];
+            cinemaId++;
+            salaId++;
+        }
+
+        db.Registi.Add(new Regista { Id = 1, Nome = "Test", Cognome = "Regista", Nazionalita = "IT" });
+        await db.SaveChangesAsync();
+
+        var releaseDate = new DateOnly(2026, 5, 20);
+        var film = new Film
+        {
+            Id = 1,
+            Titolo = "Film In Arrivo",
+            Durata = 120,
+            RegistaId = 1,
+            DataProduzione = new DateTime(2024, 1, 1),
+            DataRilascio = releaseDate,
+            Stato = FilmStatus.InArrivo
+        };
+        db.Films.Add(film);
+        await db.SaveChangesAsync();
+
+        var seededFilms = CreateSeededFilmList((film, new List<string> { "Drammatico" }, true));
+
+        var programType = seederAssembly
+            .GetType("FilmApiSeeder.Program", throwOnError: true)!;
+        var upsertShowsMethod = programType.GetMethod("UpsertShowsAsync", BindingFlags.NonPublic | BindingFlags.Static)!;
+
+        var task = (Task)upsertShowsMethod.Invoke(null, [db, seededFilms, saleByCinemaCode, releaseDate, 1, CancellationToken.None])!;
+        await task;
+
+        var shows = await db.Shows.ToListAsync();
+        shows.Should().NotBeEmpty();
+        shows.Should().OnlyContain(show => show.IsPublished == false);
+        shows.Should().OnlyContain(show => show.PublishAtUtc == new DateTime(2026, 5, 20, 0, 0, 0, DateTimeKind.Utc));
+    }
+
+    private static object CreateSeededFilmList((Film Film, IReadOnlyList<string> Categories, bool IsComingSoonOnly) item)
+    {
+        var seededFilmType = Assembly.Load("FilmApiSeeder")
+            .GetType("FilmApiSeeder.Program+SeededFilm", throwOnError: true)!;
+        var filmListType = typeof(List<>).MakeGenericType(seededFilmType);
+        var seededFilm = seededFilmType.GetConstructor([
+            typeof(Film),
+            typeof(IReadOnlyList<string>),
+            typeof(bool)
+        ])!;
+
+        var instance = seededFilm.Invoke([item.Film, item.Categories, item.IsComingSoonOnly])!;
+        var seededFilms = Activator.CreateInstance(filmListType)!;
+        filmListType.GetMethod("Add")!.Invoke(seededFilms, [instance]);
+        return seededFilms;
     }
 }

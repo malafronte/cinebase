@@ -705,6 +705,32 @@ public class CheckoutHostedIntegrationTests : IClassFixture<CustomWebApplication
         Assert.Equal(10m, result.ImportoCredito);
         Assert.Equal(20m, result.ImportoCarta);
     }
+
+    [Fact]
+    public async Task CH8R_CreateCheckoutSession_WhenShowBecomesUnpublished_ReturnsConflict()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedScenarioAsync(db, user1Credit: 0m));
+        var client = _factory.CreateUserClient(1);
+
+        var order = await CreatePendingOrderAsync(client, new List<int> { 1, 2 });
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<FilmDbContext>();
+            var show = await db.Shows.SingleAsync();
+            show.IsPublished = false;
+            show.PublishAtUtc = DateTime.UtcNow.AddDays(1);
+            await db.SaveChangesAsync();
+        }
+
+        var response = await client.PostAsJsonAsync($"/checkout/orders/{order.Id}/stripe-checkout-session", new CreateCheckoutSessionRequestDTO
+        {
+            MetodoPagamento = "Carta"
+        });
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+    }
+
     [Fact]
     public async Task CH8N_GetOrdineById_AutoExpiresStaleHostedCheckout()
     {

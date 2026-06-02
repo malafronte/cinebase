@@ -113,6 +113,9 @@ public class FilmDbContext : DbContext
 
         modelBuilder.Entity<Show>(entity =>
         {
+            entity.Property(s => s.IsPublished)
+                  .HasDefaultValue(true);
+
             entity.HasIndex(e => new { e.CinemaId, e.SalaId, e.StartAtUtc })
                   .IsUnique();
 

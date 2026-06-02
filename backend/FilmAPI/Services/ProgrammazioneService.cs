@@ -47,13 +47,13 @@ public class ProgrammazioneService : IProgrammazioneService
         var filmIds = films.Select(f => f.Id).ToList();
 
         var showCountsByFilm = await _context.Shows
-            .Where(s => s.State != ShowState.Cancelled && filmIds.Contains(s.FilmId) && s.StartAtUtc >= nowUtc && s.StartAtUtc <= next7DaysUtc)
+            .Where(s => s.State != ShowState.Cancelled && s.IsPublished && filmIds.Contains(s.FilmId) && s.StartAtUtc >= nowUtc && s.StartAtUtc <= next7DaysUtc)
             .GroupBy(s => s.FilmId)
             .Select(g => new { FilmId = g.Key, Count = g.Count() })
             .ToDictionaryAsync(g => g.FilmId, g => g.Count);
 
         var hasAnyShowByFilm = await _context.Shows
-            .Where(s => s.State != ShowState.Cancelled && filmIds.Contains(s.FilmId))
+            .Where(s => s.State != ShowState.Cancelled && s.IsPublished && filmIds.Contains(s.FilmId))
             .Select(s => s.FilmId)
             .Distinct()
             .ToDictionaryAsync(fid => fid, _ => true);
@@ -64,13 +64,13 @@ public class ProgrammazioneService : IProgrammazioneService
         if (cinemaId.HasValue)
         {
             prossimoShowByFilm = await _context.Shows
-                .Where(s => s.State != ShowState.Cancelled && filmIds.Contains(s.FilmId) && s.CinemaId == cinemaId.Value && s.StartAtUtc >= nowUtc)
+                .Where(s => s.State != ShowState.Cancelled && s.IsPublished && filmIds.Contains(s.FilmId) && s.CinemaId == cinemaId.Value && s.StartAtUtc >= nowUtc)
                 .GroupBy(s => s.FilmId)
                 .Select(g => new { FilmId = g.Key, MinStart = g.Min(s => s.StartAtUtc) })
                 .ToDictionaryAsync(g => g.FilmId, g => (DateTime?)g.MinStart);
 
             disponibileNelCinemaByFilm = await _context.Shows
-                .Where(s => s.State != ShowState.Cancelled && filmIds.Contains(s.FilmId) && s.CinemaId == cinemaId.Value && s.StartAtUtc >= nowUtc)
+                .Where(s => s.State != ShowState.Cancelled && s.IsPublished && filmIds.Contains(s.FilmId) && s.CinemaId == cinemaId.Value && s.StartAtUtc >= nowUtc)
                 .Select(s => s.FilmId)
                 .Distinct()
                 .ToDictionaryAsync(fid => fid, _ => true);
@@ -112,7 +112,7 @@ public class ProgrammazioneService : IProgrammazioneService
                 InUscita = isInUscita,
                 ShowCountNext7Days = showCount,
                 DisponibileNelCinemaSelezionato = availableInSelectedCinema,
-                ProssimoShowNelCinemaSelezionato = cinemaId.HasValue ? prossimoShowByFilm.GetValueOrDefault(film.Id) : null
+                ProssimoShowNelCinemaSelezionato = cinemaId.HasValue ? UtcDateTime.EnsureUtc(prossimoShowByFilm.GetValueOrDefault(film.Id)) : null
             };
 
             results.Add(dto);
@@ -260,7 +260,7 @@ public class ProgrammazioneService : IProgrammazioneService
         var shows = await _context.Shows
             .Include(s => s.Sala)
             .Include(s => s.SeatPrices)
-            .Where(s => s.State != ShowState.Cancelled && s.FilmId == filmId && s.StartAtUtc >= nowUtc && s.Sala!.IsAttiva)
+            .Where(s => s.State != ShowState.Cancelled && s.IsPublished && s.FilmId == filmId && s.StartAtUtc >= nowUtc && s.Sala!.IsAttiva)
             .OrderBy(s => s.StartAtUtc)
             .ThenBy(s => s.Sala!.TipoSala)
             .ToListAsync();
@@ -300,7 +300,7 @@ public class ProgrammazioneService : IProgrammazioneService
                         return new FilmSchedaShowItemDTO
                         {
                             ShowId = s.Id,
-                            StartAtUtc = s.StartAtUtc,
+                            StartAtUtc = UtcDateTime.EnsureUtc(s.StartAtUtc),
                             PrezzoBase = TicketPriceNormalizer.NormalizeUnitPrice(s.PrezzoBase),
                             SupplementoSala = supplemento,
                             PrezzoMinimo = resolvedPrices.Min(pair => pair.Value) + supplemento,
@@ -338,13 +338,13 @@ public class ProgrammazioneService : IProgrammazioneService
         if (cinema is null) return null;
 
         var targetDate = date ?? DateOnly.FromDateTime(DateTime.UtcNow);
-        var dayStartUtc = targetDate.ToDateTime(TimeOnly.MinValue).ToUniversalTime();
-        var dayEndUtc = targetDate.AddDays(1).ToDateTime(TimeOnly.MinValue).ToUniversalTime();
+        var dayStartUtc = UtcDateTime.StartOfDayUtc(targetDate);
+        var dayEndUtc = UtcDateTime.StartOfDayUtc(targetDate.AddDays(1));
 
         var shows = await _context.Shows
             .Include(s => s.Film)
             .Include(s => s.Sala)
-            .Where(s => s.State != ShowState.Cancelled && s.CinemaId == cinemaId && s.StartAtUtc >= dayStartUtc && s.StartAtUtc < dayEndUtc && s.Sala!.IsAttiva)
+            .Where(s => s.State != ShowState.Cancelled && s.IsPublished && s.CinemaId == cinemaId && s.StartAtUtc >= dayStartUtc && s.StartAtUtc < dayEndUtc && s.Sala!.IsAttiva)
             .OrderBy(s => s.StartAtUtc)
             .ToListAsync();
 
@@ -387,7 +387,7 @@ public class ProgrammazioneService : IProgrammazioneService
                         .Select(s => new CinemaScheduleShowItemDTO
                         {
                             ShowId = s.Id,
-                            StartAtUtc = s.StartAtUtc,
+                            StartAtUtc = UtcDateTime.EnsureUtc(s.StartAtUtc),
                             SalaId = s.SalaId,
                             SalaNome = s.Sala!.Nome,
                             SalaNumeroProgressivo = s.Sala.NumeroProgressivo

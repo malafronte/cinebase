@@ -3,6 +3,8 @@ using System.Net.Http.Json;
 using FilmAPI.DTO;
 using FilmAPI.Model;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using FilmAPI.Services;
 
 namespace FilmAPI.Tests.Integration;
 
@@ -1107,5 +1109,285 @@ public class ShowIntegrationTests : IClassFixture<CustomWebApplicationFactory>
         var response = await client.GetAsync($"/shows/occupancy?salaId=999&from={fromUtc:O}&to={toUtc:O}");
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task SH36_GetShows_HidesUnpublishedShowFromAnonymous()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedCinemaSalaFilmAndUnpublishedShowAsync(db));
+        var client = _factory.CreateAnonymousClient();
+
+        var response = await client.GetAsync("/shows");
+
+        response.EnsureSuccessStatusCode();
+        var payload = await response.Content.ReadFromJsonAsync<List<ShowDTO>>();
+        Assert.NotNull(payload);
+        Assert.Empty(payload);
+    }
+
+    [Fact]
+    public async Task SH37_GetShows_IncludeHiddenRequiresAuthentication()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedCinemaSalaFilmAndUnpublishedShowAsync(db));
+        var client = _factory.CreateAnonymousClient();
+
+        var response = await client.GetAsync("/shows?includeHidden=true");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task SH38_GetShows_IncludeHiddenReturnsUnpublishedShowForAdmin()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedCinemaSalaFilmAndUnpublishedShowAsync(db));
+        var client = _factory.CreateAdminClient();
+
+        var response = await client.GetAsync("/shows?includeHidden=true");
+
+        response.EnsureSuccessStatusCode();
+        var payload = await response.Content.ReadFromJsonAsync<List<ShowDTO>>();
+        Assert.NotNull(payload);
+        Assert.Single(payload);
+        Assert.False(payload[0].IsPublished);
+        Assert.NotNull(payload[0].PublishAtUtc);
+    }
+
+    [Fact]
+    public async Task SH39_GetShowById_IncludeHiddenReturnsUnpublishedShowForAdmin()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedCinemaSalaFilmAndUnpublishedShowAsync(db));
+        var client = _factory.CreateAdminClient();
+
+        var response = await client.GetAsync("/shows/1?includeHidden=true");
+
+        response.EnsureSuccessStatusCode();
+        var payload = await response.Content.ReadFromJsonAsync<ShowDTO>();
+        Assert.NotNull(payload);
+        Assert.Equal(1, payload.Id);
+        Assert.False(payload.IsPublished);
+    }
+
+    [Fact]
+    public async Task SH40_GetOccupancy_RequiresAuthentication()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedCinemaSalaFilmAndShowAsync(db));
+        var client = _factory.CreateAnonymousClient();
+
+        var fromUtc = new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc);
+        var toUtc = new DateTime(2026, 5, 2, 0, 0, 0, DateTimeKind.Utc);
+
+        var response = await client.GetAsync($"/shows/occupancy?salaId=1&from={fromUtc:O}&to={toUtc:O}");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task SH41_GetOccupancy_CinemaStaffAllowedOnlyForAssignedCinema()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedCinemaSalaFilmShowAndStaffAssignmentAsync(db));
+        var client = _factory.CreateCinemaStaffClient(10);
+
+        var fromUtc = new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc);
+        var toUtc = new DateTime(2026, 5, 2, 0, 0, 0, DateTimeKind.Utc);
+
+        var response = await client.GetAsync($"/shows/occupancy?salaId=1&from={fromUtc:O}&to={toUtc:O}");
+
+        response.EnsureSuccessStatusCode();
+        var payload = await response.Content.ReadFromJsonAsync<ShowOccupancyDTO>();
+        Assert.NotNull(payload);
+        Assert.Single(payload.OccupiedSlots);
+    }
+
+    [Fact]
+    public async Task SH42_GetOccupancy_CinemaStaffForbiddenForOtherCinema()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedTwoCinemaShowsAndStaffAssignmentAsync(db));
+        var client = _factory.CreateCinemaStaffClient(10);
+
+        var fromUtc = new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc);
+        var toUtc = new DateTime(2026, 5, 2, 0, 0, 0, DateTimeKind.Utc);
+
+        var response = await client.GetAsync($"/shows/occupancy?salaId=2&from={fromUtc:O}&to={toUtc:O}");
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task SH43_UpdateShow_WithoutPublishFields_PreservesPublicationState()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedCinemaSalaFilmAndUnpublishedShowAsync(db));
+        var client = _factory.CreateAdminClient();
+
+        var response = await client.PutAsJsonAsync("/shows/1", new ShowUpdateDTO
+        {
+            PrezzoBase = 15m
+        });
+
+        response.EnsureSuccessStatusCode();
+        var payload = await response.Content.ReadFromJsonAsync<ShowDTO>();
+        Assert.NotNull(payload);
+        Assert.False(payload.IsPublished);
+        Assert.NotNull(payload.PublishAtUtc);
+        Assert.Equal(15m, payload.PrezzoBase);
+    }
+
+    [Fact]
+    public async Task SH44_CreateShow_ForComingSoonFilm_DefaultsToUnpublishedUntilReleaseDate()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedCinemaSalaComingSoonFilmAsync(db));
+        var client = _factory.CreateAdminClient();
+
+        var response = await client.PostAsJsonAsync("/shows", new ShowCreateDTO
+        {
+            CinemaId = 1,
+            SalaId = 1,
+            FilmId = 1,
+            StartAtUtc = new DateTime(2026, 5, 20, 20, 0, 0, DateTimeKind.Utc)
+        });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var payload = await response.Content.ReadFromJsonAsync<ShowDTO>();
+        Assert.NotNull(payload);
+        Assert.False(payload.IsPublished);
+        Assert.Equal(new DateTime(2026, 5, 15, 0, 0, 0, DateTimeKind.Utc), payload.PublishAtUtc);
+    }
+
+    [Fact]
+    public async Task SH45_CatalogLifecycle_PublishesScheduledShowsAndPromotesFilm()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedComingSoonFilmWithDueShowAsync(db));
+
+        using var scope = _factory.Services.CreateScope();
+        var lifecycle = scope.ServiceProvider.GetRequiredService<ICatalogLifecycleService>();
+        var db = scope.ServiceProvider.GetRequiredService<FilmAPI.Data.FilmDbContext>();
+
+        var publishedCount = await lifecycle.PublishScheduledShowsAsync();
+
+        Assert.Equal(1, publishedCount);
+
+        var show = await db.Shows.Include(s => s.Film).SingleAsync(s => s.Id == 1);
+        Assert.True(show.IsPublished);
+        Assert.Null(show.PublishAtUtc);
+        Assert.Equal(FilmStatus.InCartellone, show.Film!.Stato);
+    }
+
+    private static async Task SeedCinemaSalaComingSoonFilmAsync(FilmAPI.Data.FilmDbContext db)
+    {
+        await SeedCinemaSalaAsync(db);
+
+        var regista = new Regista { Nome = "Test", Cognome = "Regista" };
+        db.Registi.Add(regista);
+        await db.SaveChangesAsync();
+
+        db.Films.Add(new Film
+        {
+            Titolo = "Film In Arrivo",
+            Durata = 120,
+            RegistaId = regista.Id,
+            DataProduzione = new DateTime(2024, 1, 1),
+            Stato = FilmStatus.InArrivo,
+            DataRilascio = new DateOnly(2026, 5, 15)
+        });
+        await db.SaveChangesAsync();
+    }
+
+    private static async Task SeedCinemaSalaFilmAndUnpublishedShowAsync(FilmAPI.Data.FilmDbContext db)
+    {
+        await SeedCinemaSalaFilmAsync(db);
+
+        db.Shows.Add(new Show
+        {
+            CinemaId = 1,
+            SalaId = 1,
+            FilmId = 1,
+            StartAtUtc = new DateTime(2026, 5, 10, 20, 0, 0, DateTimeKind.Utc),
+            DurataMinutiSnapshot = 120,
+            PrezzoBase = 10m,
+            SupplementoSala = 0m,
+            IsPublished = false,
+            PublishAtUtc = new DateTime(2026, 5, 15, 0, 0, 0, DateTimeKind.Utc)
+        });
+        await db.SaveChangesAsync();
+    }
+
+    private static async Task SeedCinemaSalaFilmShowAndStaffAssignmentAsync(FilmAPI.Data.FilmDbContext db)
+    {
+        await SeedCinemaSalaFilmAndShowAsync(db);
+
+        db.Users.Add(new User
+        {
+            Id = 10,
+            Email = "staff@test.com",
+            NormalizedEmail = "STAFF@TEST.COM",
+            PasswordHash = "hash",
+            Nome = "Staff",
+            Cognome = "User",
+            Ruolo = UserRole.CinemaStaff,
+            DataRegistrazione = DateTime.UtcNow,
+            AuthVersion = 0
+        });
+        await db.SaveChangesAsync();
+
+        db.UserCinemaAssignments.Add(new UserCinemaAssignment
+        {
+            UserId = 10,
+            CinemaId = 1,
+            CanManageShows = true,
+            IsActive = true,
+            CreatedAtUtc = DateTime.UtcNow
+        });
+        await db.SaveChangesAsync();
+    }
+
+    private static async Task SeedTwoCinemaShowsAndStaffAssignmentAsync(FilmAPI.Data.FilmDbContext db)
+    {
+        await SeedCinemaSalaFilmShowAndStaffAssignmentAsync(db);
+
+        db.Cinemas.Add(new Cinema { Nome = "Cinema Due", Citta = "Milano", Indirizzo = "Via Due 2" });
+        await db.SaveChangesAsync();
+
+        db.Sale.Add(new Sala
+        {
+            Id = 2,
+            CinemaId = 2,
+            NumeroProgressivo = 1,
+            TipoSala = TipoSala.DueD,
+            Nome = "Sala 2",
+            Supplemento = 0m,
+            IsAttiva = true
+        });
+        await db.SaveChangesAsync();
+
+        db.Shows.Add(new Show
+        {
+            Id = 2,
+            CinemaId = 2,
+            SalaId = 2,
+            FilmId = 1,
+            StartAtUtc = new DateTime(2026, 5, 1, 21, 0, 0, DateTimeKind.Utc),
+            DurataMinutiSnapshot = 120,
+            PrezzoBase = 10m,
+            SupplementoSala = 0m
+        });
+        await db.SaveChangesAsync();
+    }
+
+    private static async Task SeedComingSoonFilmWithDueShowAsync(FilmAPI.Data.FilmDbContext db)
+    {
+        await SeedCinemaSalaComingSoonFilmAsync(db);
+
+        db.Shows.Add(new Show
+        {
+            CinemaId = 1,
+            SalaId = 1,
+            FilmId = 1,
+            StartAtUtc = DateTime.UtcNow.AddDays(1),
+            DurataMinutiSnapshot = 120,
+            PrezzoBase = 10m,
+            SupplementoSala = 0m,
+            IsPublished = false,
+            PublishAtUtc = DateTime.UtcNow.AddMinutes(-5)
+        });
+        await db.SaveChangesAsync();
     }
 }

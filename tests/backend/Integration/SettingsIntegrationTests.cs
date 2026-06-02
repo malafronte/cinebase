@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using FilmAPI.DTO;
 using FilmAPI.Model;
 
@@ -172,5 +173,23 @@ public class SettingsIntegrationTests : IClassFixture<CustomWebApplicationFactor
         Assert.Equal(30, payload.DefaultBufferMinutes);
         Assert.Equal(30m, payload.VipSurchargePercent);
         Assert.Equal(10m, payload.AccessDiscountPercent);
+    }
+
+    [Fact]
+    public async Task SET10_GetSettings_SerializesUpdatedAtUtcWithZuluSuffix()
+    {
+        await _factory.ResetDatabaseAsync();
+        var client = _factory.CreateAdminClient();
+
+        var response = await client.GetAsync("/admin/settings");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var json = await response.Content.ReadAsStringAsync();
+        using var document = JsonDocument.Parse(json);
+
+        var updatedAtUtc = document.RootElement.GetProperty("updatedAtUtc").GetString();
+
+        Assert.NotNull(updatedAtUtc);
+        Assert.EndsWith("Z", updatedAtUtc, StringComparison.Ordinal);
     }
 }

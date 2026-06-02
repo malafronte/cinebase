@@ -28,6 +28,8 @@ public class ShowDTO
     public TipoSala? SalaTipo { get; set; }
     public bool SalaIsAttiva { get; set; } = true;
     public string State { get; set; } = "Scheduled";
+    public bool IsPublished { get; set; } = true;
+    public DateTime? PublishAtUtc { get; set; }
     public DateTime? CancelledAtUtc { get; set; }
     public string? CancellationReason { get; set; }
     public string? CancellationPublicMessage { get; set; }
@@ -60,6 +62,8 @@ public class ShowCreateDTO
     public DateTime StartAtUtc { get; set; }
     public int? DurataMinutiSnapshot { get; set; }
     public decimal? PrezzoBase { get; set; }
+    public bool? IsPublished { get; set; }
+    public DateTime? PublishAtUtc { get; set; }
     public List<ShowSeatPriceDTO>? SeatPrices { get; set; }
 }
 
@@ -71,6 +75,8 @@ public class ShowUpdateDTO
     public DateTime? StartAtUtc { get; set; }
     public int? DurataMinutiSnapshot { get; set; }
     public decimal? PrezzoBase { get; set; }
+    public bool? IsPublished { get; set; }
+    public DateTime? PublishAtUtc { get; set; }
     public List<ShowSeatPriceDTO>? SeatPrices { get; set; }
 }
 
@@ -100,6 +106,8 @@ public class BatchShowPlanRequestDTO
 {
     public int FilmId { get; set; }
     public int CinemaId { get; set; }
+    public bool? IsPublished { get; set; }
+    public DateTime? PublishAtUtc { get; set; }
     public List<BatchShowEntryDTO> Entries { get; set; } = new();
 }
 

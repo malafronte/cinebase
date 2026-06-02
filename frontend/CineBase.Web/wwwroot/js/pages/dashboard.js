@@ -21,7 +21,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       API.getFilms(),
       API.getRegisti(),
       API.getCinemas(),
-      API.getShows()
+      API.getShows({ includeHidden: true })
     ]);
 
     const films = normalizeDashboardCollection(filmsRaw);
@@ -53,7 +53,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const start = show?.startAtUtc;
       if (!start) return false;
       try {
-        return new Date(start).toISOString().slice(0, 10) === todayStr;
+        return parseUtcDateTime(start).toISOString().slice(0, 10) === todayStr;
       } catch { return false; }
     });
     document.getElementById('stat-screenings').textContent = String(todayShows.length);

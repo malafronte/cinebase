@@ -17,7 +17,7 @@
       if (accessInput) accessInput.value = settings.accessDiscountPercent ?? 20;
 
       if (updatedAtEl && settings.updatedAtUtc) {
-        var date = new Date(settings.updatedAtUtc);
+        var date = parseUtcDateTime(settings.updatedAtUtc);
         updatedAtEl.textContent = 'Ultima modifica: ' + date.toLocaleString('it-IT');
         updatedAtEl.classList.remove('hidden');
       }
@@ -91,7 +91,7 @@
 
       var updatedAtEl = document.getElementById('settings-updated-at');
       if (updatedAtEl && result.updatedAtUtc) {
-        var date = new Date(result.updatedAtUtc);
+        var date = parseUtcDateTime(result.updatedAtUtc);
         updatedAtEl.textContent = 'Ultima modifica: ' + date.toLocaleString('it-IT');
         updatedAtEl.classList.remove('hidden');
       }

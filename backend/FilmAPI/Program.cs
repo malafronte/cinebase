@@ -2,6 +2,7 @@ using DotNetEnv;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Diagnostics.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Http.Json;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using System.Threading.RateLimiting;
@@ -112,6 +113,7 @@ builder.Services.AddScoped<ICinemaAccessService, CinemaAccessService>();
 builder.Services.AddScoped<IShowCancellationService, ShowCancellationService>();
 builder.Services.AddScoped<IPlatformSettingsService, PlatformSettingsService>();
 builder.Services.AddScoped<IDashboardStatsService, DashboardStatsService>();
+builder.Services.AddScoped<ICatalogLifecycleService, CatalogLifecycleService>();
 
 var tmdbToken = Environment.GetEnvironmentVariable("TMDB_BEARER_TOKEN");
 var tmdbAvailable = !string.IsNullOrWhiteSpace(tmdbToken);
@@ -124,9 +126,15 @@ builder.Services.AddHttpClient<GoogleExternalAuthProvider>();
 builder.Services.AddHttpClient<MicrosoftExternalAuthProvider>();
 builder.Services.AddHostedService<RefreshTokenCleanupService>();
 builder.Services.AddHostedService<ExpiredHoldCleanupService>();
+builder.Services.AddHostedService<CatalogLifecycleHostedService>();
 
 builder.Services.AddOpenApi();
 builder.Services.AddEndpointsApiExplorer();
+builder.Services.ConfigureHttpJsonOptions(options =>
+{
+    options.SerializerOptions.Converters.Add(new UtcDateTimeJsonConverter());
+    options.SerializerOptions.Converters.Add(new NullableUtcDateTimeJsonConverter());
+});
 
 var allowedCorsOrigins = FrontendEnvironment.GetAllowedCorsOrigins();
 
@@ -332,5 +340,12 @@ var bootstrapLogger = app.Services.GetRequiredService<ILoggerFactory>().CreateLo
 var bootstrapState = app.Services.GetRequiredService<BackendBootstrapState>();
 
 await DatabaseBootstrap.BootstrapAsync(app.Services, startupOptions, bootstrapState, bootstrapLogger, CancellationToken.None);
+
+using (var scope = app.Services.CreateScope())
+{
+    var lifecycleService = scope.ServiceProvider.GetRequiredService<ICatalogLifecycleService>();
+    await lifecycleService.PromoteReleasedFilmsAsync();
+    await lifecycleService.PublishScheduledShowsAsync();
+}
 
 app.Run();

@@ -46,6 +46,9 @@ public class CheckoutService : ICheckoutService
         if (show.State == ShowState.Cancelled)
             throw new InvalidOperationException("Lo spettacolo è stato annullato. Non è possibile creare un ordine.");
 
+        if (!show.IsPublished)
+            throw new InvalidOperationException("Lo spettacolo non è ancora pubblico.");
+
         var existingOrdine = await _db.Ordini
             .FirstOrDefaultAsync(o => o.HoldToken == dto.HoldToken && o.UserId == userId && o.Stato == OrdineState.Pending);
 
@@ -244,7 +247,7 @@ public class CheckoutService : ICheckoutService
             FilmTitolo = show.Film?.Titolo ?? string.Empty,
             CinemaNome = show.Cinema?.Nome ?? string.Empty,
             SalaNome = show.Sala?.Nome ?? $"Sala {show.Sala?.NumeroProgressivo}",
-            StartAtUtc = show.StartAtUtc,
+            StartAtUtc = UtcDateTime.EnsureUtc(show.StartAtUtc),
             NumeroBiglietti = ordine.NumeroBiglietti,
             TotaleLordo = TicketPriceNormalizer.NormalizeTotal(ordine.TotaleLordo, ordine.NumeroBiglietti),
             ImportoCredito = TicketPriceNormalizer.NormalizeTotal(ordine.ImportoCredito, ordine.NumeroBiglietti),
@@ -252,12 +255,12 @@ public class CheckoutService : ICheckoutService
             StripePaymentIntentId = ordine.StripePaymentIntentId,
             StripeCheckoutSessionId = ordine.StripeCheckoutSessionId,
             Stato = ordine.Stato.ToString(),
-            CreatedAtUtc = ordine.CreatedAtUtc,
-            PaidAtUtc = ordine.PaidAtUtc,
-            CheckoutExpiresAtUtc = ordine.CheckoutExpiresAtUtc,
-            CheckoutCompletedAtUtc = ordine.CheckoutCompletedAtUtc,
+            CreatedAtUtc = UtcDateTime.EnsureUtc(ordine.CreatedAtUtc),
+            PaidAtUtc = UtcDateTime.EnsureUtc(ordine.PaidAtUtc),
+            CheckoutExpiresAtUtc = UtcDateTime.EnsureUtc(ordine.CheckoutExpiresAtUtc),
+            CheckoutCompletedAtUtc = UtcDateTime.EnsureUtc(ordine.CheckoutCompletedAtUtc),
             CreditoRiservato = ordine.CreditoRiservato,
-            TicketEmailSentAtUtc = ordine.TicketEmailSentAtUtc,
+            TicketEmailSentAtUtc = UtcDateTime.EnsureUtc(ordine.TicketEmailSentAtUtc),
             TicketEmailLastError = ordine.TicketEmailLastError,
             LastPaymentError = ordine.LastPaymentError,
             Biglietti = ordine.Biglietti
@@ -275,7 +278,7 @@ public class CheckoutService : ICheckoutService
                     Numero = b.SalaPosto?.Numero ?? 0,
                     PrezzoTotale = TicketPriceNormalizer.NormalizeUnitPrice(b.PrezzoTotale),
                     Stato = b.Stato.ToString(),
-                    ValidatoAtUtc = b.ValidatoAtUtc
+                    ValidatoAtUtc = UtcDateTime.EnsureUtc(b.ValidatoAtUtc)
                 })
                 .ToList()
         };
@@ -292,14 +295,14 @@ public class CheckoutService : ICheckoutService
             FilmTitolo = ticket.Show?.Film?.Titolo ?? string.Empty,
             CinemaNome = ticket.Show?.Cinema?.Nome ?? string.Empty,
             SalaNome = ticket.Show?.Sala?.Nome ?? $"Sala {ticket.Show?.Sala?.NumeroProgressivo}",
-            StartAtUtc = ticket.Show?.StartAtUtc ?? default,
+            StartAtUtc = ticket.Show != null ? UtcDateTime.EnsureUtc(ticket.Show.StartAtUtc) : default,
             SeatCategory = ticket.SeatCategory.ToString(),
             Settore = ticket.SalaPosto?.Settore ?? string.Empty,
             Fila = ticket.SalaPosto?.Fila ?? 0,
             Numero = ticket.SalaPosto?.Numero ?? 0,
             PrezzoTotale = TicketPriceNormalizer.NormalizeUnitPrice(ticket.PrezzoTotale),
             Stato = ticket.Stato.ToString(),
-            ValidatoAtUtc = ticket.ValidatoAtUtc
+            ValidatoAtUtc = UtcDateTime.EnsureUtc(ticket.ValidatoAtUtc)
         };
     }
 

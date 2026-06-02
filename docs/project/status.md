@@ -2,6 +2,40 @@
 
 Data aggiornamento: 2026-06-02
 
+## Completato in sessione 2026-06-02 — Chiusura implementativa FASI 12.7, 12.8, 12.9 e preparazione FASE 13 ACA
+
+### FASE 12.7 - Hardening contratto UTC date/time
+- **Backend UTC hardening:** introdotti `UtcDateTime.cs` e `UtcDateTimeJsonConverter.cs`, registrata serializzazione JSON UTC esplicita in `backend/FilmAPI/Program.cs`, rimossi i punti fragili basati su `ToUniversalTime()` ambiguo nei servizi più sensibili.
+- **Frontend UTC parsing:** riallineati i punti già auditati (`settings.js`, `dashboard.js`) all'uso di `parseUtcDateTime(...)` come contratto client-side.
+- **Verifiche:** build backend `0 warning / 0 error`, test mirati UTC confluiti nella suite backend completa **632/632 PASS**.
+
+### FASE 12.8 - Hotfix lifecycle film Step A
+- **Catalog lifecycle:** introdotti `ICatalogLifecycleService`, `CatalogLifecycleService` e `CatalogLifecycleHostedService`.
+- **Promozione automatica:** i film `InArrivo` con `DataRilascio <= todayUtc` vengono promossi a `InCartellone` sia a startup sia tramite job periodico, senza alterare `DataRilascio`.
+- **Verifiche:** test lifecycle aggiornati per casi `ieri`, `oggi`, `domani`, assenza show e idempotenza; inclusi nella suite backend completa **632/632 PASS**.
+
+### FASE 12.9 - Lifecycle completo film/show e publish differito
+- **Modello show:** esteso con `IsPublished` e `PublishAtUtc`; generata migration EF `AddShowPublicationFields` con default DB `IsPublished=true` per preservare gli show esistenti.
+- **Visibilita' e sicurezza:** endpoint pubblici filtrati sui soli show pubblici; `includeHidden` per il backoffice; `/shows/occupancy` autenticato; `seat-map`, `hold`, `ordine`, pagamento diretto e hosted checkout bloccati sugli show non pubblici.
+- **Seeder Step B:** eliminato definitivamente l'uso di `DateOnly.MinValue`; gli show dei film `InArrivo` nascono non pubblici con `PublishAtUtc` coerente con la `DataRilascio` reale.
+- **Frontend backoffice:** `api.js`, `shows.js`, `shows.html` e `dashboard.js` riallineati a `includeHidden`, badge publish e controlli publish nel modal show e nel planner batch.
+- **Verifiche:** build backend/frontend `0 warning / 0 error`, syntax check JS sui file toccati e suite backend completa **632/632 PASS**.
+
+### Piano e documentazione riallineati
+- **`docs/project/dev_iteration/6/PianoDiLavoro.md`** aggiornato: `FASE 12.7`, `FASE 12.8` e `FASE 12.9` risultano ora **Completate** a livello implementativo; `FASE 13` resta aperta come rollout e verifica finale su ACA.
+- **Checklist ACA preparata:** creato `docs/project/dev_iteration/6/FASE13_ReportTestACA.md` come checklist/report operativo per il deploy e la validazione di UTC, lifecycle film/show e publish differito su Azure Container Apps.
+- **Smoke ACA operativo:** creato `infra/azure/aca/99-smoke.ps1` come smoke script PowerShell riutilizzabile per health, routing e controlli base post-deploy.
+
+### Gate locale containerizzato eseguito sulle ultime modifiche
+- **Stack standard locale:** eseguito `docker compose --env-file ".env.docker.example" --env-file ".env.docker" down -v --remove-orphans` seguito da `up -d --build`; stato finale coerente con `mariadb`, `mailpit`, `filmapi`, `cinebase-web` healthy e `seeder` in `Exited (0)`.
+- **Check minimi manuali/tecnici:** `http://localhost:5000/api/health/ready` -> `200`, `http://localhost:5001/healthz` -> `200`, `http://localhost:5001/programmazione` -> `200`, provider auth locali letti correttamente con l'override `.env.docker`.
+- **Smoke browser containerizzato:** eseguito stack `docker-compose.e2e.yml` + runner Playwright containerizzato; smoke `docker-compose.smoke.spec.cjs` passato con esito **1/1 PASS**.
+- **Ripristino finale:** riportato lo stack alla topologia standard locale con `.env.docker.example` + `.env.docker`, nuovamente healthy dopo il test E2E.
+
+### Stato corrente
+- **Codice e test:** `FASE 12.7`, `12.8` e `12.9` chiuse localmente.
+- **Cloud:** nessun deploy ACA di queste modifiche ancora eseguito in questa sessione; la verifica reale in ambiente ACA resta correttamente spostata in `FASE 13`.
+
 ## Completato in sessione 2026-06-02 — Redeploy ACA, fix script IaC e verifica completa configurazione
 
 ### Fix definitivo redirect apex `cinebase.it` su ACA

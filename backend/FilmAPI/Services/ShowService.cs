@@ -38,13 +38,9 @@ public class ShowService : IShowService
         return _pricingPercentages;
     }
 
-    public async Task<List<ShowDTO>> GetAllAsync(bool includeCancellationMetadata = false)
+    public async Task<List<ShowDTO>> GetAllAsync(bool includeCancellationMetadata = false, bool includeUnpublished = false, IReadOnlyCollection<int>? allowedCinemaIds = null)
     {
-        var shows = await _context.Shows
-            .Include(s => s.Film)
-            .Include(s => s.Cinema)
-            .Include(s => s.Sala)
-            .Include(s => s.SeatPrices)
+        var shows = await BuildShowQuery(includeUnpublished, allowedCinemaIds)
             .OrderBy(s => s.StartAtUtc)
             .Select(s => MapToDTO(s))
             .ToListAsync();
@@ -54,18 +50,12 @@ public class ShowService : IShowService
         return shows;
     }
 
-    public async Task<ShowPagedResultDTO> GetPagedAsync(int page, int pageSize, int? cinemaId = null, int? salaId = null, int? filmId = null, DateTime? dateFrom = null, DateTime? dateTo = null, bool includeCancellationMetadata = false)
+    public async Task<ShowPagedResultDTO> GetPagedAsync(int page, int pageSize, int? cinemaId = null, int? salaId = null, int? filmId = null, DateTime? dateFrom = null, DateTime? dateTo = null, bool includeCancellationMetadata = false, bool includeUnpublished = false, IReadOnlyCollection<int>? allowedCinemaIds = null)
     {
         var normalizedPage = page < 1 ? 1 : page;
         var normalizedPageSize = pageSize < 1 ? 10 : pageSize;
 
-        var query = _context.Shows
-            .Include(s => s.Film)
-            .Include(s => s.Cinema)
-            .Include(s => s.Sala)
-            .Include(s => s.SeatPrices)
-            .AsNoTracking()
-            .AsQueryable();
+        var query = BuildShowQuery(includeUnpublished, allowedCinemaIds);
 
         if (cinemaId.HasValue)
         {
@@ -84,13 +74,13 @@ public class ShowService : IShowService
 
         if (dateFrom.HasValue)
         {
-            var fromStart = dateFrom.Value.Date;
+            var fromStart = UtcDateTime.EnsureUtc(dateFrom.Value.Date);
             query = query.Where(s => s.StartAtUtc >= fromStart);
         }
 
         if (dateTo.HasValue)
         {
-            var toEnd = dateTo.Value.Date.AddDays(1);
+            var toEnd = UtcDateTime.EnsureUtc(dateTo.Value.Date.AddDays(1));
             query = query.Where(s => s.StartAtUtc < toEnd);
         }
 
@@ -122,13 +112,9 @@ public class ShowService : IShowService
         };
     }
 
-    public async Task<ShowDTO?> GetByIdAsync(int id, bool includeCancellationMetadata = false)
+    public async Task<ShowDTO?> GetByIdAsync(int id, bool includeCancellationMetadata = false, bool includeUnpublished = false, IReadOnlyCollection<int>? allowedCinemaIds = null)
     {
-        var show = await _context.Shows
-            .Include(s => s.Film)
-            .Include(s => s.Cinema)
-            .Include(s => s.Sala)
-            .Include(s => s.SeatPrices)
+        var show = await BuildShowQuery(includeUnpublished, allowedCinemaIds)
             .FirstOrDefaultAsync(s => s.Id == id);
 
         if (show is null) return null;
@@ -169,7 +155,7 @@ public class ShowService : IShowService
         var settings = await GetSettingsAsync();
         var prezzoBase = TicketPriceNormalizer.NormalizeUnitPrice(dto.PrezzoBase ?? settings.DefaultBaseTicketPrice);
 
-        var startAtUtc = dto.StartAtUtc;
+        var startAtUtc = UtcDateTime.EnsureUtc(dto.StartAtUtc);
         var endAtUtc = startAtUtc.AddMinutes(durata);
 
         await ValidateNoOverlapAsync(dto.SalaId, startAtUtc, endAtUtc, excludeShowId: null);
@@ -185,19 +171,21 @@ public class ShowService : IShowService
             SupplementoSala = TicketPriceNormalizer.NormalizeUnitPrice(sala.Supplemento)
         };
 
+        ApplyPublicationState(show, film, dto.IsPublished, dto.PublishAtUtc);
+
         _context.Shows.Add(show);
         await _context.SaveChangesAsync();
 
         ApplySeatPrices(show.Id, dto.SeatPrices, prezzoBase);
 
-        if (film.Stato == FilmStatus.InArrivo)
+        if (show.IsPublished && film.Stato == FilmStatus.InArrivo)
         {
             film.Stato = FilmStatus.InCartellone;
         }
 
         await _context.SaveChangesAsync();
 
-        return await GetByIdAsync(show.Id)
+        return await GetByIdAsync(show.Id, includeUnpublished: true)
             ?? throw new InvalidOperationException("Errore imprevisto dopo la creazione dello show.");
     }
 
@@ -213,7 +201,7 @@ public class ShowService : IShowService
         var newFilmId = dto.FilmId ?? show.FilmId;
         var newSalaId = dto.SalaId ?? show.SalaId;
         var newCinemaId = dto.CinemaId ?? show.CinemaId;
-        var newStartAtUtc = dto.StartAtUtc ?? show.StartAtUtc;
+        var newStartAtUtc = UtcDateTime.EnsureUtc(dto.StartAtUtc ?? show.StartAtUtc);
         var newDurata = dto.DurataMinutiSnapshot ?? show.DurataMinutiSnapshot;
         var newPrezzoBase = TicketPriceNormalizer.NormalizeUnitPrice(dto.PrezzoBase ?? show.PrezzoBase);
         var previousPrezzoBase = TicketPriceNormalizer.NormalizeUnitPrice(show.PrezzoBase);
@@ -243,6 +231,8 @@ public class ShowService : IShowService
 
         await ValidateNoOverlapAsync(newSalaId, newStartAtUtc, endAtUtc, excludeShowId: id);
 
+        var wasPublished = show.IsPublished;
+
         show.CinemaId = newCinemaId;
         show.SalaId = newSalaId;
         show.FilmId = newFilmId;
@@ -250,6 +240,16 @@ public class ShowService : IShowService
         show.DurataMinutiSnapshot = newDurata;
         show.PrezzoBase = newPrezzoBase;
         show.SupplementoSala = TicketPriceNormalizer.NormalizeUnitPrice(sala.Supplemento);
+
+        if (dto.IsPublished.HasValue || dto.PublishAtUtc.HasValue)
+        {
+            ApplyPublicationState(show, film, dto.IsPublished, dto.PublishAtUtc);
+        }
+
+        if (wasPublished && !show.IsPublished)
+        {
+            await EnsureShowCanBeUnpublishedAsync(show.Id);
+        }
 
         if (dto.SeatPrices != null)
         {
@@ -260,9 +260,14 @@ public class ShowService : IShowService
             UpdateSeatPrices(show.Id, dto.SeatPrices, existingSeatPrices, previousPrezzoBase, newPrezzoBase);
         }
 
+        if (show.IsPublished && film.Stato == FilmStatus.InArrivo)
+        {
+            film.Stato = FilmStatus.InCartellone;
+        }
+
         await _context.SaveChangesAsync();
 
-        return await GetByIdAsync(show.Id);
+        return await GetByIdAsync(show.Id, includeUnpublished: true);
     }
 
     public async Task<bool> DeleteAsync(int id)
@@ -286,13 +291,9 @@ public class ShowService : IShowService
         return true;
     }
 
-    public async Task<List<ShowDTO>> GetByCinemaAsync(int cinemaId, bool includeCancellationMetadata = false)
+    public async Task<List<ShowDTO>> GetByCinemaAsync(int cinemaId, bool includeCancellationMetadata = false, bool includeUnpublished = false)
     {
-        var shows = await _context.Shows
-            .Include(s => s.Film)
-            .Include(s => s.Cinema)
-            .Include(s => s.Sala)
-            .Include(s => s.SeatPrices)
+        var shows = await BuildShowQuery(includeUnpublished)
             .Where(s => s.CinemaId == cinemaId)
             .OrderBy(s => s.StartAtUtc)
             .Select(s => MapToDTO(s))
@@ -303,13 +304,9 @@ public class ShowService : IShowService
         return shows;
     }
 
-    public async Task<List<ShowDTO>> GetByFilmAsync(int filmId, bool includeCancellationMetadata = false)
+    public async Task<List<ShowDTO>> GetByFilmAsync(int filmId, bool includeCancellationMetadata = false, bool includeUnpublished = false)
     {
-        var shows = await _context.Shows
-            .Include(s => s.Film)
-            .Include(s => s.Cinema)
-            .Include(s => s.Sala)
-            .Include(s => s.SeatPrices)
+        var shows = await BuildShowQuery(includeUnpublished)
             .Where(s => s.FilmId == filmId)
             .OrderBy(s => s.StartAtUtc)
             .Select(s => MapToDTO(s))
@@ -320,16 +317,12 @@ public class ShowService : IShowService
         return shows;
     }
 
-    public async Task<List<ShowDTO>> GetByDateAsync(DateTime date, bool includeCancellationMetadata = false)
+    public async Task<List<ShowDTO>> GetByDateAsync(DateTime date, bool includeCancellationMetadata = false, bool includeUnpublished = false)
     {
-        var dayStart = date.Date;
+        var dayStart = UtcDateTime.EnsureUtc(date.Date);
         var dayEnd = dayStart.AddDays(1);
 
-        var shows = await _context.Shows
-            .Include(s => s.Film)
-            .Include(s => s.Cinema)
-            .Include(s => s.Sala)
-            .Include(s => s.SeatPrices)
+        var shows = await BuildShowQuery(includeUnpublished)
             .Where(s => s.StartAtUtc >= dayStart && s.StartAtUtc < dayEnd)
             .OrderBy(s => s.StartAtUtc)
             .Select(s => MapToDTO(s))
@@ -427,7 +420,7 @@ public class ShowService : IShowService
             CinemaId = show.CinemaId,
             SalaId = show.SalaId,
             FilmId = show.FilmId,
-            StartAtUtc = show.StartAtUtc,
+            StartAtUtc = UtcDateTime.EnsureUtc(show.StartAtUtc),
             DurataMinutiSnapshot = show.DurataMinutiSnapshot,
             PrezzoBase = TicketPriceNormalizer.NormalizeUnitPrice(show.PrezzoBase),
             SupplementoSala = supplemento,
@@ -440,7 +433,9 @@ public class ShowService : IShowService
             SalaTipo = show.Sala?.TipoSala,
             SalaIsAttiva = show.Sala?.IsAttiva ?? true,
             State = show.State.ToString(),
-            CancelledAtUtc = show.CancelledAtUtc,
+            IsPublished = show.IsPublished,
+            PublishAtUtc = UtcDateTime.EnsureUtc(show.PublishAtUtc),
+            CancelledAtUtc = UtcDateTime.EnsureUtc(show.CancelledAtUtc),
             CancellationReason = show.CancellationReason,
             CancellationPublicMessage = show.CancellationPublicMessage
         };
@@ -577,6 +572,9 @@ public class ShowService : IShowService
 
     public async Task<ShowOccupancyDTO> GetOccupancyAsync(int salaId, DateTime fromUtc, DateTime toUtc)
     {
+        fromUtc = UtcDateTime.EnsureUtc(fromUtc);
+        toUtc = UtcDateTime.EnsureUtc(toUtc);
+
         var sala = await _context.Sale.FindAsync(salaId);
         if (sala is null)
             throw new ArgumentException("Sala non trovata.");
@@ -596,8 +594,8 @@ public class ShowService : IShowService
             OccupiedSlots = shows.Select(s => new OccupiedSlotDTO
             {
                 ShowId = s.Id,
-                StartAtUtc = s.StartAtUtc,
-                EndAtUtc = s.StartAtUtc.AddMinutes(s.DurataMinutiSnapshot),
+                StartAtUtc = UtcDateTime.EnsureUtc(s.StartAtUtc),
+                EndAtUtc = UtcDateTime.EnsureUtc(s.StartAtUtc.AddMinutes(s.DurataMinutiSnapshot)),
                 FilmTitolo = s.Film?.Titolo ?? string.Empty
             }).ToList()
         };
@@ -653,8 +651,7 @@ public class ShowService : IShowService
                 continue;
             }
 
-            if (entry.StartAtUtc.Kind == DateTimeKind.Unspecified)
-                entry.StartAtUtc = DateTime.SpecifyKind(entry.StartAtUtc, DateTimeKind.Utc);
+            entry.StartAtUtc = UtcDateTime.EnsureUtc(entry.StartAtUtc);
 
             var endAtUtc = entry.StartAtUtc.AddMinutes(film.Durata);
             var prezzoBase = TicketPriceNormalizer.NormalizeUnitPrice(entry.PrezzoBase ?? settings.DefaultBaseTicketPrice);
@@ -704,23 +701,118 @@ public class ShowService : IShowService
                 SupplementoSala = TicketPriceNormalizer.NormalizeUnitPrice(sala.Supplemento)
             };
 
+            ApplyPublicationState(show, film, request.IsPublished, request.PublishAtUtc);
+
             _context.Shows.Add(show);
             await _context.SaveChangesAsync();
 
             ApplySeatPrices(show.Id, entry.SeatPrices, prezzoBase);
             await _context.SaveChangesAsync();
 
-            var createdDto = await GetByIdAsync(show.Id);
+            var createdDto = await GetByIdAsync(show.Id, includeUnpublished: true);
             if (createdDto is not null)
                 result.Created.Add(createdDto);
         }
 
-        if (film.Stato == FilmStatus.InArrivo)
+        if (result.Created.Any(s => s.IsPublished) && film.Stato == FilmStatus.InArrivo)
         {
             film.Stato = FilmStatus.InCartellone;
             await _context.SaveChangesAsync();
         }
 
         return result;
+    }
+
+    private IQueryable<Show> BuildShowQuery(bool includeUnpublished, IReadOnlyCollection<int>? allowedCinemaIds = null)
+    {
+        var query = _context.Shows
+            .Include(s => s.Film)
+            .Include(s => s.Cinema)
+            .Include(s => s.Sala)
+            .Include(s => s.SeatPrices)
+            .AsNoTracking()
+            .AsQueryable();
+
+        if (!includeUnpublished)
+        {
+            query = query.Where(s => s.IsPublished);
+        }
+
+        if (allowedCinemaIds is not null)
+        {
+            if (allowedCinemaIds.Count == 0)
+            {
+                query = query.Where(_ => false);
+            }
+            else
+            {
+                query = query.Where(s => allowedCinemaIds.Contains(s.CinemaId));
+            }
+        }
+
+        return query;
+    }
+
+    private static void ApplyPublicationState(Show show, Film film, bool? requestedIsPublished, DateTime? requestedPublishAtUtc)
+    {
+        var normalizedPublishAtUtc = UtcDateTime.EnsureUtc(requestedPublishAtUtc);
+        var nowUtc = DateTime.UtcNow;
+
+        if (requestedIsPublished == true)
+        {
+            show.IsPublished = true;
+            show.PublishAtUtc = null;
+            return;
+        }
+
+        if (requestedIsPublished == false)
+        {
+            show.IsPublished = false;
+            show.PublishAtUtc = normalizedPublishAtUtc ?? ResolveDefaultPublishAtUtc(film);
+            return;
+        }
+
+        if (normalizedPublishAtUtc.HasValue)
+        {
+            if (normalizedPublishAtUtc.Value <= nowUtc)
+            {
+                show.IsPublished = true;
+                show.PublishAtUtc = null;
+                return;
+            }
+
+            show.IsPublished = false;
+            show.PublishAtUtc = normalizedPublishAtUtc;
+            return;
+        }
+
+        if (film.Stato == FilmStatus.InArrivo)
+        {
+            show.IsPublished = false;
+            show.PublishAtUtc = ResolveDefaultPublishAtUtc(film);
+            return;
+        }
+
+        show.IsPublished = true;
+        show.PublishAtUtc = null;
+    }
+
+    private static DateTime? ResolveDefaultPublishAtUtc(Film film)
+    {
+        return film.DataRilascio.HasValue
+            ? UtcDateTime.StartOfDayUtc(film.DataRilascio.Value)
+            : null;
+    }
+
+    private async Task EnsureShowCanBeUnpublishedAsync(int showId)
+    {
+        var hasCommercialActivity = await _context.Biglietti.AnyAsync(b => b.ShowId == showId)
+            || await _context.Ordini.AnyAsync(o => o.ShowId == showId)
+            || await _context.ShowPostiStato.AnyAsync(s => s.ShowId == showId);
+
+        if (hasCommercialActivity)
+        {
+            throw new InvalidOperationException("Impossibile nascondere lo show: esistono hold, ordini o biglietti collegati.");
+        }
     }
 }

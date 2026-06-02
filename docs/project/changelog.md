@@ -2,6 +2,36 @@
 
 ## 2026-06-02
 
+### Completed - FASI 12.7, 12.8 e 12.9 chiuse a livello codice/test
+
+- **FASE 12.7 - UTC hardening:** introdotti `backend/FilmAPI/Services/UtcDateTime.cs` e `UtcDateTimeJsonConverter.cs`, registrata serializzazione JSON UTC esplicita in `backend/FilmAPI/Program.cs`, rimossi i `ToUniversalTime()` ambigui nei punti sensibili e riallineato il parsing frontend nei file già auditati (`settings.js`, `dashboard.js`).
+- **FASE 12.8 - Hotfix lifecycle film Step A:** introdotti `ICatalogLifecycleService`, `CatalogLifecycleService` e `CatalogLifecycleHostedService`; i film `InArrivo` vengono promossi automaticamente a `InCartellone` alla `DataRilascio` senza alterare `DataRilascio`.
+- **FASE 12.9 - Lifecycle completo film/show:** esteso il modello `Show` con `IsPublished` e `PublishAtUtc`, generata la migration `AddShowPublicationFields`, aggiunti `includeHidden`, `occupancy` autenticato, blocchi checkout su show non pubblici, auto-publish lifecycle e seeder Step B senza `DateOnly.MinValue`.
+- **Frontend backoffice Step B:** aggiornati `frontend/CineBase.Web/wwwroot/js/api.js`, `shows.js`, `dashboard.js` e `shows.html` per `includeHidden`, badge publish e controlli publish nel modal show e nel planner batch.
+- **Test e verifiche:** `dotnet build backend/FilmAPI/FilmAPI.csproj` -> `0 Warning(s), 0 Error(s)`; `dotnet build frontend/CineBase.Web/CineBase.Web.csproj` -> `0 Warning(s), 0 Error(s)`; suite backend completa `dotnet test tests/backend/FilmAPI.Tests.csproj` -> **632/632 PASS**.
+
+### Changed - Piano e documentazione riallineati allo stato reale
+
+- Aggiornato `docs/project/dev_iteration/6/PianoDiLavoro.md`: `FASE 12.7`, `12.8` e `12.9` risultano ora **Completate** a livello implementativo, mentre `FASE 13` resta l'unica fase aperta per deploy e validazione su ACA.
+- Aggiornato `docs/project/status.md` per distinguere esplicitamente tra chiusura locale delle tre fasi e rollout cloud ancora da eseguire.
+
+### Added - Checklist operativa FASE 13 per ACA
+
+- Creato `docs/project/dev_iteration/6/FASE13_ReportTestACA.md` come checklist/report operativo per il rollout di `12.7 + 12.8 + 12.9` su Azure Container Apps, con sezioni pre-deploy, deploy, smoke, validazione UTC/lifecycle, resilienza e osservabilità.
+- Creato `infra/azure/aca/99-smoke.ps1` come smoke script PowerShell riutilizzabile per verifiche ACA di base post-deploy.
+
+### Verified - Gate locale containerizzato sulle ultime modifiche
+
+- Eseguito bootstrap pulito dello stack standard locale con:
+  ```powershell
+  docker compose --env-file ".env.docker.example" --env-file ".env.docker" down -v --remove-orphans
+  docker compose --env-file ".env.docker.example" --env-file ".env.docker" up -d --build
+  ```
+- Verificato stato servizi: `mariadb`, `mailpit`, `filmapi`, `cinebase-web` healthy e `seeder` in `Exited (0)`.
+- Verificati endpoint minimi locali: backend readiness `200`, frontend health `200`, pagina `/programmazione` `200`.
+- Eseguito smoke browser containerizzato con `docker-compose.e2e.yml` e runner Playwright; esito `docker-compose.smoke.spec.cjs` **1/1 PASS**.
+- Al termine, lo stack locale è stato riportato alla topologia standard con `.env.docker.example` + `.env.docker`.
+
 ### Planned - Nuova roadmap post-FASE 12.6: hardening UTC e lifecycle film/show
 
 - Aggiornato `docs/project/dev_iteration/6/PianoDiLavoro.md` introducendo tre nuove fasi prima della `FASE 13` finale:

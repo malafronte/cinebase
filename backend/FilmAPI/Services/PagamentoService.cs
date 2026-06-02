@@ -59,6 +59,12 @@ public class PagamentoService : IPagamentoService
         if (ordine.Stato != OrdineState.Pending)
             throw new InvalidOperationException("L'ordine non e pagabile nello stato corrente.");
 
+        if (ordine.Show?.State == ShowState.Cancelled)
+            throw new InvalidOperationException("Lo spettacolo è stato annullato. Non è possibile completare il pagamento.");
+
+        if (ordine.Show?.IsPublished == false)
+            throw new InvalidOperationException("Lo spettacolo non è ancora pubblico. Il pagamento non è disponibile.");
+
         var holdStates = await LoadOrderHoldStatesAsync(ordine.Id);
         ValidateHoldStatesForPendingPayment(ordine, holdStates);
 
@@ -224,7 +230,7 @@ public class PagamentoService : IPagamentoService
 
     private async Task HandlePaymentIntentSucceededAsync(Ordine ordine, string paymentIntentId)
     {
-        if (ordine.Show?.State == ShowState.Cancelled)
+        if (ordine.Show?.State == ShowState.Cancelled || ordine.Show?.IsPublished == false)
         {
             await HandleCapturedPaymentForCancelledShowAsync(ordine, paymentIntentId);
             return;
@@ -279,7 +285,7 @@ public class PagamentoService : IPagamentoService
 
     private async Task HandleCheckoutSessionCompletedAsync(Ordine ordine, string? paymentIntentId)
     {
-        if (ordine.Show?.State == ShowState.Cancelled)
+        if (ordine.Show?.State == ShowState.Cancelled || ordine.Show?.IsPublished == false)
         {
             await HandleCapturedPaymentForCancelledShowAsync(ordine, paymentIntentId);
             return;
@@ -516,7 +522,7 @@ public class PagamentoService : IPagamentoService
         if (ordine is null)
             throw new KeyNotFoundException("Ordine non trovato.");
 
-        if (ordine.Show?.State == ShowState.Cancelled)
+        if (ordine.Show?.State == ShowState.Cancelled || ordine.Show?.IsPublished == false)
         {
             await transaction.CommitAsync();
             await HandleCapturedPaymentForCancelledShowAsync(ordine, paymentIntentId);
@@ -786,6 +792,9 @@ public class PagamentoService : IPagamentoService
 
         if (ordine.Show?.State == ShowState.Cancelled)
             throw new InvalidOperationException("Lo spettacolo è stato annullato. Non è possibile avviare un nuovo checkout.");
+
+        if (ordine.Show?.IsPublished == false)
+            throw new InvalidOperationException("Lo spettacolo non è ancora pubblico. Il checkout non è disponibile.");
 
         var metodo = NormalizePaymentMethod(dto.MetodoPagamento);
         if (metodo != "card" && metodo != "mixed")

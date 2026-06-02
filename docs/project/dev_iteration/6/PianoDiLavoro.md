@@ -58,10 +58,10 @@ Portare CineBase a uno stato in cui:
 | FASE 12.4 - Fix regressioni e deploy aggiornato su ACA | **Completata** | Risolte 3 regressioni scoperte dai test: `innerHTML` in `disclaimer-banner.js` (FE17), `landing-hero-frame` perso in `index.html` da FASE 12.2. Backend **596/596 PASS**, frontend **52/52 PASS**. Immagini Docker `filmapi` e `cinebase-web` ricostruite e pushate su ACR, container apps ACA aggiornate. Aggiunto `SHOW_DISCLAIMER` al YAML template frontend e al deploy script |
 | FASE 12.5 - Fix script IaC, redeploy e verifica configurazione | **Completata** | 2026-06-02 — Refactor cosmetico Program.cs (backend e frontend), redeploy Docker su ACA, fix 4 bug negli script di deploy (`STRIPE_SECRET_API_KEY` mismatch, sovrascrittura domini custom, regex save-to-variables con duplicati), verifica completa 9 secret + 62 env var su ACA. Commit: `05a1985`, `f736816`, `65e0209` |
 | FASE 12.6 - Seeder evoluto, fix apex `cinebase.it` e documentazione operativa | **Completata** | 2026-06-02 — Estesi `FilmApiSeeder` e documentazione a partire dal commit `07ed25f`: append non distruttivo (`--append-schedule`, `--start-date`, `--days`, `--weeks`), graduation `InArrivo`, riserva offline 80 film, arricchimento TMDB, fix `CS8602` e filtro titoli latini/Italia. Chiuso il redirect apex `cinebase.it` con certificato gestito ACA via validazione `HTTP`, `bindingType: SniEnabled`, `allowInsecure: false`. Aggiornati i tutorial con runbook separati apex/sottodomini, glossario e guida ACR retention. Commit di riferimento: `07ed25f`, `3c39f03`, `8dfa791`, `d82e51d`, `4b2c9f2`, `ecd31a9`, `e23004e` |
-| FASE 12.7 - Hardening contratto UTC date/time | **Da avviare** | Blindare il contratto temporale trasversale prima delle modifiche al lifecycle: eliminazione dei `ToUniversalTime()` ambigui lato backend, uniformazione del parsing frontend su `parseUtcDateTime(...)`, valutazione e preferibilmente introduzione di serializzazione JSON UTC esplicita, test mirati su programmazione, dashboard, checkout, PDF ed email. Deliverable principale: `docs/project/dev_iteration/6/HardeningContrattoUtcDateTime.md` |
-| FASE 12.8 - Hotfix lifecycle film Step A | **Da avviare** | Introdurre la promozione automatica `InArrivo -> InCartellone` alla `DataRilascio`, preservando la vera `DataRilascio` e senza introdurre ancora show nascosti o publish differito. Dipende dalla chiusura della FASE 12.7 |
-| FASE 12.9 - Lifecycle completo film/show e publish differito | **Da avviare** | Introdurre show pianificati ma non pubblici, auto-publish/manual publish, visibilità backoffice estesa a `CinemaStaff`, autenticazione di `/shows/occupancy`, preservazione definitiva di `DataRilascio` e rimozione dell'uso di `DateOnly.MinValue` nel seeder. Riferimenti: `StudioFattibilitaLifecycleFilmInArrivoEShowPianificati.md`, `PianoOperativoImplementazioneLifecycleFilmEShowPianificati.md` |
-| FASE 13 - Test e verifica finale ACA | **Da avviare** | Test E2E, resilienza, persistenza, osservabilità e checklist finale |
+| FASE 12.7 - Hardening contratto UTC date/time | **Completata** | Implementato hardening UTC trasversale con helper condiviso, converter JSON UTC esplicito, rimozione dei `ToUniversalTime()` ambigui nei punti sensibili e riallineamento del parsing frontend. Copertura aggiornata su programmazione e settings; verifica finale inclusa nella suite backend **632/632 PASS** |
+| FASE 12.8 - Hotfix lifecycle film Step A | **Completata** | Introdotta la promozione automatica `InArrivo -> InCartellone` alla `DataRilascio` con servizio dedicato, hosted service periodico ed esecuzione post-bootstrap. `DataRilascio` preservata, nessuna migration DB richiesta, test lifecycle aggiornati e inclusi nella suite backend **632/632 PASS** |
+| FASE 12.9 - Lifecycle completo film/show e publish differito | **Completata** | Implementati show non pubblici con `IsPublished`/`PublishAtUtc`, auto-publish/manual publish, `includeHidden` per il backoffice, autenticazione di `/shows/occupancy`, blocchi checkout su show non pubblici, seeder senza `DateOnly.MinValue`, migration `AddShowPublicationFields` e allineamento frontend admin/dashboard. Validazione automatica inclusa nella suite backend **632/632 PASS** |
+| FASE 13 - Test e verifica finale ACA | **Da avviare** | Deploy e validazione su Azure Container Apps delle FASI 12.7, 12.8 e 12.9: smoke UTC/lifecycle/publish, verifiche E2E, resilienza, persistenza, osservabilità e checklist finale |
 
 ---
 
@@ -1338,10 +1338,13 @@ Blindare il contratto temporale trasversale di CineBase prima di toccare il life
 | `backend/FilmAPI/Services/ShowService.cs` | **Modifica** - normalizzazione UTC ingressi `DateTime` rilevanti |
 | `backend/FilmAPI/Services/SeatHoldService.cs` | **Modifica** - eventuale riallineamento helper UTC condivisi |
 | `backend/FilmAPI/Services/UtcDateTime.cs` | **Nuovo** - helper centralizzato UTC raccomandato |
+| `backend/FilmAPI/Services/UtcDateTimeJsonConverter.cs` | **Nuovo** - converter JSON UTC esplicito per `DateTime` e `DateTime?` |
+| `backend/FilmAPI/Services/CheckoutService.cs` | **Modifica** - normalizzazione UTC dei DTO di checkout |
 | `frontend/CineBase.Web/wwwroot/js/utils.js` | **Modifica** - consolidamento helper parse/format UTC se necessario |
 | `frontend/CineBase.Web/wwwroot/js/pages/settings.js` | **Modifica** - sostituzione parsing diretto con `parseUtcDateTime(...)` |
 | `frontend/CineBase.Web/wwwroot/js/pages/dashboard.js` | **Modifica** - sostituzione parsing diretto con `parseUtcDateTime(...)` |
 | `tests/backend/Integration/ProgrammazioneIntegrationTests.cs` | **Modifica** - copertura range giornalieri UTC |
+| `tests/backend/Integration/SettingsIntegrationTests.cs` | **Modifica** - copertura serializzazione UTC dei payload settings |
 | `tests/backend/Integration/FrontendHostedSmokeTests.cs` | **Modifica** - copertura serializzazione/parsing UTC nei flussi principali |
 
 ## Criteri di accettazione
@@ -1360,6 +1363,13 @@ Blindare il contratto temporale trasversale di CineBase prima di toccare il life
 | F12.7-2 | Test/verify serializzazione API `DateTime` UTC | Output coerente in UTC, preferibilmente con `Z` |
 | F12.7-3 | Verifica frontend `settings.js` e `dashboard.js` | Parsing temporale allineato a `parseUtcDateTime(...)` |
 | F12.7-4 | Smoke acquisto/PDF/email | Orari coerenti con conversione locale solo in visualizzazione |
+
+## Esito
+
+- Creati `backend/FilmAPI/Services/UtcDateTime.cs` e `backend/FilmAPI/Services/UtcDateTimeJsonConverter.cs` come baseline condivisa del contratto UTC lato API.
+- `backend/FilmAPI/Program.cs` registra la serializzazione JSON UTC esplicita; `ProgrammazioneService`, `ShowService`, `SeatHoldService` e `CheckoutService` sono stati riallineati ai nuovi helper eliminando i punti più fragili basati su `ToUniversalTime()` ambiguo.
+- Il frontend è stato riallineato nei punti sensibili già auditati, in particolare `frontend/CineBase.Web/wwwroot/js/pages/settings.js` e `frontend/CineBase.Web/wwwroot/js/pages/dashboard.js`, che ora leggono i timestamp server-side tramite `parseUtcDateTime(...)`.
+- Verifiche eseguite: `dotnet build backend/FilmAPI/FilmAPI.csproj` con `0 Warning(s)` e `0 Error(s)`; test mirati UTC su programmazione/settings e verifica finale inclusa nella suite backend completa `632/632 PASS`.
 
 ---
 
@@ -1405,6 +1415,13 @@ Correggere subito il bug logico per cui un film puo' restare `InArrivo` anche do
 | F12.8-4 | Film senza show ma release scaduta | Promosso comunque |
 | F12.8-5 | Doppia esecuzione lifecycle | Nessun side effect aggiuntivo |
 
+## Esito
+
+- Introdotti `backend/FilmAPI/Services/ICatalogLifecycleService.cs`, `CatalogLifecycleService.cs` e `CatalogLifecycleHostedService.cs` come implementazione dedicata della hotfix Step A.
+- `backend/FilmAPI/Program.cs` registra il servizio, lo esegue subito dopo il bootstrap DB e mantiene il tick periodico idempotente a runtime.
+- La promozione `InArrivo -> InCartellone` ora dipende solo da `DataRilascio <= todayUtc`, senza alterare `DataRilascio` e senza richiedere una migration DB.
+- Verifiche eseguite: test lifecycle su `FilmIntegrationTests` aggiornati per i casi `ieri`, `oggi`, `domani`, assenza show e idempotenza; verifica finale inclusa nella suite backend completa `632/632 PASS`.
+
 ---
 
 ## FASE 12.9 - Lifecycle completo film/show e publish differito
@@ -1440,13 +1457,22 @@ Introdurre il modello completo in cui un film `InArrivo` puo' avere gia' show pi
 | `backend/FilmAPI/Services/ShowService.cs` | **Modifica** - create/update/list/filter con visibilita' show |
 | `backend/FilmAPI/Services/ProgrammazioneService.cs` | **Modifica** - esclusione show nascosti dal pubblico |
 | `backend/FilmAPI/Services/SeatHoldService.cs` | **Modifica** - blocco seat map/hold su show non pubblici |
+| `backend/FilmAPI/Services/CheckoutService.cs` | **Modifica** - blocco ordine su show non pubblici |
+| `backend/FilmAPI/Services/PagamentoService.cs` | **Modifica** - blocco pagamento diretto e hosted checkout su show non pubblici |
 | `backend/FilmAPI/Endpoints/ShowsEndpoints.cs` | **Modifica** - auth/filtro `includeHidden`, occupancy autenticato |
+| `backend/FilmAPI/Data/FilmDbContext.cs` | **Modifica** - default DB `IsPublished=true` |
+| `backend/FilmAPI/Data/FilmDbContextFactory.cs` | **Nuovo** - supporto design-time per `dotnet ef` |
+| `backend/FilmAPI/Migrations/20260602143829_AddShowPublicationFields.cs` | **Nuovo** - migration `Show.IsPublished` / `Show.PublishAtUtc` |
 | `backend/scripts/FilmApiSeeder/Program.cs` | **Modifica** - show nascosti per `InArrivo`, rimozione `DateOnly.MinValue` |
 | `frontend/CineBase.Web/wwwroot/js/api.js` | **Modifica** - parametri `includeHidden` e nuovi campi publish |
 | `frontend/CineBase.Web/wwwroot/js/pages/shows.js` | **Modifica** - badge, filtri, publish/unpublish, planner batch |
 | `frontend/CineBase.Web/wwwroot/js/pages/dashboard.js` | **Modifica** - lettura show backoffice con `includeHidden=true` |
+| `frontend/CineBase.Web/wwwroot/shows.html` | **Modifica** - controlli publish e colonna stato pubblicazione |
 | `tests/backend/Integration/ShowIntegrationTests.cs` | **Modifica** - visibilita' show pubblici/non pubblici |
 | `tests/backend/Integration/ProgrammazioneIntegrationTests.cs` | **Modifica** - esclusione hidden dai flussi pubblici |
+| `tests/backend/Integration/CheckoutIntegrationTests.cs` | **Modifica** - seat map/hold/ordine su show non pubblici |
+| `tests/backend/Integration/CheckoutHostedIntegrationTests.cs` | **Modifica** - hosted checkout su show non pubblici |
+| `tests/backend/Integration/PagamentoCreditoIntegrationTests.cs` | **Modifica** - pagamento diretto su show non pubblici |
 | `tests/backend/Integration/FilmApiSeederIntegrationTests.cs` | **Modifica** - seeder Step B |
 | `tests/frontend/browser-audit.spec.cjs` o file browser dedicati | **Modifica** - copertura admin/public dei nuovi flussi |
 
@@ -1471,6 +1497,16 @@ Introdurre il modello completo in cui un film `InArrivo` puo' avere gia' show pi
 | F12.9-6 | Seeder Step B | Film `InArrivo` con show nascosti e `PublishAtUtc` coerente |
 | F12.9-7 | Promotion + autopublish | Film/show coerenti alla release UTC |
 
+## Esito
+
+- Il modello `Show` è stato esteso con `IsPublished` e `PublishAtUtc`; la migration `20260602143829_AddShowPublicationFields` mantiene pubblici gli show esistenti grazie al default DB `IsPublished=true`.
+- `ShowService`, `ProgrammazioneService` e `ShowsEndpoints` ora separano chiaramente visibilità pubblica e visibilità backoffice: il pubblico vede solo show pubblici, mentre il backoffice autorizzato usa `includeHidden` e `GET /shows/occupancy` autenticato.
+- `SeatHoldService`, `CheckoutService` e `PagamentoService` bloccano seat map, hold, creazione ordine, pagamento diretto e hosted checkout sugli show non pubblici.
+- Il lifecycle catalogo è stato esteso con auto-publish differito; quando uno show viene pubblicato automaticamente, anche il film viene promosso a `InCartellone` se ancora `InArrivo`.
+- Il seeder non usa più `DateOnly.MinValue`, preserva la `DataRilascio` reale e crea gli show dei film `InArrivo` come non pubblici con `PublishAtUtc` coerente con la release.
+- Il backoffice frontend (`api.js`, `shows.js`, `shows.html`, `dashboard.js`) è stato riallineato con `includeHidden`, badge/stato pubblicazione e controlli publish nel modal show e nel planner batch.
+- Verifiche eseguite: build backend e frontend con `0 Warning(s)` / `0 Error(s)`, controllo sintattico JS sui file toccati e suite backend completa `632/632 PASS`.
+
 ---
 
 ## FASE 13 - Test e verifica finale ACA
@@ -1481,7 +1517,10 @@ Consolidare il deployment su Azure Container Apps con una batteria di verifiche 
 
 ## Attività
 
+- eseguire prima del deploy ACA un gate locale containerizzato sulle ultime modifiche, composto da bootstrap dello stack standard (`docker compose --env-file ".env.docker.example" --env-file ".env.docker" up -d --build` quando l'override locale esiste, altrimenti baseline committata), smoke manuale minimo su browser host e almeno uno smoke browser automatizzato con `docker-compose.e2e.yml` e runner Playwright containerizzato come descritto nel tutorial operativo §10.1;
+- distribuire su Azure Container Apps il pacchetto delle FASI 12.7, 12.8 e 12.9, applicando la migration `AddShowPublicationFields`, aggiornando `filmapi` e `cinebase-web` e verificando che il lifecycle backend parta correttamente anche dopo il redeploy;
 - eseguire test funzionali sulle pagine pubbliche, login admin, registrazione utente, programmazione, cinema, schede film, dashboard admin e principali CRUD backoffice;
+- verificare esplicitamente su ACA il comportamento della hotfix e del fix definitivo lifecycle: promozione automatica dei film alla `DataRilascio`, show `InArrivo` non pubblici, `includeHidden` backoffice, `/shows/occupancy` autenticato e blocco checkout per show non pubblici;
 - verificare i flussi email reali, i provider OAuth configurati, i pagamenti Stripe test mode e le eventuali funzionalità amministrative che dipendono da notifiche o callback;
 - verificare la persistenza di DB e media uploads attraverso restart delle revision/container app;
 - eseguire test di resilienza: restart backend, restart DB, nuova esecuzione job seeder, verifica riconnessioni e comportamento frontend;
@@ -1498,6 +1537,7 @@ Consolidare il deployment su Azure Container Apps con una batteria di verifiche 
 
 ## Criteri di accettazione
 
+- prima del rollout cloud esiste evidenza di un gate locale containerizzato verde sulle ultime modifiche, con stack standard avviato e smoke browser automatizzato riproducibile;
 - i flussi utente e admin principali funzionano sull'istanza ACA pubblica;
 - il sistema resiste a restart controllati dei componenti senza perdere dati persistenti;
 - i log e le metriche permettono diagnosi operative concrete;
@@ -1507,14 +1547,18 @@ Consolidare il deployment su Azure Container Apps con una batteria di verifiche 
 
 | ID | Test | Risultato atteso |
 | --- | --- | --- |
+| F13-0 | Gate locale containerizzato (`docker compose` standard + smoke browser containerizzato) | Ultime modifiche validate localmente prima del deploy ACA |
 | F13-1 | Home pubblica su ACA | Dati visibili, asset corretti |
 | F13-2 | Login admin su ACA | Accesso area admin riuscito |
 | F13-3 | Registrazione utente + email reale | Flusso completato |
 | F13-4 | Programmazione e scheda film | Dati corretti dal seed cloud |
-| F13-5 | Restart backend | Frontend recupera dopo il disservizio temporaneo |
-| F13-6 | Restart MariaDB | Persistenza confermata, backend riconnesso |
-| F13-7 | Riesecuzione seeder job | Nessuna corruzione o duplicazione incoerente |
-| F13-8 | Verifica Log Analytics e log stream | Evidenze operative disponibili |
+| F13-5 | Lifecycle film/show su ACA | Promozione `InArrivo`, show non pubblici e auto-publish coerenti |
+| F13-6 | `GET /shows/occupancy` backoffice su ACA | Endpoint autenticato e completo anche per show non pubblici |
+| F13-7 | Seat map/hold/checkout su hidden show | Operazioni bloccate come da contratto Step B |
+| F13-8 | Restart backend | Frontend recupera dopo il disservizio temporaneo |
+| F13-9 | Restart MariaDB | Persistenza confermata, backend riconnesso |
+| F13-10 | Riesecuzione seeder job | Nessuna corruzione o duplicazione incoerente |
+| F13-11 | Verifica Log Analytics e log stream | Evidenze operative disponibili |
 
 ---
 
@@ -1576,11 +1620,29 @@ Consolidare il deployment su Azure Container Apps con una batteria di verifiche 
 | `infra/azure/aca/50-post-deploy-checklist.md` | 12 | Nuovo |
 | `docs/project/dev_iteration/6/HardeningContrattoUtcDateTime.md` | 12.7 | Nuovo |
 | `backend/FilmAPI/Services/UtcDateTime.cs` | 12.7 | Nuovo |
+| `backend/FilmAPI/Services/UtcDateTimeJsonConverter.cs` | 12.7 | Nuovo |
+| `tests/backend/Integration/SettingsIntegrationTests.cs` | 12.7 | Modifica |
 | `backend/FilmAPI/Services/ICatalogLifecycleService.cs` | 12.8, 12.9 | Nuovo/Modifica |
 | `backend/FilmAPI/Services/CatalogLifecycleService.cs` | 12.8, 12.9 | Nuovo/Modifica |
 | `backend/FilmAPI/Services/CatalogLifecycleHostedService.cs` | 12.8 | Nuovo |
 | `docs/project/dev_iteration/6/StudioFattibilitaLifecycleFilmInArrivoEShowPianificati.md` | 12.9 | Nuovo |
 | `docs/project/dev_iteration/6/PianoOperativoImplementazioneLifecycleFilmEShowPianificati.md` | 12.9 | Nuovo |
+| `backend/FilmAPI/Data/FilmDbContext.cs` | 12.9 | Modifica |
+| `backend/FilmAPI/Data/FilmDbContextFactory.cs` | 12.9 | Nuovo |
+| `backend/FilmAPI/Migrations/20260602143829_AddShowPublicationFields.cs` | 12.9 | Nuovo |
+| `backend/FilmAPI/Model/Show.cs` | 12.9 | Modifica |
+| `backend/FilmAPI/DTO/ShowDTO.cs` | 12.9 | Modifica |
+| `backend/FilmAPI/Endpoints/ShowsEndpoints.cs` | 12.9 | Modifica |
+| `backend/FilmAPI/Services/ShowService.cs` | 12.9 | Modifica |
+| `backend/FilmAPI/Services/CheckoutService.cs` | 12.9 | Modifica |
+| `backend/FilmAPI/Services/PagamentoService.cs` | 12.9 | Modifica |
+| `frontend/CineBase.Web/wwwroot/js/api.js` | 12.9 | Modifica |
+| `frontend/CineBase.Web/wwwroot/js/pages/shows.js` | 12.9 | Modifica |
+| `frontend/CineBase.Web/wwwroot/js/pages/dashboard.js` | 12.9 | Modifica |
+| `frontend/CineBase.Web/wwwroot/shows.html` | 12.9 | Modifica |
+| `tests/backend/Integration/CheckoutIntegrationTests.cs` | 12.9 | Modifica |
+| `tests/backend/Integration/CheckoutHostedIntegrationTests.cs` | 12.9 | Modifica |
+| `tests/backend/Integration/PagamentoCreditoIntegrationTests.cs` | 12.9 | Modifica |
 | `docs/project/dev_iteration/6/FASE13_ReportTestACA.md` | 13 | Nuovo |
 | `tests/frontend/aca.smoke.spec.cjs` | 13 | Nuovo |
 | `infra/azure/aca/99-smoke.ps1` | 13 | Nuovo |

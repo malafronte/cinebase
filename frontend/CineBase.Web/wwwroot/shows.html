@@ -52,7 +52,7 @@
 
     <!-- Filters -->
     <div class="card-elevated mb-6 p-4">
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
         <div>
           <label for="filter-cinema" class="block text-xs font-medium text-brand-on-surface-variant mb-1">Cinema</label>
           <select id="filter-cinema" class="ghost-input w-full px-3 py-1.5 text-sm" title="Filtra per cinema">
@@ -79,11 +79,17 @@
           <label for="filter-date-from" class="block text-xs font-medium text-brand-on-surface-variant mb-1">Data Da</label>
           <input id="filter-date-from" type="date" class="ghost-input w-full px-3 py-1.5 text-sm" title="Filtra data inizio">
         </div>
-        <div>
-          <label for="filter-date-to" class="block text-xs font-medium text-brand-on-surface-variant mb-1">Data A</label>
-          <input id="filter-date-to" type="date" class="ghost-input w-full px-3 py-1.5 text-sm" title="Filtra data fine">
+          <div>
+            <label for="filter-date-to" class="block text-xs font-medium text-brand-on-surface-variant mb-1">Data A</label>
+            <input id="filter-date-to" type="date" class="ghost-input w-full px-3 py-1.5 text-sm" title="Filtra data fine">
+          </div>
+          <div class="flex items-end">
+            <label class="inline-flex items-center gap-2 cursor-pointer pb-1">
+              <input type="checkbox" id="filter-include-hidden" class="w-3.5 h-3.5 rounded border-brand-outline text-brand-gold focus:ring-brand-gold">
+              <span class="text-xs text-brand-on-surface-variant">Mostra anche non pubblici</span>
+            </label>
+          </div>
         </div>
-      </div>
     </div>
 
     <!-- Shows Table -->
@@ -180,6 +186,17 @@
               <div>
                 <label for="show-prezzo" class="block text-sm font-medium text-brand-on-surface mb-1">Prezzo Base (&euro;, opzionale)</label>
                 <input id="show-prezzo" type="number" name="prezzoBase" step="0.01" min="0" class="ghost-input w-full px-4 py-2" placeholder="Prezzo default" title="Prezzo base biglietto">
+              </div>
+              <div class="space-y-2">
+                <label class="inline-flex items-center gap-2 cursor-pointer">
+                  <input id="show-is-published" type="checkbox" name="isPublished" class="w-4 h-4 rounded border-brand-outline text-brand-gold focus:ring-brand-gold">
+                  <span class="text-sm text-brand-on-surface">Pubblica subito</span>
+                </label>
+                <div>
+                  <label for="show-publish-at" class="block text-sm font-medium text-brand-on-surface mb-1">Pubblica dal (UTC, opzionale)</label>
+                  <input id="show-publish-at" type="datetime-local" name="publishAtUtc" class="ghost-input w-full px-4 py-2" title="Data e ora di pubblicazione">
+                  <p class="text-xs text-brand-on-surface-variant mt-1">Se vuoto e non pubblicato subito, l'API usa la data di rilascio del film quando disponibile.</p>
+                </div>
               </div>
               <div>
                 <label class="block text-sm font-medium text-brand-on-surface mb-1">Listino Prezzi per Categoria Posto</label>
@@ -287,6 +304,16 @@
                   </label>
                 </div>
                 <p class="text-xs text-brand-on-surface-variant mt-1">Prezzo globale per tutti gli show. Ogni sala può sovrascrivere Platea/Galleria/Vip/Access sotto la griglia. Lascia vuoto per usare 10.00 EUR.</p>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <label class="inline-flex items-center gap-2 cursor-pointer pt-7">
+                  <input id="plan-is-published" type="checkbox" class="w-4 h-4 rounded border-brand-outline text-brand-gold focus:ring-brand-gold">
+                  <span class="text-sm text-brand-on-surface">Pubblica subito gli show pianificati</span>
+                </label>
+                <div>
+                  <label for="plan-publish-at" class="block text-sm font-medium text-brand-on-surface mb-1">Pubblica dal (UTC, opzionale)</label>
+                  <input id="plan-publish-at" type="datetime-local" class="ghost-input w-full px-4 py-2" title="Data e ora di pubblicazione batch">
+                </div>
               </div>
               <div>
                 <label class="block text-sm font-medium text-brand-on-surface mb-1">Fascia Oraria</label>

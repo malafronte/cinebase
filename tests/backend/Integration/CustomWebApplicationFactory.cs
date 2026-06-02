@@ -136,6 +136,14 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<FilmDbCo
         return client;
     }
 
+    public HttpClient CreateCinemaStaffClient(int userId = 1)
+    {
+        var client = CreateCanonicalApiClient();
+        client.DefaultRequestHeaders.Add("X-Test-Role", "CinemaStaff");
+        client.DefaultRequestHeaders.Add("X-Test-UserId", userId.ToString());
+        return client;
+    }
+
     public HttpClient CreateUserClient(int userId = 1)
     {
         var client = CreateCanonicalApiClient();

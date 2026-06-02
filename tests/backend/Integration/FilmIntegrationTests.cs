@@ -3,6 +3,9 @@ using System.Net.Http.Json;
 using FilmAPI.Data;
 using FilmAPI.DTO;
 using FilmAPI.Model;
+using FilmAPI.Services;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace FilmAPI.Tests.Integration;
 
@@ -151,7 +154,7 @@ public class FilmIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     }
 
     [Fact]
-    public async Task FI7_CreateShow_AutoTransitionsFilmToInCartellone()
+    public async Task FI7_CreateShow_ForInArrivoDefaultsToHiddenAndKeepsFilmInArrivo()
     {
         await _factory.ResetDatabaseAsync(async db =>
         {
@@ -188,12 +191,15 @@ public class FilmIntegrationTests : IClassFixture<CustomWebApplicationFactory>
 
         var showResponse = await client.PostAsJsonAsync("/shows", showDto);
         Assert.Equal(HttpStatusCode.Created, showResponse.StatusCode);
+        var createdShow = await showResponse.Content.ReadFromJsonAsync<ShowDTO>();
+        Assert.NotNull(createdShow);
+        Assert.False(createdShow.IsPublished);
 
         var filmResponse = await client.GetAsync("/films/1");
         filmResponse.EnsureSuccessStatusCode();
         var film = await filmResponse.Content.ReadFromJsonAsync<FilmDTO>();
         Assert.NotNull(film);
-        Assert.Equal("InCartellone", film.Stato);
+        Assert.Equal("InArrivo", film.Stato);
     }
 
     [Fact]
@@ -467,5 +473,100 @@ public class FilmIntegrationTests : IClassFixture<CustomWebApplicationFactory>
             Stato = FilmStatus.InArrivo
         });
         await db.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task FI16_CatalogLifecycle_PromotesReleasedInArrivoFilm_WithoutChangingDataRilascio()
+    {
+        var expectedReleaseDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-1));
+
+        await _factory.ResetDatabaseAsync(async db =>
+        {
+            await SeedRegistaAndCategoriaAsync(db);
+            db.Films.Add(new Film
+            {
+                Titolo = "Film Step A",
+                DataProduzione = new DateTime(2026, 1, 1),
+                DataRilascio = expectedReleaseDate,
+                RegistaId = 1,
+                Durata = 100,
+                CopertinaPath = "/media/default.jpg",
+                Stato = FilmStatus.InArrivo
+            });
+            await db.SaveChangesAsync();
+        });
+
+        using var scope = _factory.Services.CreateScope();
+        var lifecycleService = scope.ServiceProvider.GetRequiredService<ICatalogLifecycleService>();
+        var db = scope.ServiceProvider.GetRequiredService<FilmDbContext>();
+
+        var promotedCount = await lifecycleService.PromoteReleasedFilmsAsync();
+        var film = await db.Films.SingleAsync();
+
+        Assert.Equal(1, promotedCount);
+        Assert.Equal(FilmStatus.InCartellone, film.Stato);
+        Assert.Equal(expectedReleaseDate, film.DataRilascio);
+    }
+
+    [Fact]
+    public async Task FI17_CatalogLifecycle_DoesNotPromoteFutureInArrivoFilm()
+    {
+        await _factory.ResetDatabaseAsync(async db =>
+        {
+            await SeedRegistaAndCategoriaAsync(db);
+            db.Films.Add(new Film
+            {
+                Titolo = "Film Futuro Step A",
+                DataProduzione = new DateTime(2026, 1, 1),
+                DataRilascio = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1)),
+                RegistaId = 1,
+                Durata = 100,
+                CopertinaPath = "/media/default.jpg",
+                Stato = FilmStatus.InArrivo
+            });
+            await db.SaveChangesAsync();
+        });
+
+        using var scope = _factory.Services.CreateScope();
+        var lifecycleService = scope.ServiceProvider.GetRequiredService<ICatalogLifecycleService>();
+        var db = scope.ServiceProvider.GetRequiredService<FilmDbContext>();
+
+        var promotedCount = await lifecycleService.PromoteReleasedFilmsAsync();
+        var film = await db.Films.SingleAsync();
+
+        Assert.Equal(0, promotedCount);
+        Assert.Equal(FilmStatus.InArrivo, film.Stato);
+    }
+
+    [Fact]
+    public async Task FI18_CatalogLifecycle_IsIdempotentAcrossMultipleRuns()
+    {
+        await _factory.ResetDatabaseAsync(async db =>
+        {
+            await SeedRegistaAndCategoriaAsync(db);
+            db.Films.Add(new Film
+            {
+                Titolo = "Film Idempotente",
+                DataProduzione = new DateTime(2026, 1, 1),
+                DataRilascio = DateOnly.FromDateTime(DateTime.UtcNow),
+                RegistaId = 1,
+                Durata = 100,
+                CopertinaPath = "/media/default.jpg",
+                Stato = FilmStatus.InArrivo
+            });
+            await db.SaveChangesAsync();
+        });
+
+        using var scope = _factory.Services.CreateScope();
+        var lifecycleService = scope.ServiceProvider.GetRequiredService<ICatalogLifecycleService>();
+        var db = scope.ServiceProvider.GetRequiredService<FilmDbContext>();
+
+        var firstRun = await lifecycleService.PromoteReleasedFilmsAsync();
+        var secondRun = await lifecycleService.PromoteReleasedFilmsAsync();
+        var film = await db.Films.SingleAsync();
+
+        Assert.Equal(1, firstRun);
+        Assert.Equal(0, secondRun);
+        Assert.Equal(FilmStatus.InCartellone, film.Stato);
     }
 }

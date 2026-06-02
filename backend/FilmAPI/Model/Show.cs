@@ -43,6 +43,11 @@ public class Show
     [Required]
     public ShowState State { get; set; }
 
+    [Required]
+    public bool IsPublished { get; set; } = true;
+
+    public DateTime? PublishAtUtc { get; set; }
+
     public DateTime? CancelledAtUtc { get; set; }
 
     public int? CancelledByUserId { get; set; }

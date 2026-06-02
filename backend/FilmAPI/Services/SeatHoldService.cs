@@ -40,6 +40,9 @@ public class SeatHoldService : ISeatHoldService
         if (show.State == ShowState.Cancelled)
             throw new InvalidOperationException("Lo spettacolo è stato annullato. Non è possibile visualizzare o prenotare posti.");
 
+        if (!show.IsPublished)
+            throw new InvalidOperationException("Lo spettacolo non è ancora pubblico.");
+
         if (show.Sala == null)
             throw new InvalidOperationException("Dati sala non caricati per questo show.");
 
@@ -129,13 +132,13 @@ public class SeatHoldService : ISeatHoldService
             FilmTitolo = show.Film!.Titolo,
             CinemaNome = show.Cinema!.Nome,
             SalaNome = show.Sala!.Nome ?? $"Sala {show.Sala.NumeroProgressivo}",
-            StartAtUtc = show.StartAtUtc,
+            StartAtUtc = UtcDateTime.EnsureUtc(show.StartAtUtc),
             PrezzoBase = TicketPriceNormalizer.NormalizeUnitPrice(show.PrezzoBase),
             SupplementoSala = supplemento,
             PrezzoMinimo = prezzoMinimo,
             PrezzoMassimo = prezzoMassimo,
             HoldToken = holdContext.HoldToken,
-            ScadeAtUtc = NormalizeUtcNullable(myScadeAtUtc),
+            ScadeAtUtc = UtcDateTime.EnsureUtc(myScadeAtUtc),
             OrdineAttivoId = holdContext.ActiveOrderId,
             OrdineAttivoStato = holdContext.ActiveOrderState,
             Posti = seatInfos
@@ -172,6 +175,9 @@ public class SeatHoldService : ISeatHoldService
 
         if (show.State == ShowState.Cancelled)
             throw new InvalidOperationException("Lo spettacolo è stato annullato. Non è possibile prenotare posti.");
+
+        if (!show.IsPublished)
+            throw new InvalidOperationException("Lo spettacolo non è ancora pubblico.");
 
         if (show.Sala == null)
             throw new InvalidOperationException("Dati sala non caricati per questo show.");
@@ -526,18 +532,6 @@ public class SeatHoldService : ISeatHoldService
     {
         return ShowSeatPricingPolicy.BuildResolvedPriceMap(show.SeatPrices, show.PrezzoBase)
             .ToDictionary(pair => pair.Key, pair => pair.Value);
-    }
-
-    private static DateTime? NormalizeUtcNullable(DateTime? value)
-    {
-        if (!value.HasValue)
-        {
-            return null;
-        }
-
-        return value.Value.Kind == DateTimeKind.Utc
-            ? value.Value
-            : DateTime.SpecifyKind(value.Value, DateTimeKind.Utc);
     }
 
     private sealed record SeatMapHoldContext(

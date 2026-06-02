@@ -948,8 +948,16 @@ namespace FilmAPI.Migrations
                     b.Property<int>("FilmId")
                         .HasColumnType("int");
 
+                    b.Property<bool>("IsPublished")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("tinyint(1)")
+                        .HasDefaultValue(true);
+
                     b.Property<decimal>("PrezzoBase")
                         .HasColumnType("decimal(10,2)");
+
+                    b.Property<DateTime?>("PublishAtUtc")
+                        .HasColumnType("datetime(6)");
 
                     b.Property<int>("SalaId")
                         .HasColumnType("int");

@@ -1,6 +1,7 @@
 using FilmAPI.DTO;
 using FilmAPI.Model;
 using FilmAPI.Services;
+using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 
 namespace FilmAPI.Endpoints;
@@ -19,13 +20,21 @@ public static class ShowsEndpoints
             int? filmId,
             DateTime? dateFrom,
             DateTime? dateTo,
+            bool? includeHidden,
             IShowService service,
+            ICinemaAccessService accessService,
             HttpContext context) =>
         {
             var includeCancellationMetadata = CanSeeCancellationMetadata(context);
+            var (includeUnpublished, allowedCinemaIds, authResult) = await ResolveHiddenAccessAsync(context, accessService, cinemaId, includeHidden == true);
+            if (authResult is not null)
+            {
+                return authResult;
+            }
+
             if (!page.HasValue && !pageSize.HasValue && !cinemaId.HasValue && !salaId.HasValue && !filmId.HasValue && !dateFrom.HasValue && !dateTo.HasValue)
             {
-                return Results.Ok(await service.GetAllAsync(includeCancellationMetadata));
+                return Results.Ok(await service.GetAllAsync(includeCancellationMetadata, includeUnpublished, allowedCinemaIds));
             }
 
             var result = await service.GetPagedAsync(
@@ -36,7 +45,9 @@ public static class ShowsEndpoints
                 filmId,
                 dateFrom,
                 dateTo,
-                includeCancellationMetadata);
+                includeCancellationMetadata,
+                includeUnpublished,
+                allowedCinemaIds);
             return Results.Ok(result);
         }).AllowAnonymous();
 
@@ -44,21 +55,80 @@ public static class ShowsEndpoints
             int salaId,
             DateTime from,
             DateTime to,
-            IShowService service) =>
+            IShowService service,
+            FilmAPI.Data.FilmDbContext db,
+            ICinemaAccessService accessService,
+            HttpContext context) =>
         {
             try
             {
+                var userId = GetUserId(context);
+                var role = GetUserRole(context);
+                if (userId is null || role is null)
+                {
+                    return Results.Unauthorized();
+                }
+
+                int? salaCinemaId = await db.Sale
+                    .Where(s => s.Id == salaId)
+                    .Select(s => (int?)s.CinemaId)
+                    .FirstOrDefaultAsync();
+
+                if (!salaCinemaId.HasValue)
+                {
+                    return Results.BadRequest("Sala non trovata.");
+                }
+
+                if (role == UserRole.CinemaStaff)
+                {
+                    await accessService.EnsureCanManageShowsAsync(userId.Value, role.Value, salaCinemaId.Value);
+                }
+
                 return Results.Ok(await service.GetOccupancyAsync(salaId, from, to));
             }
             catch (ArgumentException ex)
             {
                 return Results.BadRequest(ex.Message);
             }
-        }).AllowAnonymous();
+            catch (UnauthorizedAccessException ex)
+            {
+                return Results.Problem(statusCode: 403, detail: ex.Message);
+            }
+        }).RequireAuthorization("CinemaStaffOrPowerUserOrAdmin");
 
-        group.MapGet("/{id}", async (int id, IShowService service, HttpContext context) =>
+        group.MapGet("/{id}", async (int id, bool? includeHidden, IShowService service, ICinemaAccessService accessService, HttpContext context) =>
         {
-            var result = await service.GetByIdAsync(id, CanSeeCancellationMetadata(context));
+            var includeCancellationMetadata = CanSeeCancellationMetadata(context);
+
+            if (includeHidden == true)
+            {
+                var userId = GetUserId(context);
+                var role = GetUserRole(context);
+                if (userId is null || role is null)
+                {
+                    return Results.Unauthorized();
+                }
+
+                if (!CanAccessHiddenShows(role.Value))
+                {
+                    return Results.Problem(statusCode: 403, detail: "Non sei autorizzato a visualizzare show non pubblici.");
+                }
+
+                var hiddenShow = await service.GetByIdAsync(id, includeCancellationMetadata, includeUnpublished: true);
+                if (hiddenShow is null)
+                {
+                    return Results.NotFound();
+                }
+
+                if (role == UserRole.CinemaStaff)
+                {
+                    await accessService.EnsureCanManageShowsAsync(userId.Value, role.Value, hiddenShow.CinemaId);
+                }
+
+                return Results.Ok(hiddenShow);
+            }
+
+            var result = await service.GetByIdAsync(id, includeCancellationMetadata);
             return result is null ? Results.NotFound() : Results.Ok(result);
         }).AllowAnonymous();
 
@@ -134,7 +204,7 @@ public static class ShowsEndpoints
                 var role = GetUserRole(context);
                 if (userId != null && role != null && role != UserRole.Admin && role != UserRole.PowerUser)
                 {
-                    var existingShow = await service.GetByIdAsync(id);
+                    var existingShow = await service.GetByIdAsync(id, includeUnpublished: true);
                     if (existingShow is not null)
                     {
                         await accessService.EnsureCanManageShowsAsync(userId.Value, role.Value, existingShow.CinemaId);
@@ -178,7 +248,7 @@ public static class ShowsEndpoints
                 var role = GetUserRole(context);
                 if (userId != null && role != null && role != UserRole.Admin && role != UserRole.PowerUser)
                 {
-                    var existingShow = await service.GetByIdAsync(id);
+                    var existingShow = await service.GetByIdAsync(id, includeUnpublished: true);
                     if (existingShow is not null)
                     {
                         await accessService.EnsureCanManageShowsAsync(userId.Value, role.Value, existingShow.CinemaId);
@@ -218,5 +288,52 @@ public static class ShowsEndpoints
     {
         var role = GetUserRole(context);
         return role == UserRole.Admin || role == UserRole.PowerUser;
+    }
+
+    private static bool CanAccessHiddenShows(UserRole role)
+    {
+        return role == UserRole.Admin || role == UserRole.PowerUser || role == UserRole.CinemaStaff;
+    }
+
+    private static async Task<(bool IncludeUnpublished, IReadOnlyCollection<int>? AllowedCinemaIds, IResult? AuthResult)> ResolveHiddenAccessAsync(
+        HttpContext context,
+        ICinemaAccessService accessService,
+        int? cinemaId,
+        bool includeHidden)
+    {
+        if (!includeHidden)
+        {
+            return (false, null, null);
+        }
+
+        var userId = GetUserId(context);
+        var role = GetUserRole(context);
+        if (userId is null || role is null)
+        {
+            return (false, null, Results.Unauthorized());
+        }
+
+        if (!CanAccessHiddenShows(role.Value))
+        {
+            return (false, null, Results.Problem(statusCode: 403, detail: "Non sei autorizzato a visualizzare show non pubblici."));
+        }
+
+        if (role == UserRole.CinemaStaff)
+        {
+            if (cinemaId.HasValue)
+            {
+                await accessService.EnsureCanManageShowsAsync(userId.Value, role.Value, cinemaId.Value);
+                return (true, new[] { cinemaId.Value }, null);
+            }
+
+            var allowedCinemaIds = (await accessService.GetOperationalCinemasAsync(userId.Value, role.Value))
+                .Where(c => c.CanManageShows)
+                .Select(c => c.CinemaId)
+                .ToList();
+
+            return (true, allowedCinemaIds, null);
+        }
+
+        return (true, null, null);
     }
 }

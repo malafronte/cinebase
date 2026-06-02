@@ -876,6 +876,64 @@ public class CheckoutIntegrationTests : IClassFixture<CustomWebApplicationFactor
         Assert.True(expiresAt!.EndsWith("Z", StringComparison.Ordinal), $"Expected UTC timestamp ending with 'Z', got '{expiresAt}'.");
     }
 
+    [Fact]
+    public async Task CH30_GetSeatMap_UnpublishedShow_ReturnsNotFound()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedCinemaSalaFilmShowWithPostiAsync(db, isPublished: false));
+        var client = _factory.CreateUserClient(1);
+
+        var response = await client.GetAsync("/checkout/shows/1/seat-map");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CH31_CreateHold_UnpublishedShow_ReturnsNotFound()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedCinemaSalaFilmShowWithPostiAsync(db, isPublished: false));
+        var client = _factory.CreateUserClient(1);
+
+        var response = await client.PostAsJsonAsync("/checkout/holds", new SeatHoldRequestDTO
+        {
+            ShowId = 1,
+            SalaPostoIds = new List<int> { 1 }
+        });
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CH32_CreateOrdine_WhenShowBecomesUnpublished_ReturnsConflict()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedCinemaSalaFilmShowWithPostiAsync(db));
+        var client = _factory.CreateUserClient(1);
+
+        var holdResponse = await client.PostAsJsonAsync("/checkout/holds", new SeatHoldRequestDTO
+        {
+            ShowId = 1,
+            SalaPostoIds = new List<int> { 1 }
+        });
+        holdResponse.EnsureSuccessStatusCode();
+        var holdPayload = await holdResponse.Content.ReadFromJsonAsync<SeatHoldResponseDTO>();
+        Assert.NotNull(holdPayload);
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<FilmDbContext>();
+            var show = await db.Shows.SingleAsync(s => s.Id == 1);
+            show.IsPublished = false;
+            show.PublishAtUtc = DateTime.UtcNow.AddDays(1);
+            await db.SaveChangesAsync();
+        }
+
+        var response = await client.PostAsJsonAsync("/checkout/orders", new CreateOrdineRequestDTO
+        {
+            HoldToken = holdPayload.HoldToken
+        });
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+    }
+
     private static async Task SeedMixedCategoryShowAsync(FilmAPI.Data.FilmDbContext db)
     {
         var cinema = new Cinema { Nome = "Cinema Test", Citta = "Roma", Indirizzo = "Via Test 1" };
@@ -962,7 +1020,7 @@ public class CheckoutIntegrationTests : IClassFixture<CustomWebApplicationFactor
         await db.SaveChangesAsync();
     }
 
-    private static async Task SeedCinemaSalaFilmShowWithPostiAsync(FilmAPI.Data.FilmDbContext db, int seatCount = 5)
+    private static async Task SeedCinemaSalaFilmShowWithPostiAsync(FilmAPI.Data.FilmDbContext db, int seatCount = 5, bool isPublished = true)
     {
         var cinema = new Cinema { Nome = "Cinema Test", Citta = "Roma", Indirizzo = "Via Test 1" };
         db.Cinemas.Add(cinema);
@@ -1042,7 +1100,9 @@ public class CheckoutIntegrationTests : IClassFixture<CustomWebApplicationFactor
             StartAtUtc = DateTime.UtcNow.AddHours(1),
             DurataMinutiSnapshot = 120,
             PrezzoBase = 10,
-            SupplementoSala = 0
+            SupplementoSala = 0,
+            IsPublished = isPublished,
+            PublishAtUtc = isPublished ? null : DateTime.UtcNow.AddDays(1)
         };
         db.Shows.Add(show);
         await db.SaveChangesAsync();

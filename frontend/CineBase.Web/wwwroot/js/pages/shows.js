@@ -11,6 +11,81 @@ let currentRole = '';
 let seatPriceEditState = null;
 let showComingSoon = false;
 
+function toDateTimeLocalValue(isoDateTime) {
+  var d = parseUtcDateTime(isoDateTime);
+  if (!d || Number.isNaN(d.getTime())) return '';
+  var pad = function (n) { return String(n).padStart(2, '0'); };
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function isBackofficeShowPage() {
+  return currentRole === 'cinemastaff' || currentRole === 'poweruser' || currentRole === 'admin';
+}
+
+function resolveIncludeHidden() {
+  return isBackofficeShowPage() && document.getElementById('filter-include-hidden')?.checked === true;
+}
+
+function updatePublishInputsVisibility(scope) {
+  var publishedCheckbox = document.getElementById(scope === 'plan' ? 'plan-is-published' : 'show-is-published');
+  var publishAtInput = document.getElementById(scope === 'plan' ? 'plan-publish-at' : 'show-publish-at');
+  if (!publishedCheckbox || !publishAtInput) return;
+  publishAtInput.disabled = publishedCheckbox.checked;
+}
+
+function getFilmByIdLocal(filmId) {
+  return allFilms.find(function (film) { return Number(film?.id) === Number(filmId); }) || null;
+}
+
+async function ensureFilmOptionAvailable(selectId, filmId) {
+  var select = document.getElementById(selectId);
+  if (!select || !filmId || select.querySelector(`option[value="${filmId}"]`)) return;
+
+  try {
+    var film = await API.getFilm(filmId);
+    if (!film) return;
+    if (!getFilmByIdLocal(filmId)) {
+      allFilms.push(film);
+    }
+    select.appendChild(createOption(film.id, film.titolo));
+  } catch (error) {
+    console.error('Error loading missing film option:', error);
+  }
+}
+
+function applyShowPublishDefaultsFromFilm(filmId) {
+  if (editingShowId) return;
+  var film = getFilmByIdLocal(filmId);
+  if (!film) return;
+  var publishCheckbox = document.getElementById('show-is-published');
+  var publishAtInput = document.getElementById('show-publish-at');
+  if (!publishCheckbox || !publishAtInput) return;
+
+  if (film.stato === 'InArrivo') {
+    publishCheckbox.checked = false;
+  } else if (!publishAtInput.value) {
+    publishCheckbox.checked = true;
+  }
+
+  updatePublishInputsVisibility('show');
+}
+
+function applyPlanPublishDefaultsFromFilm(filmId) {
+  var film = getFilmByIdLocal(filmId);
+  if (!film) return;
+  var publishCheckbox = document.getElementById('plan-is-published');
+  var publishAtInput = document.getElementById('plan-publish-at');
+  if (!publishCheckbox || !publishAtInput) return;
+
+  if (film.stato === 'InArrivo') {
+    publishCheckbox.checked = false;
+  } else if (!publishAtInput.value) {
+    publishCheckbox.checked = true;
+  }
+
+  updatePublishInputsVisibility('plan');
+}
+
 const TIPO_SALA_LABELS = { 0: '2D', 1: '3D', 2: 'ISENSE', 3: 'XL' };
 const SEAT_PRICE_FIELDS = [
   { key: 'platea', id: 'show-price-platea', name: 'Platea' },
@@ -472,6 +547,11 @@ function setupFilters() {
   if (filterDateTo) {
     filterDateTo.addEventListener('change', async () => { currentPage = 1; await loadShows(); });
   }
+  const includeHidden = document.getElementById('filter-include-hidden');
+  if (includeHidden) {
+    includeHidden.checked = isBackofficeShowPage();
+    includeHidden.addEventListener('change', async () => { currentPage = 1; await loadShows(); });
+  }
 }
 
 async function loadShows() {
@@ -491,6 +571,7 @@ async function loadShows() {
     if (filmId) params.filmId = Number(filmId);
     if (dateFrom) params.dateFrom = dateFrom;
     if (dateTo) params.dateTo = dateTo;
+    if (resolveIncludeHidden()) params.includeHidden = true;
 
     if (currentRole === 'cinemastaff' && allCinemas.length === 0) {
       totalPages = 1;
@@ -526,7 +607,7 @@ async function loadShows() {
     renderPagination(paged.items.length);
   } catch (error) {
     handleApiError(error);
-    tableBody.replaceChildren(createMessageRow(8, 'Errore nel caricamento degli show', 'text-brand-error'));
+    tableBody.replaceChildren(createMessageRow(9, 'Errore nel caricamento degli show', 'text-brand-error'));
     renderPagination(0);
     document.getElementById('pagination-info').textContent = 'Nessun risultato';
   }
@@ -538,7 +619,8 @@ async function loadShowsForAuthorizedCinemas(baseParams) {
     ...baseParams,
     page: 1,
     pageSize: 1000,
-    cinemaId: Number(cinema.id)
+    cinemaId: Number(cinema.id),
+    includeHidden: resolveIncludeHidden()
   }));
 
   const responses = await Promise.all(requests);
@@ -556,7 +638,7 @@ async function loadShowsForAuthorizedCinemas(baseParams) {
   renderPagination(pageItems.length);
 
   if (tableBody && shows.length === 0) {
-    tableBody.replaceChildren(createMessageRow(8, 'Nessuno show trovato nei cinema autorizzati', 'text-brand-on-surface-variant'));
+    tableBody.replaceChildren(createMessageRow(9, 'Nessuno show trovato nei cinema autorizzati', 'text-brand-on-surface-variant'));
   }
 }
 
@@ -575,6 +657,7 @@ function createShowRow(show) {
   const startDate = show.startAtUtc ? formatDate(show.startAtUtc) : '-';
   const startTime = show.startAtUtc ? formatTime(show.startAtUtc) : '-';
   const isCancelled = show.state === 'Cancelled';
+  const isPublished = show.isPublished !== false;
   const cancellationId = Number(show.cancellationId || 0);
   const manualReviewCount = Number(show.manualReviewCount || 0);
   const refundIssueCount = Number(show.refundsPendingCount || 0) + Number(show.refundsFailedCount || 0) + Number(show.emailsFailedCount || 0);
@@ -588,11 +671,27 @@ function createShowRow(show) {
     createSalaNameCell(salaNome, salaIsDisabled),
     createTextCell('px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant', tipoLabel),
     createTextCell('px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface-variant', `${startDate} ${startTime}`),
+    createPublicationCell(isPublished, show.publishAtUtc),
     formatPriceRange(show.prezzoMinimo, show.prezzoMassimo),
     createShowActionsCell(show, filmTitle, canCancel, isCancelled, cancellationId, manualReviewCount)
   );
 
   return row;
+}
+
+function createPublicationCell(isPublished, publishAtUtc) {
+  const cell = createElement('td', 'px-6 py-4 whitespace-nowrap text-sm text-brand-on-surface');
+  if (isPublished) {
+    cell.appendChild(createElement('span', 'inline-block px-2 py-0.5 text-xs rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200', 'Pubblicato'));
+    return cell;
+  }
+
+  cell.appendChild(createElement('span', 'inline-block px-2 py-0.5 text-xs rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200', 'Non pubblico'));
+  if (publishAtUtc) {
+    const publishDate = parseUtcDateTime(publishAtUtc);
+    cell.appendChild(createElement('div', 'mt-1 text-xs text-brand-on-surface-variant', `Dal ${publishDate ? publishDate.toLocaleString('it-IT') : publishAtUtc}`));
+  }
+  return cell;
 }
 
 function createSalaNameCell(salaNome, isDisabled) {
@@ -713,7 +812,7 @@ function renderShows(shows) {
   if (!tableBody) return;
 
   if (!shows.length) {
-    tableBody.replaceChildren(createMessageRow(8, 'Nessuno show trovato', 'text-brand-on-surface-variant'));
+    tableBody.replaceChildren(createMessageRow(9, 'Nessuno show trovato', 'text-brand-on-surface-variant'));
     return;
   }
 
@@ -880,17 +979,22 @@ function openShowModal() {
   document.getElementById('modal-title').textContent = 'Aggiungi Show';
   document.getElementById('show-sala').disabled = true;
   setSelectOptions(document.getElementById('show-sala'), [createOption('', 'Seleziona prima il cinema')]);
+  document.getElementById('show-is-published').checked = true;
+  document.getElementById('show-publish-at').value = '';
+  updatePublishInputsVisibility('show');
   document.getElementById('show-modal').classList.remove('hidden');
 }
 
 async function editShow(id) {
   try {
-    const show = await API.getShow(id);
+    const show = await API.getShow(id, { includeHidden: true });
     if (!show) { showToast('Show non trovato', 'danger'); return; }
 
     const form = document.getElementById('show-form');
     if (!form) return;
     editingShowId = id;
+
+    await ensureFilmOptionAvailable('show-film', show.filmId);
 
     document.getElementById('modal-title').textContent = 'Modifica Show';
     document.getElementById('show-cinema').value = show.cinemaId || '';
@@ -917,6 +1021,9 @@ async function editShow(id) {
 
     document.getElementById('show-durata').value = show.durataMinutiSnapshot || '';
     document.getElementById('show-prezzo').value = show.prezzoBase != null ? show.prezzoBase : '';
+    document.getElementById('show-is-published').checked = show.isPublished !== false;
+    document.getElementById('show-publish-at').value = toDateTimeLocalValue(show.publishAtUtc);
+    updatePublishInputsVisibility('show');
 
     populateSeatPriceFields(show.seatPrices, show.prezzoBase);
     captureSeatPriceEditState(show.prezzoBase, show.seatPrices);
@@ -930,6 +1037,10 @@ async function editShow(id) {
 function setupShowForm() {
   const form = document.getElementById('show-form');
   if (!form) return;
+
+   form.filmId?.addEventListener('change', function () {
+    applyShowPublishDefaultsFromFilm(form.filmId.value);
+  });
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -946,6 +1057,9 @@ function setupShowForm() {
     const prezzo = form.prezzoBase.value;
     if (prezzo) data.prezzoBase = Number(prezzo);
 
+    data.isPublished = form.isPublished.checked;
+    if (!data.isPublished && form.publishAtUtc.value) data.publishAtUtc = new Date(form.publishAtUtc.value).toISOString();
+
     var seatPrices = buildSeatPricePayload(data.prezzoBase);
     if (seatPrices !== null) data.seatPrices = seatPrices;
 
@@ -958,6 +1072,8 @@ function setupShowForm() {
           startAtUtc: data.startAtUtc,
           durataMinutiSnapshot: data.durataMinutiSnapshot,
           prezzoBase: data.prezzoBase,
+          isPublished: data.isPublished,
+          publishAtUtc: data.publishAtUtc,
           seatPrices: seatPrices
         });
         showToast('Show aggiornato con successo');
@@ -1457,6 +1573,8 @@ function setupPlanModal() {
   document.getElementById('open-plan-modal-btn')?.addEventListener('click', openPlanModal);
   document.getElementById('close-plan-modal-btn')?.addEventListener('click', closePlanModal);
   document.getElementById('cancel-plan-modal-btn')?.addEventListener('click', closePlanModal);
+  document.getElementById('show-is-published')?.addEventListener('change', function () { updatePublishInputsVisibility('show'); });
+  document.getElementById('plan-is-published')?.addEventListener('change', function () { updatePublishInputsVisibility('plan'); });
 
   document.getElementById('cancel-planner-confirm-btn')?.addEventListener('click', closePlannerConfirmModal);
   document.getElementById('confirm-planner-confirm-btn')?.addEventListener('click', async () => {
@@ -1503,6 +1621,7 @@ function setupPlanModal() {
   });
 
   document.getElementById('plan-film')?.addEventListener('change', () => {
+    applyPlanPublishDefaultsFromFilm(document.getElementById('plan-film')?.value || 0);
     clearPlanGrids();
   });
 
@@ -1562,6 +1681,10 @@ function openPlanModal() {
     ? String(planSettingsCache.defaultBaseTicketPrice) : '';
   document.getElementById('plan-vip-pct').value = planSettingsCache ? planSettingsCache.vipSurchargePercent : '20';
   document.getElementById('plan-access-pct').value = planSettingsCache ? planSettingsCache.accessDiscountPercent : '20';
+  document.getElementById('plan-is-published').checked = true;
+  document.getElementById('plan-publish-at').value = '';
+  updatePublishInputsVisibility('plan');
+  applyPlanPublishDefaultsFromFilm(document.getElementById('plan-film')?.value || 0);
 }
 
 async function loadPlanSettings() {
@@ -2083,6 +2206,10 @@ async function submitPlan() {
     const result = await API.planBatchShows({
       filmId: config.filmId,
       cinemaId: cinemaId,
+      isPublished: document.getElementById('plan-is-published')?.checked === true,
+      publishAtUtc: document.getElementById('plan-is-published')?.checked === true
+        ? null
+        : (document.getElementById('plan-publish-at')?.value ? new Date(document.getElementById('plan-publish-at').value).toISOString() : null),
       entries: entries
     });
 

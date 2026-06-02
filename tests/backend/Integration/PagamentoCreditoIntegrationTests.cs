@@ -268,6 +268,31 @@ public class PagamentoCreditoIntegrationTests : IClassFixture<CustomWebApplicati
         Assert.All(seatMap.Posti.Where(p => p.SalaPostoId == 1 || p.SalaPostoId == 2), p => Assert.Equal(SeatStatus.Available, p.Stato));
     }
 
+    [Fact]
+    public async Task PG8_PayOrder_WhenShowBecomesUnpublished_ReturnsConflict()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedScenarioAsync(db, user1Credit: 40m));
+        var client = _factory.CreateUserClient(1);
+
+        var order = await CreatePendingOrderAsync(client, new[] { 1, 2 });
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<FilmDbContext>();
+            var show = await db.Shows.SingleAsync();
+            show.IsPublished = false;
+            show.PublishAtUtc = DateTime.UtcNow.AddDays(1);
+            await db.SaveChangesAsync();
+        }
+
+        var response = await client.PostAsJsonAsync($"/checkout/orders/{order.Id}/pay", new PayOrdineRequestDTO
+        {
+            MetodoPagamento = "Credito"
+        });
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+    }
+
     private static async Task<OrdineSummaryDTO> CreatePendingOrderAsync(HttpClient client, IEnumerable<int> seatIds)
     {
         var holdResponse = await client.PostAsJsonAsync("/checkout/holds", new SeatHoldRequestDTO
@@ -292,7 +317,7 @@ public class PagamentoCreditoIntegrationTests : IClassFixture<CustomWebApplicati
         return orderPayload;
     }
 
-    private static async Task SeedScenarioAsync(FilmDbContext db, decimal user1Credit, decimal user2Credit = 0m, int seatCount = 5)
+    private static async Task SeedScenarioAsync(FilmDbContext db, decimal user1Credit, decimal user2Credit = 0m, int seatCount = 5, bool isPublished = true)
     {
         var cinema = new Cinema { Nome = "Cinema Test", Citta = "Roma", Indirizzo = "Via Test 1" };
         db.Cinemas.Add(cinema);
@@ -370,7 +395,9 @@ public class PagamentoCreditoIntegrationTests : IClassFixture<CustomWebApplicati
             StartAtUtc = DateTime.UtcNow.AddHours(1),
             DurataMinutiSnapshot = 120,
             PrezzoBase = 10m,
-            SupplementoSala = 0m
+            SupplementoSala = 0m,
+            IsPublished = isPublished,
+            PublishAtUtc = isPublished ? null : DateTime.UtcNow.AddDays(1)
         });
         await db.SaveChangesAsync();
     }

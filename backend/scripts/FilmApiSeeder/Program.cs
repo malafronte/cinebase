@@ -843,8 +843,8 @@ internal static class Program
         var eligibleComingSoonFilms = seededFilms
             .Where(f => !protectedFilmIds.Contains(f.Film.Id))
             .Where(f => !filmsWithActiveShows.Contains(f.Film.Id))
-            .Where(f => f.Film.DataRilascio != DateOnly.MinValue)
-            .OrderByDescending(f => f.Film.DataRilascio ?? DateOnly.MinValue)
+            .Where(f => f.Film.DataRilascio.HasValue)
+            .OrderByDescending(f => f.Film.DataRilascio)
             .ThenBy(f => f.Film.Titolo)
             .ToList();
 
@@ -905,7 +905,6 @@ internal static class Program
         foreach (var film in graduatingFilms)
         {
             film.Stato = FilmStatus.InCartellone;
-            film.DataRilascio = DateOnly.MinValue;
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
@@ -1253,7 +1252,7 @@ internal static class Program
         int days,
         CancellationToken cancellationToken)
     {
-        var scheduledFilms = seededFilms.Where(f => !f.IsComingSoonOnly).ToList();
+        var scheduledFilms = seededFilms.ToList();
         if (scheduledFilms.Count == 0)
         {
             throw new InvalidOperationException("Impossibile generare la programmazione: nessun film disponibile per gli show.");
@@ -1306,6 +1305,10 @@ internal static class Program
                         existing.DurataMinutiSnapshot = film.Film.Durata;
                         existing.PrezzoBase = defaultTicketPrice;
                         existing.SupplementoSala = sala.Supplemento;
+                        existing.IsPublished = !film.IsComingSoonOnly;
+                        existing.PublishAtUtc = film.IsComingSoonOnly && film.Film.DataRilascio.HasValue
+                            ? DateTime.SpecifyKind(film.Film.DataRilascio.Value.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc)
+                            : null;
                         touchedShows.Add(existing);
                     }
                 }
@@ -1487,6 +1490,15 @@ internal static class Program
 
     private static SeededFilm PickFilm(IReadOnlyList<SeededFilm> seededFilms, TipoSala tipoSala, int cinemaIndex, int dayOffset, int slotIndex, DateOnly scheduleDate)
     {
+        var eligibleFilms = seededFilms
+            .Where(f => !f.Film.DataRilascio.HasValue || f.Film.DataRilascio.Value <= scheduleDate)
+            .ToList();
+
+        if (eligibleFilms.Count == 0)
+        {
+            throw new InvalidOperationException($"Nessun film schedulabile disponibile per la data {scheduleDate:yyyy-MM-dd}.");
+        }
+
         var preferredCategories = tipoSala switch
         {
             TipoSala.TreD => new[] { "Azione", "Fantascienza", "Avventura", "Fantasy", "Animazione" },
@@ -1494,8 +1506,7 @@ internal static class Program
             _ => new[] { "Drammatico", "Commedia", "Thriller", "Romantico", "Documentario", "Storico", "Azione" }
         };
 
-        var pool = seededFilms
-            .Where(f => !f.Film.DataRilascio.HasValue || f.Film.DataRilascio.Value <= scheduleDate)
+        var pool = eligibleFilms
             .Where(f => f.Categorie.Any(c => preferredCategories.Contains(c, StringComparer.OrdinalIgnoreCase)))
             .OrderByDescending(f => f.Film.DataRilascio)
             .ThenBy(f => f.Film.Titolo)
@@ -1503,16 +1514,10 @@ internal static class Program
 
         if (pool.Count == 0)
         {
-            pool = seededFilms
-                .Where(f => !f.Film.DataRilascio.HasValue || f.Film.DataRilascio.Value <= scheduleDate)
+            pool = eligibleFilms
                 .OrderByDescending(f => f.Film.DataRilascio)
                 .ThenBy(f => f.Film.Titolo)
                 .ToList();
-        }
-
-        if (pool.Count == 0)
-        {
-            pool = seededFilms.OrderByDescending(f => f.Film.DataRilascio).ThenBy(f => f.Film.Titolo).ToList();
         }
 
         var index = Math.Abs((cinemaIndex * 97) + (dayOffset * 29) + (slotIndex * 11) + ((int)tipoSala * 17)) % pool.Count;

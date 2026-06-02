@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using FilmAPI.Data;
 using FilmAPI.DTO;
 using FilmAPI.Model;
@@ -259,6 +260,122 @@ public class ProgrammazioneIntegrationTests : IClassFixture<CustomWebApplication
         var response = await client.GetAsync("/my-cinemas/99999/schedule");
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task PG14B_GetCinemaSchedule_UsesUtcDayBoundariesForRequestedDate()
+    {
+        await _factory.ResetDatabaseAsync(async db =>
+        {
+            var regista = new Regista { Nome = "Regista", Cognome = "UTC", Nazionalita = "IT" };
+            db.Registi.Add(regista);
+            await db.SaveChangesAsync();
+
+            var cinema = new Cinema { Nome = "Cinema UTC", Indirizzo = "Via UTC 1", Citta = "Roma" };
+            db.Cinemas.Add(cinema);
+            await db.SaveChangesAsync();
+
+            var sala = new Sala { CinemaId = cinema.Id, NumeroProgressivo = 1, TipoSala = TipoSala.DueD, Nome = "Sala UTC", Supplemento = 0, IsAttiva = true };
+            db.Sale.Add(sala);
+            await db.SaveChangesAsync();
+
+            var film = new Film
+            {
+                Titolo = "Film UTC",
+                DataProduzione = new DateTime(2025, 1, 1),
+                RegistaId = regista.Id,
+                Durata = 120,
+                DataRilascio = new DateOnly(2026, 5, 1),
+                Stato = FilmStatus.InCartellone
+            };
+            db.Films.Add(film);
+            await db.SaveChangesAsync();
+
+            db.Shows.AddRange(
+                new Show
+                {
+                    CinemaId = cinema.Id,
+                    SalaId = sala.Id,
+                    FilmId = film.Id,
+                    StartAtUtc = new DateTime(2026, 5, 11, 23, 59, 0, DateTimeKind.Utc),
+                    DurataMinutiSnapshot = 120,
+                    PrezzoBase = 10,
+                    SupplementoSala = 0
+                },
+                new Show
+                {
+                    CinemaId = cinema.Id,
+                    SalaId = sala.Id,
+                    FilmId = film.Id,
+                    StartAtUtc = new DateTime(2026, 5, 12, 0, 0, 0, DateTimeKind.Utc),
+                    DurataMinutiSnapshot = 120,
+                    PrezzoBase = 10,
+                    SupplementoSala = 0
+                },
+                new Show
+                {
+                    CinemaId = cinema.Id,
+                    SalaId = sala.Id,
+                    FilmId = film.Id,
+                    StartAtUtc = new DateTime(2026, 5, 12, 23, 59, 0, DateTimeKind.Utc),
+                    DurataMinutiSnapshot = 120,
+                    PrezzoBase = 10,
+                    SupplementoSala = 0
+                },
+                new Show
+                {
+                    CinemaId = cinema.Id,
+                    SalaId = sala.Id,
+                    FilmId = film.Id,
+                    StartAtUtc = new DateTime(2026, 5, 13, 0, 0, 0, DateTimeKind.Utc),
+                    DurataMinutiSnapshot = 120,
+                    PrezzoBase = 10,
+                    SupplementoSala = 0
+                });
+
+            await db.SaveChangesAsync();
+        });
+
+        var client = _factory.CreateAnonymousClient();
+        var response = await client.GetAsync("/my-cinemas/1/schedule?date=2026-05-12");
+
+        response.EnsureSuccessStatusCode();
+        var payload = await response.Content.ReadFromJsonAsync<CinemaScheduleDayDTO>();
+        Assert.NotNull(payload);
+
+        var shows = payload.Films
+            .SelectMany(film => film.GruppiPerTipoSala)
+            .SelectMany(group => group.Shows)
+            .OrderBy(show => show.StartAtUtc)
+            .ToList();
+
+        Assert.Equal(2, shows.Count);
+        Assert.Equal(new DateTime(2026, 5, 12, 0, 0, 0, DateTimeKind.Utc), shows[0].StartAtUtc);
+        Assert.Equal(new DateTime(2026, 5, 12, 23, 59, 0, DateTimeKind.Utc), shows[1].StartAtUtc);
+    }
+
+    [Fact]
+    public async Task PG14C_GetCinemaSchedule_SerializesUtcDateTimesWithZuluSuffix()
+    {
+        await _factory.ResetDatabaseAsync(db => SeedFilmsAndShowsAsync(db));
+
+        var client = _factory.CreateAnonymousClient();
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var response = await client.GetAsync($"/my-cinemas/1/schedule?date={today:yyyy-MM-dd}");
+
+        response.EnsureSuccessStatusCode();
+        var json = await response.Content.ReadAsStringAsync();
+        using var document = JsonDocument.Parse(json);
+
+        var firstShowStart = document.RootElement
+            .GetProperty("films")[0]
+            .GetProperty("gruppiPerTipoSala")[0]
+            .GetProperty("shows")[0]
+            .GetProperty("startAtUtc")
+            .GetString();
+
+        Assert.NotNull(firstShowStart);
+        Assert.EndsWith("Z", firstShowStart, StringComparison.Ordinal);
     }
 
     [Fact]

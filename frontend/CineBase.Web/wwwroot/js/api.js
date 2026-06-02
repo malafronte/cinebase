@@ -613,10 +613,16 @@ deleteFilm: (id) => apiFetch(`/films/${id}`, { method: 'DELETE' }),
     if (params.filmId) query.set('filmId', String(params.filmId));
     if (params.dateFrom) query.set('dateFrom', params.dateFrom);
     if (params.dateTo) query.set('dateTo', params.dateTo);
+    if (params.includeHidden) query.set('includeHidden', 'true');
     const queryString = query.toString();
     return apiFetch(`/shows${queryString ? `?${queryString}` : ''}`);
   },
-  getShow: (id) => apiFetch(`/shows/${id}`),
+  getShow: (id, params = {}) => {
+    const query = new URLSearchParams();
+    if (params.includeHidden) query.set('includeHidden', 'true');
+    const queryString = query.toString();
+    return apiFetch(`/shows/${id}${queryString ? `?${queryString}` : ''}`);
+  },
   createShow: (data) => apiFetch('/shows', {
     method: 'POST',
     body: JSON.stringify(data)
