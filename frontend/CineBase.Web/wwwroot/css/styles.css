@@ -1119,6 +1119,11 @@ img {
   overflow: hidden;
 }
 
+.line-clamp-2.hidden,
+.line-clamp-4.hidden {
+  display: none !important;
+}
+
 /* ========================================================================
    Programmazione v2 - Modal Scrollbar
    ======================================================================== */

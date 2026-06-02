@@ -1,5 +1,14 @@
 # Changelog Progetto
 
+## 2026-06-03
+
+### Fixed - Toggle "Continua a leggere..." duplicava il primo paragrafo nelle card cinema
+
+- **Problema:** nella pagina cinema (`/cinema/:id`), cliccando su "Continua a leggere..." nelle card film della programmazione, il primo paragrafo di descrizione rimaneva visibile anche dopo l'espansione, creando un'apparente duplicazione del testo.
+- **Causa:** conflitto di specificità CSS. La classe `.line-clamp-2` (definita in `styles.css` con `display: -webkit-box`) sovrascriveva la classe `.hidden` di Tailwind (`display: none`) quando entrambe erano presenti sullo stesso elemento. Il JavaScript aggiungeva correttamente `hidden` al paragrafo collassato, ma il browser continuava a renderizzarlo con `-webkit-box`.
+- **Soluzione:** aggiunta regola `.line-clamp-2.hidden, .line-clamp-4.hidden { display: none !important; }` in `styles.css` subito dopo `.line-clamp-2`, forzando `display: none` quando `hidden` è presente insieme a una classe line-clamp. Il fix copre anche `.line-clamp-4` per prevenire regressioni.
+- **File modificato:** `frontend/CineBase.Web/wwwroot/css/styles.css`.
+
 ## 2026-06-02
 
 ### Changed - Blocco acquisto post orario spettacolo e visualizzazione show passati disabilitati
