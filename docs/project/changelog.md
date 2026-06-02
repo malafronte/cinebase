@@ -9,6 +9,15 @@
 - **Soluzione:** aggiunta regola `.line-clamp-2.hidden, .line-clamp-4.hidden { display: none !important; }` in `styles.css` subito dopo `.line-clamp-2`, forzando `display: none` quando `hidden` è presente insieme a una classe line-clamp. Il fix copre anche `.line-clamp-4` per prevenire regressioni.
 - **File modificato:** `frontend/CineBase.Web/wwwroot/css/styles.css`.
 
+### Changed - Card film nella pagina cinema: immagini più grandi e link verso scheda film
+
+- **Layout responsive:**
+  - Mobile (`<640px`): la card diventa verticale (`flex-direction: column`), l'immagine occupa tutta la larghezza con `aspect-ratio: 2/3` e `max-height: 16rem`, simile alle card di `/programmazione`.
+  - Desktop (`>=640px`): layout orizzontale mantenuto con immagine ingrandita a `7rem x 10.5rem` (da `4rem x 6rem`).
+- **Link a scheda film:** immagine e titolo sono ora cliccabili con `<a>` che naviga verso la scheda film con il cinema pre-selezionato (`/film/:id-:slug?cinema=:cinemaId`). Riutilizza `window.Routes.getPath` e `appendQuery` come in `programmazione.js`; `scheda-film.js` legge già il parametro `cinema=` per pre-selezionare il cinema.
+- **Hover:** `scale(1.04)` sull'immagine e colore oro sul titolo al passaggio del mouse.
+- **File modificati:** `frontend/CineBase.Web/wwwroot/js/pages/my-cinemas.js`, `frontend/CineBase.Web/wwwroot/css/styles.css`.
+
 ## 2026-06-02
 
 ### Changed - Blocco acquisto post orario spettacolo e visualizzazione show passati disabilitati

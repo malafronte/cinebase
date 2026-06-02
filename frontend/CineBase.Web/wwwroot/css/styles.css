@@ -1427,6 +1427,13 @@ img {
   transition: all 0.2s ease;
 }
 
+@media (max-width: 639px) {
+  .film-schedule-card {
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+}
+
 .film-schedule-card:hover {
   border-color: var(--brand-gold);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
@@ -1436,12 +1443,58 @@ img {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
 }
 
+.film-schedule-cover-link {
+  display: block;
+  flex-shrink: 0;
+  text-decoration: none;
+  overflow: hidden;
+  border-radius: 0.5rem;
+}
+
+@media (max-width: 639px) {
+  .film-schedule-cover-link {
+    width: 100%;
+  }
+}
+
 .film-schedule-cover {
   width: 4rem;
   height: 6rem;
   border-radius: 0.5rem;
   object-fit: cover;
   flex-shrink: 0;
+  transition: transform 0.3s ease;
+}
+
+@media (max-width: 639px) {
+  .film-schedule-cover {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 2 / 3;
+    max-height: 16rem;
+  }
+}
+
+@media (min-width: 640px) {
+  .film-schedule-cover {
+    width: 7rem;
+    height: 10.5rem;
+  }
+}
+
+.film-schedule-cover-link:hover .film-schedule-cover {
+  transform: scale(1.04);
+}
+
+.film-schedule-title-link {
+  display: block;
+  text-decoration: none;
+  color: inherit;
+}
+
+.film-schedule-title-link:hover h3,
+.film-schedule-title-link:hover {
+  color: var(--brand-gold);
 }
 
 /* ========================================================================

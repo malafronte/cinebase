@@ -23,6 +23,17 @@ Data aggiornamento: 2026-06-03
 - **File modificati:**
   - `frontend/CineBase.Web/wwwroot/css/styles.css`
 
+### UX — Card film nella pagina cinema: immagini più grandi e link verso scheda film
+- **Problema:** nella pagina dettaglio cinema (`/cinema/:id`), le immagini dei film nella programmazione erano molto piccole (`4rem x 6rem`, circa 64x96px), rendendo difficile riconoscere il poster. Inoltre, immagine e titolo non erano cliccabili.
+- **Soluzione:**
+  - **Mobile (`<640px`):** le card diventano verticali (`flex-direction: column`), l'immagine occupa l'intera larghezza della card con aspect-ratio `2/3` e `max-height: 16rem` — dimensioni analoghe alle card della pagina `/programmazione`.
+  - **Desktop (`>=640px`):** layout orizzontale mantenuto ma immagine ingrandita a `7rem x 10.5rem` (da `4rem x 6rem`).
+  - **Link a scheda film:** immagine e titolo sono ora cliccabili con un link `<a>` che porta alla scheda film con il cinema pre-selezionato (`/film/:id-:slug?cinema=:cinemaId`). Il meccanismo riusa lo stesso pattern di `programmazione.js` e integra con `scheda-film.js` che già legge il parametro `cinema=`.
+  - **Hover:** effetto `scale(1.04)` sull'immagine e colore oro sul titolo al passaggio del mouse.
+- **File modificati:**
+  - `frontend/CineBase.Web/wwwroot/js/pages/my-cinemas.js` (costruzione URL, `<a>` su cover e titolo)
+  - `frontend/CineBase.Web/wwwroot/css/styles.css` (responsive card, dimensioni immagine, stili link)
+
 ### Modifiche
 - `backend/FilmAPI/Model/PlatformSettings.cs`: +`ShowPurchaseLockMinutes`
 - `backend/FilmAPI/Endpoints/AdminSettingsEndpoints.cs`: campo in DTO + validazione

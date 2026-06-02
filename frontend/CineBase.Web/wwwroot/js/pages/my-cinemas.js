@@ -598,8 +598,15 @@ function renderSchedule() {
         showsContent.appendChild(gruppoWrapper);
       });
 
+    const filmPath = window.Routes?.getPath?.(window.Routes.NAMES.FILM_DETAIL, { id: film.id, title: film.titolo }) || `/film/${encodeURIComponent(film.id)}`;
+    const filmUrl = window.Routes?.appendQuery?.(filmPath, { cinema: cinemaId }) || `${filmPath}${cinemaId ? `?cinema=${encodeURIComponent(cinemaId)}` : ''}`;
+
     const card = document.createElement('div');
     card.className = 'film-schedule-card';
+
+    const coverLink = document.createElement('a');
+    coverLink.href = filmUrl;
+    coverLink.className = 'film-schedule-cover-link';
 
     const image = document.createElement('img');
     image.src = cover;
@@ -609,14 +616,20 @@ function renderSchedule() {
     image.decoding = 'async';
     image.fetchPriority = 'low';
     image.referrerPolicy = 'no-referrer';
+    coverLink.appendChild(image);
 
     const content = document.createElement('div');
     content.className = 'flex-1 min-w-0';
 
+    const titleLink = document.createElement('a');
+    titleLink.href = filmUrl;
+    titleLink.className = 'film-schedule-title-link';
+
     const title = document.createElement('h3');
     title.className = 'font-semibold text-lg text-brand-on-surface mb-1';
     title.textContent = film.titolo || 'Film';
-    content.appendChild(title);
+    titleLink.appendChild(title);
+    content.appendChild(titleLink);
 
     if (descrizione) {
       const collapsed = document.createElement('p');
@@ -638,7 +651,7 @@ function renderSchedule() {
     }
 
       content.appendChild(showsContent);
-    card.append(image, content);
+    card.append(coverLink, content);
     fragment.appendChild(card);
   });
 
