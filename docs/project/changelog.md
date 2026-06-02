@@ -2,6 +2,22 @@
 
 ## 2026-06-02
 
+### Changed - Seeder: scheduling dinamico basato sulla durata effettiva dei film
+
+- Riscritto l'algoritmo di generazione show: rimosso `GetDailySlots` con slot hardcodati, sostituito con loop iterativo che calcola la sequenza usando `durata_film + SHOW_PRESHOW_MINUTES + SHOW_INTERVAL_MINUTES + SHOW_TURNAROUND_MINUTES`. Ogni show ha spaziatura proporzionale alla durata reale del film, non più slot fissi.
+- Nuove env var configurabili: `SHOW_PRESHOW_MINUTES=15`, `SHOW_INTERVAL_MINUTES=15`, `SHOW_TURNAROUND_MINUTES=30`, propagate a `backend/.env.example`, `.env.docker.example`, `infra/azure/aca/00-variables.example.ps1` e `00-variables.ps1`.
+- **Fixed:** bug `TimeOnly` wrap-around a mezzanotte causava show fantasma alle prime ore del mattino (es. 03:37, 05:25) sovrapposti agli show di fine giornata. Sostituito `TimeOnly` con `DateTime` nel loop di scheduling per confronti lineari che non wrappano.
+- La durata lorda di pianificazione = `durata_film + 15min preshow + 15min interval + 30min turnaround`. La `DurataMinutiSnapshot` resta la durata TMDB reale.
+
+### Changed - Planner: show non pubblici differenziati in viola
+
+- `OccupiedSlotDTO` esteso con campo `IsPublished`; `GetOccupancyAsync` lo popola dal modello.
+- Frontend `getExistingOccupant` espone `isPublished`; `renderPlanGrids` usa sfondo viola (`bg-violet-100 dark:bg-violet-950/50`) e icona `fa-eye-slash` per gli slot occupati da show non pubblici, distinguendoli nettamente dai pubblicati (rosso, `fa-xmark`) e dai pianificati (oro, `fa-film`).
+
+### Fixed - Tabella admin shows: header disallineato
+
+- Aggiunta intestazione `Pubblicazione` mancante nel `<thead>` di `shows.html` e corretto `colspan` da 8 a 9 colonne. Le 9 colonne sono ora: ID, Film, Cinema, Sala, Tipologia, Inizio, Pubblicazione, Prezzo, Azioni.
+
 ### Completed - FASI 12.7, 12.8 e 12.9 chiuse a livello codice/test
 
 - **FASE 12.7 - UTC hardening:** introdotti `backend/FilmAPI/Services/UtcDateTime.cs` e `UtcDateTimeJsonConverter.cs`, registrata serializzazione JSON UTC esplicita in `backend/FilmAPI/Program.cs`, rimossi i `ToUniversalTime()` ambigui nei punti sensibili e riallineato il parsing frontend nei file già auditati (`settings.js`, `dashboard.js`).

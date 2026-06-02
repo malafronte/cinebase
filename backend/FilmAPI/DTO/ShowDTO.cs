@@ -86,6 +86,7 @@ public class OccupiedSlotDTO
     public DateTime StartAtUtc { get; set; }
     public DateTime EndAtUtc { get; set; }
     public string FilmTitolo { get; set; } = string.Empty;
+    public bool IsPublished { get; set; }
 }
 
 public class ShowOccupancyDTO

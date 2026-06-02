@@ -2,7 +2,20 @@
 
 Data aggiornamento: 2026-06-02
 
-## Completato in sessione 2026-06-02 — Chiusura implementativa FASI 12.7, 12.8, 12.9 e preparazione FASE 13 ACA
+## Completato in sessione 2026-06-02 — Seeder dinamico, planner viola e fix header tabella
+
+### Scheduling dinamico basato su durata film
+- Algoritmo `GetDailySlots` sostituito con loop iterativo che calcola spaziatura show in base a `durata_film + SHOW_PRESHOW_MINUTES + SHOW_INTERVAL_MINUTES + SHOW_TURNAROUND_MINUTES` (default 15+15+30). Parametri configurabili via env var propagate a tutti i file di configurazione.
+- **Fixed bug TimeOnly wrap-around:** `DateTime` al posto di `TimeOnly` per evitare wrap a mezzanotte che creava show fantasma sovrapposti.
+- Show totali passati da ~7,968 a ~41,859 con palinsesto pulito e zero sovrapposizioni verificate.
+
+### Planner: show non pubblici in viola
+- `OccupiedSlotDTO` + `GetOccupancyAsync` estesi con `IsPublished`. Frontend `renderPlanGrids` distingue gli slot occupati non pubblici con sfondo viola e icona `fa-eye-slash`.
+
+### Fix header tabella admin shows
+- Aggiunta colonna `Pubblicazione` nell'header e corretto `colspan` 8→9.
+
+### Chiusura implementativa FASI 12.7, 12.8, 12.9
 
 ### FASE 12.7 - Hardening contratto UTC date/time
 - **Backend UTC hardening:** introdotti `UtcDateTime.cs` e `UtcDateTimeJsonConverter.cs`, registrata serializzazione JSON UTC esplicita in `backend/FilmAPI/Program.cs`, rimossi i punti fragili basati su `ToUniversalTime()` ambiguo nei servizi più sensibili.

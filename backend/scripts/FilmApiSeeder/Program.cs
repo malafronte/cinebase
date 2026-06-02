@@ -1269,6 +1269,15 @@ internal static class Program
             ? parsed
             : 8.50m;
 
+        var rawPreshow = Environment.GetEnvironmentVariable("SHOW_PRESHOW_MINUTES");
+        var showPreshowMinutes = int.TryParse(rawPreshow, out var preshowParsed) && preshowParsed >= 0 ? preshowParsed : 15;
+
+        var rawInterval = Environment.GetEnvironmentVariable("SHOW_INTERVAL_MINUTES");
+        var showIntervalMinutes = int.TryParse(rawInterval, out var intervalParsed) && intervalParsed >= 0 ? intervalParsed : 15;
+
+        var rawTurnaround = Environment.GetEnvironmentVariable("SHOW_TURNAROUND_MINUTES");
+        var showTurnaroundMinutes = int.TryParse(rawTurnaround, out var turnaroundParsed) && turnaroundParsed >= 0 ? turnaroundParsed : 30;
+
         for (var cinemaIndex = 0; cinemaIndex < SeedCatalog.Cinemas.Count; cinemaIndex++)
         {
             var cinemaSeed = SeedCatalog.Cinemas[cinemaIndex];
@@ -1280,11 +1289,24 @@ internal static class Program
                 var date = startDate.AddDays(dayOffset);
                 foreach (var sala in sale.Where(s => s.IsAttiva))
                 {
-                    var slots = GetDailySlots(date, sala.TipoSala);
-                    for (var slotIndex = 0; slotIndex < slots.Count; slotIndex++)
+                    var weekend = date.DayOfWeek is DayOfWeek.Friday or DayOfWeek.Saturday or DayOfWeek.Sunday;
+                    var openingTime = weekend ? new TimeOnly(9, 30) : new TimeOnly(10, 0);
+                    var dayStart = date.ToDateTime(openingTime, DateTimeKind.Unspecified);
+                    var dayEnd = date.ToDateTime(new TimeOnly(23, 59), DateTimeKind.Unspecified);
+                    var currentSlot = dayStart;
+                    var slotIndex = 0;
+                    const int maxSlots = 20;
+
+                    while (slotIndex < maxSlots)
                     {
                         var film = PickFilm(scheduledFilms, sala.TipoSala, cinemaIndex, dayOffset, slotIndex, date);
-                        var startAtUtc = ConvertRomeLocalToUtc(date, slots[slotIndex]);
+                        var grossDuration = film.Film.Durata + showPreshowMinutes + showIntervalMinutes;
+                        var endTime = currentSlot.AddMinutes(grossDuration);
+
+                        if (endTime > dayEnd)
+                            break;
+
+                        var startAtUtc = TimeZoneInfo.ConvertTimeToUtc(currentSlot, RomeTimeZone);
 
                         var existing = existingShows.FirstOrDefault(s =>
                             s.CinemaId == cinema.Id &&
@@ -1310,6 +1332,9 @@ internal static class Program
                             ? DateTime.SpecifyKind(film.Film.DataRilascio.Value.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc)
                             : null;
                         touchedShows.Add(existing);
+
+                        currentSlot = endTime.AddMinutes(showTurnaroundMinutes);
+                        slotIndex++;
                     }
                 }
             }
@@ -1471,23 +1496,6 @@ internal static class Program
         await transaction.CommitAsync(cancellationToken);
     }
 
-    private static List<TimeOnly> GetDailySlots(DateOnly date, TipoSala tipoSala)
-    {
-        var weekend = date.DayOfWeek is DayOfWeek.Friday or DayOfWeek.Saturday or DayOfWeek.Sunday;
-        return tipoSala switch
-        {
-            TipoSala.ISENSE or TipoSala.XL => weekend
-                ? [new TimeOnly(10, 30), new TimeOnly(14, 15), new TimeOnly(18, 0), new TimeOnly(21, 45)]
-                : [new TimeOnly(15, 30), new TimeOnly(19, 15), new TimeOnly(22, 45)],
-            TipoSala.TreD => weekend
-                ? [new TimeOnly(11, 0), new TimeOnly(14, 45), new TimeOnly(18, 30), new TimeOnly(22, 0)]
-                : [new TimeOnly(16, 0), new TimeOnly(19, 45), new TimeOnly(23, 0)],
-            _ => weekend
-                ? [new TimeOnly(10, 45), new TimeOnly(14, 30), new TimeOnly(18, 15), new TimeOnly(21, 30)]
-                : [new TimeOnly(15, 15), new TimeOnly(19, 0), new TimeOnly(22, 15)]
-        };
-    }
-
     private static SeededFilm PickFilm(IReadOnlyList<SeededFilm> seededFilms, TipoSala tipoSala, int cinemaIndex, int dayOffset, int slotIndex, DateOnly scheduleDate)
     {
         var eligibleFilms = seededFilms
@@ -1597,12 +1605,6 @@ internal static class Program
                 layout.Add(new SeatSeed(settore, fila, posto, startX + posto - 1, posY, false));
             }
         }
-    }
-
-    private static DateTime ConvertRomeLocalToUtc(DateOnly date, TimeOnly time)
-    {
-        var local = date.ToDateTime(time, DateTimeKind.Unspecified);
-        return TimeZoneInfo.ConvertTimeToUtc(local, RomeTimeZone);
     }
 
     private static string ResolveNationality(string? placeOfBirth)

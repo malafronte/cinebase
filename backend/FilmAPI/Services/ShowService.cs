@@ -596,7 +596,8 @@ public class ShowService : IShowService
                 ShowId = s.Id,
                 StartAtUtc = UtcDateTime.EnsureUtc(s.StartAtUtc),
                 EndAtUtc = UtcDateTime.EnsureUtc(s.StartAtUtc.AddMinutes(s.DurataMinutiSnapshot)),
-                FilmTitolo = s.Film?.Titolo ?? string.Empty
+                FilmTitolo = s.Film?.Titolo ?? string.Empty,
+                IsPublished = s.IsPublished
             }).ToList()
         };
     }

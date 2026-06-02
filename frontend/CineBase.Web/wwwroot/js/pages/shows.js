@@ -1897,7 +1897,8 @@ function getExistingOccupant(salaId, date, time) {
         showId: occ.showId || occ.ShowId,
         filmTitolo: occ.filmTitolo || occ.FilmTitolo || 'Show sconosciuto',
         startAtUtc: occ.startAtUtc || occ.StartAtUtc,
-        endAtUtc: occ.endAtUtc || occ.EndAtUtc
+        endAtUtc: occ.endAtUtc || occ.EndAtUtc,
+        isPublished: occ.isPublished !== false
       };
     }
   }
@@ -2021,12 +2022,20 @@ function renderPlanGrids() {
         } else if (occupied) {
           const occupant = getExistingOccupant(salaId, date, time);
           if (occupant) {
-            cell.className += ' bg-red-100 dark:bg-red-950/40 cursor-pointer hover:bg-red-200 dark:hover:bg-red-900/60';
+            const isUnpublished = !occupant.isPublished;
+            if (isUnpublished) {
+              cell.className += ' bg-violet-100 dark:bg-violet-950/50 cursor-pointer hover:bg-violet-200 dark:hover:bg-violet-900/60';
+            } else {
+              cell.className += ' bg-red-100 dark:bg-red-950/40 cursor-pointer hover:bg-red-200 dark:hover:bg-red-900/60';
+            }
             const startLabel = formatTime(occupant.startAtUtc);
             const endLabel = formatTime(occupant.endAtUtc);
-            cell.title = `${occupant.filmTitolo} (${startLabel}-${endLabel}). Clicca per cancellare e liberare lo slot.`;
+            const unpublishedLabel = isUnpublished ? ' [NON PUBBLICO]' : '';
+            cell.title = `${occupant.filmTitolo} (${startLabel}-${endLabel})${unpublishedLabel}. Clicca per cancellare e liberare lo slot.`;
             const icon = document.createElement('i');
-            icon.className = 'fa-solid fa-xmark text-red-400 dark:text-red-500/60 text-xs';
+            icon.className = isUnpublished
+              ? 'fa-solid fa-eye-slash text-violet-500 dark:text-violet-400 text-xs'
+              : 'fa-solid fa-xmark text-red-400 dark:text-red-500/60 text-xs';
             cell.appendChild(icon);
             cell.addEventListener('click', () => {
               openPlannerConfirmModal(

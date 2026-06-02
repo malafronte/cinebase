@@ -94,6 +94,13 @@ $JWT_SECRET = ""
 $SEED_SOURCE_MODE = "snapshot"
 
 # =============================================================================
+# SCHEDULING SHOW - Parametri palinsesto automatico (seeder)
+# =============================================================================
+$SHOW_PRESHOW_MINUTES = "15"
+$SHOW_INTERVAL_MINUTES = "15"
+$SHOW_TURNAROUND_MINUTES = "30"
+
+# =============================================================================
 # CLEANUP (FASE 12)
 # =============================================================================
 $HOLD_CLEANUP_INTERVAL_MINUTES = "5"
