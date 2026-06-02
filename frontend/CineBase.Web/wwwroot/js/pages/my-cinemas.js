@@ -598,8 +598,9 @@ function renderSchedule() {
         showsContent.appendChild(gruppoWrapper);
       });
 
-    const filmPath = window.Routes?.getPath?.(window.Routes.NAMES.FILM_DETAIL, { id: film.id, title: film.titolo }) || `/film/${encodeURIComponent(film.id)}`;
-    const filmUrl = window.Routes?.appendQuery?.(filmPath, { cinema: cinemaId }) || `${filmPath}${cinemaId ? `?cinema=${encodeURIComponent(cinemaId)}` : ''}`;
+    const filmId = film.filmId ?? film.id;
+    const filmPath = window.Routes?.getPath?.(window.Routes.NAMES.FILM_DETAIL, { id: filmId, title: film.titolo }) || `/film/${encodeURIComponent(filmId)}`;
+    const filmUrl = window.Routes?.appendQuery?.(filmPath, { cinema: cinemaId }) || `${filmPath}${cinemaId ? `?cinema=${encodeURIComponent(cinemaId)}` : ''}`;}
 
     const card = document.createElement('div');
     card.className = 'film-schedule-card';

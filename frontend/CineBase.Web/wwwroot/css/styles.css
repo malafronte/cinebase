@@ -1454,6 +1454,8 @@ img {
 @media (max-width: 639px) {
   .film-schedule-cover-link {
     width: 100%;
+    aspect-ratio: 2 / 3;
+    max-height: 16rem;
   }
 }
 
@@ -1469,9 +1471,7 @@ img {
 @media (max-width: 639px) {
   .film-schedule-cover {
     width: 100%;
-    height: auto;
-    aspect-ratio: 2 / 3;
-    max-height: 16rem;
+    height: 100%;
   }
 }
 
