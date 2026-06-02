@@ -811,8 +811,16 @@ internal static class Program
             .Distinct()
             .ToHashSetAsync(cancellationToken);
 
+        var filmsWithActiveShows = await dbContext.Shows
+            .Where(s => filmIds.Contains(s.FilmId) && s.State != ShowState.Cancelled)
+            .Select(s => s.FilmId)
+            .Distinct()
+            .ToHashSetAsync(cancellationToken);
+
         var eligibleComingSoonFilms = seededFilms
             .Where(f => !protectedFilmIds.Contains(f.Film.Id))
+            .Where(f => !filmsWithActiveShows.Contains(f.Film.Id))
+            .Where(f => f.Film.DataRilascio != DateOnly.MinValue)
             .OrderByDescending(f => f.Film.DataRilascio ?? DateOnly.MinValue)
             .ThenBy(f => f.Film.Titolo)
             .ToList();
@@ -859,18 +867,8 @@ internal static class Program
         DateOnly startDate,
         CancellationToken cancellationToken)
     {
-        var inArrivoIds = seededFilms
-            .Where(f => f.Film.Stato == FilmStatus.InArrivo)
-            .Select(f => f.Film.Id)
-            .ToHashSet();
-
-        if (inArrivoIds.Count == 0)
-        {
-            return seededFilms;
-        }
-
         var graduatingFilms = await dbContext.Films
-            .Where(f => inArrivoIds.Contains(f.Id) && f.DataRilascio.HasValue && f.DataRilascio.Value <= startDate)
+            .Where(f => f.Stato == FilmStatus.InArrivo && f.DataRilascio.HasValue && f.DataRilascio.Value <= startDate)
             .ToListAsync(cancellationToken);
 
         if (graduatingFilms.Count == 0)
@@ -898,6 +896,19 @@ internal static class Program
             else
             {
                 graduated.Add(seededFilm);
+            }
+        }
+
+        foreach (var id in graduatingIds)
+        {
+            if (!seededFilms.Any(f => f.Film.Id == id))
+            {
+                var film = graduatingFilms.First(f => f.Id == id);
+                var categories = film.FilmCategorie
+                    .Select(fc => fc.Categoria?.Nome ?? string.Empty)
+                    .Where(n => !string.IsNullOrWhiteSpace(n))
+                    .ToList();
+                graduated.Add(new SeededFilm(film, categories, IsComingSoonOnly: false));
             }
         }
 
