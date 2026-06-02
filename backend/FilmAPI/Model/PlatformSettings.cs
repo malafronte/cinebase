@@ -25,5 +25,7 @@ public class PlatformSettings
 
     public int RegistiRecentiGiorni { get; set; } = 30;
 
+    public int ShowPurchaseLockMinutes { get; set; } = 0;
+
     public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;
 }

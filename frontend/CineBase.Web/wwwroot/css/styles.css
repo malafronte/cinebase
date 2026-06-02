@@ -1347,6 +1347,15 @@ img {
   background: var(--brand-surface-container);
 }
 
+.show-time-btn--past,
+.show-time-btn--past:hover {
+  opacity: 0.4;
+  cursor: not-allowed;
+  border-color: var(--brand-outline-variant);
+  background: var(--brand-surface-container-lowest);
+  color: var(--brand-on-surface-variant);
+}
+
 .show-time-btn .sala-badge {
   font-size: 0.6rem;
   font-weight: 500;

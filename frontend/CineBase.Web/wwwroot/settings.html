@@ -62,6 +62,17 @@
         </div>
 
         <div>
+          <label for="settings-lock-minutes" class="block text-sm font-medium text-brand-on-surface mb-1">
+            Blocco acquisto post inizio show (minuti)
+          </label>
+          <input id="settings-lock-minutes" type="number" step="1" min="0" max="120"
+            class="ghost-input w-full px-4 py-2"
+            placeholder="0"
+            title="Minuti dopo l'inizio dello spettacolo in cui l'acquisto è ancora consentito. 0 = blocco immediato.">
+          <p class="text-xs text-brand-on-surface-variant mt-1">Es: 30 = acquisto consentito fino a 30 minuti dopo l'inizio. 0 = blocco immediato all'orario di inizio.</p>
+        </div>
+
+        <div>
           <label for="settings-vip-pct" class="block text-sm font-medium text-brand-on-surface mb-1">
             Sovrapprezzo VIP (%)
           </label>

@@ -20,6 +20,16 @@ public class SeatHoldService : ISeatHoldService
         _holdTtl = TimeSpan.FromMinutes(holdTtlMinutes);
     }
 
+    private async Task ValidateShowNotLockedAsync(Show show)
+    {
+        var settings = await _db.PlatformSettings.FindAsync(1);
+        var lockMinutes = settings?.ShowPurchaseLockMinutes ?? 0;
+        var now = DateTime.UtcNow;
+        var lockAfter = show.StartAtUtc.AddMinutes(lockMinutes);
+        if (now > lockAfter)
+            throw new InvalidOperationException("Lo spettacolo non è più acquistabile.");
+    }
+
     public async Task<SeatMapDTO> GetSeatMapAsync(int showId, int userId)
     {
         var now = DateTime.UtcNow;
@@ -54,6 +64,8 @@ public class SeatHoldService : ISeatHoldService
 
         if (show.Film.Stato == FilmStatus.FuoriCartellone)
             throw new InvalidOperationException("Questo film non è più in cartellone.");
+
+        await ValidateShowNotLockedAsync(show);
 
         var posti = await _db.SalaPosti
             .Where(p => p.SalaId == show.SalaId && p.IsAttivo)
@@ -190,6 +202,8 @@ public class SeatHoldService : ISeatHoldService
 
         if (show.Film.Stato == FilmStatus.FuoriCartellone)
             throw new InvalidOperationException("Questo film non è più in cartellone.");
+
+        await ValidateShowNotLockedAsync(show);
 
         var existingUserHolds = await _db.ShowPostiStato
             .Where(sps => sps.ShowId == showId

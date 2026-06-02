@@ -136,6 +136,7 @@ public class DataSeeder
             VipSurchargePercent = 20m,
             AccessDiscountPercent = 20m,
             RegistiRecentiGiorni = 30,
+            ShowPurchaseLockMinutes = 0,
             UpdatedAtUtc = DateTime.UtcNow
         };
 

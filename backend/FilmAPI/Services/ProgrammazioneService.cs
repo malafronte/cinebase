@@ -340,6 +340,7 @@ public class ProgrammazioneService : IProgrammazioneService
         var targetDate = date ?? DateOnly.FromDateTime(DateTime.UtcNow);
         var dayStartUtc = UtcDateTime.StartOfDayUtc(targetDate);
         var dayEndUtc = UtcDateTime.StartOfDayUtc(targetDate.AddDays(1));
+        var nowUtc = DateTime.UtcNow;
 
         var shows = await _context.Shows
             .Include(s => s.Film)
@@ -390,7 +391,8 @@ public class ProgrammazioneService : IProgrammazioneService
                             StartAtUtc = UtcDateTime.EnsureUtc(s.StartAtUtc),
                             SalaId = s.SalaId,
                             SalaNome = s.Sala!.Nome,
-                            SalaNumeroProgressivo = s.Sala.NumeroProgressivo
+                            SalaNumeroProgressivo = s.Sala.NumeroProgressivo,
+                            IsPast = s.StartAtUtc < nowUtc
                         })
                         .ToList()
                 };

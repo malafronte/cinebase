@@ -92,7 +92,9 @@ public class TicketIntegrationTests : IClassFixture<CustomWebApplicationFactory>
         Assert.Contains("Prezzo base: 10,00 EUR", fullText);
         Assert.Contains("Supplemento: 1,50 EUR", fullText);
         Assert.Contains("Totale: 11,50 EUR", fullText);
-        Assert.Contains("Data e ora show: 12/05/2026 20:15", fullText);
+
+        var expectedShowDate = DateTime.UtcNow.AddDays(30).ToLocalTime().ToString("dd/MM/yyyy HH:mm");
+        Assert.Contains($"Data e ora show: {expectedShowDate}", fullText);
         Assert.Contains("URL validazione:", fullText);
     }
 
@@ -284,7 +286,7 @@ public class TicketIntegrationTests : IClassFixture<CustomWebApplicationFactory>
             CinemaId = cinema.Id,
             SalaId = sala.Id,
             FilmId = film.Id,
-            StartAtUtc = new DateTime(2026, 5, 12, 18, 15, 0, DateTimeKind.Utc),
+            StartAtUtc = DateTime.UtcNow.AddDays(30),
             DurataMinutiSnapshot = 120,
             PrezzoBase = 10m,
             SupplementoSala = 0m
@@ -391,7 +393,7 @@ public class TicketIntegrationTests : IClassFixture<CustomWebApplicationFactory>
             CinemaId = cinema.Id,
             SalaId = sala.Id,
             FilmId = film.Id,
-            StartAtUtc = new DateTime(2026, 5, 12, 18, 15, 0, DateTimeKind.Utc),
+            StartAtUtc = DateTime.UtcNow.AddDays(30),
             DurataMinutiSnapshot = 120,
             PrezzoBase = 10m,
             SupplementoSala = 1.5m

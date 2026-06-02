@@ -24,7 +24,8 @@ public static class CheckoutEndpoints
                 var seatMap = await service.GetSeatMapAsync(showId, userId);
                 return Results.Ok(seatMap);
             }
-            catch (InvalidOperationException ex) when (ex.Message.Contains("non è più attiva"))
+            catch (InvalidOperationException ex) when (ex.Message.Contains("non è più attiva")
+                || ex.Message.Contains("non è più acquistabile"))
             {
                 return Results.Problem(statusCode: StatusCodes.Status410Gone, detail: ex.Message);
             }
@@ -56,7 +57,8 @@ public static class CheckoutEndpoints
             {
                 return Results.BadRequest(ex.Message);
             }
-            catch (InvalidOperationException ex) when (ex.Message.Contains("non è più attiva"))
+            catch (InvalidOperationException ex) when (ex.Message.Contains("non è più attiva")
+                || ex.Message.Contains("non è più acquistabile"))
             {
                 return Results.Problem(statusCode: StatusCodes.Status410Gone, detail: ex.Message);
             }

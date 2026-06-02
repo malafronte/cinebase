@@ -29,12 +29,16 @@ public static class AdminSettingsEndpoints
             if (dto.AccessDiscountPercent < 0 || dto.AccessDiscountPercent > 100)
                 return Results.BadRequest(new { error = "La percentuale Access deve essere compresa tra 0 e 100." });
 
+            if (dto.ShowPurchaseLockMinutes < 0 || dto.ShowPurchaseLockMinutes > 120)
+                return Results.BadRequest(new { error = "Il blocco acquisto deve essere compreso tra 0 e 120 minuti." });
+
             var settings = await service.UpdateAsync(new PlatformSettings
             {
                 DefaultBaseTicketPrice = dto.DefaultBaseTicketPrice,
                 DefaultBufferMinutes = dto.DefaultBufferMinutes,
                 VipSurchargePercent = dto.VipSurchargePercent,
-                AccessDiscountPercent = dto.AccessDiscountPercent
+                AccessDiscountPercent = dto.AccessDiscountPercent,
+                ShowPurchaseLockMinutes = dto.ShowPurchaseLockMinutes
             });
 
             return Results.Ok(settings);
@@ -46,5 +50,6 @@ public record UpdatePlatformSettingsDTO(
     decimal DefaultBaseTicketPrice,
     int DefaultBufferMinutes,
     decimal VipSurchargePercent,
-    decimal AccessDiscountPercent
+    decimal AccessDiscountPercent,
+    int ShowPurchaseLockMinutes
 );

@@ -753,6 +753,9 @@ namespace FilmAPI.Migrations
                     b.Property<int>("RegistiRecentiGiorni")
                         .HasColumnType("int");
 
+                    b.Property<int>("ShowPurchaseLockMinutes")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("UpdatedAtUtc")
                         .HasColumnType("datetime(6)");
 

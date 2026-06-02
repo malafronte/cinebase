@@ -779,6 +779,12 @@ function renderTimeButton(time, show, showSalaBadge = false) {
   button.type = 'button';
   button.appendChild(document.createTextNode(time));
 
+  if (show.isPast) {
+    button.disabled = true;
+    button.classList.add('show-time-btn--past');
+    button.title = 'Spettacolo già iniziato';
+  }
+
   if (showSalaBadge) {
     const badge = document.createElement('span');
     badge.className = 'sala-badge';

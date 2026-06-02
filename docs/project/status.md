@@ -1,6 +1,37 @@
 # Stato Progetto
 
-Data aggiornamento: 2026-06-02
+Data aggiornamento: 2026-06-03
+
+## Completato in sessione 2026-06-03 — Blocco acquisto post orario e visualizzazione spettacoli passati
+
+### Spettacoli passati visibili ma disabilitati + soglia acquisto configurabile
+- **Problema:** la pagina di programmazione cinema mostrava anche spettacoli già passati come acquistabili, aprendo la prenotazione posti senza alcun controllo.
+- **Soluzione:** gli show già iniziati restano visibili nella programmazione ma appaiono disabilitati con stile grigio e `cursor: not-allowed`. Lato backend, il `SeatHoldService` rifiuta le richieste di prenotazione se lo show ha superato la soglia di `ShowPurchaseLockMinutes`.
+- `CinemaScheduleShowItemDTO`: aggiunto `bool IsPast` calcolato da `ProgrammazioneService.GetCinemaScheduleAsync` (il backend continua a restituire tutti gli show della giornata).
+- `SeatHoldService.ValidateShowNotLockedAsync()`: interroga `PlatformSettings.ShowPurchaseLockMinutes` e blocca con 410 Gone se `nowUtc > startAtUtc + soglia`.
+- `PlatformSettings`: nuova colonna `ShowPurchaseLockMinutes` (default 0, range 0-120).
+- Admin settings (`/admin/settings`): nuovo input "Blocco acquisto post inizio show (minuti)"; validazione backend e frontend.
+- Frontend `renderTimeButton()` in `my-cinemas.js` e `scheda-film.js`: se `show.isPast`, bottone `disabled + show-time-btn--past`.
+- CSS: classe `.show-time-btn--past` (opacità 0.4, cursor not-allowed).
+- Migrazione EF: `AddShowPurchaseLockMinutes`.
+- Test: **632/632 PASS** — date dei test adattate a future per evitare il nuovo blocco.
+
+### Modifiche
+- `backend/FilmAPI/Model/PlatformSettings.cs`: +`ShowPurchaseLockMinutes`
+- `backend/FilmAPI/Endpoints/AdminSettingsEndpoints.cs`: campo in DTO + validazione
+- `backend/FilmAPI/Services/PlatformSettingsService.cs`: assegnazione in `UpdateAsync`
+- `backend/FilmAPI/Data/DataSeeder.cs`: default 0
+- `backend/FilmAPI/DTO/ProgrammazioneDTO.cs`: +`IsPast` in `CinemaScheduleShowItemDTO`
+- `backend/FilmAPI/Services/ProgrammazioneService.cs`: calcolo `IsPast` con `nowUtc`
+- `backend/FilmAPI/Services/SeatHoldService.cs`: `ValidateShowNotLockedAsync` + chiamate in `GetSeatMapAsync` e `CreateHoldAsync`
+- `backend/FilmAPI/Endpoints/CheckoutEndpoints.cs`: 410 per "non è più acquistabile"
+- `backend/FilmAPI/Migrations/20260602185805_AddShowPurchaseLockMinutes.cs`: nuova migrazione
+- `tests/backend/Integration/TicketIntegrationTests.cs`: date show future, asserzione dinamica
+- `frontend/CineBase.Web/wwwroot/js/pages/my-cinemas.js`: disable past buttons
+- `frontend/CineBase.Web/wwwroot/js/pages/scheda-film.js`: disable past buttons
+- `frontend/CineBase.Web/wwwroot/css/styles.css`: `.show-time-btn--past`
+- `frontend/CineBase.Web/wwwroot/settings.html`: nuovo input lock minutes
+- `frontend/CineBase.Web/wwwroot/js/pages/settings.js`: read/write/validate `showPurchaseLockMinutes`
 
 ## Completato in sessione 2026-06-02 — Stripe checkout con carrello itemizzato
 

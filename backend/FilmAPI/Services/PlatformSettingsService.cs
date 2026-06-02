@@ -37,6 +37,7 @@ public class PlatformSettingsService : IPlatformSettingsService
         settings.DefaultBufferMinutes = updated.DefaultBufferMinutes;
         settings.VipSurchargePercent = updated.VipSurchargePercent;
         settings.AccessDiscountPercent = updated.AccessDiscountPercent;
+        settings.ShowPurchaseLockMinutes = updated.ShowPurchaseLockMinutes;
         settings.UpdatedAtUtc = DateTime.UtcNow;
 
         await _context.SaveChangesAsync();

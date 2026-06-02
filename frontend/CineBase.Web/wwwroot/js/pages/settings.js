@@ -6,6 +6,7 @@
     var bufferInput = document.getElementById('settings-buffer');
     var vipInput = document.getElementById('settings-vip-pct');
     var accessInput = document.getElementById('settings-access-pct');
+    var lockInput = document.getElementById('settings-lock-minutes');
     var updatedAtEl = document.getElementById('settings-updated-at');
 
     try {
@@ -15,6 +16,7 @@
       if (bufferInput) bufferInput.value = settings.defaultBufferMinutes ?? 15;
       if (vipInput) vipInput.value = settings.vipSurchargePercent ?? 20;
       if (accessInput) accessInput.value = settings.accessDiscountPercent ?? 20;
+      if (lockInput) lockInput.value = settings.showPurchaseLockMinutes ?? 0;
 
       if (updatedAtEl && settings.updatedAtUtc) {
         var date = parseUtcDateTime(settings.updatedAtUtc);
@@ -32,7 +34,8 @@
       defaultBaseTicketPrice: parseFloat(document.getElementById('settings-ticket-price')?.value || 0),
       defaultBufferMinutes: parseInt(document.getElementById('settings-buffer')?.value || 0, 10),
       vipSurchargePercent: parseFloat(document.getElementById('settings-vip-pct')?.value || 0),
-      accessDiscountPercent: parseFloat(document.getElementById('settings-access-pct')?.value || 0)
+      accessDiscountPercent: parseFloat(document.getElementById('settings-access-pct')?.value || 0),
+      showPurchaseLockMinutes: parseInt(document.getElementById('settings-lock-minutes')?.value || 0, 10)
     };
   }
 
@@ -51,6 +54,10 @@
     }
     if (values.accessDiscountPercent < 0 || values.accessDiscountPercent > 100) {
       showToast('La percentuale Access deve essere compresa tra 0 e 100.', 'error');
+      return false;
+    }
+    if (values.showPurchaseLockMinutes < 0 || values.showPurchaseLockMinutes > 120) {
+      showToast('Il blocco acquisto deve essere compreso tra 0 e 120 minuti.', 'error');
       return false;
     }
     return true;

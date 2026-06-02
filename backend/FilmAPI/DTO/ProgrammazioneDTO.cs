@@ -109,6 +109,7 @@ public class CinemaScheduleShowItemDTO
     public int SalaId { get; set; }
     public string? SalaNome { get; set; }
     public int SalaNumeroProgressivo { get; set; }
+    public bool IsPast { get; set; }
 }
 
 public class CinemaSintesiDTO

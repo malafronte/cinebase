@@ -2,6 +2,18 @@
 
 ## 2026-06-02
 
+### Changed - Blocco acquisto post orario spettacolo e visualizzazione show passati disabilitati
+
+- **`PlatformSettings`**: nuova colonna `ShowPurchaseLockMinutes` (default 0, range 0-120) configurabile da `/admin/settings`. Determina per quanti minuti dopo l'inizio dello show l'acquisto è ancora consentito.
+- **`SeatHoldService.ValidateShowNotLockedAsync()`**: rifiuta richieste di prenotazione (410 Gone) se `nowUtc > startAtUtc + ShowPurchaseLockMinutes`. Applicato in `GetSeatMapAsync` e `CreateHoldAsync`.
+- **`CheckoutEndpoints`**: riconosce eccezione "non è più acquistabile" come 410 Gone.
+- **`CinemaScheduleShowItemDTO`**: aggiunto `IsPast` calcolato da `GetCinemaScheduleAsync` senza filtrare gli show (restano visibili ma disabilitati).
+- **Frontend `my-cinemas.js` e `scheda-film.js`**: `renderTimeButton()` disabilita i bottoni con classe `.show-time-btn--past` se `isPast === true`.
+- **CSS `.show-time-btn--past`**: opacity 0.4, cursor not-allowed, nessun hover.
+- **Admin settings**: nuovo input "Blocco acquisto post inizio show (minuti)" con validazione 0-120.
+- **Migrazione EF**: `20260602185805_AddShowPurchaseLockMinutes`.
+- **Test**: **632/632 PASS** — `TicketIntegrationTests` adattato con date future e asserzione dinamica.
+
 ### Changed - Stripe checkout: carrello itemizzato con dettaglio singoli biglietti
 
 - **`StripeGateway.cs`**: nuova classe `StripeLineItemData` (`Name`, `Description`, `UnitAmount`, `Quantity`); `StripeCreateCheckoutSessionRequest` esteso con `List<StripeLineItemData>? LineItems` opzionale; metodo `BuildLineItems()` che invia line item multipli se la lista è popolata, altrimenti fallback al singolo aggregato.
