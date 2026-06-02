@@ -226,7 +226,7 @@ $yamlContent = $yamlContent.Replace('${API_BASE_URL}', $API_BASE_URL)
 $yamlContent = $yamlContent.Replace('${MEDIA_BASE_URL}', $MEDIA_BASE_URL)
 $yamlContent = $yamlContent.Replace('${SHOW_DISCLAIMER}', $SHOW_DISCLAIMER)
 
-$yamlContent | Set-Content -LiteralPath $YAML_GENERATED -Encoding utf8
+[System.IO.File]::WriteAllText($YAML_GENERATED, $yamlContent, [System.Text.UTF8Encoding]::new($false))
 Write-Info "YAML cinebase-web generato: $YAML_GENERATED"
 
 # =============================================================================

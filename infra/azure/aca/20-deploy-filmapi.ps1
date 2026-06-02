@@ -407,7 +407,7 @@ $yamlContent = $yamlContent.Replace('${MICROSOFT_OAUTH_REDIRECT_URI}', $MICROSOF
 $yamlContent = $yamlContent.Replace('${MICROSOFT_AUTHORITY}', $MICROSOFT_AUTHORITY)
 $yamlContent = $yamlContent.Replace('${PENDING_ORDER_MAX_AGE_MINUTES}', $PENDING_ORDER_MAX_AGE_MINUTES)
 
-$yamlContent | Set-Content -LiteralPath $YAML_FILMAPI_GENERATED -Encoding utf8
+[System.IO.File]::WriteAllText($YAML_FILMAPI_GENERATED, $yamlContent, [System.Text.UTF8Encoding]::new($false))
 Write-Info "YAML filmapi generato: $YAML_FILMAPI_GENERATED"
 
 # =============================================================================
@@ -432,7 +432,7 @@ $yamlSeederContent = $yamlSeederContent.Replace('${SHOW_PRESHOW_MINUTES}', $SHOW
 $yamlSeederContent = $yamlSeederContent.Replace('${SHOW_INTERVAL_MINUTES}', $SHOW_INTERVAL_MINUTES)
 $yamlSeederContent = $yamlSeederContent.Replace('${SHOW_TURNAROUND_MINUTES}', $SHOW_TURNAROUND_MINUTES)
 
-$yamlSeederContent | Set-Content -LiteralPath $YAML_SEEDER_GENERATED -Encoding utf8
+[System.IO.File]::WriteAllText($YAML_SEEDER_GENERATED, $yamlSeederContent, [System.Text.UTF8Encoding]::new($false))
 Write-Info "YAML seeder generato: $YAML_SEEDER_GENERATED"
 
 # =============================================================================
