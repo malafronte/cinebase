@@ -1140,6 +1140,18 @@ docker compose --env-file ".env.docker.example" --env-file ".env.docker" run --r
 
 Aggiunge programmazione senza cancellare dati esistenti. I film `InArrivo` vengono graduati a `InCartellone` e nuovi `InArrivo` vengono selezionati dalla riserva. Se la riserva offline (80 film snapshot) è esaurita, il seeder tenta il recupero da TMDB.
 
+Gli show per film `InArrivo` vengono creati con `IsPublished = false` e `PublishAtUtc = DataRilascio`; il `CatalogLifecycleService` del backend li auto-pubblica alla data di rilascio. Dopo la graduation, i nuovi show nel periodo append vengono creati con `IsPublished = true`.
+
+La generazione show usa un algoritmo dinamico basato sulla durata reale del film, non più slot fissi. I parametri di scheduling sono configurabili via env var:
+
+| Variabile | Default | Descrizione |
+|---|---|---|
+| `SHOW_PRESHOW_MINUTES` | `15` | Minuti pre-show (pubblicità/trailer) prima del film |
+| `SHOW_INTERVAL_MINUTES` | `15` | Minuti di intervallo (pausa tra primo e secondo tempo) |
+| `SHOW_TURNAROUND_MINUTES` | `30` | Minuti di buffer pulizia sala tra show successivi |
+
+La durata lorda di pianificazione = `durata_film + preshow + interval`, con `turnaround` come buffer tra uno show e il successivo. `DurataMinutiSnapshot` persiste la durata TMDB reale a fini di consultazione.
+
 ### 11.9.4 Seed da data personalizzata
 
 ```bash

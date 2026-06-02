@@ -876,11 +876,17 @@ curl -s https://api.cinebase.it/api/health/ready
 
 **Come funziona l'append mode:**
 
-1. **Graduation**: i film `InArrivo` con `DataRilascio <= startDate` vengono promossi a `InCartellone` e ricevono show nel nuovo intervallo di date.
+1. **Graduation**: i film `InArrivo` con `DataRilascio <= startDate` vengono promossi a `InCartellone` e ricevono show nel nuovo intervallo di date. La loro esclusione da future selezioni `InArrivo` è garantita dalla presenza di show attivi.
 2. **Nuovi InArrivo**: vengono selezionati fino a 8 nuovi film `InArrivo` dalla riserva offline (i film dello snapshot non ancora ciclati).
 3. **Esaurimento riserva**: quando tutti gli 80 film dello snapshot hanno già avuto show, la riserva è esaurita.
 4. **Arricchimento TMDB**: se `TMDB_BEARER_TOKEN` è configurato sul job ACA, il seeder recupera automaticamente nuovi film da TMDB (con titoli e descrizioni in italiano) e li aggiunge come `InArrivo`.
 5. **Senza TMDB**: se il token non è disponibile, il seeder avvisa che la riserva è esaurita ("Riserva offline esaurita. Per arricchire il catalogo, esegui con TMDB_BEARER_TOKEN"). L'append prosegue comunque, ma senza nuovi film `InArrivo`.
+
+**Scheduling dinamico e pubblicazione show:**
+
+- La generazione show usa un algoritmo iterativo basato sulla durata reale del film: ogni show occupa `durata_film + SHOW_PRESHOW_MINUTES + SHOW_INTERVAL_MINUTES` minuti, con `SHOW_TURNAROUND_MINUTES` di buffer tra show. Non più slot fissi 3/4 al giorno.
+- Le env var `SHOW_PRESHOW_MINUTES` (default 15), `SHOW_INTERVAL_MINUTES` (15) e `SHOW_TURNAROUND_MINUTES` (30) sono configurabili e devono essere propagate al job seeder su ACA.
+- Gli show per film `InArrivo` vengono creati con `IsPublished = false` e `PublishAtUtc = DataRilascio`; il `CatalogLifecycleService` del backend li auto-pubblica alla data di rilascio. Dopo la graduation, i nuovi show nel periodo append hanno `IsPublished = true`.
 
 **Verifica del comportamento:**
 

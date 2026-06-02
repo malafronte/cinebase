@@ -48,6 +48,20 @@
 - Eseguito smoke browser containerizzato con `docker-compose.e2e.yml` e runner Playwright; esito `docker-compose.smoke.spec.cjs` **1/1 PASS**.
 - Al termine, lo stack locale è stato riportato alla topologia standard con `.env.docker.example` + `.env.docker`.
 
+### Changed - Documentazione allineata a codice attuale (seeder dinamico + IsPublished)
+
+- **`README.md` (seeder):** corretto meccanismo di esclusione graduation (`filmsWithActiveShows`, non `DateOnly.MinValue`); sostituita descrizione generazione show da slot fissi a scheduling dinamico; aggiunte env var `SHOW_PRESHOW_MINUTES`, `SHOW_INTERVAL_MINUTES`, `SHOW_TURNAROUND_MINUTES` nella tabella; aggiornata stima show `~6000+` → `~9000+`; documentato comportamento `IsPublished`/`PublishAtUtc` per film InArrivo.
+- **`TutorialCicloSviluppoDeployACASenzaCICD.md` sezione 13.10:** aggiunta descrizione scheduling dinamico, env var show e comportamento `IsPublished` durante append.
+- **`TutorialDebugESviluppoContainerizzatoConVSCode.md` sezione 11.9:** aggiunta tabella env var scheduling e descrizione `IsPublished`/`PublishAtUtc` in append mode.
+
+### Verified - Append mode test locale multi-step
+
+- Seed iniziale (28gg): 80 film (72 InCartellone + 8 InArrivo), 9 329 show.
+- Simulato acquisto (ordine + biglietto).
+- Append #1 (+2 settimane): 8 film graduati, 0 nuovi InArrivo (riserva offline esaurita), auto-detect 30/06 corretto, ordine/biglietto preservati.
+- Append #2 (+1 settimana): 0 da graduare, warning riserva esaurita con invito TMDB, auto-detect 14/07 corretto.
+- Verificata continuità show senza gap ai confini delle date; `IsPublished=0` sugli show ex-InArrivo con `PublishAtUtc` futuro corretti.
+
 ### Planned - Nuova roadmap post-FASE 12.6: hardening UTC e lifecycle film/show
 
 - Aggiornato `docs/project/dev_iteration/6/PianoDiLavoro.md` introducendo tre nuove fasi prima della `FASE 13` finale:

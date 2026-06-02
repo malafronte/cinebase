@@ -45,6 +45,17 @@ Data aggiornamento: 2026-06-02
 - **Smoke browser containerizzato:** eseguito stack `docker-compose.e2e.yml` + runner Playwright containerizzato; smoke `docker-compose.smoke.spec.cjs` passato con esito **1/1 PASS**.
 - **Ripristino finale:** riportato lo stack alla topologia standard locale con `.env.docker.example` + `.env.docker`, nuovamente healthy dopo il test E2E.
 
+### Documentazione allineata a codice attuale (seeder dinamico + IsPublished)
+- **`README.md` (seeder):** corretto meccanismo esclusione graduation; sostituita descrizione generazione show (slot fissi → scheduling dinamico); aggiunte env var `SHOW_PRESHOW_MINUTES`, `SHOW_INTERVAL_MINUTES`, `SHOW_TURNAROUND_MINUTES`; aggiornata stima show; documentato `IsPublished`/`PublishAtUtc` per film InArrivo.
+- **`TutorialCicloSviluppoDeployACASenzaCICD.md` §13.10:** aggiunta descrizione scheduling dinamico, env var show e comportamento `IsPublished` durante append.
+- **`TutorialDebugESviluppoContainerizzatoConVSCode.md` §11.9:** aggiunta tabella env var scheduling e descrizione `IsPublished`/`PublishAtUtc` in append mode.
+
+### Append mode test multi-step verificato localmente
+- Seed iniziale 28gg: 80 film (72 InCartellone + 8 InArrivo), 9 329 show.
+- Simulato acquisto, poi append +2 settimane (8 graduati, 0 nuovi InArrivo, riserva esaurita, auto-detect 30/06 corretto, ordine/biglietto preservati).
+- Append +1 settimana (0 da graduare, warning riserva con invito TMDB, auto-detect 14/07 corretto).
+- Continuità show senza gap verificata; `IsPublished`/`PublishAtUtc` corretti per show ex-InArrivo.
+
 ### Stato corrente
 - **Codice e test:** `FASE 12.7`, `12.8` e `12.9` chiuse localmente.
 - **Cloud:** nessun deploy ACA di queste modifiche ancora eseguito in questa sessione; la verifica reale in ambiente ACA resta correttamente spostata in `FASE 13`.

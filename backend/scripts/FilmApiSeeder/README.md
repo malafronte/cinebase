@@ -51,7 +51,7 @@ Aggiunge nuova programmazione **senza cancellare alcun dato esistente**. Pensata
 
 **Ciclo di vita dei film in append mode:**
 
-1. **Graduation**: i film `InArrivo` con `DataRilascio <= startDate` vengono promossi a `InCartellone` e ricevono show nel nuovo intervallo di date. Il loro `DataRilascio` viene impostato a `DateOnly.MinValue` per escluderli da future selezioni `InArrivo`.
+1. **Graduation**: i film `InArrivo` con `DataRilascio <= startDate` vengono promossi a `InCartellone` e ricevono show nel nuovo intervallo di date. La loro esclusione da future selezioni `InArrivo` è garantita dal fatto che ora hanno show attivi (`filmsWithActiveShows`), non dal valore di `DataRilascio`.
 2. **Selezione nuovi InArrivo**: `PrepareComingSoonFilmsAsync` sceglie fino a 8 nuovi film `InArrivo` tra quelli eleggibili (no show attivi, no `DataRilascio = MinValue`, no biglietti/ordini). I candidati provengono dai film dello snapshot non ancora ciclati.
 3. **Esaurimento riserva offline**: quando tutti i film dello snapshot sono stati ciclati (hanno già avuto show), la riserva si esaurisce.
 4. **Arricchimento TMDB**: se `TMDB_BEARER_TOKEN` è disponibile, il seeder recupera nuovi film da TMDB tramite discovery per genere (`region=IT`), filtrando i titoli non latini (`IsLatinTitle`) e li aggiunge come `InArrivo` con date di rilascio scaglionate.
@@ -182,6 +182,9 @@ Una variabile già presente nell'ambiente **non** viene sovrascritta dal file `.
 | `DB_STARTUP_MAX_RETRIES` | `10` | Tentativi massimi di connessione/migrazione DB. |
 | `DB_STARTUP_RETRY_DELAY_SECONDS` | `3` | Secondi di attesa tra i tentativi. |
 | `DEFAULT_TICKET_PRICE` | `8.50` | Prezzo base fallback per gli show generati. |
+| `SHOW_PRESHOW_MINUTES` | `15` | Minuti pre-show (pubblicità/trailer) prima del film. |
+| `SHOW_INTERVAL_MINUTES` | `15` | Minuti di intervallo (pausa tra primo e secondo tempo). |
+| `SHOW_TURNAROUND_MINUTES` | `30` | Minuti di buffer pulizia sala tra show successivi. |
 
 ### Esempio `.env` per snapshot locale
 
@@ -276,16 +279,18 @@ Output tipico di una run completa:
 | `Cinema` | 20 | Città italiane (Roma, Milano, Napoli, ...). |
 | `Sale` | 74+ | 3-6 per cinema (2D, 3D, XL, ISENSE). |
 | `SalaPosti` | migliaia | Layout per tipologia sala con settori e accessibilità. |
-| `Show` | ~6000+ | 20 cinema × 3-4 sale × 28 giorni × 3-4 slot. |
+| `Show` | ~9000+ | 20 cinema × 3-5 sale × 28 giorni × scheduling dinamico (variabile in base alla durata film). |
 | `ShowSeatPrice` | 4 per show | Platea, Galleria, Vip (+20%), Access (-20%). |
 
 ### Dettaglio generazione show
 
-- **Giorni feriali**: 3 slot per sala (pomeriggio + 2 serali).
-- **Weekend (ven-dom)**: 4 slot per sala (mattina + pomeriggio + 2 serali).
-- Orari variabili per tipologia sala (ISENSE/XL, 3D, 2D).
-- Assegnazione film deterministica pseudo-casuale con preferenza per categorie adatte alla sala.
+- **Scheduling dinamico basato sulla durata reale del film**: ogni show occupa `durata_film + SHOW_PRESHOW_MINUTES + SHOW_INTERVAL_MINUTES` minuti, con un buffer di pulizia sala (`SHOW_TURNAROUND_MINUTES`) tra show successivi. Gli slot non sono più fissi (3/4 al giorno), ma calcolati iterativamente: un film da 90 min occupa ~150 min lordi, un film da 180 min ne occupa ~240.
+- Il loop usa `DateTime` (non `TimeOnly`) sull'intervallo `[apertura_sala, 23:59]` per evitare wrap-around di mezzanotte.
+- **Giorni feriali**: apertura sala alle 10:00; **weekend (ven-dom)**: apertura alle 9:30.
+- Assegnazione film deterministica pseudo-casuale con preferenza per categorie adatte alla sala (es. Azione/Fantascienza per sale 3D/XL/ISENSE).
 - Date e orari in UTC convertiti dal fuso Roma (`Europe/Rome` / `W. Europe Standard Time`).
+- Ogni show memorizza `DurataMinutiSnapshot` (la durata TMDB reale del film) a fini di consultazione; la durata lorda di pianificazione non viene persistita.
+- Gli show per film `InArrivo` vengono creati con `IsPublished = false` e `PublishAtUtc = DataRilascio`; il `CatalogLifecycleService` del backend li auto-pubblica alla data di rilascio.
 
 ### Film "In arrivo"
 
