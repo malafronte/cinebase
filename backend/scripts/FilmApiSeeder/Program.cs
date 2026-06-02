@@ -114,6 +114,7 @@ internal static class Program
                 Console.WriteLine("Graduazione film InArrivo...");
                 seededFilms = await GraduateInArrivoFilmsAsync(dbContext, seededFilms, startDate, cancellationToken);
                 seededFilms = await PrepareComingSoonFilmsAsync(dbContext, seededFilms, startDate, cancellationToken);
+                await EnrichInArrivoIfNeededAsync(dbContext, seededFilms, startDate, tmdbBearerToken, cancellationToken);
             }
 
             await dbContext.SaveChangesAsync(cancellationToken);
@@ -903,6 +904,142 @@ internal static class Program
         Console.WriteLine($"  {graduatingFilms.Count} film InArrivo promossi a InCartellone.");
 
         return graduated;
+    }
+
+    private static async Task EnrichInArrivoIfNeededAsync(
+        FilmDbContext dbContext,
+        List<SeededFilm> seededFilms,
+        DateOnly today,
+        string? tmdbBearerToken,
+        CancellationToken cancellationToken)
+    {
+        var currentInArrivo = seededFilms.Count(f => f.IsComingSoonOnly);
+        if (currentInArrivo >= ComingSoonMovies)
+        {
+            return;
+        }
+
+        var needed = ComingSoonMovies - currentInArrivo;
+
+        if (string.IsNullOrWhiteSpace(tmdbBearerToken))
+        {
+            Console.WriteLine($"  Attenzione: solo {currentInArrivo}/{ComingSoonMovies} film InArrivo. La riserva offline è esaurita.");
+            Console.WriteLine("  Per arricchire il catalogo, esegui con TMDB_BEARER_TOKEN per recuperare nuovi film da TMDB.");
+            return;
+        }
+
+        Console.WriteLine($"  Riserva offline esaurita ({currentInArrivo}/{ComingSoonMovies}). Recupero {needed} nuovi film da TMDB...");
+
+        using var httpClient = new HttpClient();
+        var tmdb = new TmdbClient(httpClient, tmdbBearerToken);
+
+        var existingTmdbIds = await dbContext.Films
+            .Where(f => f.TmdbId > 0)
+            .Select(f => f.TmdbId)
+            .ToListAsync(cancellationToken);
+
+        var existingIds = existingTmdbIds.ToHashSet();
+        var newMovies = new List<TmdbMovieDetails>();
+
+        foreach (var genreId in SeedCatalog.FallbackDiscoverGenres)
+        {
+            if (newMovies.Count >= needed)
+            {
+                break;
+            }
+
+            for (var page = 1; page <= 5 && newMovies.Count < needed; page++)
+            {
+                var movieIds = await tmdb.DiscoverMovieIdsByGenreAsync(genreId, page, cancellationToken);
+                foreach (var movieId in movieIds)
+                {
+                    if (!existingIds.Add(movieId))
+                    {
+                        continue;
+                    }
+
+                    var details = await tmdb.GetMovieDetailsAsync(movieId, cancellationToken);
+                    if (details is null || !IsUsableMovie(details))
+                    {
+                        continue;
+                    }
+
+                    newMovies.Add(details);
+                    if (newMovies.Count >= needed)
+                    {
+                        break;
+                    }
+                }
+            }
+        }
+
+        if (newMovies.Count == 0)
+        {
+            Console.WriteLine($"  TMDB non ha restituito nuovi film utilizzabili. Film InArrivo: {currentInArrivo}/{ComingSoonMovies}.");
+            return;
+        }
+
+        var registi = await dbContext.Registi.ToListAsync(cancellationToken);
+        var films = await dbContext.Films
+            .Include(f => f.FilmCategorie)
+            .ToListAsync(cancellationToken);
+
+        var categorieByName = await dbContext.Categorie
+            .ToDictionaryAsync(c => c.Nome, StringComparer.OrdinalIgnoreCase, cancellationToken);
+
+        var releaseOffset = 2 + currentInArrivo;
+
+        foreach (var details in newMovies)
+        {
+            var directorCredit = GetDirectorCredit(details);
+            var director = await GetOrCreateDirectorAsync(
+                dbContext, tmdb, registi, directorCredit,
+                directorCredit.Name, null, cancellationToken);
+
+            var film = new Film();
+            dbContext.Films.Add(film);
+            films.Add(film);
+
+            var releaseDate = details.ReleaseDate!.Value;
+            film.Titolo = details.Title.Trim();
+            film.RegistaId = director.Id;
+            film.DataProduzione = DateTime.SpecifyKind(releaseDate.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc);
+            film.DataRilascio = today.AddDays(releaseOffset);
+            film.Durata = details.Runtime!.Value;
+            film.DescrizioneLunga = Truncate(details.Overview, 2000);
+            film.CastText = BuildCastText(details.Credits?.Cast ?? []);
+            film.CopertinaPath = details.PosterFullUrl;
+            film.FilmatoPath = details.TrailerUrl;
+            film.TmdbId = details.Id;
+            film.Stato = FilmStatus.InArrivo;
+
+            var categoryNames = ResolveCategoryNames(details);
+            if (categoryNames.Count == 0)
+            {
+                categoryNames.Add("Drammatico");
+            }
+
+            foreach (var catName in categoryNames)
+            {
+                if (categorieByName.TryGetValue(catName, out var categoria))
+                {
+                    film.FilmCategorie.Add(new FilmCategoria
+                    {
+                        FilmId = film.Id,
+                        CategoriaId = categoria.Id
+                    });
+                }
+            }
+
+            await dbContext.SaveChangesAsync(cancellationToken);
+
+            seededFilms.Add(new SeededFilm(film, categoryNames, IsComingSoonOnly: true));
+
+            Console.WriteLine($"  + {film.Titolo} (TMDB {film.TmdbId}) aggiunto come InArrivo.");
+            releaseOffset = Math.Min(releaseOffset + 1, 14);
+        }
+
+        Console.WriteLine($"  TMDB: {newMovies.Count} nuovi film aggiunti. Film InArrivo: {currentInArrivo + newMovies.Count}/{ComingSoonMovies}.");
     }
 
     private static async Task<Regista> GetOrCreateDirectorAsync(
