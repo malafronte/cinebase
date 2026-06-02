@@ -82,7 +82,23 @@ internal static class SeedCatalog
         new("Se7en", 1995),
         new("The Silence of the Lambs", 1991),
         new("The Shape of Water", 2017),
-        new("No Time to Die", 2021)
+        new("No Time to Die", 2021),
+        new("The Shawshank Redemption", 1994),
+        new("Saving Private Ryan", 1998),
+        new("The Prestige", 2006),
+        new("Inglourious Basterds", 2009),
+        new("The Wolf of Wall Street", 2013),
+        new("Eternal Sunshine of the Spotless Mind", 2004),
+        new("Amélie", 2001),
+        new("The Truman Show", 1998),
+        new("Léon: The Professional", 1994),
+        new("American Beauty", 1999),
+        new("Memento", 2000),
+        new("City of God", 2002),
+        new("There Will Be Blood", 2007),
+        new("The Pianist", 2002),
+        new("The Green Mile", 1999),
+        new("Good Will Hunting", 1997)
     ];
 
     public static IReadOnlyList<CinemaSeed> Cinemas { get; } =

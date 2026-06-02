@@ -103,10 +103,16 @@ internal static class Program
             }
 
             Console.WriteLine("Aggiornamento film e registi...");
-            var seededFilms = await UpsertFilmsAsync(dbContext, tmdb, movieDefinitions, categorieByName, cancellationToken);
+            var seededFilms = await UpsertFilmsAsync(dbContext, tmdb, movieDefinitions, categorieByName, options.AppendSchedule, cancellationToken);
 
             if (!options.AppendSchedule)
             {
+                seededFilms = await PrepareComingSoonFilmsAsync(dbContext, seededFilms, startDate, cancellationToken);
+            }
+            else
+            {
+                Console.WriteLine("Graduazione film InArrivo...");
+                seededFilms = await GraduateInArrivoFilmsAsync(dbContext, seededFilms, startDate, cancellationToken);
                 seededFilms = await PrepareComingSoonFilmsAsync(dbContext, seededFilms, startDate, cancellationToken);
             }
 
@@ -342,7 +348,7 @@ internal static class Program
         string posterOutputDirectory,
         CancellationToken cancellationToken)
     {
-        var snapshotTargets = SeedCatalog.MovieTargets.Take(MinimumMovies).ToList();
+        var snapshotTargets = SeedCatalog.MovieTargets.ToList();
         var snapshotMovies = new List<CatalogSnapshotMovie>(snapshotTargets.Count);
 
         for (var index = 0; index < snapshotTargets.Count; index++)
@@ -689,6 +695,7 @@ internal static class Program
         TmdbClient? tmdb,
         IReadOnlyList<SeedMovieDefinition> movieDefinitions,
         IReadOnlyDictionary<string, Categoria> categorieByName,
+        bool isAppendMode,
         CancellationToken cancellationToken)
     {
         var registi = await dbContext.Registi.ToListAsync(cancellationToken);
@@ -712,7 +719,8 @@ internal static class Program
                 movieDefinition.DirectorNationality,
                 cancellationToken);
             var film = FindExistingFilm(films, details);
-            if (film is null)
+            var isNewFilm = film is null;
+            if (isNewFilm)
             {
                 film = new Film();
                 dbContext.Films.Add(film);
@@ -730,7 +738,10 @@ internal static class Program
             film.CopertinaPath = details.PosterFullUrl;
             film.FilmatoPath = details.TrailerUrl;
             film.TmdbId = details.Id;
-            film.Stato = FilmStatus.InCartellone;
+            if (isNewFilm || !isAppendMode)
+            {
+                film.Stato = FilmStatus.InCartellone;
+            }
 
             await dbContext.SaveChangesAsync(cancellationToken);
 
@@ -839,6 +850,59 @@ internal static class Program
         }
 
         return preparedFilms;
+    }
+
+    private static async Task<List<SeededFilm>> GraduateInArrivoFilmsAsync(
+        FilmDbContext dbContext,
+        List<SeededFilm> seededFilms,
+        DateOnly startDate,
+        CancellationToken cancellationToken)
+    {
+        var inArrivoIds = seededFilms
+            .Where(f => f.Film.Stato == FilmStatus.InArrivo)
+            .Select(f => f.Film.Id)
+            .ToHashSet();
+
+        if (inArrivoIds.Count == 0)
+        {
+            return seededFilms;
+        }
+
+        var graduatingFilms = await dbContext.Films
+            .Where(f => inArrivoIds.Contains(f.Id) && f.DataRilascio.HasValue && f.DataRilascio.Value <= startDate)
+            .ToListAsync(cancellationToken);
+
+        if (graduatingFilms.Count == 0)
+        {
+            return seededFilms;
+        }
+
+        var graduatingIds = graduatingFilms.Select(f => f.Id).ToHashSet();
+        var graduated = new List<SeededFilm>(seededFilms.Count);
+
+        foreach (var film in graduatingFilms)
+        {
+            film.Stato = FilmStatus.InCartellone;
+            film.DataRilascio = DateOnly.MinValue;
+        }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        foreach (var seededFilm in seededFilms)
+        {
+            if (graduatingIds.Contains(seededFilm.Film.Id))
+            {
+                graduated.Add(seededFilm with { IsComingSoonOnly = false });
+            }
+            else
+            {
+                graduated.Add(seededFilm);
+            }
+        }
+
+        Console.WriteLine($"  {graduatingFilms.Count} film InArrivo promossi a InCartellone.");
+
+        return graduated;
     }
 
     private static async Task<Regista> GetOrCreateDirectorAsync(

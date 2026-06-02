@@ -23,7 +23,7 @@
         "Casey Affleck",
         "Rami Malek"
       ],
-      "overview": "La storia del ruolo di J. Robert Oppenheimer, i quali studi condussero alle scoperte legate alla bomba atomica, con il conseguente utilizzo durante le stragi di Hiroshima e Nagasaki durante la Seconda Guerra Mondiale.",
+      "overview": "La storia del ruolo di J. Robert Oppenheimer, i cui studi condussero alle scoperte legate alla bomba atomica, con il conseguente utilizzo durante le stragi di Hiroshima e Nagasaki durante la Seconda Guerra Mondiale.",
       "posterFullUrl": "/media/posters/snapshot/872585-oppenheimer.jpg",
       "trailerUrl": "https://www.youtube.com/watch?v=AByfwXr_JXs"
     },
@@ -1363,6 +1363,807 @@
       "overview": "Nora e Hae Sung, due amiche d\u0027infanzia, si riuniscono a New York per una settimana fatidica mentre si confrontano con le nozioni di destino, amore e le scelte che cambiano la vita.",
       "posterFullUrl": "/media/posters/snapshot/666277-pastlives.jpg",
       "trailerUrl": "https://www.youtube.com/watch?v=V7vHcyNCAxw"
+    },
+    {
+      "tmdbId": 361743,
+      "title": "Top Gun: Maverick",
+      "originalTitle": "Top Gun: Maverick",
+      "releaseDate": "2022-05-21",
+      "runtime": 131,
+      "categories": [
+        "Azione",
+        "Drammatico"
+      ],
+      "directorName": "Joseph Kosinski",
+      "directorTmdbId": 86270,
+      "directorNationality": "Stati Uniti",
+      "cast": [
+        "Tom Cruise",
+        "Miles Teller",
+        "Jennifer Connelly",
+        "Bashir Salahuddin",
+        "Jon Hamm",
+        "Charles Parnell",
+        "Monica Barbaro",
+        "Lewis Pullman"
+      ],
+      "overview": "Dopo pi\u00F9 di trent\u2019anni di servizio nella Marina, il capitano Pete \u201CMaverick\u201D Mitchell si ritrova a essere quello che sognava, un pilota collaudatore che pu\u00F2 spingersi oltre ogni limite, schivando l\u2019avanzamento di carriera che metterebbe un freno alla sua libert\u00E0. Quando viene richiamato a addestrare i migliori allievi Top Gun per una missione di altissima specializzazione, Maverick incontra il tenente Bradley Bradshaw, nome in codice \u201CRooster\u201D, figlio del compianto \u201CGoose\u201D. Alle prese con un futuro incerto e con i fantasmi del passato, Maverick deve confrontarsi con le sue paure pi\u00F9 profonde, fino alla missione che richieder\u00E0 il sacrificio ultimo di quelli che sceglieranno di parteciparvi.",
+      "posterFullUrl": "/media/posters/snapshot/361743-topgunmaverick.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=95j_EVjYI_M"
+    },
+    {
+      "tmdbId": 76600,
+      "title": "Avatar: La via dell\u0027acqua",
+      "originalTitle": "Avatar: The Way of Water",
+      "releaseDate": "2022-12-14",
+      "runtime": 190,
+      "categories": [
+        "Azione",
+        "Avventura",
+        "Fantascienza"
+      ],
+      "directorName": "James Cameron",
+      "directorTmdbId": 2710,
+      "directorNationality": "Canada",
+      "cast": [
+        "Sam Worthington",
+        "Zoe Salda\u00F1a",
+        "Sigourney Weaver",
+        "Stephen Lang",
+        "Kate Winslet",
+        "Cliff Curtis",
+        "Joel David Moore",
+        "CCH Pounder"
+      ],
+      "overview": "Jake vive felicemente la sua vita insieme a Neytiri ma Pandora nasconde ancora numerosi misteri. Quando una vecchia, familiare minaccia torna ad affacciarsi per terminare quel che era stato iniziato un tempo, Jake dovr\u00E0 nuovamente collaborare con l\u0027esercito dei Na\u0027vi per proteggere il loro incredibile pianeta. In veste di patriarca si ritrover\u00E0 a dover combattere una dura guerra contro gli umani. Jake e Neytiri saranno pertanto costretti a lasciare la loro casa ed esplorare varie regioni di Pandora...",
+      "posterFullUrl": "/media/posters/snapshot/76600-avatarlaviadellacqua.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=MLp7-KB-xdk"
+    },
+    {
+      "tmdbId": 414906,
+      "title": "The Batman",
+      "originalTitle": "The Batman",
+      "releaseDate": "2022-03-01",
+      "runtime": 176,
+      "categories": [
+        "Thriller"
+      ],
+      "directorName": "Matt Reeves",
+      "directorTmdbId": 32278,
+      "directorNationality": "Stati Uniti",
+      "cast": [
+        "Robert Pattinson",
+        "Zo\u00EB Kravitz",
+        "Jeffrey Wright",
+        "Colin Farrell",
+        "Paul Dano",
+        "John Turturro",
+        "Andy Serkis",
+        "Peter Sarsgaard"
+      ],
+      "overview": "Quando un killer prende di mira l\u2019\u00E9lite di Gotham con una serie di malvagi stratagemmi, una scia di indizi criptici spinge il pi\u00F9 grande detective del mondo a indagare nei bassifondi, incontrando personaggi come Selina Kyle alias Catwoman, Oswald Cobblepot alias il Pinguino, Carmine Falcone e Edward Nashton alias l\u2019Enigmista. Mentre le prove iniziano a condurlo pi\u00F9 vicino alla soluzione e la portata dei piani del malfattore diventa chiara, Batman deve stringere nuove alleanze, smascherare il colpevole e rendere giustizia all\u2019abuso di potere e alla corruzione che da tempo affliggono Gotham City.",
+      "posterFullUrl": "/media/posters/snapshot/414906-thebatman.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=JKjSqs5czLA"
+    },
+    {
+      "tmdbId": 545611,
+      "title": "Everything Everywhere All at Once",
+      "originalTitle": "Everything Everywhere All at Once",
+      "releaseDate": "2022-03-24",
+      "runtime": 140,
+      "categories": [
+        "Azione",
+        "Avventura",
+        "Fantascienza"
+      ],
+      "directorName": "Daniel Scheinert",
+      "directorTmdbId": 1317730,
+      "directorNationality": "Stati Uniti",
+      "cast": [
+        "Michelle Yeoh",
+        "Stephanie Hsu",
+        "Ke Huy Quan",
+        "James Hong",
+        "Jamie Lee Curtis",
+        "Tallie Medel",
+        "Jenny Slate",
+        "Harry Shum Jr."
+      ],
+      "overview": "Evelyn Wang (Michelle Yeoh) gestisce una piccola lavanderia a gettoni, ha una figlia adolescente che non capisce pi\u00F9, un padre rintronato e un matrimonio alla frutta.  Un controllo fiscale di routine diventa inaspettatamente la porta attraverso cui Evelyn viene trascinata in una avvincente e coloratissima avventura nel multiverso pi\u00F9 innovativo e divertente mai visto al cinema. Chiamata a salvare il destino degli universi, dovr\u00E0 attingere a tutto il suo coraggio per sconfiggere un nemico all\u2019apparenza inarrestabile e riportare l\u2019armonia nella sua famiglia.  Con la sorprendente Stephanie Hsu (Shang-Chi), il film segna il ritorno alle scene dopo 40 anni del mitico Ke Huy Quan, interprete degli amatissimi Data (I Goonies) e Short Round (Indiana Jones e il tempio maledetto).",
+      "posterFullUrl": "/media/posters/snapshot/545611-everythingeverywhereallatonce.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=4c54mh9Yu-Q"
+    },
+    {
+      "tmdbId": 549559,
+      "title": "Apollo 11",
+      "originalTitle": "Apollo 11",
+      "releaseDate": "2019-03-01",
+      "runtime": 93,
+      "categories": [
+        "Documentario",
+        "Storico",
+        "Drammatico"
+      ],
+      "directorName": "Todd Douglas Miller",
+      "directorTmdbId": 1323992,
+      "directorNationality": "Internazionale",
+      "cast": [
+        "Neil Armstrong",
+        "Buzz Aldrin",
+        "Michael Collins",
+        "Walter Cronkite",
+        "Bruce McCandless II",
+        "Charlie Duke",
+        "Andy Aldrin",
+        "Patricia Mary Finnegan"
+      ],
+      "overview": "Uno sguardo alla missione Apollo 11, guidata dal comandante Neil Armstrong e il pilota Buzz Aldrin,  la quale port\u00F2 allo sbarco sulla luna",
+      "posterFullUrl": "/media/posters/snapshot/549559-apollo11.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=XcIFgM79a0o"
+    },
+    {
+      "tmdbId": 515042,
+      "title": "Free Solo - Sfida estrema",
+      "originalTitle": "Free Solo",
+      "releaseDate": "2018-09-28",
+      "runtime": 100,
+      "categories": [
+        "Documentario",
+        "Avventura"
+      ],
+      "directorName": "Jimmy Chin",
+      "directorTmdbId": 1403129,
+      "directorNationality": "Stati Uniti",
+      "cast": [
+        "Alex Honnold",
+        "Tommy Caldwell",
+        "Jimmy Chin",
+        "Sanni McCandless",
+        "Mikey Schaefer",
+        "Cheyne Lempe",
+        "Mark Synnott"
+      ],
+      "overview": "Segui Alex Honnold mentre prova a diventare la prima persona ad aver mai scalato in solitaria la parete di oltre 900 metri di El Capitan, da molti ritenuto impossibile. Senza corde o attrezzatura di sicurezza, Alex tenta la pi\u00F9 grande impresa nella storia dell\u0027arrampicata su roccia.",
+      "posterFullUrl": "/media/posters/snapshot/515042-freesolosfidaestrema.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=urRVZ4SW7WU"
+    },
+    {
+      "tmdbId": 1667,
+      "title": "La marcia dei pinguini",
+      "originalTitle": "La Marche de l\u0027empereur",
+      "releaseDate": "2005-01-26",
+      "runtime": 80,
+      "categories": [
+        "Documentario"
+      ],
+      "directorName": "Luc Jacquet",
+      "directorTmdbId": 18525,
+      "directorNationality": "Francia",
+      "cast": [
+        "Charles Berling",
+        "Romane Bohringer",
+        "Jules Sitruk",
+        "Morgan Freeman"
+      ],
+      "overview": "Il pinguino imperatore che vive nelle regioni antartiche deve migrare per diversi mesi in determinate zone per riprodursi e allevare i propri figli. La marcia dei pinguini segue da vicino il viaggio di una colonia e successivamente una coppia di questi che affronta diverse marce affinch\u00E9 il piccolo possa resistere al freddo e alla fame del periodo dopo la sua nascita. Il film mostra le sofferenze dei pinguini durante la loro riproduzione, partendo dalla marcia che dall\u0027oceano li porter\u00E0 all\u0027interno della regione ghiacciata. Qui si formeranno le coppie che si riprodurranno e aspetteranno la nascita del loro unico figlio. Alcuni piccoli muoiono dal freddo ed il motivo \u00E8 perch\u00E9 uno dei pinguini ha sbagliato qualche passo della loro danza facendo cos\u00EC cadere l\u0027uovo nel ghiaccio e facendolo congelare... e allora la madre va a rubare il figlio ad un altro pinguino",
+      "posterFullUrl": "/media/posters/snapshot/1667-lamarciadeipinguini.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=RFwrXMlJO-g"
+    },
+    {
+      "tmdbId": 490003,
+      "title": "Mister Rogers: un vicino straordinario",
+      "originalTitle": "Won\u0027t You Be My Neighbor?",
+      "releaseDate": "2018-06-29",
+      "runtime": 95,
+      "categories": [
+        "Documentario"
+      ],
+      "directorName": "Morgan Neville",
+      "directorTmdbId": 228643,
+      "directorNationality": "Stati Uniti",
+      "cast": [
+        "Margaret Whitmer",
+        "Tom Junod",
+        "Joanne Rogers",
+        "Jim Rogers",
+        "Max King",
+        "Hedda Sharapan",
+        "Betty Seamans",
+        "Junlei Li"
+      ],
+      "overview": "Per pi\u00F9 di trent\u0027anni, attraverso il suo programma televisivo, Fred Rogers (1928-2003), conduttore, produttore, scrittore e pianista, accompagnato dai suoi pupazzi e dai suoi numerosi amici, ha parlato direttamente ai bambini di alcuni dei temi pi\u00F9 importanti della vita.",
+      "posterFullUrl": "/media/posters/snapshot/490003-misterrogersunvicinostraordinario.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=EAwR54HrVW8"
+    },
+    {
+      "tmdbId": 44214,
+      "title": "Il cigno nero",
+      "originalTitle": "Black Swan",
+      "releaseDate": "2010-12-03",
+      "runtime": 108,
+      "categories": [
+        "Drammatico",
+        "Thriller",
+        "Horror"
+      ],
+      "directorName": "Darren Aronofsky",
+      "directorTmdbId": 6431,
+      "directorNationality": "Stati Uniti",
+      "cast": [
+        "Natalie Portman",
+        "Mila Kunis",
+        "Vincent Cassel",
+        "Barbara Hershey",
+        "Winona Ryder",
+        "Benjamin Millepied",
+        "Ksenia Solo",
+        "Kristina Anapau"
+      ],
+      "overview": "Nina \u00E8 una ballerina del New York City Ballet che sogna il \u0022ruolo\u0022 e un amore che spezzi l\u0027adolescenza mai finita. Incalzata dalla madre, si sottopone ad un allenamento sotto lo sguardo di Thomas Leroy. Coreografo appassionato e deciso a farne una stella, Leroy le assegna la parte della protagonista nella sua versione del \u0022Lago dei cigni\u0022. Sul palcoscenico Nina sar\u00E0 Odette. Eterea e piena di grazia Nina incarna alla perfezione il candore del cigno bianco e con difficolt\u00E0 il suo doppio nero e tenebroso, che in una superba variazione inganner\u00E0 il suo principe e la voter\u00E0 al suicidio. La ricerca del suo lato oscuro e della consapevolezza della propria sessualit\u00E0 la condurranno verso una tempesta emozionale e all\u0027incontro con Lily, insidiosa rivale in nero. Dietro le quinte Nina si strugge e si predispone a \u0027doppiare\u0027 il suo cigno bianco.",
+      "posterFullUrl": "/media/posters/snapshot/44214-ilcignonero.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=JP4iAg1Af2A"
+    },
+    {
+      "tmdbId": 210577,
+      "title": "L\u0027amore bugiardo - Gone Girl",
+      "originalTitle": "Gone Girl",
+      "releaseDate": "2014-10-01",
+      "runtime": 149,
+      "categories": [
+        "Thriller",
+        "Drammatico"
+      ],
+      "directorName": "David Fincher",
+      "directorTmdbId": 7467,
+      "directorNationality": "Stati Uniti",
+      "cast": [
+        "Ben Affleck",
+        "Rosamund Pike",
+        "Neil Patrick Harris",
+        "Tyler Perry",
+        "Carrie Coon",
+        "Kim Dickens",
+        "Patrick Fugit",
+        "David Clennon"
+      ],
+      "overview": "Da poco trasferirtisi in una piccola cittadina del Missouri da New York, Nick Dunne (Ben Affleck) e la moglie Amy (Rosamunde Pike) stanno attraversando un periodo difficile, con un matrimonio in crisi per via della difficolt\u00E0 della donna ad abituarsi alla nuova esistenza. Il giorno del quinto anniversario di nozze, Amy scompare e il primo ad essere sospettato della sua scomparsa \u00E8 Nick ma la realt\u00E0 \u00E8 ben diversa da come appare a prima vista.",
+      "posterFullUrl": "/media/posters/snapshot/210577-lamorebugiardogonegirl.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=Ax3ptN5ZtUw"
+    },
+    {
+      "tmdbId": 807,
+      "title": "Seven",
+      "originalTitle": "Se7en",
+      "releaseDate": "1995-09-22",
+      "runtime": 128,
+      "categories": [
+        "Thriller"
+      ],
+      "directorName": "David Fincher",
+      "directorTmdbId": 7467,
+      "directorNationality": "Stati Uniti",
+      "cast": [
+        "Morgan Freeman",
+        "Brad Pitt",
+        "Gwyneth Paltrow",
+        "John Cassini",
+        "Peter Crombie",
+        "Reg E. Cathey",
+        "R. Lee Ermey",
+        "Daniel Zacapa"
+      ],
+      "overview": "Un killer astuto e spietato sta uccidendo a raffica, nei modi pi\u00F9 raccapriccianti, personaggi scelti con cura. Sulle sue tracce ci sono il giovane e ambizioso Mills, alla prima missione, e l\u0027esperto Somerset, ormai prossimo alla pensione; personalit\u00E0 opposte che mal si tollerano a vicenda. Imparano a \u0022convivere\u0022 man mano che la caccia all\u0027assassino si fa pi\u00F9 serrata e il mistero comincia a districarsi.",
+      "posterFullUrl": "/media/posters/snapshot/807-seven.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=hKUABU9uPmw"
+    },
+    {
+      "tmdbId": 274,
+      "title": "Il silenzio degli innocenti",
+      "originalTitle": "The Silence of the Lambs",
+      "releaseDate": "1991-02-14",
+      "runtime": 118,
+      "categories": [
+        "Thriller",
+        "Drammatico"
+      ],
+      "directorName": "Jonathan Demme",
+      "directorTmdbId": 16294,
+      "directorNationality": "Stati Uniti",
+      "cast": [
+        "Jodie Foster",
+        "Anthony Hopkins",
+        "Scott Glenn",
+        "Ted Levine",
+        "Anthony Heald",
+        "Brooke Smith",
+        "Diane Baker",
+        "Kasi Lemmons"
+      ],
+      "overview": "Dal romanzo omonimo di Thomas Harris. Una giovane recluta dell\u0027FBI \u00E8 incaricata di far visita in carcere a Hannibal Lecter, psichiatra pluriomicida, per ottenere informazioni su un assassino psicopatico che ha ucciso e scuoiato cinque donne.",
+      "posterFullUrl": "/media/posters/snapshot/274-ilsilenziodegliinnocenti.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=2Ou2Jqi7iS4"
+    },
+    {
+      "tmdbId": 399055,
+      "title": "La forma dell\u0027acqua",
+      "originalTitle": "The Shape of Water",
+      "releaseDate": "2017-12-01",
+      "runtime": 123,
+      "categories": [
+        "Drammatico",
+        "Fantasy",
+        "Romantico"
+      ],
+      "directorName": "Guillermo del Toro",
+      "directorTmdbId": 10828,
+      "directorNationality": "Messico",
+      "cast": [
+        "Sally Hawkins",
+        "Michael Shannon",
+        "Richard Jenkins",
+        "Octavia Spencer",
+        "Michael Stuhlbarg",
+        "Doug Jones",
+        "David Hewlett",
+        "Nick Searcy"
+      ],
+      "overview": "Elisa, giovane donna muta, lavora in un laboratorio scientifico di Baltimora dove gli americani combattono la guerra fredda. Impiegata come donna delle pulizie, Elisa \u00E8 legata da profonda amicizia a Zelda, collega afroamericana che lotta per i suoi diritti dentro il matrimonio e la societ\u00E0, e Giles, vicino di casa omosessuale, discriminato sul lavoro. Diversi in un mondo di mostri dall\u0027aspetto rassicurante, scoprono che in laboratorio (soprav)vive in cattivit\u00E0 una creatura anfibia di grande intelligenza e sensibilit\u00E0. A rivelarle \u00E8 Elisa. Condannata al silenzio e alla solitudine, si innamora ricambiata di quel mistero capace di vivere tra acqua e aria. Ma il loro sentimento dovr\u00E0 presto fare i conti con una gerarchia ostile incarnata dal dispotico Strickland. In piena corsa alle stelle contro i russi, gli Stati Uniti non badano a spese e a crudelt\u00E0. Per garantirsi e garantire al suo Paese un futuro stellare, Strickland \u00E8 deciso a tutto.",
+      "posterFullUrl": "/media/posters/snapshot/399055-laformadellacqua.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=lr8D5D92lCc"
+    },
+    {
+      "tmdbId": 370172,
+      "title": "No Time to Die",
+      "originalTitle": "No Time to Die",
+      "releaseDate": "2021-09-29",
+      "runtime": 163,
+      "categories": [
+        "Azione",
+        "Thriller",
+        "Avventura"
+      ],
+      "directorName": "Cary Joji Fukunaga",
+      "directorTmdbId": 87257,
+      "directorNationality": "Stati Uniti",
+      "cast": [
+        "Daniel Craig",
+        "L\u00E9a Seydoux",
+        "Rami Malek",
+        "Lashana Lynch",
+        "Ralph Fiennes",
+        "Ben Whishaw",
+        "Naomie Harris",
+        "Rory Kinnear"
+      ],
+      "overview": "Bond ha abbandonato gli impegni in prima linea e si gode una tranquilla vita in Giamaica. La sua pace ha vita breve dopo che il vecchio amico Felix Leiter della CIA si palesa con una richiesta d\u2019aiuto. La missione ha l\u2019obiettivo di recuperare uno scienziato rapito e si rivela molto pi\u00F9 complessa di quanto atteso: Bond sar\u00E0 messo alla prova da un misterioso nemico dotato di una nuova arma tecnologica.",
+      "posterFullUrl": "/media/posters/snapshot/370172-notimetodie.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=DWn09Qk6iTU"
+    },
+    {
+      "tmdbId": 278,
+      "title": "Le ali della libert\u00E0",
+      "originalTitle": "The Shawshank Redemption",
+      "releaseDate": "1994-09-23",
+      "runtime": 142,
+      "categories": [
+        "Drammatico"
+      ],
+      "directorName": "Frank Darabont",
+      "directorTmdbId": 4027,
+      "directorNationality": "Francia",
+      "cast": [
+        "Tim Robbins",
+        "Morgan Freeman",
+        "Bob Gunton",
+        "William Sadler",
+        "Clancy Brown",
+        "Gil Bellows",
+        "James Whitmore",
+        "Mark Rolston"
+      ],
+      "overview": "Siamo nel 1946. Processato per l\u0027omicidio della moglie e del suo amante, Andy, un bancario del New England, viene condannato a un doppio ergastolo e recluso nel penitenziario di Shawshank. All\u0027inizio \u00E8 vittima delle violenze dei reclusi, poi per\u00F2 diventa il consulente finanziario delle guardie. Scopre cos\u00EC che il direttore falsifica i libri contabili intestando i conti a un fittizio Randall Stevens. Fuggito di prigione attraverso un tunnel costruito negli anni, Andy assume l\u0027identit\u00E0 di Randall Stevens, denuncia il direttore e va in Messico.",
+      "posterFullUrl": "/media/posters/snapshot/278-lealidellaliberta.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=0ly4vMdPBo0"
+    },
+    {
+      "tmdbId": 857,
+      "title": "Salvate il soldato Ryan",
+      "originalTitle": "Saving Private Ryan",
+      "releaseDate": "1998-07-24",
+      "runtime": 169,
+      "categories": [
+        "Drammatico",
+        "Storico"
+      ],
+      "directorName": "Steven Spielberg",
+      "directorTmdbId": 488,
+      "directorNationality": "Stati Uniti",
+      "cast": [
+        "Tom Hanks",
+        "Tom Sizemore",
+        "Edward Burns",
+        "Barry Pepper",
+        "Adam Goldberg",
+        "Vin Diesel",
+        "Giovanni Ribisi",
+        "Jeremy Davies"
+      ],
+      "overview": "Il 6 giugno 1944 il cap. John Miller sbarca con i suoi uomini a Omaha Beach. \u00C8 un massacro sotto il micidiale fuoco tedesco. Il generale George Marshall (Presnell), comandante supremo dell\u0027armata angloamericana, apprende che la famiglia Ryan dell\u0027Iowa ha gi\u00E0 perduto tre figli e che un quarto fratello, James Francis Ryan, \u00E8 stato paracadutato in Normandia oltre le linee nemiche. D\u00E0 ordine che sia ritrovato e rimandato a casa. L\u0027incarico \u00E8 affidato al cap. Miller che, con sei uomini e un interprete, parte alla sua ricerca.",
+      "posterFullUrl": "/media/posters/snapshot/857-salvateilsoldatoryan.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=4H6Ip9AUQaM"
+    },
+    {
+      "tmdbId": 1124,
+      "title": "The Prestige",
+      "originalTitle": "The Prestige",
+      "releaseDate": "2006-10-19",
+      "runtime": 130,
+      "categories": [
+        "Drammatico",
+        "Fantascienza"
+      ],
+      "directorName": "Christopher Nolan",
+      "directorTmdbId": 525,
+      "directorNationality": "Regno Unito",
+      "cast": [
+        "Hugh Jackman",
+        "Christian Bale",
+        "Michael Caine",
+        "Piper Perabo",
+        "Rebecca Hall",
+        "Scarlett Johansson",
+        "Samantha Mahurin",
+        "David Bowie"
+      ],
+      "overview": "Due giovani maghi apprendisti, Robert Angier e Alfred Borden, vengono istruiti e seguiti da Cutter, un ingegnere illusionista ed ex mago, ma durante un numero in cui una donna viene legata e messa in una cassa di vetro piena d\u0027acqua, qualcosa va storto e Angier incolper\u00E0 l\u0027amico dell\u0027accaduto, tentando di vendicarsi. Inizia cos\u00EC un crudele gioco tra i due uomini su chi sia il migliore e la rivalit\u00E0 si trasformer\u00E0 pian piano in ossessione.",
+      "posterFullUrl": "/media/posters/snapshot/1124-theprestige.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=R0EX7pO8w50"
+    },
+    {
+      "tmdbId": 16869,
+      "title": "Bastardi senza gloria",
+      "originalTitle": "Inglourious Basterds",
+      "releaseDate": "2009-08-02",
+      "runtime": 153,
+      "categories": [
+        "Drammatico",
+        "Thriller"
+      ],
+      "directorName": "Quentin Tarantino",
+      "directorTmdbId": 138,
+      "directorNationality": "Stati Uniti",
+      "cast": [
+        "Brad Pitt",
+        "M\u00E9lanie Laurent",
+        "Christoph Waltz",
+        "Eli Roth",
+        "Michael Fassbender",
+        "Diane Kruger",
+        "Daniel Br\u00FChl",
+        "Til Schweiger"
+      ],
+      "overview": "Nella Francia occupata dai nazisti, durante la Seconda Guerra Mondiale, Shosanna Dreyfus assiste all\u0027esecuzione della sua famiglia su ordine del colonnello nazista Hans Landa, ma riesce a fuggire a Parigi dove assume una nuova identit\u00E0, come operatrice e titolare di un cinematografo. Nel frattempo, in un\u0027altra localit\u00E0 europea, il tenente Aldo Raine si mette alla guida di un gruppo di soldati ebrei conosciuti dai loro nemici come I Bastardi. Insieme ai suoi uomini, Raine collabora con con l\u0027attrice tedesca Bridget Von Hammersmark, che in realt\u00E0 \u00E8 un agente segreto, in una missione speciale per rovesciare il Terzo Reich. Il loro destino si incrocer\u00E0 con quello della Dreyfus, che tra l\u0027altro sta pianificando una vendetta personale.",
+      "posterFullUrl": "/media/posters/snapshot/16869-bastardisenzagloria.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=bkFVk4zkxu0"
+    },
+    {
+      "tmdbId": 106646,
+      "title": "The Wolf of Wall Street",
+      "originalTitle": "The Wolf of Wall Street",
+      "releaseDate": "2013-12-25",
+      "runtime": 180,
+      "categories": [
+        "Drammatico",
+        "Commedia"
+      ],
+      "directorName": "Martin Scorsese",
+      "directorTmdbId": 1032,
+      "directorNationality": "Stati Uniti",
+      "cast": [
+        "Leonardo DiCaprio",
+        "Jonah Hill",
+        "Margot Robbie",
+        "Matthew McConaughey",
+        "Kyle Chandler",
+        "Rob Reiner",
+        "Jon Bernthal",
+        "Jon Favreau"
+      ],
+      "overview": "Basato su una storia vera, The Wolf of Wall Street segue l\u2019impressionante ascesa e la caduta di Jordan Belfort (interpretato dal tre volte candidato all\u2019Academy Award\u00AE Leonardo DiCaprio), il broker di New York che conquista una fortuna incredibile truffando milioni di investitori. Il film segue la folle cavalcata di Belfort, un giovane \u201Cnuovo arrivato\u201D a Wall Street che si trasforma via via in un corrotto manipolatore dei mercati e in un cowboy della Borsa. Avendo conquistato rapidamente una ricchezza enorme, Jordan la utilizza per comprarsi un\u2019infinita gamma di afrodisiaci: donne, cocaina, automobili, la moglie supermodella e una vita leggendaria fatta di aspirazioni e acquisti senza limiti. Ma mentre la societ\u00E0 di Belfort, la Stratton Oakmont, \u00E8 sulla cresta dell\u2019onda e sguazza nella gratificazione edonistica pi\u00F9 estrema, la SEC e l\u2019FBI tengono d\u2019occhio il suo impero contrassegnato dagli eccessi.",
+      "posterFullUrl": "/media/posters/snapshot/106646-thewolfofwallstreet.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=RWwuqohlMj8"
+    },
+    {
+      "tmdbId": 38,
+      "title": "Se mi lasci ti cancello",
+      "originalTitle": "Eternal Sunshine of the Spotless Mind",
+      "releaseDate": "2004-03-19",
+      "runtime": 108,
+      "categories": [
+        "Fantascienza",
+        "Drammatico",
+        "Romantico"
+      ],
+      "directorName": "Michel Gondry",
+      "directorTmdbId": 201,
+      "directorNationality": "Francia",
+      "cast": [
+        "Jim Carrey",
+        "Kate Winslet",
+        "Kirsten Dunst",
+        "Mark Ruffalo",
+        "Elijah Wood",
+        "Tom Wilkinson",
+        "Jane Adams",
+        "David Cross"
+      ],
+      "overview": "Joel e Clementine sono una coppia molto innamorata. Un giorno per\u00F2, la ragazza, stanca della sua relazione ormai in fase di declino, decide, mediante un esperimento scientifico, di farsi asportare dalla mente la parte relativa alla storia con Joel. Il giovane, una volta venuto a conoscenza di questo fatto, sceglie di fare altrettanto ma durante il procedimento cambia idea.",
+      "posterFullUrl": "/media/posters/snapshot/38-semilasciticancello.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=1GiLxkDK8sI"
+    },
+    {
+      "tmdbId": 194,
+      "title": "Il favoloso mondo di Am\u00E9lie",
+      "originalTitle": "Le Fabuleux Destin d\u0027Am\u00E9lie Poulain",
+      "releaseDate": "2001-04-25",
+      "runtime": 122,
+      "categories": [
+        "Commedia",
+        "Romantico"
+      ],
+      "directorName": "Jean-Pierre Jeunet",
+      "directorTmdbId": 2419,
+      "directorNationality": "Francia",
+      "cast": [
+        "Audrey Tautou",
+        "Mathieu Kassovitz",
+        "Rufus",
+        "Serge Merlin",
+        "Jamel Debbouze",
+        "Clotilde Mollet",
+        "Claire Maurier",
+        "Isabelle Nanty"
+      ],
+      "overview": "Am\u00E9lie cresce in provincia, siamo in Francia. Suo padre \u00E8 un medico fin troppo originale: visita ogni mese la figlia, che si agita ogni volta, e crede che sia malata di cuore. La madre, uscita dalla chiesa, viene schiacciata da una suicida. Pi\u00F9 grande la ragazza va a Parigi. Fa la cameriera e incontra tanta gente. Il 31 agosto 1997 \u00E8 il giorno decisivo della sua vita: vede in tv il servizio dulla morte di lady Diana, le cade di mano un tappo di bottiglia che finisce sotto una piastrella, dove Am\u00E9lie trova una vecchia scatola di cianfrusaglie (figurine, la foto di un calciatore, un ciclista di ferro). Si mette in testa di rintracciare il proprietario, che a quel punto avr\u00E0 una cinquantina d\u0027anni. Lo trova, gli restituisce il \u0022ricordo\u0022 e gli cambia la vita.",
+      "posterFullUrl": "/media/posters/snapshot/194-ilfavolosomondodiamelie.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=go8KLBPndOs"
+    },
+    {
+      "tmdbId": 37165,
+      "title": "The Truman Show",
+      "originalTitle": "The Truman Show",
+      "releaseDate": "1998-06-04",
+      "runtime": 103,
+      "categories": [
+        "Commedia",
+        "Drammatico"
+      ],
+      "directorName": "Peter Weir",
+      "directorTmdbId": 2690,
+      "directorNationality": "Australia",
+      "cast": [
+        "Jim Carrey",
+        "Laura Linney",
+        "Noah Emmerich",
+        "Natascha McElhone",
+        "Holland Taylor",
+        "Ed Harris",
+        "Paul Giamatti",
+        "Brian Delate"
+      ],
+      "overview": "In una cittadina di mare perfetta, un assicuratore inizia a rendersi conto che tutta la sua esistenza potrebbe essere inscenata e osservata da un vasto pubblico invisibile come parte di un reality show.",
+      "posterFullUrl": "/media/posters/snapshot/37165-thetrumanshow.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=jmKQZ4v3yrs"
+    },
+    {
+      "tmdbId": 101,
+      "title": "L\u00E9on",
+      "originalTitle": "L\u00E9on",
+      "releaseDate": "1994-09-14",
+      "runtime": 110,
+      "categories": [
+        "Drammatico",
+        "Azione"
+      ],
+      "directorName": "Luc Besson",
+      "directorTmdbId": 59,
+      "directorNationality": "Francia",
+      "cast": [
+        "Jean Reno",
+        "Natalie Portman",
+        "Gary Oldman",
+        "Danny Aiello",
+        "Peter Appel",
+        "Michael Badalucco",
+        "Ellen Greene",
+        "Elizabeth Regen"
+      ],
+      "overview": "L\u00E9on \u00E8 un killer che vive solo, avendo unicamente una pianta da vaso come compagnia. Mathilda \u00E8 una ragazzina che abita nell\u0027appartamento a fianco alla stanza di L\u00E9on. Quando la famiglia di Mathilda viene sterminata per una storia di droga, lei chiede aiuto a L\u00E9on. Tra i due nasce una tenera amicizia, fra scambi di lezioni sull\u0027uso delle armi da una parte e di lettura dall\u0027altra.",
+      "posterFullUrl": "/media/posters/snapshot/101-leon.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=DZbh8JZepKk"
+    },
+    {
+      "tmdbId": 14,
+      "title": "American Beauty",
+      "originalTitle": "American Beauty",
+      "releaseDate": "1999-09-15",
+      "runtime": 117,
+      "categories": [
+        "Drammatico"
+      ],
+      "directorName": "Sam Mendes",
+      "directorTmdbId": 39,
+      "directorNationality": "Regno Unito",
+      "cast": [
+        "Kevin Spacey",
+        "Annette Bening",
+        "Thora Birch",
+        "Wes Bentley",
+        "Mena Suvari",
+        "Peter Gallagher",
+        "Allison Janney",
+        "Chris Cooper"
+      ],
+      "overview": "Lester e Carolyn Burnham appaiono dall\u0027esterno una coppia perfetta, con una casa perfetta e un vicinato perfetto. In realt\u00E0 Lester \u00E8 un uomo, insoddisfatto della sua vita familiare e professionale, che sta cadendo in una sempre pi\u00F9 profonda disperazione, quando improvvisamente conosce Angela, un\u0027amica di sua figlia e se ne infatua. Nel frattempo Jane, la figlia di Lester ha conosciuto il loro timido e misterioso vicino di casa Ricky che vive oppresso da una figura paterna ossessiva.",
+      "posterFullUrl": "/media/posters/snapshot/14-americanbeauty.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=AlsedU-JAE8"
+    },
+    {
+      "tmdbId": 77,
+      "title": "Memento",
+      "originalTitle": "Memento",
+      "releaseDate": "2000-10-11",
+      "runtime": 113,
+      "categories": [
+        "Thriller"
+      ],
+      "directorName": "Christopher Nolan",
+      "directorTmdbId": 525,
+      "directorNationality": "Regno Unito",
+      "cast": [
+        "Guy Pearce",
+        "Carrie-Anne Moss",
+        "Joe Pantoliano",
+        "Mark Boone Junior",
+        "Russ Fega",
+        "Jorja Fox",
+        "Stephen Tobolowsky",
+        "Harriet Sansom Harris"
+      ],
+      "overview": "Memento \u00E8 l\u0027imperativo del verbo difettivo latino \u0022memini, isse\u0022 e pu\u00F2 essere tradotto con \u0022ricordati\u0022, che \u00E8 la parola chiave del secondo lungometraggio di Christopher Nolan. Intorno a questo principio ruota infatti l\u0027intera vicenda, non raccontata in modo lineare, ma attraverso un apparente caos che incarna il punto di vista del personaggio principale, Leonard Shelby, affetto da una particolare forma di amnesia, che lascia intatti i vecchi ricordi ma comporta la perdita della memoria breve. Attraverso un\u0027affannosa ricerca compiuta per mezzo dell\u0027azione e della scrittura, che serve a registrare ci\u00F2 di cui la percezione non pu\u00F2 farsi sicuro garante, il detective Shelby cerca l\u0027assassino della moglie, l\u0027ultimo ricordo che \u0022non riesce a ricordare di dimenticare\u0022, in una labirintica realt\u00E0 continuamente riazzerata e in cui non si pu\u00F2 mai pronunciare l\u0027ultima parola.",
+      "posterFullUrl": "/media/posters/snapshot/77-memento.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=Kf9mns4Wz1w"
+    },
+    {
+      "tmdbId": 598,
+      "title": "City of God",
+      "originalTitle": "Cidade de Deus",
+      "releaseDate": "2002-08-30",
+      "runtime": 130,
+      "categories": [
+        "Drammatico"
+      ],
+      "directorName": "Fernando Meirelles",
+      "directorTmdbId": 8557,
+      "directorNationality": "Brazil",
+      "cast": [
+        "Alexandre Rodrigues",
+        "Leandro Firmino",
+        "Phellipe Haagensen",
+        "Douglas Silva",
+        "Jonathan Haagensen",
+        "Matheus Nachtergaele",
+        "Seu Jorge",
+        "Jefechander Suplino"
+      ],
+      "overview": "Rio de Janeiro, dagli anni \u201960 agli \u201980. La favela di Cidade de Deus diventa il palcoscenico delle storie parallele di Buscap\u00E9 e Dadinho. Entrambi tredicenni, sono per\u00F2 mossi da ambizioni diversissime: il primo vorrebbe diventare fotografo, il secondo il pi\u00F9 temuto criminale della citt\u00E0. Se Buscap\u00E9 trova molti ostacoli nella realizzazione dei propri sogni, Dadinho diventa rapidamente padrone del quartiere e del narcotraffico con lo pseudonimo di Z\u00E9 Pequeno. La morte del suo braccio destro Ben\u00E9 e la violenza perpetrata ai danni della fidanzata del mite Galinha innescheranno una guerra tra bande dall\u2019esito tragico.",
+      "posterFullUrl": "/media/posters/snapshot/598-cityofgod.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=yyEfhCGKEEg"
+    },
+    {
+      "tmdbId": 7345,
+      "title": "Il petroliere",
+      "originalTitle": "There Will Be Blood",
+      "releaseDate": "2007-12-26",
+      "runtime": 158,
+      "categories": [
+        "Drammatico"
+      ],
+      "directorName": "Paul Thomas Anderson",
+      "directorTmdbId": 4762,
+      "directorNationality": "Stati Uniti",
+      "cast": [
+        "Daniel Day-Lewis",
+        "Paul Dano",
+        "Kevin J. O\u0027Connor",
+        "Ciar\u00E1n Hinds",
+        "Dillon Freasier",
+        "Hope Elizabeth Reeves",
+        "Colleen Foy",
+        "Barry Del Sherman"
+      ],
+      "overview": "Daniel Plainview \u00E8 un cercatore d\u0027argento che, alla fine dell\u0027800 trova il petrolio nell\u0027Ovest degli Stati Uniti. La sua ricchezza diventa considerevole, ma l\u0027uomo, sempre pi\u00F9 accecato da una misantropia assoluta, allontaner\u00E0 da s\u00E9 anche il figlio, precipitando sempre pi\u00F9 nell\u0027avidit\u00E0 del possesso.",
+      "posterFullUrl": "/media/posters/snapshot/7345-ilpetroliere.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=PU6U2xHytLE"
+    },
+    {
+      "tmdbId": 423,
+      "title": "Il pianista",
+      "originalTitle": "The Pianist",
+      "releaseDate": "2002-09-17",
+      "runtime": 150,
+      "categories": [
+        "Drammatico"
+      ],
+      "directorName": "Roman Polanski",
+      "directorTmdbId": 3556,
+      "directorNationality": "Francia",
+      "cast": [
+        "Adrien Brody",
+        "Thomas Kretschmann",
+        "Frank Finlay",
+        "Maureen Lipman",
+        "Emilia Fox",
+        "Ed Stoppard",
+        "Julia Rayner",
+        "Jessica Kate Meyer"
+      ],
+      "overview": "\u00C8 la storia di Wladyslaw Szpilman, pianista ebreo polacco, attraverso la Seconda Guerra Mondiale, dall\u2019occupazione di Varsavia all\u2019arrivo dell\u2019Armata Rossa. Il film \u00E8 diviso in due parti: la prima \u00E8 incentrata sulla famiglia Szpilman, dall\u2019iniziale mix di stupore e indignazione per le leggi razziali alla reclusione nel ghetto, infine alla deportazione; col treno che parte, e Wladyslaw che rimane gi\u00F9, inizia la seconda parte, la fuga del pianista, il suo continuo cambiar nascondiglio, sempre a un passo dalla cattura, a mezzo dalla morte, a nessuno dall\u2019orrore che in quegli anni ha avvolto Varsavia \u2013 non solo Varsavia.",
+      "posterFullUrl": "/media/posters/snapshot/423-ilpianista.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=Ulh3l7tpI6M"
+    },
+    {
+      "tmdbId": 497,
+      "title": "Il miglio verde",
+      "originalTitle": "The Green Mile",
+      "releaseDate": "1999-12-10",
+      "runtime": 188,
+      "categories": [
+        "Fantasy",
+        "Drammatico"
+      ],
+      "directorName": "Frank Darabont",
+      "directorTmdbId": 4027,
+      "directorNationality": "Francia",
+      "cast": [
+        "Tom Hanks",
+        "David Morse",
+        "Bonnie Hunt",
+        "Michael Clarke Duncan",
+        "James Cromwell",
+        "Michael Jeter",
+        "Graham Greene",
+        "Doug Hutchison"
+      ],
+      "overview": "E\u0027 il racconto che Paul Edgecomb fa all\u0027amica Elaine Connelly in una casa di riposo. Sono passati circa sessanta anni da quando lavorava come capo delle guardie del braccio della morte nel penitenziario di Could Mountain. Durante la grande depressione, nel carcere del sud degli Usa, Edgecomb si occupava di quattro assassini che attendevano di compiere la loro ultima passeggiata lungo il \u0027Miglio verde\u0027, il corridoio rivestito di linoleum verde che li avrebbe condotti nella stanza della sedia elettrica. Fra questi c\u0027era anche John Coffrey, un ragazzone nero condannato per l\u0027omicidio di due gemelline di nove anni. Nonostante avesse le dimensioni e la forza per uccidere chiunque, Coffrey aveva un carattere semplice e ingenuo: era davvero lui il colpevole?",
+      "posterFullUrl": "/media/posters/snapshot/497-ilmiglioverde.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=ahpcWXrP9p0"
+    },
+    {
+      "tmdbId": 489,
+      "title": "Will Hunting - Genio ribelle",
+      "originalTitle": "Good Will Hunting",
+      "releaseDate": "1997-12-05",
+      "runtime": 126,
+      "categories": [
+        "Drammatico"
+      ],
+      "directorName": "Gus Van Sant",
+      "directorTmdbId": 5216,
+      "directorNationality": "Stati Uniti",
+      "cast": [
+        "Matt Damon",
+        "Robin Williams",
+        "Ben Affleck",
+        "Stellan Skarsg\u00E5rd",
+        "Minnie Driver",
+        "Casey Affleck",
+        "Cole Hauser",
+        "Vik Sahay"
+      ],
+      "overview": "Will Hunting \u00E8 un ragazzo orfano dedito a piccoli furti, ma con grandi capacit\u00E0 per la matematica. Queste doti vengono notate da un professore universitario, che mandandolo da un suo amico psichiatra cerca di aiutarlo a togliersi dalla strada.",
+      "posterFullUrl": "/media/posters/snapshot/489-willhuntinggenioribelle.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=mjaL4-VpiaQ"
     }
   ]
 }
