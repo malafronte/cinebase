@@ -168,7 +168,9 @@ Contattare il supporto Aruba (https://assistenza.aruba.it) con questo testo:
 
 ## Follow-up: azioni da eseguire dopo la rimozione del record bloccato
 
-Quando Aruba conferma l'avvenuta rimozione del record `62.149.189.55`, eseguire i seguenti passi in ordine:
+Quando Aruba conferma l'avvenuta rimozione del record `62.149.189.55`, eseguire i seguenti passi in ordine.
+
+Nota importante: il flusso corretto per un dominio apex `cinebase.it` su Azure Container Apps CLI e` la validazione `HTTP`, non `TXT` e non `CNAME`. I tentativi iniziali con token TXT ACME non hanno prodotto il certificato. La procedura che ha funzionato e` quella riportata qui sotto.
 
 ### 1. Verificare la pulizia DNS
 
@@ -180,30 +182,37 @@ nslookup cinebase.it
 ### 2. Provisionare il certificato TLS gestito per l'apex
 
 ```powershell
-# Creazione certificato gestito
-az containerapp env certificate create `
-  -g rg-cinebase-aca `
-  --name cae-cinebase `
-  --certificate-name mc-cinebase-it `
-  --hostname cinebase.it `
-  --validation-method CNAME
-
-# Attendere che lo stato diventi "Succeeded"
-az containerapp env certificate list `
-  --name cae-cinebase `
+# Il custom domain deve gia' essere stato aggiunto al container app
+az containerapp hostname add `
+  --name cinebase-redirect `
   --resource-group rg-cinebase-aca `
-  --query "[?name=='mc-cinebase-it'].properties.provisioningState" -o tsv
-```
+  --hostname cinebase.it
 
-### 3. Bind del certificato all'hostname
-
-```powershell
+# Richiedere il certificato gestito con validazione HTTP
 az containerapp hostname bind `
   --name cinebase-redirect `
   --resource-group rg-cinebase-aca `
   --hostname cinebase.it `
   --environment cae-cinebase `
-  --validation-method CNAME
+  --validation-method HTTP
+
+# Attendere che il certificato gestito passi a Succeeded
+az containerapp env certificate list `
+  --name cae-cinebase `
+  --resource-group rg-cinebase-aca `
+  --query "[?subjectName=='cinebase.it'].{name:name,state:properties.provisioningState,method:properties.validationMethod}" -o table
+```
+
+### 3. Bind del certificato all'hostname
+
+```powershell
+# Dopo che il certificato e' in stato Succeeded, eseguire il bind esplicito
+az containerapp hostname bind `
+  --name cinebase-redirect `
+  --resource-group rg-cinebase-aca `
+  --hostname cinebase.it `
+  --environment cae-cinebase `
+  --certificate mc-cae-cinebase-cinebase-it-3948
 ```
 
 ### 4. Disabilitare HTTP (allowInsecure → false)
@@ -221,8 +230,15 @@ az containerapp ingress update `
 ### 5. Verifica finale
 
 ```powershell
-# Deve restituire 301 con Location: https://www.cinebase.it/
+# HTTP viene forzato da ACA su HTTPS dello stesso host
+curl -I http://cinebase.it
+# -> HTTP/1.1 301 Moved Permanently
+# -> Location: https://cinebase.it/
+
+# HTTPS dell'apex viene poi rediretto dal container a www
 curl -I https://cinebase.it
+# -> HTTP/2 301
+# -> Location: https://www.cinebase.it/
 
 # Deve funzionare (TLS valido, nessun warning)
 curl -s -o NUL -w "%{http_code}" https://cinebase.it
@@ -234,12 +250,14 @@ curl -s -o NUL -w "%{http_code}" https://www.cinebase.it/healthz
 
 ### 6. Rimuovere i record TXT non più necessari
 
-Dopo il provisioning TLS completato, i seguenti record TXT su Aruba possono essere eliminati:
+Dopo il provisioning TLS completato, i record TXT temporanei usati nei tentativi falliti di validazione possono essere eliminati.
 
-- `asuid` → `1804D074...` (serviva solo per la verifica dominio iniziale)
-- `_aivqdfhryp54df1aoes9yp9d2j5tt66` → `_aivqdfhryp...` (serviva solo per il tentativo TXT ACME)
+- `_aivqdfhryp54df1aoes9yp9d2j5tt66` → `_aivqdfhryp...`
+- `_05xjanro5h50ejdrgjwz7njfy4st97g` → `_05xjan...`
+- `_nwrdfc86x6509sqg48d6qne8ba0dpuu` → `_nwrdfc...`
+- `_6tcnc1lsn0lmy4qv9gd5n589mg1qcsy` → `_6tcnc1...` (non serve piu' se il certificato e' gia' `Succeeded`)
 
-I record `asuid.www` e `asuid.api` vanno **mantenuti** (servono per `www.cinebase.it` e `api.cinebase.it`).
+I record `asuid`, `asuid.www` e `asuid.api` conviene mantenerli: sono i record standard di verifica dominio usati da ACA rispettivamente per apex, `www` e `api`.
 
 ## Stato attuale
 
@@ -247,7 +265,7 @@ I record `asuid.www` e `asuid.api` vanno **mantenuti** (servono per `www.cinebas
 |---------|-----|-------|
 | `www.cinebase.it` | Certificato gestito Azure | Funzionante |
 | `api.cinebase.it` | Certificato gestito Azure | Funzionante |
-| `cinebase.it` | HTTP only (`allowInsecure`) | Parzialmente funzionante (dipende da quale IP DNS risolve) |
+| `cinebase.it` | Certificato gestito Azure | Funzionante |
 
 ## Riepilogo DNS Aruba (stato desiderato post-fix)
 
@@ -256,8 +274,28 @@ I record `asuid.www` e `asuid.api` vanno **mantenuti** (servono per `www.cinebas
 | A | `@` | `9.235.139.40` |
 | CNAME | `www` | `cinebase-web.proudbeach-dad26b48.italynorth.azurecontainerapps.io` |
 | CNAME | `api` | `filmapi.proudbeach-dad26b48.italynorth.azurecontainerapps.io` |
+| TXT | `asuid` | `1804D074555567C3ED14D0FDB76B46532DC588F2F5698CA7C9CA2998BAE3230F` |
 | TXT | `asuid.www` | `1804D074555567C3ED14D0FDB76B46532DC588F2F5698CA7C9CA2998BAE3230F` |
 | TXT | `asuid.api` | `1804D074555567C3ED14D0FDB76B46532DC588F2F5698CA7C9CA2998BAE3230F` |
 | MX | `@` | `mx.cinebase.it` (priorità 10) |
 | A | `mail` | *(record email Aruba — invariati)* |
 | A | `mx` | *(record email Aruba — invariati)* |
+
+## Esito finale verificato
+
+Verifiche effettuate il 2026-06-02:
+
+```powershell
+curl -I http://cinebase.it
+# -> 301 Location: https://cinebase.it/
+
+curl -I https://cinebase.it
+# -> 301 Location: https://www.cinebase.it/
+
+curl -s -o NUL -w "%{http_code}" https://www.cinebase.it/healthz
+# -> 200
+```
+
+Risultato: `cinebase.it` e' ora operativo con TLS valido su ACA. Il flusso finale percepito dall'utente e':
+
+`http://cinebase.it` -> `https://cinebase.it` -> `https://www.cinebase.it`

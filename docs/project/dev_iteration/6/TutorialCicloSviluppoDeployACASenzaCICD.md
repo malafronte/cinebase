@@ -1147,7 +1147,470 @@ az containerapp show --name filmapi --resource-group $RG --query "{revision:prop
 
 ---
 
-## 18. Riassunto Finale
+## 18. Domini Custom Su ACA: Secondo Livello Vs Terzo Livello
+
+Questa e' la parte da seguire alla lettera quando bisogna collegare o ricreare i domini custom su Azure Container Apps con DNS Aruba.
+
+Distinzione fondamentale:
+
+| Caso | Esempio | Tipo DNS | Metodo corretto ACA | Container app |
+| --- | --- | --- | --- | --- |
+| **Dominio di secondo livello (apex)** | `cinebase.it` | `A @` | `HTTP` | `cinebase-redirect` |
+| **Dominio di terzo livello (sottodominio)** | `www.cinebase.it`, `api.cinebase.it` | `CNAME` | `CNAME` | `cinebase-web`, `filmapi` |
+
+Errore da evitare:
+
+- **non** usare il flusso `TXT` per `cinebase.it` su ACA CLI;
+- **non** usare `CNAME` per `cinebase.it`;
+- **non** ricreare il certificato managed piu' volte mentre e' `Pending`;
+- **non** spegnere `cinebase-redirect` se `cinebase.it` deve fare redirect a `www.cinebase.it`.
+
+### 18.1 Variabili comuni
+
+```powershell
+$RG = "rg-cinebase-aca"
+$ENV = "cae-cinebase"
+```
+
+### 18.2 Dominio di secondo livello: `cinebase.it`
+
+Questo e' il caso che ci ha fatto perdere piu' tempo. La procedura corretta che ha funzionato e' questa.
+
+#### DNS Aruba da impostare
+
+Recupera i valori reali da Azure:
+
+```powershell
+az containerapp env show --name $ENV --resource-group $RG --query "properties.staticIp" -o tsv
+# -> 9.235.139.40
+
+az containerapp show --name cinebase-redirect --resource-group $RG --query "properties.customDomainVerificationId" -o tsv
+# -> 1804D074555567C3ED14D0FDB76B46532DC588F2F5698CA7C9CA2998BAE3230F
+```
+
+Su Aruba configurare:
+
+| Tipo | Nome host | Valore |
+| --- | --- | --- |
+| `A` | `@` | `9.235.139.40` |
+| `TXT` | `asuid` | `1804D074555567C3ED14D0FDB76B46532DC588F2F5698CA7C9CA2998BAE3230F` |
+
+Verifica DNS:
+
+```powershell
+nslookup cinebase.it 1.1.1.1
+nslookup -type=TXT asuid.cinebase.it 1.1.1.1
+```
+
+#### Comandi ACA esatti da eseguire
+
+1. Aggiungi il dominio custom al container `cinebase-redirect`:
+
+```powershell
+az containerapp hostname add `
+  --name cinebase-redirect `
+  --resource-group $RG `
+  --hostname cinebase.it
+```
+
+2. Richiedi il certificato managed con il metodo corretto `HTTP`:
+
+```powershell
+az containerapp hostname bind `
+  --name cinebase-redirect `
+  --resource-group $RG `
+  --hostname cinebase.it `
+  --environment $ENV `
+  --validation-method HTTP
+```
+
+3. Se il comando sopra resta a lungo in esecuzione o termina per timeout, **non rifarlo subito**. Controlla invece lo stato del certificato creato:
+
+```powershell
+az containerapp env certificate list `
+  --name $ENV `
+  --resource-group $RG `
+  --query "[?properties.subjectName=='cinebase.it'].{name:name,state:properties.provisioningState,method:properties.validationMethod}" -o table
+```
+
+Risultato atteso:
+
+- `method` = `HTTP`
+- `state` = `Succeeded`
+
+4. Recupera il nome reale del certificato emesso:
+
+```powershell
+$APEX_CERT = az containerapp env certificate list `
+  --name $ENV `
+  --resource-group $RG `
+  --query "[?properties.subjectName=='cinebase.it'].name | [0]" -o tsv
+
+$APEX_CERT
+```
+
+Nel nostro caso reale il certificato emesso era:
+
+```powershell
+mc-cae-cinebase-cinebase-it-3948
+```
+
+5. Fai il bind esplicito del certificato al dominio:
+
+```powershell
+az containerapp hostname bind `
+  --name cinebase-redirect `
+  --resource-group $RG `
+  --hostname cinebase.it `
+  --environment $ENV `
+  --certificate $APEX_CERT
+```
+
+6. Disabilita HTTP insicuro sul redirect app:
+
+```powershell
+az containerapp ingress update `
+  --name cinebase-redirect `
+  --resource-group $RG `
+  --type external `
+  --target-port 8080
+```
+
+Questo porta `allowInsecure` a `false`.
+
+#### Verifica finale apex
+
+```powershell
+curl -I -s http://cinebase.it
+# -> HTTP/1.1 301 Moved Permanently
+# -> Location: https://cinebase.it/
+
+curl -I -s https://cinebase.it
+# -> HTTP/2 301
+# -> Location: https://www.cinebase.it/
+
+az containerapp show `
+  --name cinebase-redirect `
+  --resource-group $RG `
+  --query "properties.configuration.ingress.customDomains" -o json
+```
+
+Risultato atteso sul bind:
+
+```json
+[
+  {
+    "bindingType": "SniEnabled",
+    "name": "cinebase.it"
+  }
+]
+```
+
+#### Perche' serve `cinebase-redirect`
+
+`cinebase.it` non deve mostrare il frontend direttamente: deve fare redirect permanente a `https://www.cinebase.it`. Per questo serve una container app dedicata con Nginx che risponda con `301`.
+
+Flusso finale reale:
+
+```text
+http://cinebase.it  ->  https://cinebase.it  ->  https://www.cinebase.it
+```
+
+### 18.3 Dominio di terzo livello: `www.cinebase.it`
+
+Per i sottodomini il flusso e' diverso e molto piu' semplice: si usa `CNAME`.
+
+#### Recupera FQDN e codice verifica
+
+```powershell
+$WEB_FQDN = az containerapp show --name cinebase-web --resource-group $RG --query "properties.configuration.ingress.fqdn" -o tsv
+$WEB_ASUID = az containerapp show --name cinebase-web --resource-group $RG --query "properties.customDomainVerificationId" -o tsv
+
+$WEB_FQDN
+$WEB_ASUID
+```
+
+Nel nostro caso reale:
+
+```powershell
+$WEB_FQDN
+# -> cinebase-web.proudbeach-dad26b48.italynorth.azurecontainerapps.io
+
+$WEB_ASUID
+# -> 1804D074555567C3ED14D0FDB76B46532DC588F2F5698CA7C9CA2998BAE3230F
+```
+
+#### DNS Aruba da impostare
+
+| Tipo | Nome host | Valore |
+| --- | --- | --- |
+| `CNAME` | `www` | `cinebase-web.proudbeach-dad26b48.italynorth.azurecontainerapps.io` |
+| `TXT` | `asuid.www` | `1804D074555567C3ED14D0FDB76B46532DC588F2F5698CA7C9CA2998BAE3230F` |
+
+#### Comandi ACA
+
+```powershell
+az containerapp hostname add `
+  --name cinebase-web `
+  --resource-group $RG `
+  --hostname www.cinebase.it
+
+az containerapp hostname bind `
+  --name cinebase-web `
+  --resource-group $RG `
+  --hostname www.cinebase.it `
+  --environment $ENV `
+  --validation-method CNAME
+```
+
+#### Verifica finale `www`
+
+```powershell
+curl -I -s https://www.cinebase.it
+curl -s -o NUL -w "%{http_code}" https://www.cinebase.it/healthz
+```
+
+### 18.4 Dominio di terzo livello: `api.cinebase.it`
+
+Procedura identica a `www`, ma sul container `filmapi`.
+
+#### Recupera FQDN e codice verifica
+
+```powershell
+$API_FQDN = az containerapp show --name filmapi --resource-group $RG --query "properties.configuration.ingress.fqdn" -o tsv
+$API_ASUID = az containerapp show --name filmapi --resource-group $RG --query "properties.customDomainVerificationId" -o tsv
+
+$API_FQDN
+$API_ASUID
+```
+
+Nel nostro caso reale:
+
+```powershell
+$API_FQDN
+# -> filmapi.proudbeach-dad26b48.italynorth.azurecontainerapps.io
+
+$API_ASUID
+# -> 1804D074555567C3ED14D0FDB76B46532DC588F2F5698CA7C9CA2998BAE3230F
+```
+
+#### DNS Aruba da impostare
+
+| Tipo | Nome host | Valore |
+| --- | --- | --- |
+| `CNAME` | `api` | `filmapi.proudbeach-dad26b48.italynorth.azurecontainerapps.io` |
+| `TXT` | `asuid.api` | `1804D074555567C3ED14D0FDB76B46532DC588F2F5698CA7C9CA2998BAE3230F` |
+
+#### Comandi ACA
+
+```powershell
+az containerapp hostname add `
+  --name filmapi `
+  --resource-group $RG `
+  --hostname api.cinebase.it
+
+az containerapp hostname bind `
+  --name filmapi `
+  --resource-group $RG `
+  --hostname api.cinebase.it `
+  --environment $ENV `
+  --validation-method CNAME
+```
+
+#### Verifica finale `api`
+
+```powershell
+curl -I -s https://api.cinebase.it/api/health/ready
+curl -s https://api.cinebase.it/api/health/ready
+```
+
+### 18.5 Checklist anti-perdita-di-tempo
+
+Se devi rifare la configurazione in futuro, segui queste regole:
+
+1. `cinebase.it` = **Apex = HTTP**, sempre.
+2. `www` e `api` = **Subdomain = CNAME**, sempre.
+3. Prima sistema il DNS Aruba, poi fai il bind ACA.
+4. Per l'apex, usa `cinebase-redirect`, non `cinebase-web`.
+5. Se `hostname bind` per l'apex va in timeout, controlla lo stato del certificato: non ricrearlo subito.
+6. Fai il bind esplicito del certificato appena passa a `Succeeded`.
+7. Mantieni i record `asuid`, `asuid.www`, `asuid.api` anche dopo il successo.
+8. I record TXT temporanei usati nei tentativi falliti vanno eliminati.
+
+### 18.6 Runbook Rapido: solo `cinebase.it`
+
+Usa questo blocco quando devi rifare solo l'apex `cinebase.it`.
+
+#### Aruba
+
+Deve esistere questa configurazione DNS:
+
+| Tipo | Nome host | Valore |
+| --- | --- | --- |
+| `A` | `@` | `9.235.139.40` |
+| `TXT` | `asuid` | `1804D074555567C3ED14D0FDB76B46532DC588F2F5698CA7C9CA2998BAE3230F` |
+
+#### Azure
+
+```powershell
+$RG = "rg-cinebase-aca"
+$ENV = "cae-cinebase"
+
+az containerapp hostname add `
+  --name cinebase-redirect `
+  --resource-group $RG `
+  --hostname cinebase.it
+
+az containerapp hostname bind `
+  --name cinebase-redirect `
+  --resource-group $RG `
+  --hostname cinebase.it `
+  --environment $ENV `
+  --validation-method HTTP
+
+# Se il comando resta Pending o va in timeout, NON rifarlo subito.
+az containerapp env certificate list `
+  --name $ENV `
+  --resource-group $RG `
+  --query "[?properties.subjectName=='cinebase.it'].{name:name,state:properties.provisioningState,method:properties.validationMethod}" -o table
+
+$APEX_CERT = az containerapp env certificate list `
+  --name $ENV `
+  --resource-group $RG `
+  --query "[?properties.subjectName=='cinebase.it'].name | [0]" -o tsv
+
+az containerapp hostname bind `
+  --name cinebase-redirect `
+  --resource-group $RG `
+  --hostname cinebase.it `
+  --environment $ENV `
+  --certificate $APEX_CERT
+
+az containerapp ingress update `
+  --name cinebase-redirect `
+  --resource-group $RG `
+  --type external `
+  --target-port 8080
+```
+
+#### Verifica
+
+```powershell
+curl -I -s http://cinebase.it
+curl -I -s https://cinebase.it
+
+az containerapp show `
+  --name cinebase-redirect `
+  --resource-group $RG `
+  --query "properties.configuration.ingress.customDomains" -o json
+```
+
+Risultato atteso:
+
+- `http://cinebase.it` -> `301` verso `https://cinebase.it/`
+- `https://cinebase.it` -> `301` verso `https://www.cinebase.it/`
+- `bindingType` = `SniEnabled`
+
+### 18.7 Runbook Rapido: solo `www` o `api`
+
+Usa questo blocco quando devi rifare un sottodominio.
+
+#### Caso `www.cinebase.it`
+
+Aruba:
+
+| Tipo | Nome host | Valore |
+| --- | --- | --- |
+| `CNAME` | `www` | `cinebase-web.proudbeach-dad26b48.italynorth.azurecontainerapps.io` |
+| `TXT` | `asuid.www` | `1804D074555567C3ED14D0FDB76B46532DC588F2F5698CA7C9CA2998BAE3230F` |
+
+Azure:
+
+```powershell
+$RG = "rg-cinebase-aca"
+$ENV = "cae-cinebase"
+
+az containerapp hostname add `
+  --name cinebase-web `
+  --resource-group $RG `
+  --hostname www.cinebase.it
+
+az containerapp hostname bind `
+  --name cinebase-web `
+  --resource-group $RG `
+  --hostname www.cinebase.it `
+  --environment $ENV `
+  --validation-method CNAME
+
+curl -I -s https://www.cinebase.it
+curl -s -o NUL -w "%{http_code}" https://www.cinebase.it/healthz
+```
+
+#### Caso `api.cinebase.it`
+
+Aruba:
+
+| Tipo | Nome host | Valore |
+| --- | --- | --- |
+| `CNAME` | `api` | `filmapi.proudbeach-dad26b48.italynorth.azurecontainerapps.io` |
+| `TXT` | `asuid.api` | `1804D074555567C3ED14D0FDB76B46532DC588F2F5698CA7C9CA2998BAE3230F` |
+
+Azure:
+
+```powershell
+$RG = "rg-cinebase-aca"
+$ENV = "cae-cinebase"
+
+az containerapp hostname add `
+  --name filmapi `
+  --resource-group $RG `
+  --hostname api.cinebase.it
+
+az containerapp hostname bind `
+  --name filmapi `
+  --resource-group $RG `
+  --hostname api.cinebase.it `
+  --environment $ENV `
+  --validation-method CNAME
+
+curl -I -s https://api.cinebase.it/api/health/ready
+curl -s https://api.cinebase.it/api/health/ready
+```
+
+---
+
+## 19. Glossario Minimo
+
+Questi sono i termini piu' importanti usati nella configurazione DNS e custom domain su ACA.
+
+| Termine | Significato pratico |
+| --- | --- |
+| **Apex domain** | Il dominio principale, senza prefissi. Nel nostro caso: `cinebase.it`. Viene anche chiamato dominio di secondo livello o root domain. |
+| **Subdomain** | Un dominio sotto il principale. Nel nostro caso: `www.cinebase.it`, `api.cinebase.it`. |
+| **A record** | Record DNS che punta un nome host a un indirizzo IP. Per `cinebase.it` usiamo `A @ -> 9.235.139.40`. |
+| **CNAME** | Record DNS che fa puntare un nome host a un altro nome host. Per esempio `www -> cinebase-web....azurecontainerapps.io`. |
+| **TXT record** | Record DNS testuale. Su ACA serve spesso per dimostrare che il dominio e' nostro (`asuid`, token temporanei, SPF, DMARC). |
+| **Host `@`** | Nel pannello DNS indica il dominio principale, cioe' `cinebase.it`. |
+| **`asuid`** | Token di verifica dominio usato da Azure Container Apps per confermare che controlliamo quel dominio. Per l'apex e' `asuid`; per i sottodomini e' `asuid.www`, `asuid.api`. |
+| **Managed certificate** | Certificato TLS/SSL gratuito emesso e rinnovato automaticamente da Azure Container Apps. |
+| **TLS / SSL certificate** | Certificato che rende valido `https://` sul dominio. Senza certificato, `https://cinebase.it` non funziona correttamente. |
+| **Ingress** | La parte di ACA che espone il container verso Internet. Se l'ingress non e' configurato correttamente, il dominio non risponde dall'esterno. |
+| **Custom domain** | Un dominio nostro (`cinebase.it`, `www.cinebase.it`) associato a una container app ACA invece del dominio Azure generato automaticamente. |
+| **FQDN** | Fully Qualified Domain Name. E' il nome completo generato da Azure, per esempio `cinebase-web.proudbeach-dad26b48.italynorth.azurecontainerapps.io`. |
+| **Hostname bind** | Operazione con cui si associa un dominio custom a una container app e, se serve, al relativo certificato. |
+| **Validation method HTTP** | Metodo corretto per validare un apex domain su ACA CLI. Nel nostro caso: `cinebase.it`. |
+| **Validation method CNAME** | Metodo corretto per validare un sottodominio su ACA CLI. Nel nostro caso: `www.cinebase.it`, `api.cinebase.it`. |
+| **`allowInsecure`** | Impostazione ACA che decide se accettare anche HTTP oltre a HTTPS. `true` = accetta HTTP. `false` = forza HTTPS. |
+| **`bindingType: SniEnabled`** | Stato corretto di un custom domain quando il certificato TLS e' associato e attivo. Se vedi `SniEnabled`, il dominio e' protetto correttamente in HTTPS. |
+| **SNI** | Server Name Indication. E' il meccanismo TLS che permette al server di sapere per quale dominio deve presentare il certificato giusto. ACA usa questo meccanismo per i custom domain. |
+| **`bindingType: Disabled`** | Il dominio custom esiste sulla container app, ma non ha ancora un certificato TLS attivo associato. |
+| **301 redirect** | Reindirizzamento permanente. Lo usiamo per mandare `cinebase.it` verso `https://www.cinebase.it`. |
+| **`Pending`** | Stato intermedio del certificato: Azure ha accettato la richiesta ma il certificato non e' ancora stato emesso. |
+| **`Succeeded`** | Stato finale corretto del certificato: il certificato e' stato emesso con successo. |
+
+---
+
+## 20. Riassunto Finale
 
 Il ciclo di sviluppo senza CI/CD per CineBase segue questa routine:
 

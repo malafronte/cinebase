@@ -57,6 +57,7 @@ Portare CineBase a uno stato in cui:
 | FASE 12.3 - Disclaimer banner "app dimostrativa didattica" | **Completata** | Banner overlay modale al primo accesso. Env var `SHOW_DISCLAIMER=true` su ACA, `false` in locale. Controllato via `runtime-config.js`, salvato in `localStorage`. Caricato da `template-loader.js` su tutte le pagine. Nuovo file `disclaimer-banner.js`, CSS dedicato in `styles.css` |
 | FASE 12.4 - Fix regressioni e deploy aggiornato su ACA | **Completata** | Risolte 3 regressioni scoperte dai test: `innerHTML` in `disclaimer-banner.js` (FE17), `landing-hero-frame` perso in `index.html` da FASE 12.2. Backend **596/596 PASS**, frontend **52/52 PASS**. Immagini Docker `filmapi` e `cinebase-web` ricostruite e pushate su ACR, container apps ACA aggiornate. Aggiunto `SHOW_DISCLAIMER` al YAML template frontend e al deploy script |
 | FASE 12.5 - Fix script IaC, redeploy e verifica configurazione | **Completata** | 2026-06-02 — Refactor cosmetico Program.cs (backend e frontend), redeploy Docker su ACA, fix 4 bug negli script di deploy (`STRIPE_SECRET_API_KEY` mismatch, sovrascrittura domini custom, regex save-to-variables con duplicati), verifica completa 9 secret + 62 env var su ACA. Commit: `05a1985`, `f736816`, `65e0209` |
+| FASE 12.6 - Seeder evoluto, fix apex `cinebase.it` e documentazione operativa | **Completata** | 2026-06-02 — Estesi `FilmApiSeeder` e documentazione a partire dal commit `07ed25f`: append non distruttivo (`--append-schedule`, `--start-date`, `--days`, `--weeks`), graduation `InArrivo`, riserva offline 80 film, arricchimento TMDB, fix `CS8602` e filtro titoli latini/Italia. Chiuso il redirect apex `cinebase.it` con certificato gestito ACA via validazione `HTTP`, `bindingType: SniEnabled`, `allowInsecure: false`. Aggiornati i tutorial con runbook separati apex/sottodomini, glossario e guida ACR retention. Commit di riferimento: `07ed25f`, `3c39f03`, `8dfa791`, `d82e51d`, `4b2c9f2`, `ecd31a9`, `e23004e` |
 | FASE 13 - Test e verifica finale ACA | **Da avviare** | Test E2E, resilienza, persistenza, osservabilità e checklist finale |
 
 ---
@@ -1222,6 +1223,93 @@ Consolidare l'infrastruttura come codice dopo il refactor cosmetico di Program.c
 
 ---
 
+## FASE 12.6 - Seeder evoluto, fix apex `cinebase.it` e documentazione operativa
+
+## Scopo
+
+Consolidare il post-deploy ACA con tre obiettivi pratici: evolvere `FilmApiSeeder` per la programmazione incrementale reale, chiudere definitivamente il redirect apex `cinebase.it` con TLS valido su ACA, e lasciare una documentazione operativa riusabile che eviti di perdere una giornata in caso di riconfigurazione futura.
+
+## Attivita'
+
+- **Estensione `FilmApiSeeder` a partire dal commit `07ed25f`**:
+  - aggiunti i flag CLI `--append-schedule`, `--start-date YYYY-MM-DD`, `--days N`, `--weeks N`;
+  - introdotti `ResolveStartDate()` e `ResolveSeedDays()` con auto-detect da `MAX(StartAtUtc)` in fuso Roma;
+  - implementata la graduation dei film `InArrivo` a `InCartellone` quando `DataRilascio <= startDate`;
+  - preservato lo stato dei film esistenti in append mode;
+  - ampliata la riserva snapshot offline da 64 a 80 film;
+  - aggiunto arricchimento TMDB quando la riserva offline e' esaurita;
+  - corretta `GraduateInArrivoFilmsAsync()` per interrogare il DB e non solo `seededFilms`;
+  - corretto il warning `CS8602` e filtrati i risultati TMDB su `region=IT` con esclusione dei titoli non latini.
+
+- **Documentazione seeder consolidata**:
+  - `README.md` del seeder riscritto con 7 modalita' operative, vincoli dei flag, esempi ACA e pipeline di seed;
+  - `TutorialCicloSviluppoDeployACASenzaCICD.md` e `TutorialDebugESviluppoContainerizzatoConVSCode.md` aggiornati con esempi `append`, reset e avvio job ACA;
+  - `status.md` e `changelog.md` aggiornati con i nuovi scenari operativi del seeder.
+
+- **Fix definitivo apex `cinebase.it` su ACA**:
+  - verificata la pulizia DNS Aruba: unico record `A @ -> 9.235.139.40`;
+  - identificata la causa del blocco precedente: per un dominio apex ACA CLI richiede `HTTP`, non `TXT` e non `CNAME`;
+  - eliminato il certificato managed apex rimasto `Pending` in validazione TXT;
+  - eseguito `az containerapp hostname bind --validation-method HTTP` su `cinebase-redirect`;
+  - atteso il certificato managed `Succeeded`, poi eseguito il bind esplicito del certificato e disabilitato `allowInsecure`;
+  - verificato il flusso finale `http://cinebase.it -> https://cinebase.it -> https://www.cinebase.it`.
+
+- **Documentazione operativa domini e ACR**:
+  - aggiornato `TutorialCicloSviluppoDeployACASenzaCICD.md` con distinzione esplicita tra:
+    - dominio di secondo livello / apex (`cinebase.it`) -> record `A` + validazione `HTTP`;
+    - domini di terzo livello / sottodomini (`www.cinebase.it`, `api.cinebase.it`) -> record `CNAME` + validazione `CNAME`;
+  - aggiunti runbook rapidi separati (`solo cinebase.it`, `solo www/api`) e glossario (`apex`, `SniEnabled`, `allowInsecure`, `asuid`, ecc.);
+  - creato `TutorialGestioneImmaginiACR.md` con best practice retention, costi ACR Basic, deduplicazione layer Docker e comandi di pulizia tag.
+
+## File da creare/modificare
+
+| File | Modifica |
+| --- | --- |
+| `backend/scripts/FilmApiSeeder/Program.cs` | **Modifica** - nuovi flag append/date/days/weeks, graduation `InArrivo`, arricchimento TMDB, fix query DB, fix `CS8602` |
+| `backend/scripts/FilmApiSeeder/SeedCatalog.cs` | **Modifica** - riserva offline ampliata 64 -> 80 film |
+| `backend/scripts/FilmApiSeeder/README.md` | **Modifica** - documentazione completa delle 7 modalita' e degli esempi ACA |
+| `backend/FilmAPI/Services/TmdbClient.cs` | **Modifica** - `region=IT` e filtro titoli latini |
+| `tests/backend/Integration/FilmApiSeederIntegrationTests.cs` | **Modifica** - 11 nuovi test su parsing, validazioni, resolve date/giorni e auto-detect |
+| `docs/project/dev_iteration/6/TutorialCicloSviluppoDeployACASenzaCICD.md` | **Modifica** - sezione custom domain ACA, runbook rapidi, glossario, comandi esatti reali |
+| `docs/project/dev_iteration/6/TutorialDebugESviluppoContainerizzatoConVSCode.md` | **Modifica** - esempi docker compose/seeder per tutte le modalita' |
+| `docs/project/dev_iteration/6/FixRedirectApexCinebaseIt.md` | **Modifica** - procedura finale realmente funzionante con `HTTP` per apex |
+| `docs/project/dev_iteration/6/TutorialGestioneImmaginiACR.md` | **Nuovo** - tutorial su retention immagini, prezzi e cleanup tag |
+| `docs/project/status.md` | **Modifica** - stato aggiornato con fix apex, seeder evoluto e documentazione consolidata |
+| `docs/project/changelog.md` | **Modifica** - nuove entry su seeder, apex redirect, tutorial custom domain e ACR |
+
+## Criteri di accettazione
+
+- `FilmApiSeeder` supporta append non distruttivo, date personalizzate e durata configurabile senza warning di compilazione.
+- La suite backend aggiornata passa con **609/609 PASS**.
+- `cinebase.it` espone HTTPS valido su ACA e redirige correttamente a `https://www.cinebase.it`.
+- `cinebase-redirect` risulta con `bindingType: SniEnabled` e `allowInsecure: false`.
+- Il tutorial operativo distingue chiaramente apex e sottodomini, con comandi esatti riusabili.
+- Esiste una guida dedicata alla gestione delle immagini ACR con costi, best practice e comandi di pulizia.
+
+## Test strutturati
+
+| ID | Test | Risultato atteso |
+| --- | --- | --- |
+| F12.6-1 | `dotnet build backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj --no-restore` | 0 warning, 0 error |
+| F12.6-2 | `dotnet test tests/backend/FilmAPI.Tests.csproj --no-restore` | **609/609 PASS** |
+| F12.6-3 | `az containerapp env certificate list --name cae-cinebase --resource-group rg-cinebase-aca --query "[?properties.subjectName=='cinebase.it'].properties.provisioningState" -o tsv` | `Succeeded` |
+| F12.6-4 | `curl -I -s http://cinebase.it` | `301` con `Location: https://cinebase.it/` |
+| F12.6-5 | `curl -I -s https://cinebase.it` | `301` con `Location: https://www.cinebase.it/` |
+| F12.6-6 | `curl -s -o NUL -w "%{http_code}" https://www.cinebase.it/healthz` | `200` |
+| F12.6-7 | `az containerapp show --name cinebase-redirect --resource-group rg-cinebase-aca --query "properties.configuration.ingress.customDomains" -o json` | `bindingType: SniEnabled` su `cinebase.it` |
+| F12.6-8 | Revisione tutorial `TutorialCicloSviluppoDeployACASenzaCICD.md` | Presenza di runbook separati apex/sottodomini e glossario |
+
+## Esito
+
+- **Seeder evoluto**: il job ACA `filmapi-seeder` e' ora usabile sia per reset completi sia per append incrementale della programmazione, con gestione reale del ciclo `InArrivo -> InCartellone`, esaurimento della riserva offline e fallback TMDB.
+- **Qualita' codice**: fixato il warning `CS8602`, aggiunti 11 test nuovi e portata la suite backend a **609/609 PASS**.
+- **Apex risolto**: `cinebase.it` ha ora certificato gestito ACA valido, `bindingType: SniEnabled`, redirect `301` funzionante verso `https://www.cinebase.it`, `allowInsecure: false`.
+- **Lezione architetturale chiusa**: per ACA CLI il dominio apex usa `HTTP`; i sottodomini usano `CNAME`. Questa distinzione e' ora documentata esplicitamente per evitare futuri tentativi errati con `TXT`.
+- **Documentazione consolidata**: i tutorial operativi ora contengono runbook realmente eseguiti in produzione, glossario dei termini DNS/ACA e guida separata sulla retention ACR.
+- **Commit di riferimento della fase**: `07ed25f`, `3c39f03`, `8dfa791`, `d82e51d`, `4b2c9f2`, `ecd31a9`, `e23004e`, piu' gli aggiornamenti documentali non ancora commitati della sessione corrente.
+
+---
+
 ## FASE 13 - Test e verifica finale ACA
 
 ## Scopo
@@ -1350,5 +1438,6 @@ graph TD
     F10 --> F11[FASE 11 - Frontend su ACA]
     F11 --> F12[FASE 12 - Dominio, email, OAuth]
     F12 --> F12.5[FASE 12.5 - Fix script IaC e verifica]
-    F12.5 --> F13[FASE 13 - Test ACA]
+    F12.5 --> F12.6[FASE 12.6 - Seeder, apex e docs operative]
+    F12.6 --> F13[FASE 13 - Test ACA]
 ```

@@ -2,6 +2,56 @@
 
 ## 2026-06-02
 
+### Fixed - Redirect apex `cinebase.it` completato con TLS valido su ACA
+
+#### Root cause
+- Il dominio apex `cinebase.it` non andava configurato con il flusso `TXT` tentato inizialmente. Su Azure Container Apps CLI, per un dominio apex il metodo corretto e' `HTTP`, mentre per i sottodomini (`www`, `api`) il metodo corretto resta `CNAME`.
+- I tentativi precedenti con certificati managed in validazione `TXT` lasciavano la risorsa `managedCertificate` in stato `Pending` senza errore esplicito, causando debug lungo e fuorviante.
+
+#### Fixed - Procedura corretta applicata in produzione
+- Eliminato il certificato apex `Pending` generato dai tentativi precedenti.
+- Eseguito:
+  ```powershell
+  az containerapp hostname bind `
+    --name cinebase-redirect `
+    --resource-group rg-cinebase-aca `
+    --hostname cinebase.it `
+    --environment cae-cinebase `
+    --validation-method HTTP
+  ```
+- Atteso il completamento del certificato gestito fino a `Succeeded` (`mc-cae-cinebase-cinebase-it-3948`).
+- Eseguito bind esplicito del certificato all'hostname:
+  ```powershell
+  az containerapp hostname bind `
+    --name cinebase-redirect `
+    --resource-group rg-cinebase-aca `
+    --hostname cinebase.it `
+    --environment cae-cinebase `
+    --certificate mc-cae-cinebase-cinebase-it-3948
+  ```
+- Disabilitato `allowInsecure` su `cinebase-redirect`:
+  ```powershell
+  az containerapp ingress update `
+    --name cinebase-redirect `
+    --resource-group rg-cinebase-aca `
+    --type external `
+    --target-port 8080
+  ```
+
+#### Verified
+- `http://cinebase.it` -> `301` verso `https://cinebase.it/`
+- `https://cinebase.it` -> `301` verso `https://www.cinebase.it/`
+- `https://www.cinebase.it/healthz` -> `200`
+- `cinebase.it` su ACA: `bindingType = SniEnabled`, `allowInsecure = false`
+
+#### Changed - Documentazione custom domain consolidata
+- `docs/project/dev_iteration/6/TutorialCicloSviluppoDeployACASenzaCICD.md` aggiornato con:
+  - distinzione netta tra dominio di secondo livello/apex e sottodomini di terzo livello;
+  - comandi esatti reali per `cinebase.it`, `www.cinebase.it`, `api.cinebase.it`;
+  - runbook rapidi "solo cinebase.it" e "solo www/api";
+  - glossario minimo (`apex`, `SniEnabled`, `allowInsecure`, `asuid`, ecc.).
+- `docs/project/dev_iteration/6/FixRedirectApexCinebaseIt.md` aggiornato con la procedura finale realmente funzionante (`HTTP` per apex) e con lo stato risolto.
+
 ### Miglioramento FilmApiSeeder: append non distruttivo e seed da data specifica
 
 Aggiunte due nuove funzionalità al seeder:

@@ -4,6 +4,20 @@ Data aggiornamento: 2026-06-02
 
 ## Completato in sessione 2026-06-02 — Redeploy ACA, fix script IaC e verifica completa configurazione
 
+### Fix definitivo redirect apex `cinebase.it` su ACA
+- **Problema risolto:** `cinebase.it` ora redirige correttamente a `https://www.cinebase.it` con certificato TLS valido su ACA. Il record A Aruba per `@` punta unicamente a `9.235.139.40`.
+- **Diagnosi:** per il dominio apex `cinebase.it` il flusso corretto su Azure Container Apps CLI e' `HTTP`, non `TXT`. I precedenti tentativi con token TXT lasciavano il certificato in `Pending` senza errori espliciti.
+- **Fix applicato:** eliminato il certificato apex `Pending`, rieseguito `az containerapp hostname bind --validation-method HTTP` su `cinebase-redirect`, atteso `Succeeded`, poi bind esplicito del certificato emesso e disabilitato `allowInsecure`.
+- **Stato finale ACA:** `cinebase.it` -> `bindingType: SniEnabled`, certificato gestito `mc-cae-cinebase-cinebase-it-3948`, `allowInsecure: false`.
+- **Verifiche:** `http://cinebase.it` -> `301` verso `https://cinebase.it/`; `https://cinebase.it` -> `301` verso `https://www.cinebase.it/`; `https://www.cinebase.it/healthz` -> `200`.
+
+### Documentazione domini custom consolidata
+- **`TutorialCicloSviluppoDeployACASenzaCICD.md`**: aggiunta nuova sezione operativa dedicata ai custom domain ACA con distinzione esplicita tra:
+  - dominio di secondo livello / apex (`cinebase.it`) -> record `A` + validazione `HTTP`;
+  - domini di terzo livello / sottodomini (`www.cinebase.it`, `api.cinebase.it`) -> record `CNAME` + validazione `CNAME`.
+- Aggiunti i **comandi esatti** realmente usati in produzione, due **runbook rapidi** (`solo cinebase.it`, `solo www/api`) e un **glossario** dei termini principali (`apex`, `SniEnabled`, `allowInsecure`, `asuid`, ecc.).
+- **`FixRedirectApexCinebaseIt.md`** aggiornato con la procedura finale corretta che ha funzionato e con lo stato risolto.
+
 ### Miglioramento FilmApiSeeder: append non distruttivo e seed da data specifica
 - **`Program.cs`**: aggiunti 4 nuovi flag CLI (`--append-schedule`, `--start-date`, `--days`, `--weeks`), 2 nuovi metodi (`ResolveSeedDays`, `ResolveStartDate`), logica auto-detect `MAX(StartAtUtc)` in fuso Roma per append mode, skip `PrepareComingSoonFilmsAsync` in append. `UpsertShowsAsync` e `PrepareComingSoonFilmsAsync` ora accettano parametri `startDate`/`days`.
 - **Test**: 11 nuovi test in `FilmApiSeederIntegrationTests.cs` (parsing flag, validazioni conflitti, resolve giorni/date, auto-detect FK-aware). Suite: **609/609 PASS** (da 596).
