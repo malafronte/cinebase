@@ -832,6 +832,8 @@ public class PagamentoService : IPagamentoService
 
         await _db.SaveChangesAsync();
 
+        var lineItems = BuildStripeLineItems(holdStates, ordine.Show, total, split.ImportoCarta);
+
         var session = await _stripeGateway.CreateCheckoutSessionAsync(
             new StripeCreateCheckoutSessionRequest
             {
@@ -842,7 +844,8 @@ public class PagamentoService : IPagamentoService
                 Amount = split.ImportoCarta,
                 SuccessUrl = successUrl,
                 CancelUrl = cancelUrl,
-                CustomerEmail = ordine.User?.Email
+                CustomerEmail = ordine.User?.Email,
+                LineItems = lineItems
             },
             BuildStripeIdempotencyKey(orderId, idempotencyKey));
 
@@ -958,6 +961,60 @@ public class PagamentoService : IPagamentoService
         }
 
         await _db.SaveChangesAsync();
+    }
+
+    private static List<StripeLineItemData> BuildStripeLineItems(List<ShowPostoStato> holdStates, Show? show, decimal total, decimal cardAmount)
+    {
+        var filmTitolo = show?.Film?.Titolo ?? string.Empty;
+        var dataOra = show?.StartAtUtc;
+        var descrizioneSpettacolo = dataOra.HasValue
+            ? dataOra.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+            : string.Empty;
+
+        if (cardAmount <= 0)
+            return new List<StripeLineItemData>();
+
+        var factor = total > 0 ? cardAmount / total : 1m;
+
+        var items = new List<StripeLineItemData>();
+        decimal allocated = 0m;
+
+        for (int i = 0; i < holdStates.Count; i++)
+        {
+            var hs = holdStates[i];
+            var price = hs.PrezzoTotaleSnapshot ?? 0m;
+            var seatPrice = price > 0 ? price : (total > 0 ? total / holdStates.Count : 0m);
+
+            decimal itemAmount;
+            if (i == holdStates.Count - 1)
+            {
+                itemAmount = cardAmount - allocated;
+                if (itemAmount < 0) itemAmount = 0;
+            }
+            else
+            {
+                itemAmount = Math.Round(seatPrice * factor, 2, MidpointRounding.AwayFromZero);
+            }
+
+            allocated += itemAmount;
+
+            var settore = hs.SalaPosto?.Settore ?? "PLATEA";
+            var fila = hs.SalaPosto?.Fila ?? 0;
+            var numero = hs.SalaPosto?.Numero ?? 0;
+            var category = hs.SeatCategorySnapshot?.ToString() ?? hs.SalaPosto?.SeatCategory.ToString() ?? "Platea";
+
+            items.Add(new StripeLineItemData
+            {
+                Name = string.IsNullOrEmpty(filmTitolo)
+                    ? $"Biglietto CineBase - {settore} F{fila} P{numero}"
+                    : $"{filmTitolo} - {settore} F{fila} P{numero}",
+                Description = $"{category} | {descrizioneSpettacolo}",
+                UnitAmount = itemAmount,
+                Quantity = 1
+            });
+        }
+
+        return items;
     }
 
     private async Task ReleaseReservedCreditIfNeededAsync(Ordine ordine)

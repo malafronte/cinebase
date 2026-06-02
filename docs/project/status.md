@@ -2,7 +2,14 @@
 
 Data aggiornamento: 2026-06-02
 
-## Completato in sessione 2026-06-02 — Seeder dinamico, planner viola e fix header tabella
+## Completato in sessione 2026-06-02 — Stripe checkout con carrello itemizzato
+
+### Carrello biglietti su pagina Stripe
+- **`StripeGateway.cs`**: aggiunta `StripeLineItemData` con `Name`, `Description`, `UnitAmount`, `Quantity`; `StripeCreateCheckoutSessionRequest` accetta lista opzionale `LineItems`; metodo `BuildLineItems()` invia line item multipli a Stripe se popolati, fallback al vecchio singolo aggregato.
+- **`PagamentoService.cs`**: `CreateCheckoutSessionAsync` chiama `BuildStripeLineItems(holdStates, show, total, cardAmount)` per costruire un line item per ogni biglietto: nome `{Film} - {Settore} F{Fila} P{Numero}`, descrizione `{Categoria} | {dd/MM/yyyy HH:mm}`. In pagamento misto carta/credito, importo distribuito proporzionalmente con correzione arrotondamento sull'ultimo item.
+- **Test:** suite backend completa **632/632 PASS**.
+
+### Completato in sessione 2026-06-02 — Seeder dinamico, planner viola e fix header tabella
 
 ### Scheduling dinamico basato su durata film
 - Algoritmo `GetDailySlots` sostituito con loop iterativo che calcola spaziatura show in base a `durata_film + SHOW_PRESHOW_MINUTES + SHOW_INTERVAL_MINUTES + SHOW_TURNAROUND_MINUTES` (default 15+15+30). Parametri configurabili via env var propagate a tutti i file di configurazione.

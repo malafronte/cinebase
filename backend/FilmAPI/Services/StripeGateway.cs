@@ -13,6 +13,14 @@ public class StripeCreatePaymentIntentRequest
     public string Currency { get; set; } = "eur";
 }
 
+public class StripeLineItemData
+{
+    public string Name { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public decimal UnitAmount { get; set; }
+    public int Quantity { get; set; } = 1;
+}
+
 public class StripeCreateCheckoutSessionRequest
 {
     public int OrderId { get; set; }
@@ -24,6 +32,7 @@ public class StripeCreateCheckoutSessionRequest
     public string SuccessUrl { get; set; } = string.Empty;
     public string CancelUrl { get; set; } = string.Empty;
     public string? CustomerEmail { get; set; }
+    public List<StripeLineItemData>? LineItems { get; set; }
 }
 
 public class StripeCreateRefundRequest
@@ -210,22 +219,7 @@ public class StripePaymentGateway : IStripePaymentGateway
             Mode = "payment",
             SuccessUrl = request.SuccessUrl,
             CancelUrl = request.CancelUrl,
-            LineItems = new List<SessionLineItemOptions>
-            {
-                new()
-                {
-                    PriceData = new SessionLineItemPriceDataOptions
-                    {
-                        UnitAmount = ToStripeAmount(request.Amount),
-                        Currency = request.Currency,
-                        ProductData = new SessionLineItemPriceDataProductDataOptions
-                        {
-                            Name = $"Ordine CineBase {request.OrderCode}"
-                        }
-                    },
-                    Quantity = 1
-                }
-            },
+            LineItems = BuildLineItems(request),
             Metadata = new Dictionary<string, string>
             {
                 ["orderId"] = request.OrderId.ToString(),
@@ -343,6 +337,45 @@ public class StripePaymentGateway : IStripePaymentGateway
         {
             throw new InvalidOperationException("Stripe non configurato nella baseline corrente. Impostare STRIPE_SECRET_API_KEY oppure STRIPE_API_KEY per abilitare i pagamenti con carta e i rimborsi Stripe.");
         }
+    }
+
+    private static List<SessionLineItemOptions> BuildLineItems(StripeCreateCheckoutSessionRequest request)
+    {
+        var items = request.LineItems;
+        if (items is not null && items.Count > 0)
+        {
+            return items.Select(i => new SessionLineItemOptions
+            {
+                PriceData = new SessionLineItemPriceDataOptions
+                {
+                    UnitAmount = ToStripeAmount(i.UnitAmount),
+                    Currency = request.Currency,
+                    ProductData = new SessionLineItemPriceDataProductDataOptions
+                    {
+                        Name = i.Name,
+                        Description = i.Description
+                    }
+                },
+                Quantity = i.Quantity
+            }).ToList();
+        }
+
+        return new List<SessionLineItemOptions>
+        {
+            new()
+            {
+                PriceData = new SessionLineItemPriceDataOptions
+                {
+                    UnitAmount = ToStripeAmount(request.Amount),
+                    Currency = request.Currency,
+                    ProductData = new SessionLineItemPriceDataProductDataOptions
+                    {
+                        Name = $"Ordine CineBase {request.OrderCode}"
+                    }
+                },
+                Quantity = 1
+            }
+        };
     }
 
     private static StripeCheckoutSessionSnapshot MapCheckoutSnapshot(Session session)

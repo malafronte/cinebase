@@ -2,6 +2,12 @@
 
 ## 2026-06-02
 
+### Changed - Stripe checkout: carrello itemizzato con dettaglio singoli biglietti
+
+- **`StripeGateway.cs`**: nuova classe `StripeLineItemData` (`Name`, `Description`, `UnitAmount`, `Quantity`); `StripeCreateCheckoutSessionRequest` esteso con `List<StripeLineItemData>? LineItems` opzionale; metodo `BuildLineItems()` che invia line item multipli se la lista è popolata, altrimenti fallback al singolo aggregato.
+- **`PagamentoService.cs`**: `CreateCheckoutSessionAsync` costruisce line item da `holdStates` via `BuildStripeLineItems()`, con nome `{Film} - {Settore} F{Fila} P{Numero}` e descrizione `{Categoria} | {dd/MM/yyyy HH:mm}`. In caso di pagamento misto carta/credito, l'importo carta viene distribuito proporzionalmente con correzione di arrotondamento sull'ultimo item.
+- **Test:** suite backend completa **632/632 PASS** invariata (il fake gateway non dipende da `LineItems`).
+
 ### Changed - Seeder: scheduling dinamico basato sulla durata effettiva dei film
 
 - Riscritto l'algoritmo di generazione show: rimosso `GetDailySlots` con slot hardcodati, sostituito con loop iterativo che calcola la sequenza usando `durata_film + SHOW_PRESHOW_MINUTES + SHOW_INTERVAL_MINUTES + SHOW_TURNAROUND_MINUTES`. Ogni show ha spaziatura proporzionale alla durata reale del film, non più slot fissi.
