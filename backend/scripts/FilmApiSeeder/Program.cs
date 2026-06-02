@@ -356,10 +356,10 @@ internal static class Program
         {
             var target = snapshotTargets[index];
             var details = await tmdb.SearchMovieWithDetailsAsync(target, cancellationToken);
-            if (details is null || !IsUsableMovie(details))
-            {
-                throw new InvalidOperationException($"TMDB non ha restituito dettagli validi per il film snapshot '{target.Title}'.");
-            }
+                    if (details is null || !IsUsableMovie(details))
+                    {
+                        continue;
+                    }
 
             var directorCredit = GetDirectorCredit(details);
             var director = await tmdb.GetPersonDetailsAsync(directorCredit.Id, cancellationToken);
@@ -381,7 +381,7 @@ internal static class Program
                 OriginalTitle = string.IsNullOrWhiteSpace(details.OriginalTitle)
                     ? details.Title.Trim()
                     : details.OriginalTitle.Trim(),
-                ReleaseDate = details.ReleaseDate!.Value.ToString("yyyy-MM-dd"),
+                ReleaseDate = (details.ReleaseDate ?? throw new InvalidOperationException($"Il film snapshot '{details.Title}' non ha una data di rilascio.")).ToString("yyyy-MM-dd"),
                 Runtime = details.Runtime!.Value,
                 Categories = ResolveCategoryNames(details),
                 DirectorName = directorCredit.Name.Trim(),
@@ -691,6 +691,24 @@ internal static class Program
             string.Equals(c.Department, "Directing", StringComparison.OrdinalIgnoreCase)) == true;
     }
 
+    private static bool IsLatinTitle(string? title)
+    {
+        if (string.IsNullOrWhiteSpace(title))
+        {
+            return false;
+        }
+
+        foreach (var c in title)
+        {
+            if (c > '\u00FF')
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private static async Task<List<SeededFilm>> UpsertFilmsAsync(
         FilmDbContext dbContext,
         TmdbClient? tmdb,
@@ -719,16 +737,21 @@ internal static class Program
                 movieDefinition.DirectorName,
                 movieDefinition.DirectorNationality,
                 cancellationToken);
-            var film = FindExistingFilm(films, details);
-            var isNewFilm = film is null;
-            if (isNewFilm)
+            Film film;
+            if (FindExistingFilm(films, details) is { } existing)
+            {
+                film = existing;
+            }
+            else
             {
                 film = new Film();
                 dbContext.Films.Add(film);
                 films.Add(film);
             }
 
-            var releaseDate = details.ReleaseDate!.Value;
+            var isNewFilm = film.Id == 0;
+
+            var releaseDate = details.ReleaseDate ?? throw new InvalidOperationException($"Il film '{details.Title}' non ha una data di rilascio valida.");
             film.Titolo = details.Title.Trim();
             film.RegistaId = director.Id;
             film.DataProduzione = DateTime.SpecifyKind(releaseDate.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc);
@@ -975,6 +998,11 @@ internal static class Program
                         continue;
                     }
 
+                    if (!IsLatinTitle(details.Title))
+                    {
+                        continue;
+                    }
+
                     newMovies.Add(details);
                     if (newMovies.Count >= needed)
                     {
@@ -1011,7 +1039,7 @@ internal static class Program
             dbContext.Films.Add(film);
             films.Add(film);
 
-            var releaseDate = details.ReleaseDate!.Value;
+            var releaseDate = details.ReleaseDate ?? throw new InvalidOperationException($"Il film TMDB '{details.Title}' non ha una data di rilascio valida.");
             film.Titolo = details.Title.Trim();
             film.RegistaId = director.Id;
             film.DataProduzione = DateTime.SpecifyKind(releaseDate.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc);

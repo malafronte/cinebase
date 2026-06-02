@@ -59,7 +59,7 @@ public sealed class TmdbClient
     public async Task<IReadOnlyList<int>> DiscoverMovieIdsByGenreAsync(int genreId, int page, CancellationToken cancellationToken)
     {
         var response = await _httpClient.GetFromJsonAsync<TmdbPagedMovieResponse>(
-            $"discover/movie?language=it-IT&include_adult=false&sort_by=popularity.desc&with_genres={genreId}&page={page}",
+            $"discover/movie?language=it-IT&region=IT&include_adult=false&sort_by=popularity.desc&with_genres={genreId}&page={page}",
             cancellationToken);
 
         return response?.Results?.Select(r => r.Id).ToList() ?? [];
