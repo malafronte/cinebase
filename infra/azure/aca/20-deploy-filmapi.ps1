@@ -405,6 +405,7 @@ $yamlContent = $yamlContent.Replace('${MICROSOFT_OAUTH_CLIENT_ID}', $MICROSOFT_O
 $yamlContent = $yamlContent.Replace('${MICROSOFT_OAUTH_SECRET}', $MICROSOFT_OAUTH_SECRET)
 $yamlContent = $yamlContent.Replace('${MICROSOFT_OAUTH_REDIRECT_URI}', $MICROSOFT_OAUTH_REDIRECT_URI)
 $yamlContent = $yamlContent.Replace('${MICROSOFT_AUTHORITY}', $MICROSOFT_AUTHORITY)
+$yamlContent = $yamlContent.Replace('${PENDING_ORDER_MAX_AGE_MINUTES}', $PENDING_ORDER_MAX_AGE_MINUTES)
 
 $yamlContent | Set-Content -LiteralPath $YAML_FILMAPI_GENERATED -Encoding utf8
 Write-Info "YAML filmapi generato: $YAML_FILMAPI_GENERATED"
@@ -427,6 +428,9 @@ $yamlSeederContent = $yamlSeederContent.Replace('${SEEDER_IMAGE}', $SEEDER_IMAGE
 $yamlSeederContent = $yamlSeederContent.Replace('${DB_USER_PASSWORD}', $MARIADB_USER_PASSWORD)
 $yamlSeederContent = $yamlSeederContent.Replace('${SEED_SOURCE_MODE}', $SEED_SOURCE_MODE)
 $yamlSeederContent = $yamlSeederContent.Replace('${TMDB_BEARER_TOKEN}', $TMDB_BEARER_TOKEN)
+$yamlSeederContent = $yamlSeederContent.Replace('${SHOW_PRESHOW_MINUTES}', $SHOW_PRESHOW_MINUTES)
+$yamlSeederContent = $yamlSeederContent.Replace('${SHOW_INTERVAL_MINUTES}', $SHOW_INTERVAL_MINUTES)
+$yamlSeederContent = $yamlSeederContent.Replace('${SHOW_TURNAROUND_MINUTES}', $SHOW_TURNAROUND_MINUTES)
 
 $yamlSeederContent | Set-Content -LiteralPath $YAML_SEEDER_GENERATED -Encoding utf8
 Write-Info "YAML seeder generato: $YAML_SEEDER_GENERATED"

@@ -63,6 +63,13 @@ properties:
         value: /app/data/catalog-snapshot.json
       - name: TMDB_BEARER_TOKEN
         value: ${TMDB_BEARER_TOKEN}
+      # --- Scheduling show ---
+      - name: SHOW_PRESHOW_MINUTES
+        value: ${SHOW_PRESHOW_MINUTES}
+      - name: SHOW_INTERVAL_MINUTES
+        value: ${SHOW_INTERVAL_MINUTES}
+      - name: SHOW_TURNAROUND_MINUTES
+        value: ${SHOW_TURNAROUND_MINUTES}
       resources:
         cpu: 0.5
         memory: 1.0Gi

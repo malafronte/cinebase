@@ -186,6 +186,8 @@ properties:
       # --- Cleanup intervals ---
       - name: HOLD_CLEANUP_INTERVAL_MINUTES
         value: "5"
+      - name: PENDING_ORDER_MAX_AGE_MINUTES
+        value: "${PENDING_ORDER_MAX_AGE_MINUTES}"
       - name: HOLD_TTL_MINUTES
         value: "10"
       - name: REFRESH_TOKEN_CLEANUP_INTERVAL_MINUTES
