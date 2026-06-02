@@ -31,6 +31,17 @@ Data aggiornamento: 2026-06-02
 - **`TutorialCicloSviluppoDeployACASenzaCICD.md`**: nuovo tutorial di 18 sezioni che copre il ciclo completo locale → ACR → ACA senza CI/CD: build/test locale, docker compose, build immagini, push ACR, deploy ACA, verifica post-deploy, varianti per scenario, comandi rapidi, check-list pre-deploy, troubleshooting e rollback.
 - **`status.md`** e **`changelog.md`**: aggiornati con tutte le sessioni.
 
+### Nuova pianificazione post-FASE 12.6: UTC hardening + lifecycle film/show
+- **Nuova sequenza approvata nel `PianoDiLavoro.md`** prima della FASE 13 finale:
+  - **FASE 12.7 - Hardening contratto UTC date/time**: blindare il contratto server UTC / client local-display, con fix backend sui range temporali, uniformazione parsing frontend e valutazione serializzazione JSON UTC esplicita.
+  - **FASE 12.8 - Hotfix lifecycle film Step A**: promozione automatica `InArrivo -> InCartellone` alla `DataRilascio`, preservando la vera `DataRilascio`.
+  - **FASE 12.9 - Lifecycle completo film/show e publish differito**: show pianificati ma non pubblici, autopublish/manual publish, visibilita' backoffice estesa a `CinemaStaff`, `/shows/occupancy` autenticato, rimozione definitiva dell'uso di `DateOnly.MinValue` nel seeder.
+- **Documenti tecnici creati**:
+  - `docs/project/dev_iteration/6/HardeningContrattoUtcDateTime.md`
+  - `docs/project/dev_iteration/6/StudioFattibilitaLifecycleFilmInArrivoEShowPianificati.md`
+  - `docs/project/dev_iteration/6/PianoOperativoImplementazioneLifecycleFilmEShowPianificati.md`
+- **Decisione operativa consolidata**: prima mini-patch UTC trasversale, poi Step A, poi Step B; la FASE 13 resta la fase finale di test e verifica ACA.
+
 ### Redeploy Docker e aggiornamento ACA
 - Immagini Docker `filmapi:latest` e `cinebase-web:latest` ricostruite con i refactor di Program.cs (backend e frontend), pushate su `crcinebaseaca.azurecr.io`.
 - ACA container apps aggiornate: `filmapi` revision `--0000012`, `cinebase-web` revision `--0000007`.

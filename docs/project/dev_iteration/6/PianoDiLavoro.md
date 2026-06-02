@@ -58,6 +58,9 @@ Portare CineBase a uno stato in cui:
 | FASE 12.4 - Fix regressioni e deploy aggiornato su ACA | **Completata** | Risolte 3 regressioni scoperte dai test: `innerHTML` in `disclaimer-banner.js` (FE17), `landing-hero-frame` perso in `index.html` da FASE 12.2. Backend **596/596 PASS**, frontend **52/52 PASS**. Immagini Docker `filmapi` e `cinebase-web` ricostruite e pushate su ACR, container apps ACA aggiornate. Aggiunto `SHOW_DISCLAIMER` al YAML template frontend e al deploy script |
 | FASE 12.5 - Fix script IaC, redeploy e verifica configurazione | **Completata** | 2026-06-02 — Refactor cosmetico Program.cs (backend e frontend), redeploy Docker su ACA, fix 4 bug negli script di deploy (`STRIPE_SECRET_API_KEY` mismatch, sovrascrittura domini custom, regex save-to-variables con duplicati), verifica completa 9 secret + 62 env var su ACA. Commit: `05a1985`, `f736816`, `65e0209` |
 | FASE 12.6 - Seeder evoluto, fix apex `cinebase.it` e documentazione operativa | **Completata** | 2026-06-02 — Estesi `FilmApiSeeder` e documentazione a partire dal commit `07ed25f`: append non distruttivo (`--append-schedule`, `--start-date`, `--days`, `--weeks`), graduation `InArrivo`, riserva offline 80 film, arricchimento TMDB, fix `CS8602` e filtro titoli latini/Italia. Chiuso il redirect apex `cinebase.it` con certificato gestito ACA via validazione `HTTP`, `bindingType: SniEnabled`, `allowInsecure: false`. Aggiornati i tutorial con runbook separati apex/sottodomini, glossario e guida ACR retention. Commit di riferimento: `07ed25f`, `3c39f03`, `8dfa791`, `d82e51d`, `4b2c9f2`, `ecd31a9`, `e23004e` |
+| FASE 12.7 - Hardening contratto UTC date/time | **Da avviare** | Blindare il contratto temporale trasversale prima delle modifiche al lifecycle: eliminazione dei `ToUniversalTime()` ambigui lato backend, uniformazione del parsing frontend su `parseUtcDateTime(...)`, valutazione e preferibilmente introduzione di serializzazione JSON UTC esplicita, test mirati su programmazione, dashboard, checkout, PDF ed email. Deliverable principale: `docs/project/dev_iteration/6/HardeningContrattoUtcDateTime.md` |
+| FASE 12.8 - Hotfix lifecycle film Step A | **Da avviare** | Introdurre la promozione automatica `InArrivo -> InCartellone` alla `DataRilascio`, preservando la vera `DataRilascio` e senza introdurre ancora show nascosti o publish differito. Dipende dalla chiusura della FASE 12.7 |
+| FASE 12.9 - Lifecycle completo film/show e publish differito | **Da avviare** | Introdurre show pianificati ma non pubblici, auto-publish/manual publish, visibilità backoffice estesa a `CinemaStaff`, autenticazione di `/shows/occupancy`, preservazione definitiva di `DataRilascio` e rimozione dell'uso di `DateOnly.MinValue` nel seeder. Riferimenti: `StudioFattibilitaLifecycleFilmInArrivoEShowPianificati.md`, `PianoOperativoImplementazioneLifecycleFilmEShowPianificati.md` |
 | FASE 13 - Test e verifica finale ACA | **Da avviare** | Test E2E, resilienza, persistenza, osservabilità e checklist finale |
 
 ---
@@ -1310,6 +1313,166 @@ Consolidare il post-deploy ACA con tre obiettivi pratici: evolvere `FilmApiSeede
 
 ---
 
+## FASE 12.7 - Hardening contratto UTC date/time
+
+## Scopo
+
+Blindare il contratto temporale trasversale di CineBase prima di toccare il lifecycle avanzato di film e show, fissando in modo operativo la regola: il server gestisce sempre istanti UTC, il client converte in locale solo per la visualizzazione.
+
+## Attivita'
+
+- introdurre un helper/backend policy centralizzata per normalizzare i `DateTime` UTC nei punti di ingresso e nei calcoli di business piu' sensibili;
+- eliminare i `ToUniversalTime()` ambigui su `DateTime` non marcati UTC, in particolare nelle query giornaliere di programmazione;
+- valutare e preferibilmente introdurre una serializzazione JSON esplicita per `DateTime`/`DateTime?` in UTC, con suffisso `Z`, cosi' da non delegare al client l'interpretazione implicita del timezone;
+- riallineare il frontend per usare sempre `parseUtcDateTime(...)` sui valori temporali ricevuti dal server, rimuovendo gli usi diretti residui di `new Date(rawValue)` dove il dato sorgente e' UTC server-side;
+- verificare che PDF, email, checkout, dashboard e programmazione continuino a usare UTC come dato di input e timezone locale solo in uscita/visualizzazione;
+- documentare esplicitamente il contratto UTC e i punti corretti/fragili del codice in un documento dedicato.
+
+## File da creare/modificare
+
+| File | Modifica |
+| --- | --- |
+| `docs/project/dev_iteration/6/HardeningContrattoUtcDateTime.md` | **Nuovo** - documento tecnico operativo dedicato al contratto UTC |
+| `backend/FilmAPI/Program.cs` | **Modifica** - eventuale configurazione JSON UTC esplicita |
+| `backend/FilmAPI/Services/ProgrammazioneService.cs` | **Modifica** - rimozione `ToUniversalTime()` ambiguo e range UTC espliciti |
+| `backend/FilmAPI/Services/ShowService.cs` | **Modifica** - normalizzazione UTC ingressi `DateTime` rilevanti |
+| `backend/FilmAPI/Services/SeatHoldService.cs` | **Modifica** - eventuale riallineamento helper UTC condivisi |
+| `backend/FilmAPI/Services/UtcDateTime.cs` | **Nuovo** - helper centralizzato UTC raccomandato |
+| `frontend/CineBase.Web/wwwroot/js/utils.js` | **Modifica** - consolidamento helper parse/format UTC se necessario |
+| `frontend/CineBase.Web/wwwroot/js/pages/settings.js` | **Modifica** - sostituzione parsing diretto con `parseUtcDateTime(...)` |
+| `frontend/CineBase.Web/wwwroot/js/pages/dashboard.js` | **Modifica** - sostituzione parsing diretto con `parseUtcDateTime(...)` |
+| `tests/backend/Integration/ProgrammazioneIntegrationTests.cs` | **Modifica** - copertura range giornalieri UTC |
+| `tests/backend/Integration/FrontendHostedSmokeTests.cs` | **Modifica** - copertura serializzazione/parsing UTC nei flussi principali |
+
+## Criteri di accettazione
+
+- nessuna query di business usa piu' `ToUniversalTime()` su `DateTime` non marcati UTC per calcolare range lato server;
+- i `DateTime` server-side esposti dalle API hanno semantica UTC coerente e verificabile;
+- il frontend usa parsing uniforme per tutti i valori temporali UTC ricevuti dal server nei punti sensibili gia' identificati;
+- PDF, email e flussi acquisto continuano a mostrare orari corretti senza regressioni note;
+- la documentazione tecnica UTC e' allineata al codice reale.
+
+## Test strutturati
+
+| ID | Test | Risultato atteso |
+| --- | --- | --- |
+| F12.7-1 | Test backend su range giornaliero `GetCinemaScheduleAsync` | Nessuna dipendenza dal timezone locale del server |
+| F12.7-2 | Test/verify serializzazione API `DateTime` UTC | Output coerente in UTC, preferibilmente con `Z` |
+| F12.7-3 | Verifica frontend `settings.js` e `dashboard.js` | Parsing temporale allineato a `parseUtcDateTime(...)` |
+| F12.7-4 | Smoke acquisto/PDF/email | Orari coerenti con conversione locale solo in visualizzazione |
+
+---
+
+## FASE 12.8 - Hotfix lifecycle film Step A
+
+## Scopo
+
+Correggere subito il bug logico per cui un film puo' restare `InArrivo` anche dopo la `DataRilascio`, senza introdurre ancora il modello di show nascosti o publish differito.
+
+## Attivita'
+
+- introdurre un servizio di lifecycle catalogo dedicato che promuova automaticamente i film `InArrivo` con `DataRilascio <= DateOnly.FromDateTime(DateTime.UtcNow)`;
+- preservare la vera `DataRilascio`, senza piu' alterarla come effetto collaterale della promozione automatica;
+- eseguire la promozione sia a startup sia periodicamente con un hosted service dedicato e idempotente;
+- loggare le promozioni effettuate e mantenere la logica isolata dal seeder e dalla UI;
+- aggiungere test backend specifici sui casi `ieri`, `oggi`, `domani`, assenza show, idempotenza e assenza di regressioni su film gia' `InCartellone` o `FuoriCartellone`.
+
+## File da creare/modificare
+
+| File | Modifica |
+| --- | --- |
+| `backend/FilmAPI/Program.cs` | **Modifica** - registrazione servizio lifecycle + esecuzione post-bootstrap |
+| `backend/FilmAPI/Services/ICatalogLifecycleService.cs` | **Nuovo** - contratto servizio lifecycle catalogo |
+| `backend/FilmAPI/Services/CatalogLifecycleService.cs` | **Nuovo** - promozione automatica `InArrivo -> InCartellone` |
+| `backend/FilmAPI/Services/CatalogLifecycleHostedService.cs` | **Nuovo** - esecuzione periodica idempotente |
+| `tests/backend/Integration/FilmIntegrationTests.cs` oppure file dedicato | **Modifica** - test Step A |
+
+## Criteri di accettazione
+
+- nessun film con `DataRilascio` passata resta `InArrivo`;
+- `DataRilascio` resta invariata dopo la promozione automatica;
+- nessuna migration DB richiesta;
+- nessuna regressione su create/update film e create/plan show;
+- la logica e' idempotente tra startup e tick periodici.
+
+## Test strutturati
+
+| ID | Test | Risultato atteso |
+| --- | --- | --- |
+| F12.8-1 | Film `InArrivo` con release ieri | Promosso a `InCartellone` |
+| F12.8-2 | Film `InArrivo` con release oggi UTC | Promosso a `InCartellone` |
+| F12.8-3 | Film `InArrivo` con release domani | Resta `InArrivo` |
+| F12.8-4 | Film senza show ma release scaduta | Promosso comunque |
+| F12.8-5 | Doppia esecuzione lifecycle | Nessun side effect aggiuntivo |
+
+---
+
+## FASE 12.9 - Lifecycle completo film/show e publish differito
+
+## Scopo
+
+Introdurre il modello completo in cui un film `InArrivo` puo' avere gia' show pianificati nel database, ma non ancora visibili al pubblico fino alla pubblicazione automatica o manuale.
+
+## Attivita'
+
+- estendere il modello `Show` con una dimensione separata di pubblicazione, distinta da `ShowState`, per gestire show pubblici e show pianificati ma non pubblici;
+- introdurre migration EF Core e backfill che mantenga pubblici tutti gli show esistenti al momento del rollout;
+- estendere `ShowDTO`, `ShowCreateDTO`, `ShowUpdateDTO` e il batch planner con i campi necessari alla publish policy;
+- estendere il servizio lifecycle catalogo per rendere pubblici automaticamente gli show con `PublishAtUtc <= DateTime.UtcNow`;
+- filtrare tutti gli endpoint pubblici in modo che gli utenti anonimi vedano solo show pubblici;
+- rendere visibili gli show non pubblici al backoffice autorizzato, includendo `CinemaStaff` del cinema assegnato;
+- rendere autenticato `GET /shows/occupancy` e mantenerlo completo anche per gli show non pubblici, per evitare sovrapposizioni sala;
+- impedire seat map, hold e checkout su show non pubblici;
+- aggiornare il seeder per creare show futuri nascosti per i film `InArrivo`, eliminando l'uso di `DateOnly.MinValue` e sostituendolo con una regola tecnica dedicata;
+- aggiornare l'admin frontend shows/dashboard con badge, filtri e comandi publish/unpublish;
+- riallineare test backend, browser e documentazione operativa.
+
+## File da creare/modificare
+
+| File | Modifica |
+| --- | --- |
+| `docs/project/dev_iteration/6/StudioFattibilitaLifecycleFilmInArrivoEShowPianificati.md` | **Nuovo/Gia' creato** - studio di fattibilita' di riferimento |
+| `docs/project/dev_iteration/6/PianoOperativoImplementazioneLifecycleFilmEShowPianificati.md` | **Nuovo/Gia' creato** - piano tecnico operativo dettagliato |
+| `backend/FilmAPI/Model/Show.cs` | **Modifica** - campi di pubblicazione show |
+| `backend/FilmAPI/DTO/ShowDTO.cs` | **Modifica** - campi DTO publish/hidden |
+| `backend/FilmAPI/Services/ICatalogLifecycleService.cs` | **Modifica** - estensione autopublish show |
+| `backend/FilmAPI/Services/CatalogLifecycleService.cs` | **Modifica** - autopublish + lifecycle completo |
+| `backend/FilmAPI/Services/ShowService.cs` | **Modifica** - create/update/list/filter con visibilita' show |
+| `backend/FilmAPI/Services/ProgrammazioneService.cs` | **Modifica** - esclusione show nascosti dal pubblico |
+| `backend/FilmAPI/Services/SeatHoldService.cs` | **Modifica** - blocco seat map/hold su show non pubblici |
+| `backend/FilmAPI/Endpoints/ShowsEndpoints.cs` | **Modifica** - auth/filtro `includeHidden`, occupancy autenticato |
+| `backend/scripts/FilmApiSeeder/Program.cs` | **Modifica** - show nascosti per `InArrivo`, rimozione `DateOnly.MinValue` |
+| `frontend/CineBase.Web/wwwroot/js/api.js` | **Modifica** - parametri `includeHidden` e nuovi campi publish |
+| `frontend/CineBase.Web/wwwroot/js/pages/shows.js` | **Modifica** - badge, filtri, publish/unpublish, planner batch |
+| `frontend/CineBase.Web/wwwroot/js/pages/dashboard.js` | **Modifica** - lettura show backoffice con `includeHidden=true` |
+| `tests/backend/Integration/ShowIntegrationTests.cs` | **Modifica** - visibilita' show pubblici/non pubblici |
+| `tests/backend/Integration/ProgrammazioneIntegrationTests.cs` | **Modifica** - esclusione hidden dai flussi pubblici |
+| `tests/backend/Integration/FilmApiSeederIntegrationTests.cs` | **Modifica** - seeder Step B |
+| `tests/frontend/browser-audit.spec.cjs` o file browser dedicati | **Modifica** - copertura admin/public dei nuovi flussi |
+
+## Criteri di accettazione
+
+- un film `InArrivo` puo' avere show nel DB senza esporli al pubblico;
+- alla release UTC il film passa a `InCartellone` e gli show dovuti diventano pubblici automaticamente;
+- `CinemaStaff`, `PowerUser` e `Admin` vedono gli show non pubblici nei flussi autorizzati;
+- `GET /shows/occupancy` e' autenticato e include anche show non pubblici;
+- seat map, hold e checkout non sono disponibili sugli show non pubblici;
+- `DataRilascio` resta sempre quella reale e il seeder non usa piu' `DateOnly.MinValue`.
+
+## Test strutturati
+
+| ID | Test | Risultato atteso |
+| --- | --- | --- |
+| F12.9-1 | `GET /shows` anonimo con hidden show | Hidden non visibili |
+| F12.9-2 | `GET /shows?includeHidden=true` da backoffice autorizzato | Hidden visibili |
+| F12.9-3 | `GET /shows/occupancy` anonimo | Accesso negato/non consentito |
+| F12.9-4 | `GET /shows/occupancy` backoffice | Include occupazioni anche hidden |
+| F12.9-5 | Seat map/hold su hidden show | Operazione bloccata |
+| F12.9-6 | Seeder Step B | Film `InArrivo` con show nascosti e `PublishAtUtc` coerente |
+| F12.9-7 | Promotion + autopublish | Film/show coerenti alla release UTC |
+
+---
+
 ## FASE 13 - Test e verifica finale ACA
 
 ## Scopo
@@ -1411,6 +1574,13 @@ Consolidare il deployment su Azure Container Apps con una batteria di verifiche 
 | `infra/azure/aca/30-filmapi-seeder.job.yaml` | 10 | Nuovo |
 | `infra/azure/aca/40-cinebase-web.containerapp.yaml` | 11 | Nuovo |
 | `infra/azure/aca/50-post-deploy-checklist.md` | 12 | Nuovo |
+| `docs/project/dev_iteration/6/HardeningContrattoUtcDateTime.md` | 12.7 | Nuovo |
+| `backend/FilmAPI/Services/UtcDateTime.cs` | 12.7 | Nuovo |
+| `backend/FilmAPI/Services/ICatalogLifecycleService.cs` | 12.8, 12.9 | Nuovo/Modifica |
+| `backend/FilmAPI/Services/CatalogLifecycleService.cs` | 12.8, 12.9 | Nuovo/Modifica |
+| `backend/FilmAPI/Services/CatalogLifecycleHostedService.cs` | 12.8 | Nuovo |
+| `docs/project/dev_iteration/6/StudioFattibilitaLifecycleFilmInArrivoEShowPianificati.md` | 12.9 | Nuovo |
+| `docs/project/dev_iteration/6/PianoOperativoImplementazioneLifecycleFilmEShowPianificati.md` | 12.9 | Nuovo |
 | `docs/project/dev_iteration/6/FASE13_ReportTestACA.md` | 13 | Nuovo |
 | `tests/frontend/aca.smoke.spec.cjs` | 13 | Nuovo |
 | `infra/azure/aca/99-smoke.ps1` | 13 | Nuovo |
@@ -1439,5 +1609,8 @@ graph TD
     F11 --> F12[FASE 12 - Dominio, email, OAuth]
     F12 --> F12.5[FASE 12.5 - Fix script IaC e verifica]
     F12.5 --> F12.6[FASE 12.6 - Seeder, apex e docs operative]
-    F12.6 --> F13[FASE 13 - Test ACA]
+    F12.6 --> F12.7[FASE 12.7 - Hardening UTC]
+    F12.7 --> F12.8[FASE 12.8 - Hotfix lifecycle Step A]
+    F12.8 --> F12.9[FASE 12.9 - Lifecycle completo film/show]
+    F12.9 --> F13[FASE 13 - Test ACA]
 ```

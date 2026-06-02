@@ -2,6 +2,20 @@
 
 ## 2026-06-02
 
+### Planned - Nuova roadmap post-FASE 12.6: hardening UTC e lifecycle film/show
+
+- Aggiornato `docs/project/dev_iteration/6/PianoDiLavoro.md` introducendo tre nuove fasi prima della `FASE 13` finale:
+  - **FASE 12.7 - Hardening contratto UTC date/time**
+  - **FASE 12.8 - Hotfix lifecycle film Step A**
+  - **FASE 12.9 - Lifecycle completo film/show e publish differito**
+- Creato `docs/project/dev_iteration/6/HardeningContrattoUtcDateTime.md` come documento tecnico dedicato al contratto temporale server UTC / client local-display, con audit del codice reale, punti fragili, mini-patch raccomandata e valutazione esplicita sul rapporto con Step A e Step B.
+- Creato `docs/project/dev_iteration/6/StudioFattibilitaLifecycleFilmInArrivoEShowPianificati.md` con verifica rigorosa del modello attuale `InArrivo` / `InCartellone` / `FuoriCartellone`, conferma del bug logico e impatti backend/admin/power user.
+- Creato `docs/project/dev_iteration/6/PianoOperativoImplementazioneLifecycleFilmEShowPianificati.md` con piano implementativo dettagliato per:
+  - mini-patch UTC trasversale;
+  - **Step A**: promozione automatica `InArrivo -> InCartellone` alla `DataRilascio` preservando `DataRilascio`;
+  - **Step B**: show nascosti, auto-publish/manual publish, visibilita' backoffice estesa, `/shows/occupancy` autenticato, rimozione dell'uso di `DateOnly.MinValue` nel seeder.
+- Allineato anche `docs/project/status.md` per tracciare questa nuova pianificazione operativa.
+
 ### Fixed - Redirect apex `cinebase.it` completato con TLS valido su ACA
 
 #### Root cause
