@@ -1,8 +1,14 @@
 # Stato Progetto
 
-Data aggiornamento: 2026-06-01
+Data aggiornamento: 2026-06-02
 
 ## Completato in sessione 2026-06-02 — Redeploy ACA, fix script IaC e verifica completa configurazione
+
+### Documentazione consolidata
+- **`PianoDiLavoro.md`**: aggiunta FASE 12.5 con esito dettagliato (refactor Program.cs, bug script IaC, verifica ACA), aggiornato diagramma dipendenze e tabella stato avanzamento.
+- **`TutorialDeploymentACAReale_PassoPasso.md`**: aggiunte sezioni 11 (FASE 12.4 regressioni + redeploy) e 12 (FASE 12.5 script IaC fix + verifica), aggiornata data esecuzione a 2026-06-02, aggiunta colonna Revisione alla tabella stack ACA, nuova tabella riepilogativa "Bug script IaC corretti".
+- **`TutorialCicloSviluppoDeployACASenzaCICD.md`**: nuovo tutorial di 18 sezioni che copre il ciclo completo locale → ACR → ACA senza CI/CD: build/test locale, docker compose, build immagini, push ACR, deploy ACA, verifica post-deploy, varianti per scenario, comandi rapidi, check-list pre-deploy, troubleshooting e rollback.
+- **`status.md`** e **`changelog.md`**: aggiornati con tutte le sessioni.
 
 ### Redeploy Docker e aggiornamento ACA
 - Immagini Docker `filmapi:latest` e `cinebase-web:latest` ricostruite con i refactor di Program.cs (backend e frontend), pushate su `crcinebaseaca.azurecr.io`.

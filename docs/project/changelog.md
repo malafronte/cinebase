@@ -2,6 +2,24 @@
 
 ## 2026-06-02
 
+### Documentazione consolidata FASE 12.5 e nuovo tutorial ciclo sviluppo-deploy
+
+#### Changed — PianoDiLavoro.md
+- Aggiunta FASE 12.5 completa (Scopo, Attività, 22 file creati/modificati, Criteri accettazione, 8 test strutturati, Esito).
+- Aggiornato diagramma dipendenze Mermaid con nodo FASE 12.5.
+- Aggiornata tabella stato avanzamento.
+
+#### Changed — TutorialDeploymentACAReale_PassoPasso.md
+- Aggiunte sezioni 11 (FASE 12.4 PianoDiLavoro — fix regressioni e redeploy) e 12 (FASE 12.5 — fix script IaC, redeploy e verifica completa).
+- Aggiornata data esecuzione a 2026-06-02, Indice, tabella stack ACA con colonna Revisione.
+- Aggiunta tabella riepilogativa "Bug script IaC corretti" (4 bug con script, causa e fix).
+
+#### Added — TutorialCicloSviluppoDeployACASenzaCICD.md
+- Nuovo tutorial di 18 sezioni: ciclo completo locale → ACR → ACA senza CI/CD.
+- Copre: build/test locale (con o senza Docker), build immagini Docker mirata, push ACR, deploy ACA (`update --image` vs script IaC), verifica post-deploy.
+- 5 varianti per scenario: fix rapido frontend, fix rapido backend, feature full-stack, nuove env var, aggiornamento secret.
+- Comandi rapidi copia-incolla, check-list pre-deploy, 8 troubleshooting, rollback rapido.
+
 ### Redeploy ACA post-refactor e fix critici agli script IaC
 
 #### Changed — Redeploy Docker e ACA

@@ -2,7 +2,7 @@
 
 Guida cronologica che ripercorre passo dopo passo il deployment effettivo di CineBase su ACA, inclusi tutti i problemi incontrati e le soluzioni applicate.
 
-> **Data esecuzione:** 2026-05-31 / 2026-06-01
+> **Data esecuzione:** 2026-05-31 / 2026-06-02
 > **Dominio:** `cinebase.it` (Aruba)
 > **Ambiente:** Azure Container Apps, sottoscrizione Azure for Students
 > **Region:** `italynorth`
@@ -21,7 +21,9 @@ Guida cronologica che ripercorre passo dopo passo il deployment effettivo di Cin
 8. [Fase 12.2 — Fix Microsoft OAuth](#8-fase-122--fix-microsoft-oauth)
 9. [Fase 12.3 — Fix Stripe checkout](#9-fase-123--fix-stripe-checkout)
 10. [Fase 12.4 — Cleanup ordini Pending orfani](#10-fase-124--cleanup-ordini-pending-orfani)
-11. [Riepilogo stato finale](#11-riepilogo-stato-finale)
+11. [Fase 12.4 (PianoDiLavoro) — Fix regressioni e redeploy su ACA](#11-fase-124-pianodilavoro--fix-regressioni-e-redeploy-su-aca)
+12. [Fase 12.5 — Fix script IaC, redeploy e verifica completa](#12-fase-125--fix-script-iac-redeploy-e-verifica-completa)
+13. [Riepilogo stato finale](#13-riepilogo-stato-finale)
 
 ---
 
@@ -603,18 +605,249 @@ Aggiunto PENDING_ORDER_MAX_AGE_MINUTES a tutti i file di configurazione
 
 ---
 
-## 11. Riepilogo stato finale
+## 11. Fase 12.4 (PianoDiLavoro) — Fix regressioni e redeploy su ACA
+
+### Background
+
+Dopo le FASI 12.2 (Open Graph) e 12.3 (Disclaimer banner), la suite di test ha rivelato 3 regressioni che richiedevano una ricostruzione delle immagini Docker e un redeploy su ACA.
+
+### Regressioni scoperte e corrette
+
+1. **`innerHTML` in `disclaimer-banner.js`**: l'icona Font Awesome veniva creata con `innerHTML =`, violando la guardrail anti-XSS (test `FE17`). Sostituito con `document.createElement('i')` + `className`.
+
+2. **`landing-hero-frame` perso in `index.html`**: il commit FASE 12.2 (`1407413`) per aggiungere i tag OG aveva accidentalmente ripristinato la versione pre-hero-animata del file. Ripristinato il blocco `landing-hero-frame` con backdrop, media e vignette.
+
+### Ricostruzione immagini Docker
+
+```powershell
+# Backend (include fix FE28 + FE17)
+docker build -t crcinebaseaca.azurecr.io/filmapi:latest -f backend/FilmAPI/Dockerfile .
+docker push crcinebaseaca.azurecr.io/filmapi:latest
+
+# Frontend (include tutti i fix cumulativi 12.2 + 12.3 + 12.4)
+docker build -t crcinebaseaca.azurecr.io/cinebase-web:latest -f frontend/CineBase.Web/Dockerfile .
+docker push crcinebaseaca.azurecr.io/cinebase-web:latest
+```
+
+### Aggiornamento container app ACA
+
+```powershell
+# Backend
+az containerapp update --name filmapi --resource-group rg-cinebase-aca --image crcinebaseaca.azurecr.io/filmapi:latest
+# → revision filmapi--0000009
+
+# Frontend (con SHOW_DISCLAIMER)
+az containerapp update --name cinebase-web --resource-group rg-cinebase-aca --image crcinebaseaca.azurecr.io/cinebase-web:latest --set-env-vars SHOW_DISCLAIMER=true
+# → revision cinebase-web--0000003
+```
+
+### Aggiornamento IaC
+
+- **`40-cinebase-web.containerapp.yaml`**: aggiunta env var `SHOW_DISCLAIMER` con placeholder `${SHOW_DISCLAIMER}`.
+- **`40-deploy-frontend.ps1`**: aggiunta sostituzione `${SHOW_DISCLAIMER}` nella generazione YAML.
+
+### Verifica
+
+```powershell
+# Suite backend: 596/596 PASS
+dotnet test tests/backend/FilmAPI.Tests.csproj
+
+# Suite frontend: 52/52 PASS
+npm --prefix tests/frontend run test:browser
+
+# Health ACA
+az containerapp show --name filmapi --resource-group rg-cinebase-aca --query properties.runningStatus
+# → RunningAtMaxScale
+
+az containerapp show --name cinebase-web --resource-group rg-cinebase-aca --query properties.runningStatus
+# → RunningAtMaxScale
+```
+
+---
+
+## 12. Fase 12.5 — Fix script IaC, redeploy e verifica completa
+
+### Background
+
+Dopo un refactor cosmetico di `Program.cs` (backend e frontend) per estrarre middleware, endpoint e policy in classi separate, è stato eseguito un redeploy completo su ACA. Il redeploy ha rivelato 4 bug critici negli script di deploy accumulati silenziosamente da FASE 10, che causavano:
+- Secret Stripe ignorato ("Invalid API Key: placeholder")
+- Domini custom sovrascritti dai FQDN Azure a ogni redeploy
+- Duplicati accumulati in `00-variables.ps1`
+
+### 12.1 Refactor cosmetico Program.cs
+
+**Backend** (`05a1985`): `Program.cs` 516→336 righe. Estratte 5 classi:
+- `FrontendRuntimeConfig.cs` — record configurazione runtime frontend
+- `BackendBootstrapState.cs` — stato bootstrap backend
+- `BackendStartupOptions.cs` — opzioni startup + `Load()`
+- `DefaultCoverSvgBuilder.cs` — builder SVG copertina default
+- `DatabaseBootstrap.cs` — bootstrap DB + helper `HasConfiguredValue`/`IsSqliteProvider`
+
+**Frontend** (`f736816`): `Program.cs` 382→70 righe. Estratte 6 classi:
+- `SecurityPolicyDefaults.cs` — CSP, PermissionsPolicy, percorsi legacy
+- `RuntimeConfigService.cs` — `BuildRuntimeConfigScript` + 5 helper
+- `PageMapper.cs` — `PageRoute` record + extension `MapPages`
+- `OpenGraphUrlResolverMiddleware.cs` — middleware riscrittura URL OG
+- `SecurityHeadersMiddleware.cs` — middleware security headers + runtime config + legacy
+- `FilmDetailEndpoint.cs` — endpoint `/film/{idSlug}` + injection tag OG
+
+Bugfix correlato: rimosso `Content-Security-Policy-Report-Only` senza `report-uri`/`report-to` (warning Firefox).
+
+### 12.2 Ricostruzione immagini e redeploy
+
+```powershell
+# Build e push immagini con i refactor
+docker build -t crcinebaseaca.azurecr.io/filmapi:latest -f backend/FilmAPI/Dockerfile .
+docker push crcinebaseaca.azurecr.io/filmapi:latest
+
+docker build -t crcinebaseaca.azurecr.io/cinebase-web:latest -f frontend/CineBase.Web/Dockerfile .
+docker push crcinebaseaca.azurecr.io/cinebase-web:latest
+
+# Aggiornamento container apps
+az containerapp update --name filmapi --resource-group rg-cinebase-aca --image crcinebaseaca.azurecr.io/filmapi:latest
+# → revision filmapi--0000012
+
+az containerapp update --name cinebase-web --resource-group rg-cinebase-aca --image crcinebaseaca.azurecr.io/cinebase-web:latest
+# → revision cinebase-web--0000007
+```
+
+### 12.3 Bug 1: Domini custom sovrascritti (40-deploy-frontend.ps1)
+
+**Problema**: lo script `40-deploy-frontend.ps1` sovrascriveva sempre `API_BASE_URL`/`MEDIA_BASE_URL` del frontend e `CORS_ALLOWED_ORIGINS`/`FRONTEND_PUBLIC_BASE_URL` del backend con i FQDN Azure (`proudbeach-dad26b48.italynorth.azurecontainerapps.io`), ignorando i domini custom `www.cinebase.it`/`api.cinebase.it`.
+
+**Fix**:
+
+1. **URL frontend**: aggiunto controllo `if (-not $API_BASE_URL)` e `if (-not $MEDIA_BASE_URL)` — le variabili vengono auto-rilevate solo se non già definite in `00-variables.ps1`.
+
+2. **CORS e URL backend**: l'update automatico del backend viene eseguito solo al primo deploy (quando non ci sono ancora domini custom):
+```powershell
+# Solo se non ci sono già domini custom configurati
+if ($FRONTEND_PUBLIC_BASE_URL -notmatch 'cinebase\.it') {
+    az containerapp update --name filmapi ... --set-env-vars ...
+}
+```
+
+3. **Salvataggio in `00-variables.ps1`**: le variabili URL vengono salvate solo se sono state auto-rilevate (primo deploy), non se provengono già da valori custom.
+
+### 12.4 Bug 2: Regex save-to-variables con duplicati (entrambi gli script)
+
+**Problema**: sia `20-deploy-filmapi.ps1` che `40-deploy-frontend.ps1` usavano regex in doppi apici PowerShell per rimuovere righe esistenti prima di aggiungere nuovi valori a `00-variables.ps1`:
+
+```powershell
+# VECCHIO (buggato): doppi apici, `\$` diventa `\$` (non matcha)
+$pattern = "(?m)^\`$varName\s*=.*$"
+$content = $content -replace $pattern, ''
+```
+
+Il backtick-escape dentro i doppi apici produceva `\$` nel regex invece di `\$`, quindi il pattern non matchava mai le righe esistenti. Risultato: duplicati accumulati in coda a `00-variables.ps1` a ogni redeploy.
+
+**Fix**: sostituito con pattern costruito via concatenazione di apici singoli:
+
+```powershell
+# NUOVO: concatenazione di stringhe letterali (funziona)
+$escapedVarName = '$' + $varName
+$pattern = "(?m)^" + [regex]::Escape($escapedVarName) + "\s*=.*$"
+$content = $content -replace $pattern, ''
+```
+
+18 duplicati rimossi manualmente da `00-variables.ps1`.
+
+### 12.5 Bug 3: `STRIPE_SECRET_API_KEY` mismatch (20-deploy-filmapi.ps1 + YAML)
+
+**Problema**: `00-variables.ps1` definiva `$STRIPE_SECRET_API_KEY` ma lo script `20-deploy-filmapi.ps1` usava `$STRIPE_SECRET` (senza suffisso `_API_KEY`). Il template YAML aveva placeholder `${STRIPE_SECRET}` che non matchava la variabile. Risultato: il secret Stripe su ACA conteneva `placeholder` e il checkout falliva con "Invalid API Key".
+
+**Fix**:
+- Script: `$STRIPE_SECRET` → `$STRIPE_SECRET_API_KEY` (2 occorrenze)
+- YAML template: `${STRIPE_SECRET}` → `${STRIPE_SECRET_API_KEY}`
+
+### 12.6 Fix live ACA
+
+```powershell
+# Aggiornare il secret Stripe con il valore reale
+az containerapp secret set --name filmapi --resource-group rg-cinebase-aca --secrets "stripe-secret=sk_test_..."
+
+# Ripristinare i domini custom (sovrascritti dall'ultimo redeploy)
+az containerapp update --name filmapi --resource-group rg-cinebase-aca --set-env-vars `
+  "CORS_ALLOWED_ORIGINS=https://www.cinebase.it" `
+  "FRONTEND_PUBLIC_BASE_URL=https://www.cinebase.it"
+
+az containerapp update --name cinebase-web --resource-group rg-cinebase-aca --set-env-vars `
+  "API_BASE_URL=https://api.cinebase.it/api" `
+  "MEDIA_BASE_URL=https://api.cinebase.it/media"
+
+# Riavviare per caricare il nuovo secret Stripe
+az containerapp revision restart --name filmapi --resource-group rg-cinebase-aca --revision filmapi--0000012
+```
+
+### 12.7 Verifica completa configurazione ACA
+
+**9 secret verificati** contro `00-variables.ps1`:
+```
+db-password             ✓
+jwt-secret              ✓ (generato, 64 byte)
+admin-seed-password     ✓
+smtp-password           ✓
+stripe-secret           ✓ (sk_test_...)
+stripe-webhook-secret   ✓ (whsec_...)
+google-oauth-secret     ✓
+microsoft-oauth-secret  ✓
+acr-password            ✓
+```
+
+**62 env var verificate** (56 backend + 6 frontend):
+
+```powershell
+# Backend: conteggio env var
+az containerapp show --name filmapi --resource-group rg-cinebase-aca --query "properties.template.containers[0].env | length(@)"
+# → 56
+
+# Frontend: conteggio env var  
+az containerapp show --name cinebase-web --resource-group rg-cinebase-aca --query "properties.template.containers[0].env | length(@)"
+# → 6
+```
+
+**Verifiche funzionali**:
+- Stripe checkout su `www.cinebase.it` → funzionante (nessun errore "Invalid API Key")
+- Login Google OAuth → funzionante
+- Login Microsoft OAuth → funzionante
+- Invio email SMTP Aruba (registrazione/reset password) → funzionante
+
+### 12.8 `00-variables.ps1` clean
+
+```powershell
+# Rimosse 18 righe duplicate in coda al file
+# Aggiunto $JWT_SECRET nella sezione FASE 10 (mancante)
+# Aggiunto $SHOW_DISCLAIMER = "true"
+# Aggiunto $PENDING_ORDER_MAX_AGE_MINUTES = "30"
+```
+
+### Commit
+
+```
+fix: correggi bug script IaC e riconfigurazione ACA
+```
+
+### Test suite
+
+```
+Backend:  596/596 PASS (nessuna regressione dopo refactor)
+Frontend: 51/51 browser-audit PASS (compose smoke richiede Docker)
+```
+
+---
+
+## 13. Riepilogo stato finale
 
 ### Stack ACA
 
-| Risorsa | Nome | Tipo | URL |
-|---------|------|------|-----|
-| Frontend | `cinebase-web` | Container App pubblica | `https://www.cinebase.it` |
-| Backend | `filmapi` | Container App pubblica | `https://api.cinebase.it` |
-| Redirect | `cinebase-redirect` | Container App pubblica | `cinebase.it` → `www.cinebase.it` |
-| Database | `mariadb` | Container App interna | TCP 3306 |
-| Seeder | `filmapi-seeder` | Job Manuale | — |
-| ACR | `crcinebaseaca` | Container Registry | 4 immagini |
+| Risorsa | Nome | Tipo | URL | Revisione |
+|---------|------|------|-----|-----------|
+| Frontend | `cinebase-web` | Container App pubblica | `https://www.cinebase.it` | `--0000007` |
+| Backend | `filmapi` | Container App pubblica | `https://api.cinebase.it` | `--0000012` |
+| Redirect | `cinebase-redirect` | Container App pubblica | `cinebase.it` → `www.cinebase.it` | `--0000001` |
+| Database | `mariadb` | Container App interna | TCP 3306 | `--0000001` |
+| Seeder | `filmapi-seeder` | Job Manuale | — | — |
+| ACR | `crcinebaseaca` | Container Registry | 4 immagini | — |
 
 ### Integrazioni
 
@@ -668,3 +901,12 @@ az containerapp update --name filmapi --resource-group $RG --image crcinebaseaca
 - [ ] Contattare Aruba per rimuovere record A bloccato `62.149.189.55`
 - [ ] Dopo fix Aruba: provisionare TLS per `cinebase.it`, disabilitare `allowInsecure`
 - [ ] FASE 13: Test e verifica finale ACA
+
+### Bug script IaC corretti
+
+| Bug | Script | Causa | Fix |
+|-----|--------|-------|-----|
+| Domini custom sovrascritti | `40-deploy-frontend.ps1` | `API_BASE_URL`/`MEDIA_BASE_URL` auto-rilevati a ogni redeploy | `if (-not $VAR)` + skip CORS update se domini custom presenti |
+| Duplicati in `00-variables.ps1` | `20-deploy-filmapi.ps1`, `40-deploy-frontend.ps1` | Regex `\`\$varName` in doppi apici non matchava | Concatenazione apici singoli: `'$' + $varName` |
+| Stripe placeholder | `20-deploy-filmapi.ps1` + YAML | `$STRIPE_SECRET` vs `$STRIPE_SECRET_API_KEY` mismatch | Rinominato in script e template |
+| `JWT_SECRET` mancante in `00-variables.ps1` | `00-variables.ps1` | Mai salvato durante FASE 10 | Aggiunto manualmente |

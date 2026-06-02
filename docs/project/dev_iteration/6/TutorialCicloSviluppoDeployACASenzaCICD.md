@@ -1,0 +1,1078 @@
+# Tutorial Ciclo Sviluppo E Deploy Su ACA Senza CI/CD
+
+Data: 2026-06-02
+Stato: guida operativa per il ciclo completo locale → ACR → ACA senza pipeline automatizzata
+
+---
+
+## 1. Scopo
+
+Questo documento è la guida operativa che copre il ciclo completo di sviluppo senza un sistema di CI/CD: dalla modifica del codice in locale, passando per build, test e verifica (con o senza Docker), fino alla ricostruzione delle immagini, push su Azure Container Registry e deploy sulle container app ACA in produzione.
+
+L'obiettivo è fornire una routine chiara, ripetibile e a prova di errore per:
+
+- applicare un fix o una nuova funzionalità a backend, frontend o entrambi;
+- verificare che il cambiamento non introduca regressioni;
+- ricostruire solo le immagini Docker necessarie;
+- pushare su ACR e aggiornare le container app ACA;
+- verificare che il deploy sia andato a buon fine.
+
+---
+
+## 2. Relazione Con Gli Altri Documenti
+
+| Documento | Ruolo | Quando serve |
+| --- | --- | --- |
+| `TutorialCicloSviluppoDeployACASenzaCICD.md` | guida al ciclo dev→ACR→ACA | quando serve portare una modifica in produzione su ACA |
+| `TutorialDebugESviluppoContainerizzatoConVSCode.md` | guida operativa sviluppo locale | quando serve debug, test, docker compose quotidiano |
+| `TutorialDeploymentACAReale_PassoPasso.md` | cronistoria completa del deploy ACA | quando serve il contesto storico di tutti i deploy |
+| `TutorialDockerComposeCineBase_PassoPasso.md` | lettura commentata del compose | quando serve capire il `docker-compose.yml` riga per riga |
+| `PianoDiLavoro.md` | piano di lavoro dell'iterazione 6 | quando serve il quadro completo delle fasi |
+
+---
+
+## 3. Prerequisiti
+
+### 3.1 Toolchain locale
+
+- **Docker Desktop** o Docker Engine funzionante
+- **Azure CLI** con estensione `containerapp`:
+  ```powershell
+  az extension add --name containerapp --yes
+  az extension update --name containerapp
+  ```
+- **Accesso ad Azure**:
+  ```powershell
+  az login
+  az account show
+  ```
+- **.NET SDK 10** (per build e test locali senza Docker)
+- **Node.js 20** (per build asset frontend)
+- **Repository CineBase** clonato localmente
+
+### 3.2 File di configurazione IaC
+
+```
+infra/azure/aca/
+├── 00-variables.ps1            # Variabili reali + segreti (NON committato)
+├── 20-deploy-filmapi.ps1       # Deploy backend + seeder
+├── 40-deploy-frontend.ps1      # Deploy frontend
+├── 20-filmapi.containerapp.yaml
+└── 40-cinebase-web.containerapp.yaml
+```
+
+### 3.3 Connessione ACR
+
+```powershell
+# Recupera credenziali ACR da 00-variables.ps1 o direttamente da Azure
+$ACR_NAME = "crcinebaseaca"
+az acr login --name $ACR_NAME
+
+# Verifica accesso
+az acr show --name $ACR_NAME --query loginServer
+# → crcinebaseaca.azurecr.io
+```
+
+### 3.4 Variabili d'ambiente ricorrenti
+
+```powershell
+$RG = "rg-cinebase-aca"
+$ACR = "crcinebaseaca"
+$ACR_LOGIN = "crcinebaseaca.azurecr.io"
+```
+
+---
+
+## 4. Mappa Rapida Dei File Coinvolti
+
+| File | Ruolo nel ciclo deploy |
+| --- | --- |
+| `backend/FilmAPI/Dockerfile` | build immagine backend |
+| `frontend/CineBase.Web/Dockerfile` | build immagine frontend |
+| `docker-compose.yml` | test integrato locale pre-push |
+| `.env.docker.example` | baseline env per test locale |
+| `infra/azure/aca/00-variables.ps1` | variabili e segreti per ACA |
+| `infra/azure/aca/20-deploy-filmapi.ps1` | script deploy backend |
+| `infra/azure/aca/40-deploy-frontend.ps1` | script deploy frontend |
+| ACR `crcinebaseaca.azurecr.io` | registry immagini Docker |
+| ACA `filmapi` | container app backend |
+| ACA `cinebase-web` | container app frontend |
+
+---
+
+## 5. Il Ciclo Completo: Panoramica
+
+```text
+ ┌──────────────────────────────────────────────────────────┐
+ │                    AMBIENTE LOCALE                        │
+ │                                                           │
+ │  1. Modifica codice (backend e/o frontend)                │
+ │  2. Build .NET (verifica compilazione)                    │
+ │  3. dotnet test (suite backend, 596 test)                 │
+ │  4. npm run test:browser (suite frontend, 51 test)        │
+ │  5. docker compose up -d --build (test integrato)         │
+ │  6. Verifica smoke locale (curl, browser)                 │
+ │                                                           │
+ ├───────────────────────────────────────────────────────────┤
+ │                                                           │
+ │  7. docker build + tag (immagine/i modificate)            │
+ │  8. docker push (su ACR)                                  │
+ │                                                           │
+ ├───────────────────────────────────────────────────────────┤
+ │                                                           │
+ │                    AMBIENTE ACA                            │
+ │                                                           │
+ │  9. az containerapp update (nuova immagine)               │
+ │ 10. Verifica post-deploy (health, runtime-config, smoke)  │
+ │                                                           │
+ └──────────────────────────────────────────────────────────┘
+```
+
+---
+
+## 6. Step 1: Modifica Codice E Verifica Compilazione
+
+### 6.1 Backend
+
+Dopo aver modificato i file C#, verificare che il progetto compili senza errori o warning:
+
+```powershell
+dotnet build backend/FilmAPI/FilmAPI.csproj --no-restore
+```
+
+Per una verifica completa di tutta la soluzione (backend + frontend + test + seeder):
+
+```powershell
+dotnet build CineBase.slnx
+```
+
+Risultato atteso: `Build succeeded. 0 Warning(s), 0 Error(s)`.
+
+### 6.2 Frontend
+
+Dopo aver modificato HTML, CSS, JavaScript o C# del frontend:
+
+```powershell
+# Build asset (Tailwind CSS, vendor)
+npm --prefix frontend/CineBase.Web run build:assets
+
+# Build progetto .NET
+dotnet build frontend/CineBase.Web/CineBase.Web.csproj --no-restore
+```
+
+Risultato atteso: `Build succeeded. 0 Warning(s), 0 Error(s)`.
+
+### 6.3 Solo modifiche a file statici (HTML, CSS, JS)
+
+Se la modifica riguarda solo file statici (nessuna modifica a `.cs`), la build .NET potrebbe non essere necessaria. È comunque consigliabile eseguire `npm run build:assets` se sono stati toccati file CSS/Tailwind.
+
+---
+
+## 7. Step 2: Esecuzione Suite Di Test
+
+### 7.1 Backend
+
+```powershell
+dotnet test tests/backend/FilmAPI.Tests.csproj --no-restore
+```
+
+Risultato atteso: `596 passed, 0 failed, 0 skipped`.
+
+Punto importante: la cifra esatta può cambiare nel tempo man mano che vengono aggiunti test. Verificare che il numero di test falliti sia **0**.
+
+### 7.2 Frontend
+
+```powershell
+# Suite browser (richiede che lo stack compose sia attivo per lo smoke docker)
+npm --prefix frontend/CineBase.Web run test:browser
+
+# In alternativa, solo matrice browser (non richiede stack attivo)
+npm --prefix frontend/CineBase.Web run test:browser:matrix
+```
+
+Risultato atteso: `51 passed, 0 failed` (o conteggio aggiornato). Il test `compose smoke` fallisce se eseguito da host (richiede Docker con gli alias `api.cinebase.test`) — comportamento atteso.
+
+### 7.3 Se un test fallisce
+
+```powershell
+# Eseguire solo il test fallito per debug
+dotnet test tests/backend/FilmAPI.Tests.csproj --no-restore --filter "FullyQualifiedName~NomeTest"
+
+# Rilasciare dettaglio verboso
+dotnet test tests/backend/FilmAPI.Tests.csproj --no-restore --filter "FullyQualifiedName~NomeTest" --logger "console;verbosity=detailed"
+```
+
+---
+
+## 8. Step 3: Test Integrato Con Docker Compose
+
+Prima di pushare su ACR, verificare che le modifiche funzionino nell'ambiente containerizzato completo.
+
+### 8.1 Bootstrap stack pulito
+
+```powershell
+# Reset completo (distrugge volumi, ricostruisce immagini)
+docker compose --env-file ".env.docker.example" down -v --remove-orphans
+docker compose --env-file ".env.docker.example" up -d --build
+```
+
+Oppure, se il database ha già dati e non serve un reset:
+
+```powershell
+# Ricostruisce solo le immagini modificate, mantiene volumi
+docker compose --env-file ".env.docker.example" up -d --build
+```
+
+### 8.2 Verifica stato
+
+```powershell
+docker compose --env-file ".env.docker.example" ps --all
+```
+
+Stato atteso:
+- `mariadb` → `Up` (healthy)
+- `mailpit` → `Up` (healthy)
+- `filmapi` → `Up` (healthy)
+- `seeder` → `Exited (0)`
+- `cinebase-web` → `Up` (healthy)
+
+### 8.3 Verifica health endpoint
+
+```powershell
+curl -i http://localhost:5000/api/health/ready
+# → HTTP/1.1 200 OK
+# → {"status":"ok"}
+
+curl -i http://localhost:5001/healthz
+# → HTTP/1.1 200 OK
+# → {"status":"ok"}
+```
+
+### 8.4 Verifica del funzionamento (smoke rapido)
+
+```powershell
+# Home page
+curl -s -o NUL -w "%{http_code}" http://localhost:5001/
+# → 200
+
+# Programmazione
+curl -s -o NUL -w "%{http_code}" http://localhost:5001/programmazione
+# → 200
+
+# runtime-config.js
+curl -s http://localhost:5001/js/runtime-config.js
+# → apiBaseUrl corretto, showDisclaimer corretto
+
+# Catalogo API
+curl -s http://localhost:5000/api/films?pageSize=1
+# → totalCount > 0
+
+# Provider OAuth
+curl -s http://localhost:5000/api/auth/external/providers
+# → [] (se OAuth non configurato in locale)
+```
+
+### 8.5 Verifica browser manuale
+
+Aprire nel browser:
+- `http://localhost:5001/` — home page
+- `http://localhost:5001/accedi` — login admin
+- `http://localhost:5001/programmazione` — programmazione
+- `http://localhost:8025/` — Mailpit (email inviate)
+
+### 8.6 Cleanup post-test
+
+```powershell
+# Se non serve più lo stack
+docker compose --env-file ".env.docker.example" down --remove-orphans
+
+# Oppure fermare temporaneamente
+docker compose --env-file ".env.docker.example" stop
+```
+
+---
+
+## 9. Step 4: Build Immagini Docker Per ACA
+
+### 9.1 Solo backend modificato
+
+```powershell
+docker build -t crcinebaseaca.azurecr.io/filmapi:latest -f backend/FilmAPI/Dockerfile .
+```
+
+### 9.2 Solo frontend modificato
+
+```powershell
+docker build -t crcinebaseaca.azurecr.io/cinebase-web:latest -f frontend/CineBase.Web/Dockerfile .
+```
+
+### 9.3 Entrambi modificati
+
+```powershell
+docker build -t crcinebaseaca.azurecr.io/filmapi:latest -f backend/FilmAPI/Dockerfile .
+docker build -t crcinebaseaca.azurecr.io/cinebase-web:latest -f frontend/CineBase.Web/Dockerfile .
+```
+
+### 9.4 Verifica immagine costruita
+
+```powershell
+# Dimensione e tag
+docker images crcinebaseaca.azurecr.io/filmapi:latest
+docker images crcinebaseaca.azurecr.io/cinebase-web:latest
+
+# Ispezione rapida
+docker image inspect crcinebaseaca.azurecr.io/filmapi:latest --format "{{.Size}} bytes, {{.Config.User}}"
+# → es. 285123456 bytes, 1654
+
+docker image inspect crcinebaseaca.azurecr.io/cinebase-web:latest --format "{{.Size}} bytes, {{.Config.User}}"
+# → es. 210987654 bytes, 1654
+```
+
+---
+
+## 10. Step 5: Push Su Azure Container Registry
+
+### 10.1 Login ACR
+
+```powershell
+az acr login --name crcinebaseaca
+```
+
+Se il login fallisce, usare le credenziali admin:
+
+```powershell
+$ACR_PASSWORD = az acr credential show --name crcinebaseaca --query "passwords[0].value" -o tsv
+docker login crcinebaseaca.azurecr.io -u crcinebaseaca -p $ACR_PASSWORD
+```
+
+### 10.2 Push
+
+```powershell
+# Solo backend
+docker push crcinebaseaca.azurecr.io/filmapi:latest
+
+# Solo frontend
+docker push crcinebaseaca.azurecr.io/cinebase-web:latest
+
+# Entrambi
+docker push crcinebaseaca.azurecr.io/filmapi:latest
+docker push crcinebaseaca.azurecr.io/cinebase-web:latest
+```
+
+### 10.3 Verifica push
+
+```powershell
+az acr repository show-tags --name crcinebaseaca --repository filmapi --output table
+az acr repository show-tags --name crcinebaseaca --repository cinebase-web --output table
+
+# Data ultimo aggiornamento
+az acr repository show --name crcinebaseaca --repository filmapi --query lastUpdateTime
+az acr repository show --name crcinebaseaca --repository cinebase-web --query lastUpdateTime
+```
+
+---
+
+## 11. Step 6: Deploy Su ACA
+
+### 11.1 Opzione A: deploy rapido con `az containerapp update`
+
+Questo è il percorso più veloce quando non ci sono modifiche alle env var o ai secret:
+
+```powershell
+$RG = "rg-cinebase-aca"
+
+# Aggiorna solo backend
+az containerapp update --name filmapi --resource-group $RG --image crcinebaseaca.azurecr.io/filmapi:latest
+
+# Aggiorna solo frontend
+az containerapp update --name cinebase-web --resource-group $RG --image crcinebaseaca.azurecr.io/cinebase-web:latest
+
+# Oppure entrambi
+az containerapp update --name filmapi --resource-group $RG --image crcinebaseaca.azurecr.io/filmapi:latest
+az containerapp update --name cinebase-web --resource-group $RG --image crcinebaseaca.azurecr.io/cinebase-web:latest
+```
+
+### 11.2 Opzione B: deploy completo con script IaC
+
+Usare gli script versionati quando ci sono modifiche anche alle env var, ai secret o al template YAML:
+
+```powershell
+# Carica variabili e segreti
+. .\infra\azure\aca\00-variables.ps1
+
+# Deploy backend
+.\infra\azure\aca\20-deploy-filmapi.ps1 -SkipConfirmation
+
+# Deploy frontend
+.\infra\azure\aca\40-deploy-frontend.ps1 -SkipConfirmation
+```
+
+Punto importante: gli script eseguono `az containerapp up` con il file YAML, che include tutte le env var, secret e volumi. Usare questa modalità quando:
+- sono state aggiunte/rimosse/modificate env var;
+- sono stati aggiunti/rimossi secret;
+- è cambiata la configurazione dei volumi;
+- è la prima volta che si fa deploy dopo modifiche al template YAML.
+
+### 11.3 Quando usare `update` e quando lo script
+
+| Scenario | Comando | Motivo |
+| --- | --- | --- |
+| Solo codice cambiato, nessuna nuova env var | `az containerapp update --image` | Veloce, non rischia di alterare env/secret esistenti |
+| Nuova env var aggiunta | script IaC (`20-deploy-filmapi.ps1`) | Il YAML template contiene la nuova variabile |
+| Secret modificato | `az containerapp secret set` + `update` | I secret vanno aggiornati separatamente |
+| Modifiche strutturali (CPU, RAM, volumi) | script IaC | Il YAML template è la fonte di verità |
+
+### 11.4 Monitoraggio deploy
+
+```powershell
+# Stato container app
+az containerapp show --name filmapi --resource-group $RG --query "{name:name, state:properties.runningStatus, revision:properties.latestRevisionName}"
+az containerapp show --name cinebase-web --resource-group $RG --query "{name:name, state:properties.runningStatus, revision:properties.latestRevisionName}"
+
+# Elenco revisioni
+az containerapp revision list --name filmapi --resource-group $RG --query "[].{name:name, active:properties.active, created:properties.createdTime}" -o table
+az containerapp revision list --name cinebase-web --resource-group $RG --query "[].{name:name, active:properties.active, created:properties.createdTime}" -o table
+
+# Log in tempo reale durante il deploy
+az containerapp logs show --name filmapi --resource-group $RG --follow --tail 50
+```
+
+Risultato atteso dopo deploy: `RunningAtMaxScale` per entrambe le container app.
+
+---
+
+## 12. Step 7: Verifica Post-Deploy
+
+### 12.1 Health endpoint
+
+```powershell
+# Backend
+curl -i https://api.cinebase.it/api/health/ready
+# → HTTP/2 200
+# → {"status":"ok"}
+
+# Frontend
+curl -i https://www.cinebase.it/healthz
+# → HTTP/2 200
+# → {"status":"ok"}
+
+# Redirect apex
+curl -i http://cinebase.it/
+# → HTTP/1.1 301
+# → Location: https://www.cinebase.it/
+```
+
+### 12.2 Configurazione runtime frontend
+
+```powershell
+curl -s https://www.cinebase.it/js/runtime-config.js
+```
+
+Verificare che:
+- `apiBaseUrl` punti a `https://api.cinebase.it/api`
+- `mediaBaseUrl` punti a `https://api.cinebase.it/media` o `/media`
+- `showDisclaimer` sia `'true'` o `'false'` come atteso
+- `deploymentMode` sia `'direct-backend'`
+
+### 12.3 Pagine pubbliche
+
+```powershell
+# Home page
+curl -s -o NUL -w "%{http_code}" https://www.cinebase.it/
+# → 200
+
+# Programmazione
+curl -s -o NUL -w "%{http_code}" https://www.cinebase.it/programmazione
+# → 200
+
+# Scheda film
+curl -s -o NUL -w "%{http_code}" https://www.cinebase.it/film/1-oppenheimer
+# → 200
+
+# Login
+curl -s -o NUL -w "%{http_code}" https://www.cinebase.it/accedi
+# → 200
+```
+
+### 12.4 API backend
+
+```powershell
+# Catalogo
+curl -s https://api.cinebase.it/api/films?pageSize=1 | ConvertFrom-Json | Select-Object totalCount
+# → totalCount > 0
+
+# Provider OAuth
+curl -s https://api.cinebase.it/api/auth/external/providers
+# → [{"name":"Google",...},{"name":"Microsoft",...}]
+
+# Configurazione frontend
+curl -s https://api.cinebase.it/api/config/frontend
+# → stripeCheckoutEnabled, legalVersion, ecc.
+```
+
+### 12.5 Test manuale browser
+
+Aprire in una finestra anonima/incognito:
+1. `https://www.cinebase.it/` — home page, landing hero, film in evidenza
+2. `https://www.cinebase.it/accedi` — login con credenziali admin
+3. `https://www.cinebase.it/programmazione` — catalogo, date, spettacoli
+4. Selezionare un film, verificare scheda con poster e trailer
+5. Verificare che il disclaimer banner appaia (prima visita, se `SHOW_DISCLAIMER=true`)
+
+### 12.6 Verifica funzionalità critiche
+
+| Funzionalità | Come verificare | URL/Endpoint |
+| --- | --- | --- |
+| Login Google | Pulsante "Accedi con Google" su `/accedi` | reindirizza a Google OAuth |
+| Login Microsoft | Pulsante "Accedi con Microsoft" su `/accedi` | reindirizza a Microsoft Entra ID |
+| Registrazione | Form su `/registrazione` | email di conferma ricevuta |
+| Reset password | Link "Password dimenticata" su `/accedi` | email di reset ricevuta |
+| Stripe checkout | Selezionare biglietti, andare al pagamento | reindirizza a Stripe Checkout |
+| Area admin | Login come admin, `/admin/dashboard` | dashboard accessibile, statistiche visibili |
+
+---
+
+## 13. Varianti Del Ciclo Per Scenario
+
+### 13.1 Fix rapido solo frontend (HTML, CSS, JS)
+
+```powershell
+# 1. Modifica file statici
+# 2. Build asset (se CSS toccato)
+npm --prefix frontend/CineBase.Web run build:assets
+
+# 3. Test browser
+npm --prefix frontend/CineBase.Web run test:browser
+
+# 4. Build immagine
+docker build -t crcinebaseaca.azurecr.io/cinebase-web:latest -f frontend/CineBase.Web/Dockerfile .
+
+# 5. Push
+docker push crcinebaseaca.azurecr.io/cinebase-web:latest
+
+# 6. Deploy
+az containerapp update --name cinebase-web --resource-group rg-cinebase-aca --image crcinebaseaca.azurecr.io/cinebase-web:latest
+
+# 7. Verifica
+curl -s https://www.cinebase.it/healthz
+# → {"status":"ok"}
+```
+
+### 13.2 Fix rapido solo backend (C#)
+
+```powershell
+# 1. Modifica codice C#
+# 2. Build e test
+dotnet build CineBase.slnx
+dotnet test tests/backend/FilmAPI.Tests.csproj --no-restore
+# → 596 passed
+
+# 3. Test integrato con compose (opzionale ma consigliato)
+docker compose --env-file ".env.docker.example" up -d --build
+curl http://localhost:5000/api/health/ready
+docker compose --env-file ".env.docker.example" down
+
+# 4. Build immagine
+docker build -t crcinebaseaca.azurecr.io/filmapi:latest -f backend/FilmAPI/Dockerfile .
+
+# 5. Push
+docker push crcinebaseaca.azurecr.io/filmapi:latest
+
+# 6. Deploy
+az containerapp update --name filmapi --resource-group rg-cinebase-aca --image crcinebaseaca.azurecr.io/filmapi:latest
+
+# 7. Verifica
+curl -s https://api.cinebase.it/api/health/ready
+# → {"status":"ok"}
+```
+
+### 13.3 Nuova feature full-stack (backend + frontend)
+
+```powershell
+# 1. Modifica codice backend e frontend
+
+# 2. Build e test backend
+dotnet build CineBase.slnx
+dotnet test tests/backend/FilmAPI.Tests.csproj --no-restore
+
+# 3. Build e test frontend
+npm --prefix frontend/CineBase.Web run build:assets
+dotnet build frontend/CineBase.Web/CineBase.Web.csproj --no-restore
+npm --prefix frontend/CineBase.Web run test:browser
+
+# 4. Test integrato compose
+docker compose --env-file ".env.docker.example" down -v --remove-orphans
+docker compose --env-file ".env.docker.example" up -d --build
+docker compose --env-file ".env.docker.example" ps --all
+# ... verifiche smoke ...
+docker compose --env-file ".env.docker.example" down
+
+# 5. Build immagini
+docker build -t crcinebaseaca.azurecr.io/filmapi:latest -f backend/FilmAPI/Dockerfile .
+docker build -t crcinebaseaca.azurecr.io/cinebase-web:latest -f frontend/CineBase.Web/Dockerfile .
+
+# 6. Push
+docker push crcinebaseaca.azurecr.io/filmapi:latest
+docker push crcinebaseaca.azurecr.io/cinebase-web:latest
+
+# 7. Deploy
+az containerapp update --name filmapi --resource-group rg-cinebase-aca --image crcinebaseaca.azurecr.io/filmapi:latest
+az containerapp update --name cinebase-web --resource-group rg-cinebase-aca --image crcinebaseaca.azurecr.io/cinebase-web:latest
+
+# 8. Verifica
+curl -s https://api.cinebase.it/api/health/ready
+curl -s https://www.cinebase.it/healthz
+```
+
+### 13.4 Feature che richiede nuove env var
+
+```powershell
+# 1. Modifica codice + docker-compose.yml + .env.docker.example (per test locale)
+
+# 2. Aggiorna template YAML (es. 20-filmapi.containerapp.yaml)
+#    Aggiungi la nuova env var con placeholder ${NOME_VAR}
+
+# 3. Aggiorna script di deploy (es. 20-deploy-filmapi.ps1)
+#    Aggiungi la sostituzione del placeholder nel blocco YAML
+
+# 4. Aggiorna 00-variables.example.ps1 e 00-variables.ps1
+
+# 5. Test locale
+docker compose --env-file ".env.docker.example" up -d --build
+
+# 6. Build, push, e deploy via script (non via update singolo)
+docker build -t crcinebaseaca.azurecr.io/filmapi:latest -f backend/FilmAPI/Dockerfile .
+docker push crcinebaseaca.azurecr.io/filmapi:latest
+. .\infra\azure\aca\00-variables.ps1
+.\infra\azure\aca\20-deploy-filmapi.ps1 -SkipConfirmation
+
+# 7. Verifica
+curl -s https://api.cinebase.it/api/health/ready
+```
+
+### 13.5 Aggiornare un secret ACA
+
+```powershell
+# Esempio: aggiornare la chiave secret Stripe
+az containerapp secret set --name filmapi --resource-group rg-cinebase-aca --secrets "stripe-secret=sk_test_nuova_chiave"
+
+# Riavviare la revisione per caricare il nuovo secret
+$REVISION = az containerapp show --name filmapi --resource-group rg-cinebase-aca --query properties.latestRevisionName -o tsv
+az containerapp revision restart --name filmapi --resource-group rg-cinebase-aca --revision $REVISION
+
+# Verifica
+curl -s https://api.cinebase.it/api/health/ready
+```
+
+### 13.6 Modifica al database (nuova migrazione EF Core)
+
+Quando si aggiunge o modifica una migration Entity Framework Core, il nuovo schema viene incluso nell'assembly compilato. Il backend applica automaticamente `MigrateAsync()` all'avvio, quindi la migration viene eseguita senza comandi manuali sul database ACA.
+
+```powershell
+# 1. Aggiungere la migration nel progetto backend
+dotnet ef migrations add NomeMigration --project backend/FilmAPI/FilmAPI.csproj --startup-project backend/FilmAPI/FilmAPI.csproj
+
+# 2. Verificare che la soluzione compili (migration + eventuali modifiche al modello)
+dotnet build CineBase.slnx
+
+# 3. Eseguire la suite test backend (verifica che i test non siano rotti dal nuovo schema)
+dotnet test tests/backend/FilmAPI.Tests.csproj --no-restore
+# → tutti PASS
+
+# 4. Test integrato: avviare stack pulito e verificare che MigrateAsync() venga eseguito
+docker compose --env-file ".env.docker.example" down -v --remove-orphans
+docker compose --env-file ".env.docker.example" up -d --build
+docker compose --env-file ".env.docker.example" logs filmapi | Select-String "Migrate"
+
+# 5. Verifica smoke locale
+curl -s http://localhost:5000/api/health/ready
+curl -s http://localhost:5000/api/films?pageSize=1
+docker compose --env-file ".env.docker.example" down
+
+# 6. Build e push immagine backend (la migration è dentro la DLL)
+docker build -t crcinebaseaca.azurecr.io/filmapi:latest -f backend/FilmAPI/Dockerfile .
+docker push crcinebaseaca.azurecr.io/filmapi:latest
+
+# 7. Deploy ACA — il backend all'avvio eseguirà MigrateAsync() sul DB esistente
+az containerapp update --name filmapi --resource-group rg-cinebase-aca --image crcinebaseaca.azurecr.io/filmapi:latest
+
+# 8. Monitora i log per verificare che la migration sia stata applicata
+Start-Sleep -Seconds 20
+az containerapp logs show --name filmapi --resource-group rg-cinebase-aca --tail 50 | Select-String "Migrate"
+
+# 9. Verifica
+curl -s https://api.cinebase.it/api/health/ready
+```
+
+Punti importanti:
+- **Mai eseguire `dotnet ef database update` contro il DB ACA** — il database è accessibile solo dall'interno della rete ACA. `MigrateAsync()` nel bootstrap del backend è il meccanismo corretto.
+- Se la migration modifica tabelle esistenti con molti dati, il primo avvio potrebbe richiedere più tempo. Monitorare i log.
+- Il seeder (`FilmApiSeeder`) ha un `ProjectReference` verso `FilmAPI`: se la migration tocca entità usate anche dal seeder, verificare che `dotnet build backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj` compili senza errori.
+- In caso di migration distruttiva (colonne rimosse, tipi cambiati) che richiede un reseed completo, seguire lo scenario 13.8.
+
+### 13.7 Modifica allo snapshot del catalogo (catalog-snapshot.json)
+
+Se si aggiornano i dati del catalogo (nuovi film, nuove categorie, correzioni titoli) senza modificare codice:
+
+```powershell
+# 1. Rigenerare lo snapshot (richiede TMDB_BEARER_TOKEN in .env.docker)
+dotnet run --project backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj -- --refresh-snapshot
+
+# 2. Verificare che catalog-snapshot.json sia valido
+#    Controllare a mano che i titoli, le trame e i poster siano corretti
+#    Il file si trova in: backend/scripts/FilmApiSeeder/data/catalog-snapshot.json
+#    I poster in: backend/FilmAPI/wwwroot/media/posters/snapshot/
+
+# 3. Test locale con docker compose
+docker compose --env-file ".env.docker.example" down -v --remove-orphans
+docker compose --env-file ".env.docker.example" up -d --build
+docker compose --env-file ".env.docker.example" ps --all
+# Seeder deve risultare Exited (0)
+
+# 4. Verifica smoke
+curl -s http://localhost:5000/api/films?pageSize=1
+# → totalCount corretto
+
+# 5. Test browser: verificare qualche scheda film con poster e trailer
+#    http://localhost:5001/film/475557-joker
+
+# 6. Cleanup
+docker compose --env-file ".env.docker.example" down
+
+# 7. Build e push SOLO immagine seeder (lo snapshot è dentro l'immagine seeder)
+docker build -t crcinebaseaca.azurecr.io/cinebase-seeder:latest -f backend/scripts/FilmApiSeeder/Dockerfile .
+docker push crcinebaseaca.azurecr.io/cinebase-seeder:latest
+
+# NOTA: l'immagine backend (filmapi) NON va ricostruita se il codice C# non è cambiato.
+# I poster statici serviti dal backend sono già dentro l'immagine seeder e vengono
+# copiati nello snapshot — ma il backend serve i poster dalla cartella wwwroot/media/posters/snapshot/
+# che è nella sua immagine. Quindi:
+# - se lo snapshot ha nuovi poster (immagini): ricostruire ANCHE filmapi
+# - se lo snapshot ha solo dati JSON modificati: basta ricostruire il seeder
+
+# 8. Se necessario (nuovi poster), rebuild backend
+docker build -t crcinebaseaca.azurecr.io/filmapi:latest -f backend/FilmAPI/Dockerfile .
+docker push crcinebaseaca.azurecr.io/filmapi:latest
+
+# 9. Deploy ACA: aggiorna backend (se ricostruito) + riseeda il catalogo
+az containerapp update --name filmapi --resource-group rg-cinebase-aca --image crcinebaseaca.azurecr.io/filmapi:latest
+
+# 10. Eseguire il job seeder su ACA con reset completo
+az containerapp job start --name filmapi-seeder --resource-group rg-cinebase-aca --args "--reset-all --force"
+
+# 11. Monitorare il completamento del job
+az containerapp job execution list --name filmapi-seeder --resource-group rg-cinebase-aca -o table
+# Atteso: "Succeeded"
+
+# 12. Verifica
+curl -s https://api.cinebase.it/api/films?pageSize=1
+# → totalCount corretto con i nuovi dati
+```
+
+Punto importante: il job seeder su ACA non viene aggiornato automaticamente quando si modifica `catalog-snapshot.json`. Per riseedare il catalogo su ACA con il nuovo snapshot occorre:
+1. Pushare la nuova immagine seeder su ACR (step 7)
+2. Eseguire il job ACA con `az containerapp job start --args "--reset-all --force"` (step 10)
+
+Il job ACA usa sempre l'immagine specificata al momento dell'ultimo deploy (`20-deploy-filmapi.ps1`). Se l'immagine seeder viene aggiornata su ACR senza rieseguire il deploy script, il job va avviato manualmente con `--args`.
+
+### 13.8 Modifica al codice del seeder (Program.cs del seeder)
+
+Quando si modifica la logica di seed in `backend/scripts/FilmApiSeeder/Program.cs`:
+
+```powershell
+# 1. Modifica il codice del seeder
+
+# 2. Build e test
+dotnet build backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj --no-restore
+# Verifica anche che FilmAPI (riferimento di progetto) compili
+dotnet build backend/FilmAPI/FilmAPI.csproj --no-restore
+
+# 3. Test seeder in locale contro un DB docker-compose pulito
+docker compose --env-file ".env.docker.example" down -v --remove-orphans
+docker compose --env-file ".env.docker.example" up -d mariadb filmapi --build
+docker compose --env-file ".env.docker.example" run --rm seeder --reset-all --force
+docker compose --env-file ".env.docker.example" logs seeder
+# → verifica output, conteggi, assenza errori
+
+# 4. Esegui la suite test (i test seeder sono dentro la suite backend)
+dotnet test tests/backend/FilmAPI.Tests.csproj --no-restore --filter "FullyQualifiedName~FilmApiSeederIntegrationTests"
+# → tutti PASS
+
+# 5. Cleanup
+docker compose --env-file ".env.docker.example" down -v --remove-orphans
+
+# 6. Build e push ENTRAMBE le immagini:
+#    - filmapi (perché il seeder ha ProjectReference → FilmAPI, e il codice di FilmAPI
+#      potrebbe essere cambiato se il seeder tocca servizi/entità condivise)
+#    - cinebase-seeder (il seeder stesso)
+docker build -t crcinebaseaca.azurecr.io/filmapi:latest -f backend/FilmAPI/Dockerfile .
+docker build -t crcinebaseaca.azurecr.io/cinebase-seeder:latest -f backend/scripts/FilmApiSeeder/Dockerfile .
+docker push crcinebaseaca.azurecr.io/filmapi:latest
+docker push crcinebaseaca.azurecr.io/cinebase-seeder:latest
+
+# 7. Deploy ACA: aggiorna backend e riseeda
+az containerapp update --name filmapi --resource-group rg-cinebase-aca --image crcinebaseaca.azurecr.io/filmapi:latest
+az containerapp job start --name filmapi-seeder --resource-group rg-cinebase-aca --args "--reset-all --force"
+
+# 8. Monitora
+az containerapp job execution list --name filmapi-seeder --resource-group rg-cinebase-aca -o table
+
+# 9. Verifica
+curl -s https://api.cinebase.it/api/health/ready
+curl -s https://api.cinebase.it/api/films?pageSize=1
+```
+
+Punto importante: anche se modifichi solo `FilmApiSeeder/Program.cs`, devi **sempre** ricostruire anche `filmapi` se il seeder ha un `ProjectReference` verso `FilmAPI` e il cambiamento tocca tipi condivisi. Se la modifica è puramente interna al seeder (es. solo logging), puoi ricostruire solo `cinebase-seeder`. Nel dubbio, ricostruisci entrambe.
+
+### 13.9 Riseedare il catalogo su ACA senza modifiche al codice
+
+Scenario: il catalogo su ACA ha dati corrotti o si vuole semplicemente rigenerare la programmazione senza toccare film e cinema.
+
+```powershell
+$RG = "rg-cinebase-aca"
+
+# Opzione A: riseedare solo la programmazione (show) — film e cinema restano intatti
+az containerapp job start --name filmapi-seeder --resource-group $RG --args "--reset-shows --force"
+
+# Opzione B: riseedare tutto (catalogo + programmazione) da zero
+az containerapp job start --name filmapi-seeder --resource-group $RG --args "--reset-all --force"
+
+# Monitora completamento
+az containerapp job execution list --name filmapi-seeder --resource-group $RG -o table
+
+# Verifica
+curl -s https://api.cinebase.it/api/films?pageSize=1
+curl -s "https://api.cinebase.it/api/shows?page=1&pageSize=5"
+```
+
+Questa operazione non richiede rebuild di immagini né deploy: il job ACA usa l'ultima immagine seeder disponibile.
+
+---
+
+## 14. Comandi Rapidi Di Riferimento
+
+### 14.1 Sequenza completa per backend
+
+```powershell
+# === LOCALE ===
+dotnet build CineBase.slnx
+dotnet test tests/backend/FilmAPI.Tests.csproj --no-restore
+
+# (opzionale) Test integrato
+docker compose --env-file ".env.docker.example" up -d --build
+docker compose --env-file ".env.docker.example" ps --all
+curl -s http://localhost:5000/api/health/ready
+docker compose --env-file ".env.docker.example" down
+
+# === BUILD E PUSH ===
+docker build -t crcinebaseaca.azurecr.io/filmapi:latest -f backend/FilmAPI/Dockerfile .
+docker push crcinebaseaca.azurecr.io/filmapi:latest
+
+# === DEPLOY ACA ===
+az containerapp update --name filmapi --resource-group rg-cinebase-aca --image crcinebaseaca.azurecr.io/filmapi:latest
+
+# === VERIFICA ===
+Start-Sleep -Seconds 15
+az containerapp show --name filmapi --resource-group rg-cinebase-aca --query properties.runningStatus
+curl -s https://api.cinebase.it/api/health/ready
+```
+
+### 14.2 Sequenza completa per frontend
+
+```powershell
+# === LOCALE ===
+npm --prefix frontend/CineBase.Web run build:assets
+dotnet build frontend/CineBase.Web/CineBase.Web.csproj --no-restore
+npm --prefix frontend/CineBase.Web run test:browser
+
+# === BUILD E PUSH ===
+docker build -t crcinebaseaca.azurecr.io/cinebase-web:latest -f frontend/CineBase.Web/Dockerfile .
+docker push crcinebaseaca.azurecr.io/cinebase-web:latest
+
+# === DEPLOY ACA ===
+az containerapp update --name cinebase-web --resource-group rg-cinebase-aca --image crcinebaseaca.azurecr.io/cinebase-web:latest
+
+# === VERIFICA ===
+Start-Sleep -Seconds 10
+az containerapp show --name cinebase-web --resource-group rg-cinebase-aca --query properties.runningStatus
+curl -s https://www.cinebase.it/healthz
+```
+
+### 14.3 Sequenza completa full-stack
+
+```powershell
+# === LOCALE ===
+dotnet build CineBase.slnx
+dotnet test tests/backend/FilmAPI.Tests.csproj --no-restore
+npm --prefix frontend/CineBase.Web run build:assets
+npm --prefix frontend/CineBase.Web run test:browser
+
+# === BUILD E PUSH ===
+docker build -t crcinebaseaca.azurecr.io/filmapi:latest -f backend/FilmAPI/Dockerfile .
+docker build -t crcinebaseaca.azurecr.io/cinebase-web:latest -f frontend/CineBase.Web/Dockerfile .
+docker push crcinebaseaca.azurecr.io/filmapi:latest
+docker push crcinebaseaca.azurecr.io/cinebase-web:latest
+
+# === DEPLOY ACA ===
+az containerapp update --name filmapi --resource-group rg-cinebase-aca --image crcinebaseaca.azurecr.io/filmapi:latest
+az containerapp update --name cinebase-web --resource-group rg-cinebase-aca --image crcinebaseaca.azurecr.io/cinebase-web:latest
+
+# === VERIFICA ===
+Start-Sleep -Seconds 20
+az containerapp list --resource-group rg-cinebase-aca --query "[].{Name:name, State:properties.runningStatus}" -o table
+curl -s https://api.cinebase.it/api/health/ready
+curl -s https://www.cinebase.it/healthz
+```
+
+### 14.4 Verifica rapida post-deploy (one-liner)
+
+```powershell
+$RG="rg-cinebase-aca"; az containerapp list --resource-group $RG --query "[].{Name:name, State:properties.runningStatus}" -o table; Write-Host "---"; curl -s https://api.cinebase.it/api/health/ready; Write-Host "---"; curl -s https://www.cinebase.it/healthz
+```
+
+---
+
+## 15. Check-List Pre-Deploy
+
+Prima di eseguire il push su ACR e il deploy su ACA, verificare questa lista:
+
+- [ ] `dotnet build CineBase.slnx` → 0 error, 0 warning
+- [ ] `dotnet test tests/backend/FilmAPI.Tests.csproj --no-restore` → tutti PASS
+- [ ] `npm --prefix frontend/CineBase.Web run test:browser` → tutti PASS (escluso compose smoke)
+- [ ] `docker compose --env-file ".env.docker.example" config` → nessun errore di configurazione
+- [ ] `docker compose --env-file ".env.docker.example" up -d --build` → tutti i container healthy
+- [ ] `curl http://localhost:5000/api/health/ready` → 200
+- [ ] `curl http://localhost:5001/healthz` → 200
+- [ ] Nessuna env var nuova dimenticata nei template YAML
+- [ ] `00-variables.ps1` senza duplicati
+- [ ] Credenziali ACR funzionanti: `az acr login --name crcinebaseaca`
+
+---
+
+## 16. Troubleshooting
+
+### 16.1 `az acr login` fallisce
+
+```powershell
+# Verifica che la sottoscrizione sia corretta
+az account show
+
+# Prova con credenziali admin
+$ACR_PWD = az acr credential show --name crcinebaseaca --query "passwords[0].value" -o tsv
+docker login crcinebaseaca.azurecr.io -u crcinebaseaca -p $ACR_PWD
+```
+
+### 16.2 `docker push` fallisce ("unauthorized")
+
+```powershell
+# Riloggare su ACR
+az acr login --name crcinebaseaca --expose-token
+docker login crcinebaseaca.azurecr.io -u 00000000-0000-0000-0000-000000000000 -p $(az acr login --name crcinebaseaca --expose-token --query accessToken -o tsv)
+```
+
+### 16.3 Container app non raggiunge `RunningAtMaxScale` dopo update
+
+```powershell
+# Controlla i log per errori di bootstrap
+az containerapp logs show --name filmapi --resource-group rg-cinebase-aca --tail 100
+
+# Controlla lo stato della revisione
+az containerapp revision list --name filmapi --resource-group rg-cinebase-aca -o table
+
+# Se una revisione è bloccata, attiva forzatamente la più recente
+az containerapp revision activate --name filmapi --resource-group rg-cinebase-aca --revision filmapi--00000XX
+```
+
+### 16.4 Errore "Invalid API Key: placeholder" su Stripe
+
+Il secret `stripe-secret` su ACA non è stato aggiornato. Vedi sezione 13.5 (Aggiornare un secret ACA).
+
+### 16.5 Domini custom sovrascritti dopo deploy via script
+
+Gli script di deploy (opzione B) possono sovrascrivere `CORS_ALLOWED_ORIGINS` e `API_BASE_URL`/`MEDIA_BASE_URL` con i FQDN Azure se eseguiti senza aver prima verificato `00-variables.ps1`.
+
+Ripristino manuale:
+
+```powershell
+az containerapp update --name filmapi --resource-group rg-cinebase-aca --set-env-vars "CORS_ALLOWED_ORIGINS=https://www.cinebase.it" "FRONTEND_PUBLIC_BASE_URL=https://www.cinebase.it"
+az containerapp update --name cinebase-web --resource-group rg-cinebase-aca --set-env-vars "API_BASE_URL=https://api.cinebase.it/api"
+```
+
+### 16.6 Immagine Docker non riflette le modifiche
+
+```powershell
+# Verifica che l'immagine locale sia stata ricostruita
+docker images crcinebaseaca.azurecr.io/filmapi --format "{{.CreatedAt}}"
+
+# Forza rebuild senza cache
+docker build --no-cache -t crcinebaseaca.azurecr.io/filmapi:latest -f backend/FilmAPI/Dockerfile .
+```
+
+### 16.7 La nuova revisione non riceve traffico
+
+```powershell
+# Verifica quale revisione è attiva
+az containerapp revision list --name filmapi --resource-group rg-cinebase-aca --query "[?properties.active].{name:name, traffic:properties.trafficWeight}" -o table
+
+# Se necessario, disattiva la vecchia revisione
+az containerapp revision deactivate --name filmapi --resource-group rg-cinebase-aca --revision filmapi--vecchia_revisione
+```
+
+### 16.8 Timeout durante il deploy
+
+```powershell
+# Aumenta il timeout del comando (default 10 minuti è sufficiente per immagini < 500 MB)
+# Se l'immagine è molto grande, verificare che il push sia completato
+
+# Log durante il deploy
+az containerapp logs show --name filmapi --resource-group rg-cinebase-aca --follow
+```
+
+---
+
+## 17. Rollback Rapido
+
+Se il nuovo deploy causa problemi, ripristinare la revisione precedente:
+
+```powershell
+$RG = "rg-cinebase-aca"
+
+# Elenca revisioni per trovare quella precedente funzionante
+az containerapp revision list --name filmapi --resource-group $RG --query "[].{name:name, active:properties.active, created:properties.createdTime}" -o table
+
+# Attiva la revisione precedente (es. filmapi--0000011)
+az containerapp revision activate --name filmapi --resource-group $RG --revision filmapi--0000011
+
+# Verifica
+az containerapp show --name filmapi --resource-group $RG --query "{revision:properties.latestRevisionName, state:properties.runningStatus}"
+```
+
+---
+
+## 18. Riassunto Finale
+
+Il ciclo di sviluppo senza CI/CD per CineBase segue questa routine:
+
+1. **Modifica** → codice backend/frontend/statico, migration DB o dati seeder/snapshot
+2. **Build** → `dotnet build` (0 error, 0 warning)
+3. **Test** → `dotnet test` (596 PASS) + `npm run test:browser` (51 PASS)
+4. **Compose** → `docker compose up -d --build` (verifica smoke locale)
+5. **Docker** → `docker build` (solo immagine/i modificate)
+6. **Push** → `docker push` su ACR
+7. **Deploy** → `az containerapp update --image` su ACA (o script IaC per modifiche strutturali)
+8. **Verifica** → health endpoint + smoke browser
+
+La differenza chiave tra `az containerapp update --image` e lo script IaC completo:
+
+- **`update --image`**: solo nuova immagine, env var e secret invariati. Veloce, sicuro.
+- **Script IaC**: deploy completo da YAML template. Necessario quando cambiano env var, secret, volumi o risorse.
+
+Per il deploy più frequente (fix, piccole modifiche), usare `update --image`. Per deploy infrastrutturali (nuove env var, cambio volumi), usare gli script IaC.
+
+Regole specifiche per modifiche a database e seeder:
+
+- **Migration EF Core**: basta ricostruire `filmapi` — `MigrateAsync()` applica la migration all'avvio.
+- **Snapshot JSON (solo dati)**: basta ricostruire `cinebase-seeder` + avviare job ACA con `--reset-all --force`.
+- **Snapshot con nuovi poster**: ricostruire sia `filmapi` (contiene i poster statici) sia `cinebase-seeder`.
+- **Codice seeder modificato**: ricostruire sia `filmapi` (ProjectReference) sia `cinebase-seeder`.
+- **Solo riseed (nessuna modifica codice)**: nessuna build — solo `az containerapp job start --args "--reset-all --force"`.
