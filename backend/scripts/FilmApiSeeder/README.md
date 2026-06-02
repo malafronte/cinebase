@@ -1,58 +1,179 @@
 # FilmApiSeeder
 
-`FilmApiSeeder` è un progetto console standalone pensato per inizializzare rapidamente un ambiente locale di `CineBase` con dati realistici e credibili, senza dover inserire manualmente film, cinema, sale e programmazione.
+`FilmApiSeeder` è un progetto console standalone pensato per inizializzare rapidamente un ambiente `CineBase` con dati realistici e credibili, senza dover inserire manualmente film, cinema, sale e programmazione.
 
 Il progetto riusa i model e `FilmDbContext` di `FilmAPI`, quindi scrive dati coerenti con lo schema reale dell'applicazione e con gli endpoint usati dal frontend.
 
 ## Cosa fa
 
-- popola il database con un catalogo film molto più ricco rispetto al seed demo minimale del backend;
-- crea o aggiorna registi, categorie, cinema, sale e posti;
-- genera show realistici sulle prossime 4 settimane;
-- riserva una quota di film come `InArrivo`, con data di rilascio futura e senza show associati;
-- supporta due sorgenti dati per il catalogo film: `snapshot` offline e `live` via TMDB.
+- Popola il database con un catalogo di almeno 50 film.
+- Crea o aggiorna registi, categorie, cinema, sale e posti.
+- Genera show realistici su un arco di giorni configurabile (default: 28).
+- Riserva una quota di film come `InArrivo`, con data di rilascio futura e senza show associati.
+- Supporta due sorgenti dati per il catalogo film: `snapshot` offline e `live` via TMDB.
+- Offre modalità distruttive (reset parziale/completo) e non distruttive (append programmazione).
+- Accetta una data di partenza personalizzata per tutte le modalità.
+- Tutte le modalità sono lanciabili come job ACA senza redeploy del container.
 
-## Modalità supportate
+## Modalità operative
 
-### `SEED_SOURCE_MODE=snapshot`
+### 1. Seed standard (default, nessun flag)
 
-- è la modalità predefinita;
-- non richiede `TMDB_BEARER_TOKEN`;
-- legge il dataset committato in `backend/scripts/FilmApiSeeder/data/catalog-snapshot.json`;
-- usa `posterFullUrl` locali sotto `/media/posters/snapshot/...` e `trailerUrl` reali già congelati nello snapshot;
-- è la modalità pensata per il bootstrap containerizzato `clone-and-run`.
+Comportamento idempotente: aggiunge categorie, film, registi, cinema, sale e posti mancanti; aggiorna quelli esistenti. Genera show per 28 giorni a partire da oggi.
+
+```bash
+dotnet run --project backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj
+```
+
+### 2. Reset programmazione (`--reset-shows --force`)
+
+Elimina show, ordini, biglietti, rimborsi e dati ticketing collegati, poi rigenera la programmazione. **Preserva** film, registi, cinema, sale, posti, categorie, utenti e dati auth.
+
+```bash
+dotnet run --project backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj -- --reset-shows --force
+```
+
+### 3. Reset completo (`--reset-all --force`)
+
+Come `--reset-shows` + elimina anche film, registi, cinema, sale e posti. **Preserva** utenti, refresh token, dati auth, `PlatformSettings` e `Categorie`. Nullifica `CinemaPreferitoId` sugli utenti prima di eliminare i cinema per evitare violazioni FK.
+
+```bash
+dotnet run --project backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj -- --reset-all --force
+```
+
+### 4. Append non distruttivo (`--append-schedule`)
+
+Aggiunge nuova programmazione **senza cancellare alcun dato esistente**. Pensata per ambienti dimostrativi in produzione dove ci sono già acquisti e utenti reali.
+
+- Non modifica lo stato dei film (`InArrivo`/`InCartellone` restano invariati).
+- Non richiede `--force` (è sempre non distruttivo).
+- Mutuamente esclusivo con `--reset-shows`, `--reset-all` e `--refresh-snapshot`.
+- Per il resto, upserta idempotentemente reference data (categorie, cinema, sale, film) come la modalità default.
+
+```bash
+# Auto-detect: trova l'ultimo show esistente e parte dal giorno dopo (default 28 giorni)
+dotnet run -- --append-schedule
+
+# 4 settimane esplicite
+dotnet run -- --append-schedule --weeks 4
+
+# Da data specifica per 30 giorni
+dotnet run -- --append-schedule --start-date 2026-08-01 --days 30
+```
+
+**Logica auto-detect**: se `--start-date` non è specificato, il seeder esegue `SELECT MAX(StartAtUtc) FROM Shows`, converte nel fuso Roma (`Europe/Rome`) e imposta la data di partenza al giorno successivo. Se non esiste alcuno show nel database, usa la data odierna.
+
+### 5. Refresh snapshot offline (`--refresh-snapshot`)
+
+Richiede `TMDB_BEARER_TOKEN`. Rigenera `catalog-snapshot.json` e riscarica i poster offline. **Non tocca il database** — esce subito dopo aver scritto i file.
+
+```bash
+TMDB_BEARER_TOKEN=<token> dotnet run -- --refresh-snapshot
+```
+
+- Scarica poster, trailer e metadati per i primi 50 `MovieTarget` da TMDB.
+- Ogni film deve avere un poster scaricabile e un trailer YouTube — altrimenti fallisce.
+- I poster vengono salvati in `backend/FilmAPI/wwwroot/media/posters/snapshot/`.
+- Lo snapshot JSON viene scritto in `backend/scripts/FilmApiSeeder/data/catalog-snapshot.json`.
+
+### 6. Seed da data personalizzata (`--start-date`)
+
+Specifica una data di partenza arbitraria per la generazione degli show. **Funziona con tutte le modalità** (default, `--reset-shows`, `--reset-all`, `--append-schedule`).
+
+```bash
+# Reset completo con programmazione da luglio per 14 giorni
+dotnet run -- --reset-all --force --start-date 2026-07-01 --days 14
+
+# Stesso risultato usando --weeks
+dotnet run -- --reset-all --force --start-date 2026-07-01 --weeks 2
+
+# Seed standard da data specifica (senza reset)
+dotnet run -- --start-date 2026-09-01 --days 21
+```
+
+Se non specificato, il default è la data odierna (`DateTime.Today` in fuso locale). In `PrepareComingSoonFilmsAsync`, la stessa data viene usata come riferimento per calcolare le `DataRilascio` dei film "in arrivo".
+
+### 7. Controllo durata (`--days` / `--weeks`)
+
+Controlla quanti giorni di programmazione generare. Default: 28 giorni. `--days` e `--weeks` sono mutuamente esclusivi.
+
+```bash
+# 14 giorni
+dotnet run -- --days 14
+
+# 6 settimane (42 giorni)
+dotnet run -- --weeks 6
+```
+
+## Riepilogo opzioni CLI
+
+| Flag | Argomento | Default | Descrizione |
+|---|---|---|---|
+| `--help`, `-h`, `/?` | — | — | Mostra l'help. |
+| `--reset-shows` | — | — | Elimina show e ticketing, preserva reference data. |
+| `--reset-all` | — | — | Elimina tutto tranne utenti/auth, poi riseeda. |
+| `--append-schedule` | — | — | Aggiunge programmazione senza eliminare dati. |
+| `--start-date` | `YYYY-MM-DD` | oggi | Data di partenza per la generazione show. |
+| `--days` | `N` | 28 | Giorni di programmazione. |
+| `--weeks` | `N` | — | Settimane di programmazione (shortcut per `--days N*7`). |
+| `--refresh-snapshot` | — | — | Rigenera catalogo offline e poster (non tocca il DB). |
+| `--force` | — | — | Conferma obbligatoria per `--reset-shows` e `--reset-all`. |
+
+### Vincoli di combinazione
+
+- `--reset-shows` e `--reset-all` non possono coesistere.
+- `--append-schedule` non può coesistere con `--reset-shows`, `--reset-all` o `--refresh-snapshot`.
+- `--refresh-snapshot` non può coesistere con `--reset-shows`, `--reset-all` o `--append-schedule`.
+- `--days` e `--weeks` non possono coesistere.
+- `--reset-shows` e `--reset-all` richiedono `--force`.
+
+## Sorgenti dati catalogo
+
+### `SEED_SOURCE_MODE=snapshot` (default)
+
+- Non richiede `TMDB_BEARER_TOKEN`.
+- Legge il dataset committato in `data/catalog-snapshot.json`.
+- Usa `posterFullUrl` locali sotto `/media/posters/snapshot/...` e `trailerUrl` reali già congelati nello snapshot.
+- Pensata per il bootstrap containerizzato `clone-and-run`.
 
 ### `SEED_SOURCE_MODE=live`
 
-- usa TMDB per recuperare catalogo, registi, trailer e poster;
-- richiede `TMDB_BEARER_TOKEN` valorizzato;
-- è utile come refresh opzionale o arricchimento dati fuori dal bootstrap base.
+- Usa TMDB per recuperare catalogo, registi, trailer e poster.
+- Richiede `TMDB_BEARER_TOKEN` valorizzato.
+- Se i `MovieTarget` non bastano a raggiungere 50 film, esegue discovery per genere come fallback.
+- Utile come refresh opzionale o arricchimento dati fuori dal bootstrap base.
 
-## Configurazione
+## Variabili d'ambiente
 
-Il seeder prova a leggere un file `.env` solo in modo best-effort. Se non trova alcun file, usa semplicemente le variabili d'ambiente già presenti nel processo.
+Il seeder prova a leggere un file `.env` in modo best-effort. Se non trova alcun file, usa le variabili d'ambiente già presenti nel processo.
 
 Percorsi `.env` provati automaticamente:
 
-- `SEED_ENV_FILE`, se valorizzata;
-- `backend/.env` dalla directory corrente;
-- `.env` dalla directory corrente;
-- `../../.env` dalla directory corrente;
-- `.env` accanto al publish output.
+1. `SEED_ENV_FILE`, se valorizzata
+2. `backend/.env` dalla directory corrente
+3. `.env` dalla directory corrente
+4. `../../.env` dalla directory corrente
+5. `.env` accanto al publish output
 
-Variabili rilevanti:
+Una variabile già presente nell'ambiente **non** viene sovrascritta dal file `.env`.
 
-- `SEED_SOURCE_MODE`: `snapshot` oppure `live`; default `snapshot`.
-- `SEED_SNAPSHOT_FILE`: percorso opzionale del file JSON snapshot.
-- `TMDB_BEARER_TOKEN`: obbligatoria solo con `SEED_SOURCE_MODE=live`.
-- `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`: connessione DB.
-- `DB_USE_AUTODETECT`: default codice `true`, ma nei container è pensato per stare a `false`.
-- `DB_SERVER_VERSION`: usata quando `DB_USE_AUTODETECT=false`.
-- `DB_STARTUP_MAX_RETRIES`: tentativi massimi di connessione/migrazione DB; default `10`.
-- `DB_STARTUP_RETRY_DELAY_SECONDS`: attesa tra i tentativi DB; default `3` secondi.
-- `DEFAULT_TICKET_PRICE`: prezzo base fallback per gli show generati.
+| Variabile | Default | Descrizione |
+|---|---|---|
+| `SEED_SOURCE_MODE` | `snapshot` | `snapshot` o `live`. |
+| `SEED_SNAPSHOT_FILE` | auto | Percorso opzionale del file JSON snapshot. |
+| `TMDB_BEARER_TOKEN` | — | Obbligatoria solo con `SEED_SOURCE_MODE=live` o `--refresh-snapshot`. |
+| `DB_HOST` | `localhost` | Host database MariaDB. |
+| `DB_PORT` | `3306` | Porta database. |
+| `DB_NAME` | `film-api-db` | Nome database. |
+| `DB_USER` | `root` | Utente database. |
+| `DB_PASSWORD` | `root` | Password database. |
+| `DB_USE_AUTODETECT` | `true` | Auto-detect versione server MariaDB. |
+| `DB_SERVER_VERSION` | `10.11.0-mariadb` | Usata quando `DB_USE_AUTODETECT=false`. |
+| `DB_STARTUP_MAX_RETRIES` | `10` | Tentativi massimi di connessione/migrazione DB. |
+| `DB_STARTUP_RETRY_DELAY_SECONDS` | `3` | Secondi di attesa tra i tentativi. |
+| `DEFAULT_TICKET_PRICE` | `8.50` | Prezzo base fallback per gli show generati. |
 
-Esempio locale snapshot:
+### Esempio `.env` per snapshot locale
 
 ```env
 SEED_SOURCE_MODE=snapshot
@@ -68,7 +189,7 @@ DB_STARTUP_MAX_RETRIES=10
 DB_STARTUP_RETRY_DELAY_SECONDS=3
 ```
 
-Esempio locale live TMDB:
+### Esempio `.env` per live TMDB
 
 ```env
 SEED_SOURCE_MODE=live
@@ -85,86 +206,96 @@ DB_STARTUP_MAX_RETRIES=10
 DB_STARTUP_RETRY_DELAY_SECONDS=3
 ```
 
-## Esecuzione
+## Esecuzione su Azure Container Apps (job)
 
-Seed standard offline snapshot:
+Il seeder è deployato come ACA job (`filmapi-seeder`) con `triggerType: Manual`. Tutti i flag CLI sono passabili come args al momento dell'esecuzione, **senza bisogno di redeploy del container**.
 
-```bash
-dotnet run --project backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj
+```powershell
+$RG = "rg-cinebase-aca"
+
+# Append 4 settimane non distruttivo
+az containerapp job start --name filmapi-seeder --resource-group $RG --args "--append-schedule"
+
+# Append 6 settimane da data specifica
+az containerapp job start --name filmapi-seeder --resource-group $RG --args "--append-schedule --start-date 2026-08-01 --weeks 6"
+
+# Reset completo da data specifica
+az containerapp job start --name filmapi-seeder --resource-group $RG --args "--reset-all --force --start-date 2026-07-01 --days 14"
+
+# Solo reset programmazione
+az containerapp job start --name filmapi-seeder --resource-group $RG --args "--reset-shows --force"
+
+# Monitora esecuzione
+az containerapp job execution list --name filmapi-seeder --resource-group $RG -o table
 ```
-
-Seed live TMDB:
-
-```bash
-SEED_SOURCE_MODE=live dotnet run --project backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj
-```
-
-Refresh manutentivo dello snapshot offline TMDB:
-
-```bash
-TMDB_BEARER_TOKEN=<tmdb_bearer_token> dotnet run --project backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj -- --refresh-snapshot
-```
-
-Questo comando:
-
-- rigenera `backend/scripts/FilmApiSeeder/data/catalog-snapshot.json`;
-- scarica i poster offline in `backend/FilmAPI/wwwroot/media/posters/snapshot/`;
-- non fa parte del bootstrap base `docker compose`, che continua a usare solo gli asset già committati.
-
-Reset della sola programmazione e rigenerazione show:
-
-```bash
-dotnet run --project backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj -- --reset-shows --force
-```
-
-Reset completo del seed e rigenerazione totale:
-
-```bash
-dotnet run --project backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj -- --reset-all --force
-```
-
-Help:
-
-```bash
-dotnet run --project backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj -- --help
-```
-
-## Opzioni
-
-- `--reset-shows`: elimina programmazione e dati ticketing collegati, poi rigenera gli show lasciando invariati film, registi, cinema, sale e posti.
-- `--reset-all`: elimina anche film, registi, cinema, sale e posti seedati, poi rigenera tutto da zero.
-- `--refresh-snapshot`: richiede `TMDB_BEARER_TOKEN`, rigenera il file snapshot offline e riscarica i poster locali usati dalla baseline.
-- `--force`: conferma esplicita obbligatoria per le modalità di reset.
-- `--help`: mostra l'help del comando.
 
 ## Cosa viene generato
 
 Output tipico di una run completa:
 
-- almeno 50 film nel catalogo seedato;
-- decine di registi distinti associati ai film;
-- 20 cinema italiani;
-- decine di sale distribuite tra le tipologie supportate;
-- migliaia di posti in `SalaPosti`;
-- programmazione show sui prossimi 28 giorni;
-- un sottoinsieme di film `InArrivo` senza show, visibile nel tab dedicato.
+| Entità | Quantità | Note |
+|---|---|---|
+| `Categorie` | 12 | Drammatico, Commedia, Azione, ecc. — solo se mancanti. |
+| `Registi` | 50+ | Uno per film, con nazionalità da TMDB o snapshot. |
+| `Film` | ≥50 | Da `MovieTargets` + fallback discovery. |
+| `FilmCategorie` | 2-4 per film | Join categorizzati. |
+| `Cinema` | 20 | Città italiane (Roma, Milano, Napoli, ...). |
+| `Sale` | 74+ | 3-6 per cinema (2D, 3D, XL, ISENSE). |
+| `SalaPosti` | migliaia | Layout per tipologia sala con settori e accessibilità. |
+| `Show` | ~6000+ | 20 cinema × 3-4 sale × 28 giorni × 3-4 slot. |
+| `ShowSeatPrice` | 4 per show | Platea, Galleria, Vip (+20%), Access (-20%). |
 
-Con `live` il catalogo è arricchito da TMDB. Con `snapshot` il catalogo usa invece il dataset offline committato nel repository, che include già poster locali e trailer reali.
+### Dettaglio generazione show
+
+- **Giorni feriali**: 3 slot per sala (pomeriggio + 2 serali).
+- **Weekend (ven-dom)**: 4 slot per sala (mattina + pomeriggio + 2 serali).
+- Orari variabili per tipologia sala (ISENSE/XL, 3D, 2D).
+- Assegnazione film deterministica pseudo-casuale con preferenza per categorie adatte alla sala.
+- Date e orari in UTC convertiti dal fuso Roma (`Europe/Rome` / `W. Europe Standard Time`).
+
+### Film "In arrivo"
+
+- Fino a 8 film con `Stato = InArrivo`, `DataRilascio` futura (da +2 a +14 giorni).
+- I film con show già protetti da biglietti, ordini o cancellazioni sono esclusi dalla selezione.
+- In **append mode**, questa logica è saltata — i film mantengono lo stato attuale.
+
+## Pipeline di seed
+
+Ordine esatto delle operazioni:
+
+1. **Connessione DB** con retry (`MigrateAsync` all'avvio).
+2. *(Opzionale)* **Reset** (`--reset-all` o `--reset-shows`).
+3. **Risoluzione data** di partenza (`--start-date` o auto-detect in append mode).
+4. **Seed categorie** (solo se mancanti).
+5. **Caricamento catalogo film** da snapshot o TMDB.
+6. **Upsert film e registi** (match per titolo/regista normalizzato).
+7. *(Solo se NON in append mode)* **Preparazione film "in arrivo"** (`PrepareComingSoonFilmsAsync`).
+8. **Upsert cinema, sale e posti** (match per `CodiceLocale`).
+9. **Generazione show** per `[startDate, startDate + days)` — match per `{CinemaId, SalaId, StartAtUtc}`, crea solo se assente.
+10. **Rigenerazione `ShowSeatPrices`** per tutti gli show toccati.
 
 ## Sicurezza operativa
 
-- le modalità di reset richiedono `--force` per evitare cancellazioni accidentali;
-- `--reset-shows` e `--reset-all` sono mutuamente esclusivi;
-- `--refresh-snapshot` non è combinabile con `--reset-shows` o `--reset-all` e fallisce se TMDB non fornisce un poster scaricabile o un trailer reale per uno dei film target;
-- dopo `--reset-all --force`, i posti ricreati ricevono `SeatCategory` coerente con settore/accessibilità, così i prezzi per categoria posto restano immediatamente visibili anche su un DB locale ricostruito da zero;
-- i registi creati o aggiornati dal seeder ricevono `CreatedAtUtc = DateTime.UtcNow`, usato dalla pagina `/admin/registi` per l'ordinamento “Aggiunti di recente”.
+- Le modalità di reset richiedono `--force` per evitare cancellazioni accidentali.
+- `--append-schedule` è l'unica modalità che **non** richiede `--force` (è sempre non distruttiva).
+- `--reset-shows` e `--reset-all` sono mutuamente esclusivi.
+- `--append-schedule` non è combinabile con `--reset-*` o `--refresh-snapshot`.
+- `--refresh-snapshot` non è combinabile con `--reset-*` o `--append-schedule`.
+- `--days` e `--weeks` sono mutuamente esclusivi.
+- `--refresh-snapshot` fallisce se TMDB non fornisce un poster scaricabile o un trailer reale per uno dei film target.
+- Dopo `--reset-all --force`, `User.CinemaPreferitoId` viene nullificato prima di eliminare i cinema per evitare violazioni FK.
+- I posti ricreati ricevono `SeatCategory` coerente con settore/accessibilità (Platea, Galleria, Vip, Access).
+- I registi creati o aggiornati ricevono `CreatedAtUtc = DateTime.UtcNow`, usato dalla pagina `/admin/registi` per l'ordinamento "Aggiunti di recente".
+- La generazione show usa una chiave unica `{CinemaId, SalaId, StartAtUtc}` — eseguire il seeder due volte sullo stesso intervallo di date produce update, non duplicati.
 
 ## Note
 
-- il bootstrap base non richiede più obbligatoriamente `backend/.env` né `TMDB_BEARER_TOKEN`;
-- la modalità `snapshot` è quella prevista per il container one-shot della FASE 3 dell'iterazione 6;
-- la modalità `live` resta disponibile ma richiede credenziali TMDB reali;
-- `TMDB_BEARER_TOKEN` serve anche alla manutenzione offline di `--refresh-snapshot`, ma non alla baseline `docker compose --env-file ".env.docker.example" up -d --build`;
-- prima di iniziare il seed il processo ritenta `MigrateAsync()` per gestire latenze di disponibilità del DB in compose/ACA;
-- la run standard non elimina show esistenti già protetti da ticketing o ordini; se ti serve riallineare completamente il palinsesto locale alla nuova logica, preferisci `--reset-shows --force`;
-- il progetto è presente anche nella solution `CineBase.slnx`, quindi può essere eseguito direttamente da Visual Studio.
+- Il bootstrap base non richiede `backend/.env` né `TMDB_BEARER_TOKEN`.
+- La modalità `snapshot` è quella prevista per il container one-shot e per `docker compose up`.
+- La modalità `live` richiede credenziali TMDB reali.
+- `TMDB_BEARER_TOKEN` serve anche a `--refresh-snapshot`, ma non alla baseline `docker compose`.
+- Prima di iniziare il seed, il processo ritenta `MigrateAsync()` per gestire latenze di disponibilità del DB in compose/ACA.
+- La run standard non elimina show esistenti già protetti da ticketing o ordini.
+- Il progetto è presente nella solution `CineBase.slnx` ed è eseguibile direttamente da Visual Studio.
+- In append mode, se non ci sono show nel database, la data di partenza default è oggi — comportamento identico alla modalità standard.
+- Il seeder ha un `ProjectReference` verso `FilmAPI.csproj`: modifiche al modello FilmAPI richiedono la ricompilazione di entrambi i progetti.

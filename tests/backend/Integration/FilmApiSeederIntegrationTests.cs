@@ -348,4 +348,330 @@ public class FilmApiSeederIntegrationTests
         process.ExitCode.Should().Be(1, $"stdout:{Environment.NewLine}{stdout}{Environment.NewLine}stderr:{Environment.NewLine}{stderr}");
         stdout.Should().Contain("Connessione DB non ancora pronta (tentativo 1/2)");
     }
+
+    [Fact]
+    public void ParseOptions_AppendSchedule_IsMutuallyExclusiveWithResetAll()
+    {
+        var programType = Assembly.Load("FilmApiSeeder")
+            .GetType("FilmApiSeeder.Program", throwOnError: true);
+
+        var parseOptions = programType!
+            .GetMethod("ParseOptions", BindingFlags.NonPublic | BindingFlags.Static);
+
+        parseOptions.Should().NotBeNull();
+
+        var actAll = () => parseOptions!.Invoke(null, [new[] { "--append-schedule", "--reset-all", "--force" }]);
+        actAll.Should().Throw<TargetInvocationException>()
+            .WithInnerException<ArgumentException>()
+            .WithMessage("*--append-schedule non può essere combinato*");
+
+        var actShows = () => parseOptions!.Invoke(null, [new[] { "--append-schedule", "--reset-shows", "--force" }]);
+        actShows.Should().Throw<TargetInvocationException>()
+            .WithInnerException<ArgumentException>()
+            .WithMessage("*--append-schedule non può essere combinato*");
+    }
+
+    [Fact]
+    public void ParseOptions_StartDate_IsParsedCorrectly()
+    {
+        var programType = Assembly.Load("FilmApiSeeder")
+            .GetType("FilmApiSeeder.Program", throwOnError: true);
+
+        var parseOptions = programType!
+            .GetMethod("ParseOptions", BindingFlags.NonPublic | BindingFlags.Static);
+
+        parseOptions.Should().NotBeNull();
+
+        var result = parseOptions!.Invoke(null, [new[] { "--start-date", "2026-07-15" }]);
+        result.Should().NotBeNull();
+
+        var startDateProp = result!.GetType().GetProperty("StartDate");
+        var startDate = startDateProp!.GetValue(result) as DateOnly?;
+        startDate.Should().Be(new DateOnly(2026, 7, 15));
+    }
+
+    [Fact]
+    public void ParseOptions_Days_IsParsedCorrectly()
+    {
+        var programType = Assembly.Load("FilmApiSeeder")
+            .GetType("FilmApiSeeder.Program", throwOnError: true);
+
+        var parseOptions = programType!
+            .GetMethod("ParseOptions", BindingFlags.NonPublic | BindingFlags.Static);
+
+        var result = parseOptions!.Invoke(null, [new[] { "--days", "14" }]);
+        result.Should().NotBeNull();
+
+        var daysProp = result!.GetType().GetProperty("Days");
+        var days = daysProp!.GetValue(result) as int?;
+        days.Should().Be(14);
+    }
+
+    [Fact]
+    public void ParseOptions_Weeks_IsParsedCorrectly()
+    {
+        var programType = Assembly.Load("FilmApiSeeder")
+            .GetType("FilmApiSeeder.Program", throwOnError: true);
+
+        var parseOptions = programType!
+            .GetMethod("ParseOptions", BindingFlags.NonPublic | BindingFlags.Static);
+
+        var result = parseOptions!.Invoke(null, [new[] { "--weeks", "6" }]);
+        result.Should().NotBeNull();
+
+        var weeksProp = result!.GetType().GetProperty("Weeks");
+        var weeks = weeksProp!.GetValue(result) as int?;
+        weeks.Should().Be(6);
+    }
+
+    [Fact]
+    public void ParseOptions_DaysAndWeeks_AreMutuallyExclusive()
+    {
+        var programType = Assembly.Load("FilmApiSeeder")
+            .GetType("FilmApiSeeder.Program", throwOnError: true);
+
+        var parseOptions = programType!
+            .GetMethod("ParseOptions", BindingFlags.NonPublic | BindingFlags.Static);
+
+        var act = () => parseOptions!.Invoke(null, [new[] { "--days", "14", "--weeks", "4" }]);
+        act.Should().Throw<TargetInvocationException>()
+            .WithInnerException<ArgumentException>()
+            .WithMessage("*--days oppure --weeks*");
+    }
+
+    [Fact]
+    public void ParseOptions_InvalidStartDate_Throws()
+    {
+        var programType = Assembly.Load("FilmApiSeeder")
+            .GetType("FilmApiSeeder.Program", throwOnError: true);
+
+        var parseOptions = programType!
+            .GetMethod("ParseOptions", BindingFlags.NonPublic | BindingFlags.Static);
+
+        var act = () => parseOptions!.Invoke(null, [new[] { "--start-date", "invalid-date" }]);
+        act.Should().Throw<TargetInvocationException>()
+            .WithInnerException<ArgumentException>()
+            .WithMessage("*--start-date*YYYY-MM-DD*");
+
+        var actMissing = () => parseOptions!.Invoke(null, [new[] { "--start-date" }]);
+        actMissing.Should().Throw<TargetInvocationException>()
+            .WithInnerException<ArgumentException>()
+            .WithMessage("*--start-date*YYYY-MM-DD*");
+    }
+
+    [Fact]
+    public void ResolveSeedDays_UsesDaysWhenProvided()
+    {
+        var programType = Assembly.Load("FilmApiSeeder")
+            .GetType("FilmApiSeeder.Program", throwOnError: true);
+
+        var resolveSeedDays = programType!
+            .GetMethod("ResolveSeedDays", BindingFlags.NonPublic | BindingFlags.Static);
+
+        resolveSeedDays.Should().NotBeNull();
+
+        var seederOptionsType = programType.GetNestedType("SeederOptions", BindingFlags.NonPublic)!;
+        var options = Activator.CreateInstance(seederOptionsType)!;
+        seederOptionsType.GetProperty("Days")!.SetValue(options, 7);
+
+        var result = (int)resolveSeedDays!.Invoke(null, [options])!;
+        result.Should().Be(7);
+    }
+
+    [Fact]
+    public void ResolveSeedDays_UsesWeeksMultipliedWhenProvided()
+    {
+        var programType = Assembly.Load("FilmApiSeeder")
+            .GetType("FilmApiSeeder.Program", throwOnError: true);
+
+        var resolveSeedDays = programType!
+            .GetMethod("ResolveSeedDays", BindingFlags.NonPublic | BindingFlags.Static);
+
+        var seederOptionsType = programType.GetNestedType("SeederOptions", BindingFlags.NonPublic)!;
+        var options = Activator.CreateInstance(seederOptionsType)!;
+        seederOptionsType.GetProperty("Weeks")!.SetValue(options, 4);
+
+        var result = (int)resolveSeedDays!.Invoke(null, [options])!;
+        result.Should().Be(28);
+    }
+
+    [Fact]
+    public void ResolveSeedDays_DefaultsToSeedDaysWhenNeitherProvided()
+    {
+        var programType = Assembly.Load("FilmApiSeeder")
+            .GetType("FilmApiSeeder.Program", throwOnError: true);
+
+        var resolveSeedDays = programType!
+            .GetMethod("ResolveSeedDays", BindingFlags.NonPublic | BindingFlags.Static);
+
+        var seederOptionsType = programType.GetNestedType("SeederOptions", BindingFlags.NonPublic)!;
+        var options = Activator.CreateInstance(seederOptionsType)!;
+
+        var result = (int)resolveSeedDays!.Invoke(null, [options])!;
+        result.Should().Be(28);
+    }
+
+    [Fact]
+    public async Task ResolveStartDate_AppendMode_DetectsLastShowAndReturnsNextDay()
+    {
+        await using var connection = new SqliteConnection("DataSource=:memory:");
+        await connection.OpenAsync();
+
+        var dbOptions = new DbContextOptionsBuilder<FilmDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        await using var db = new FilmDbContext(dbOptions);
+        await db.Database.EnsureCreatedAsync();
+
+        var regista = new Regista { Nome = "Test", Cognome = "Regista", Nazionalita = "IT" };
+        db.Registi.Add(regista);
+        var cinema = new Cinema { Nome = "Cinema Test", Citta = "Roma", Indirizzo = "Via Test", CodiceLocale = "roma-test" };
+        db.Cinemas.Add(cinema);
+        var sala = new Sala { Cinema = cinema, NumeroProgressivo = 1, TipoSala = TipoSala.DueD, Nome = "Sala 1", Supplemento = 0m, IsAttiva = true };
+        db.Sale.Add(sala);
+        var film = new Film
+        {
+            Titolo = "Film Test",
+            Durata = 120,
+            Regista = regista,
+            DataProduzione = new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc)
+        };
+        db.Films.Add(film);
+        await db.SaveChangesAsync();
+
+        db.Shows.Add(new Show
+        {
+            CinemaId = cinema.Id,
+            SalaId = sala.Id,
+            FilmId = film.Id,
+            StartAtUtc = new DateTime(2026, 6, 15, 20, 30, 0, DateTimeKind.Utc),
+            DurataMinutiSnapshot = 120,
+            PrezzoBase = 10m
+        });
+        await db.SaveChangesAsync();
+
+        var programType = Assembly.Load("FilmApiSeeder")
+            .GetType("FilmApiSeeder.Program", throwOnError: true);
+
+        var resolveStartDate = programType!
+            .GetMethod("ResolveStartDate", BindingFlags.NonPublic | BindingFlags.Static);
+
+        resolveStartDate.Should().NotBeNull();
+
+        var seederOptionsType = programType.GetNestedType("SeederOptions", BindingFlags.NonPublic)!;
+        var options = Activator.CreateInstance(seederOptionsType)!;
+        seederOptionsType.GetProperty("AppendSchedule")!.SetValue(options, true);
+
+        var result = (DateOnly)resolveStartDate!.Invoke(null, [options, db])!;
+
+        result.Should().Be(new DateOnly(2026, 6, 16));
+    }
+
+    [Fact]
+    public async Task ResolveStartDate_AppendMode_DefaultsToTodayWhenNoShowsExist()
+    {
+        await using var connection = new SqliteConnection("DataSource=:memory:");
+        await connection.OpenAsync();
+
+        var dbOptions = new DbContextOptionsBuilder<FilmDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        await using var db = new FilmDbContext(dbOptions);
+        await db.Database.EnsureCreatedAsync();
+
+        var programType = Assembly.Load("FilmApiSeeder")
+            .GetType("FilmApiSeeder.Program", throwOnError: true);
+
+        var resolveStartDate = programType!
+            .GetMethod("ResolveStartDate", BindingFlags.NonPublic | BindingFlags.Static);
+
+        var seederOptionsType = programType.GetNestedType("SeederOptions", BindingFlags.NonPublic)!;
+        var options = Activator.CreateInstance(seederOptionsType)!;
+        seederOptionsType.GetProperty("AppendSchedule")!.SetValue(options, true);
+
+        var result = (DateOnly)resolveStartDate!.Invoke(null, [options, db])!;
+        var today = DateOnly.FromDateTime(DateTime.Today);
+
+        result.Should().Be(today);
+    }
+
+    [Fact]
+    public void ResolveStartDate_UsesExplicitStartDateWhenProvided()
+    {
+        var programType = Assembly.Load("FilmApiSeeder")
+            .GetType("FilmApiSeeder.Program", throwOnError: true);
+
+        var resolveStartDate = programType!
+            .GetMethod("ResolveStartDate", BindingFlags.NonPublic | BindingFlags.Static);
+
+        var seederOptionsType = programType.GetNestedType("SeederOptions", BindingFlags.NonPublic)!;
+        var options = Activator.CreateInstance(seederOptionsType)!;
+        seederOptionsType.GetProperty("StartDate")!.SetValue(options, new DateOnly(2026, 9, 1));
+
+        var result = (DateOnly)resolveStartDate!.Invoke(null, [options, null!])!;
+
+        result.Should().Be(new DateOnly(2026, 9, 1));
+    }
+
+    [Fact]
+    public async Task AppendMode_SkipsPrepareComingSoonFilms_DoesNotModifyFilmStatus()
+    {
+        await using var connection = new SqliteConnection("DataSource=:memory:");
+        await connection.OpenAsync();
+
+        var dbOptions = new DbContextOptionsBuilder<FilmDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        await using var db = new FilmDbContext(dbOptions);
+        await db.Database.EnsureCreatedAsync();
+
+        var regista = new Regista { Nome = "Test", Cognome = "Regista", Nazionalita = "IT" };
+        db.Registi.Add(regista);
+
+        var film = new Film
+        {
+            Titolo = "Film Prova",
+            Durata = 120,
+            Regista = regista,
+            DataProduzione = new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+            DataRilascio = new DateOnly(2025, 6, 1),
+            Stato = FilmStatus.InCartellone,
+            TmdbId = 1
+        };
+        db.Films.Add(film);
+        await db.SaveChangesAsync();
+
+        var seededFilmType = Assembly.Load("FilmApiSeeder")
+            .GetType("FilmApiSeeder.Program+SeededFilm", throwOnError: true)!;
+
+        var filmListType = typeof(List<>).MakeGenericType(seededFilmType);
+
+        var seededFilm = seededFilmType.GetConstructor([
+            typeof(Film),
+            typeof(IReadOnlyList<string>),
+            typeof(bool)
+        ])!;
+
+        var instance = seededFilm.Invoke([film, new List<string> { "Drammatico" }, false])!;
+        var seededFilms = Activator.CreateInstance(filmListType)!;
+        filmListType.GetMethod("Add")!.Invoke(seededFilms, [instance]);
+
+        film.Stato.Should().Be(FilmStatus.InCartellone);
+
+        var programType = Assembly.Load("FilmApiSeeder")
+            .GetType("FilmApiSeeder.Program", throwOnError: true);
+
+        var prepareComingSoon = programType!
+            .GetMethod("PrepareComingSoonFilmsAsync", BindingFlags.NonPublic | BindingFlags.Static);
+
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var task = (Task)prepareComingSoon!.Invoke(null, [db, seededFilms, today, CancellationToken.None])!;
+        await task;
+
+        film.Stato.Should().Be(FilmStatus.InArrivo,
+            "PrepareComingSoonFilmsAsync deve convertire un film senza show protetti a InArrivo");
+    }
 }

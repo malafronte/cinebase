@@ -2,6 +2,25 @@
 
 ## 2026-06-02
 
+### Miglioramento FilmApiSeeder: append non distruttivo e seed da data specifica
+
+Aggiunte due nuove funzionalità al seeder:
+
+- **`--append-schedule`**: modalità append non distruttiva per aggiungere programmazione senza cancellare dati esistenti (utenti, acquisti, film, cinema). Accetta `--start-date YYYY-MM-DD` opzionale (se non specificato, auto-detect dall'ultimo show presente + 1 giorno) e `--weeks N` (default 4) o `--days N` per la durata. In append mode `PrepareComingSoonFilmsAsync` viene saltato (nessun cambio stato film).
+- **`--start-date YYYY-MM-DD`**: data di partenza personalizzata per la generazione show. Funziona con tutte le modalità (default, `--reset-shows`, `--reset-all`, `--append-schedule`). Default: data odierna.
+- **`--days N` / `--weeks N`**: controllo granulare della durata della programmazione (default 28 giorni). Mutuamente esclusivi.
+- **`ResolveStartDate()`**: auto-detect in append mode — `MAX(StartAtUtc)` convertito in fuso Roma + 1 giorno.
+- **`ResolveSeedDays()`**: risolve `--days` (esplicito) vs `--weeks * 7` vs default `SeedDays`.
+- 11 nuovi test in `FilmApiSeederIntegrationTests`: parsing flag, validazioni conflitti, resolve giorni/date, auto-detect FK-aware.
+
+I nuovi flag sono passabili come args al job ACA senza redeploy:
+```powershell
+az containerapp job start --name filmapi-seeder --resource-group rg-cinebase-aca --args "--append-schedule --weeks 4"
+az containerapp job start --name filmapi-seeder --resource-group rg-cinebase-aca --args "--reset-all --force --start-date 2026-07-01"
+```
+
+File modificati: `backend/scripts/FilmApiSeeder/Program.cs`, `backend/scripts/FilmApiSeeder/README.md` (riscritto integralmente: 7 modalità, tabella flag, pipeline 10 step, esempi ACA), `tests/backend/Integration/FilmApiSeederIntegrationTests.cs`, tutorial `TutorialCicloSviluppoDeployACASenzaCICD.md` (nuove sezioni 13.9-13.11 e tabella operazioni rapide).
+
 ### Documentazione consolidata FASE 12.5 e nuovo tutorial ciclo sviluppo-deploy
 
 #### Changed — PianoDiLavoro.md

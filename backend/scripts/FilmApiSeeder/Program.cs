@@ -35,6 +35,8 @@ internal static class Program
                     "Le operazioni di reset richiedono conferma esplicita. Riesegui con --force insieme a --reset-shows oppure --reset-all.");
             }
 
+            var days = ResolveSeedDays(options);
+
             LoadEnvFiles();
 
             var tmdbBearerToken = Environment.GetEnvironmentVariable("TMDB_BEARER_TOKEN");
@@ -81,6 +83,12 @@ internal static class Program
                 await ResetShowsAsync(dbContext, cancellationToken);
             }
 
+            var startDate = ResolveStartDate(options, dbContext);
+
+            Console.WriteLine(options.AppendSchedule
+                ? $"Append programmazione da {startDate:yyyy-MM-dd} per {days} giorni."
+                : $"Generazione programmazione da {startDate:yyyy-MM-dd} per {days} giorni.");
+
             Console.WriteLine("Seeding categorie...");
             var categorieByName = await EnsureCategoriesAsync(dbContext, cancellationToken);
 
@@ -96,14 +104,19 @@ internal static class Program
 
             Console.WriteLine("Aggiornamento film e registi...");
             var seededFilms = await UpsertFilmsAsync(dbContext, tmdb, movieDefinitions, categorieByName, cancellationToken);
-            seededFilms = await PrepareComingSoonFilmsAsync(dbContext, seededFilms, cancellationToken);
+
+            if (!options.AppendSchedule)
+            {
+                seededFilms = await PrepareComingSoonFilmsAsync(dbContext, seededFilms, startDate, cancellationToken);
+            }
+
             await dbContext.SaveChangesAsync(cancellationToken);
 
             Console.WriteLine("Aggiornamento cinema e sale...");
             var saleByCinemaCode = await UpsertCinemasAndSaleAsync(dbContext, cancellationToken);
 
             Console.WriteLine("Generazione show e programmazione...");
-            await UpsertShowsAsync(dbContext, seededFilms, saleByCinemaCode, cancellationToken);
+            await UpsertShowsAsync(dbContext, seededFilms, saleByCinemaCode, startDate, days, cancellationToken);
 
             Console.WriteLine($"Completato: {seededFilms.Count} film, {saleByCinemaCode.Count} cinema, {saleByCinemaCode.Sum(kvp => kvp.Value.Count)} sale.");
             return 0;
@@ -113,6 +126,38 @@ internal static class Program
             Console.Error.WriteLine(ex.Message);
             return 1;
         }
+    }
+
+    private static int ResolveSeedDays(SeederOptions options)
+    {
+        if (options.Weeks.HasValue)
+        {
+            return options.Weeks.Value * 7;
+        }
+
+        return options.Days ?? SeedDays;
+    }
+
+    private static DateOnly ResolveStartDate(SeederOptions options, FilmDbContext dbContext)
+    {
+        if (options.StartDate.HasValue)
+        {
+            return options.StartDate.Value;
+        }
+
+        if (!options.AppendSchedule)
+        {
+            return DateOnly.FromDateTime(DateTime.Today);
+        }
+
+        var lastShowUtc = dbContext.Shows.Max(s => (DateTime?)s.StartAtUtc);
+        if (lastShowUtc.HasValue)
+        {
+            var lastLocal = TimeZoneInfo.ConvertTimeFromUtc(lastShowUtc.Value, RomeTimeZone);
+            return DateOnly.FromDateTime(lastLocal).AddDays(1);
+        }
+
+        return DateOnly.FromDateTime(DateTime.Today);
     }
 
     private static FilmDbContext CreateDbContext()
@@ -736,14 +781,13 @@ internal static class Program
     private static async Task<List<SeededFilm>> PrepareComingSoonFilmsAsync(
         FilmDbContext dbContext,
         List<SeededFilm> seededFilms,
+        DateOnly today,
         CancellationToken cancellationToken)
     {
         if (seededFilms.Count == 0)
         {
             return seededFilms;
         }
-
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var filmIds = seededFilms.Select(f => f.Film.Id).ToList();
         var protectedFilmIds = await dbContext.Shows
             .Where(s => filmIds.Contains(s.FilmId) && s.State != ShowState.Cancelled)
@@ -965,6 +1009,8 @@ internal static class Program
         FilmDbContext dbContext,
         IReadOnlyList<SeededFilm> seededFilms,
         IReadOnlyDictionary<string, List<Sala>> saleByCinemaCode,
+        DateOnly startDate,
+        int days,
         CancellationToken cancellationToken)
     {
         var scheduledFilms = seededFilms.Where(f => !f.IsComingSoonOnly).ToList();
@@ -990,9 +1036,9 @@ internal static class Program
             var cinema = cinemas.First(c => string.Equals(c.CodiceLocale, cinemaSeed.CodiceLocale, StringComparison.OrdinalIgnoreCase));
             var sale = saleByCinemaCode[cinemaSeed.CodiceLocale];
 
-            for (var dayOffset = 0; dayOffset < SeedDays; dayOffset++)
+            for (var dayOffset = 0; dayOffset < days; dayOffset++)
             {
-                var date = DateOnly.FromDateTime(DateTime.Today).AddDays(dayOffset);
+                var date = startDate.AddDays(dayOffset);
                 foreach (var sala in sale.Where(s => s.IsAttiva))
                 {
                     var slots = GetDailySlots(date, sala.TipoSala);
@@ -1460,9 +1506,10 @@ internal static class Program
     {
         var options = new SeederOptions();
 
-        foreach (var arg in args)
+        for (var i = 0; i < args.Length; i++)
         {
-            switch (arg.Trim())
+            var arg = args[i].Trim();
+            switch (arg)
             {
                 case "--reset-shows":
                     options.ResetShows = true;
@@ -1481,6 +1528,36 @@ internal static class Program
                 case "--refresh-snapshot":
                     options.RefreshSnapshot = true;
                     break;
+                case "--append-schedule":
+                    options.AppendSchedule = true;
+                    break;
+                case "--start-date":
+                    if (i + 1 >= args.Length || !DateOnly.TryParse(args[i + 1].Trim(), out var parsedDate))
+                    {
+                        throw new ArgumentException("--start-date richiede una data valida nel formato YYYY-MM-DD.");
+                    }
+
+                    options.StartDate = parsedDate;
+                    i++;
+                    break;
+                case "--days":
+                    if (i + 1 >= args.Length || !int.TryParse(args[i + 1].Trim(), out var parsedDays) || parsedDays <= 0)
+                    {
+                        throw new ArgumentException("--days richiede un numero intero positivo.");
+                    }
+
+                    options.Days = parsedDays;
+                    i++;
+                    break;
+                case "--weeks":
+                    if (i + 1 >= args.Length || !int.TryParse(args[i + 1].Trim(), out var parsedWeeks) || parsedWeeks <= 0)
+                    {
+                        throw new ArgumentException("--weeks richiede un numero intero positivo.");
+                    }
+
+                    options.Weeks = parsedWeeks;
+                    i++;
+                    break;
                 default:
                     throw new ArgumentException($"Argomento non supportato: {arg}");
             }
@@ -1491,9 +1568,19 @@ internal static class Program
             throw new ArgumentException("Usa solo una modalità di reset alla volta: --reset-shows oppure --reset-all.");
         }
 
-        if (options.RefreshSnapshot && (options.ResetShows || options.ResetAll))
+        if (options.RefreshSnapshot && (options.ResetShows || options.ResetAll || options.AppendSchedule))
         {
-            throw new ArgumentException("--refresh-snapshot non può essere combinato con --reset-shows o --reset-all.");
+            throw new ArgumentException("--refresh-snapshot non può essere combinato con --reset-shows, --reset-all o --append-schedule.");
+        }
+
+        if (options.AppendSchedule && (options.ResetShows || options.ResetAll))
+        {
+            throw new ArgumentException("--append-schedule non può essere combinato con --reset-shows o --reset-all.");
+        }
+
+        if (options.Days.HasValue && options.Weeks.HasValue)
+        {
+            throw new ArgumentException("Usa solo una modalità di durata alla volta: --days oppure --weeks.");
         }
 
         return options;
@@ -1503,11 +1590,22 @@ internal static class Program
     {
         Console.WriteLine("Uso: dotnet run --project backend/scripts/FilmApiSeeder/FilmApiSeeder.csproj [opzioni]");
         Console.WriteLine("Opzioni:");
-        Console.WriteLine("  --reset-shows  Elimina programmazione e dati ticketing collegati, poi rigenera gli show.");
-        Console.WriteLine("  --reset-all    Elimina anche film, registi, cinema, sale e posti seedati, poi rigenera tutto.");
+        Console.WriteLine("  --reset-shows     Elimina programmazione e dati ticketing collegati, poi rigenera gli show.");
+        Console.WriteLine("  --reset-all       Elimina anche film, registi, cinema, sale e posti seedati, poi rigenera tutto.");
+        Console.WriteLine("  --append-schedule Aggiunge programmazione senza eliminare dati esistenti (non distruttivo).");
+        Console.WriteLine("  --start-date DATE Data di partenza per la generazione show nel formato YYYY-MM-DD (default: oggi).");
+        Console.WriteLine("  --days N          Numero di giorni di programmazione da generare (default: 28).");
+        Console.WriteLine("  --weeks N         Numero di settimane di programmazione da generare (alternativa a --days).");
         Console.WriteLine("  --refresh-snapshot Rigenera catalog-snapshot.json e scarica i poster offline da TMDB.");
-        Console.WriteLine("  --force        Conferma esplicita richiesta per usare le modalità di reset.");
-        Console.WriteLine("  --help         Mostra questo help.");
+        Console.WriteLine("  --force           Conferma esplicita richiesta per usare le modalità di reset.");
+        Console.WriteLine("  --help            Mostra questo help.");
+        Console.WriteLine("Esempi:");
+        Console.WriteLine("  Seed completo da una data specifica:");
+        Console.WriteLine("    dotnet run -- --reset-all --force --start-date 2026-07-01 --days 14");
+        Console.WriteLine("  Append non distruttivo (auto-detect ultima data):");
+        Console.WriteLine("    dotnet run -- --append-schedule --weeks 4");
+        Console.WriteLine("  Append non distruttivo da data specifica:");
+        Console.WriteLine("    dotnet run -- --append-schedule --start-date 2026-08-01 --weeks 6");
         Console.WriteLine("Variabili ambiente:");
         Console.WriteLine("  SEED_SOURCE_MODE   snapshot (default) oppure live.");
         Console.WriteLine("  SEED_SNAPSHOT_FILE Percorso opzionale del catalogo snapshot JSON.");
@@ -1568,5 +1666,9 @@ internal static class Program
         public bool RefreshSnapshot { get; set; }
         public bool Force { get; set; }
         public bool ShowHelp { get; set; }
+        public bool AppendSchedule { get; set; }
+        public DateOnly? StartDate { get; set; }
+        public int? Days { get; set; }
+        public int? Weeks { get; set; }
     }
 }

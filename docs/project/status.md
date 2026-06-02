@@ -4,6 +4,13 @@ Data aggiornamento: 2026-06-02
 
 ## Completato in sessione 2026-06-02 — Redeploy ACA, fix script IaC e verifica completa configurazione
 
+### Miglioramento FilmApiSeeder: append non distruttivo e seed da data specifica
+- **`Program.cs`**: aggiunti 4 nuovi flag CLI (`--append-schedule`, `--start-date`, `--days`, `--weeks`), 2 nuovi metodi (`ResolveSeedDays`, `ResolveStartDate`), logica auto-detect `MAX(StartAtUtc)` in fuso Roma per append mode, skip `PrepareComingSoonFilmsAsync` in append. `UpsertShowsAsync` e `PrepareComingSoonFilmsAsync` ora accettano parametri `startDate`/`days`.
+- **Test**: 11 nuovi test in `FilmApiSeederIntegrationTests.cs` (parsing flag, validazioni conflitti, resolve giorni/date, auto-detect FK-aware). Suite: **609/609 PASS** (da 596).
+- **`README.md`**: riscritto integralmente (170→270 righe) con tutte le 7 modalità operative, tabella riepilogativa CLI, vincoli di combinazione, tabella entità generate, pipeline di seed in 10 step, esempi ACA job, sicurezza operativa ampliata.
+- **Tutorial**: `TutorialCicloSviluppoDeployACASenzaCICD.md` aggiornato con sezioni 13.9-13.11 (riseed catalogo, append programmazione, seed da data specifica) e tabella operazioni rapide nel Riassunto Finale.
+- **`changelog.md`**: nuova entry dettagliata.
+
 ### Documentazione consolidata
 - **`PianoDiLavoro.md`**: aggiunta FASE 12.5 con esito dettagliato (refactor Program.cs, bug script IaC, verifica ACA), aggiornato diagramma dipendenze e tabella stato avanzamento.
 - **`TutorialDeploymentACAReale_PassoPasso.md`**: aggiunte sezioni 11 (FASE 12.4 regressioni + redeploy) e 12 (FASE 12.5 script IaC fix + verifica), aggiornata data esecuzione a 2026-06-02, aggiunta colonna Revisione alla tabella stack ACA, nuova tabella riepilogativa "Bug script IaC corretti".

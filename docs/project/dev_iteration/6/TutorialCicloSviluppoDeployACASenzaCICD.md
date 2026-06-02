@@ -837,6 +837,9 @@ az containerapp job start --name filmapi-seeder --resource-group $RG --args "--r
 # Opzione B: riseedare tutto (catalogo + programmazione) da zero
 az containerapp job start --name filmapi-seeder --resource-group $RG --args "--reset-all --force"
 
+# Opzione C: seed completo da una data specifica (es. programmazione feriale da luglio)
+az containerapp job start --name filmapi-seeder --resource-group $RG --args "--reset-all --force --start-date 2026-07-01 --days 14"
+
 # Monitora completamento
 az containerapp job execution list --name filmapi-seeder --resource-group $RG -o table
 
@@ -846,6 +849,60 @@ curl -s "https://api.cinebase.it/api/shows?page=1&pageSize=5"
 ```
 
 Questa operazione non richiede rebuild di immagini né deploy: il job ACA usa l'ultima immagine seeder disponibile.
+
+### 13.10 Append non distruttivo della programmazione
+
+Lo scenario più utile in produzione: il sistema ha già acquisti e utenti e si vuole solo **aggiungere** nuove settimane di programmazione senza toccare i dati esistenti.
+
+```powershell
+$RG = "rg-cinebase-aca"
+
+# Modo 1: append 4 settimane (default), auto-detect dell'ultima data
+az containerapp job start --name filmapi-seeder --resource-group $RG --args "--append-schedule"
+
+# Modo 2: append 6 settimane da una data specifica
+az containerapp job start --name filmapi-seeder --resource-group $RG --args "--append-schedule --start-date 2026-08-01 --weeks 6"
+
+# Modo 3: append 30 giorni esatti
+az containerapp job start --name filmapi-seeder --resource-group $RG --args "--append-schedule --days 30"
+
+# Monitora completamento
+az containerapp job execution list --name filmapi-seeder --resource-group $RG -o table
+
+# Verifica — il totalCount dovrebbe essere aumentato senza perdita di acquisti pregressi
+curl -s https://api.cinebase.it/api/shows?page=1&pageSize=1 | grep totalCount
+curl -s https://api.cinebase.it/api/health/ready
+```
+
+Punti importanti sull'append mode:
+- **Nessun dato viene cancellato**: film, cinema, utenti, acquisti restano intatti
+- **Auto-detect**: se non specifichi `--start-date`, il sistema trova l'ultimo show e parte dal giorno dopo
+- **Film "in arrivo"**: in append mode i film mantengono lo stato attuale (nessun cambio a `InArrivo`)
+- **Show duplicati**: impossibili — la chiave unica `{CinemaId, SalaId, StartAtUtc}` impedisce duplicati
+- **Niente `--force`**: append è sempre non distruttivo, non richiede conferma
+- **Container ACA**: nessuna modifica all'immagine — i flag sono passati come args al job start
+
+### 13.11 Seed completo da data specifica
+
+Per generare l'intero catalogo a partire da una data arbitraria (es. per simulare un periodo futuro):
+
+```powershell
+$RG = "rg-cinebase-aca"
+
+# Seed completo da zero a partire dal 1° settembre per 21 giorni
+az containerapp job start --name filmapi-seeder --resource-group $RG --args "--reset-all --force --start-date 2026-09-01 --days 21"
+
+# Stesso, ma usando --weeks
+az containerapp job start --name filmapi-seeder --resource-group $RG --args "--reset-all --force --start-date 2026-09-01 --weeks 3"
+
+# Monitora
+az containerapp job execution list --name filmapi-seeder --resource-group $RG -o table
+
+# Verifica: il primo show deve essere del 1° settembre
+curl -s "https://api.cinebase.it/api/shows?page=1&pageSize=1&sortBy=data" | ConvertFrom-Json | Select-Object -ExpandProperty items | Select-Object -First 1 -ExpandProperty startAtUtc
+```
+
+`--start-date` funziona con tutte le modalità (default, `--reset-shows`, `--reset-all`, `--append-schedule`). Se non specificato, il default è la data odierna.
 
 ---
 
@@ -1075,4 +1132,16 @@ Regole specifiche per modifiche a database e seeder:
 - **Snapshot JSON (solo dati)**: basta ricostruire `cinebase-seeder` + avviare job ACA con `--reset-all --force`.
 - **Snapshot con nuovi poster**: ricostruire sia `filmapi` (contiene i poster statici) sia `cinebase-seeder`.
 - **Codice seeder modificato**: ricostruire sia `filmapi` (ProjectReference) sia `cinebase-seeder`.
-- **Solo riseed (nessuna modifica codice)**: nessuna build — solo `az containerapp job start --args "--reset-all --force"`.
+- **Solo riseed (nessuna modifica codice)**: nessuna build — solo `az containerapp job start --args "...`.
+- **Append programmazione (non distruttivo)**: `az containerapp job start --args "--append-schedule --weeks 4"` — nessuna build, nessuna cancellazione.
+- **Seed da data specifica**: `az containerapp job start --args "--reset-all --force --start-date YYYY-MM-DD --days N"` — nessuna build.
+
+Operazioni rapide sul seeder da ACA (nessun redeploy necessario):
+
+| Operazione | Comando |
+|---|---|
+| Append 4 settimane (auto-detect) | `az containerapp job start --name filmapi-seeder --resource-group $RG --args "--append-schedule"` |
+| Append da data specifica | `az containerapp job start ... --args "--append-schedule --start-date 2026-08-01 --weeks 6"` |
+| Reset completo da data specifica | `az containerapp job start ... --args "--reset-all --force --start-date 2026-07-01 --days 14"` |
+| Reset programmazione | `az containerapp job start ... --args "--reset-shows --force"` |
+| Reset completo | `az containerapp job start ... --args "--reset-all --force"` |
