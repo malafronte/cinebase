@@ -600,7 +600,7 @@ function renderSchedule() {
 
     const filmId = film.filmId ?? film.id;
     const filmPath = window.Routes?.getPath?.(window.Routes.NAMES.FILM_DETAIL, { id: filmId, title: film.titolo }) || `/film/${encodeURIComponent(filmId)}`;
-    const filmUrl = window.Routes?.appendQuery?.(filmPath, { cinema: cinemaId }) || `${filmPath}${cinemaId ? `?cinema=${encodeURIComponent(cinemaId)}` : ''}`;}
+    const filmUrl = window.Routes?.appendQuery?.(filmPath, { cinema: cinemaId }) || `${filmPath}${cinemaId ? `?cinema=${encodeURIComponent(cinemaId)}` : ''}`;
 
     const card = document.createElement('div');
     card.className = 'film-schedule-card';
