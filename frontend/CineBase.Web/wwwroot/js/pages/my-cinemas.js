@@ -132,12 +132,43 @@ async function loadCinemaList() {
 function renderCinemaList() {
   const grid = document.getElementById('cinemas-grid');
   const noState = document.getElementById('no-cinemas-state');
+  const searchWrapper = document.getElementById('cinema-search-wrapper');
 
   if (!grid) return;
 
-  if (!allCinemas.length) {
+  // Mostra/nasconde il filtro in base ai dati
+  if (searchWrapper) {
+    if (allCinemas.length > 0) {
+      searchWrapper.classList.remove('hidden');
+    } else {
+      searchWrapper.classList.add('hidden');
+    }
+  }
+
+  const searchInput = document.getElementById('cinema-search-input');
+  const searchTerm = searchInput ? searchInput.value.trim().toLowerCase() : '';
+
+  let cinemasToRender = allCinemas;
+  if (searchTerm) {
+    cinemasToRender = allCinemas.filter((cinema) => {
+      const nome = (cinema.nome || '').toLowerCase();
+      const citta = (cinema.citta || '').toLowerCase();
+      const indirizzo = (cinema.indirizzo || '').toLowerCase();
+      return nome.includes(searchTerm) || citta.includes(searchTerm) || indirizzo.includes(searchTerm);
+    });
+  }
+
+  if (!cinemasToRender.length) {
     grid.replaceChildren();
-    if (noState) noState.classList.remove('hidden');
+    if (noState) {
+      noState.classList.remove('hidden');
+      const msg = noState.querySelector('p');
+      if (msg) {
+        msg.textContent = searchTerm
+          ? 'Nessun cinema corrisponde alla ricerca'
+          : 'Al momento non ci sono cinema nella rete';
+      }
+    }
     return;
   }
 
@@ -145,7 +176,7 @@ function renderCinemaList() {
 
   const fragment = document.createDocumentFragment();
 
-  allCinemas.forEach((cinema) => {
+  cinemasToRender.forEach((cinema) => {
     const isPreferred = Number(cinema.id) === Number(preferredCinemaId);
     const tipologie = cinema.tipologieSalePresenti || [];
     const distance = cinema.distanzaKm != null ? `${cinema.distanzaKm.toFixed(1)} km` : '';
@@ -258,6 +289,17 @@ function setupStaticActions() {
   cinemaListButton?.addEventListener('click', () => {
     goToCinemaList();
   });
+
+  const searchInput = document.getElementById('cinema-search-input');
+  if (searchInput) {
+    let debounceTimer;
+    searchInput.addEventListener('input', () => {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        renderCinemaList();
+      }, 200);
+    });
+  }
 }
 
 function goToCinemaDetail(id, cinemaName) {
@@ -698,6 +740,9 @@ function showLocationButton() {
   btnEl.id = 'geo-sort-control';
   btnEl.className = 'text-center text-sm mt-4 mb-2';
 
+  const searchWrapper = document.getElementById('cinema-search-wrapper');
+  const insertBeforeEl = searchWrapper || grid;
+
   if (userLocation) {
     const status = document.createElement('span');
     status.className = 'text-brand-on-surface-variant inline-flex items-center gap-1';
@@ -713,7 +758,7 @@ function showLocationButton() {
 
     btnEl.append(status, separator, disableButton);
 
-    listView.insertBefore(btnEl, grid);
+    listView.insertBefore(btnEl, insertBeforeEl);
 
     disableButton.addEventListener('click', async function () {
       this.disabled = true;
@@ -744,7 +789,7 @@ function showLocationButton() {
 
   btnEl.append(useLocationButton, separator, infoLink);
 
-  listView.insertBefore(btnEl, grid);
+  listView.insertBefore(btnEl, insertBeforeEl);
 
   useLocationButton.addEventListener('click', async function () {
     this.disabled = true;
@@ -880,7 +925,7 @@ async function getUserLocation() {
     throw new Error('Geolocation not available');
   }
 
-  let timeout = 10000;
+  let timeout = 20000;
   try {
     const permission = await navigator.permissions?.query({ name: 'geolocation' });
     if (!permission || permission.state === 'prompt') {

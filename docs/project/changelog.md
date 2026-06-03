@@ -9,6 +9,18 @@
 - **Soluzione:** aggiunta regola `.line-clamp-2.hidden, .line-clamp-4.hidden { display: none !important; }` in `styles.css` subito dopo `.line-clamp-2`, forzando `display: none` quando `hidden` è presente insieme a una classe line-clamp. Il fix copre anche `.line-clamp-4` per prevenire regressioni.
 - **File modificato:** `frontend/CineBase.Web/wwwroot/css/styles.css`.
 
+### Fixed - Ordinamento per distanza: timeout geolocation troppo breve su mobile
+
+- **`getUserLocation()` timeout aumentato da 10 a 20 secondi** (`programmazione.js`, `my-cinemas.js`, `scheda-film.js`). Quando il permesso geolocation era già concesso, il timeout di 10 secondi era troppo breve su mobile (GPS freddo / rete lenta), causando il messaggio "Posizione non disponibile" anche se il dispositivo avrebbe restituito la posizione poco dopo. Al secondo click funzionava perché la posizione era ormai cached.
+- Il timeout per stato `prompt` o `permissions` non supportato rimane 30 secondi.
+
+### Added - Filtro di ricerca nella pagina lista cinema (`/cinema`)
+
+- **Campo di ricerca:** aggiunto input `#cinema-search-input` con icona lente nella pagina `/cinema`, posizionato dopo il controllo ordinamento per distanza. Filtra l'elenco dei cinema per nome, città o indirizzo in tempo reale (debounce 200 ms, lato client).
+- **Feedback vuoto:** quando il filtro non restituisce risultati, il messaggio mostrato è "Nessun cinema corrisponde alla ricerca" invece del generico "Al momento non ci sono cinema nella rete".
+- **Responsive desktop:** su viewport desktop (`md:`) la barra è limitata a `max-w-md` e centrata, rimanendo piena larghezza solo su mobile.
+- **File modificati:** `frontend/CineBase.Web/wwwroot/my-cinemas.html`, `frontend/CineBase.Web/wwwroot/js/pages/my-cinemas.js`.
+
 ### Changed - Card film nella pagina cinema: immagini più grandi e link verso scheda film
 
 - **Layout responsive:**

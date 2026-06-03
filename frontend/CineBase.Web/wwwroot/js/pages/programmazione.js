@@ -995,7 +995,7 @@ async function getUserLocation() {
     throw new Error('Geolocation not available');
   }
 
-  let timeout = 10000;
+  let timeout = 20000;
   try {
     const permission = await navigator.permissions?.query({ name: 'geolocation' });
     if (!permission || permission.state === 'prompt') {

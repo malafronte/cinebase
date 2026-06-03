@@ -16,6 +16,23 @@ Data aggiornamento: 2026-06-03
 - Migrazione EF: `AddShowPurchaseLockMinutes`.
 - Test: **632/632 PASS** — date dei test adattate a future per evitare il nuovo blocco.
 
+### UX — Filtro di ricerca nella pagina lista cinema
+- **Aggiunta:** nella pagina `/cinema`, dopo il controllo di ordinamento per distanza, è ora presente un campo di ricerca che filtra l'elenco dei cinema per nome, città o indirizzo. Il filtro è lato client (debounce 200 ms) e lavora sulla lista già caricata, offrendo feedback immediato senza latenza di rete.
+- **Comportamento:** se il filtro non restituisce risultati, il messaggio "Nessun cinema corrisponde alla ricerca" sostituisce quello generico. Il campo di ricerca appare solo quando ci sono cinema da mostrare.
+- **Responsive:** su desktop (`md:`) la barra di ricerca è limitata a `max-w-md` e centrata con `mx-auto`, in modo da non essere troppo larga rispetto al contenuto.
+- **File modificati:**
+  - `frontend/CineBase.Web/wwwroot/my-cinemas.html` (input `#cinema-search-input` con icona lente)
+  - `frontend/CineBase.Web/wwwroot/js/pages/my-cinemas.js` (`renderCinemaList` filtra su `nome|citta|indirizzo`, `setupStaticActions` aggiunge listener debounced, `showLocationButton` inserisce geo-control prima del filtro)
+
+### Fix — Ordinamento per distanza: timeout geolocation troppo breve su mobile
+- **Problema:** nelle pagine `/programmazione` e `/cinema` (e indirettamente `/film`), cliccando su "Usa la mia posizione per ordinare i cinema per distanza", su terminale mobile il messaggio "Posizione non disponibile" appariva anche quando il GPS era semplicemente lento a rispondere. Al secondo click funzionava perché la posizione era ormai in cache.
+- **Causa:** `getUserLocation()` usava `navigator.geolocation.getCurrentPosition` con `timeout = 10000` ms (10 secondi) quando il permesso era già `granted`. Su mobile il rilevamento della posizione (anche via rete/cell) può richiedere più di 10 secondi, specialmente con GPS freddo, facendo scattare il timeout e mostrando l'errore.
+- **Soluzione:** aumentato il timeout di default da 10000 ms a **20000 ms** in tutti e tre i file che definiscono `getUserLocation`: `programmazione.js`, `my-cinemas.js` e `scheda-film.js`. Il timeout per stato `prompt` o `permissions` non supportato resta 30000 ms.
+- **File modificati:**
+  - `frontend/CineBase.Web/wwwroot/js/pages/programmazione.js`
+  - `frontend/CineBase.Web/wwwroot/js/pages/my-cinemas.js`
+  - `frontend/CineBase.Web/wwwroot/js/pages/scheda-film.js`
+
 ### Fix — Toggle "Continua a leggere..." duplicava il primo paragrafo
 - **Problema:** nella pagina cinema (`/cinema/:id`), cliccando su "Continua a leggere..." nelle card film della programmazione, il primo paragrafo di descrizione rimaneva visibile anche dopo l'espansione, creando un'apparente duplicazione del testo.
 - **Causa:** conflitto di specificità CSS. La classe `.line-clamp-2` (definita in `styles.css` con `display: -webkit-box`) sovrascriveva la classe `.hidden` di Tailwind (`display: none`) quando entrambe erano presenti sullo stesso elemento. Il JavaScript aggiungeva correttamente `hidden` al paragrafo collassato, ma il browser continuava a renderizzarlo con `-webkit-box`.
