@@ -8,7 +8,7 @@ CineBase utilizza **MariaDB 10.11** come database relazionale. L'accesso ai dati
 
 La stringa di connessione è costruita dinamicamente da variabili d'ambiente:
 
-```
+```text
 Server={DB_HOST};Port={DB_PORT};Database={DB_NAME};User Id={DB_USER};Password={DB_PASSWORD};
 ```
 

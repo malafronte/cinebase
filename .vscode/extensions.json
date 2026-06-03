@@ -6,6 +6,7 @@
     "ms-dotnettools.csharp",
     "ms-playwright.playwright",
     "ms-vscode.powershell",
-    "bradlc.vscode-tailwindcss"
+    "bradlc.vscode-tailwindcss",
+    "bierner.markdown-mermaid"
   ]
 }

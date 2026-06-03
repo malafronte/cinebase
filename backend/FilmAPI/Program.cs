@@ -154,10 +154,10 @@ builder.Services.AddCors(options =>
 
 builder.Services.AddRateLimiter(options =>
 {
-    var loginRateLimit = int.Parse(Environment.GetEnvironmentVariable("LOGIN_RATE_LIMIT_PERMITS") ?? "10");
-    var loginRateWindow = int.Parse(Environment.GetEnvironmentVariable("LOGIN_RATE_LIMIT_WINDOW_SECONDS") ?? "60");
-    var forgotPwdRateLimit = int.Parse(Environment.GetEnvironmentVariable("FORGOT_PASSWORD_RATE_LIMIT_PERMITS") ?? "3");
-    var forgotPwdRateWindow = int.Parse(Environment.GetEnvironmentVariable("FORGOT_PASSWORD_RATE_LIMIT_WINDOW_SECONDS") ?? "300");
+    var loginRateLimit = int.Parse(builder.Configuration["LOGIN_RATE_LIMIT_PERMITS"] ?? "10");
+    var loginRateWindow = int.Parse(builder.Configuration["LOGIN_RATE_LIMIT_WINDOW_SECONDS"] ?? "60");
+    var forgotPwdRateLimit = int.Parse(builder.Configuration["FORGOT_PASSWORD_RATE_LIMIT_PERMITS"] ?? "3");
+    var forgotPwdRateWindow = int.Parse(builder.Configuration["FORGOT_PASSWORD_RATE_LIMIT_WINDOW_SECONDS"] ?? "300");
 
     static string ResolveClientIp(HttpContext context)
     {

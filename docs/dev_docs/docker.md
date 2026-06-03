@@ -9,7 +9,6 @@ CineBase è completamente containerizzato con Docker e orchestrato tramite Docke
 ### Architettura dei container
 
 ```mermaid
-
 graph TD
     subgraph "Docker Network"
         MARIADB[(MariaDB 10.11)]

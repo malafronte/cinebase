@@ -13,6 +13,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
@@ -20,7 +21,7 @@ using Microsoft.Extensions.Options;
 
 namespace FilmAPI.Tests.Integration;
 
-public sealed class CustomWebApplicationFactory : WebApplicationFactory<FilmDbContext>, IAsyncLifetime
+public class CustomWebApplicationFactory : WebApplicationFactory<FilmDbContext>, IAsyncLifetime
 {
     private readonly SqliteConnection _connection = new("DataSource=:memory:");
     private readonly FakeStripePaymentGateway _stripeGateway = new();
@@ -34,10 +35,6 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<FilmDbCo
         Environment.SetEnvironmentVariable("APP_SKIP_STARTUP_BOOTSTRAP", "true");
         Environment.SetEnvironmentVariable("DB_USE_AUTODETECT", "false");
         Environment.SetEnvironmentVariable("DB_SERVER_VERSION", "10.11.0-mariadb");
-        Environment.SetEnvironmentVariable("LOGIN_RATE_LIMIT_PERMITS", "10000");
-        Environment.SetEnvironmentVariable("LOGIN_RATE_LIMIT_WINDOW_SECONDS", "1");
-        Environment.SetEnvironmentVariable("FORGOT_PASSWORD_RATE_LIMIT_PERMITS", "10000");
-        Environment.SetEnvironmentVariable("FORGOT_PASSWORD_RATE_LIMIT_WINDOW_SECONDS", "1");
         Environment.SetEnvironmentVariable("AUTH_EXTERNAL_STATE_TTL_MINUTES", "10");
         Environment.SetEnvironmentVariable("AUTH_EXTERNAL_EXCHANGE_TTL_MINUTES", "2");
         Environment.SetEnvironmentVariable("JWT_SECRET", "UnitTestJwtSecretKey_For_CineBase_2026_Minimum32Bytes!");
@@ -55,6 +52,17 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<FilmDbCo
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseWebRoot("wwwroot");
+
+        builder.ConfigureAppConfiguration((context, config) =>
+        {
+            config.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["LOGIN_RATE_LIMIT_PERMITS"] = "10000",
+                ["LOGIN_RATE_LIMIT_WINDOW_SECONDS"] = "1",
+                ["FORGOT_PASSWORD_RATE_LIMIT_PERMITS"] = "10000",
+                ["FORGOT_PASSWORD_RATE_LIMIT_WINDOW_SECONDS"] = "1",
+            });
+        });
 
         builder.ConfigureServices(services =>
         {

@@ -1,22 +1,41 @@
 # Changelog Progetto
 
-## 2026-06-03 — Riscrittura rate limiter autenticazione
+## 2026-06-03 — Riscrittura rate limiter autenticazione + test automatici
 
 ### Changed - Rate limiter: partition composita IP+email, SlidingWindow, IP reale, 429 custom
 
 - **Rate limiter completamente riscritto** in `backend/FilmAPI/Program.cs`. Il nuovo sistema risolve due problemi critici del precedente:
-  - **Problema proxy/NAT:** il vecchio `FixedWindowLimiter` partizionava solo per `RemoteIpAddress`. Più utenti dietro lo stesso IP (proxy aziendale, NAT, carrier-grade NAT) condividevano il contatore e venivano bloccati dopo 10 login cumulativi.
-  - **Problema reverse proxy:** `RemoteIpAddress` vedeva solo l'IP del proxy, non quello del client reale. Nessuna lettura di `X-Forwarded-For`.
+  - **Problema proxy/NAT:** il vecchio `FixedWindowLimiter` partizionava solo per `RemoteIpAddress`. Più utenti dietro lo stesso IP (proxy aziendale, NAT, carrier-grade NAT) condividevano il contatore.
+  - **Problema reverse proxy:** `RemoteIpAddress` vedeva solo l'IP del proxy, non del client reale.
 - **Nuova architettura:**
-  - **IP reale:** legge `X-Forwarded-For` (primo IP a sinistra, il client originale) con fallback a `RemoteIpAddress`.
-  - **Partition composita:** `{IP}|{SHA256(email)}` — stesso IP con email diverse = contatori indipendenti. L'email viene estratta dal body JSON tramite un middleware asincrono (`ReadToEndAsync` con `EnableBuffering`) eseguito prima di `UseRateLimiter()`, salvata in `HttpContext.Items["RateLimitEmail"]`.
-  - **Login:** `SlidingWindowLimiter` (10 tentativi/60s, 4 segmenti, rigenerazione graduale ogni 15s) — più resistente al burst al confine rispetto al FixedWindow.
-  - **Forgot-password:** `FixedWindowLimiter` (3 tentativi/300s) con la stessa partition composita.
-  - **Fallback anonimo:** se il body non ha un'email valida, partition `{IP}|__anon__` con limite ridotto (5 login, 1 forgot-password).
-  - **Risposta 429:** `{"message":"Troppi tentativi. Riprova tra {N} secondi."}` con header `Retry-After` letto dinamicamente dal metadata del lease (`MetadataName.RetryAfter`).
+  - **IP reale:** `X-Forwarded-For` (primo IP) con fallback `RemoteIpAddress`.
+  - **Partition composita:** `{IP}|{SHA256(email)}` — email diverse = contatori indipendenti. Middleware asincrono prima di `UseRateLimiter()` estrae email dal body JSON e la salva in `HttpContext.Items`.
+  - **Login:** `SlidingWindowLimiter` (10 tent/60s, 4 segmenti, rigenerazione graduale).
+  - **Forgot-password:** `FixedWindowLimiter` (3 tent/300s), stessa partition composita.
+  - **Fallback anonimo:** limite ridotto (5 login, 1 forgot) se email non presente.
+  - **Risposta 429:** JSON + header `Retry-After` da `MetadataName.RetryAfter`.
+  - **Configurazione:** variabili lette da `builder.Configuration` (non più `Environment.GetEnvironmentVariable` diretto) per permettere override per-test senza mutare stato globale.
 - **File modificati:**
-  - `backend/FilmAPI/Program.cs`: aggiunti `using System.Security.Cryptography`, `using System.Text.Json`; middleware pre-lettura body (12 righe); policy `LoginRateLimit` e `ForgotPasswordRateLimit` riscritte con helper `ResolveClientIp`, `HashEmail`; `RejectionStatusCode=429` + handler `OnRejected`.
-- **Verifiche:** 15 login stessa email → 10 passano, 11°+ 429. Email diversa → contatore separato (non bloccato). Forgot-password → 3 passano, 4° 429. Header `Retry-After` e body JSON corretti. Stack Docker ricostruito e healthy.
+  - `backend/FilmAPI/Program.cs`: `builder.Configuration` per rate limit settings, middleware email extraction, policy `LoginRateLimit`/`ForgotPasswordRateLimit`, `RejectionStatusCode=429` + `OnRejected`.
+  - `tests/backend/Integration/CustomWebApplicationFactory.cs`: rimosse env var globali rate limit, aggiunta `ConfigureAppConfiguration` con `AddInMemoryCollection` (10000/1), classe resa non-`sealed`.
+  - `tests/backend/FilmAPI.Tests.csproj`: +`Microsoft.Extensions.Configuration`.
+- **File creati:**
+  - `tests/backend/Integration/RateLimiterIntegrationTests.cs`: `TightRateLimitWebApplicationFactory` (derivata, limiti 6/60 e 3/60) + 7 test (RL1-RL7).
+
+### Added - 7 test automatici per il rate limiter
+
+| # | Test |
+|---|---|
+| RL1 | Login rate limit scatta dopo N tentativi con stessa email |
+| RL2 | Email diversa → contatore separato (partition composita) |
+| RL3 | Risposta 429 ha body JSON e header `Retry-After` |
+| RL4 | Forgot-password rate limit scatta dopo 3 tentativi |
+| RL5 | Forgot-password: email diversa → contatore separato |
+| RL6 | `X-Forwarded-For` diverso → contatore separato |
+| RL7 | Body JSON senza campo `email` → fallback anonimo (limite ridotto) |
+
+- **Suite completa: 639/639 PASS** (632 esistenti + 7 nuovi).
+- **Isolamento test:** factory derivata con configurazione in-memory invece di `Environment.SetEnvironmentVariable` globale, eliminando interferenze con altri test in esecuzione parallela.
 
 ---
 

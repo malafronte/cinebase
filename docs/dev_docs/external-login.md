@@ -16,7 +16,6 @@ Entrambi implementano l'interfaccia `IExternalAuthProvider` e sono registrati co
 ## Flusso OAuth completo
 
 ```mermaid
-
 sequenceDiagram
     participant Browser
     participant API as FilmAPI

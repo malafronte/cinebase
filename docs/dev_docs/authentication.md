@@ -23,7 +23,6 @@ L'access token è in **memoria JavaScript** (`Auth._accessToken`), il refresh to
 ### Login
 
 ```mermaid
-
 sequenceDiagram
     participant Browser
     participant API as FilmAPI
@@ -47,7 +46,6 @@ sequenceDiagram
 ### Richiesta API autenticata
 
 ```mermaid
-
 sequenceDiagram
     participant Browser
     participant API as FilmAPI
@@ -78,7 +76,6 @@ sequenceDiagram
 ### Refresh automatico all'avvio
 
 ```mermaid
-
 sequenceDiagram
     participant Browser
     participant API as FilmAPI
@@ -95,7 +92,6 @@ sequenceDiagram
 ### Logout
 
 ```mermaid
-
 sequenceDiagram
     participant Browser
     participant API as FilmAPI

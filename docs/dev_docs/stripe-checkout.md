@@ -14,27 +14,30 @@ Il flusso di acquisto è progettato con un meccanismo di **hold pessimistico** d
 
 ```mermaid
 sequenceDiagram
-    participant Browser
-    participant API as FilmAPI
-    participant DB as MariaDB
+        participant Browser
+        participant API as FilmAPI
+        participant DB as MariaDB
 
-    Note over Browser: L'utente sceglie i posti
-    Browser->>API: POST /api/checkout/holds (showId + salaPostoIds)
-    API->>DB: BEGIN TRANSACTION
-    API->>DB: SELECT FOR UPDATE sui posti richiesti
-    API->>DB: Verifica che tutti i posti siano Available
-    API->>DB: UPDATE posti a Held (HoldToken + ScadeAtUtc)
-    API->>DB: COMMIT
-    API-->>Browser: 200 OK (holdToken, posti, scadeAt, totale)
+        Note over Browser: L'utente sceglie i posti
+        Browser->>API: POST /api/checkout/holds
+        Note right of API: body: showId + salaPostoIds
+        API->>DB: BEGIN TRANSACTION
+        API->>DB: SELECT FOR UPDATE sui posti richiesti
+        API->>DB: Verifica che tutti i posti siano Available
+        API->>DB: UPDATE posti a Held
+        Note right of DB: HoldToken + ScadeAtUtc
+        API->>DB: COMMIT
+        API-->>Browser: 200 OK
+        Note left of API: holdToken, posti, scadeAt, totale
 
-    Note over Browser: Se conflitto (posto già occupato)
-    API-->>Browser: 409 Conflict (dettagli conflitti)
+        Note over Browser,API: Se conflitto - posto gia occupato
+        API-->>Browser: 409 Conflict
+        Note left of API: dettagli conflitti
 ```
 
 ### Fase 2: Creazione ordine
 
 ```mermaid
-
 sequenceDiagram
     participant Browser
     participant API as FilmAPI
@@ -53,7 +56,6 @@ sequenceDiagram
 #### Pagamento con credito interno
 
 ```mermaid
-
 sequenceDiagram
     participant Browser
     participant API as FilmAPI
@@ -73,7 +75,6 @@ sequenceDiagram
 #### Pagamento con Stripe Checkout
 
 ```mermaid
-
 sequenceDiagram
     participant Browser
     participant API as FilmAPI

@@ -46,7 +46,6 @@ Resource Group: rg-cinebase-aca
 ## Diagramma di deployment
 
 ```mermaid
-
 graph TD
     subgraph ACA["Azure Container Apps Environment"]
         WEB["cinebase-web (www.cinebase.it)"]
