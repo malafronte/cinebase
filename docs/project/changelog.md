@@ -1,5 +1,25 @@
 # Changelog Progetto
 
+## 2026-06-03 — Riscrittura rate limiter autenticazione
+
+### Changed - Rate limiter: partition composita IP+email, SlidingWindow, IP reale, 429 custom
+
+- **Rate limiter completamente riscritto** in `backend/FilmAPI/Program.cs`. Il nuovo sistema risolve due problemi critici del precedente:
+  - **Problema proxy/NAT:** il vecchio `FixedWindowLimiter` partizionava solo per `RemoteIpAddress`. Più utenti dietro lo stesso IP (proxy aziendale, NAT, carrier-grade NAT) condividevano il contatore e venivano bloccati dopo 10 login cumulativi.
+  - **Problema reverse proxy:** `RemoteIpAddress` vedeva solo l'IP del proxy, non quello del client reale. Nessuna lettura di `X-Forwarded-For`.
+- **Nuova architettura:**
+  - **IP reale:** legge `X-Forwarded-For` (primo IP a sinistra, il client originale) con fallback a `RemoteIpAddress`.
+  - **Partition composita:** `{IP}|{SHA256(email)}` — stesso IP con email diverse = contatori indipendenti. L'email viene estratta dal body JSON tramite un middleware asincrono (`ReadToEndAsync` con `EnableBuffering`) eseguito prima di `UseRateLimiter()`, salvata in `HttpContext.Items["RateLimitEmail"]`.
+  - **Login:** `SlidingWindowLimiter` (10 tentativi/60s, 4 segmenti, rigenerazione graduale ogni 15s) — più resistente al burst al confine rispetto al FixedWindow.
+  - **Forgot-password:** `FixedWindowLimiter` (3 tentativi/300s) con la stessa partition composita.
+  - **Fallback anonimo:** se il body non ha un'email valida, partition `{IP}|__anon__` con limite ridotto (5 login, 1 forgot-password).
+  - **Risposta 429:** `{"message":"Troppi tentativi. Riprova tra {N} secondi."}` con header `Retry-After` letto dinamicamente dal metadata del lease (`MetadataName.RetryAfter`).
+- **File modificati:**
+  - `backend/FilmAPI/Program.cs`: aggiunti `using System.Security.Cryptography`, `using System.Text.Json`; middleware pre-lettura body (12 righe); policy `LoginRateLimit` e `ForgotPasswordRateLimit` riscritte con helper `ResolveClientIp`, `HashEmail`; `RejectionStatusCode=429` + handler `OnRejected`.
+- **Verifiche:** 15 login stessa email → 10 passano, 11°+ 429. Email diversa → contatore separato (non bloccato). Forgot-password → 3 passano, 4° 429. Header `Retry-After` e body JSON corretti. Stack Docker ricostruito e healthy.
+
+---
+
 ## 2026-06-03 — Chiusura Iterazione 6
 
 ### Completed - Iterazione 6 chiusa: containerizzazione, deploy ACA, lifecycle, verifica finale

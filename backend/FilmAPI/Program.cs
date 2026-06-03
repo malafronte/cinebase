@@ -4,7 +4,9 @@ using Microsoft.AspNetCore.Diagnostics.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Http.Json;
 using Microsoft.IdentityModel.Tokens;
+using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using System.Threading.RateLimiting;
 using FilmAPI.Data;
 using FilmAPI.Endpoints;
@@ -157,23 +159,102 @@ builder.Services.AddRateLimiter(options =>
     var forgotPwdRateLimit = int.Parse(Environment.GetEnvironmentVariable("FORGOT_PASSWORD_RATE_LIMIT_PERMITS") ?? "3");
     var forgotPwdRateWindow = int.Parse(Environment.GetEnvironmentVariable("FORGOT_PASSWORD_RATE_LIMIT_WINDOW_SECONDS") ?? "300");
 
+    static string ResolveClientIp(HttpContext context)
+    {
+        var forwardedFor = context.Request.Headers["X-Forwarded-For"].FirstOrDefault();
+        if (!string.IsNullOrWhiteSpace(forwardedFor))
+        {
+            var firstIp = forwardedFor.Split(',')[0].Trim();
+            if (!string.IsNullOrWhiteSpace(firstIp))
+                return firstIp;
+        }
+
+        return context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+    }
+
+    static string HashEmail(string email)
+    {
+        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(email));
+        return Convert.ToHexStringLower(bytes);
+    }
+
     options.AddPolicy("LoginRateLimit", context =>
-        RateLimitPartition.GetFixedWindowLimiter(
-            context.Connection.RemoteIpAddress?.ToString() ?? "anon",
-            _ => new FixedWindowRateLimiterOptions
+    {
+        var ip = ResolveClientIp(context);
+        var email = context.Items["RateLimitEmail"] as string;
+
+        string partitionKey;
+        int permitLimit;
+
+        if (email is not null)
+        {
+            partitionKey = $"{ip}|{HashEmail(email)}";
+            permitLimit = loginRateLimit;
+        }
+        else
+        {
+            partitionKey = $"{ip}|__anon__";
+            permitLimit = Math.Min(loginRateLimit, 5);
+        }
+
+        return RateLimitPartition.GetSlidingWindowLimiter(partitionKey, _ =>
+            new SlidingWindowRateLimiterOptions
             {
-                PermitLimit = loginRateLimit,
-                Window = TimeSpan.FromSeconds(loginRateWindow)
-            }));
+                PermitLimit = permitLimit,
+                Window = TimeSpan.FromSeconds(loginRateWindow),
+                SegmentsPerWindow = 4,
+                QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                QueueLimit = 0
+            });
+    });
 
     options.AddPolicy("ForgotPasswordRateLimit", context =>
-        RateLimitPartition.GetFixedWindowLimiter(
-            context.Connection.RemoteIpAddress?.ToString() ?? "anon",
-            _ => new FixedWindowRateLimiterOptions
+    {
+        var ip = ResolveClientIp(context);
+        var email = context.Items["RateLimitEmail"] as string;
+
+        string partitionKey;
+        int permitLimit;
+
+        if (email is not null)
+        {
+            partitionKey = $"{ip}|{HashEmail(email)}";
+            permitLimit = forgotPwdRateLimit;
+        }
+        else
+        {
+            partitionKey = $"{ip}|__anon__";
+            permitLimit = Math.Min(forgotPwdRateLimit, 1);
+        }
+
+        return RateLimitPartition.GetFixedWindowLimiter(partitionKey, _ =>
+            new FixedWindowRateLimiterOptions
             {
-                PermitLimit = forgotPwdRateLimit,
-                Window = TimeSpan.FromSeconds(forgotPwdRateWindow)
-            }));
+                PermitLimit = permitLimit,
+                Window = TimeSpan.FromSeconds(forgotPwdRateWindow),
+                QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                QueueLimit = 0
+            });
+    });
+
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        var retryAfterSeconds = 15;
+
+        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+        {
+            retryAfterSeconds = (int)Math.Ceiling(retryAfter.TotalSeconds);
+        }
+
+        context.HttpContext.Response.Headers.RetryAfter = retryAfterSeconds.ToString();
+        context.HttpContext.Response.ContentType = "application/json";
+
+        await context.HttpContext.Response.WriteAsync(
+            $"{{\"message\":\"Troppi tentativi. Riprova tra {retryAfterSeconds} secondi.\"}}",
+            cancellationToken);
+    };
 });
 
 builder.Services.AddAuthorization(options =>
@@ -241,6 +322,42 @@ builder.Services.AddAuthentication(options =>
 var app = builder.Build();
 
 app.UseCors("AllowCineBaseFrontend");
+
+app.Use(async (context, next) =>
+{
+    if (HttpMethods.IsPost(context.Request.Method) &&
+        context.Request.HasJsonContentType())
+    {
+        var path = context.Request.Path.Value;
+        if (path is "/api/auth/login" or "/api/auth/forgot-password" or "/api/auth/email-verification/resend")
+        {
+            context.Request.EnableBuffering();
+
+            using var reader = new StreamReader(context.Request.Body, Encoding.UTF8, leaveOpen: true);
+            var body = await reader.ReadToEndAsync();
+            context.Request.Body.Position = 0;
+
+            try
+            {
+                using var doc = JsonDocument.Parse(body);
+                if (doc.RootElement.TryGetProperty("email", out var emailProp))
+                {
+                    var email = emailProp.GetString();
+                    if (!string.IsNullOrWhiteSpace(email))
+                    {
+                        context.Items["RateLimitEmail"] = email.Trim().ToUpperInvariant();
+                    }
+                }
+            }
+            catch
+            {
+            }
+        }
+    }
+
+    await next();
+});
+
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();

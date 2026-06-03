@@ -2,6 +2,20 @@
 
 Data aggiornamento: 2026-06-03
 
+## Completato in sessione 2026-06-03 — Riscrittura rate limiter autenticazione
+
+### Rate limiter riscritto: partition composita IP+email, SlidingWindow, IP reale via X-Forwarded-For, risposta 429 custom
+- **Problema:** il rate limiter precedente usava `FixedWindowLimiter` con partition solo su `RemoteIpAddress` (10 login/60s per IP). Con più utenti dietro lo stesso proxy aziendale/NAT venivano tutti bloccati dopo 10 login cumulativi. Inoltre non rispettava `X-Forwarded-For` (dietro reverse proxy l'IP era sempre quello del proxy).
+- **Soluzione:**
+  - **IP reale:** lettura header `X-Forwarded-For` (primo IP a sinistra), fallback `RemoteIpAddress`.
+  - **Partition composita:** `{IP}|{SHA256(email)}` per login e forgot-password. L'email viene estratta dal body JSON tramite middleware asincrono (`ReadToEndAsync`) posizionato prima di `UseRateLimiter()` e salvata in `HttpContext.Items["RateLimitEmail"]`.
+  - **SlidingWindowLimiter** per login: 10 tentativi per coppia IP-email in 60s (4 segmenti, i permessi si rigenerano gradualmente ogni 15s). Previene sia il brute force su una singola utenza sia l'effetto "burst al confine" del FixedWindow.
+  - **FixedWindowLimiter** per forgot-password: 3 tentativi per coppia IP-email in 300s.
+  - **Fallback anonimo:** se il body non contiene email valida, partition `{IP}|__anon__` con limite ridotto (5 per login, 1 per forgot-password).
+  - **Risposta 429 custom:** `{"message":"Troppi tentativi. Riprova tra {N} secondi."}` + header `Retry-After` dinamico letto dal metadata del lease.
+- **File modificato:** `backend/FilmAPI/Program.cs` (aggiunti `using System.Security.Cryptography`, `using System.Text.Json`; middleware pre-lettura body; policy rate limiter riscritte).
+- **Verifiche:** 15 login stessa email → 10 passano (401), 11°+ prendono 429. Email diversa stesso IP → contatore separato. Forgot-password: 3 passano, 4° 429. Messaggio 429 con `Retry-After` corretto.
+
 ## Iterazione 6 — COMPLETATA (2026-06-03)
 
 L'iterazione 6 è ufficialmente conclusa. Tutte le 14 fasi sono state completate e verificate.
