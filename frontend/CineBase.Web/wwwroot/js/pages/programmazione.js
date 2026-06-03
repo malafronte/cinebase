@@ -867,12 +867,12 @@ async function restoreUserLocationFromPreference() {
   }
   if (permissionState !== 'granted') return false;
 
-  try {
-    userLocation = await getUserLocation();
+  const cached = geoPreference.getLastLocation();
+  if (cached) {
+    userLocation = cached;
     return true;
-  } catch {
-    return false;
   }
+  return false;
 }
 
 async function requestUserLocationInBackground() {
@@ -1008,6 +1008,7 @@ async function getUserLocation() {
   return new Promise((resolve, reject) => {
     navigator.geolocation.getCurrentPosition(
       (position) => {
+        window.CineBaseGeoPreference?.setLastLocation(position.coords.latitude, position.coords.longitude);
         resolve({
           lat: position.coords.latitude,
           lng: position.coords.longitude

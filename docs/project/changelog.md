@@ -30,6 +30,23 @@
 - **Hover:** `scale(1.04)` sull'immagine e colore oro sul titolo al passaggio del mouse.
 - **File modificati:** `frontend/CineBase.Web/wwwroot/js/pages/my-cinemas.js`, `frontend/CineBase.Web/wwwroot/css/styles.css`.
 
+### Changed - Poster film desktop nella pagina dettaglio cinema raddoppiati
+
+- **Desktop (`>=640px`):** dimensioni del poster nella card programmazione portate da `7rem x 10.5rem` a `14rem x 21rem` (esattamente il doppio), mantenendo l'aspect ratio `2:3`. La visibilità e il riconoscimento dei dettagli del poster sono ora nettamente migliori su schermi grandi.
+- **Mobile (`<640px`):** invariato — poster grande centrato con `width: min(16rem, 75vw)` e `aspect-ratio: 2/3`.
+- **File modificato:** `frontend/CineBase.Web/wwwroot/css/styles.css`.
+
+### Fixed - Warning geolocation "Only request geolocation information in response to a user gesture"
+
+- **Problema:** nelle pagine `/programmazione`, `/cinema` e `/film`, Chrome/Edge mostravano in console il violation `[Violation] Only request geolocation information in response to a user gesture` perché `restoreUserLocationFromPreference` chiamava `navigator.geolocation.getCurrentPosition` automaticamente al caricamento della pagina.
+- **Causa:** i browser moderni loggano questo warning quando `getCurrentPosition` viene invocato al di fuori di un handler di click/tap/touch. Anche con permesso `granted`, la chiamata al `DOMContentLoaded` genera il violation.
+- **Soluzione:**
+  - `geolocation-preferences.js`: aggiunti `getLastLocation()`, `setLastLocation(lat, lng)` e `clearLastLocation()` che salvano/leggono l'ultima posizione nota in `localStorage`.
+  - `getUserLocation()` in `programmazione.js`, `my-cinemas.js`, `scheda-film.js`: salva la posizione ottenuta via `setLastLocation`.
+  - `restoreUserLocationFromPreference()` nei 3 file: invece di chiamare `getUserLocation()` automaticamente al load, legge l'ultima posizione dal cache locale. `getCurrentPosition` viene chiamato solo in risposta al click esplicito dell'utente sul bottone "Usa la mia posizione", eliminando completamente il warning.
+- **File modificati:** `frontend/CineBase.Web/wwwroot/js/geolocation-preferences.js`, `frontend/CineBase.Web/wwwroot/js/pages/programmazione.js`, `frontend/CineBase.Web/wwwroot/js/pages/my-cinemas.js`, `frontend/CineBase.Web/wwwroot/js/pages/scheda-film.js`.
+- **Nota:** il warning `[Intervention] Images loaded lazily and replaced with placeholders` è un'intervention informativa di Chrome/Edge relativa all'ottimizzazione `loading="lazy"` delle immagini, non un errore del nostro codice.
+
 ## 2026-06-02
 
 ### Changed - Blocco acquisto post orario spettacolo e visualizzazione show passati disabilitati

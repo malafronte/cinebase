@@ -1480,8 +1480,8 @@ img {
 /* Desktop: bigger fixed thumbnail */
 @media (min-width: 640px) {
   .film-schedule-cover {
-    width: 7rem;
-    height: 10.5rem;
+    width: 14rem;
+    height: 21rem;
   }
 }
 

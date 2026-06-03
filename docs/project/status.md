@@ -68,6 +68,26 @@ Data aggiornamento: 2026-06-03
 - `frontend/CineBase.Web/wwwroot/settings.html`: nuovo input lock minutes
 - `frontend/CineBase.Web/wwwroot/js/pages/settings.js`: read/write/validate `showPurchaseLockMinutes`
 
+### UX — Poster film desktop nella pagina dettaglio cinema raddoppiati
+- **Problema:** nella pagina `/cinema/:id`, su desktop i poster dei film nella programmazione erano troppo piccoli (`7rem x 10.5rem`), rendendo difficile apprezzare i dettagli dell'immagine.
+- **Soluzione:** su viewport desktop (`>=640px`) le dimensioni sono state raddoppiate a `14rem x 21rem`, mantenendo esattamente l'aspect ratio `2:3` del poster. Il layout mobile (`<640px`) resta invariato con il poster grande centrato.
+- **File modificato:** `frontend/CineBase.Web/wwwroot/css/styles.css`
+
+### Fix — Warning geolocation "Only request geolocation information in response to a user gesture"
+- **Problema:** nelle pagine `/programmazione`, `/cinema` e `/film`, la console mostrava il warning `[Violation] Only request geolocation information in response to a user gesture` perché `restoreUserLocationFromPreference` chiamava `navigator.geolocation.getCurrentPosition` automaticamente al caricamento della pagina (`DOMContentLoaded`), senza un gesto esplicito dell'utente.
+- **Causa:** Chrome/Edge loggano questo violation quando `getCurrentPosition` viene invocato fuori da un handler di click/tap/touch. Anche se il permesso era già `granted`, il warning rimaneva visibile.
+- **Soluzione:**
+  - `geolocation-preferences.js`: aggiunti `getLastLocation()`, `setLastLocation(lat, lng)` e `clearLastLocation()` che salvano/leggono l'ultima posizione nota in `localStorage` (chiave `cb_geo_last_location`).
+  - `getUserLocation()` in `programmazione.js`, `my-cinemas.js` e `scheda-film.js`: al successo della geolocalizzazione, la posizione viene salvata via `setLastLocation`.
+  - `restoreUserLocationFromPreference()` nei 3 file: invece di chiamare `getUserLocation()` automaticamente al load (che genera il warning), legge l'ultima posizione dal cache locale. Solo quando l'utente clicca esplicitamente sul bottone "Usa la mia posizione" viene chiamato `getCurrentPosition`, e poiché è dentro un click handler non genera alcun warning.
+  - Se il permesso viene revocato (`denied`), il cache viene cancellato via `clearLastLocation`.
+- **File modificati:**
+  - `frontend/CineBase.Web/wwwroot/js/geolocation-preferences.js`
+  - `frontend/CineBase.Web/wwwroot/js/pages/programmazione.js`
+  - `frontend/CineBase.Web/wwwroot/js/pages/my-cinemas.js`
+  - `frontend/CineBase.Web/wwwroot/js/pages/scheda-film.js`
+- **Nota:** il warning `[Intervention] Images loaded lazily and replaced with placeholders` che appare sulla stessa pagina è un'intervention informativa di Chrome/Edge relativa all'ottimizzazione `loading="lazy"` delle immagini. Non è un errore né un bug del nostro codice; il browser sostituisce temporaneamente le immagini fuori viewport con placeholder per migliorare le performance di caricamento.
+
 ## Completato in sessione 2026-06-02 — Stripe checkout con carrello itemizzato
 
 ### Carrello biglietti su pagina Stripe

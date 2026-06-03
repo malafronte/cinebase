@@ -1,6 +1,7 @@
-// Preference only: no coordinates are stored in localStorage.
+// Preference + last known location cache (avoids getCurrentPosition warning on load).
 (function () {
   const KEY = 'cb_geo_sort_enabled_until';
+  const LOCATION_KEY = 'cb_geo_last_location';
   const TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
   function getExpiresAt() {
@@ -25,6 +26,33 @@
 
   function disable() {
     localStorage.removeItem(KEY);
+    localStorage.removeItem(LOCATION_KEY);
+  }
+
+  function getLastLocation() {
+    try {
+      const raw = localStorage.getItem(LOCATION_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (typeof parsed.lat === 'number' && typeof parsed.lng === 'number') {
+        return { lat: parsed.lat, lng: parsed.lng };
+      }
+    } catch {
+      // ignore parse errors
+    }
+    return null;
+  }
+
+  function setLastLocation(lat, lng) {
+    try {
+      localStorage.setItem(LOCATION_KEY, JSON.stringify({ lat, lng }));
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  function clearLastLocation() {
+    localStorage.removeItem(LOCATION_KEY);
   }
 
   async function getPermissionState() {
@@ -48,6 +76,9 @@
     disable,
     isEnabled,
     getPermissionState,
-    shouldAutoRequest
+    shouldAutoRequest,
+    getLastLocation,
+    setLastLocation,
+    clearLastLocation
   };
 })();
