@@ -2,6 +2,45 @@
 
 Data aggiornamento: 2026-06-03
 
+## Iterazione 6 — COMPLETATA (2026-06-03)
+
+L'iterazione 6 è ufficialmente conclusa. Tutte le 14 fasi sono state completate e verificate.
+
+### Riepilogo risultati
+
+- **Stack locale containerizzato (FASI 1-7.1):** `docker compose` con MariaDB, backend, frontend, seeder, mailpit. Devcontainer VS Code. Smoke browser containerizzato con Playwright. 632 test backend PASS.
+- **Infrastruttura Azure (FASI 8-13):** Resource Group `rg-cinebase-aca` (italynorth), ACR `crcinebaseaca`, ACA Environment `cae-cinebase`, container app `mariadb` (interna), `filmapi` (pubblica), `cinebase-web` (pubblica), job `filmapi-seeder`, Storage Account con Azure Files, Managed Identity.
+- **Integrazioni cloud:** domini `www.cinebase.it` + `api.cinebase.it` con TLS gestito Azure, SMTP Aruba `smtps.aruba.it:465`, Google/Microsoft OAuth, Stripe test mode con webhook, redirect apex `cinebase.it`.
+- **FASI 12.7-12.9:** hardening UTC, lifecycle film `InArrivo -> InCartellone`, show non pubblici con `IsPublished`/`PublishAtUtc`, auto-publish, blocco checkout, `includeHidden` backoffice. 632/632 test PASS.
+- **FASE 13 — Verifica finale ACA:** test manuali su Azure ACA (2026-06-03) — tutti i flussi verificati e funzionanti (programmazione, login, checkout, OAuth, email, Stripe, disclaimer, lifecycle, persistenza, resilienza).
+
+### Stato fasi
+
+| Fase | Stato |
+| --- | --- |
+| FASE 0 - Analisi architetturale | Completata |
+| FASE 1 - Dockerfile FilmAPI | Completata |
+| FASE 2 - Dockerfile CineBase.Web | Completata |
+| FASE 3 - Dockerfile FilmApiSeeder | Completata |
+| FASE 4 - docker-compose.yml | Completata |
+| FASE 5 - .env.docker.example | Completata |
+| FASE 6 - Adattamento codice containerizzato | Completata |
+| FASE 7 - Test docker-compose | Completata |
+| FASE 7.1 - Devcontainer VS Code | Completata |
+| FASE 8 - Infrastruttura Azure | Completata |
+| FASE 9 - MariaDB su ACA | Completata |
+| FASE 10 - FilmAPI e seeder su ACA | Completata |
+| FASE 11 - Frontend su ACA | Completata |
+| FASE 12 - Dominio, email, OAuth, Stripe | Completata |
+| FASE 12.1-12.9 - Fix post-deploy e lifecycle | Completate |
+| FASE 13 - Test e verifica finale ACA | Completata |
+
+### Prossimi passi
+
+- L'iterazione 6 è conclusa. Il progetto CineBase è ora completamente containerizzato e distribuito su Azure Container Apps con tutte le integrazioni attive. La pianificazione della prossima iterazione (iterazione 7) sarà definita separatamente.
+
+---
+
 ## Completato in sessione 2026-06-03 — Blocco acquisto post orario e visualizzazione spettacoli passati
 
 ### Spettacoli passati visibili ma disabilitati + soglia acquisto configurabile
@@ -150,8 +189,10 @@ Data aggiornamento: 2026-06-03
 - Continuità show senza gap verificata; `IsPublished`/`PublishAtUtc` corretti per show ex-InArrivo.
 
 ### Stato corrente
-- **Codice e test:** `FASE 12.7`, `12.8` e `12.9` chiuse localmente.
-- **Cloud:** nessun deploy ACA di queste modifiche ancora eseguito in questa sessione; la verifica reale in ambiente ACA resta correttamente spostata in `FASE 13`.
+- **Codice e test:** `FASE 12.7`, `12.8` e `12.9` chiuse localmente con **632/632 test PASS**.
+- **Cloud:** deploy ACA eseguito e test manuali completati (2026-06-03) — tutti i flussi verificati e funzionanti.
+- **FASE 13:** completata con verifica manuale su ACA di UTC, lifecycle, publish, OAuth, email, Stripe, persistenza e resilienza.
+- **Iterazione 6:** ufficialmente conclusa.
 
 ## Completato in sessione 2026-06-02 — Redeploy ACA, fix script IaC e verifica completa configurazione
 

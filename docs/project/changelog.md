@@ -1,5 +1,34 @@
 # Changelog Progetto
 
+## 2026-06-03 — Chiusura Iterazione 6
+
+### Completed - Iterazione 6 chiusa: containerizzazione, deploy ACA, lifecycle, verifica finale
+
+- Tutte le 14 fasi completate: dalla containerizzazione locale (FASI 1-7.1) al deploy su Azure Container Apps (FASI 8-13), passando per hardening UTC (FASE 12.7), lifecycle film/show (FASI 12.8-12.9) e validazione finale su ACA (FASE 13).
+- **Locale:** stack `docker compose` con MariaDB + backend + frontend + seeder + mailpit, devcontainer VS Code, smoke browser containerizzato, 632 test backend PASS.
+- **Cloud:** resource group `rg-cinebase-aca` (italynorth), ACR `crcinebaseaca`, container app `mariadb` (interna), `filmapi` (pubblica), `cinebase-web` (pubblica), job `filmapi-seeder`, domini `www.cinebase.it` + `api.cinebase.it` con TLS, SMTP Aruba, Google/Microsoft OAuth, Stripe test mode.
+- **Ultime verifiche ACA** (2026-06-03): test manuali su tutti i flussi (programmazione, login, checkout, OAuth, email, Stripe, disclaimer, lifecycle film/show, persistenza) — tutto funzionante.
+- **Documenti aggiornati:** `PianoDiLavoro.md` (FASE 13 completata), `status.md`, `changelog.md`.
+
+### Fixed - Ultimi bugfix pre-chiusura iterazione (commit recenti)
+
+- **Commit `0b68740` — UX: poster desktop raddoppiati + Fix: warning geolocation.** Nella pagina `/cinema/:id`, poster film su desktop portati da `7rem x 10.5rem` a `14rem x 21rem`. Eliminato il warning Chrome `[Violation] Only request geolocation information in response to a user gesture` salvando l'ultima posizione nota in `localStorage` (`cb_geo_last_location`) e leggendola al load invece di chiamare `getCurrentPosition` automaticamente. Touch: `geolocation-preferences.js`, `programmazione.js`, `my-cinemas.js`, `scheda-film.js`, `styles.css`.
+- **Commit `5efa46f` — Fix: timeout geolocation 10s→20s + UX: filtro ricerca cinema.** `getUserLocation()`: timeout portato da 10 a 20 secondi per risolvere il falso negativo su mobile con GPS freddo. Aggiunto campo `#cinema-search-input` in `/cinema` con filtro in tempo reale per nome/città/indirizzo (debounce 200ms, lato client) e feedback vuoto dedicato.
+- **Commit `bb3c03b` — Fix: poster mobile card cinema.** Su mobile (`<640px`), le card diventano verticali e il poster wrapper ha dimensioni fisse con `aspect-ratio: 2/3`, evitando tagli innaturali con `object-fit: cover` e `height: auto` vs `height: 100%`.
+- **Commit `0462235` — Fix: syntax error in my-cinemas.js.** Rimosso un `}` extra nella costruzione URL film che causava errore di sintassi nella funzione di rendering delle card. Causa root: merge/refactor non allineato.
+- **Commit `6baabb9` — Fix: immagini tagliate e link a scheda film con ID undefined.** Corretto il selettore `film.filmId` (era `film.id`) in `my-cinemas.js` e la costruzione URL film; il poster usa `object-fit: cover` con proporzioni esplicite `aspect-ratio: 2/3`.
+- **Commit `5febb37` — UX: card film con immagini grandi e link a scheda film.** Mobile: card verticali con poster centrato `width: min(16rem, 75vw)`. Desktop: layout orizzontale con immagine `7rem x 10.5rem`. Immagine e titolo ora sono `<a>` link verso `/film/:id-:slug?cinema=:cinemaId` con hover `scale(1.04)`.
+- **Commit `5710411` — Fix: toggle "Continua a leggere..." duplicava primo paragrafo.** Conflitto CSS tra `.line-clamp-2` (`display: -webkit-box`) e `.hidden` (`display: none`). Risolto con regola `.line-clamp-2.hidden, .line-clamp-4.hidden { display: none !important; }` in `styles.css`.
+- **Commit `f4e92ca` — Fix ACA: auto-genera tag timestamp univoco.** Quando `IMAGE_TAG=latest`, lo script `01-provision-infra.ps1` auto-genera un tag `YYYYMMDD-HHMMSS-UTC` per forzare ACA a fare re-pull dell'immagine, evitando che usi la cache e non veda le modifiche.
+- **Commit `920f237` — Fix ACA: YAML senza BOM.** `40-deploy-frontend.ps1` ora usa `[System.IO.File]::WriteAllText($tempYaml, $yamlContent, [System.Text.UTF8Encoding]::new($false))` per scrivere YAML senza BOM, compatibile con PowerShell 5 (che non ha `-NoBOM`) e PowerShell 7.
+- **Commit `461d954` — Fix ACA: env vars mancanti.** Aggiunte al deploy script le env var dello scheduling show (`SHOW_PRESHOW_MINUTES`, `SHOW_INTERVAL_MINUTES`, `SHOW_TURNAROUND_MINUTES`) e `PENDING_ORDER_MAX_AGE_MINUTES` che mancavano nel manifest YAML del backend e del seeder.
+- **Commit `61e8aa7` — Show passati disabilitati + soglia acquisto configurabile.** `SeatHoldService.ValidateShowNotLockedAsync()` blocca acquisti se `nowUtc > startAtUtc + ShowPurchaseLockMinutes`. Frontend: bottoni passati disabilitati con stile grigio e `cursor: not-allowed`. Nuova colonna `PlatformSettings.ShowPurchaseLockMinutes` configurabile da admin settings.
+- **Commit `4b68f03` — Stripe checkout con carrello itemizzato.** Ogni biglietto è un line item separato su Stripe: nome `{Film} - {Settore} F{Fila} P{Numero}`, descrizione `{Categoria} | {data}`. Pagamento misto carta/credito distribuito proporzionalmente.
+- **Commit `ab2db2b` — Scheduling dinamico basato su durata film.** Rimosso `GetDailySlots` con slot fissi, sostituito con loop iterativo `durata_film + preshow + interval + turnaround`. Parametri configurabili via env var. Fix bug `TimeOnly` wrap-around a mezzanotte con `DateTime`. Planner: show non pubblici in viola.
+- **Commit `366e817` — Docs: allineata documentazione seeder.** `README.md` seeder, tutorial deploy ACA senza CI/CD e tutorial debug containerizzato aggiornati con scheduling dinamico, env var show e comportamento `IsPublished`/`PublishAtUtc`.
+
+---
+
 ## 2026-06-03
 
 ### Fixed - Toggle "Continua a leggere..." duplicava il primo paragrafo nelle card cinema

@@ -61,7 +61,7 @@ Portare CineBase a uno stato in cui:
 | FASE 12.7 - Hardening contratto UTC date/time | **Completata** | Implementato hardening UTC trasversale con helper condiviso, converter JSON UTC esplicito, rimozione dei `ToUniversalTime()` ambigui nei punti sensibili e riallineamento del parsing frontend. Copertura aggiornata su programmazione e settings; verifica finale inclusa nella suite backend **632/632 PASS** |
 | FASE 12.8 - Hotfix lifecycle film Step A | **Completata** | Introdotta la promozione automatica `InArrivo -> InCartellone` alla `DataRilascio` con servizio dedicato, hosted service periodico ed esecuzione post-bootstrap. `DataRilascio` preservata, nessuna migration DB richiesta, test lifecycle aggiornati e inclusi nella suite backend **632/632 PASS** |
 | FASE 12.9 - Lifecycle completo film/show e publish differito | **Completata** | Implementati show non pubblici con `IsPublished`/`PublishAtUtc`, auto-publish/manual publish, `includeHidden` per il backoffice, autenticazione di `/shows/occupancy`, blocchi checkout su show non pubblici, seeder senza `DateOnly.MinValue`, migration `AddShowPublicationFields` e allineamento frontend admin/dashboard. Validazione automatica inclusa nella suite backend **632/632 PASS** |
-| FASE 13 - Test e verifica finale ACA | **Da avviare** | Deploy e validazione su Azure Container Apps delle FASI 12.7, 12.8 e 12.9: smoke UTC/lifecycle/publish, verifiche E2E, resilienza, persistenza, osservabilità e checklist finale |
+| FASE 13 - Test e verifica finale ACA | **Completata** | Test manuali su Azure ACA completati con esito positivo: tutte le funzionalità (UTC/lifecycle/publish, programmazione, login, checkout, OAuth, email, Stripe) verificate e funzionanti. Iterazione 6 chiusa. |
 
 ---
 
@@ -1559,6 +1559,15 @@ Consolidare il deployment su Azure Container Apps con una batteria di verifiche 
 | F13-9 | Restart MariaDB | Persistenza confermata, backend riconnesso |
 | F13-10 | Riesecuzione seeder job | Nessuna corruzione o duplicazione incoerente |
 | F13-11 | Verifica Log Analytics e log stream | Evidenze operative disponibili |
+
+## Esito
+
+- Test manuali eseguiti su Azure Container Apps (ACA) con esito positivo su tutte le funzionalità dell'applicazione.
+- Verificato il corretto funzionamento del lifecycle film `InArrivo -> InCartellone`, degli show non pubblici con `IsPublished`/`PublishAtUtc`, dell'auto-publish e del blocco checkout per show nascosti.
+- Verificata la persistenza dei dati DB e media uploads attraverso restart delle container app.
+- Verificato l'hardening contratto UTC su programmazione, impostazioni e frontend.
+- Verificati i flussi email reali, provider OAuth (Google/Microsoft), pagamenti Stripe test mode, webhook e checkout.
+- L'iterazione 6 è dichiarata completata.
 
 ---
 
