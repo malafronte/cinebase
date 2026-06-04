@@ -63,9 +63,9 @@ Al 2026-06-02, il nostro ACR `crcinebaseaca` (SKU Basic) riporta:
 | Storage incluso (Basic) | 10 GB |
 | Percentuale usata | 12% |
 | Repository | 4 (`filmapi`, `cinebase-web`, `cinebase-seeder`, `cinebase-redirect`) |
-| Tag totali | ~17 (3 `latest` + 14 `dev-*` su `cinebase-web`) |
+| Tag totali | ~17 (tag timestamp `yyyyMMddHHmmss` + eventuali `latest` residui) |
 
-Con 14 tag `dev-*` su `cinebase-web`, lo spazio effettivamente consumato è di circa 300-400 MB — non 4+ GB come si potrebbe pensare moltiplicando 14 × 300 MB.
+Con diversi tag timestamp su `cinebase-web`, lo spazio effettivamente consumato è di circa 300-400 MB — non 4+ GB come si potrebbe pensare moltiplicando il numero di tag per la dimensione dell'immagine.
 
 ---
 
@@ -114,9 +114,8 @@ Nella pratica, con il nostro flusso di deploy attuale, siamo lontani anni dal sa
 
 | Tag | Quanti tenerne | Per quanto | Perché |
 |---|---|---|---|
-| `latest` | 1 | Sempre | È il tag usato dalle container app ACA per il deploy corrente |
-| `dev-*` (datati) | 3-5 | Rolling | Servono per rollback rapido se un deploy introduce un bug |
-| Altri tag semantici | 1 per versione | Finché la versione è in produzione | Tracciabilità |
+| Timestamp `yyyyMMddHHmmss` | 3-5 | Rolling | Ogni deploy produce un tag univoco. Servono per rollback rapido se un deploy introduce un bug |
+| `latest` | 0 | — | **Non più usato.** Il workflow corrente usa sempre tag timestamp; `latest` è un residuo dei primi deploy |
 
 ### 4.2 Perché non serve tenere tutto
 
@@ -131,13 +130,13 @@ Nella pratica, con il nostro flusso di deploy attuale, siamo lontani anni dal sa
 ┌─────────────────────────────────────────────────────────┐
 │  Tag da MANTENERE                                        │
 │                                                          │
-│  ✓ latest (sempre)                                       │
-│  ✓ Ultimi 3 tag dev-* (per rollback)                    │
+│  ✓ Ultimi 3-5 tag timestamp (per rollback)              │
 │                                                          │
 ├─────────────────────────────────────────────────────────┤
 │  Tag da ELIMINARE                                        │
 │                                                          │
-│  ✗ Tag dev-* più vecchi del terzultimo                  │
+│  ✗ Tag timestamp più vecchi del quintultimo             │
+│  ✗ Tag latest (non più in uso)                          │
 │  ✗ Tag untagged (immagini senza tag, residui di build)  │
 │                                                          │
 └─────────────────────────────────────────────────────────┘
@@ -150,7 +149,7 @@ Nella pratica, con il nostro flusso di deploy attuale, siamo lontani anni dal sa
 | Storage > 5 GB (50%) | Pulizia manuale dei tag vecchi |
 | Storage > 8 GB (80%) | Pulizia urgente + eventuale upgrade SKU |
 | Dopo ogni 10 deploy | Revisione tag (opzionale, buona pratica) |
-| Prima di un cambio di strategia di tagging | Pulizia completa dei `dev-*` |
+| Prima di un cambio di strategia di tagging | Pulizia completa dei tag vecchi |
 
 ---
 
@@ -181,10 +180,10 @@ az acr manifest show --name $ACR --repository cinebase-web --tag latest
 
 ```powershell
 # Eliminare un singolo tag
-az acr repository delete --name $ACR --repository cinebase-web --tag dev-20260601161202 --yes
+az acr repository delete --name $ACR --repository cinebase-web --tag 20260601161202 --yes
 
 # Eliminare più tag insieme (PowerShell)
-$oldTags = @("dev-20260601161202", "dev-20260601161908", "dev-20260601170013")
+$oldTags = @("20260601161202", "20260601161908", "20260601170013")
 foreach ($tag in $oldTags) {
     Write-Host "Eliminazione: cinebase-web:$tag"
     az acr repository delete --name $ACR --repository cinebase-web --tag $tag --yes
@@ -198,17 +197,17 @@ Il comando `acr purge` gira come task ACR e permette di esprimere regole dichiar
 ```powershell
 # ANTEPRIMA (--dry-run): mostra cosa verrebbe eliminato senza eliminare
 az acr run --registry $ACR --cmd `
-  "acr purge --filter 'cinebase-web:dev-.*' --ago 30d --keep 3 --untagged --dry-run" `
+  "acr purge --filter 'cinebase-web:.*' --ago 30d --keep 5 --untagged --dry-run" `
   /dev/null
 
-# ESECUZIONE REALE: elimina i tag dev-* più vecchi di 30 giorni, tenendo gli ultimi 3
+# ESECUZIONE REALE: elimina i tag più vecchi di 30 giorni, tenendo gli ultimi 5
 az acr run --registry $ACR --cmd `
-  "acr purge --filter 'cinebase-web:dev-.*' --ago 30d --keep 3 --untagged" `
+  "acr purge --filter 'cinebase-web:.*' --ago 30d --keep 5 --untagged" `
   /dev/null
 
 # Pulizia di TUTTI i repository (mantieni ultimi 5 tag per ogni repo)
 az acr run --registry $ACR --cmd `
-  "acr purge --filter '.*:dev-.*' --ago 30d --keep 5 --untagged" `
+  "acr purge --filter '.*:.*' --ago 30d --keep 5 --untagged" `
   /dev/null
 ```
 
@@ -218,16 +217,17 @@ az acr run --registry $ACR --cmd `
 |---|---|
 | `--filter 'repo:regex'` | Filtra per repository e tag (regex sul nome del tag) |
 | `--ago 30d` | Elimina i tag più vecchi di 30 giorni |
-| `--keep 3` | Mantieni almeno gli ultimi 3 tag (per data di creazione) |
+| `--keep 5` | Mantieni almeno gli ultimi 5 tag (per data di creazione) |
 | `--untagged` | Elimina anche i manifest senza tag (residui di build) |
 | `--dry-run` | Solo anteprima, non elimina nulla |
 
 ### 5.4 Pulizia completa (reset totale di un repository)
 
 ```powershell
-# ELIMINA TUTTI i tag tranne latest da cinebase-web
-$allTags = az acr repository show-tags --name $ACR --repository cinebase-web --output tsv | Where-Object { $_ -ne "latest" }
-foreach ($tag in $allTags) {
+# ELIMINA TUTTI i tag tranne gli ultimi 5 da cinebase-web
+$allTags = az acr repository show-tags --name $ACR --repository cinebase-web --output tsv | Sort-Object -Descending
+$toDelete = $allTags | Select-Object -Skip 5
+foreach ($tag in $toDelete) {
     Write-Host "Eliminazione: cinebase-web:$tag"
     az acr repository delete --name $ACR --repository cinebase-web --tag $tag --yes
 }
@@ -238,24 +238,25 @@ foreach ($tag in $allTags) {
 ### 5.5 Script di pulizia automatizzato
 
 ```powershell
-# Script riutilizzabile: mantiene latest + ultimi N tag dev-*
+# Script riutilizzabile: mantiene ultimi N tag timestamp
 param(
     [string]$AcrName = "crcinebaseaca",
     [string]$Repository = "cinebase-web",
-    [int]$Keep = 3
+    [int]$Keep = 5
 )
 
 $allTags = az acr repository show-tags --name $AcrName --repository $Repository --output tsv
-$devTags = $allTags | Where-Object { $_ -match '^dev-' } | Sort-Object -Descending
+# Filtra solo tag con pattern yyyyMMddHHmmss (14 cifre)
+$timestampTags = $allTags | Where-Object { $_ -match '^\d{14}$' } | Sort-Object -Descending
 
-if ($devTags.Count -le $Keep) {
-    Write-Host "Solo $($devTags.Count) tag dev-* trovati. Nessuna pulizia necessaria (keep=$Keep)."
+if ($timestampTags.Count -le $Keep) {
+    Write-Host "Solo $($timestampTags.Count) tag timestamp trovati. Nessuna pulizia necessaria (keep=$Keep)."
     return
 }
 
-$toDelete = $devTags | Select-Object -Skip $Keep
+$toDelete = $timestampTags | Select-Object -Skip $Keep
 Write-Host "Repository: $Repository"
-Write-Host "Tag dev-* totali: $($devTags.Count)"
+Write-Host "Tag timestamp totali: $($timestampTags.Count)"
 Write-Host "Da mantenere: $Keep"
 Write-Host "Da eliminare: $($toDelete.Count)"
 
@@ -269,8 +270,8 @@ Write-Host "Completato."
 
 Uso:
 ```powershell
-# Mantieni ultimi 3 tag dev-* su cinebase-web
-.\cleanup-acr-tags.ps1 -Repository cinebase-web -Keep 3
+# Mantieni ultimi 5 tag su cinebase-web
+.\cleanup-acr-tags.ps1 -Repository cinebase-web -Keep 5
 
 # Dry-run (solo conteggio, non elimina)
 .\cleanup-acr-tags.ps1 -Repository cinebase-web -Keep 999
@@ -282,12 +283,13 @@ Uso:
 
 | Domanda | Risposta |
 |---|---|
-| Quanto costa tenere 14 tag `dev-*`? | ~€0 extra. I layer condivisi fanno sì che lo spazio aggiuntivo sia minimo. |
+| Quanto costa tenere diversi tag timestamp? | ~€0 extra. I layer condivisi fanno sì che lo spazio aggiuntivo sia minimo. |
 | Quanti tag servono per rollback? | 3-5 sono più che sufficienti. |
 | Quando preoccuparsi dello storage? | Oltre i 5 GB (50% della quota Basic). |
-| Qual è il comando per pulire? | `az acr run --registry crcinebaseaca --cmd "acr purge --filter 'cinebase-web:dev-.*' --ago 30d --keep 3 --untagged" /dev/null` |
-| La pulizia è urgente? | No. Siamo all'12% della quota con crescita lenta. |
+| Qual è il comando per pulire? | `az acr run --registry crcinebaseaca --cmd "acr purge --filter 'cinebase-web:.*' --ago 30d --keep 5 --untagged" /dev/null` |
+| La pulizia è urgente? | No. Siamo al 12% della quota con crescita lenta. |
 | Serve fare l'upgrade a SKU Standard? | No. Basic basta finché restiamo sotto 10 GB e non ci serve geo-replicazione o retention policy automatica. |
+| I tag `latest` vanno ancora usati? | No. Il workflow corrente usa sempre tag timestamp (`yyyyMMddHHmmss`). I `latest` residui possono essere eliminati. |
 
 ---
 

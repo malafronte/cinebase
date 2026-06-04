@@ -6,6 +6,8 @@ Guida cronologica che ripercorre passo dopo passo il deployment effettivo di Cin
 > **Dominio:** `cinebase.it` (Aruba)
 > **Ambiente:** Azure Container Apps, sottoscrizione Azure for Students
 > **Region:** `italynorth`
+> 
+> **Nota sui tag immagine:** Questo documento storico riporta i comandi eseguiti con `:latest` perché è il tag usato durante i deploy iniziali (FASE 8-12). A partire da giugno 2026 il workflow usa sempre **tag timestamp** (`yyyyMMddHHmmss`). Per il workflow aggiornato, vedi `TutorialCicloSviluppoDeployACASenzaCICD.md` e `TutorialGestioneImmaginiACR.md`.
 
 ---
 

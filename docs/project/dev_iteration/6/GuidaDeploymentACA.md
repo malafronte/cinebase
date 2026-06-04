@@ -34,9 +34,9 @@ Storage Account:
   └── media-uploads (Azure Files, ReadWrite)
 
 ACR (crcinebaseaca*):
-  ├── filmapi:latest
-  ├── cinebase-web:latest
-  └── cinebase-seeder:latest
+  ├── filmapi:20260603202325
+  ├── cinebase-web:20260603105704
+  └── cinebase-seeder:<tag>
 ```
 
 ---
@@ -212,7 +212,7 @@ FilmAPI viene distribuito come **container app pubblica** accessibile via HTTPS.
 
 | Caratteristica | Valore |
 |---|---|
-| Immagine | `crcinebaseaca.azurecr.io/filmapi:latest` |
+| Immagine | `crcinebaseaca.azurecr.io/filmapi:<tag>` (tag timestamp `yyyyMMddHHmmss`) |
 | Ingress | Esterno, HTTP/HTTPS su porta 8080 |
 | Identity | Managed Identity `AcrPull` per pull da ACR |
 | Repliche | 1 (single-replica iniziale) |
@@ -334,7 +334,7 @@ Il seeder viene distribuito come **ACA Job** (non container app continua) con tr
 
 | Caratteristica | Valore |
 |---|---|
-| Immagine | `crcinebaseaca.azurecr.io/cinebase-seeder:latest` |
+| Immagine | `crcinebaseaca.azurecr.io/cinebase-seeder:<tag>` (tag timestamp `yyyyMMddHHmmss`) |
 | Tipo | ACA Job (Manuale) |
 | Timeout | 30 minuti (`replicaTimeout: 1800`) |
 | Retry | 1 (`replicaRetryLimit: 1`) |
@@ -425,7 +425,7 @@ Il frontend `cinebase-web` è un container app pubblica che serve l'app ASP.NET 
 | Ingress | HTTPS esterno |
 | Repliche | 1 (min/max) |
 | CPU / RAM | 0.5 vCPU / 1.0 GiB |
-| Immagine | `crcinebaseaca.azurecr.io/cinebase-web:latest` |
+| Immagine | `crcinebaseaca.azurecr.io/cinebase-web:<tag>` (tag timestamp `yyyyMMddHHmmss`) |
 | Dockerfile | `frontend/CineBase.Web/Dockerfile` |
 | ACR pull | Admin credentials |
 
@@ -655,9 +655,10 @@ az acr login --name $ACR_NAME
 az acr repository show-tags --name $ACR_NAME --repository filmapi
 
 # Se mancano, rebuild e push
-docker build -t filmapi:latest -f backend/FilmAPI/Dockerfile .
-docker tag filmapi:latest $ACR_LOGIN_SERVER/filmapi:latest
-docker push $ACR_LOGIN_SERVER/filmapi:latest
+$ts = (Get-Date -Format "yyyyMMddHHmmss")
+docker build -t filmapi:$ts -f backend/FilmAPI/Dockerfile .
+docker tag filmapi:$ts $ACR_LOGIN_SERVER/filmapi:$ts
+docker push $ACR_LOGIN_SERVER/filmapi:$ts
 ```
 
 ### Certificato HTTPS non emesso

@@ -62,7 +62,7 @@ backend/FilmAPI/
 
 ## Configurazione e avvio
 
-### `Program.cs` (351 righe)
+### `Program.cs` (408 righe)
 
 Il `Program.cs` segue una sequenza di bootstrap ben definita:
 
@@ -112,10 +112,26 @@ Il ruolo `CinemaStaff` è un ruolo con scope limitato: può gestire solo i cinem
 
 ## Rate limiting
 
-| Policy | Limite | Finestra | Applicato a |
-|---|---|---|---|
-| `LoginRateLimit` | 10 richieste | 60 secondi | `POST /api/auth/login` |
-| `ForgotPasswordRateLimit` | 3 richieste | 300 secondi | `POST /api/auth/forgot-password`, resend verifica email |
+### Architettura
+
+Il rate limiter usa **`builder.Configuration`** (non `Environment.GetEnvironmentVariable` diretto) per permettere override per-test senza mutare stato globale. La configurazione è centralizzata in `Program.cs` con due policy:
+
+| Policy | Algoritmo | Partition | Limite | Finestra | Segmenti | Endpoint |
+|---|---|---|---|---|---|---|
+| `LoginRateLimit` | SlidingWindow | `{IP}|{SHA256(email)}` | 10 tentativi | 60s | 4 (15s) | `POST /api/auth/login` |
+| `ForgotPasswordRateLimit` | FixedWindow | `{IP}|{SHA256(email)}` | 3 tentativi | 300s | — | `POST /api/auth/forgot-password`, resend verifica email |
+
+### Dettagli implementativi
+
+- **Partition composita**: l'email è estratta dal body JSON da un middleware asincrono (`ReadToEndAsync`) prima di `UseRateLimiter()`. Email diverse sullo stesso IP = contatori indipendenti.
+- **IP reale** da header `X-Forwarded-For` (primo IP), fallback `connection.RemoteIpAddress`.
+- **Fallback anonimo**: se il body non ha campo `email`, partition `{IP}|__anon__` con limiti ridotti (5 login, 1 forgot).
+- **Risposta 429**: JSON `{"message":"Troppi tentativi..."}` con header `Retry-After` dinamico da `MetadataName.RetryAfter`.
+- **Configurazione**: variabili `LOGIN_RATE_LIMIT_PERMITS`, `LOGIN_RATE_LIMIT_WINDOW_SECONDS`, `FORGOT_PASSWORD_RATE_LIMIT_PERMITS`, `FORGOT_PASSWORD_RATE_LIMIT_WINDOW_SECONDS`.
+
+### Test (639 test totali)
+
+7 test case dedicati in `RateLimiterIntegrationTests.cs` coprono tutti gli scenari (RL1-RL7). Usano `TightRateLimitWebApplicationFactory` (derivata da `CustomWebApplicationFactory`, non-`sealed`) con configurazione in-memory per evitare interferenze tra classi di test parallele.
 
 ## Serializzazione JSON
 
@@ -129,4 +145,4 @@ Tutti i `DateTime` sono serializzati in formato UTC. Due converter personalizzat
 
 ## Test
 
-Il progetto di test (`tests/backend/FilmAPI.Tests`) contiene **632 test** (xUnit) che coprono l'intera API, con test di integrazione che usano un database in-memory o un MariaDB dedicato.
+Il progetto di test (`tests/backend/FilmAPI.Tests`) contiene **639 test** (xUnit) che coprono l'intera API, con test di integrazione che usano un database in-memory o un MariaDB dedicato.

@@ -294,37 +294,49 @@ docker compose --env-file ".env.docker.example" stop
 
 ## 9. Step 4: Build Immagini Docker Per ACA
 
+**Punto importante:** ogni build riceve un tag timestamp univoco (`yyyyMMddHHmmss`) invece di usare solo `latest`. Questo permette di:
+- tracciare esattamente quale versione è in esecuzione;
+- fare rollback a una versione specifica senza ambiguità;
+- identificare l'età di ciascuna immagine nell'ACR (la pulizia retention usa questi tag).
+
 ### 9.1 Solo backend modificato
 
 ```powershell
-docker build -t crcinebaseaca.azurecr.io/filmapi:latest -f backend/FilmAPI/Dockerfile .
+$ts = (Get-Date -Format "yyyyMMddHHmmss")
+docker build -t filmapi:$ts -f backend/FilmAPI/Dockerfile .
+docker tag filmapi:$ts crcinebaseaca.azurecr.io/filmapi:$ts
 ```
 
 ### 9.2 Solo frontend modificato
 
 ```powershell
-docker build -t crcinebaseaca.azurecr.io/cinebase-web:latest -f frontend/CineBase.Web/Dockerfile .
+$ts = (Get-Date -Format "yyyyMMddHHmmss")
+docker build -t cinebase-web:$ts -f frontend/CineBase.Web/Dockerfile .
+docker tag cinebase-web:$ts crcinebaseaca.azurecr.io/cinebase-web:$ts
 ```
 
 ### 9.3 Entrambi modificati
 
 ```powershell
-docker build -t crcinebaseaca.azurecr.io/filmapi:latest -f backend/FilmAPI/Dockerfile .
-docker build -t crcinebaseaca.azurecr.io/cinebase-web:latest -f frontend/CineBase.Web/Dockerfile .
+$ts = (Get-Date -Format "yyyyMMddHHmmss")
+docker build -t filmapi:$ts -f backend/FilmAPI/Dockerfile .
+docker build -t cinebase-web:$ts -f frontend/CineBase.Web/Dockerfile .
+docker tag filmapi:$ts crcinebaseaca.azurecr.io/filmapi:$ts
+docker tag cinebase-web:$ts crcinebaseaca.azurecr.io/cinebase-web:$ts
 ```
 
 ### 9.4 Verifica immagine costruita
 
 ```powershell
-# Dimensione e tag
-docker images crcinebaseaca.azurecr.io/filmapi:latest
-docker images crcinebaseaca.azurecr.io/cinebase-web:latest
+# Dimensione e tag (sostituire $ts con il timestamp reale)
+docker images crcinebaseaca.azurecr.io/filmapi:$ts
+docker images crcinebaseaca.azurecr.io/cinebase-web:$ts
 
 # Ispezione rapida
-docker image inspect crcinebaseaca.azurecr.io/filmapi:latest --format "{{.Size}} bytes, {{.Config.User}}"
+docker image inspect crcinebaseaca.azurecr.io/filmapi:$ts --format "{{.Size}} bytes, {{.Config.User}}"
 # → es. 285123456 bytes, 1654
 
-docker image inspect crcinebaseaca.azurecr.io/cinebase-web:latest --format "{{.Size}} bytes, {{.Config.User}}"
+docker image inspect crcinebaseaca.azurecr.io/cinebase-web:$ts --format "{{.Size}} bytes, {{.Config.User}}"
 # → es. 210987654 bytes, 1654
 ```
 
@@ -349,19 +361,20 @@ docker login crcinebaseaca.azurecr.io -u crcinebaseaca -p $ACR_PASSWORD
 
 ```powershell
 # Solo backend
-docker push crcinebaseaca.azurecr.io/filmapi:latest
+docker push crcinebaseaca.azurecr.io/filmapi:$ts
 
 # Solo frontend
-docker push crcinebaseaca.azurecr.io/cinebase-web:latest
+docker push crcinebaseaca.azurecr.io/cinebase-web:$ts
 
 # Entrambi
-docker push crcinebaseaca.azurecr.io/filmapi:latest
-docker push crcinebaseaca.azurecr.io/cinebase-web:latest
+docker push crcinebaseaca.azurecr.io/filmapi:$ts
+docker push crcinebaseaca.azurecr.io/cinebase-web:$ts
 ```
 
 ### 10.3 Verifica push
 
 ```powershell
+# Lista tag (ordinati alfabeticamente — gli ultimi in fondo)
 az acr repository show-tags --name crcinebaseaca --repository filmapi --output table
 az acr repository show-tags --name crcinebaseaca --repository cinebase-web --output table
 
@@ -382,15 +395,22 @@ Questo è il percorso più veloce quando non ci sono modifiche alle env var o ai
 $RG = "rg-cinebase-aca"
 
 # Aggiorna solo backend
-az containerapp update --name filmapi --resource-group $RG --image crcinebaseaca.azurecr.io/filmapi:latest
+az containerapp update --name filmapi --resource-group $RG --image crcinebaseaca.azurecr.io/filmapi:$ts
 
 # Aggiorna solo frontend
-az containerapp update --name cinebase-web --resource-group $RG --image crcinebaseaca.azurecr.io/cinebase-web:latest
+az containerapp update --name cinebase-web --resource-group $RG --image crcinebaseaca.azurecr.io/cinebase-web:$ts
 
 # Oppure entrambi
-az containerapp update --name filmapi --resource-group $RG --image crcinebaseaca.azurecr.io/filmapi:latest
-az containerapp update --name cinebase-web --resource-group $RG --image crcinebaseaca.azurecr.io/cinebase-web:latest
+az containerapp update --name filmapi --resource-group $RG --image crcinebaseaca.azurecr.io/filmapi:$ts
+az containerapp update --name cinebase-web --resource-group $RG --image crcinebaseaca.azurecr.io/cinebase-web:$ts
 ```
+
+Punto importante: il tag `$ts` (timestamp `yyyyMMddHHmmss`) identifica **univocamente** l'immagine nel registry. Questo permette di:
+- sapere esattamente quale versione è attiva su ogni container app;
+- fare rollback a una revisione precedente specificandone il tag;
+- pulire tag vecchi dall'ACR senza ambiguità (v. `TutorialGestioneImmaginiACR.md`).
+
+Se si usa lo script IaC (`20-deploy-filmapi.ps1` o `40-deploy-frontend.ps1`), il timestamp viene generato automaticamente (salvo il caso in cui `$IMAGE_TAG = "latest"` in `00-variables.ps1`).
 
 ### 11.2 Opzione B: deploy completo con script IaC
 
@@ -544,16 +564,16 @@ npm --prefix frontend/CineBase.Web run build:assets
 # 3. Test browser
 npm --prefix frontend/CineBase.Web run test:browser
 
-# 4. Build immagine
-docker build -t crcinebaseaca.azurecr.io/cinebase-web:latest -f frontend/CineBase.Web/Dockerfile .
+# 4. Build, tag e push
+$ts = (Get-Date -Format "yyyyMMddHHmmss")
+docker build -t cinebase-web:$ts -f frontend/CineBase.Web/Dockerfile .
+docker tag cinebase-web:$ts crcinebaseaca.azurecr.io/cinebase-web:$ts
+docker push crcinebaseaca.azurecr.io/cinebase-web:$ts
 
-# 5. Push
-docker push crcinebaseaca.azurecr.io/cinebase-web:latest
+# 5. Deploy
+az containerapp update --name cinebase-web --resource-group rg-cinebase-aca --image crcinebaseaca.azurecr.io/cinebase-web:$ts
 
-# 6. Deploy
-az containerapp update --name cinebase-web --resource-group rg-cinebase-aca --image crcinebaseaca.azurecr.io/cinebase-web:latest
-
-# 7. Verifica
+# 6. Verifica
 curl -s https://www.cinebase.it/healthz
 # → {"status":"ok"}
 ```
@@ -572,16 +592,16 @@ docker compose --env-file ".env.docker.example" up -d --build
 curl http://localhost:5000/api/health/ready
 docker compose --env-file ".env.docker.example" down
 
-# 4. Build immagine
-docker build -t crcinebaseaca.azurecr.io/filmapi:latest -f backend/FilmAPI/Dockerfile .
+# 4. Build, tag e push
+$ts = (Get-Date -Format "yyyyMMddHHmmss")
+docker build -t filmapi:$ts -f backend/FilmAPI/Dockerfile .
+docker tag filmapi:$ts crcinebaseaca.azurecr.io/filmapi:$ts
+docker push crcinebaseaca.azurecr.io/filmapi:$ts
 
-# 5. Push
-docker push crcinebaseaca.azurecr.io/filmapi:latest
+# 5. Deploy
+az containerapp update --name filmapi --resource-group rg-cinebase-aca --image crcinebaseaca.azurecr.io/filmapi:$ts
 
-# 6. Deploy
-az containerapp update --name filmapi --resource-group rg-cinebase-aca --image crcinebaseaca.azurecr.io/filmapi:latest
-
-# 7. Verifica
+# 6. Verifica
 curl -s https://api.cinebase.it/api/health/ready
 # → {"status":"ok"}
 ```
@@ -607,19 +627,20 @@ docker compose --env-file ".env.docker.example" ps --all
 # ... verifiche smoke ...
 docker compose --env-file ".env.docker.example" down
 
-# 5. Build immagini
-docker build -t crcinebaseaca.azurecr.io/filmapi:latest -f backend/FilmAPI/Dockerfile .
-docker build -t crcinebaseaca.azurecr.io/cinebase-web:latest -f frontend/CineBase.Web/Dockerfile .
+# 5. Build, tag e push
+$ts = (Get-Date -Format "yyyyMMddHHmmss")
+docker build -t filmapi:$ts -f backend/FilmAPI/Dockerfile .
+docker build -t cinebase-web:$ts -f frontend/CineBase.Web/Dockerfile .
+docker tag filmapi:$ts crcinebaseaca.azurecr.io/filmapi:$ts
+docker tag cinebase-web:$ts crcinebaseaca.azurecr.io/cinebase-web:$ts
+docker push crcinebaseaca.azurecr.io/filmapi:$ts
+docker push crcinebaseaca.azurecr.io/cinebase-web:$ts
 
-# 6. Push
-docker push crcinebaseaca.azurecr.io/filmapi:latest
-docker push crcinebaseaca.azurecr.io/cinebase-web:latest
+# 6. Deploy
+az containerapp update --name filmapi --resource-group rg-cinebase-aca --image crcinebaseaca.azurecr.io/filmapi:$ts
+az containerapp update --name cinebase-web --resource-group rg-cinebase-aca --image crcinebaseaca.azurecr.io/cinebase-web:$ts
 
-# 7. Deploy
-az containerapp update --name filmapi --resource-group rg-cinebase-aca --image crcinebaseaca.azurecr.io/filmapi:latest
-az containerapp update --name cinebase-web --resource-group rg-cinebase-aca --image crcinebaseaca.azurecr.io/cinebase-web:latest
-
-# 8. Verifica
+# 7. Verifica
 curl -s https://api.cinebase.it/api/health/ready
 curl -s https://www.cinebase.it/healthz
 ```
@@ -641,8 +662,10 @@ curl -s https://www.cinebase.it/healthz
 docker compose --env-file ".env.docker.example" up -d --build
 
 # 6. Build, push, e deploy via script (non via update singolo)
-docker build -t crcinebaseaca.azurecr.io/filmapi:latest -f backend/FilmAPI/Dockerfile .
-docker push crcinebaseaca.azurecr.io/filmapi:latest
+$ts = (Get-Date -Format "yyyyMMddHHmmss")
+docker build -t filmapi:$ts -f backend/FilmAPI/Dockerfile .
+docker tag filmapi:$ts crcinebaseaca.azurecr.io/filmapi:$ts
+docker push crcinebaseaca.azurecr.io/filmapi:$ts
 . .\infra\azure\aca\00-variables.ps1
 .\infra\azure\aca\20-deploy-filmapi.ps1 -SkipConfirmation
 
@@ -690,11 +713,13 @@ curl -s http://localhost:5000/api/films?pageSize=1
 docker compose --env-file ".env.docker.example" down
 
 # 6. Build e push immagine backend (la migration è dentro la DLL)
-docker build -t crcinebaseaca.azurecr.io/filmapi:latest -f backend/FilmAPI/Dockerfile .
-docker push crcinebaseaca.azurecr.io/filmapi:latest
+$ts = (Get-Date -Format "yyyyMMddHHmmss")
+docker build -t filmapi:$ts -f backend/FilmAPI/Dockerfile .
+docker tag filmapi:$ts crcinebaseaca.azurecr.io/filmapi:$ts
+docker push crcinebaseaca.azurecr.io/filmapi:$ts
 
 # 7. Deploy ACA — il backend all'avvio eseguirà MigrateAsync() sul DB esistente
-az containerapp update --name filmapi --resource-group rg-cinebase-aca --image crcinebaseaca.azurecr.io/filmapi:latest
+az containerapp update --name filmapi --resource-group rg-cinebase-aca --image crcinebaseaca.azurecr.io/filmapi:$ts
 
 # 8. Monitora i log per verificare che la migration sia stata applicata
 Start-Sleep -Seconds 20
@@ -740,8 +765,10 @@ curl -s http://localhost:5000/api/films?pageSize=1
 docker compose --env-file ".env.docker.example" down
 
 # 7. Build e push SOLO immagine seeder (lo snapshot è dentro l'immagine seeder)
-docker build -t crcinebaseaca.azurecr.io/cinebase-seeder:latest -f backend/scripts/FilmApiSeeder/Dockerfile .
-docker push crcinebaseaca.azurecr.io/cinebase-seeder:latest
+$ts = (Get-Date -Format "yyyyMMddHHmmss")
+docker build -t cinebase-seeder:$ts -f backend/scripts/FilmApiSeeder/Dockerfile .
+docker tag cinebase-seeder:$ts crcinebaseaca.azurecr.io/cinebase-seeder:$ts
+docker push crcinebaseaca.azurecr.io/cinebase-seeder:$ts
 
 # NOTA: l'immagine backend (filmapi) NON va ricostruita se il codice C# non è cambiato.
 # I poster statici serviti dal backend sono già dentro l'immagine seeder e vengono
@@ -751,11 +778,13 @@ docker push crcinebaseaca.azurecr.io/cinebase-seeder:latest
 # - se lo snapshot ha solo dati JSON modificati: basta ricostruire il seeder
 
 # 8. Se necessario (nuovi poster), rebuild backend
-docker build -t crcinebaseaca.azurecr.io/filmapi:latest -f backend/FilmAPI/Dockerfile .
-docker push crcinebaseaca.azurecr.io/filmapi:latest
+$ts = (Get-Date -Format "yyyyMMddHHmmss")
+docker build -t filmapi:$ts -f backend/FilmAPI/Dockerfile .
+docker tag filmapi:$ts crcinebaseaca.azurecr.io/filmapi:$ts
+docker push crcinebaseaca.azurecr.io/filmapi:$ts
 
 # 9. Deploy ACA: aggiorna backend (se ricostruito) + riseeda il catalogo
-az containerapp update --name filmapi --resource-group rg-cinebase-aca --image crcinebaseaca.azurecr.io/filmapi:latest
+az containerapp update --name filmapi --resource-group rg-cinebase-aca --image crcinebaseaca.azurecr.io/filmapi:$ts
 
 # 10. Eseguire il job seeder su ACA con reset completo
 az containerapp job start --name filmapi-seeder --resource-group rg-cinebase-aca --args "--reset-all --force"
@@ -805,13 +834,16 @@ docker compose --env-file ".env.docker.example" down -v --remove-orphans
 #    - filmapi (perché il seeder ha ProjectReference → FilmAPI, e il codice di FilmAPI
 #      potrebbe essere cambiato se il seeder tocca servizi/entità condivise)
 #    - cinebase-seeder (il seeder stesso)
-docker build -t crcinebaseaca.azurecr.io/filmapi:latest -f backend/FilmAPI/Dockerfile .
-docker build -t crcinebaseaca.azurecr.io/cinebase-seeder:latest -f backend/scripts/FilmApiSeeder/Dockerfile .
-docker push crcinebaseaca.azurecr.io/filmapi:latest
-docker push crcinebaseaca.azurecr.io/cinebase-seeder:latest
+$ts = (Get-Date -Format "yyyyMMddHHmmss")
+docker build -t filmapi:$ts -f backend/FilmAPI/Dockerfile .
+docker build -t cinebase-seeder:$ts -f backend/scripts/FilmApiSeeder/Dockerfile .
+docker tag filmapi:$ts crcinebaseaca.azurecr.io/filmapi:$ts
+docker tag cinebase-seeder:$ts crcinebaseaca.azurecr.io/cinebase-seeder:$ts
+docker push crcinebaseaca.azurecr.io/filmapi:$ts
+docker push crcinebaseaca.azurecr.io/cinebase-seeder:$ts
 
 # 7. Deploy ACA: aggiorna backend e riseeda
-az containerapp update --name filmapi --resource-group rg-cinebase-aca --image crcinebaseaca.azurecr.io/filmapi:latest
+az containerapp update --name filmapi --resource-group rg-cinebase-aca --image crcinebaseaca.azurecr.io/filmapi:$ts
 az containerapp job start --name filmapi-seeder --resource-group rg-cinebase-aca --args "--reset-all --force"
 
 # 8. Monitora
@@ -917,17 +949,19 @@ Se il codice del seeder è stato modificato, ricostruire e pushare l'immagine:
 
 ```powershell
 # Build immagine seeder
-docker build -t crcinebaseaca.azurecr.io/cinebase-seeder:latest -f backend/scripts/FilmApiSeeder/Dockerfile .
+$ts = (Get-Date -Format "yyyyMMddHHmmss")
+docker build -t cinebase-seeder:$ts -f backend/scripts/FilmApiSeeder/Dockerfile .
 
 # Push su ACR
 az acr login --name crcinebaseaca
-docker push crcinebaseaca.azurecr.io/cinebase-seeder:latest
+docker tag cinebase-seeder:$ts crcinebaseaca.azurecr.io/cinebase-seeder:$ts
+docker push crcinebaseaca.azurecr.io/cinebase-seeder:$ts
 
 # Verifica
 az acr repository show-tags --name crcinebaseaca --repository cinebase-seeder --output table
 ```
 
-Il job ACA usa il tag `latest`, quindi la nuova immagine sarà usata alla prossima esecuzione senza bisogno di redeploy del job.
+Il job ACA usa l'ultima immagine disponibile tramite il tag timestamp. Se l'immagine è stata pushatta dopo l'ultimo deploy dello script IaC, eseguire manualmente `az containerapp job start`.
 
 ### 13.11 Seed completo da data specifica
 
@@ -969,11 +1003,13 @@ curl -s http://localhost:5000/api/health/ready
 docker compose --env-file ".env.docker.example" down
 
 # === BUILD E PUSH ===
-docker build -t crcinebaseaca.azurecr.io/filmapi:latest -f backend/FilmAPI/Dockerfile .
-docker push crcinebaseaca.azurecr.io/filmapi:latest
+$ts = (Get-Date -Format "yyyyMMddHHmmss")
+docker build -t filmapi:$ts -f backend/FilmAPI/Dockerfile .
+docker tag filmapi:$ts crcinebaseaca.azurecr.io/filmapi:$ts
+docker push crcinebaseaca.azurecr.io/filmapi:$ts
 
 # === DEPLOY ACA ===
-az containerapp update --name filmapi --resource-group rg-cinebase-aca --image crcinebaseaca.azurecr.io/filmapi:latest
+az containerapp update --name filmapi --resource-group rg-cinebase-aca --image crcinebaseaca.azurecr.io/filmapi:$ts
 
 # === VERIFICA ===
 Start-Sleep -Seconds 15
@@ -990,11 +1026,13 @@ dotnet build frontend/CineBase.Web/CineBase.Web.csproj --no-restore
 npm --prefix frontend/CineBase.Web run test:browser
 
 # === BUILD E PUSH ===
-docker build -t crcinebaseaca.azurecr.io/cinebase-web:latest -f frontend/CineBase.Web/Dockerfile .
-docker push crcinebaseaca.azurecr.io/cinebase-web:latest
+$ts = (Get-Date -Format "yyyyMMddHHmmss")
+docker build -t cinebase-web:$ts -f frontend/CineBase.Web/Dockerfile .
+docker tag cinebase-web:$ts crcinebaseaca.azurecr.io/cinebase-web:$ts
+docker push crcinebaseaca.azurecr.io/cinebase-web:$ts
 
 # === DEPLOY ACA ===
-az containerapp update --name cinebase-web --resource-group rg-cinebase-aca --image crcinebaseaca.azurecr.io/cinebase-web:latest
+az containerapp update --name cinebase-web --resource-group rg-cinebase-aca --image crcinebaseaca.azurecr.io/cinebase-web:$ts
 
 # === VERIFICA ===
 Start-Sleep -Seconds 10
@@ -1012,14 +1050,17 @@ npm --prefix frontend/CineBase.Web run build:assets
 npm --prefix frontend/CineBase.Web run test:browser
 
 # === BUILD E PUSH ===
-docker build -t crcinebaseaca.azurecr.io/filmapi:latest -f backend/FilmAPI/Dockerfile .
-docker build -t crcinebaseaca.azurecr.io/cinebase-web:latest -f frontend/CineBase.Web/Dockerfile .
-docker push crcinebaseaca.azurecr.io/filmapi:latest
-docker push crcinebaseaca.azurecr.io/cinebase-web:latest
+$ts = (Get-Date -Format "yyyyMMddHHmmss")
+docker build -t filmapi:$ts -f backend/FilmAPI/Dockerfile .
+docker build -t cinebase-web:$ts -f frontend/CineBase.Web/Dockerfile .
+docker tag filmapi:$ts crcinebaseaca.azurecr.io/filmapi:$ts
+docker tag cinebase-web:$ts crcinebaseaca.azurecr.io/cinebase-web:$ts
+docker push crcinebaseaca.azurecr.io/filmapi:$ts
+docker push crcinebaseaca.azurecr.io/cinebase-web:$ts
 
 # === DEPLOY ACA ===
-az containerapp update --name filmapi --resource-group rg-cinebase-aca --image crcinebaseaca.azurecr.io/filmapi:latest
-az containerapp update --name cinebase-web --resource-group rg-cinebase-aca --image crcinebaseaca.azurecr.io/cinebase-web:latest
+az containerapp update --name filmapi --resource-group rg-cinebase-aca --image crcinebaseaca.azurecr.io/filmapi:$ts
+az containerapp update --name cinebase-web --resource-group rg-cinebase-aca --image crcinebaseaca.azurecr.io/cinebase-web:$ts
 
 # === VERIFICA ===
 Start-Sleep -Seconds 20

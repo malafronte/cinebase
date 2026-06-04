@@ -169,8 +169,80 @@ Gli endpoint sensibili (`/auth/refresh`, `/auth/logout`) verificano l'header `Or
 
 ### Rate Limiting
 
-- **Login**: 10 richieste per IP ogni 60 secondi
-- **Forgot Password**: 3 richieste per IP ogni 300 secondi
+Il rate limiter per gli endpoint di autenticazione usa una **partition composita** `{IP}|{SHA256(email)}` per distinguere utenti diversi dietro lo stesso IP (proxy aziendale, NAT). L'email viene estratta dal body JSON da un middleware asincrono prima di `UseRateLimiter()` e salvata in `HttpContext.Items["RateLimitEmail"]`.
+
+#### Richiesta con email
+
+| Policy | Algoritmo | Limite | Finestra | Segmenti |
+|---|---|---|---|---|
+| `LoginRateLimit` | SlidingWindow | 10 tentativi | 60 secondi | 4 (15s ciascuno) |
+| `ForgotPasswordRateLimit` | FixedWindow | 3 tentativi | 300 secondi | — |
+
+- **Login**: `SlidingWindowLimiter` con 4 segmenti — i permessi si rigenerano gradualmente ogni 15s, evitando l'effetto "burst al confine" del FixedWindow.
+- **Forgot-password**: `FixedWindowLimiter` — il contatore si azzera completamente allo scadere della finestra.
+
+#### Richiesta senza email (fallback anonimo)
+
+Se il body non contiene un campo `email` valido, la partition diventa `{IP}|__anon__` con limiti ridotti:
+
+| Policy | Limite anonimo |
+|---|---|
+| `LoginRateLimit` | 5 tentativi |
+| `ForgotPasswordRateLimit` | 1 tentativo |
+
+#### Risoluzione IP reale
+
+L'IP del client viene letto dall'header `X-Forwarded-For` (primo IP a sinistra, compatibile con reverse proxy). In assenza dell'header, fallback a `connection.RemoteIpAddress`.
+
+#### Risposta 429
+
+In caso di superamento del limite, l'API restituisce:
+
+```json
+{"message":"Troppi tentativi. Riprova tra {N} secondi."}
+```
+
+con header `Retry-After: {N}`. Il valore di `N` è letto dinamicamente dal metadata del lease (`MetadataName.RetryAfter`).
+
+#### Configurazione
+
+Le soglie sono configurabili tramite `builder.Configuration` (che legge da variabili d'ambiente, `.env`, e override in-memory per i test):
+
+| Chiave | Default |
+|---|---|
+| `LOGIN_RATE_LIMIT_PERMITS` | `10` |
+| `LOGIN_RATE_LIMIT_WINDOW_SECONDS` | `60` |
+| `FORGOT_PASSWORD_RATE_LIMIT_PERMITS` | `3` |
+| `FORGOT_PASSWORD_RATE_LIMIT_WINDOW_SECONDS` | `300` |
+
+#### Test
+
+Il file `tests/backend/Integration/RateLimiterIntegrationTests.cs` contiene 7 test case (RL1-RL7) che verificano tutti gli aspetti del rate limiter: blocco dopo N tentativi, isolamento per email diversa, risposta 429 JSON+Retry-After, forgot-password, header X-Forwarded-For, fallback anonimo. I test usano `TightRateLimitWebApplicationFactory`, una factory derivata che sovrascrive la configurazione in-memory con limiti bassi (6/60s e 3/60s) senza alterare lo stato globale del processo.
+
+```mermaid
+sequenceDiagram
+    participant Client
+    participant API as FilmAPI
+    participant RL as RateLimiter
+
+    Client->>API: POST /api/auth/login
+    Note right of Client: body: email, password, deviceId
+    API->>API: Middleware: ReadToEndAsync body JSON
+    API->>API: Estrae email, salva in HttpContext.Items
+    API->>API: Reset stream position a 0
+    API->>RL: PartitionKey = {IP}|{SHA256(email)}
+    RL->>RL: SlidingWindow: controlla contatore
+    alt Contatore < 10 (email valida)
+        RL-->>API: Consenti
+        API-->>Client: 401/200
+    else Contatore >= 10
+        RL-->>API: Bloccato
+        API-->>Client: 429 + Retry-After + JSON
+    end
+
+    Note over Client,RL: Se email assente nel body
+    RL->>RL: PartitionKey = {IP}|__anon__
+    RL->>RL: Limite ridotto: 5 tentativi
 
 ### Sicurezza
 
