@@ -360,31 +360,39 @@ Percorso consigliato per comprendere il progetto:
 
 ## 🔒 License
 
-This project is released under a custom MIT License with a Non-Commercial clause. See [`LICENSE.txt`](LICENSE.txt) for the full text.
+This project is released under the **Cinebase Source Available License (CSAL) v1.0**. See [`LICENSE.txt`](LICENSE.txt) for the full text.
 
-### ✅ You are allowed to:
-- Use the software for educational purposes
-- Study and modify the source code
-- Use it in personal or academic projects
-- Share and redistribute it (non-commercially)
+### ✅ Allowed Uses
+- Educational use (schools, courses, training)
+- Personal projects
+- Academic research
+- Study, modification, and experimentation
 
-### ❌ You are NOT allowed to:
-- Use the software for commercial purposes
-- Sell the software or derivative works
-- Offer services (e.g., SaaS, ticketing platforms) based on this project
-- Integrate it into commercial products
+### ❌ Restricted Uses
+- Commercial use of any kind
+- Selling the software or derivatives
+- Offering it as a SaaS or hosted service
+- Running a ticketing or booking business using this software
+- Integrating it into commercial platforms
 
-### 💼 Commercial Use
+### 💼 Commercial Licensing
 
-Commercial use requires a separate license.
+Commercial use is **not permitted by default**.
 
-If you are interested in using this project in a commercial context, please contact the author:
+If you are interested in:
+- deploying this software in a business context
+- offering ticketing services
+- integrating it into a commercial product
 
-📬 [github.com/malafronte](https://github.com/malafronte)
+you must obtain a separate commercial license.
 
-### ⚠️ Note
+📬 Contact: [github.com/malafronte](https://github.com/malafronte)  
+🌐 Demo: [www.cinebase.it](https://www.cinebase.it/)
 
-This license is not an OSI-approved open source license because it restricts commercial use.
+### ⚠️ Important Note
+
+This is a **source-available license**, not an OSI-approved open source license,
+because it restricts commercial usage.
 
 ---
 
