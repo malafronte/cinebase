@@ -1,0 +1,77 @@
+Cinebase Source Available License (CSAL) v1.0
+
+Copyright (c) 2026 Gennaro Malafronte
+
+1. DEFINITIONS
+
+"Software" means the source code, documentation, and any associated files
+made available under this license.
+
+"Non-Commercial Use" means use for educational, personal, academic, or
+research purposes, where no direct or indirect commercial advantage or
+monetary compensation is involved.
+
+"Commercial Use" means any use of the Software intended for or directed toward
+commercial advantage or monetary compensation. This includes, but is not limited to:
+- Selling the Software or derivative works
+- Offering the Software as a service (SaaS, PaaS, or similar)
+- Providing ticketing, booking, or reservation services for profit using the Software
+- Integrating the Software into commercial products or services
+- Hosting the Software for third parties for a fee
+
+2. LICENSE GRANT
+
+Subject to the terms and conditions of this License, the Licensor hereby grants
+you a worldwide, non-exclusive, non-transferable, royalty-free license to:
+
+- Use, copy, modify, and create derivative works of the Software
+- Distribute the Software and derivative works
+
+provided that such use is strictly limited to Non-Commercial Use.
+
+3. RESTRICTIONS
+
+You may NOT:
+
+a) Use the Software for Commercial Use without prior written permission
+   from the Licensor.
+
+b) Offer the Software, or any modified version of it, as a hosted or managed
+   service to third parties.
+
+c) Use the Software to operate a commercial ticketing, booking, or cinema
+   management platform.
+
+d) Circumvent or attempt to circumvent the restrictions of this License.
+
+4. ATTRIBUTION
+
+You must include a copy of this License and retain all copyright notices
+in any copies or substantial portions of the Software.
+
+5. COMMERCIAL LICENSING
+
+Commercial use of the Software is available under separate terms.
+
+To obtain a commercial license, please contact:
+
+Gennaro Malafronte  
+https://github.com/malafronte
+
+6. TERMINATION
+
+This License is automatically terminated if you violate any of its terms.
+Upon termination, you must immediately cease all use of the Software.
+
+7. DISCLAIMER OF WARRANTY
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT.
+
+8. LIMITATION OF LIABILITY
+
+IN NO EVENT SHALL THE LICENSOR BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.

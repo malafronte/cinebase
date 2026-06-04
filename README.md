@@ -9,7 +9,7 @@ Laboratorio didattico per progettare, sviluppare e governare un'applicazione web
 [![Stripe](https://img.shields.io/badge/Stripe-Checkout-635BFF?logo=stripe&logoColor=white)](https://stripe.com/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-3.4-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
 [![Workflow](https://img.shields.io/badge/metodo-Iterativo--Incrementale%20%7C%20FDD%20%7C%20Man--in--the--Loop-0F766E)](docs/method/processo-di-sviluppo.md)
-[![Test](https://img.shields.io/badge/test-639%20backend%20%2B%2047%20frontend%20PASS-2e7d32)](docs/dev_notes/tests.md)
+[![Test](https://img.shields.io/badge/test-639%20backend%20%2B%20~160%20frontend%20PASS-2e7d32)](docs/dev_notes/tests.md)
 [![Docs](https://img.shields.io/badge/docs-specifiche%20%7C%20piani%20%7C%20manuali%20%7C%20metodo-7C3AED)](docs/)
 [![AI Agents](https://img.shields.io/badge/AI%20Agents-pianificatore%20%2B%20sviluppatore-111827)](docs/method/processo-di-sviluppo.md)
 [![Production](https://img.shields.io/badge/production-www.cinebase.it-0F766E)](https://www.cinebase.it)
@@ -33,7 +33,7 @@ La piattaforma implementa un sistema completo di ticketing per cinema multisala:
 | **Prompt Log** | Prompt originali usati per generare i Piani di Lavoro via AI | [`docs/project/prompt_log/`](docs/project/prompt_log/) |
 | **Metodo** | Processo di sviluppo: Iterativo-Incrementale, Agile, FDD, GitHub Flow, ruolo AI | [`docs/method/processo-di-sviluppo.md`](docs/method/processo-di-sviluppo.md) |
 | **Manuali Utente** | Manuali per utente standard, CinemaStaff, Admin/PowerUser | [`docs/user_manuals/`](docs/user_manuals/) |
-| **Test** | Tipologie di test, harness, comandi per backend e frontend (639 backend + 47 frontend) | [`docs/dev_notes/tests.md`](docs/dev_notes/tests.md) |
+| **Test** | Tipologie di test, harness, comandi per backend e frontend (639 backend + ~160 frontend) | [`docs/dev_notes/tests.md`](docs/dev_notes/tests.md) |
 | **Note Tecniche** | Documentazione sintetica per sviluppatori (backend, DB, frontend, auth, Docker, deploy) | [`docs/dev_notes/`](docs/dev_notes/) |
 
 ---
@@ -49,7 +49,7 @@ Questo repository dimostra come:
 - Usare **prompt ingegnerizzati** come surrogato di User Stories ed Epiche
 - Delegare a un **Agente AI** l'implementazione meccanica, mantenendo allo studente le decisioni architetturali, la review e la validazione finale
 - Applicare **metodologie software reali** (Agile, FDD, GitHub Flow) in un progetto concreto, non simulato
-- Costruire una **suite di test crescente** (da 0 a 639 test backend xUnit + 47 test frontend Playwright) come rete di sicurezza per refactoring e iterazioni successive
+- Costruire una **suite di test crescente** (da 0 a 639 test backend xUnit + ~160 test frontend Playwright) come rete di sicurezza per refactoring e iterazioni successive
 - Produrre **documentazione vivente** aggiornata a ogni iterazione (changelog, status, piani di lavoro, manualistica utente)
 - Portare l'applicazione fino al **deploy in produzione** su cloud Azure con domini reali, TLS, autenticazione OAuth e pagamenti Stripe
 
@@ -109,7 +109,7 @@ flowchart LR
 
 Un'iterazione si considera completata solo quando:
 
-- Tutti i test automatici passano (639 backend xUnit + 47 frontend Playwright)
+- Tutti i test automatici passano (639 backend xUnit + ~160 frontend Playwright)
 - La suite di test si espande (mai regressione nel conteggio)
 - Il branch è mergiato su `main`
 - La documentazione di progetto è aggiornata
@@ -208,7 +208,7 @@ Il progetto costituisce un **ponte concreto tra formazione scolastica e mondo pr
 |---|---|
 | **Lavoro in cicli iterativi** | 13 iterazioni con scope, stima, esecuzione e verifica — lo stesso ritmo di uno Sprint aziendale |
 | **Uso professionale dell'AI** | L'AI non è un sostituto ma un acceleratore: lo studente impara a delegare, verificare e integrare |
-| **Code review e qualità** | 639 test backend + 47 test frontend come rete di sicurezza; Definition of Done rigorosa; refactoring senza paura |
+| **Code review e qualità** | 639 test backend + ~160 test frontend come rete di sicurezza; Definition of Done rigorosa; refactoring senza paura |
 | **DevOps e Cloud** | Docker, Azure Container Apps, domini reali, TLS, CI implicito via test |
 | **Sicurezza applicativa** | JWT, BCrypt, OAuth 2.0 PKCE, CSP, XSS prevention, RBAC, rate limiting, GDPR |
 | **Documentazione professionale** | Piani di lavoro, changelog, manuali utente, documentazione tecnica — tutto in italiano corretto e strutturato |
@@ -232,7 +232,7 @@ Il progetto dimostra che **lo sviluppo software moderno è una disciplina integr
 | Metrica | Valore |
 |---|---|
 | Iterazioni completate | 13 (6 principali + 7 sotto-iterazioni) |
-| Test automatici | **686** (639 backend xUnit + 47 frontend Playwright) |
+| Test automatici | **~800** (639 backend xUnit + ~160 frontend Playwright) |
 | Endpoint API | ~105 |
 | Entità database | 30+ |
 | Ruoli utente RBAC | 4 (User, CinemaStaff, PowerUser, Admin) |
@@ -285,7 +285,7 @@ dotnet run
 # Tutti i test backend (639 test xUnit)
 dotnet test tests/backend/FilmAPI.Tests.csproj
 
-# Test frontend Playwright (browser installato, 47 test)
+# Test frontend Playwright (browser installato, ~160 test)
 cd frontend/CineBase.Web
 npm run test:browser
 
@@ -297,7 +297,7 @@ docker compose -f docker-compose.yml -f docker-compose.e2e.yml --env-file .env.d
 
 ## Struttura del Repository
 
-```
+```text
 .
 ├── backend/
 │   ├── FilmAPI/                  # Backend ASP.NET Core Minimal API
@@ -318,7 +318,7 @@ docker compose -f docker-compose.yml -f docker-compose.e2e.yml --env-file .env.d
 │   ├── backend/                  # Test xUnit (639 test backend)
 │   │   ├── Unit/                 # Test di logica pura (5 classi)
 │   │   └── Integration/          # Test pipeline completa (31 classi)
-│   └── frontend/                 # Test Playwright (47 test frontend)
+│   └── frontend/                 # Test Playwright (~160 test frontend)
 │       ├── playwright.config.cjs # Configurazione browser
 │       ├── browser-audit.spec.cjs # Suite audit con mock API
 │       └── docker-compose.smoke.spec.cjs # Smoke test contro stack reale
@@ -363,12 +363,14 @@ Percorso consigliato per comprendere il progetto:
 This project is released under the **Cinebase Source Available License (CSAL) v1.0**. See [`LICENSE.txt`](LICENSE.txt) for the full text.
 
 ### ✅ Allowed Uses
+
 - Educational use (schools, courses, training)
 - Personal projects
 - Academic research
 - Study, modification, and experimentation
 
 ### ❌ Restricted Uses
+
 - Commercial use of any kind
 - Selling the software or derivatives
 - Offering it as a SaaS or hosted service
@@ -380,6 +382,7 @@ This project is released under the **Cinebase Source Available License (CSAL) v1
 Commercial use is **not permitted by default**.
 
 If you are interested in:
+
 - deploying this software in a business context
 - offering ticketing services
 - integrating it into a commercial product
