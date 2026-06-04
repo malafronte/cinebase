@@ -9,7 +9,7 @@ Laboratorio didattico per progettare, sviluppare e governare un'applicazione web
 [![Stripe](https://img.shields.io/badge/Stripe-Checkout-635BFF?logo=stripe&logoColor=white)](https://stripe.com/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-3.4-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
 [![Workflow](https://img.shields.io/badge/metodo-Iterativo--Incrementale%20%7C%20FDD%20%7C%20Man--in--the--Loop-0F766E)](docs/method/processo-di-sviluppo.md)
-[![Test](https://img.shields.io/badge/test-686%20PASS-2e7d32)](docs/dev_notes/tests.md)
+[![Test](https://img.shields.io/badge/test-639%20backend%20%2B%2047%20frontend%20PASS-2e7d32)](docs/dev_notes/tests.md)
 [![Docs](https://img.shields.io/badge/docs-specifiche%20%7C%20piani%20%7C%20manuali%20%7C%20metodo-7C3AED)](docs/)
 [![AI Agents](https://img.shields.io/badge/AI%20Agents-pianificatore%20%2B%20sviluppatore-111827)](docs/method/processo-di-sviluppo.md)
 [![Production](https://img.shields.io/badge/production-www.cinebase.it-0F766E)](https://www.cinebase.it)
@@ -24,7 +24,7 @@ CineBase è un progetto didattico realizzato presso l'**Istituto Alessandro Grep
 
 La piattaforma implementa un sistema completo di ticketing per cinema multisala: catalogo film, programmazione, selezione posti, acquisto biglietti (Stripe + credito interno), validazione ingressi, dashboard amministrativa e gestione utenti con RBAC a quattro ruoli.
 
-È in produzione su **Azure Container Apps** ai domini [www.cinebase.it](https://www.cinebase.it) e [api.cinebase.it](https://api.cinebase.it).
+È in produzione su [www.cinebase.it](https://www.cinebase.it)
 
 | Area | Contenuto | Link |
 |---|---|---|
@@ -33,7 +33,7 @@ La piattaforma implementa un sistema completo di ticketing per cinema multisala:
 | **Prompt Log** | Prompt originali usati per generare i Piani di Lavoro via AI | [`docs/project/prompt_log/`](docs/project/prompt_log/) |
 | **Metodo** | Processo di sviluppo: Iterativo-Incrementale, Agile, FDD, GitHub Flow, ruolo AI | [`docs/method/processo-di-sviluppo.md`](docs/method/processo-di-sviluppo.md) |
 | **Manuali Utente** | Manuali per utente standard, CinemaStaff, Admin/PowerUser | [`docs/user_manuals/`](docs/user_manuals/) |
-| **Test** | Tipologie di test, harness, comandi per backend e frontend (686 test) | [`docs/dev_notes/tests.md`](docs/dev_notes/tests.md) |
+| **Test** | Tipologie di test, harness, comandi per backend e frontend (639 backend + 47 frontend) | [`docs/dev_notes/tests.md`](docs/dev_notes/tests.md) |
 | **Note Tecniche** | Documentazione sintetica per sviluppatori (backend, DB, frontend, auth, Docker, deploy) | [`docs/dev_notes/`](docs/dev_notes/) |
 
 ---
@@ -49,7 +49,7 @@ Questo repository dimostra come:
 - Usare **prompt ingegnerizzati** come surrogato di User Stories ed Epiche
 - Delegare a un **Agente AI** l'implementazione meccanica, mantenendo allo studente le decisioni architetturali, la review e la validazione finale
 - Applicare **metodologie software reali** (Agile, FDD, GitHub Flow) in un progetto concreto, non simulato
-- Costruire una **suite di test crescente** (da 0 a 686 test) come rete di sicurezza per refactoring e iterazioni successive
+- Costruire una **suite di test crescente** (da 0 a 639 test backend xUnit + 47 test frontend Playwright) come rete di sicurezza per refactoring e iterazioni successive
 - Produrre **documentazione vivente** aggiornata a ogni iterazione (changelog, status, piani di lavoro, manualistica utente)
 - Portare l'applicazione fino al **deploy in produzione** su cloud Azure con domini reali, TLS, autenticazione OAuth e pagamenti Stripe
 
@@ -109,7 +109,7 @@ flowchart LR
 
 Un'iterazione si considera completata solo quando:
 
-- Tutti i test automatici passano (686 su 686)
+- Tutti i test automatici passano (639 backend xUnit + 47 frontend Playwright)
 - La suite di test si espande (mai regressione nel conteggio)
 - Il branch è mergiato su `main`
 - La documentazione di progetto è aggiornata
@@ -208,7 +208,7 @@ Il progetto costituisce un **ponte concreto tra formazione scolastica e mondo pr
 |---|---|
 | **Lavoro in cicli iterativi** | 13 iterazioni con scope, stima, esecuzione e verifica — lo stesso ritmo di uno Sprint aziendale |
 | **Uso professionale dell'AI** | L'AI non è un sostituto ma un acceleratore: lo studente impara a delegare, verificare e integrare |
-| **Code review e qualità** | 686 test automatici come rete di sicurezza; Definition of Done rigorosa; refactoring senza paura |
+| **Code review e qualità** | 639 test backend + 47 test frontend come rete di sicurezza; Definition of Done rigorosa; refactoring senza paura |
 | **DevOps e Cloud** | Docker, Azure Container Apps, domini reali, TLS, CI implicito via test |
 | **Sicurezza applicativa** | JWT, BCrypt, OAuth 2.0 PKCE, CSP, XSS prevention, RBAC, rate limiting, GDPR |
 | **Documentazione professionale** | Piani di lavoro, changelog, manuali utente, documentazione tecnica — tutto in italiano corretto e strutturato |
@@ -282,10 +282,10 @@ dotnet run
 ### Esecuzione test
 
 ```bash
-# Tutti i test backend (639 test)
+# Tutti i test backend (639 test xUnit)
 dotnet test tests/backend/FilmAPI.Tests.csproj
 
-# Test frontend Playwright (browser installato)
+# Test frontend Playwright (browser installato, 47 test)
 cd frontend/CineBase.Web
 npm run test:browser
 
@@ -315,10 +315,10 @@ docker compose -f docker-compose.yml -f docker-compose.e2e.yml --env-file .env.d
 │       │   └── css/              # Tailwind CSS compilato
 │       └── Program.cs            # Host minimale, security headers
 ├── tests/
-│   ├── backend/                  # Test xUnit (639 test)
+│   ├── backend/                  # Test xUnit (639 test backend)
 │   │   ├── Unit/                 # Test di logica pura (5 classi)
 │   │   └── Integration/          # Test pipeline completa (31 classi)
-│   └── frontend/                 # Test Playwright (47 test)
+│   └── frontend/                 # Test Playwright (47 test frontend)
 │       ├── playwright.config.cjs # Configurazione browser
 │       ├── browser-audit.spec.cjs # Suite audit con mock API
 │       └── docker-compose.smoke.spec.cjs # Smoke test contro stack reale
