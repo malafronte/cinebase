@@ -14,7 +14,7 @@ Laboratorio didattico per progettare, sviluppare e governare un'applicazione web
 [![AI Agents](https://img.shields.io/badge/AI%20Agents-pianificatore%20%2B%20sviluppatore-111827)](docs/method/processo-di-sviluppo.md)
 [![Production](https://img.shields.io/badge/production-www.cinebase.it-0F766E)](https://www.cinebase.it)
 
-[Panoramica](#panoramica) · [Perché Esiste](#perché-esiste) · [Workflow](#workflow) · [Funzionalità](#funzionalità) · [Documenti](#documenti) · [Valore Didattico](#valore-didattico) · [Avvio Rapido](#avvio-rapido) · [Struttura](#struttura)
+[Panoramica](#panoramica) · [Perché Esiste](#perché-esiste) · [Workflow](#workflow) · [Funzionalità](#funzionalità) · [Documenti](#documenti) · [Valore Didattico](#valore-didattico) · [Avvio Rapido](#avvio-rapido) · [Struttura](#struttura) · [License](#-license)
 
 ---
 
