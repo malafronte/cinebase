@@ -352,12 +352,39 @@ Percorso consigliato per comprendere il progetto:
 
 ## Riferimenti
 
-- [maui-ai-starter](https://github.com/malafronte/maui-ai-starter) — Repository di riferimento per il workflow Man-in-the-Loop
-- [Materiale didattico MAUI AI-assisted development](https://malafronte.github.io/info-quarta/corso/advanced-csharp/mobile-apps/ai-assisted-development/)
-- [Istituto Alessandro Greppi — Monticello Brianza](https://www.alessandrogreppi.edu.it/)
 - [Azure Container Apps documentation](https://learn.microsoft.com/azure/container-apps/)
 - [Stripe Checkout documentation](https://docs.stripe.com/payments/checkout)
 - [Playwright documentation](https://playwright.dev/)
+
+---
+
+## 🔒 License
+
+This project is released under a custom MIT License with a Non-Commercial clause. See [`LICENSE.txt`](LICENSE.txt) for the full text.
+
+### ✅ You are allowed to:
+- Use the software for educational purposes
+- Study and modify the source code
+- Use it in personal or academic projects
+- Share and redistribute it (non-commercially)
+
+### ❌ You are NOT allowed to:
+- Use the software for commercial purposes
+- Sell the software or derivative works
+- Offer services (e.g., SaaS, ticketing platforms) based on this project
+- Integrate it into commercial products
+
+### 💼 Commercial Use
+
+Commercial use requires a separate license.
+
+If you are interested in using this project in a commercial context, please contact the author:
+
+📬 [github.com/malafronte](https://github.com/malafronte)
+
+### ⚠️ Note
+
+This license is not an OSI-approved open source license because it restricts commercial use.
 
 ---
 
