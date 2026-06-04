@@ -1,0 +1,90 @@
+Ora dobbiamo progettare il piano di lavoro per l'iterazione 4 del progetto nella quale andremo a definire meglio:
+- la gestione dei cinema dislocati sul territorio nazionale
+- la gestione delle pagine relative ai film in programmazione
+- prenotazione/acquisto dei biglietti da parte degli utenti.
+ 
+Leggi @docs\project\changelog.md  e lo @docs\project\status.md per capire dove siamo arrivati. Inoltre in @docs\project\dev_iteration/ ci sono i file che documentano i piani di lavoro che sono stati seguiti per arrivare alla soluzione attuale del progetto.
+ 
+ 
+Cosa abbiamo adesso per la visualizzazione dei film da parte degli utenti normali:
+ 
+- la pagina http://localhost:5001/programmazione.html mostra un elenco di card relative alle programmazioni dei film in un determinato cinema e un determinato orario. Con l'implementazione corrente, se lo stesso film è in proiezione su n cinema, oppure più giorni per lo stesso cinema abbiamo card differenti. Questa soluzione non è ottimale.
+ 
+Come andrebbe fatto:
+ 
+. si dovrebbe implementare una pagina di programmazione che abbia un funzionamento e un layout simile a quello di https://ucicinemas.it/film . Nella nuova pagina di programmazione si dovrebbe poter filtrare i film in base alla categoria e in base ad una barra di ricerca dei film in programmazione che permetta di ricercare i film in programma per titolo. Inoltre la pagina http://localhost:5001/programmazione.html dovrebbe poter distinguere i film per almeno 3 tag:
+- in evidenza (logica featured: priorità ai film con più proiezioni nei prossimi 7 giorni)
+- in uscita (film che non sono subito in programmazione, ma che lo saranno entro le prossime 2 settimane). 
+- tutti i film
+ 
+La pagina http://localhost:5001/programmazione.html dovrebbe permettere all'utente di scegliere un cinema mediante un modale con il quale l'utente o sceglie il cinema cliccando sull'elenco dei cinema gestiti (e ordinati in modo tale che vengano messi prima i cinema più vicini in termini di distanza). Il modale dovrebbe permettere di salvare il cinema selezionato nel local storage se l'utente non è loggato, oppure nel profilo dell'utente se l'utente è loggato (quando l'utente è loggato il cinema selezionato viene recuperato dal profilo e in ogni caso si assicura coerenza tra il dato di backend e quello usato dal fronted). Una volta che il cinema è stato selezionato, la pagina http://localhost:5001/programmazione.html mette da qualche parte evidenziato il cinema selezionato e poi mette in ogni card una sezione che dice se il film è presente nel proprio cinema oppure no. In questo modo quando la pagina mostra un film non deve mostrare più card per le diverse proiezioni dei film nei diversi cinema, ma mostrerà solo una card per film con l'indicazione (e una icona) che indica se il film è presente nella programmazione del proprio cinema selezionato oppure no)
+ 
+Quando l'utente clicca su una card di un film di http://localhost:5001/programmazione.html viene caricata la pagina di dettaglio film (per l'utente, non quella per admin). Chiameremo questa pagina  http://localhost:5001/scheda-film.html . Questa pagina contiene: l'immagine della card del film, il titolo, la durata, la data di rilascio, il genere. Una descrizione testuale del film (che può essere del testo anche di 2000 caratteri - questo è un campo da aggiungere nel backed e da gestire), Il regista, il cast (elenco di nomi e cognomi - anche questo campo va gestito nel backend), un pulsante "Vai agli show". Il pulsante "Vai agli show" mostra una sezione nella pagina dalla quale si possono scorrere le date in orizzontale come se fossero una lista con i valori oggi, lun 13 apri, mar 14 apr, mer 15 apr, etc. Questa lista va da sinistra a destra della pagina e ha anche una freccia in fondo a sinistra e una in fondo a destra per scorrere i giorni. L'utente quando clicca su un giorno compare sotto:
+- Il nome del cinema selezionato con accanto la città e sotto scritto con font più piccolo l'indirizzo
+- Un elenco di sale del cinema selezionato (l'entità sala va creata e gestita)
+	- Per ogni tipologia di sala ci saranno un elenco orizzontale di bottoni che riportano l'orario di inizio proiezione. Ad esempio: 
+		ISENSE
+			16:00, 18:30, 21:00
+		XL
+			16:30 19:00 21:30
+		3D
+			17:15
+		2D
+			16:15 17:00 17:30 18:00
+ 
+In ogni cinema le sale sono numerate con un progressivo che le identifica univocamente all'interno del cinema. Ogni sala ha un attributo che definisce la tipologia di sala (ISENSE, XL,3D, 2D).
+ 
+Gli show (ossia quelli che prima erano le proiezioni) sono identificati a loro volta un id e hanno un vincolo unique su identificativo del cinema, identificativo sala, data e ora di inizio dello show.
+ 
+- Importante: 
+	il sistema dovrà garantire che quando si effettua un nuovo inserimento di uno show la data/ora di inizio di questo show non sia antecedente alla data/ora di inizio dello show precedente incrementato della durata dello show precedente.
+ 
+	Nulla vieta che ci possano essere più sale dello stesso tipo che fanno partire la proiezione del medesimo spettacolo in contemporanea. Si pensi, ad esempio, al caso in cui un particolare evento venga trasmesso in broadcast su n sale. Quindi in generale si potrebbero avere bottoni con lo stesso orario di inizio nella stessa tipologia di sala, ma che puntano a identificativi di sala differenti.
+ 
+	Occorre modificare il modello dei dati del backend perché le proiezioni (o show) prima erano tra cinema e film in una certa data e ora; invece dopo questa modifica le proiezioni (show) saranno tra film e sala di un cinema per una certa ora e data. In altre parole, prima si assumeva che ogni cinema avesse una sola sala, ora gestiremo più sale dello stesso cinema. Anche la pagina amministrativa http://localhost:5001/proiezioni.html va cambiata e deve permettere una gestione efficiente delle proiezioni di un film/spettacolo nelle diverse sale (prima era una semplice associazione film/sala/orario. Va creata anche una pagina amministrativa per la gestione delle sale in un cinema: questa pagina deve permettere di aggiungere/modificare/cancellare/visualizzare le sale e per ogni sala definire la piantina dei posti che verranno usati per le prenotazioni da parte degli utenti (vedere dopo)
+ 
+I bottoni che mostrano gli orari di inizio degli show per tipologia di sala permettono di caricare la pagina di acquisto dei biglietti (http://localhost:5001/acquista.html?IdCinema=idCinema&idFilm=idFilm&idSala=idSala&&IdShow=idShow) per quello show solo se l'utente è loggato. Se l'utente non è loggato occorre effettuare il redirect alla pagina di login con una callback opzionale che lo riporta alla pagina verso cui stava navigando prima di venire rediretto sulla pagina di login.
+La pagina http://localhost:5001/acquista.html mostra una card che riepiloga il titolo del film, il tipo di sala, l'orario di inizio della proiezione, la data per esteso, il nome del cinema dove si terrà la proiezione acquistata, il numero di biglietti e il totale del prezzo da pagare.
+Al centro della pagina viene riportata una rappresentazione schematica della sala con dei piccoli bottoni che sono disposti su più righe in modo da rappresentare la piantina della sala. La piantina dovrà mostrare chiaramente i posti occupati (già prenotati) e quelli prenotabili. Quando l'utente seleziona un posto, il bottone di quel posto cambia stato e colore e il numero di posto (indicato come numero di fila e numero di poltrona in quella fila) viene aggiunto all'elenco dei posti prenotati.
+ 
+Una volta selezionati i posti (l'utente può acquistare al massimo 10 posti in un solo acquisto) l'utente può finalizzare l'acquisto cliccando su un bottone "Continua" che porta alla pagina di pagamento http://localhost:5001/pagamento.html dove vengono elencate le modalità di pagamento.
+ 
+Le modalità di pagamento sono:
+	- carta di credito (gestita mediante stripe)
+	- credito piattaforma (acquistabile presso uno dei cinema gestiti)
+- Importante: implementare una pagina dove possono accedere solo gli utenti PowerUser e Admin che permetta di ricaricare il credito di un utente. Quando viene caricato il credito di un utente viene registrato l'importo del credito, la data, ora e anche i dati dell'utente che ha operato la ricarica. Quindi un addetto a un cinema si logga su una particolare pagina admin come Power User e ha la possibilità di ricaricare il credito per un utente di cui inserisce l'identificativo (l'email o l'id). Quando viene ricaricato il credito vengono registrate anche le informazioni dell'operatore che ha effettuato la ricarica.
+ 
+- Importante: quando l'utente ha del credito residuo e non riesce a pagare tutto l'acquisto deve essere fornita la possibilità di pagare una parte dell'acquisto con il credito e la rimantenente parte con carta di credito. L'utente può anche decidere di pagare tutto tramite credito piattaforma (se sufficiente) oppure tramite carta di credito (anche senza usare il credito piattaforma)
+ 
+- Importante: quando un utente loggato seleziona dei biglietti deve essere implementato un meccanismo per cui non ci sia race condition tra due utenti che selezionano lo stesso posto. Valutare possibili strategie. Una possibilità potrebbe essere quella di impostare un timer sulla selezione del primo posto e prenotare quel posto anche nel backend, ma in maniera non definitiva e poi se il timer scade e l'acquisto non è stato fatto il posto diventa ancora disponibile. Valutare con attenzione questa parte che è molto importante: usare le best practices.
+ 
+Quando l'utente completa il pagamento, gli viene mostrata una pagina con l'esito del pagamento e gli viene inviata una e-mail con il riepilogo dell'acquisto fatto e con un allegato in formato pdf che contiene per ogni pagina il dettaglio del posto acquistato. Ad esempio:
+ 
+La Grazia
+Data: 08/02/2026 - 10:50
+Sala: SALA 10, Settore: PLATEA, Fila: 7, Posto: 7
+Tipo Evento: CINEMA
+Organizzatore: UCI ITALIA S.P.A.
+ 
+Nome Locale: UCI CINEMAS LISSONE
+Codice Locale: 0131220507688
+Indirizzo Locale: LISSONE
+ 
+Biglietto: SKIN Fam Frien
+Prezzo: 5,90 €
+Supplemento: 1,00 €
+Prezzo Totale: 6,90 €
+ 
+Codice a barre relativo al codice di acquisto del biglietto
+Codice di acquisto del biglietto
+QR code che permette di validare automaticamente il biglietto
+ 
+Importante: deve essere implementata una pagina dove possono accedere solo gli utenti PowerUser e Admin che permetta di validare il biglietto elettronico marcandolo come validato. Questa pagina ha un form dove un addetto del cinema può inserire il codice di acquisto del biglietto a mano, oppure mediante scanner di codice a barre, oppure mediante url codificato nel qr code se un utente con permessi PowerUser o Admin ha fatto l'accesso e ha identificato la sede del cinema (per evitare che un utente che ha acquistato un biglietto nel cinema di Lissone, vada a vedere il film a Milano ad esempio). Lo scenario di validazione più comune sarà l'utente addetto del cinema che usa uno smartphone oppure un tablet su cui ha fatto accesso alla pagina di validazione e attiva la scansione del QR code che porta all'URL di validazione passando come parametro nell'url il codice del biglietto (analizzare bene questo caso).
+ 
+I biglietti venduti hanno anche un campo che indica che l'utente l'ha effettivamente presentato al cinema con anche la data e ora della vidimazione.
+ 
+La gestione dei cinema dovrebbe prevedere una pagina che permetta una gestione dei film simile a https://ucicinemas.it/cinema per gli utenti finali. La pagina si chiamerà http://localhost:5001/my-cinemas.html
+La pagina http://localhost:5001/my-cinemas.html contiene un elenco di cinema gestiti dalla piattaforma. Ogni cinema è una card che contiene il nome del cinema, la città e l'indirizzo oltre che i nomi delle tipologie di sale che contiene (XL, 2D, 3D, etc). Una volta selezionato un cinema viene mostrata la programmazione dei prossimi giorni a partire da oggi per quel cinema. La pagina http://localhost:5001/my-cinemas.html?IdCinema=idCinema mostra una barra che scorrere le date in orizzontale come se fossero una lista con i valori oggi, lun 13 apri, mar 14 apr, mer 15 apr, etc. Questa lista va da sinistra a destra della pagina e ha anche una freccia in fondo a sinistra e una in fondo a destra per scorrere i giorni. L'utente quando clicca su un giorno compare sotto per ogni film in programmazione per quel cinema e per quel giorno:
+- l'immagine del film in una card e a destra il titolo del film, una parte della descrizione del film, l'elenco delle tipologie delle sale e per ogni tipologia i bottoni che indicano l'orario di inizio dello spettacolo in una sala di quella tipologia. La struttura si ripete sotto per ogni film in quel cinema. Se l'utente è loggato e clicca su uno di questi bottoni va alla pagina di prenotazione (vedi sopra). Se l'utente non è autenticato va alla pagina di login con una callback che al success del login lo riporta alla pagina verso cui stava navigando
+ 
+Una volta progettato e condiviso con me il piano di lavoro lo salverai nella cartella docs/project/dev_iteration/4/PianoDiLavoro.md

@@ -1,0 +1,8 @@
+Ora dobbiamo progettare il piano di lavoro per l'iterazione 5 del progetto nella quale andremo a definire:
+- accesso tramite account social per gli utenti normali (non Power e non Admin) (Google e Microsoft)
+- la gestione delle credenziali di accesso per tutti gli utenti (inclusi Power e Admin) con la possibilità di modificare la propria password e la possibilità di recuperare la password con il classico meccanismo "ho dimenticato la password" nei form di login (l'utente viene rediretto ad un form dove inserisce la mail, se la mail è tra quelle registrate sulla piattaforma viene inviato un messaggio di posta con un link e un token temporaneo specifico per quell'utente che permette di resettare la propria password)
+- pagina amministrativa per admin per la creazione di altri admin e/o power user. per Admin e Power user non c'è la possibilità di registrarsi come admin o power user, o meglio, si possono registrare autonomamente, ma solo come utenti normali. Da valutare la possibilità di implementare un flusso nel quale l'admin eleva a Power Use oppure ad Admin un utente che si è registrato autonomamente. Valuta attentamente opzioni e sicurezza al riguardo.
+ 
+Leggi @docs\project\changelog.md  e lo @docs\project\status.md per capire dove siamo arrivati. Inoltre in @docs\project\dev_iteration/ ci sono i file che documentano i piani di lavoro che sono stati seguiti per arrivare alla soluzione attuale del progetto.
+ 
+Metti il nuovo PianoDiLavoro.md nella cartella docs/project/dev_iteration/5 . Il piano deve essere dettagliato e accurato come i precedenti piani di lavoro e deve suddividere in fasi gli step implementativi e deve prevedere test accurati anche automatici dove possibile delle nuove funzionalità introdotte

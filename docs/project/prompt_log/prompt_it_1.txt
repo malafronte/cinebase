@@ -1,0 +1,17 @@
+Creare una Minimal API con ASP.NET Core che permetta di effettuare le CRUD sul seguente insieme di tabelle:
+- `Regista(Id, Nome, Cognome, Nazionalita)`
+- `Film(Id, Titolo, DataProduzione, RegistaId, Durata, CopertinaPath?, FilmatoPath?)`
+- `Cinema(Id, Nome, Indirizzo, Citta)`
+- `Proiezione(Id, CinemaId, FilmId, Data, Ora)`
+
+Relazioni:
+- `Regista` 1-N `Film`
+- `Film` 1-N `Proiezione`
+- `Cinema` 1-N `Proiezione`
+
+Per la gestione del database usa EF Core e come database relazionale usa MariaDB con il connettore Pomelo
+Usa Swagger per documentare e testare le API
+Usa un file .env per la definizione dei parametri e dei secrets
+Usa le migrations per la gestione del database
+
+Crea anche Test di unita e di integrazione

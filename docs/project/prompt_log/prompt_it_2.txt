@@ -1,0 +1,12 @@
+il progetto corrente è una web app didattica con backend in asp.net minimal api e MariaDb che rispecchia le specifiche del @docs\project\dev_iteration\1\PianoLavoro.md e delle @docs\project\testing_iteration\1\TestSpecification.md . Il testing è già stato fatto (sia di unità che di integrazione e tutti i test passano). Ora vorrei fare una seconda iterazione (con un PianoLavoro.md da mettere nella cartella @docs\project\dev_iteration/2) nel quale definiamo le attività da svolgere e le specifiche per il frontend dell'applicazione. Il frontend dovrebbe essere fatto in HTML, CSS e JS con uso di fetch API per l'utilizzo degli endpoint del backend. Le pagine del frontend dovrebbero essere pagine in formato html servite da un server che può essere un'altra applicazione asp.net core minimal api con i middleware per servire i file statici con una struttura della cartella wwwroot del tipo """├── wwwroot/                          # Radice per i file statici serviti dal web server
+│   ├── assets/                       # Immagini, favicon, etc.
+│   ├── components/                   # Componenti HTML riutilizzabili
+│   │   ├── navbar.html
+│   │   └── footer.html
+│   ├── css/                          # Fogli di stile CSS .
+│   │   └── styles.css
+│   ├── js/                           # Script JavaScript
+│   │   ├── navbar.js                 # Logica comune navbar e logout
+│   │   └── template-loader.js        # Script per caricare componenti HTML
+│   ├── index.html                    # Pagina principale/Home
+│   ├── profile.html                 # Pagina profilo utente loggato """.  La home dovrebbe avere una barra di navigazione, una hero section, i film in programmazione con un elenco di card e un footer come mostro nel mock nella landing page che trovi in @docs/project/2/dev_iteration/2/stich_gestione_registi. In questa cartella trovi anche la definizione in html di come vorrei l'aspetto grafico delle pagine. Il login verrà implementato successivamente. Per il momento si può ipotizzare una sorta di mock del login oppure nessun login

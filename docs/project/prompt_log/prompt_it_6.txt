@@ -1,0 +1,15 @@
+Ora dobbiamo progettare l’iterazione 6 dello sviluppo dell’app CineBase nella quale andremo a definire tutte le fasi per:
+
+Ottenere una versione completamente conteinerizzata dell’app gestita localmente mediante docker-compose secondo le best practices
+Effettuare il deployment dell’app CineBase su Azure Container Apps (ACA)
+ 
+
+Per il punto 1) considera che attualmente abbiamo il database che è già in un container docker mentre il backend e il frontend sono da portare in container mediante la definizione di Dockerfile multistage. Considera che abbiamo anche il progetto FilmApiSeeder che dovrebbe essere disponibile anche nella versione conteinerizzata. Considera che il risultato finale deve essere un progetto gestito tramite docker-compose che quando parte deve fare tutto e configurare dal codice l’applicazione funzionante con i dati inseriti dal FilmApiSeeder e con l’account admin configurato nel database. Valuta l’opportunità di non usare l’attuale istanza di MariaDb con i dati già inseriti dall’applicazione locale per simulare uno scenario più realistico di un utente che fa la clone dal repository del progetto e poi esegue docker-compose -d up e tutto deve funzionare con già l’account admin configurato, i servizi e-mail, l’autenticazione con provider esterni, i film del seeder già configurati.
+
+ 
+
+Per il punto 2) vorrei seguire un approccio simile a quello che trovi https://github.com/GreppiDev/Info5IA2526WebDev/blob/main/azure/containers/examples/educationalgames… ma adattato all’architettura che abbiamo in CineBase dopo la containerizzazione
+
+ 
+
+Crea in docs\project\dev_iteration\6 un PianoDiLavoro.md strutturato in fasi con una struttura analoga a quella che trovi in docs\project\dev_iteration\5.3\PianoDiLavoro.md definendo in maniera dettagliata lo scopo, le cose da fare, i file da creare/modificare, i criteri di accettazione, i test strutturati da sviluppare. Voglio un piano dettagliatissimo
