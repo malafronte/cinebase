@@ -14,7 +14,7 @@ Laboratorio didattico per progettare, sviluppare e governare un'applicazione web
 [![AI Agents](https://img.shields.io/badge/AI%20Agents-pianificatore%20%2B%20sviluppatore-111827)](docs/method/processo-di-sviluppo.md)
 [![Production](https://img.shields.io/badge/production-www.cinebase.it-0F766E)](https://www.cinebase.it)
 
-[Panoramica](#panoramica) · [Perché Esiste](#perché-esiste) · [Workflow](#workflow) · [Funzionalità](#funzionalità) · [Documenti](#documenti) · [Valore Didattico](#valore-didattico) · [Avvio Rapido](#avvio-rapido) · [Struttura](#struttura) · [License](#-license)
+[Panoramica](#panoramica) · [Perché Esiste](#perché-esiste) · [Workflow](#workflow) · [Funzionalità](#funzionalità) · [Documenti](#documenti) · [Valore Didattico](#valore-didattico) · [Avvio Rapido](#avvio-rapido) · [Deploy su Azure](#deploy-su-azure) · [Struttura](#struttura) · [License](#-license)
 
 ---
 
@@ -257,7 +257,8 @@ Il progetto dimostra che **lo sviluppo software moderno è una disciplina integr
 git clone https://github.com/GreppiDev/CineBase.git
 cd CineBase
 
-# Avvia lo stack completo (MariaDB, API, frontend, seeder, Mailpit)
+# Avvio di base (MariaDB, API, frontend, seeder, Mailpit)
+# Nessun servizio esterno configurato: solo esplorazione e acquisto con credito
 docker compose --env-file .env.docker.example up -d --build
 
 # L'app sarà disponibile su:
@@ -265,6 +266,53 @@ docker compose --env-file .env.docker.example up -d --build
 # Backend:  http://localhost:5000/swagger
 # Mailpit:  http://localhost:8025
 ```
+
+#### Configurazione avanzata con `.env.docker`
+
+Per abilitare **Stripe**, **Google/Microsoft Login** e **invio email SMTP reale**, crea un file `.env.docker` nella root del progetto con le variabili d'ambiente necessarie. Docker Compose legge prima `.env.docker.example` (valori predefiniti) e poi `.env.docker` (override personali):
+
+```bash
+# Avvio completo con servizi esterni configurati
+docker compose --env-file .env.docker.example --env-file .env.docker up -d --build
+```
+
+Il file `.env.docker` **non è tracciato da Git** (aggiunto a `.gitignore`) e deve contenere solo le variabili che vuoi sovrascrivere:
+
+```bash
+# ─── STRIPE (pagamenti con carta) ──────────────────────────────────
+# Ottieni le chiavi da https://dashboard.stripe.com/test/apikeys
+STRIPE_SECRET_API_KEY=sk_test_xxxxxxxxxxxxxxxxxxxx
+STRIPE_API_KEY=sk_test_xxxxxxxxxxxxxxxxxxxx
+STRIPE_PUBLISHABLE_API_KEY=pk_test_xxxxxxxxxxxxxxxxxxxx
+STRIPE_PUBLISHABLE_KEY=pk_test_xxxxxxxxxxxxxxxxxxxx
+STRIPE_WEBHOOK_SECRET=whsec_xxxxxxxxxxxxxxxxxxxx
+
+# ─── GOOGLE OAUTH (login con Google) ───────────────────────────────
+# Crea le credenziali OAuth 2.0 su https://console.cloud.google.com/apis/credentials
+# Redirect URI autorizzato: http://localhost:5000/auth/external/google/callback
+GOOGLE_OAUTH_CLIENT_ID=xxxxxxxxxx.apps.googleusercontent.com
+GOOGLE_OAUTH_CLIENT_SECRET=GOCSPX-xxxxxxxxxxxxxxxxxxxx
+
+# ─── MICROSOFT OAUTH (login con Microsoft) ─────────────────────────
+# Registra l'app su https://portal.azure.com/#view/Microsoft_AAD_RegisteredApps
+# Redirect URI autorizzato: http://localhost:5000/auth/external/microsoft/callback
+MICROSOFT_OAUTH_CLIENT_ID=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+MICROSOFT_OAUTH_CLIENT_SECRET=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+
+# ─── SMTP REALE (invio email) ─────────────────────────────────────
+# Sostituisce Mailpit con un server SMTP reale (es. Gmail, Aruba, SendGrid)
+# Per sviluppo locale, Mailpit è già configurato e non richiede override
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=tua-email@gmail.com
+SMTP_PASSWORD=xxxxxxxxxxxxxxxx
+SMTP_REQUIRE_AUTH=true
+SMTP_SECURE_SOCKET_OPTIONS=StartTls
+SMTP_FROM_EMAIL=noreply@cinebase.it
+SMTP_FROM_NAME=CineBase
+```
+
+Dopo aver creato `.env.docker`, esegui di nuovo `docker compose --env-file .env.docker.example --env-file .env.docker up -d --build` per ricostruire i container con le nuove variabili.
 
 ### Sviluppo locale
 
@@ -292,6 +340,135 @@ npm run test:browser
 # Test E2E in container Docker
 docker compose -f docker-compose.yml -f docker-compose.e2e.yml --env-file .env.docker.example --profile e2e run --rm --build playwright
 ```
+
+---
+
+## Deploy su Azure
+
+CineBase è in produzione su **Azure Container Apps** (region `italynorth`) con domini reali e certificati TLS gestiti automaticamente.
+
+### Architettura cloud
+
+```
+Resource Group: rg-cinebase-aca    Region: italynorth
+
+  ACR: crcinebaseaca (Basic)
+    ├── filmapi
+    ├── cinebase-web
+    └── cinebase-redirect
+
+  ACA Environment: cae-cinebase (static IP)
+    ├── mariadb              [INTERNAL, TCP 3306]
+    │     Volume: mariadb-data → /var/lib/mysql
+    ├── filmapi              [EXTERNAL, HTTPS]  → api.cinebase.it
+    │     Volume: media-uploads → /app/wwwroot/media/covers
+    ├── cinebase-web         [EXTERNAL, HTTPS]  → www.cinebase.it
+    ├── cinebase-redirect    [EXTERNAL, HTTPS]  → cinebase.it (301 → www)
+    └── filmapi-seeder       [JOB, manual trigger]
+
+  Storage Account: stcinebaseaca
+    ├── File Share: mariadb-data    (Azure Files)
+    └── File Share: media-uploads   (Azure Files)
+
+  Managed Identity: id-cinebase-aca (AcrPull)
+  Log Analytics: log-cinebase-aca
+```
+
+### Deployment scripts
+
+Gli script PowerShell nella cartella [`infra/azure/aca/`](infra/azure/aca/) automatizzano l'intero deployment:
+
+| Script | Fase | Descrizione |
+|---|---|---|
+| `01-provision-infra.ps1` | FASE 8 | Provisioning: RG, ACR, Log Analytics, ACA Environment, Storage, Managed Identity, build e push Docker images |
+| `10-deploy-mariadb.ps1` | FASE 9 | Deploy MariaDB con Azure Files per persistenza dati |
+| `20-deploy-filmapi.ps1` | FASE 10 | Deploy backend FilmAPI + seeder job |
+| `40-deploy-frontend.ps1` | FASE 11 | Deploy frontend CineBase.Web |
+| `50-configure-custom-domains.ps1` | FASE 12 | Configura domini personalizzati, TLS, OAuth, SMTP, Stripe |
+| `51-deploy-redirect.ps1` | FASE 12 | Deploy container redirect apex `cinebase.it` → `www.cinebase.it` |
+| `99-smoke.ps1` | FASE 13 | Smoke test post-deploy |
+
+### Sequenza completa di deploy
+
+```powershell
+# 1. Prerequisito: crea infra/azure/aca/00-variables.ps1 dal template
+cp infra/azure/aca/00-variables.example.ps1 infra/azure/aca/00-variables.ps1
+# Compila con i valori reali (password, chiavi API, segreti OAuth)
+
+# 2. Provisioning infrastruttura + build e push immagini Docker
+.\infra\azure\aca\01-provision-infra.ps1 -SkipConfirmation
+
+# 3. Deploy MariaDB
+.\infra\azure\aca\10-deploy-mariadb.ps1 -SkipConfirmation
+
+# 4. Deploy backend FilmAPI + seeder job
+.\infra\azure\aca\20-deploy-filmapi.ps1 -SkipConfirmation
+
+# 5. Avvia seeder per popolare il database
+az containerapp job start --name filmapi-seeder --resource-group rg-cinebase-aca
+
+# 6. Deploy frontend
+.\infra\azure\aca\40-deploy-frontend.ps1 -SkipConfirmation
+
+# 7. Configura domini, TLS, OAuth, SMTP, Stripe
+.\infra\azure\aca\50-configure-custom-domains.ps1 -SkipConfirmation
+
+# 8. (Opzionale) Deploy redirect apex
+.\infra\azure\aca\51-deploy-redirect.ps1 -SkipConfirmation
+
+# 9. Verifica smoke test
+.\infra\azure\aca\99-smoke.ps1
+```
+
+### Ciclo di aggiornamento
+
+Il deploy **non ha CI/CD**. Per aggiornare backend o frontend:
+
+```powershell
+# Build, tag univoco, push su ACR, aggiorna Container App
+$ts = Get-Date -Format "yyyyMMddHHmmss"
+
+# Aggiorna backend
+docker build -t filmapi:$ts -f backend/FilmAPI/Dockerfile .
+docker tag filmapi:$ts crcinebaseaca.azurecr.io/filmapi:$ts
+docker push crcinebaseaca.azurecr.io/filmapi:$ts
+az containerapp update --name filmapi --resource-group rg-cinebase-aca --image crcinebaseaca.azurecr.io/filmapi:$ts
+
+# Aggiorna frontend
+docker build -t cinebase-web:$ts -f frontend/CineBase.Web/Dockerfile .
+docker tag cinebase-web:$ts crcinebaseaca.azurecr.io/cinebase-web:$ts
+docker push crcinebaseaca.azurecr.io/cinebase-web:$ts
+az containerapp update --name cinebase-web --resource-group rg-cinebase-aca --image crcinebaseaca.azurecr.io/cinebase-web:$ts
+```
+
+### Rollback
+
+```powershell
+# Elenca le revisioni disponibili
+az containerapp revision list --name filmapi --resource-group rg-cinebase-aca -o table
+
+# Attiva una revisione precedente
+az containerapp revision activate --name filmapi --resource-group rg-cinebase-aca --revision filmapi--0000011
+```
+
+### Servizi integrati in produzione
+
+| Servizio | Provider | Dettaglio |
+|---|---|---|
+| **Database** | MariaDB 10.11 su ACA | Volume Azure Files, `film-api-db` |
+| **SMTP** | Aruba | `smtps.aruba.it:465` (SslOnConnect), `noreply@cinebase.it` |
+| **Google OAuth** | Google Cloud | Client ID/Secret, redirect: `https://api.cinebase.it/auth/external/google/callback` |
+| **Microsoft OAuth** | Microsoft Entra ID | Client ID/Secret, authority: `common`, redirect: `https://api.cinebase.it/auth/external/microsoft/callback` |
+| **Stripe** | Stripe (test mode) | Webhook: `https://api.cinebase.it/payments/stripe/webhook` |
+| **DNS** | Aruba | Record A apex → ACA IP, CNAME `www`/`api` → ACA FQDN |
+| **TLS** | Azure (Let's Encrypt) | Provisioning automatico tramite Managed Certificate |
+
+### Documentazione correlata
+
+- [`docs/dev_notes/deployment-aca.md`](docs/dev_notes/deployment-aca.md) — Panoramica architetturale del deploy
+- [`docs/project/dev_iteration/6/GuidaDeploymentACA.md`](docs/project/dev_iteration/6/GuidaDeploymentACA.md) — Guida completa (697 righe)
+- [`docs/project/dev_iteration/6/TutorialCicloSviluppoDeployACASenzaCICD.md`](docs/project/dev_iteration/6/TutorialCicloSviluppoDeployACASenzaCICD.md) — Ciclo sviluppo→deploy senza CI/CD (1325+ righe)
+- [`docs/project/dev_iteration/6/TutorialDeploymentACAReale_PassoPasso.md`](docs/project/dev_iteration/6/TutorialDeploymentACAReale_PassoPasso.md) — Log cronologico del deploy reale (914 righe)
 
 ---
 
