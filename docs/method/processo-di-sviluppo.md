@@ -26,7 +26,7 @@ Le aree di competenza consolidate durante il progetto includono:
 
 CineBase è una piattaforma completa per la gestione di multisala cinematografici distribuiti sul territorio italiano. L'applicazione copre l'intero flusso operativo: dalla gestione del catalogo film e della programmazione, alla vendita di biglietti con pagamento elettronico (Stripe e credito interno), alla validazione degli ingressi, fino agli strumenti amministrativi di backoffice (dashboard, gestione utenti, reportistica).
 
-La piattaforma è in produzione all'indirizzo [www.cinebase.it](https://www.cinebase.it) ed espone l'API su [api.cinebase.it](https://api.cinebase.it).
+La piattaforma è in produzione all'indirizzo [www.cinebase.it](https://www.cinebase.it) ed espone l'API su `api.cinebase.it` con CORS configurato per accettare richieste solo da www.cinebase.it.
 
 ---
 
