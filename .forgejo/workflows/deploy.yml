@@ -1,6 +1,6 @@
 # CineBase CI/CD — Deploy su OCI Ampere ARM64 via Forgejo Actions
 # Trigger: push su main
-# Runner: immagine node:22-bookworm con Docker CLI installato
+# Flusso: build immagini → push su registry privato → deploy via SSH sul server s1
 
 name: Build and Deploy CineBase
 
@@ -51,8 +51,13 @@ jobs:
           docker push registry.malafronte.eu/cinebase/seeder:latest
           docker push registry.malafronte.eu/cinebase/web:latest
 
-      - name: Deploy stack
-        run: |
-          cd /home/ubuntu/docker/cinebase
-          docker compose pull
-          docker compose up -d --remove-orphans
+      - name: Deploy stack via SSH
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.S1_SSH_HOST }}
+          username: ${{ secrets.S1_SSH_USER }}
+          key: ${{ secrets.S1_SSH_KEY }}
+          script: |
+            cd ~/docker/cinebase
+            docker compose pull
+            docker compose up -d --remove-orphans
