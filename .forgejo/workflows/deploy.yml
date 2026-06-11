@@ -17,8 +17,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install Docker CLI
-        run: apt-get update && apt-get install -y --no-install-recommends docker.io
+      - name: Install Docker CLI and SSH client
+        run: apt-get update && apt-get install -y --no-install-recommends docker.io openssh-client
 
       - name: Login to private registry
         run: |
@@ -52,12 +52,12 @@ jobs:
           docker push registry.malafronte.eu/cinebase/web:latest
 
       - name: Deploy stack via SSH
-        uses: appleboy/ssh-action@v1
-        with:
-          host: ${{ secrets.S1_SSH_HOST }}
-          username: ${{ secrets.S1_SSH_USER }}
-          key: ${{ secrets.S1_SSH_KEY }}
-          script: |
-            cd ~/docker/cinebase
-            docker compose pull
-            docker compose up -d --remove-orphans
+        env:
+          SSH_KEY: ${{ secrets.S1_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          echo "$SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+            ${{ secrets.S1_SSH_USER }}@${{ secrets.S1_SSH_HOST }} \
+            "cd ~/docker/cinebase && docker compose pull && docker compose up -d --remove-orphans"
