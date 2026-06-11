@@ -1,6 +1,6 @@
 # CineBase CI/CD — Deploy su OCI Ampere ARM64 via Forgejo Actions
 # Trigger: push su main
-# Ambiente: runner ARM64 su malafronte-oci-s1 (Docker socket montato)
+# Runner: immagine node:22-bookworm con Docker CLI installato
 
 name: Build and Deploy CineBase
 
@@ -16,6 +16,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Install Docker CLI
+        run: apt-get update && apt-get install -y --no-install-recommends docker.io
 
       - name: Login to private registry
         run: |
