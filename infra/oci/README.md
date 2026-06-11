@@ -85,16 +85,125 @@ Le integrazioni Stripe/Google/Microsoft sono opzionali — se lasciate vuote, so
 
 ## CI/CD con Forgejo Actions
 
-Il workflow `.forgejo/workflows/deploy.yml` fa build e deploy automatico a ogni push su `main`.
+Il workflow `.forgejo/workflows/deploy.yml` fa build e deploy automatico a ogni push su `main`. Esegue 3 build .NET 10 (backend, seeder, frontend), push su registry privato e deploy via SSH sul server.
 
-**Configurazione secrets su Forgejo** (Settings → Secrets):
+### Workflow completo (`.forgejo/workflows/deploy.yml`)
 
-| Secret | Valore |
+```yaml
+name: Build and Deploy CineBase
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Docker CLI and SSH client
+        run: apt-get update && apt-get install -y --no-install-recommends docker.io openssh-client
+
+      - name: Login to private registry
+        run: |
+          echo "${{ secrets.REGISTRY_PASSWORD }}" | docker login registry.malafronte.eu --username "${{ secrets.REGISTRY_USER }}" --password-stdin
+
+      - name: Build backend (FilmAPI)
+        run: |
+          docker build \
+            -t registry.malafronte.eu/cinebase/filmapi:latest \
+            -f backend/FilmAPI/Dockerfile .
+      - name: Build seeder (FilmApiSeeder)
+        run: |
+          docker build \
+            -t registry.malafronte.eu/cinebase/seeder:latest \
+            -f backend/scripts/FilmApiSeeder/Dockerfile .
+      - name: Build frontend (CineBase.Web)
+        run: |
+          docker build \
+            -t registry.malafronte.eu/cinebase/web:latest \
+            -f frontend/CineBase.Web/Dockerfile .
+
+      - name: Push images to registry
+        run: |
+          docker push registry.malafronte.eu/cinebase/filmapi:latest
+          docker push registry.malafronte.eu/cinebase/seeder:latest
+          docker push registry.malafronte.eu/cinebase/web:latest
+
+      - name: Deploy stack via SSH
+        env:
+          SSH_KEY: ${{ secrets.S1_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          echo "$SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+            ${{ secrets.S1_SSH_USER }}@${{ secrets.S1_SSH_HOST }} \
+            "cd ~/docker/cinebase && docker compose pull && docker compose up -d --remove-orphans"
+```
+
+### Secrets su Forgejo
+
+Vanno impostati su `https://git.malafronte.eu/malafronte/cinebase/settings/actions/secrets`:
+
+| Secret | Descrizione |
 |---|---|
 | `REGISTRY_USER` | Utente del registry privato |
-| `REGISTRY_PASSWORD` | Password del registry privato |
+| `REGISTRY_PASSWORD` | Password del registry (usare `--password-stdin` per password con caratteri speciali) |
+| `S1_SSH_HOST` | IP del server (es. `129.152.30.86`) |
+| `S1_SSH_USER` | Utente SSH (es. `ubuntu`) |
+| `S1_SSH_KEY` | Chiave privata ed25519 **senza passphrase** (vedi sotto) |
 
-Il runner deve essere sulla stessa macchina dello stack (Docker socket access).
+### Chiave SSH deploy
+
+La chiave usata per i workflow **non deve avere passphrase**. Si genera una chiave **aggiuntiva** dedicata al deploy:
+
+```bash
+ssh-keygen -t ed25519 -C "forgejo-deploy@server" -f ~/.ssh/oci-deploy-ed25519
+# Premi Enter due volte (no passphrase)
+```
+
+La chiave pubblica va aggiunta al server:
+```bash
+cat ~/.ssh/oci-deploy-ed25519.pub | ssh ubuntu@server "cat >> ~/.ssh/authorized_keys"
+```
+
+La chiave personale con passphrase resta funzionante per l'accesso interattivo. Entrambe coesistono in `authorized_keys`.
+
+### Configurazione runner
+
+Il runner Forgejo deve usare label `ubuntu-latest:docker://node:22-bookworm` con `container.docker_host: "automount"`:
+
+```yaml
+runner:
+  labels:
+    - ubuntu-latest:docker://node:22-bookworm
+container:
+  docker_host: "automount"
+```
+
+Perché questa configurazione:
+- **`docker://node:22-bookworm`**: Debian con Node.js 22 preinstallato (serve per actions JavaScript)
+- **`automount`**: mappa automaticamente `/var/run/docker.sock` dell'host nel container job
+- **Non `:host`**: l'host mode esegue i job nel container runner (Alpine) che non ha Node.js, apt-get, docker CLI
+
+### Errori comuni
+
+| Errore | Causa | Fix |
+|---|---|---|
+| `no matching online runner` | Label runner != runs-on nel workflow | Usare `runs-on: ubuntu-latest` |
+| `docker: command not found` | Container job non ha Docker CLI | Step `apt-get install docker.io` |
+| `401 Unauthorized` al registry | Password con caratteri speciali via `-p` | Usare `--password-stdin` con pipe |
+| `cd: /root/docker/...: No such file` | Il container non accede al filesystem host | Deploy via SSH, non `docker compose` diretto |
+| `Permission denied (publickey)` | Chiave SSH ha passphrase | Generare chiave dedicata senza passphrase |
+| `Cannot find: node in PATH` | Runner in modalità `:host` su Alpine | Usare `:docker://node:22-bookworm` |
+| `Push to create is not enabled` | Repo non esiste su Forgejo | Creare repo vuoto via UI prima del push |
+
+Per una guida esaustiva su tutto il setup CI/CD (runner, workflow, secrets, chiavi, errori con i fix dettagliati), vedi la **[Guida CI/CD Forgejo Actions](../../../oracle-servers/tenant/docs/guida-cicd-forgejo-actions.md)** nel repository `oracle-servers`.
 
 ## Rete
 
