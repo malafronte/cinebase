@@ -367,6 +367,70 @@ public class CheckoutHostedIntegrationTests : IClassFixture<CustomWebApplication
         Assert.Equal(OrdineState.Paid, ordine.Stato);
     }
 
+    [Theory]
+    [InlineData(1, "16/01/2030 20:16")]
+    [InlineData(7, "16/07/2030 21:16")]
+    public async Task Checkout_UsesItalianShowTimeInStripeDescription(int month, string expected)
+    {
+        await _factory.ResetDatabaseAsync(async db =>
+        {
+            await SeedScenarioAsync(db, user1Credit: 0m);
+            (await db.Shows.SingleAsync()).StartAtUtc = new DateTime(2030, month, 16, 19, 16, 0, DateTimeKind.Utc);
+        });
+        var client = _factory.CreateUserClient(1);
+        var order = await CreatePendingOrderAsync(client, [1]);
+        var response = await client.PostAsJsonAsync($"/checkout/orders/{order.Id}/stripe-checkout-session",
+            new CreateCheckoutSessionRequestDTO { MetodoPagamento = "Carta" });
+        response.EnsureSuccessStatusCode();
+
+        Assert.EndsWith(expected, Assert.Single(_factory.StripeGateway.LastLineItems).Description);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SuccessWebhooks_StaleOrderIsReloadedBeforeIssuingTickets(bool checkoutFirst)
+    {
+        await _factory.ResetDatabaseAsync(db => SeedScenarioAsync(db, user1Credit: 0m));
+        var client = _factory.CreateUserClient(1);
+        var order = await CreatePendingOrderAsync(client, [1, 2]);
+        var response = await client.PostAsJsonAsync($"/checkout/orders/{order.Id}/stripe-checkout-session",
+            new CreateCheckoutSessionRequestDTO { MetodoPagamento = "Carta" });
+        response.EnsureSuccessStatusCode();
+        var session = await response.Content.ReadFromJsonAsync<CreateCheckoutSessionResponseDTO>();
+        const string intentId = "pi_test_concurrent";
+        _factory.StripeGateway.SetCheckoutSessionStatus(session!.StripeCheckoutSessionId, "complete", intentId);
+        var (checkout, signature) = _factory.StripeGateway.CreateCheckoutWebhook(
+            "evt_checkout", "checkout.session.completed", session.StripeCheckoutSessionId);
+        var payment = System.Text.Json.JsonSerializer.Serialize(new StripeWebhookEvent
+        {
+            EventId = "evt_payment",
+            EventType = "payment_intent.succeeded",
+            PaymentIntent = new StripePaymentIntentSnapshot
+            {
+                Id = intentId, Status = "succeeded",
+                Metadata = new Dictionary<string, string> { ["orderId"] = order.Id.ToString() }
+            }
+        });
+
+        // Entrambi i contesti hanno letto CheckoutInProgress prima del primo commit.
+        using var waiting = _factory.Services.CreateScope();
+        var db = waiting.ServiceProvider.GetRequiredService<FilmDbContext>();
+        var tracked = await db.Ordini.SingleAsync(o => o.Id == order.Id);
+        Assert.Equal(OrdineState.CheckoutInProgress, tracked.Stato);
+        var webhookClient = _factory.CreateClient();
+        webhookClient.DefaultRequestHeaders.Add("Stripe-Signature", signature);
+        var first = await webhookClient.PostAsync("/payments/stripe/webhook",
+            new StringContent(checkoutFirst ? checkout : payment, Encoding.UTF8, "application/json"));
+        first.EnsureSuccessStatusCode();
+        await waiting.ServiceProvider.GetRequiredService<IPagamentoService>()
+            .HandleStripeWebhookAsync(checkoutFirst ? payment : checkout, signature);
+
+        Assert.Equal(OrdineState.Paid, tracked.Stato);
+        Assert.Equal(2, await db.Biglietti.CountAsync(b => b.OrdineId == order.Id));
+        Assert.Single(_factory.EmailService.SentEmails);
+    }
+
     [Fact]
     public async Task CH8F_DuplicateWebhook_DoesNotDuplicateTickets()
     {

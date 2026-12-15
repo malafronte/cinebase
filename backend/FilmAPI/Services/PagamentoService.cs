@@ -85,8 +85,7 @@ public class PagamentoService : IPagamentoService
 
         if (split.ImportoCarta == 0)
         {
-            await FinalizePaidOrderAsync(ordine.Id, null);
-            await TrySendOrderTicketsEmailAsync(ordine.Id);
+            await FinalizePaidOrderAsync(ordine, null);
             return new PayOrdineResponseDTO
             {
                 StatoPagamento = "Paid",
@@ -118,8 +117,7 @@ public class PagamentoService : IPagamentoService
 
         if (IsSucceeded(paymentIntent.Status))
         {
-            await FinalizePaidOrderAsync(ordine.Id, paymentIntent.Id);
-            await TrySendOrderTicketsEmailAsync(ordine.Id);
+            await FinalizePaidOrderAsync(ordine, paymentIntent.Id);
             return new PayOrdineResponseDTO
             {
                 StatoPagamento = "Paid",
@@ -242,8 +240,7 @@ public class PagamentoService : IPagamentoService
         if (ordine.Stato != OrdineState.Pending && ordine.Stato != OrdineState.CheckoutInProgress)
             return;
 
-        await FinalizePaidOrderAsync(ordine.Id, paymentIntentId);
-        await TrySendOrderTicketsEmailAsync(ordine.Id);
+        await FinalizePaidOrderAsync(ordine, paymentIntentId);
     }
 
     private async Task HandlePaymentIntentFailedAsync(Ordine ordine)
@@ -297,8 +294,7 @@ public class PagamentoService : IPagamentoService
         if (ordine.Stato != OrdineState.CheckoutInProgress)
             return;
 
-        await FinalizePaidOrderAsync(ordine.Id, paymentIntentId);
-        await TrySendOrderTicketsEmailAsync(ordine.Id);
+        await FinalizePaidOrderAsync(ordine, paymentIntentId);
     }
 
     private async Task HandleCheckoutSessionExpiredAsync(Ordine ordine)
@@ -509,17 +505,22 @@ public class PagamentoService : IPagamentoService
             ?? throw new KeyNotFoundException("Ordine non trovato dopo annullamento.");
     }
 
-    private async Task FinalizePaidOrderAsync(int orderId, string? paymentIntentId)
+    private async Task FinalizePaidOrderAsync(Ordine ordine, string? paymentIntentId)
     {
+        var orderId = ordine.Id;
         await using var transaction = await _db.Database.BeginTransactionAsync();
 
-        var ordine = await _db.Ordini
-            .Include(o => o.User)
-            .Include(o => o.Show)
-            .ThenInclude(s => s!.Sala)
-            .FirstOrDefaultAsync(o => o.Id == orderId);
+        // I due webhook Stripe e il ritorno dal checkout possono concorrere sullo stesso ordine.
+        // Su MariaDB la prima lettura deve prendere il lock prima di creare lo snapshot.
+        if (_db.Database.IsMySql())
+        {
+            await _db.Database.SqlQuery<int>($"SELECT Id FROM Ordini WHERE Id = {orderId} FOR UPDATE")
+                .ToListAsync();
+        }
 
-        if (ordine is null)
+        // Il contesto EF può aver caricato l'ordine prima del commit dell'altra richiesta.
+        await _db.Entry(ordine).ReloadAsync();
+        if (_db.Entry(ordine).State == EntityState.Detached)
             throw new KeyNotFoundException("Ordine non trovato.");
 
         if (ordine.Show?.State == ShowState.Cancelled || ordine.Show?.IsPublished == false)
@@ -583,6 +584,9 @@ public class PagamentoService : IPagamentoService
 
         await _db.SaveChangesAsync();
         await transaction.CommitAsync();
+
+        // Solo chi ha emesso i biglietti invia il PDF, dopo aver rilasciato il lock.
+        await TrySendOrderTicketsEmailAsync(orderId);
     }
 
     private async Task TrySendOrderTicketsEmailAsync(int orderId)
@@ -968,7 +972,7 @@ public class PagamentoService : IPagamentoService
         var filmTitolo = show?.Film?.Titolo ?? string.Empty;
         var dataOra = show?.StartAtUtc;
         var descrizioneSpettacolo = dataOra.HasValue
-            ? dataOra.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+            ? ShowDateTimeFormatter.Format(dataOra.Value)
             : string.Empty;
 
         if (cardAmount <= 0)

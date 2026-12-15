@@ -373,10 +373,13 @@ public sealed class FakeStripePaymentGateway : IStripePaymentGateway
         }
     }
 
+    public IReadOnlyList<StripeLineItemData> LastLineItems { get; private set; } = [];
+
     public Task<StripeCheckoutSessionSnapshot> CreateCheckoutSessionAsync(StripeCreateCheckoutSessionRequest request, string? idempotencyKey, CancellationToken cancellationToken = default)
     {
         lock (_lock)
         {
+            LastLineItems = request.LineItems?.ToArray() ?? [];
             var id = $"cs_test_{++_sequence:D6}";
             var snapshot = new StripeCheckoutSessionSnapshot
             {
@@ -560,6 +563,7 @@ public sealed class FakeStripePaymentGateway : IStripePaymentGateway
         {
             _paymentIntents.Clear();
             _checkoutSessions.Clear();
+            LastLineItems = [];
             _refunds.Clear();
             _refundRequests.Clear();
             _sequence = 0;
