@@ -45,10 +45,10 @@ cinebase.it       A   <IP_SERVER>
 
 | Servizio | Immagine | Porta | Note |
 |---|---|---|---|
-| `mariadb` | `mariadb:10.11` | 3306 (interna) | Database, volume persistente |
-| `filmapi` | `registry.tuodominio.it/cinebase/filmapi:latest` | 8080 | Backend .NET 10 ASP.NET Core |
-| `seeder` | `registry.tuodominio.it/cinebase/seeder:latest` | - | Job one-shot, popola DB |
-| `cinebase-web` | `registry.tuodominio.it/cinebase/web:latest` | 8080 | Frontend .NET 10 + Tailwind |
+| `mariadb` | `mariadb:10.11.20` | 3306 (interna) | Database, volume persistente |
+| `filmapi` | `registry.tuodominio.it/cinebase/filmapi:<sha>` | 8080 | Backend .NET 10 ASP.NET Core |
+| `seeder` | `registry.tuodominio.it/cinebase/seeder:<sha>` | - | Job one-shot, popola DB |
+| `cinebase-web` | `registry.tuodominio.it/cinebase/web:<sha>` | 8080 | Frontend .NET 10 + Tailwind |
 
 ## Variabili d'ambiente essenziali
 
@@ -69,82 +69,19 @@ Le integrazioni Stripe/Google/Microsoft sono opzionali — se lasciate vuote, so
 
 ## Primo deploy
 
-1. Configura DNS (record A verso IP server)
-2. Builda le immagini per ARM64 e push su registry:
-   ```bash
-   docker build -t registry.tuodominio.it/cinebase/filmapi:latest -f backend/FilmAPI/Dockerfile .
-   docker build -t registry.tuodominio.it/cinebase/seeder:latest -f backend/scripts/FilmApiSeeder/Dockerfile .
-   docker build -t registry.tuodominio.it/cinebase/web:latest -f frontend/CineBase.Web/Dockerfile .
-   docker push registry.tuodominio.it/cinebase/filmapi:latest
-   docker push registry.tuodominio.it/cinebase/seeder:latest
-   docker push registry.tuodominio.it/cinebase/web:latest
-   ```
-3. Copia `.env.example` in `.env` e compila con i valori reali
-4. Avvia lo stack: `docker compose up -d`
-5. Attendi il seeding (qualche minuto) — il frontend si avvia solo dopo
+Dalla radice del checkout pulito su ARM64, dopo il login al registry, eseguire `bash infra/oci/build.sh --push`. Senza `--push` la build resta locale. Per una verifica su PC x86 usare `PLATFORM=linux/amd64 REGISTRY=cinebase-check bash infra/oci/build.sh`.
+
+Passare lo SHA completo stampato dalla build a `bash ~/scripts/09-setup-cinebase.sh <sha>` su S1. Preparare prima il file `~/docker/cinebase/.env` come descritto nella guida di oracle-servers. Configurare il segreto del webhook Stripe dalla Dashboard della destinazione sul server.
 
 ## CI/CD con Forgejo Actions
 
-Il workflow `.forgejo/workflows/deploy.yml` fa build e deploy automatico a ogni push su `main`. Esegue 3 build .NET 10 (backend, seeder, frontend), push su registry privato e deploy via SSH sul server.
+Il [workflow](../../.forgejo/workflows/deploy.yml) richiama [build.sh](build.sh) e invia [deploy.sh](deploy.sh) via SSH. Usa il commit come tag delle tre immagini. Il primo deploy automatico converte anche il Compose storico con tag mobili. Il server deve avere già effettuato il login al registry. Il file `.env` resta invariato.
 
-### Workflow completo (`.forgejo/workflows/deploy.yml`)
+Prima del cambio di versione vengono verificati architettura, revisione e runtime. La copia `docker-compose.yml.previous` conserva la configurazione precedente. Se contiene tag mobili, verificare gli ID delle immagini salvate prima di un ripristino. Le migrazioni dei dati richiedono un backup separato.
 
-```yaml
-name: Build and Deploy CineBase
+Per aggiornare .NET, modificare insieme i tre Dockerfile e i controlli in entrambi gli script, oltre allo script 09 in oracle-servers. SDK 10.0.405 e ASP.NET 10.0.16 hanno numerazioni distinte. Allineare anche la versione MariaDB quando cambia la base del database.
 
-on:
-  push:
-    branches: [main]
-
-jobs:
-  build-and-deploy:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Install Docker CLI and SSH client
-        run: apt-get update && apt-get install -y --no-install-recommends docker.io openssh-client
-
-      - name: Login to private registry
-        run: |
-          echo "${{ secrets.REGISTRY_PASSWORD }}" | docker login registry.malafronte.eu --username "${{ secrets.REGISTRY_USER }}" --password-stdin
-
-      - name: Build backend (FilmAPI)
-        run: |
-          docker build \
-            -t registry.malafronte.eu/cinebase/filmapi:latest \
-            -f backend/FilmAPI/Dockerfile .
-      - name: Build seeder (FilmApiSeeder)
-        run: |
-          docker build \
-            -t registry.malafronte.eu/cinebase/seeder:latest \
-            -f backend/scripts/FilmApiSeeder/Dockerfile .
-      - name: Build frontend (CineBase.Web)
-        run: |
-          docker build \
-            -t registry.malafronte.eu/cinebase/web:latest \
-            -f frontend/CineBase.Web/Dockerfile .
-
-      - name: Push images to registry
-        run: |
-          docker push registry.malafronte.eu/cinebase/filmapi:latest
-          docker push registry.malafronte.eu/cinebase/seeder:latest
-          docker push registry.malafronte.eu/cinebase/web:latest
-
-      - name: Deploy stack via SSH
-        env:
-          SSH_KEY: ${{ secrets.S1_SSH_KEY }}
-        run: |
-          mkdir -p ~/.ssh
-          echo "$SSH_KEY" > ~/.ssh/id_ed25519
-          chmod 600 ~/.ssh/id_ed25519
-          ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-            ${{ secrets.S1_SSH_USER }}@${{ secrets.S1_SSH_HOST }} \
-            "cd ~/docker/cinebase && docker compose pull && docker compose up -d --remove-orphans"
-```
+Per simulare il passaggio dal vecchio Compose eseguire `bash infra/oci/test-deploy.sh` con Bash e Docker Compose. Il test copre SHA errato, tag mobile, runtime obsoleto e architettura diversa da ARM64. Usa una cartella temporanea e non avvia servizi.
 
 ### Secrets su Forgejo
 
@@ -176,18 +113,18 @@ La chiave personale con passphrase resta funzionante per l'accesso interattivo. 
 
 ### Configurazione runner
 
-Il runner Forgejo deve usare label `ubuntu-latest:docker://node:22-bookworm` con `container.docker_host: "automount"`:
+Il runner Forgejo deve usare label `ubuntu-latest:docker://node:22.23.5-bookworm` con `container.docker_host: "automount"`:
 
 ```yaml
 runner:
   labels:
-    - ubuntu-latest:docker://node:22-bookworm
+    - ubuntu-latest:docker://node:22.23.5-bookworm
 container:
   docker_host: "automount"
 ```
 
 Perché questa configurazione:
-- **`docker://node:22-bookworm`**: Debian con Node.js 22 preinstallato (serve per actions JavaScript)
+- **`docker://node:22.23.5-bookworm`**: Debian con Node.js 22 preinstallato (serve per actions JavaScript)
 - **`automount`**: mappa automaticamente `/var/run/docker.sock` dell'host nel container job
 - **Non `:host`**: l'host mode esegue i job nel container runner (Alpine) che non ha Node.js, apt-get, docker CLI
 
@@ -200,7 +137,7 @@ Perché questa configurazione:
 | `401 Unauthorized` al registry | Password con caratteri speciali via `-p` | Usare `--password-stdin` con pipe |
 | `cd: /root/docker/...: No such file` | Il container non accede al filesystem host | Deploy via SSH, non `docker compose` diretto |
 | `Permission denied (publickey)` | Chiave SSH ha passphrase | Generare chiave dedicata senza passphrase |
-| `Cannot find: node in PATH` | Runner in modalità `:host` su Alpine | Usare `:docker://node:22-bookworm` |
+| `Cannot find: node in PATH` | Runner in modalità `:host` su Alpine | Usare `:docker://node:22.23.5-bookworm` |
 | `Push to create is not enabled` | Repo non esiste su Forgejo | Creare repo vuoto via UI prima del push |
 
 Per una guida esaustiva su tutto il setup CI/CD (runner, workflow, secrets, chiavi, errori con i fix dettagliati), vedi la **[Guida CI/CD Forgejo Actions](../../../oracle-servers/tenant/docs/guida-cicd-forgejo-actions.md)** nel repository `oracle-servers`.
@@ -226,9 +163,9 @@ Questo è implementato via label Docker Compose con middleware `redirectregex` d
 ## Note su ARM64
 
 Tutte le immagini base usate sono multi-arch (AMD64 + ARM64):
-- `mariadb:10.11` ✅
-- `mcr.microsoft.com/dotnet/aspnet:10.0` ✅
-- `mcr.microsoft.com/dotnet/sdk:10.0` ✅
-- `node:20-bookworm-slim` ✅
+- `mariadb:10.11.20` ✅
+- `mcr.microsoft.com/dotnet/aspnet:10.0.16-noble` ✅
+- `mcr.microsoft.com/dotnet/sdk:10.0.405-noble` ✅
+- `node:22.23.5-bookworm-slim` ✅
 
 Il Playwright E2E test runner (`mcr.microsoft.com/playwright:v1.60.0-noble`) è **solo AMD64** — non usato in produzione, saltabile.

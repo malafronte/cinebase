@@ -1,7 +1,6 @@
 # syntax=docker/dockerfile:1
 
-ARG DOTNET_VERSION=10.0
-ARG NODE_VERSION=20
+ARG NODE_VERSION=22.23.5
 ARG BUILD_CONFIGURATION=Release
 
 FROM node:${NODE_VERSION}-bookworm-slim AS assets
@@ -18,7 +17,7 @@ COPY ["frontend/CineBase.Web/wwwroot/", "./wwwroot/"]
 
 RUN npm run build:assets
 
-FROM mcr.microsoft.com/dotnet/sdk:${DOTNET_VERSION} AS restore
+FROM mcr.microsoft.com/dotnet/sdk:10.0.405-noble AS restore
 WORKDIR /src
 
 COPY ["CineBase.slnx", "./"]
@@ -45,7 +44,7 @@ RUN rm -f /app/publish/package.json \
     /app/publish/tailwind.config.cjs \
     /app/publish/tailwind.input.css
 
-FROM mcr.microsoft.com/dotnet/aspnet:${DOTNET_VERSION} AS final
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16-noble AS final
 WORKDIR /app
 
 ENV ASPNETCORE_URLS=http://+:8080

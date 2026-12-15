@@ -1,9 +1,8 @@
 # syntax=docker/dockerfile:1
 
-ARG DOTNET_VERSION=10.0
 ARG BUILD_CONFIGURATION=Release
 
-FROM mcr.microsoft.com/dotnet/sdk:${DOTNET_VERSION} AS restore
+FROM mcr.microsoft.com/dotnet/sdk:10.0.405-noble AS restore
 WORKDIR /src
 
 COPY ["CineBase.slnx", "./"]
@@ -22,7 +21,7 @@ RUN dotnet publish "backend/FilmAPI/FilmAPI.csproj" \
     -p:UseAppHost=false \
     --no-restore
 
-FROM mcr.microsoft.com/dotnet/aspnet:${DOTNET_VERSION} AS final
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16-noble AS final
 WORKDIR /app
 
 ENV ASPNETCORE_URLS=http://+:8080

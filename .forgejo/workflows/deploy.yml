@@ -18,46 +18,25 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Install Docker CLI and SSH client
-        run: apt-get update && apt-get install -y --no-install-recommends docker.io openssh-client
+        run: apt-get update && apt-get install -y --no-install-recommends docker.io openssh-client git
 
       - name: Login to private registry
+        env:
+          REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
+          REGISTRY_USER: ${{ secrets.REGISTRY_USER }}
         run: |
-          echo "${{ secrets.REGISTRY_PASSWORD }}" | docker login registry.malafronte.eu --username "${{ secrets.REGISTRY_USER }}" --password-stdin
+          printf '%s\n' "$REGISTRY_PASSWORD" | docker login registry.malafronte.eu --username "$REGISTRY_USER" --password-stdin
 
-      - name: Build backend (FilmAPI)
-        run: |
-          docker build \
-            -t registry.malafronte.eu/cinebase/filmapi:latest \
-            -f backend/FilmAPI/Dockerfile \
-            .
+      - name: Build, verifica e pubblicazione ARM64
+        run: bash infra/oci/build.sh --push
 
-      - name: Build seeder (FilmApiSeeder)
-        run: |
-          docker build \
-            -t registry.malafronte.eu/cinebase/seeder:latest \
-            -f backend/scripts/FilmApiSeeder/Dockerfile \
-            .
-
-      - name: Build frontend (CineBase.Web)
-        run: |
-          docker build \
-            -t registry.malafronte.eu/cinebase/web:latest \
-            -f frontend/CineBase.Web/Dockerfile \
-            .
-
-      - name: Push images to registry
-        run: |
-          docker push registry.malafronte.eu/cinebase/filmapi:latest
-          docker push registry.malafronte.eu/cinebase/seeder:latest
-          docker push registry.malafronte.eu/cinebase/web:latest
-
-      - name: Deploy stack via SSH
+      - name: Deploy della revisione verificata
         env:
           SSH_KEY: ${{ secrets.S1_SSH_KEY }}
         run: |
           mkdir -p ~/.ssh
-          echo "$SSH_KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
           ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
             ${{ secrets.S1_SSH_USER }}@${{ secrets.S1_SSH_HOST }} \
-            "cd ~/docker/cinebase && docker compose pull && docker compose up -d --remove-orphans"
+            "bash -s -- $(git rev-parse HEAD)" < infra/oci/deploy.sh
